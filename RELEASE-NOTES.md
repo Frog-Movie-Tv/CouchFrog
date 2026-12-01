@@ -11,6 +11,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Marsh Frog —
 
+In progress.
+
+## [1.11.0] — Marsh Frog — 2026-12-01
+
 Books, on a shelf of their own.
 
 ### Highlights
@@ -1305,6 +1309,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[1.11.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.11.0
 [1.10.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.10.1
 [1.10.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.10.0
 [1.9.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.9.1
