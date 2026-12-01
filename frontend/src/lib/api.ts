@@ -10,6 +10,8 @@ import type {
 	HeldBadge,
 	BadgeBoard,
 	StatsNarrow,
+	Adaptations,
+	Bookshelf,
 	ActivityItem,
 	AiringDay,
 	AiringFilters,
@@ -422,6 +424,9 @@ export const api = {
 	 *  one call at a time, so it is asked once typing pauses (`MORE_PAUSE`). */
 	searchMore: (q: string, signal?: AbortSignal) =>
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
+	/** English books from Open Library, apart from the rest of a search. */
+	searchBooks: (q: string, signal?: AbortSignal) =>
+		get<{ books: SearchItem[] }>(`/api/search/books${qs({ q })}`, signal),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 
@@ -463,6 +468,13 @@ export const api = {
 	applyImport: (items: unknown[], onConflict: 'skip' | 'overwrite' | 'merge') =>
 		send<ImportSummary>('POST', '/api/import/apply', { items, on_conflict: onConflict }),
 
+	/** Whether the bookshelf shows, and how many books are on it. */
+	bookshelf: () => get<Bookshelf>('/api/bookshelf'),
+	hideBookshelf: (hidden: boolean) => send<Bookshelf>('PUT', '/api/bookshelf', { hidden }),
+	profileBookshelf: (username: string, query: LibraryQuery) =>
+		get<SharedLibrary>(
+			`/api/profiles/${encodeURIComponent(username)}/bookshelf${qs(query as Record<string, unknown>)}`
+		),
 	library: (query: LibraryQuery = {}) =>
 		get<LibraryAnswer>(`/api/library${qs(query as Record<string, unknown>)}`),
 	/** One action on many titles, in one request. */
@@ -555,12 +567,27 @@ export const api = {
 		get<AiringDay>(`/api/airing/day${qs({ ...filters, date, offset, tz: viewerZone() })}`),
 	fullStats: (year?: number) => get<FullStats>(`/api/stats${qs({ year })}`),
 	/** Days, streaks and people for the titles a pick on Stats keeps. */
-	statsNarrow: (half: 'watching' | 'manga', ids: number[], year?: number, unit?: string) =>
-		get<StatsNarrow>(`/api/stats/narrow${qs({ half, year, unit, ids: ids.join(',') })}`),
+	statsNarrow: (
+		half: 'watching' | 'manga' | 'books',
+		ids: number[],
+		year?: number,
+		unit?: string
+	) => get<StatsNarrow>(`/api/stats/narrow${qs({ half, year, unit, ids: ids.join(',') })}`),
 	mangaStats: (year?: number) => get<MangaStats>(`/api/stats/manga${qs({ year })}`),
+	bookStats: (year?: number) => get<MangaStats>(`/api/stats/books${qs({ year })}`),
+	/** How many chapters a book has, as its readers count them. */
+	setChapters: (titleId: number, chapters: number | null) =>
+		send<{ chapters: number | null }>('PUT', `/api/t/${titleId}/chapters`, { chapters }),
+	/** What a title was made from, and what was made from it. */
+	adaptations: (titleId: number) => get<Adaptations>(`/api/t/${titleId}/adaptations`),
+	linkAdaptation: (titleId: number, other: number) =>
+		send<Adaptations>('POST', `/api/t/${titleId}/adaptations`, { title_id: other }),
+	unlinkAdaptation: (titleId: number, provider: string, key: string) =>
+		send<Adaptations>('DELETE', `/api/t/${titleId}/adaptations${qs({ provider, key })}`),
 
 	/** A title as a provider names it (`tv/1399`, `anilist/21`): opens it, and the answer carries Frog's id. */
-	titleAt: (kind: Kind | 'anilist', id: number) => get<TitleDetail>(`/api/titles/${kind}/${id}`),
+	titleAt: (kind: Kind | 'anilist' | 'openlibrary', id: number) =>
+		get<TitleDetail>(`/api/titles/${kind}/${id}`),
 	/** A title by Frog's id. Everything below goes by it too. */
 	title: (titleId: number) =>
 		get<TitleDetail>(`/api/t/${titleId}`).then((t) => {
@@ -668,5 +695,6 @@ export async function frogId(t: TitleRef): Promise<number> {
 	if (t.id) return t.id;
 	if (t.kind && t.tmdb_id) return (await api.titleAt(t.kind, t.tmdb_id)).item.id;
 	if (t.anilist_id) return (await api.titleAt('anilist', t.anilist_id)).item.id;
+	if (t.openlibrary_id) return (await api.titleAt('openlibrary', t.openlibrary_id)).item.id;
 	throw new Error('That title cannot be found.');
 }

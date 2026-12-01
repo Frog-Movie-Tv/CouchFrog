@@ -208,6 +208,7 @@ pub async fn get(
         "joined": joined,
         "public": public,
         "me": user_id == auth.user_id(),
+        "bookshelf": crate::bookshelf::shown(pool, user_id).await?,
         "taste": taste,
         "avatar": image_url("avatar"),
         "banner": image_url("banner"),
@@ -250,6 +251,10 @@ pub async fn library(
     Query(q): Query<ListQuery>,
 ) -> AppResult<Json<Value>> {
     let owner = visible(&state, &auth, &username).await?;
+    // Books only through the bookshelf, which its owner may hide.
+    if q.kind.as_deref() == Some("book") && !crate::bookshelf::shown(&state.pool, owner.0).await? {
+        return Err(AppError::NotFound("no such bookshelf".into()));
+    }
     let (user_id, username, display_name) = (owner.0, owner.1, owner.4);
     let pool = &state.pool;
     let filter = q.filter()?;
@@ -281,6 +286,17 @@ pub async fn library(
         "counts": to_map(counts),
         "genres": genres,
     })))
+}
+
+/// Someone's bookshelf, read only, when they show it: their library's books.
+pub async fn bookshelf(
+    auth: Auth,
+    state: State<AppState>,
+    username: Path<String>,
+    Query(mut q): Query<ListQuery>,
+) -> AppResult<Json<Value>> {
+    q.kind = Some("book".into());
+    library(auth, state, username, Query(q)).await
 }
 
 /// A profile picture or banner, to whoever may see the profile.

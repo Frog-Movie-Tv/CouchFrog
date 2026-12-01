@@ -106,6 +106,23 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         .collect())
 }
 
+/// English books from Open Library, marked with what is on the bookshelf
+/// already. Its own request: Open Library is slower than TMDB, and the rest
+/// of a search does not wait for it.
+pub async fn books(
+    auth: Auth,
+    State(state): State<AppState>,
+    Query(q): Query<MoreQuery>,
+) -> AppResult<Json<Value>> {
+    let term = q.q.trim();
+    if term.chars().count() < 2 {
+        return Ok(Json(json!({ "books": [] })));
+    }
+    let mut found = crate::openlibrary::search(&state, term).await?;
+    annotate_library(&state, auth.user_id(), &mut found).await?;
+    Ok(Json(json!({ "books": found })))
+}
+
 /// TMDB finds people by every name they have ever gone by, so "Tom & Jerry"
 /// answers with two actors once credited that way. When the name is plainly
 /// a title's, and a person's own name does not answer it, they go.

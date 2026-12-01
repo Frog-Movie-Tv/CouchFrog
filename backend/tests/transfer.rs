@@ -48,6 +48,7 @@ impl Harness {
             anilist: None,
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
+            books: frog::config::BookSources::offline(),
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -607,7 +608,7 @@ async fn skip_and_overwrite_do_what_they_say() {
     let (_, body) = h
         .post(
             "/api/import/apply",
-            json!({ "on_conflict": "skip", "items": [item(10), { "kind": "book", "tmdb_id": 1 }] }),
+            json!({ "on_conflict": "skip", "items": [item(10), { "kind": "podcast", "tmdb_id": 1 }] }),
             Some(&owner),
         )
         .await;

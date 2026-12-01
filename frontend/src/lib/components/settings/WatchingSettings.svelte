@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { ADD_ORDER } from '#lib/add';
+	import { api } from '#lib/api';
+	import { bookshelf } from '#lib/bookshelf.svelte';
+	import { toasts } from '#lib/toast.svelte';
 	import ColourPicker from '#lib/components/ColourPicker.svelte';
 	import Rating from '#lib/components/Rating.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -11,6 +14,14 @@
 
 	/** Watching: how ratings read, and what tracking does by default. */
 	const s = $derived(settings.current);
+
+	async function showShelf(show: boolean) {
+		try {
+			bookshelf.changed(await api.hideBookshelf(!show));
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
 
 	/** The one line under each sample: the sample already says the rest. */
 	const SCALE: Record<ScoreFormat, string> = {
@@ -166,6 +177,21 @@
 				onchange={(e) => settings.set('trailerAutoplay', e.currentTarget.checked)}
 			/>
 		</label>
+
+		{#if bookshelf.state}
+			<label class="row">
+				<span class="label">
+					<strong>Show my bookshelf</strong>
+					<span class="faint">In the menu and on your profile, once it has a book</span>
+				</span>
+				<input
+					type="checkbox"
+					class="toggle-switch"
+					checked={!bookshelf.state.hidden}
+					onchange={(e) => void showShelf(e.currentTarget.checked)}
+				/>
+			</label>
+		{/if}
 	</div>
 </section>
 

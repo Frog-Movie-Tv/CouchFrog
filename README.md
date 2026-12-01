@@ -112,6 +112,13 @@ or MyAnimeList. Frog reads the export, matches each title, shows you what it
 found and lets you correct anything it got wrong before a single row is
 written. Anime seasons land on the right season, parts and all.
 
+**A bookshelf of your own.** Find any English book, mark where you are by
+the chapter, and keep it on a Bookshelf beside your library. A book's page
+shows the films and series made from it, and a film's page the book it came
+from; manga and their anime find each other the same way. Bring your shelves
+from Goodreads or StoryGraph. Not a reader? The Bookshelf only appears once
+there is a book on it, and one switch hides it.
+
 **Bring in AniList.** Connect your AniList account in Settings and your list
 arrives in Frog, placed by id, with changes reaching Frog within minutes. Frog
 only reads: it never changes anything on your AniList.
@@ -211,7 +218,8 @@ Frog assumes everyone on it wants to be left alone, including from each other.
   outside.
 - Everything sits behind a password, with two-factor sign-in if you want it.
 - Nothing leaves the machine except requests for details, artwork and
-  scores: to TMDB, to AniList and TVmaze for air times, and to MDBList and
+  scores: to TMDB, to AniList and TVmaze for air times, to Open Library and
+  Wikidata for books and what was made from them, and to MDBList and
   fanart.tv if you gave them a key. None of them is told who you are, and what comes back is cached so
   most requests happen once.
 - There is no analytics of any kind, and no "anonymous usage data".
@@ -245,8 +253,8 @@ through a free one, where Frog keeps itself up to date on its own.
 
 <br>
 
-Import it. Frog reads exports from Netflix, Letterboxd, Trakt, IMDb, TV Time and
-MyAnimeList, and restores its own backups. You see every match before anything
+Import it. Frog reads exports from Netflix, Letterboxd, Trakt, IMDb, TV Time,
+MyAnimeList, Goodreads and StoryGraph, and restores its own backups. You see every match before anything
 is written. AniList is not imported but connected: Frog keeps reading it from then
 on.
 
@@ -271,7 +279,9 @@ visible to anyone without an account.
 
 [TMDB](https://www.themoviedb.org), a community-built film and television
 database, with anime from [AniList](https://anilist.co) and title logos TMDB
-lacks from [fanart.tv](https://fanart.tv). Scores from IMDb, Rotten Tomatoes
+lacks from [fanart.tv](https://fanart.tv). Books and their covers come from
+[Open Library](https://openlibrary.org), and which films were made from them
+from [Wikidata](https://www.wikidata.org). Scores from IMDb, Rotten Tomatoes
 and Metacritic come through [MDBList](https://mdblist.com). Frog uses their free
 APIs and caches whatever it fetches.
 

@@ -7,7 +7,7 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import { episodeCode, longRuntime, plural } from '#lib/format';
 	import { titleHref } from '#lib/titles';
-	import type { Profile, ProfileCard } from '#lib/types';
+	import { isReading, type Profile, type ProfileCard } from '#lib/types';
 
 	function tiles(p: Profile) {
 		return [
@@ -121,14 +121,14 @@
 										</span>
 									{:else if card.kind === 'movie'}
 										<span class="ep faint">Film</span>
-									{:else if card.kind === 'manga' && card.progress}
+									{:else if isReading(card.kind) && card.progress}
 										<span class="ep">Chapter {card.progress.watched + 1}</span>
 									{/if}
 									{#if card.progress && card.progress.total > 0}
 										<span class="bar"><i style:width="{done}%"></i></span>
 										<span class="faint count">
 											{card.progress.watched} of {card.progress.total}
-											{card.kind === 'manga' ? 'chapters' : 'episodes'}
+											{isReading(card.kind) ? 'chapters' : 'episodes'}
 										</span>
 									{/if}
 								</span>

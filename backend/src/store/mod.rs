@@ -845,10 +845,12 @@ async fn local_progress(
         "SELECT l.title_id, COALESCE(l.progress, 0)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?
-            AND EXISTS (SELECT 1 FROM title_external x
-                         WHERE x.title_id = t.id AND x.provider = 'anilist' AND x.is_primary = 1)
-            AND NOT EXISTS (SELECT 1 FROM episode e
-                             WHERE e.title_id = t.id AND e.season_number > 0)",
+            AND (t.kind = 'book'
+                 OR (EXISTS (SELECT 1 FROM title_external x
+                              WHERE x.title_id = t.id AND x.provider = 'anilist'
+                                AND x.is_primary = 1)
+                     AND NOT EXISTS (SELECT 1 FROM episode e
+                                      WHERE e.title_id = t.id AND e.season_number > 0)))",
     )
     .bind(user_id)
     .fetch_all(pool)
@@ -857,13 +859,15 @@ async fn local_progress(
 }
 
 /// Whether a title's progress is a count rather than its ticked episodes: a
-/// title from AniList with no episode list, which every manga is.
+/// book, read by the chapter, or a title from AniList with no episode list,
+/// which every manga is.
 pub async fn is_counted(pool: &SqlitePool, title_id: i64) -> AppResult<bool> {
     let (counted,): (bool,) = sqlx::query_as(
-        "SELECT EXISTS (SELECT 1 FROM title_external x
+        "SELECT EXISTS (SELECT 1 FROM title WHERE id = ?1 AND kind = 'book')
+            OR (EXISTS (SELECT 1 FROM title_external x
                          WHERE x.title_id = ?1 AND x.provider = 'anilist' AND x.is_primary = 1)
-            AND NOT EXISTS (SELECT 1 FROM episode e
-                             WHERE e.title_id = ?1 AND e.season_number > 0)",
+                AND NOT EXISTS (SELECT 1 FROM episode e
+                                 WHERE e.title_id = ?1 AND e.season_number > 0))",
     )
     .bind(title_id)
     .fetch_one(pool)
@@ -932,8 +936,14 @@ pub struct LibraryFilter {
 impl LibraryFilter {
     /// Everything but the status, which `library_counts` must not narrow by.
     fn push_without_status(&self, q: &mut QueryBuilder<Sqlite>) {
-        if let Some(kind) = &self.kind {
-            q.push(" AND t.kind = ").push_bind(kind.clone());
+        // Books are on the bookshelf, and in the library only when asked for.
+        match &self.kind {
+            Some(kind) => {
+                q.push(" AND t.kind = ").push_bind(kind.clone());
+            }
+            None => {
+                q.push(" AND t.kind != 'book'");
+            }
         }
         if let Some(genre) = &self.genre {
             q.push(" AND t.genres_json LIKE ")

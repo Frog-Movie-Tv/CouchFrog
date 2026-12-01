@@ -159,7 +159,7 @@ fn rated_filter(scope: &Scope) -> String {
     } else {
         format!(
             "{} AND l.rating IS NOT NULL
-             AND l.title_id IN (SELECT id FROM title WHERE kind != 'manga')",
+             AND l.title_id IN (SELECT id FROM title WHERE kind NOT IN ('manga', 'book'))",
             scope.mine()
         )
     }
@@ -181,7 +181,7 @@ async fn mean_rating(scope: &Scope, pool: &SqlitePool) -> AppResult<Option<f64>>
 async fn library_by_status(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<(String, i64)>> {
     Ok(sqlx::query_as(
         "SELECT l.status, COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind != 'manga'
+          WHERE l.user_id = ? AND t.kind NOT IN ('manga', 'book')
           GROUP BY l.status",
     )
     .bind(user_id)
@@ -496,6 +496,7 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
     .bind(user_id)
     .fetch_one(pool)
     .await?;
+    let books = crate::bookshelf::count(pool, user_id).await?;
 
     // The person watched with most, among those this account may still see.
     let shown = crate::store::shown_to(pool, user_id).await?;
@@ -519,6 +520,7 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         "most_with": most_with,
         // Whether there is a manga half to offer.
         "manga": manga,
+        "books": books,
         "totals": {
             "films": films,
             "episodes": episodes,
@@ -568,6 +570,24 @@ type MangaFactRow = (
 /// read, dated or not (`library_entry.progress`); a year counts the chapters
 /// read in it, and the manga read in it.
 pub async fn manga(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<Value> {
+    reading(state, user_id, q, "manga").await
+}
+
+/// The books half of Stats: the same as manga's, for the bookshelf.
+pub async fn books(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<Value> {
+    reading(state, user_id, q, "book").await
+}
+
+/// A reading half of Stats, for manga or books (`kind`, one of the two).
+async fn reading(
+    state: &AppState,
+    user_id: i64,
+    q: &StatsQuery,
+    kind: &'static str,
+) -> AppResult<Value> {
+    if !matches!(kind, "manga" | "book") {
+        return Err(AppError::BadRequest("only manga and books are read".into()));
+    }
     if q.year.is_some_and(|y| !(1900..=2100).contains(&y)) {
         return Err(AppError::BadRequest(
             "year must be between 1900 and 2100".into(),
@@ -578,16 +598,20 @@ pub async fn manga(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
     let year = q.year.map(|y| y.to_string()).unwrap_or_default();
     // Every manga in the library, or those read in the year. ?1 is the
     // account and ?2 the year ('' for all time) in every query below.
-    let titles = "SELECT l.title_id FROM library_entry l JOIN title t ON t.id = l.title_id
-                   WHERE l.user_id = ?1 AND t.kind = 'manga'
-                     AND (?2 = '' OR l.title_id IN (SELECT r.title_id FROM chapter_read r
-                           WHERE r.user_id = ?1 AND substr(r.read_at, 1, 4) = ?2))";
+    let titles = format!(
+        "SELECT l.title_id FROM library_entry l JOIN title t ON t.id = l.title_id
+          WHERE l.user_id = ?1 AND t.kind = '{kind}'
+            AND (?2 = '' OR l.title_id IN (SELECT r.title_id FROM chapter_read r
+                  WHERE r.user_id = ?1 AND substr(r.read_at, 1, 4) = ?2))"
+    );
 
     let years: Vec<(String,)> = sqlx::query_as(
-        "SELECT DISTINCT substr(read_at, 1, 4) FROM chapter_read
-          WHERE user_id = ? ORDER BY 1 DESC",
+        "SELECT DISTINCT substr(r.read_at, 1, 4) FROM chapter_read r
+           JOIN title t ON t.id = r.title_id
+          WHERE r.user_id = ? AND t.kind = ? ORDER BY 1 DESC",
     )
     .bind(me)
+    .bind(kind)
     .fetch_all(pool)
     .await?;
     let years: Vec<i32> = years
@@ -758,6 +782,7 @@ pub async fn manga(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         "facts": facts,
         "totals": {
             "manga": manga,
+            "titles": manga,
             "chapters": chapters,
             "completed": completed,
             "days": days,
@@ -780,7 +805,7 @@ pub async fn manga(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         "top": top
             .into_iter()
             .map(|(id, name, poster_path, chapters, rating)| json!({
-                "id": id, "kind": "manga", "name": name, "poster_path": poster_path,
+                "id": id, "kind": kind, "name": name, "poster_path": poster_path,
                 "chapters": chapters, "rating": rating,
             }))
             .collect::<Vec<_>>(),
@@ -866,7 +891,7 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
     let unit = unit_of(q.unit.as_deref())?;
     let pool = &state.pool;
 
-    if q.half.as_deref() == Some("manga") {
+    if matches!(q.half.as_deref(), Some("manga" | "books")) {
         let me = user_id;
         let year = q.year.map(|y| y.to_string()).unwrap_or_default();
         let unit = unit.unwrap_or_default();

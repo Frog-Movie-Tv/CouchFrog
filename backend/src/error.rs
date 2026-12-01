@@ -31,6 +31,9 @@ pub enum AppError {
     Tmdb(String),
     #[error("AniList request failed: {0}")]
     AniList(String),
+    /// Open Library or Wikidata, where books and their adaptations come from.
+    #[error("book source request failed: {0}")]
+    Books(String),
     #[error(transparent)]
     Db(#[from] sqlx::Error),
     #[error(transparent)]
@@ -51,7 +54,9 @@ impl AppError {
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             AppError::TmdbUnconfigured => StatusCode::SERVICE_UNAVAILABLE,
-            AppError::Tmdb(_) | AppError::AniList(_) => StatusCode::BAD_GATEWAY,
+            AppError::Tmdb(_) | AppError::AniList(_) | AppError::Books(_) => {
+                StatusCode::BAD_GATEWAY
+            }
             AppError::Db(sqlx::Error::RowNotFound) => StatusCode::NOT_FOUND,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -77,6 +82,10 @@ impl IntoResponse for AppError {
             AppError::AniList(detail) => {
                 tracing::error!(%detail, "AniList request failed");
                 "Could not reach AniList. Try again in a minute.".to_string()
+            }
+            AppError::Books(detail) => {
+                tracing::error!(%detail, "book source request failed");
+                "Could not reach Open Library. Try again in a minute.".to_string()
             }
             other => other.to_string(),
         };

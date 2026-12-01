@@ -31,6 +31,43 @@ pub struct Config {
     /// the browser extension that Settings installs from here. Only tests and
     /// forks point this elsewhere.
     pub extension_releases: String,
+    /// Where books and the films made from them come from. None needs a key.
+    pub books: BookSources,
+}
+
+/// Open Library for books and their covers, Wikidata for which film or show
+/// was made from which book. Public, free and keyless; only tests point
+/// them elsewhere.
+#[derive(Clone, Debug)]
+pub struct BookSources {
+    pub openlibrary_url: String,
+    pub covers_url: String,
+    pub wikidata_url: String,
+    /// An address Open Library and Wikidata may write to about this Frog's
+    /// requests (`FROG_CONTACT`). Open Library lets a caller that names one
+    /// ask three times as often. Optional: without it Frog asks once a second.
+    pub contact: Option<String>,
+}
+
+impl BookSources {
+    fn from_env() -> Self {
+        Self {
+            openlibrary_url: env_or("OPENLIBRARY_API_URL", "https://openlibrary.org"),
+            covers_url: env_or("OPENLIBRARY_COVERS_URL", "https://covers.openlibrary.org"),
+            wikidata_url: env_or("WIKIDATA_SPARQL_URL", "https://query.wikidata.org/sparql"),
+            contact: env_opt("FROG_CONTACT"),
+        }
+    }
+
+    /// Nowhere at all, for tests that must never reach a real site.
+    pub fn offline() -> Self {
+        Self {
+            openlibrary_url: "http://127.0.0.1:9".into(),
+            covers_url: "http://127.0.0.1:9".into(),
+            wikidata_url: "http://127.0.0.1:9".into(),
+            contact: None,
+        }
+    }
 }
 
 /// A free personal key from fanart.tv. Sent as a header, so it is in no
@@ -171,6 +208,7 @@ impl Config {
                 "FROG_EXTENSION_RELEASES",
                 "https://github.com/Frog-Movie-Tv/Frog/releases",
             ),
+            books: BookSources::from_env(),
         })
     }
 

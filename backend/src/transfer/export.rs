@@ -128,13 +128,13 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
         .fetch_all(&state.pool)
         .await?;
 
-        let reads = if kind == "manga" {
+        let reads = if kind == "manga" || kind == "book" {
             store::held_reads(&state.pool, user_id, title_id).await?
         } else {
             Vec::new()
         };
 
-        titles.push(json!({
+        let mut title = json!({
             "id": title_id,
             "ids": {
                 "tmdb": ids.tmdb,
@@ -177,7 +177,12 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
                     "season": season, "episode": episode, "watched_at": at, "with": username,
                 }))
                 .collect::<Vec<_>>(),
-        }));
+        });
+        // A book's only id; films and shows keep the shape they always had.
+        if !ids.openlibrary.is_empty() {
+            title["ids"]["openlibrary"] = json!(ids.openlibrary);
+        }
+        titles.push(title);
     }
 
     let settings: Option<(String,)> =
@@ -235,6 +240,7 @@ pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
             match kind.as_str() {
                 "tv" => "Show",
                 "manga" => "Manga",
+                "book" => "Book",
                 _ => "Film",
             },
             tmdb_id_of(tmdb.as_deref())

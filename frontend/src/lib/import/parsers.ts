@@ -57,6 +57,18 @@ export const SOURCES: SourceFormat[] = [
 		accept: '.csv,.zip'
 	},
 	{
+		id: 'goodreads',
+		label: 'Goodreads',
+		hint: 'The CSV from My Books → Import and export.',
+		accept: '.csv'
+	},
+	{
+		id: 'storygraph',
+		label: 'StoryGraph',
+		hint: 'The CSV from Manage Account → Export StoryGraph Library.',
+		accept: '.csv'
+	},
+	{
 		id: 'frog',
 		label: 'Frog backup',
 		hint: 'A frog-library.json written by this app.',
@@ -221,6 +233,90 @@ function readTvTimeCsv(name: string, text: string): Incoming[] {
 }
 
 /**
+ * An ISBN as a book tracker writes it, digits only. Goodreads wraps it as a
+ * formula (`="9781649377371"`) so a spreadsheet keeps its leading zeros, and
+ * StoryGraph writes its own id in the same column for a book with none.
+ */
+function isbnOf(value: string): string | null {
+	const digits = value.replace(/[^0-9Xx]/g, '').toUpperCase();
+	return digits.length === 13 || digits.length === 10 ? digits : null;
+}
+
+/** A book tracker's shelf in Frog's words; a shelf of one's own is planned. */
+function bookStatus(shelf: string): Status {
+	const s = shelf.trim().toLowerCase();
+	if (s === 'read') return 'completed';
+	if (s === 'currently-reading') return 'watching';
+	if (s === 'paused' || s === 'on-hold') return 'paused';
+	if (/did-not-finish|dnf|abandon/.test(s)) return 'dropped';
+	return 'planned';
+}
+
+/** Five stars to Frog's hundred; Goodreads whole, StoryGraph in quarters. */
+function starRating(value: string): number | null {
+	const n = Number(value);
+	return Number.isFinite(n) && n > 0 ? Math.round((n / 5) * 100) : null;
+}
+
+/** A finished book: the day it was read, and how often it was read again. */
+function finished(row: Incoming, read: string | null, count: string) {
+	if (row.status !== 'completed') return;
+	row.watched_at = read;
+	row.finished_at = read ? read.slice(0, 10) : null;
+	const times = Number(count);
+	if (Number.isFinite(times) && times > 1) row.rewatches = times - 1;
+}
+
+/** Goodreads: one row per book, its shelf in Exclusive Shelf. */
+function readGoodreadsCsv(text: string): Incoming[] {
+	return csvRecords(text)
+		.map((r) => {
+			const title = pick(r, 'title');
+			if (!title) return null;
+			const row = newRow(title, 'Goodreads');
+			row.kind = 'book';
+			row.author = pick(r, 'author') || null;
+			row.isbn = isbnOf(pick(r, 'isbn13')) ?? isbnOf(pick(r, 'isbn'));
+			row.year = toYear(pick(r, 'original publication year', 'year published'));
+			row.rating = starRating(pick(r, 'my rating'));
+			row.status = bookStatus(pick(r, 'exclusive shelf'));
+			finished(row, toDate(pick(r, 'date read')), pick(r, 'read count'));
+			return row;
+		})
+		.filter((r): r is Incoming => r !== null);
+}
+
+/**
+ * StoryGraph: one row per book. Dates Read lists each reading as
+ * `start-end`, the last one latest; Last Date Read is the day it ended.
+ */
+function readStoryGraphCsv(text: string): Incoming[] {
+	return csvRecords(text)
+		.map((r) => {
+			const title = pick(r, 'title');
+			if (!title) return null;
+			const row = newRow(title, 'StoryGraph');
+			row.kind = 'book';
+			row.author = pick(r, 'authors').split(',')[0].trim() || null;
+			row.isbn = isbnOf(pick(r, 'isbn/uid', 'isbn'));
+			row.rating = starRating(pick(r, 'star rating'));
+			row.status = bookStatus(pick(r, 'read status'));
+			const readings = pick(r, 'dates read')
+				.split(',')
+				.map((d) => d.trim())
+				.filter(Boolean);
+			const last = readings.at(-1)?.split('-') ?? [];
+			const started = last.length === 2 ? toDate(last[0]) : null;
+			if (started && row.status !== 'planned') row.started_at = started.slice(0, 10);
+			const ended =
+				toDate(pick(r, 'last date read')) ?? (last.length ? toDate(last.at(-1)!) : null);
+			finished(row, ended, pick(r, 'read count'));
+			return row;
+		})
+		.filter((r): r is Incoming => r !== null);
+}
+
+/**
  * Frog's own backup: ids are exact, so nothing needs guessing. Version 2
  * lists every provider id (`ids`); version 1 wrote an anime TMDB lacks as
  * its AniList id made negative. The Frog id a backup carries is left out on
@@ -241,8 +337,14 @@ function readFrogJson(text: string): Incoming[] {
 	return data.titles.map((raw) => {
 		const t = raw as Record<string, unknown>;
 		const row = newRow(String(t.name ?? 'Unknown'), 'Frog backup');
-		row.kind = t.kind === 'tv' || t.kind === 'manga' ? t.kind : 'movie';
-		const ids = (t.ids ?? {}) as { anilist?: unknown[]; imdb?: unknown[] };
+		row.kind = t.kind === 'tv' || t.kind === 'manga' || t.kind === 'book' ? t.kind : 'movie';
+		const ids = (t.ids ?? {}) as {
+			anilist?: unknown[];
+			imdb?: unknown[];
+			openlibrary?: unknown[];
+		};
+		const work = Array.isArray(ids.openlibrary) ? ids.openlibrary[0] : null;
+		row.openlibrary_id = typeof work === 'number' ? work : null;
 		const tmdb = typeof t.tmdb_id === 'number' ? t.tmdb_id : null;
 		row.tmdb_id = tmdb !== null && tmdb > 0 ? tmdb : null;
 		const anilist = Array.isArray(ids.anilist) ? ids.anilist[0] : null;
@@ -382,6 +484,10 @@ function readOne(format: string, name: string, text: string): Incoming[] {
 			return readFrogJson(text);
 		case 'mal':
 			return readMalXml(text);
+		case 'goodreads':
+			return readGoodreadsCsv(text);
+		case 'storygraph':
+			return readStoryGraphCsv(text);
 		default:
 			throw new Error('Unknown format.');
 	}
@@ -405,7 +511,11 @@ export function dedupe(rows: Incoming[]): Incoming[] {
 				? `i${row.imdb_id}`
 				: row.anilist_id
 					? `a${row.anilist_id}`
-					: `${row.title.toLowerCase()}|${row.year ?? ''}|${row.season ?? ''}|${row.episode_offset ?? 0}`;
+					: row.openlibrary_id
+						? `b${row.openlibrary_id}`
+						: row.isbn
+							? `n${row.isbn}`
+							: `${row.title.toLowerCase()}|${row.year ?? ''}|${row.season ?? ''}|${row.episode_offset ?? 0}`;
 
 		const existing = byTitle.get(id);
 		if (!existing) {

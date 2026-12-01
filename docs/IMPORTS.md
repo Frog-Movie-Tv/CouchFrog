@@ -27,7 +27,7 @@ a new source is a new reader and nothing else.
 |                                      |                                                                                                                    |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `frontend/src/lib/import/common.ts`  | `Incoming`, CSV reading, date and year helpers, `newRow`                                                           |
-| `frontend/src/lib/import/parsers.ts` | One reader per format (Letterboxd, IMDb, Trakt, TV Time, Frog backup), unzipping, `dedupe`                         |
+| `frontend/src/lib/import/parsers.ts` | One reader per format (Letterboxd, IMDb, Trakt, TV Time, Goodreads, StoryGraph, Frog backup), unzipping, `dedupe`  |
 | `frontend/src/lib/import/anime.ts`   | Anime trackers: season and part from a title (`animeTitle`), MyAnimeList XML                                       |
 | `frontend/src/lib/import/netflix.ts` | Netflix viewing history: grouping plays into shows and seasons, then settling them with TMDB's answer              |
 | `frontend/src/lib/import/rows.ts`    | Turning settled rows into what `apply` takes                                                                       |
@@ -51,6 +51,14 @@ a new source is a new reader and nothing else.
   the same name in the same year, the same casing, the same letters. A year
   more than one off (and not a later season), a near name, or a namesake of
   the other kind is said in `note`.
+- **Books** (Goodreads, StoryGraph) are matched on Open Library only: the
+  work a Frog backup names, else the ISBN (Goodreads' `="…"` wrapping taken
+  off), both exact; else the name with the first author, English books
+  only, with Goodreads' series in brackets left off when the full name finds
+  nothing. A shelf becomes a status (read is completed, currently-reading
+  watching, to-read and any shelf of one's own planned, did-not-finish
+  dropped, paused paused); five stars go to a hundred; a read count past one
+  is rereads. They land on the Bookshelf, never in the library.
 - **Conflicts:** `skip` leaves a tracked title exactly as it is. `overwrite`
   takes the file's status, rating (an empty one too) and favourite.
   `merge` only moves the status forward, fills an empty rating and adds a

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { goto } from '$app/navigation';
 	import { api, img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
@@ -260,6 +261,8 @@
 
 		busy = false;
 		step = 'done';
+		// Books open the Bookshelf in the menu.
+		if (todo.some((r) => r.chosen?.kind === 'book')) bookshelf.changed();
 	}
 
 	function choose(row: Row, candidate: SearchItem) {

@@ -1,6 +1,11 @@
 import { settings } from './settings.svelte';
 
-export type Kind = 'movie' | 'tv' | 'manga';
+export type Kind = 'movie' | 'tv' | 'manga' | 'book';
+
+/** Whether a kind of title is read, by the chapter, rather than watched. */
+export function isReading(kind: Kind | null | undefined): boolean {
+	return kind === 'manga' || kind === 'book';
+}
 
 export type Status = 'watching' | 'completed' | 'planned' | 'paused' | 'dropped';
 
@@ -20,6 +25,14 @@ const READING_LABEL: Partial<Record<Status, string>> = {
 	planned: 'Plan to read'
 };
 
+/** A book's, as a bookshelf says them. */
+const BOOK_LABEL: Partial<Record<Status, string>> = {
+	watching: 'Reading',
+	planned: 'Want to read',
+	completed: 'Read',
+	dropped: 'Did not finish'
+};
+
 /**
  * A status as a title of this kind says it: the person's own name for it if
  * they chose one in Settings, a reader's word for a manga, else Frog's.
@@ -27,6 +40,7 @@ const READING_LABEL: Partial<Record<Status, string>> = {
 export function statusLabel(status: Status, kind?: Kind | null): string {
 	const own = settings.current.statusNames?.[status]?.trim();
 	if (own) return own;
+	if (kind === 'book') return BOOK_LABEL[status] || STATUS_LABEL[status];
 	return (kind === 'manga' && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
@@ -34,14 +48,16 @@ export function statusLabel(status: Status, kind?: Kind | null): string {
 export const KIND_LABEL: Record<Kind, string> = {
 	movie: 'Film',
 	tv: 'Show',
-	manga: 'Manga'
+	manga: 'Manga',
+	book: 'Book'
 };
 
 /** The icon that stands for each kind of title. */
-export const KIND_ICON: Record<Kind, 'film' | 'tv' | 'book-open'> = {
+export const KIND_ICON: Record<Kind, 'film' | 'tv' | 'book-open' | 'books'> = {
 	movie: 'film',
 	tv: 'tv',
-	manga: 'book-open'
+	manga: 'book-open',
+	book: 'books'
 };
 
 export interface Palette {
@@ -80,6 +96,8 @@ export interface LibraryItem {
 	runtime: number | null;
 	episode_count: number | null;
 	season_count: number | null;
+	/** A book's length, from its English edition. */
+	pages?: number | null;
 	tmdb_vote: number | null;
 	collection_id: number | null;
 	genres: string[];
@@ -140,6 +158,10 @@ export interface SearchItem {
 	tmdb_id: number | null;
 	/** AniList's id, for an anime TMDB lacks. */
 	anilist_id?: number | null;
+	/** Open Library's work, for a book. */
+	openlibrary_id?: number | null;
+	/** Who wrote a book. */
+	authors?: string[];
 	/** Frog's id, when the title is in your library. */
 	id?: number | null;
 	name: string;
@@ -281,14 +303,32 @@ export interface TitleDetail {
 		tmdb: { kind: Kind; id: number } | null;
 		anilist: number[];
 		imdb: string[];
-		primary: 'tmdb' | 'anilist' | null;
+		openlibrary?: number[];
+		primary: 'tmdb' | 'anilist' | 'openlibrary' | null;
 	};
+	/** A book's authors, by name. */
+	authors?: string[];
+	/** How many editions Open Library lists of a book. */
+	editions?: number | null;
 	/** Known from AniList alone: no TMDB entry, so no cast, seasons or links. */
 	anilist_only?: boolean;
 	/** My time with it, while it is in my library. */
 	history?: TitleHistory | null;
 	/** Others on this Frog with it in their library. */
 	others?: OtherWatcher[];
+}
+
+/** A book or manga and the films and shows made from it, either way round. */
+export interface Adaptations {
+	based_on: SearchItem[];
+	adapted_as: SearchItem[];
+}
+
+export interface Bookshelf {
+	count: number;
+	hidden: boolean;
+	/** It has a book, and is not hidden. */
+	shown: boolean;
 }
 
 export interface TitleHistory {
@@ -451,6 +491,8 @@ export interface FullStats {
 	library: Partial<Record<Status, number>>;
 	/** Manga in the library: whether Stats has a manga half. */
 	manga: number;
+	/** Books on the bookshelf: whether Stats has a books half. */
+	books?: number;
 	/** Who you said you watched with most, in the year or all time. */
 	most_with: { username: string; display_name: string | null; watches: number } | null;
 	totals: {
@@ -1032,6 +1074,8 @@ export interface Profile {
 	joined: string;
 	public: boolean;
 	me: boolean;
+	/** They have books, and show their bookshelf. */
+	bookshelf?: boolean;
 	/** Absent on your own profile, and until five rated titles are shared. */
 	taste: { percent: number; shared: number } | null;
 	avatar: string | null;

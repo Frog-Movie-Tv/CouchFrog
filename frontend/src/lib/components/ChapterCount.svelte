@@ -5,9 +5,11 @@
 	import Icon from './Icon.svelte';
 
 	/*
-	 * How far into a manga: chapters read, a step either way or typed. Taps
-	 * count up at once and are saved together a moment after the last one,
-	 * so reading through ten chapters is ten taps and one request.
+	 * How far into a manga or a book: chapters read, a step either way or
+	 * typed. Taps count up at once and are saved together a moment after the
+	 * last one, so reading through ten chapters is ten taps and one request.
+	 * A book's chapters are counted by its readers, not Open Library, so its
+	 * total can be set here, for everyone reading it.
 	 */
 
 	interface Props {
@@ -36,6 +38,23 @@
 		pending += 1;
 		clearTimeout(timer);
 		timer = setTimeout(save, 450);
+	}
+
+	const book = $derived(item.kind === 'book');
+	let editingTotal = $state(false);
+
+	async function setTotal(raw: string) {
+		if (!editingTotal) return;
+		editingTotal = false;
+		const n = raw.trim() === '' ? null : Math.round(Number(raw));
+		if (n !== null && (!Number.isFinite(n) || n < 1)) return;
+		if (n === (total ?? null)) return;
+		try {
+			await api.setChapters(item.id, n);
+			onchange((await api.title(item.id)).item);
+		} catch (e) {
+			toasts.error(e);
+		}
 	}
 
 	async function save() {
@@ -79,8 +98,34 @@
 					if (e.key === 'Enter') e.currentTarget.blur();
 				}}
 			/>
-			{#if total}<span class="faint">of {total}</span>{/if}
+			{#if book && editingTotal}
+				<span class="faint">of</span>
+				<!-- svelte-ignore a11y_autofocus -->
+				<input
+					type="number"
+					inputmode="numeric"
+					min="1"
+					max="2000"
+					value={total ?? ''}
+					autofocus
+					aria-label="Chapters in the book"
+					onblur={(e) => setTotal(e.currentTarget.value)}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') e.currentTarget.blur();
+						if (e.key === 'Escape') editingTotal = false;
+					}}
+				/>
+			{:else if total}<span class="faint">of {total}</span>{/if}
 		</label>
+		{#if book && !editingTotal}
+			<button
+				class="btn ghost small"
+				title="How many chapters the book has"
+				onclick={() => (editingTotal = true)}
+			>
+				{total ? 'Edit' : 'Set chapters'}
+			</button>
+		{/if}
 		<button
 			class="btn icon step"
 			aria-label="One more chapter"

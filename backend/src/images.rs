@@ -99,6 +99,26 @@ pub async fn cached_image(
         )
         .await;
     }
+    // Book covers from Open Library, by the cover's number. A small card
+    // takes its middle size, anything larger the large one. Open Library
+    // sends the picture on from its archive, which the client follows.
+    if let Some(rest) = trimmed.strip_prefix("openlibrary/") {
+        let Some(cover) = rest.parse::<i64>().ok().filter(|c| *c > 0) else {
+            return Err(AppError::BadRequest("bad image path".into()));
+        };
+        let letter = if matches!(size, "w92" | "w154" | "w185") {
+            'M'
+        } else {
+            'L'
+        };
+        let base = state.config.books.covers_url.trim_end_matches('/');
+        return remote_image(
+            state,
+            &format!("openlibrary/{cover}-{letter}"),
+            &format!("{base}/b/id/{cover}-{letter}.jpg?default=false"),
+        )
+        .await;
+    }
     // Title logos from fanart.tv, for titles TMDB has none for.
     if let Some(rest) = trimmed.strip_prefix("fanart/") {
         if rest.is_empty() || rest.contains("..") {

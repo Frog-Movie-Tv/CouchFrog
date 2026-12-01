@@ -12,7 +12,7 @@
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched } from '#lib/when.svelte';
-	import { KIND_ICON, type Companion, type Kind } from '#lib/types';
+	import { isReading, KIND_ICON, type Companion, type Kind } from '#lib/types';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { namesOf, peoplePicker, reachable } from '#lib/people.svelte';
 
@@ -150,7 +150,7 @@
 	}
 
 	async function changeDate(entry: Entry) {
-		const manga = entry.kind === 'manga';
+		const manga = isReading(entry.kind);
 		const what = entry.film ? 'Film' : plural(entry.count, manga ? 'chapter' : 'episode');
 		const answer = await whenWatched.ask(entry.title, `${what} on ${prettyDate(entry.day)}`, {
 			allowToday: false,
@@ -163,7 +163,7 @@
 		try {
 			const { changed } = await api.redateDiary(entry.id, entry.day, answer);
 			toasts.push(
-				entry.kind === 'manga'
+				isReading(entry.kind)
 					? answer.when === 'unknown'
 						? `${plural(changed, 'chapter')} moved out of the diary`
 						: `${plural(changed, 'chapter')} redated`
@@ -208,7 +208,7 @@
 			title: entry.title,
 			items: () => [
 				{ label: 'Change date', icon: 'calendar', run: () => changeDate(entry) },
-				...(entry.kind !== 'manga' && reachable.together
+				...(!isReading(entry.kind) && reachable.together
 					? [{ label: 'Watched with…', icon: 'users' as const, run: () => watchedWith(entry) }]
 					: [])
 			]
@@ -278,7 +278,7 @@
 											{#if entry.imported}<span class="tag">Imported</span>{/if}
 										</span>
 										<span class="detail">
-											{#if entry.kind === 'manga'}
+											{#if isReading(entry.kind)}
 												{chapterRange(entry.chapters ?? [])}
 												{#if entry.count > 1}· {plural(entry.count, 'chapter')}{/if}
 											{:else if entry.film}
@@ -296,7 +296,7 @@
 										</span>
 									</button>
 
-									{#if (entry.film || entry.kind === 'manga') && entry.rating !== null}
+									{#if (entry.film || isReading(entry.kind)) && entry.rating !== null}
 										<span class="score"><Score value={entry.rating} /></span>
 									{:else if entry.episodes.length === 1 && entry.episodes[0].rating !== null}
 										<span class="score"><Score value={entry.episodes[0].rating} /></span>

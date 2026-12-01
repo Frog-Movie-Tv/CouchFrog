@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type ProfileTab = 'overview' | 'library' | 'ratings' | 'badges' | 'compare';
+	export type ProfileTab = 'overview' | 'library' | 'bookshelf' | 'ratings' | 'badges' | 'compare';
 </script>
 
 <script lang="ts">
@@ -45,6 +45,10 @@
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview', href: base },
 		{ id: 'library', label: 'Library', href: `${base}/library` },
+		// Only for someone with books who shows them.
+		...(profile.bookshelf
+			? [{ id: 'bookshelf', label: 'Bookshelf', href: `${base}/bookshelf` }]
+			: []),
 		{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` },
 		{ id: 'badges', label: 'Badges', href: `${base}/badges` },
 		...(profile.me ? [] : [{ id: 'compare', label: 'Compare', href: `${base}/compare` }])

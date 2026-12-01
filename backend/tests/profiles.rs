@@ -43,6 +43,7 @@ impl Harness {
             anilist: None,
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
+            books: frog::config::BookSources::offline(),
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };

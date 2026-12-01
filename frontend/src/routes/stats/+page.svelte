@@ -40,10 +40,19 @@
 	 * Two halves, as AniList keeps its own: films and shows, from what was
 	 * watched, and manga, from what was read. Each has its own years.
 	 */
-	type Half = 'watching' | 'manga';
+	type Half = 'watching' | 'manga' | 'books';
 
 	const yearParam = $derived(Number(page.url.searchParams.get('year')) || null);
-	const half = $derived<Half>(page.url.searchParams.get('half') === 'manga' ? 'manga' : 'watching');
+	const half = $derived<Half>(
+		page.url.searchParams.get('half') === 'manga'
+			? 'manga'
+			: page.url.searchParams.get('half') === 'books'
+				? 'books'
+				: 'watching'
+	);
+	/** Manga and books are read, and share one way of being counted. */
+	const reading = $derived(half === 'manga' || half === 'books');
+	const readKind = $derived(half === 'books' ? 'book' : 'manga');
 
 	let stats = $state<FullStats | null>(null);
 	let manga = $state<MangaStats | null>(null);
@@ -77,13 +86,15 @@
 	});
 
 	$effect(() => {
-		if (!session.authenticated || half !== 'manga') return;
+		if (!session.authenticated || !reading) return;
 		const year = yearParam;
+		const ask = half === 'books' ? api.bookStats : api.mangaStats;
 		void tries;
 		let stale = false;
 		mangaFailed = null;
-		void api
-			.mangaStats(year ?? undefined)
+		manga = null;
+		mangaFilter = {};
+		void ask(year ?? undefined)
 			.then((m) => {
 				if (!stale) manga = m;
 			})
@@ -98,19 +109,20 @@
 	const library = $derived(stats?.library ?? null);
 	/** Manga get a half of their own once there are any. */
 	const hasManga = $derived((stats?.manga ?? 0) > 0 || half === 'manga');
+	const hasBooks = $derived((stats?.books ?? 0) > 0 || half === 'books');
 
 	const yearOptions = $derived([
 		{ value: 'all', label: 'All time' },
-		...((half === 'manga' ? manga?.years : stats?.years) ?? []).map((y) => ({
+		...((reading ? manga?.years : stats?.years) ?? []).map((y) => ({
 			value: String(y),
 			label: String(y)
 		}))
 	]);
-	const shownYear = $derived(half === 'manga' ? (manga?.year ?? null) : (stats?.year ?? null));
+	const shownYear = $derived(reading ? (manga?.year ?? null) : (stats?.year ?? null));
 
 	function address(nextHalf: Half, year: string | null): string {
 		const parts: string[] = [];
-		if (nextHalf === 'manga') parts.push('half=manga');
+		if (nextHalf !== 'watching') parts.push(`half=${nextHalf}`);
 		if (year && year !== 'all') parts.push(`year=${encodeURIComponent(year)}`);
 		return parts.length ? `/stats?${parts.join('&')}` : '/stats';
 	}
@@ -187,7 +199,7 @@
 			});
 		}
 		if (mangaFilter.status) {
-			out.push({ key: 'status', label: statusLabel(mangaFilter.status as Status, 'manga') });
+			out.push({ key: 'status', label: statusLabel(mangaFilter.status as Status, readKind) });
 		}
 		return out;
 	});
@@ -268,7 +280,7 @@
 	let extra = $state<StatsNarrow | null>(null);
 	let mangaExtra = $state<StatsNarrow | null>(null);
 	function narrowFrom(
-		half: 'watching' | 'manga',
+		half: 'watching' | 'manga' | 'books',
 		ids: number[] | undefined,
 		unit: string | undefined,
 		year: number | null,
@@ -295,7 +307,7 @@
 	);
 	$effect(() =>
 		narrowFrom(
-			'manga',
+			half === 'books' ? 'books' : 'manga',
 			mangaNarrowed?.ids,
 			mangaFilter.unit,
 			manga?.year ?? null,
@@ -386,7 +398,7 @@
 				{#each list as person, i (person.tmdb_id)}
 					{@const src = img(person.image, 'w185')}
 					<li>
-						<a class="person" href="{base}/{person.tmdb_id}">
+						<a class="person" href={base ? `${base}/${person.tmdb_id}` : undefined}>
 							<span class="rank">{i + 1}</span>
 							<span class="avatar" class:logo>
 								{#if src}
@@ -442,10 +454,18 @@
 		<Spinner label="Counting" />
 	{:else if manga.totals.manga === 0}
 		<Empty
-			title={manga.year ? `Nothing read in ${manga.year}` : 'No manga yet'}
+			title={manga.year
+				? `Nothing read in ${manga.year}`
+				: half === 'books'
+					? 'No books yet'
+					: 'No manga yet'}
 			hint="Count the chapters you read and they show up here."
 		>
-			<a class="btn primary" href="/search">Find a manga</a>
+			{#if half === 'books'}
+				<a class="btn primary" href="/search?type=books">Find a book</a>
+			{:else}
+				<a class="btn primary" href="/search">Find a manga</a>
+			{/if}
 		</Empty>
 	{:else}
 		<div class="body">
@@ -453,7 +473,11 @@
 				<div class="tile card hero">
 					<span class="eyebrow">Chapters read</span>
 					<strong>{mTotals.chapters.toLocaleString()}</strong>
-					<span class="faint">{plural(mTotals.manga, 'manga', 'manga')}</span>
+					<span class="faint"
+						>{half === 'books'
+							? plural(mTotals.manga, 'book')
+							: plural(mTotals.manga, 'manga', 'manga')}</span
+					>
 				</div>
 				<div class="tile card">
 					<span class="eyebrow">Completed</span>
@@ -517,7 +541,7 @@
 
 			{#if mTop.length}
 				<section class="block">
-					<Rail title="Top manga" width="112px">
+					<Rail title={half === 'books' ? 'Top books' : 'Top manga'} width="112px">
 						{#each mTop as t, i (t.id)}
 							{@const src = img(t.poster_path, 'w185')}
 							<a href={titleHref(t)} class="top">
@@ -573,7 +597,11 @@
 					{#if mRatings.some((n) => n > 0)}
 						<section class="block card panel">
 							<h2>Ratings</h2>
-							<div class="columns" role="group" aria-label="How you rate manga">
+							<div
+								class="columns"
+								role="group"
+								aria-label={half === 'books' ? 'How you rate books' : 'How you rate manga'}
+							>
 								{#each mRatings as n, i (i)}
 									<button
 										type="button"
@@ -597,7 +625,11 @@
 					{#if mangaStatusTotal > 0}
 						<section class="block card panel">
 							<h2>Status</h2>
-							<div class="bar" role="group" aria-label="Manga by status">
+							<div
+								class="bar"
+								role="group"
+								aria-label={half === 'books' ? 'Books by status' : 'Manga by status'}
+							>
 								{#each STATUSES as s (s)}
 									{@const n = mStatus[s] ?? 0}
 									{#if n > 0}
@@ -607,11 +639,11 @@
 											class:on={mOn('status', s)}
 											class:off={mOff('status', s)}
 											aria-pressed={mOn('status', s)}
-											aria-label="{statusLabel(s, 'manga')}: {n}"
+											aria-label="{statusLabel(s, readKind)}: {n}"
 											disabled={!manga.facts}
 											data-status={s}
 											style:flex-grow={n}
-											title="{statusLabel(s, 'manga')}: {n}"
+											title="{statusLabel(s, readKind)}: {n}"
 											onclick={() => pickManga('status', s)}
 										></button>
 									{/if}
@@ -632,7 +664,7 @@
 												onclick={() => pickManga('status', s)}
 											>
 												<span class="swatch" data-status={s}></span>
-												{statusLabel(s, 'manga')}
+												{statusLabel(s, readKind)}
 												<span class="faint">{n}</span>
 											</button>
 										</li>
@@ -644,7 +676,11 @@
 				</div>
 
 				<div class="authors" class:settling={mangaPicked && !mangaExtra}>
-					{@render people('Authors', authorsShown ?? manga.authors, '/person')}
+					{@render people(
+						'Authors',
+						authorsShown ?? manga.authors,
+						half === 'books' ? '' : '/person'
+					)}
 				</div>
 			</div>
 		</div>
@@ -672,7 +708,7 @@
 		</div>
 	</div>
 
-	{#if hasManga}
+	{#if hasManga || hasBooks}
 		<div class="halves" role="tablist" aria-label="What to count">
 			<button
 				role="tab"
@@ -686,10 +722,18 @@
 				class:on={half === 'manga'}
 				onclick={() => pickHalf('manga')}>Manga</button
 			>
+			{#if hasBooks}
+				<button
+					role="tab"
+					aria-selected={half === 'books'}
+					class:on={half === 'books'}
+					onclick={() => pickHalf('books')}>Books</button
+				>
+			{/if}
 		</div>
 	{/if}
 
-	{#if half === 'manga'}
+	{#if reading}
 		{@render mangaHalf()}
 	{:else if loading && !stats}
 		<Spinner label="Counting" />

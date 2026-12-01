@@ -4,6 +4,7 @@ pub mod airing;
 pub mod anilist;
 pub mod auth;
 pub mod badges;
+pub mod bookshelf;
 pub mod browse;
 pub mod episodes;
 pub mod events;
@@ -62,6 +63,7 @@ pub fn router(state: AppState) -> Router {
         .route("/search/backdrops/{kind}/{tmdb_id}", get(search::backdrops))
         .route("/discover/trending", get(search::trending))
         .route("/search/more", get(browse::more))
+        .route("/search/books", get(browse::books))
         .route("/studios/{id}", get(browse::studio))
         .route("/home", get(home::home))
         .route("/home/because", get(home::because))
@@ -72,6 +74,7 @@ pub fn router(state: AppState) -> Router {
         .route("/airing", get(airing::week))
         .route("/airing/day", get(airing::day))
         .route("/diary", get(timeline::diary))
+        .route("/bookshelf", get(bookshelf::get).put(bookshelf::put))
         .route("/library", get(library::list))
         .route("/library/stats", get(library::stats))
         // Undo sends back what a remove answered, notes and all.
@@ -81,6 +84,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/stats", get(stats::stats))
         .route("/stats/manga", get(stats::manga))
+        .route("/stats/books", get(stats::books))
         .route("/stats/narrow", get(stats::narrow))
         .route("/shelves", get(shelves::list).post(shelves::create))
         .route("/shelves/order", put(shelves::reorder))
@@ -200,6 +204,7 @@ pub fn router(state: AppState) -> Router {
         .route("/profiles", get(profiles::list))
         .route("/profiles/{username}", get(profiles::get))
         .route("/profiles/{username}/library", get(profiles::library))
+        .route("/profiles/{username}/bookshelf", get(profiles::bookshelf))
         .route("/profiles/{username}/ratings", get(profiles::ratings))
         .route("/profiles/{username}/compare", get(profiles::compare))
         .route("/profiles/{username}/images/{kind}", get(profiles::image))
@@ -223,6 +228,13 @@ pub fn router(state: AppState) -> Router {
         .route("/t/{id}", get(titles::detail_by_id))
         .route("/t/{id}/scores", get(titles::scores))
         .route("/t/{id}/more", get(titles::more))
+        .route("/t/{id}/chapters", put(titles::set_chapters))
+        .route(
+            "/t/{id}/adaptations",
+            get(titles::adaptations)
+                .post(titles::link_adaptation)
+                .delete(titles::unlink_adaptation),
+        )
         .route("/t/{id}/rewatch", post(titles::rewatch))
         .route("/t/{id}/seasons/{season}", get(titles::season))
         .route("/t/{id}/seasons/{season}/rating", put(titles::rate_season))

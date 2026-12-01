@@ -4,7 +4,8 @@ import { menu, showFrom, type MenuEntry, type MenuSource } from './menu.svelte';
 import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import { toasts } from './toast.svelte';
-import { statusLabel, type Kind, type Status } from './types';
+import { bookshelf } from './bookshelf.svelte';
+import { isReading, statusLabel, type Kind, type Status } from './types';
 import { whenWatched } from './when.svelte';
 
 /*
@@ -126,7 +127,7 @@ export async function addAs(
 			}
 			await api.track(id, { status: 'completed' });
 		} else if (status === 'completed') {
-			const reading = t.kind === 'manga';
+			const reading = isReading(t.kind);
 			const answer = await whenWatched.ask(
 				t.name,
 				reading ? 'Every chapter' : 'Marked as watched',
@@ -137,8 +138,11 @@ export async function addAs(
 		} else {
 			await api.bulk({ action: 'add', status, title_ids: [id] });
 		}
+		// A first book brings the bookshelf into the menu.
+		if (t.kind === 'book') bookshelf.changed();
 		toasts.undoable(`Added ${t.name} to ${statusLabel(status, t.kind)}`, async () => {
 			await api.bulk({ action: 'remove', title_ids: [id] });
+			if (t.kind === 'book') bookshelf.changed();
 			await changed?.();
 		});
 		await changed?.();

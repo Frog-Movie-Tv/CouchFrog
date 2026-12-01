@@ -4,7 +4,7 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 1.9.0 Reed Frog. **Next:** 1.9.1. **Live at** a DuckDNS hostname on Oracle Cloud Always
+**Release:** 1.10.1 Golden Frog. **Next:** 1.11.0 Marsh Frog, books. **Live at** a DuckDNS hostname on Oracle Cloud Always
 Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 ## On the server
@@ -24,10 +24,6 @@ Owner steps; nothing in a release does them.
   smoothness on a real Android phone and in Safari is still to see, as is
   dragging a shelf by touch.
 
-- **Ship Events as 1.10.0 Golden Frog before 1 December**, so Doomsday's
-  countdown is on Home with two weeks to go (it shows from 1 November and
-  opens 16 December here). Its pull request is open from `feat/events`;
-  once it merges and the release goes out, delete `PROMPT-EVENTS.md`.
 - **Check the premiere in Safari's engine and on a real phone.**
   `node scripts/verify-premiere.mjs --webkit` needs
   `npx playwright install webkit` first. Chrome held 17.1 ms at the 95th
@@ -37,6 +33,18 @@ Owner steps; nothing in a release does them.
   (About, trailer, cast, "On everyone's watchlist") and its hero's Add to
   watchlist only show with a pack that has `"catch_up": false`; make one
   with `/event` and look at it before relying on it.
+
+- **Try books against the live Open Library and Wikidata on the server.**
+  The tests use stand-ins for both; watch the first days' logs for 429s and
+  for Wikidata queries that time out, and see how many popular books find
+  their films.
+- **Link an adaptation by hand.** The server takes a pair a member names
+  (`POST /api/t/{id}/adaptations`), but no page offers it yet: a "Based on…"
+  picker on a film's page, searching books and manga.
+- **A page for a book's author.** Authors are names only; Open Library has
+  their works, so a page like a person's could list them.
+- **Count books where manga are counted.** A profile's chapters figure and
+  Administration's title counts leave books out.
 
 - **Estimated days for undated history**, so the diary, streaks and badges
   see all of it. Needs a decision first: badges about a moment count only

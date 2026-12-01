@@ -239,11 +239,11 @@ pub fn continues(watched: i64, total: i64, has_next: bool) -> bool {
     total > 0 && (watched > 0 || has_next)
 }
 
-/// `continues` for any title marked Watching. A manga is under way once a
-/// chapter is read: its chapters are often not counted while it is still
-/// coming out, and nothing about it airs.
+/// `continues` for any title marked Watching. A manga or a book is under way
+/// once a chapter is read: its chapters are often not counted (a manga still
+/// coming out, a book nobody has counted yet), and nothing about it airs.
 pub fn in_progress(kind: &str, watched: i64, total: i64, has_next: bool) -> bool {
-    if kind == "manga" {
+    if matches!(kind, "manga" | "book") {
         watched > 0
     } else {
         continues(watched, total, has_next)
@@ -455,7 +455,7 @@ pub fn counted_status(
 }
 
 /// Set how far into a counted title this account is (`store::is_counted`),
-/// and its status with it (`counted_status`). For a manga, the chapters this
+/// and its status with it (`counted_status`). For a manga or a book, the chapters this
 /// moves past are read now, and those it goes back over are read no more.
 /// The title must be in the library already.
 pub async fn set_count(
@@ -482,7 +482,7 @@ pub async fn set_count(
             .bind(title_id)
             .fetch_one(pool)
             .await?;
-    if kind == "manga" {
+    if matches!(kind.as_str(), "manga" | "book") {
         if count > before {
             let now = chrono::Utc::now().stamp();
             store::record_reads(pool, user_id, title_id, (before, count), &now, "manual").await?;

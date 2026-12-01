@@ -161,21 +161,21 @@ pub async fn evaluate(pool: &SqlitePool, user_id: i64, rules: &Rules) -> AppResu
     match rules.progress.as_deref() {
         Some("unstarted") => q.push(format!(
             " AND ((t.kind = 'movie' AND NOT {film_seen}) OR (t.kind = 'tv' AND {watched_eps} = 0)
-                OR (t.kind = 'manga' AND {read} = 0))"
+                OR (t.kind IN ('manga', 'book') AND {read} = 0))"
         )),
         Some("started") => q.push(format!(
             " AND ((t.kind = 'tv' AND {watched_eps} > 0 AND {watched_eps} < {TOTAL_EPS})
-                OR (t.kind = 'manga' AND {read} > 0 AND ({chapters} = 0 OR {read} < {chapters})))"
+                OR (t.kind IN ('manga', 'book') AND {read} > 0 AND ({chapters} = 0 OR {read} < {chapters})))"
         )),
         Some("unfinished") => q.push(format!(
             " AND ((t.kind = 'movie' AND NOT {film_seen})
                 OR (t.kind = 'tv' AND ({TOTAL_EPS} = 0 OR {watched_eps} < {TOTAL_EPS}))
-                OR (t.kind = 'manga' AND ({chapters} = 0 OR {read} < {chapters})))"
+                OR (t.kind IN ('manga', 'book') AND ({chapters} = 0 OR {read} < {chapters})))"
         )),
         Some("finished") => q.push(format!(
             " AND ((t.kind = 'movie' AND {film_seen})
                 OR (t.kind = 'tv' AND {TOTAL_EPS} > 0 AND {watched_eps} >= {TOTAL_EPS})
-                OR (t.kind = 'manga' AND {chapters} > 0 AND {read} >= {chapters}))"
+                OR (t.kind IN ('manga', 'book') AND {chapters} > 0 AND {read} >= {chapters}))"
         )),
         _ => &mut q,
     };

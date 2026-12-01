@@ -55,6 +55,10 @@ pub struct ApplyItem {
     pub tmdb_id: Option<i64>,
     #[serde(default)]
     pub anilist_id: Option<i64>,
+    /// A book's Open Library work, by the number in its key: the only id a
+    /// book has.
+    #[serde(default)]
+    pub openlibrary_id: Option<i64>,
     pub status: Option<String>,
     pub rating: Option<f64>,
     pub watched_at: Option<String>,
@@ -137,7 +141,9 @@ pub async fn apply_items(
     let mut out = Applied::default();
     for item in items {
         let Some(source) = source_of(&item) else {
-            let why = if matches!(item.kind.as_str(), "movie" | "tv" | "manga") {
+            let why = if item.kind == "book" {
+                "no Open Library id"
+            } else if matches!(item.kind.as_str(), "movie" | "tv" | "manga") {
                 "no TMDB or AniList id"
             } else {
                 "unknown kind"
@@ -151,8 +157,15 @@ pub async fn apply_items(
 }
 
 /// Which title a row names: TMDB's id first, else AniList's, which is the
-/// only one a manga has. Any other kind, or no id at all, names nothing.
+/// only one a manga has; a book by its Open Library work. Any other kind, or
+/// no id at all, names nothing.
 fn source_of(item: &ApplyItem) -> Option<ExternalId> {
+    if item.kind == "book" {
+        return item
+            .openlibrary_id
+            .filter(|id| *id > 0)
+            .map(ExternalId::OpenLibrary);
+    }
     if !matches!(item.kind.as_str(), "movie" | "tv" | "manga") {
         return None;
     }
@@ -168,6 +181,9 @@ fn failure(item: &ApplyItem, error: &str) -> Value {
     let mut v = json!({ "tmdb_id": item.tmdb_id, "error": error });
     if let Some(id) = item.anilist_id {
         v["anilist_id"] = json!(id);
+    }
+    if let Some(id) = item.openlibrary_id {
+        v["openlibrary_id"] = json!(id);
     }
     v
 }
@@ -284,7 +300,7 @@ async fn apply_one(
             store::set_local_progress(pool, user_id, title_id, count.max(have)).await?;
         }
     }
-    if kind == "manga" {
+    if kind == "manga" || kind == "book" {
         for read in item.reads.iter().filter(|r| r.chapter > 0) {
             if chrono::DateTime::parse_from_rfc3339(&read.read_at).is_err() {
                 continue;

@@ -49,9 +49,11 @@
 		owner?: string;
 		/** Under a profile's header, which already says whose and where. */
 		embedded?: boolean;
+		/** The bookshelf: books only, which the library leaves out. */
+		books?: boolean;
 	}
 
-	let { owner, embedded = false }: Props = $props();
+	let { owner, embedded = false, books = false }: Props = $props();
 
 	type Sort = NonNullable<LibraryQuery['sort']>;
 	type Order = 'asc' | 'desc';
@@ -92,6 +94,7 @@
 	let order = $state<Order>(orderFrom(start, startSort));
 
 	function kindFrom(params: Query): Kind | 'all' {
+		if (books) return 'book';
 		const k = params.get('kind');
 		return k === 'tv' || k === 'movie' || k === 'manga' ? k : 'all';
 	}
@@ -107,19 +110,21 @@
 	const total = $derived(answer && 'total' in answer ? answer.total : items.length);
 	const shared = $derived(answer && 'owner' in answer ? answer.owner : null);
 	const ownerName = $derived(shared?.display_name || shared?.username || owner || '');
-	const home = $derived(owner ? `/people/${encodeURIComponent(owner)}/library` : '/library');
+	const page_ = $derived(books ? 'bookshelf' : 'library');
+	const home = $derived(owner ? `/people/${encodeURIComponent(owner)}/${page_}` : `/${page_}`);
+	/** A kind chosen here, which the bookshelf never offers. */
+	const kindChosen = $derived(!books && kind !== 'all');
 	const counts = $derived(answer?.counts ?? {});
 	const everyStatus = $derived(Object.values(counts).reduce((n, c) => n + (c ?? 0), 0));
 
 	const filtered = $derived(
-		status !== 'all' || kind !== 'all' || genre !== '' || name !== '' || favourite || rewatched
+		status !== 'all' || kindChosen || genre !== '' || name !== '' || favourite || rewatched
 	);
 
 	/** How many filters are on, for the mobile button's badge. */
 	const activeCount = $derived(
-		[status !== 'all', kind !== 'all', genre !== '', name !== '', favourite, rewatched].filter(
-			Boolean
-		).length
+		[status !== 'all', kindChosen, genre !== '', name !== '', favourite, rewatched].filter(Boolean)
+			.length
 	);
 
 	const kindOptions = [
@@ -141,7 +146,7 @@
 	const sortOptions = $derived([
 		{ value: 'added', label: 'Recently added' },
 		{ value: 'updated', label: 'Recently updated' },
-		{ value: 'last_watched', label: 'Last watched' },
+		{ value: 'last_watched', label: books ? 'Last read' : 'Last watched' },
 		{ value: 'name', label: 'Name' },
 		{ value: 'rating', label: owner ? 'Rating' : 'My rating' },
 		{ value: 'release', label: 'Release date' }
@@ -151,7 +156,7 @@
 	function search(): string {
 		const pairs: [string, string][] = [];
 		if (status !== 'all') pairs.push(['status', status]);
-		if (kind !== 'all') pairs.push(['kind', kind]);
+		if (kindChosen) pairs.push(['kind', kind]);
 		if (genre) pairs.push(['genre', genre]);
 		if (name) pairs.push(['q', name]);
 		if (favourite) pairs.push(['favourite', '1']);
@@ -226,8 +231,9 @@
 		loading = true;
 		try {
 			// Everything already in view, so coming back does not shrink the page.
+			const shared = books ? api.profileBookshelf : api.profileLibrary;
 			const read = owner
-				? await api.profileLibrary(owner, { ...query, limit: Math.max(PAGE, items.length) })
+				? await shared(owner, { ...query, limit: Math.max(PAGE, items.length) })
 				: await api.library(query);
 			if (mine !== token) return;
 			answer = read;
@@ -251,7 +257,7 @@
 		const before = answer;
 		loading = true;
 		try {
-			const read = await api.profileLibrary(owner, {
+			const read = await (books ? api.profileBookshelf : api.profileLibrary)(owner, {
 				...currentQuery(),
 				limit: PAGE,
 				offset: items.length
@@ -283,7 +289,7 @@
 
 	function reset() {
 		status = 'all';
-		kind = 'all';
+		kind = books ? 'book' : 'all';
 		genre = '';
 		term = '';
 		favourite = false;
@@ -382,18 +388,20 @@
 		</a>
 	{/if}
 	<div class="page-head">
-		<h1 class:quiet={embedded}>Library</h1>
+		<h1 class:quiet={embedded}>{books ? 'Bookshelf' : 'Library'}</h1>
 		<div class="head-tools actions">
-			{#if answer}<span class="faint">{plural(total, 'title')}</span>{/if}
+			{#if answer}<span class="faint">{plural(total, books ? 'book' : 'title')}</span>{/if}
 			{#if !owner && items.length && !editing}
-				<a class="btn ghost rate-link" href="/rate" aria-label="Rate your library">
-					<Icon name="star" size={15} /> <span>Rate</span>
-				</a>
+				{#if !books}
+					<a class="btn ghost rate-link" href="/rate" aria-label="Rate your library">
+						<Icon name="star" size={15} /> <span>Rate</span>
+					</a>
+				{/if}
 				<button class="btn ghost" onclick={() => (editing = true)}>
 					<Icon name="pencil" size={15} /> Edit
 				</button>
 			{/if}
-			<div class="menu-wrap" class:gone={owner}>
+			<div class="menu-wrap" class:gone={owner || books}>
 				<button
 					class="btn ghost icon-only"
 					aria-label="Library options"
@@ -431,7 +439,7 @@
 			{#each STATUSES as s (s)}
 				<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
 					<i class="sdot" aria-hidden="true"></i>
-					{statusLabel(s, kind === 'manga' ? 'manga' : null)}
+					{statusLabel(s, kind === 'all' ? null : kind)}
 					{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 				</button>
 			{/each}
@@ -446,12 +454,14 @@
 				onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 			/>
 
-			<Select
-				label="Type"
-				value={kind}
-				options={kindOptions}
-				onchange={(v) => (kind = v as Kind | 'all')}
-			/>
+			{#if !books}
+				<Select
+					label="Type"
+					value={kind}
+					options={kindOptions}
+					onchange={(v) => (kind = v as Kind | 'all')}
+				/>
+			{/if}
 
 			<Select label="Genre" value={genre} options={genreOptions} onchange={(v) => (genre = v)} />
 
@@ -477,16 +487,18 @@
 				<Icon name="heart" filled={favourite} />
 			</button>
 
-			<button
-				class="btn ghost icon-only"
-				class:on={rewatched}
-				aria-pressed={rewatched}
-				aria-label="Rewatched only"
-				title="Rewatched only"
-				onclick={() => (rewatched = !rewatched)}
-			>
-				<Icon name="repeat" />
-			</button>
+			{#if !books}
+				<button
+					class="btn ghost icon-only"
+					class:on={rewatched}
+					aria-pressed={rewatched}
+					aria-label="Rewatched only"
+					title="Rewatched only"
+					onclick={() => (rewatched = !rewatched)}
+				>
+					<Icon name="repeat" />
+				</button>
+			{/if}
 
 			{#if filtered}
 				<button class="btn ghost" onclick={reset}>Clear</button>
@@ -524,7 +536,7 @@
 							onclick={() => (status = s)}
 						>
 							<i class="sdot" aria-hidden="true"></i>
-							{statusLabel(s, kind === 'manga' ? 'manga' : null)}
+							{statusLabel(s, kind === 'all' ? null : kind)}
 							{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 						</button>
 					{/each}
@@ -541,16 +553,18 @@
 					/>
 				</label>
 
-				<div class="field">
-					<span>Type</span>
-					<Select
-						full
-						label="Type"
-						value={kind}
-						options={kindOptions}
-						onchange={(v) => (kind = v as Kind | 'all')}
-					/>
-				</div>
+				{#if !books}
+					<div class="field">
+						<span>Type</span>
+						<Select
+							full
+							label="Type"
+							value={kind}
+							options={kindOptions}
+							onchange={(v) => (kind = v as Kind | 'all')}
+						/>
+					</div>
+				{/if}
 
 				<div class="field">
 					<span>Genre</span>
@@ -577,16 +591,18 @@
 						<Icon name="heart" filled={favourite} />
 						Favourites
 					</button>
-					<button class="btn ghost" class:on={rewatched} onclick={() => (rewatched = !rewatched)}>
-						<Icon name="repeat" />
-						Rewatched
-					</button>
+					{#if !books}
+						<button class="btn ghost" class:on={rewatched} onclick={() => (rewatched = !rewatched)}>
+							<Icon name="repeat" />
+							Rewatched
+						</button>
+					{/if}
 				</div>
 
 				<div class="sheet-row">
 					<button class="btn ghost" onclick={reset}>Clear all</button>
 					<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
-						Show {plural(total, 'title')}
+						Show {plural(total, books ? 'book' : 'title')}
 					</button>
 				</div>
 			</div>
@@ -602,7 +618,11 @@
 			<a class="btn" href="/people">Everyone sharing</a>
 		</Empty>
 	{:else if loading && !items.length}
-		<Spinner label={owner ? 'Loading this library' : 'Loading your library'} />
+		<Spinner
+			label={owner
+				? `Loading this ${books ? 'bookshelf' : 'library'}`
+				: `Loading your ${books ? 'bookshelf' : 'library'}`}
+		/>
 	{:else if failed && !items.length}
 		<Empty
 			art="failed"
@@ -612,15 +632,25 @@
 	{:else if !items.length}
 		<Empty
 			art={filtered ? 'search' : 'rest'}
-			title={filtered ? 'Nothing matches' : owner ? 'Nothing here yet' : 'Your library is empty'}
+			title={filtered
+				? 'Nothing matches'
+				: owner
+					? 'Nothing here yet'
+					: books
+						? 'Your bookshelf is empty'
+						: 'Your library is empty'}
 			hint={filtered
 				? 'Loosen a filter and it will come back.'
 				: owner
 					? undefined
-					: 'Everything you track will live here.'}
+					: books
+						? 'Every book you add lives here.'
+						: 'Everything you track will live here.'}
 		>
 			{#if filtered}
 				<button class="btn" onclick={reset}>Clear filters</button>
+			{:else if !owner && books}
+				<a class="btn primary" href="/search?type=books">Find a book</a>
 			{:else if !owner}
 				<a class="btn primary" href="/search">Find something to watch</a>
 				<a class="btn ghost" href="/import">

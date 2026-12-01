@@ -1,0 +1,493 @@
+//! Books: found on Open Library in English only, kept on a bookshelf apart
+//! from the library, read by the chapter, and paired with the films made
+//! from them through Wikidata. Open Library and Wikidata are stand-ins here.
+
+mod common;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use axum::body::Body;
+use axum::extract::{Query, State};
+use axum::http::{header, Request, StatusCode};
+use axum::routing::get;
+use axum::{Json, Router};
+use frog::config::{BookSources, Config};
+use frog::state::AppState;
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+/// Every SPARQL query Wikidata was asked.
+type Asked = Arc<Mutex<Vec<String>>>;
+
+fn fourth_wing() -> Value {
+    json!({
+        "key": "/works/OL29226517W",
+        "title": "Fourth Wing",
+        "author_name": ["Rebecca Yarros"],
+        "author_key": ["OL7825177A"],
+        "first_publish_year": 2023,
+        "cover_i": 14407898,
+        "number_of_pages_median": 522,
+        "subject": ["Fantasy", "Romance"],
+        "ratings_average": 4.3,
+        "ratings_count": 120,
+        "edition_count": 15,
+        "language": ["eng"],
+        "editions": { "docs": [{
+            "key": "/books/OL53388405M", "title": "Fourth Wing", "cover_i": 15209786,
+            "language": ["eng"], "isbn": ["9781649377371"]
+        }]}
+    })
+}
+
+async fn search(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+    let asked = q.get("q").cloned().unwrap_or_default();
+    // A German work that must never come back.
+    let german = json!({ "key": "/works/OL5W", "title": "Kein Buch", "language": ["ger"] });
+    if asked.contains("OL29226517W") || asked.to_lowercase().contains("fourth") {
+        return Json(json!({ "docs": [fourth_wing(), german] }));
+    }
+    Json(json!({ "docs": [german] }))
+}
+
+async fn work() -> Json<Value> {
+    Json(json!({ "description": "Enter the brutal world of dragon riders." }))
+}
+
+async fn isbn(axum::extract::Path(isbn): axum::extract::Path<String>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if isbn == "9781649377371.json" {
+        return Json(json!({ "works": [{ "key": "/works/OL29226517W" }] })).into_response();
+    }
+    StatusCode::NOT_FOUND.into_response()
+}
+
+async fn sparql(
+    State(asked): State<Asked>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Json<Value> {
+    let query = q.get("query").cloned().unwrap_or_default();
+    asked.lock().unwrap().push(query.clone());
+    let literal = |v: &str| json!({ "type": "literal", "value": v });
+    let rows = if query.contains("P4947 \"671\"") {
+        // What the film is based on.
+        vec![json!({ "ol": literal("OL29226517W") })]
+    } else if query.contains("\"OL29226517W\"") {
+        // What was made from the book.
+        vec![json!({ "movie": literal("671") })]
+    } else {
+        Vec::new()
+    };
+    Json(json!({ "results": { "bindings": rows } }))
+}
+
+struct Harness {
+    state: AppState,
+    asked: Asked,
+    _dir: tempfile::TempDir,
+}
+
+impl Harness {
+    async fn new() -> Self {
+        let asked: Asked = Arc::default();
+        let app = Router::new()
+            .route("/search.json", get(search))
+            .route("/works/{key}", get(work))
+            .route("/isbn/{isbn}", get(isbn))
+            .route("/sparql", get(sparql))
+            .with_state(asked.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!(
+            "sqlite:{}?mode=rwc",
+            dir.path().join("t.db").to_string_lossy().replace('\\', "/")
+        );
+        let config = Config {
+            tmdb_api_key: String::new(),
+            database_url: url.clone(),
+            bind: "127.0.0.1:0".parse().unwrap(),
+            static_dir: dir.path().join("static"),
+            region: "BE".into(),
+            language: "en-US".into(),
+            admin_username: None,
+            admin_password: None,
+            secure_cookies: false,
+            session_days: 7,
+            anilist: None,
+            fanart: None,
+            tvmaze_url: "http://127.0.0.1:9".into(),
+            books: BookSources {
+                openlibrary_url: base.clone(),
+                covers_url: base.clone(),
+                wikidata_url: format!("{base}/sparql"),
+                contact: None,
+            },
+            extension_releases: "http://127.0.0.1:9".into(),
+            mdblist: None,
+        };
+        let pool = frog::db::connect(&url).await.unwrap();
+        let state = AppState::new(pool, config);
+        common::add_title_seed(&state).await;
+        Self {
+            state,
+            asked,
+            _dir: dir,
+        }
+    }
+
+    async fn send(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        cookie: Option<&str>,
+    ) -> (StatusCode, Value, Option<String>) {
+        let mut req = Request::builder().uri(path).method(method);
+        if let Some(c) = cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let res = frog::routes::router(self.state.clone())
+            .oneshot(req)
+            .await
+            .unwrap();
+        let status = res.status();
+        let set = res
+            .headers()
+            .get(header::SET_COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.split(';').next().unwrap_or(v).to_string());
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+            set,
+        )
+    }
+
+    async fn signed_in(&self) -> String {
+        let (_, _, cookie) = self
+            .send(
+                "POST",
+                "/api/auth/setup",
+                Some(json!({ "username": "reader", "password": "a-long-enough-pass" })),
+                None,
+            )
+            .await;
+        cookie.expect("a session")
+    }
+
+    async fn film(&self, id: i64, tmdb: i64) {
+        sqlx::query(
+            "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (?, 'movie', ?, 'A Film')",
+        )
+        .bind(id)
+        .bind(tmdb)
+        .execute(&self.state.pool)
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_book_is_found_in_english_kept_on_the_bookshelf_and_read_by_the_chapter() {
+    let h = Harness::new().await;
+    let me = h.signed_in().await;
+    let me = Some(me.as_str());
+
+    // Search: the English book, never the German one.
+    let (status, found, _) = h
+        .send("GET", "/api/search/books?q=fourth%20wing", None, me)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let books = found["books"].as_array().unwrap();
+    assert_eq!(books.len(), 1, "{found}");
+    assert_eq!(books[0]["kind"], json!("book"));
+    assert_eq!(books[0]["openlibrary_id"], json!(29226517));
+    assert_eq!(books[0]["authors"], json!(["Rebecca Yarros"]));
+
+    // Opened by Open Library's address, it is Frog's own title.
+    let (status, page, _) = h
+        .send("GET", "/api/titles/openlibrary/29226517", None, me)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    let id = page["item"]["id"].as_i64().unwrap();
+    assert_eq!(page["item"]["kind"], json!("book"));
+    assert_eq!(page["item"]["pages"], json!(522), "{page}");
+    assert_eq!(page["authors"], json!(["Rebecca Yarros"]));
+    assert_eq!(page["external"]["primary"], json!("openlibrary"));
+
+    // No bookshelf before the first book.
+    let (_, shelf, _) = h.send("GET", "/api/bookshelf", None, me).await;
+    assert_eq!(
+        shelf,
+        json!({ "count": 0, "hidden": false, "shown": false })
+    );
+
+    let (status, _, _) = h
+        .send(
+            "POST",
+            "/api/library/bulk",
+            Some(json!({ "action": "add", "status": "watching", "title_ids": [id] })),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, shelf, _) = h.send("GET", "/api/bookshelf", None, me).await;
+    assert_eq!(shelf["shown"], json!(true), "{shelf}");
+
+    // On the bookshelf, and not in the library.
+    let (_, library, _) = h.send("GET", "/api/library", None, me).await;
+    assert!(library["items"].as_array().unwrap().is_empty(), "{library}");
+    let (_, books, _) = h.send("GET", "/api/library?kind=book", None, me).await;
+    assert_eq!(books["items"][0]["id"], json!(id), "{books}");
+
+    // Its readers say how many chapters it has; only a book's are said so.
+    let chapters = format!("/api/t/{id}/chapters");
+    let (status, set, _) = h
+        .send("PUT", &chapters, Some(json!({ "chapters": 45 })), me)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{set}");
+    assert_eq!(set["chapters"], json!(45));
+    let (status, _, _) = h
+        .send("PUT", &chapters, Some(json!({ "chapters": 5000 })), me)
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    h.film(900, 671).await;
+    let (status, _, _) = h
+        .send(
+            "PUT",
+            "/api/t/900/chapters",
+            Some(json!({ "chapters": 3 })),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Read by the chapter, which a fresh look at Open Library leaves alone.
+    let (status, tracked, _) = h
+        .send(
+            "PUT",
+            &format!("/api/t/{id}/library"),
+            Some(json!({ "progress": 12 })),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{tracked}");
+    let (_, page, _) = h.send("GET", &format!("/api/t/{id}"), None, me).await;
+    assert_eq!(page["item"]["watched_episodes"], json!(12), "{page}");
+    assert_eq!(page["item"]["total_episodes"], json!(45), "{page}");
+
+    // Hidden, the bookshelf is gone from the profile too.
+    let (_, shelf, _) = h
+        .send("PUT", "/api/bookshelf", Some(json!({ "hidden": true })), me)
+        .await;
+    assert_eq!(shelf["shown"], json!(false));
+    let (status, _, _) = h
+        .send("GET", "/api/profiles/reader/bookshelf", None, me)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = h
+        .send("GET", "/api/profiles/reader/library?kind=book", None, me)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    h.send(
+        "PUT",
+        "/api/bookshelf",
+        Some(json!({ "hidden": false })),
+        me,
+    )
+    .await;
+    let (status, shared, _) = h
+        .send("GET", "/api/profiles/reader/bookshelf", None, me)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{shared}");
+    assert_eq!(shared["items"][0]["id"], json!(id), "{shared}");
+}
+
+#[tokio::test]
+async fn a_film_and_the_book_it_is_based_on_find_each_other_and_a_member_can_part_them() {
+    let h = Harness::new().await;
+    let me = h.signed_in().await;
+    let me = Some(me.as_str());
+    let (_, page, _) = h
+        .send("GET", "/api/titles/openlibrary/29226517", None, me)
+        .await;
+    let book = page["item"]["id"].as_i64().unwrap();
+
+    // The book's side: Wikidata names the film by its TMDB id. TMDB is not
+    // reachable here, so no card is drawn, but the pair is kept.
+    let (status, _, _) = h
+        .send("GET", &format!("/api/t/{book}/adaptations"), None, me)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (pairs,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM adaptation
+          WHERE source_provider = 'openlibrary' AND source_id = 'OL29226517W'
+            AND screen_provider = 'tmdb' AND screen_id = 'movie/671'",
+    )
+    .fetch_one(&h.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(pairs, 1);
+
+    // The film's side: based on the book, as Open Library shows it.
+    h.film(900, 671).await;
+    let (status, film, _) = h.send("GET", "/api/t/900/adaptations", None, me).await;
+    assert_eq!(status, StatusCode::OK, "{film}");
+    assert_eq!(film["based_on"][0]["name"], json!("Fourth Wing"), "{film}");
+    assert_eq!(film["based_on"][0]["openlibrary_id"], json!(29226517));
+
+    // Asked again within the month, Wikidata is not.
+    let asked = h.asked.lock().unwrap().len();
+    h.send("GET", "/api/t/900/adaptations", None, me).await;
+    assert_eq!(h.asked.lock().unwrap().len(), asked);
+
+    // Taken away, it stays away, even when Wikidata is asked again.
+    let (status, film, _) = h
+        .send(
+            "DELETE",
+            "/api/t/900/adaptations?provider=openlibrary&key=OL29226517W",
+            None,
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{film}");
+    assert!(film["based_on"].as_array().unwrap().is_empty(), "{film}");
+    sqlx::query("DELETE FROM adaptation_checked")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let (_, film, _) = h.send("GET", "/api/t/900/adaptations", None, me).await;
+    assert!(film["based_on"].as_array().unwrap().is_empty(), "{film}");
+
+    // A member can link the two again by hand.
+    let (status, film, _) = h
+        .send(
+            "POST",
+            "/api/t/900/adaptations",
+            Some(json!({ "title_id": book })),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{film}");
+    assert_eq!(film["based_on"][0]["openlibrary_id"], json!(29226517));
+
+    // Two films are no adaptation of each other.
+    h.film(901, 672).await;
+    let (status, _, _) = h
+        .send(
+            "POST",
+            "/api/t/900/adaptations",
+            Some(json!({ "title_id": 901 })),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_goodreads_shelf_is_matched_by_isbn_then_by_name_and_lands_on_the_bookshelf() {
+    let h = Harness::new().await;
+    let me = h.signed_in().await;
+    let me = Some(me.as_str());
+
+    let (status, matched, _) = h
+        .send(
+            "POST",
+            "/api/import/match",
+            Some(json!({ "items": [
+                { "key": "a", "title": "Fourth Wing (The Empyrean, #1)", "kind": "book",
+                  "isbn": "=\"9781649377371\"", "author": "Rebecca Yarros",
+                  "year": null, "imdb_id": null, "tmdb_id": null, "rating": null,
+                  "status": null, "watched_at": null, "season": null, "progress": null,
+                  "episode_total": null, "prefer": null, "season_name": null },
+                { "key": "b", "title": "Fourth Wing", "kind": "book", "author": "Rebecca Yarros",
+                  "year": null, "imdb_id": null, "tmdb_id": null, "rating": null,
+                  "status": null, "watched_at": null, "season": null, "progress": null,
+                  "episode_total": null, "prefer": null, "season_name": null },
+                { "key": "c", "title": "Nothing Like It", "kind": "book",
+                  "year": null, "imdb_id": null, "tmdb_id": null, "rating": null,
+                  "status": null, "watched_at": null, "season": null, "progress": null,
+                  "episode_total": null, "prefer": null, "season_name": null }
+            ]})),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{matched}");
+    let results = matched["results"].as_array().unwrap();
+    // By ISBN: exact, with nothing to point out.
+    assert_eq!(
+        results[0]["matched"]["openlibrary_id"],
+        json!(29226517),
+        "{matched}"
+    );
+    assert_eq!(results[0]["note"], Value::Null);
+    // By name and author.
+    assert_eq!(
+        results[1]["matched"]["openlibrary_id"],
+        json!(29226517),
+        "{matched}"
+    );
+    assert_eq!(results[2]["matched"], Value::Null, "{matched}");
+
+    let (status, applied, _) = h
+        .send(
+            "POST",
+            "/api/import/apply",
+            Some(json!({ "on_conflict": "overwrite", "items": [
+                { "kind": "book", "tmdb_id": null, "openlibrary_id": 29226517,
+                  "status": "completed", "rating": 80, "watched_at": "2024-03-01T20:00:00Z",
+                  "season": null, "progress": null, "episode_total": null }
+            ]})),
+            me,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(applied["added"], json!(1), "{applied}");
+    let (_, books, _) = h.send("GET", "/api/library?kind=book", None, me).await;
+    assert_eq!(
+        books["items"][0]["entry"]["status"],
+        json!("completed"),
+        "{books}"
+    );
+    assert_eq!(books["items"][0]["entry"]["rating"], json!(80.0), "{books}");
+
+    // A backup names it by its work, which is how it comes back.
+    let (status, backup, _) = h.send("GET", "/api/export/library.json", None, me).await;
+    assert_eq!(status, StatusCode::OK);
+    let book = &backup["titles"][0];
+    assert_eq!(book["kind"], json!("book"), "{backup}");
+    assert_eq!(book["ids"]["openlibrary"], json!([29226517]), "{backup}");
+
+    // Matched again, it is already there.
+    let (_, matched, _) = h
+        .send(
+            "POST",
+            "/api/import/match",
+            Some(json!({ "items": [
+                { "key": "a", "title": "Fourth Wing", "kind": "book", "isbn": "9781649377371",
+                  "year": null, "imdb_id": null, "tmdb_id": null, "rating": null,
+                  "status": null, "watched_at": null, "season": null, "progress": null,
+                  "episode_total": null, "prefer": null, "season_name": null }
+            ]})),
+            me,
+        )
+        .await;
+    assert_eq!(
+        matched["results"][0]["already_tracked"],
+        json!("completed"),
+        "{matched}"
+    );
+}

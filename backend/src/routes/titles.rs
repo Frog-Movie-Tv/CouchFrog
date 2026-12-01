@@ -28,13 +28,15 @@ pub struct EpisodeView {
 }
 
 /// A title as a provider's address names it: `movie/550` and `tv/1399` are
-/// TMDB's, `anilist/21` AniList's. `tv/-21` is how an AniList-only title was
+/// TMDB's, `anilist/21` AniList's, `openlibrary/82563` Open Library's
+/// work `OL82563W`. `tv/-21` is how an AniList-only title was
 /// addressed before Frog had ids of its own, and still finds it.
 pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
     match kind {
         "movie" | "tv" if id > 0 => Ok(ExternalId::tmdb(kind, id)),
         "movie" | "tv" if id < 0 => Ok(ExternalId::AniList(-id)),
         "anilist" if id > 0 => Ok(ExternalId::AniList(id)),
+        "openlibrary" if id > 0 => Ok(ExternalId::OpenLibrary(id)),
         _ => Err(AppError::NotFound("no such title".into())),
     }
 }
@@ -106,7 +108,8 @@ async fn detail_of(
         Some(raw) => (catalog::get_title(&state.pool, title_id).await?, raw),
         None => catalog::load(state, title_id).await?,
     };
-    if row.logo_path.is_none() {
+    // fanart.tv draws logos for films and shows only.
+    if row.logo_path.is_none() && row.kind != "book" {
         row.logo_path = crate::fanart::first_look(state, title_id).await;
     }
     let kind = row.kind.clone();
@@ -190,6 +193,9 @@ async fn detail_of(
         "moved_to": moved.map(|id| json!({ "id": id })),
         // Kept from AniList alone: no TMDB entry, so no cast, seasons or links.
         "anilist_only": anilist_only,
+        // A book's authors, who are no TMDB people to open.
+        "authors": raw.get("authors").cloned().unwrap_or(json!([])),
+        "editions": raw.get("editions").cloned(),
     })))
 }
 
@@ -566,6 +572,75 @@ pub async fn rate_season(
     Ok(Json(json!({
         "ratings": crate::release::rating_units(&state.pool, auth.user_id(), title_id).await?
     })))
+}
+
+#[derive(Deserialize)]
+pub struct ChaptersBody {
+    /// How many chapters the book has; null forgets the count.
+    pub chapters: Option<i64>,
+}
+
+/// Say how many chapters a book has. Open Library does not know, so its
+/// readers do, and the count is the same for everyone reading it.
+pub async fn set_chapters(
+    _auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<ChaptersBody>,
+) -> AppResult<Json<Value>> {
+    catalog::set_chapters(&state.pool, title_id, body.chapters).await?;
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    Ok(Json(json!({ "chapters": row.episode_count })))
+}
+
+/// What a title was made from and what was made from it: a book's films
+/// and shows, a film's book, a manga's anime.
+pub async fn adaptations(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let mut found = crate::adaptations::of(&state, title_id).await?;
+    crate::routes::search::annotate_library(&state, auth.user_id(), &mut found.based_on).await?;
+    crate::routes::search::annotate_library(&state, auth.user_id(), &mut found.adapted_as).await?;
+    Ok(Json(json!(found)))
+}
+
+#[derive(Deserialize)]
+pub struct LinkBody {
+    /// The other title, by Frog's id.
+    pub title_id: i64,
+}
+
+/// Link a book or manga to a film or show by hand.
+pub async fn link_adaptation(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<LinkBody>,
+) -> AppResult<Json<Value>> {
+    crate::adaptations::link_titles(&state.pool, title_id, body.title_id).await?;
+    adaptations(auth, State(state), Path(title_id)).await
+}
+
+#[derive(Deserialize)]
+pub struct UnlinkQuery {
+    /// The card's provider and its id there (`tmdb` and `movie/671`).
+    pub provider: String,
+    pub key: String,
+}
+
+/// Take a link away from a title's page, for everyone. It stays away.
+pub async fn unlink_adaptation(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Query(q): Query<UnlinkQuery>,
+) -> AppResult<Json<Value>> {
+    let other = ExternalId::parse(&q.provider, &q.key)
+        .ok_or_else(|| AppError::BadRequest("no such title".into()))?;
+    crate::adaptations::unlink_card(&state.pool, title_id, &other).await?;
+    adaptations(auth, State(state), Path(title_id)).await
 }
 
 #[derive(Deserialize)]

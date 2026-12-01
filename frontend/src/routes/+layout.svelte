@@ -16,6 +16,7 @@
 	import PeoplePicker from '#lib/components/PeoplePicker.svelte';
 	import { showCutOffText } from '#lib/cutoff';
 	import { inbox } from '#lib/inbox.svelte';
+	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { offline } from '#lib/offline.svelte';
 	import { keepSubscribed } from '#lib/push';
@@ -61,6 +62,7 @@
 
 	// The bell's number, kept fresh while signed in.
 	$effect(() => {
+		if (session.authenticated) void bookshelf.refresh();
 		if (session.authenticated) return inbox.watch();
 	});
 
@@ -151,6 +153,7 @@
 	});
 
 	type Page = (typeof NAV_PAGES)[number];
+	const BOOKSHELF: Page = { href: '/bookshelf', label: 'Bookshelf', icon: 'books' };
 
 	/** Pages in the order chosen in Settings; anything new goes at the end. */
 	const ordered = $derived.by(() => {
@@ -158,7 +161,11 @@
 		const known = order
 			.map((href) => NAV_PAGES.find((p) => p.href === href))
 			.filter((p): p is Page => !!p);
-		return [...known, ...NAV_PAGES.filter((p) => !order.includes(p.href))];
+		const all = [...known, ...NAV_PAGES.filter((p) => !order.includes(p.href))];
+		// The bookshelf follows the library, once there is a book on it.
+		if (!bookshelf.shown) return all;
+		const at = all.findIndex((p) => p.href === '/library');
+		return [...all.slice(0, at + 1), BOOKSHELF, ...all.slice(at + 1)];
 	});
 
 	const nav = $derived(

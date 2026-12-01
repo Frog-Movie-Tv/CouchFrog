@@ -399,6 +399,7 @@ mod tests {
             collection_id: None,
             accent_json: None,
             refreshed_at: None,
+            pages: None,
         };
         let p = push(3, &title, "Sam recommends it");
         assert_eq!(p["image"], json!("/img/w780/wide.jpg"));

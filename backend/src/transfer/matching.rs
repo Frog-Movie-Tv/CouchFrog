@@ -38,6 +38,15 @@ pub struct Incoming {
     /// MyAnimeList's id, from its manga list.
     #[serde(default)]
     pub mal_id: Option<i64>,
+    /// A book's Open Library work, by the number in its key (a Frog backup).
+    #[serde(default)]
+    pub openlibrary_id: Option<i64>,
+    /// A book's ISBN, as Goodreads or StoryGraph write it.
+    #[serde(default)]
+    pub isbn: Option<String>,
+    /// A book's first author, which tells same-named books apart.
+    #[serde(default)]
+    pub author: Option<String>,
     pub kind: Option<String>,
     /// 0..100 after the client has rescaled whatever the source used.
     pub rating: Option<f64>,
@@ -282,6 +291,10 @@ async fn resolve(state: &AppState, row: &Incoming) -> Resolved {
     if row.kind.as_deref() == Some("manga") {
         return manga(state, row).await;
     }
+    // And only Open Library has books.
+    if row.kind.as_deref() == Some("book") {
+        return book(state, row).await;
+    }
 
     let (mut found, searched) = match search(state, row).await {
         Ok(hit) => hit,
@@ -324,6 +337,60 @@ async fn manga(state: &AppState, row: &Incoming) -> Resolved {
         };
     }
     Resolved::missing("No match found")
+}
+
+/// A book row: by its Open Library work, else its ISBN, both exact; else by
+/// name and author, English books only, the first offered and the rest its
+/// alternatives.
+async fn book(state: &AppState, row: &Incoming) -> Resolved {
+    let mut work = row.openlibrary_id.filter(|id| *id > 0);
+    if work.is_none() {
+        if let Some(isbn) = row.isbn.as_deref() {
+            work = crate::openlibrary::work_of_isbn(state, isbn)
+                .await
+                .ok()
+                .flatten();
+        }
+    }
+    if let Some(work) = work {
+        if let Ok(Some(found)) = crate::openlibrary::item(state, work).await {
+            return Resolved::exact(found);
+        }
+    }
+    let Ok(mut found) = crate::openlibrary::find(state, &row.title, row.author.as_deref()).await
+    else {
+        return Resolved::missing("Open Library did not answer");
+    };
+    // A series' number in brackets ("(Empyrean, #1)") is Goodreads' own.
+    if found.is_empty() {
+        if let Some(bare) = without_series(&row.title) {
+            found = crate::openlibrary::find(state, bare, row.author.as_deref())
+                .await
+                .unwrap_or_default();
+        }
+    }
+    if found.is_empty() {
+        return Resolved::missing("No English book by that name");
+    }
+    let first = found.remove(0);
+    let exact = crate::text::closeness(&first.name, &crate::text::words(&row.title))
+        == crate::text::Closeness::Exact;
+    found.truncate(5);
+    Resolved {
+        matched: Some(first),
+        candidates: found,
+        note: (!exact).then(|| "Closest match by name".into()),
+        searched: None,
+    }
+}
+
+/// A book's name without the series Goodreads adds to it in brackets.
+fn without_series(title: &str) -> Option<&str> {
+    let open = title.rfind(" (")?;
+    title
+        .ends_with(')')
+        .then(|| title[..open].trim())
+        .filter(|t| !t.is_empty())
 }
 
 /// Search by each of the row's names in turn: English, romaji and synonyms
@@ -699,6 +766,22 @@ mod tests {
             r.matched.as_ref().and_then(|m| m.tmdb_id),
             r.note.as_deref(),
         )
+    }
+
+    #[test]
+    fn a_books_series_in_brackets_is_left_out_of_its_name() {
+        assert_eq!(
+            without_series("Fourth Wing (The Empyrean, #1)"),
+            Some("Fourth Wing")
+        );
+        assert_eq!(without_series("Fourth Wing"), None);
+        assert_eq!(without_series("(1984)"), None);
+        assert_eq!(
+            row(json!({ "kind": "book", "isbn": "9781649377371" }))
+                .isbn
+                .as_deref(),
+            Some("9781649377371")
+        );
     }
 
     #[test]

@@ -30,6 +30,12 @@ export interface Incoming {
 	anilist_id?: number | null;
 	/** MyAnimeList's id, from its manga list. */
 	mal_id?: number | null;
+	/** A book's Open Library work, by the number in its key (a Frog backup). */
+	openlibrary_id?: number | null;
+	/** A book's ISBN, digits only: the surest way to find it. */
+	isbn?: string | null;
+	/** A book's first author, which tells same-named books apart. */
+	author?: string | null;
 	kind: Kind | null;
 	rating: number | null;
 	status: Status | null;

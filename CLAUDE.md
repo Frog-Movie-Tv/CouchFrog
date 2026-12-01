@@ -17,8 +17,8 @@ when it ships. How things work lives here, under **How things work**.
 
 - **Zero cost.** No paid APIs, no AI/LLM features, no services that need a card,
   no runtime CDNs (fonts and icons are bundled). TMDB's free key, and the free
-  MDBList and fanart.tv keys (both optional), are the only credentials. AniList
-  and TVmaze are read without one. If something would cost money, say so and
+  MDBList and fanart.tv keys (both optional), are the only credentials. AniList,
+  TVmaze, Open Library and Wikidata are read without one. If something would cost money, say so and
   leave it out.
 - **TMDB is the source of truth for what exists.** Which shows and episodes
   exist, their names, pictures, numbers and popularity come from TMDB. When an
@@ -68,6 +68,10 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
+  src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
+  src/wikidata.rs   what a film was based on, and what was made from a book or manga
+  src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
+  src/bookshelf.rs  whether an account's Bookshelf shows
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
@@ -752,6 +756,29 @@ part you are about to touch; change it when the code changes.
   back let YouTube's play button show through. It loops 3 s before the end
   (`AMBIENT_LOOP`, from the player's `infoDelivery` times), so the end
   screen and its replay button never come.
+- **Books** (`openlibrary/`, `adaptations.rs`, `bookshelf.rs`,
+  `LibraryBrowser` with `books`). Open Library's works, English only: a
+  work counts when it has an English edition, or lists no language and has
+  a Latin name. Nobody needs a key or an account anywhere: the server asks
+  Open Library and Wikidata itself, one call a second (three for Open
+  Library with `FROG_CONTACT`, which only goes in the User-Agent). A book
+  is kind `book`; its authors are `created_by` people with ids
+  `-(1_000_000_000_000 + n)` (`openlibrary::author_id`), which no TMDB
+  person can have, and are shown as names only. Books never reach the
+  library list, its counts or any film-and-show figure: the Bookshelf is
+  the library asked for `kind=book`, in the menu once there is a first
+  book, unless Settings → Watching hides it, which also hides it on the
+  profile. Read by the chapter like manga (`progress`, `chapter_read`);
+  Open Library has no chapter counts, so readers set one on the page for
+  everyone (`catalog::set_chapters`, at most 2,000). The frontend asks
+  `isReading(kind)` wherever manga used to be the only thing read.
+  Adaptations go both ways: a book's page shows the films and shows made
+  from it (Wikidata, by its Open Library keys, else its English name and
+  first author), a film's page the book or manga it is based on, a manga's
+  page its anime (AniList's relations too). Looked up once a month per
+  title, asked apart from the page so it never waits on Wikidata. "Not an
+  adaptation" keeps the pair as removed for good, for everyone. Goodreads
+  and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
 - **Manga search is ranked here** (`media::rank_manga`): AniList answers by
   synonym and description too, so only what a title answers is kept,
   synonyms after titles, light novels left out.

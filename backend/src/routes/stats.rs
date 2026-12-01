@@ -26,6 +26,15 @@ pub async fn manga(
     stats::manga(&state, auth.user_id(), &q).await.map(Json)
 }
 
+/// The books half of Stats.
+pub async fn books(
+    auth: Auth,
+    State(state): State<AppState>,
+    Query(q): Query<StatsQuery>,
+) -> AppResult<Json<Value>> {
+    stats::books(&state, auth.user_id(), &q).await.map(Json)
+}
+
 /// Days, streaks and people for the titles a pick keeps.
 pub async fn narrow(
     auth: Auth,

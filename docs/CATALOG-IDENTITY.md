@@ -7,20 +7,21 @@ TMDB, AniList, IMDb — are names the title is known by, kept beside it.
 ## The model
 
 ```
-title                        one row per film, show or manga Frog knows
+title                        one row per film, show, manga or book Frog knows
   id            INTEGER PK   Frog's id; never reused, never changes
-  kind          'movie'|'tv'|'manga'
+  kind          'movie'|'tv'|'manga'|'book'
   name, dates, artwork …     the metadata Frog shows, from the primary provider
   merged_into   → title.id   set when the title turned out to be another one
 
 title_external               who else knows a title, and as what
   title_id      → title.id
-  provider      'tmdb' | 'anilist' | 'imdb'
+  provider      'tmdb' | 'anilist' | 'imdb' | 'openlibrary' | 'isbn'
   external_id   TEXT         "movie/550", "tv/1399"  |  "21"  |  "tt0113277"
+                             |  "OL29226517W"  |  "9781649377371"
   is_primary    0 | 1        this provider supplies the metadata
   gone_at       TEXT         the provider no longer has it
   PRIMARY KEY (provider, external_id)
-  at most one is_primary = 1 per title; IMDb is never primary
+  at most one is_primary = 1 per title; IMDb and ISBN are never primary
 ```
 
 - **Personal data points at Frog's ids** — `library_entry`, `watch_event`,
@@ -42,6 +43,12 @@ title_external               who else knows a title, and as what
   through the same rebuild that dropped the old provider ids
   (`db::rebuild_title`); the release before runs on it unchanged. A title with no provider at all is allowed by the schema and
   opens with what Frog kept; nothing creates one yet.
+- **Books are Open Library's works.** A book's primary provider is
+  `openlibrary`, its work key (`OL…W`); an edition key (`OL…M`) is turned
+  into its work before it is looked up. The ISBNs of its English editions
+  are kept as `isbn` aliases, ISBN-13 only, so a Goodreads or StoryGraph
+  row that names one lands on the same title. Only English books are
+  taken.
 - **TMDB ids are only unique per kind**, so they are written as TMDB's own
   path: `movie/550`, `tv/1399`.
 - **IMDb ids come with TMDB's detail** and are kept as aliases, so an import
@@ -91,16 +98,16 @@ kept as metadata only.
 
 ## Addresses
 
-|                                                 |                                                                                                                                                                                                                                                     |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/t/{id}`, `/api/t/{id}/…`                      | A title by Frog's id. Every link the app draws, and every action.                                                                                                                                                                                   |
-| `/title/{kind}/{id}`, `/api/titles/{kind}/{id}` | A title as a provider names it: `movie/550`, `tv/1399`, `anilist/21`. Search results, credits and recommendations use these until opened; the page opens the title (adding it to the catalog if it is new) and replaces its address with `/t/{id}`. |
-| `/title/tv/-21`                                 | How AniList-only titles were addressed before. Still opens them.                                                                                                                                                                                    |
+|                                                 |                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/t/{id}`, `/api/t/{id}/…`                      | A title by Frog's id. Every link the app draws, and every action.                                                                                                                                                                                                           |
+| `/title/{kind}/{id}`, `/api/titles/{kind}/{id}` | A title as a provider names it: `movie/550`, `tv/1399`, `anilist/21`, `openlibrary/29226517`. Search results, credits and recommendations use these until opened; the page opens the title (adding it to the catalog if it is new) and replaces its address with `/t/{id}`. |
+| `/title/tv/-21`                                 | How AniList-only titles were addressed before. Still opens them.                                                                                                                                                                                                            |
 
 ## Backups
 
 `frog-library` version 2 gives each title its Frog `id` and `ids`
-(`tmdb`, `anilist`, `imdb`), and keeps every version 1 field (`tmdb_id` is
+(`tmdb`, `anilist`, `imdb`, and `openlibrary` for a book), and keeps every version 1 field (`tmdb_id` is
 null for an anime TMDB lacks). Imports go by provider ids, then names. A Frog
 id in a file is never taken to mean a title in this database: it only means
 something to the Frog that wrote it. Version 1 files still import.
