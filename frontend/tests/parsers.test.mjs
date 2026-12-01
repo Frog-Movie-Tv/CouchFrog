@@ -840,3 +840,75 @@ test('MyAnimeList: a manga list comes in as manga, by its MyAnimeList id', async
 		]
 	);
 });
+
+test('Goodreads: shelves become statuses, ISBNs lose their wrapping, stars go to a hundred', async () => {
+	const books = await rows(
+		'goodreads',
+		'goodreads_library_export.csv',
+		'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies\n' +
+			'61431922,"Fourth Wing (The Empyrean, #1)",Rebecca Yarros,"Yarros, Rebecca",,"=""1649374046""","=""9781649374042""",5,4.56,Entangled,Hardcover,517,2023,2023,2024/03/01,2024/02/20,,,read,,,,2,0\n' +
+			'1,Emma,Jane Austen,"Austen, Jane",,"=""""","=""""",0,3.9,,,,1815,1815,,2024/02/20,to-read,to-read (#1),to-read,,,,0,0\n' +
+			'2,Ulysses,James Joyce,"Joyce, James",,,,0,3.7,,,,1922,1922,,2024/02/20,did-not-finish,,did-not-finish,,,,0,0\n'
+	);
+	assert.deepEqual(
+		books.map((b) => [
+			b.title,
+			b.kind,
+			b.author,
+			b.isbn,
+			b.status,
+			b.rating,
+			b.watched_at,
+			b.rewatches ?? 0
+		]),
+		[
+			[
+				'Fourth Wing (The Empyrean, #1)',
+				'book',
+				'Rebecca Yarros',
+				'9781649374042',
+				'completed',
+				100,
+				'2024-03-01T20:00:00Z',
+				1
+			],
+			['Emma', 'book', 'Jane Austen', null, 'planned', null, null, 0],
+			['Ulysses', 'book', 'James Joyce', null, 'dropped', null, null, 0]
+		]
+	);
+});
+
+test('StoryGraph: the first author, quarter stars, and the last reading’s days', async () => {
+	const books = await rows(
+		'storygraph',
+		'storygraph.csv',
+		'Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Dates Read,Read Count,Moods,Pace,Character- or Plot-Driven?,Strong Character Development?,Loveable Characters?,Diverse Characters?,Flawed Characters?,Star Rating,Review,Content Warnings,Content Warning Description,Tags,Owned?\n' +
+			'Good Omens,"Terry Pratchett, Neil Gaiman",,9780060853983,paperback,read,2024/01/01,2024/03/10,"2023/05/01-2023/05/20, 2024/03/01-2024/03/10",2,funny,fast,,,,,,4.25,,,,,No\n' +
+			'Circe,Madeline Miller,,b3c2-uid,ebook,currently-reading,2024/01/01,,,0,,,,,,,,,,,,,No\n'
+	);
+	assert.deepEqual(
+		books.map((b) => [
+			b.title,
+			b.author,
+			b.isbn,
+			b.status,
+			b.rating,
+			b.started_at ?? null,
+			b.watched_at,
+			b.rewatches ?? 0
+		]),
+		[
+			[
+				'Good Omens',
+				'Terry Pratchett',
+				'9780060853983',
+				'completed',
+				85,
+				'2024-03-01',
+				'2024-03-10T20:00:00Z',
+				1
+			],
+			['Circe', 'Madeline Miller', null, 'watching', null, null, null, 0]
+		]
+	);
+});

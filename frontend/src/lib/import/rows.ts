@@ -18,6 +18,8 @@ export function applyItem(row: Foldable) {
 		// the server matches by provider ids.
 		tmdb_id: chosen.tmdb_id,
 		anilist_id: chosen.anilist_id ?? null,
+		// A book's only id.
+		openlibrary_id: chosen.openlibrary_id ?? null,
 		status: row.incoming.status,
 		rating: cleanRating(row.incoming.rating),
 		watched_at: row.incoming.watched_at,
@@ -31,7 +33,8 @@ export function applyItem(row: Foldable) {
 		started_at: row.incoming.started_at ?? null,
 		finished_at: row.incoming.finished_at ?? null,
 		rewatches: row.incoming.rewatches ?? 0,
-		reads: chosen.kind === 'manga' ? (row.incoming.reads ?? []) : [],
+		// Kept apart from `isReading`: types.ts reads settings, which node tests cannot load.
+		reads: chosen.kind === 'manga' || chosen.kind === 'book' ? (row.incoming.reads ?? []) : [],
 		film_watches: chosen.kind === 'movie' ? (row.incoming.film_watches ?? []) : [],
 		watched_with: row.incoming.watched_with ?? []
 	};
