@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.11.0](https://github.com/Frog-Movie-Tv/Frog/compare/v1.10.1...v1.11.0) (2026-12-01)
+
+
+### Features
+
+* **books:** English books from Open Library, on a bookshelf of their own ([525e5ab](https://github.com/Frog-Movie-Tv/Frog/commit/525e5abc68a63bcfc33c1bce428cdc87d342e0c4))
+* **import:** bring shelves from Goodreads and StoryGraph ([2e2b4aa](https://github.com/Frog-Movie-Tv/Frog/commit/2e2b4aab39b5f7f690286e644e78d038bc78e0d0))
+
+
+### Documentation
+
+* **books:** books, adaptations and book imports ([223f1fc](https://github.com/Frog-Movie-Tv/Frog/commit/223f1fc387f8516f50a2bf3713e4ec6da8aed827))
+
 ## [1.10.1](https://github.com/Frog-Movie-Tv/Frog/compare/v1.10.0...v1.10.1) (2026-11-23)
 
 
