@@ -7,7 +7,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Kind, LibraryItem, Status } from '#lib/types';
-	import { STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUSES, statusLabel } from '#lib/types';
 	import Rating from './Rating.svelte';
 	import Select from './Select.svelte';
 
@@ -79,7 +79,7 @@
 	 */
 	async function setStatus(status: Status) {
 		// A manga finished is read to its last chapter, where that is known.
-		const unread = kind === 'manga' && status === 'completed' && item.total_episodes > 0;
+		const unread = isReading(kind) && status === 'completed' && item.total_episodes > 0;
 		const saved = await save(unread ? { status, progress: item.total_episodes } : { status });
 		if (!saved) return;
 		// The answer, not the item from before: a show just added has only now
@@ -153,7 +153,7 @@
 			{#if !tap}<Icon name="chevron-down" size={14} />{/if}
 		</button>
 		<button class="btn" disabled={saving} onclick={() => save({ status: 'watching' })}>
-			{kind === 'manga' ? 'Start reading' : 'Start watching'}
+			{isReading(kind) ? 'Start reading' : 'Start watching'}
 		</button>
 	{:else}
 		<Select

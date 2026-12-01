@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ICONS } from '#lib/components/Icon.svelte';
 	import { ANILIST_MARK } from '#lib/marks';
 	import type { TitleScore } from '#lib/types';
 
@@ -10,12 +11,21 @@
 
 	/** The sites a title page shows, in this order. Scores arrive 0–100 and
 	 *  are shown that way, as a percentage, whatever scale the site uses. */
-	const MAIN = ['anilist', 'imdb', 'tomatoes', 'metacritic', 'letterboxd', 'myanimelist'] as const;
+	const MAIN = [
+		'anilist',
+		'openlibrary',
+		'imdb',
+		'tomatoes',
+		'metacritic',
+		'letterboxd',
+		'myanimelist'
+	] as const;
 	/** Read through MDBList, which has a daily limit. */
 	const LIMITED = ['imdb', 'tomatoes', 'metacritic', 'letterboxd', 'myanimelist'];
 
 	const NAMES: Record<string, string> = {
 		anilist: 'AniList',
+		openlibrary: 'Open Library',
 		imdb: 'IMDb',
 		tomatoes: 'Rotten Tomatoes',
 		metacritic: 'Metacritic',
@@ -35,6 +45,8 @@
 	const METACRITIC =
 		'M11.99 0A12 12 0 1 0 24 12v-.014A12 12 0 0 0 11.99 0Zm-.055 2.564a9.399 9.399 0 0 1 9.407 9.389v.01a9.399 9.399 0 1 1-9.408-9.399Zm-1.61 17.198 2.046-2.046-3.94-3.94c-.165-.166-.345-.373-.442-.608-.221-.47-.318-1.203.221-1.742.664-.664 1.548-.387 2.406.47l3.788 3.788 2.046-2.046-3.954-3.954a2.48 2.48 0 0 1-.456-.622c-.263-.539-.25-1.216.235-1.7.677-.678 1.562-.429 2.544.553l3.677 3.677 2.046-2.046-3.982-3.982c-2.018-2.018-3.912-1.949-5.212-.65-.498.499-.802 1.024-.954 1.618a4.026 4.026 0 0 0-.055 1.686l-.027.028c-.996-.414-2.13-.166-3 .705-1.162 1.161-1.12 2.392-.982 3.11l-.042.043-1.009-.816-1.77 1.77a64.1 64.1 0 0 1 2.213 2.1z';
 	const ANILIST = ANILIST_MARK;
+	/** Open Library has no mark of its own to borrow: Phosphor's books. */
+	const BOOKS = ICONS.books[0];
 	const MAL =
 		'M14.921 6.479c-.82 0-3.683 0-4.947 3.156-.662 1.652-.986 4.812.876 7.886l1.934-1.41s-.767-1.095-1.083-3.191h2.897l.022 3.19h2.604V8.835h-2.581v2.043l-2.46-.023s.413-2.408 2.877-2.336h2.454l-.572-2.04ZM0 6.528v9.624h2.348v-5.84l2.031 2.664 2.047-2.652v5.828h2.336V6.528H6.437L4.368 9.474 2.31 6.528Zm18.447.022v9.583h5.022L24 14.09h-3.232V6.55Z';
 	const TMDB =
@@ -118,6 +130,11 @@
 							{#each LETTERBOXD as dot (dot.fill)}
 								<path d={dot.d} fill={dot.fill} />
 							{/each}
+						</svg>
+					{:else if s.source === 'openlibrary'}
+						<svg viewBox="-40 -40 336 336" width="22" height="22">
+							<rect x="-40" y="-40" width="336" height="336" rx="60" fill="#e2dcc5" />
+							<path d={BOOKS} fill="#3a2f1d" />
 						</svg>
 					{:else if s.source === 'tmdb'}
 						<svg viewBox="-2 -2 28 28" width="22" height="22">

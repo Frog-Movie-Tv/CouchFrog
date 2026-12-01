@@ -9,6 +9,7 @@ import type { MenuEntry, MenuSource } from './menu.svelte';
 import { titleHref, type TitleRef } from './titles';
 import { toasts } from './toast.svelte';
 import {
+	isReading,
 	STATUSES,
 	statusLabel,
 	type Kind,
@@ -51,7 +52,7 @@ export function titleMenu(title: MenuTitle, ctx: TitleMenuContext = {}): MenuSou
 }
 
 function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
-	const reading = t.kind === 'manga';
+	const reading = isReading(t.kind);
 	const changed = () => ctx.onchanged?.();
 	const href = titleHref(t);
 	const held = t.status !== null;
@@ -150,7 +151,7 @@ function nextEntry(
 ): MenuEntry | null {
 	if (!progress || !t.id) return null;
 	const id = t.id;
-	if (t.kind === 'manga') {
+	if (isReading(t.kind)) {
 		const chapter = progress.watched + 1;
 		return {
 			label: `Mark chapter ${chapter} read`,
@@ -201,7 +202,7 @@ async function setStatus(t: MenuTitle, status: Status, changed: () => unknown) {
 	const ids = [t.id];
 	try {
 		if (status === 'completed') {
-			const reading = t.kind === 'manga';
+			const reading = isReading(t.kind);
 			const answer = await whenWatched.ask(
 				t.name,
 				reading ? 'Every chapter' : t.kind === 'tv' ? 'Every aired episode' : 'Marked as watched',

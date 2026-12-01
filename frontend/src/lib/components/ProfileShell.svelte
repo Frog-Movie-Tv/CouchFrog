@@ -79,6 +79,7 @@
 	const label: Record<ProfileTab, string> = {
 		overview: '',
 		library: ' · Library',
+		bookshelf: ' · Bookshelf',
 		ratings: ' · Ratings',
 		badges: ' · Badges',
 		compare: ' · Compare'

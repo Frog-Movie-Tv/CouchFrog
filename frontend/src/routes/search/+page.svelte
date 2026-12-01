@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { address } from '#lib/address';
 	import Icon from '#lib/components/Icon.svelte';
-	import { api, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
+	import { api, frogId, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
 	import { addAs, addFrom } from '#lib/add';
 	import Empty from '#lib/components/Empty.svelte';
@@ -28,14 +28,15 @@
 		Status,
 		StudioResult
 	} from '#lib/types';
-	import { STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUSES, statusLabel } from '#lib/types';
 
-	type Tab = 'all' | 'movies' | 'shows' | 'manga' | 'people' | 'characters' | 'studios';
+	type Tab = 'all' | 'movies' | 'shows' | 'manga' | 'books' | 'people' | 'characters' | 'studios';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'all', label: 'All' },
 		{ id: 'movies', label: 'Films' },
 		{ id: 'shows', label: 'Shows' },
 		{ id: 'manga', label: 'Manga' },
+		{ id: 'books', label: 'Books' },
 		{ id: 'people', label: 'People' },
 		{ id: 'characters', label: 'Characters' },
 		{ id: 'studios', label: 'Studios' }
@@ -82,6 +83,9 @@
 	let personFirst = $state(false);
 	let more = $state<MoreResults>(NONE);
 	let moreReady = $state(false);
+	/** English books from Open Library, asked apart: it is slower than TMDB. */
+	let books = $state<SearchItem[]>([]);
+	let booksReady = $state(false);
 	/** What shows before anything is typed: this week, or the best of all time. */
 	let list = $state<'trending' | 'top'>(start.get('list') === 'top' ? 'top' : 'trending');
 	let trending = $state<SearchItem[]>([]);
@@ -184,6 +188,38 @@
 					if (mine !== moreToken || isAbort(e)) return;
 					more = NONE;
 					moreReady = true;
+				});
+		}, MORE_PAUSE);
+		return () => clearTimeout(timer);
+	});
+
+	// Books once typing pauses, like the rest found by name.
+	let booksToken = 0;
+	let askingBooks: AbortController | null = null;
+	$effect(() => {
+		const q = term.trim();
+		const mine = ++booksToken;
+		askingBooks?.abort();
+		if (!q) {
+			books = [];
+			booksReady = true;
+			return;
+		}
+		booksReady = false;
+		const timer = setTimeout(() => {
+			const ask = new AbortController();
+			askingBooks = ask;
+			api
+				.searchBooks(q, ask.signal)
+				.then((res) => {
+					if (mine !== booksToken) return;
+					books = uniqueBy(res.books, titleKey);
+					booksReady = true;
+				})
+				.catch((e) => {
+					if (mine !== booksToken || isAbort(e)) return;
+					books = [];
+					booksReady = true;
 				});
 		}, MORE_PAUSE);
 		return () => clearTimeout(timer);
@@ -339,6 +375,7 @@
 			results = mark(results);
 			trending = mark(trending);
 			more = { ...more, manga: mark(more.manga) };
+			books = mark(books);
 		} finally {
 			adding = null;
 		}
@@ -347,11 +384,7 @@
 	/** After the menu changed a result: where that title stands now, in every list. */
 	async function refresh(item: SearchItem) {
 		try {
-			const { item: now } = item.id
-				? await api.title(item.id)
-				: item.tmdb_id
-					? await api.titleAt(item.kind, item.tmdb_id)
-					: await api.titleAt('anilist', item.anilist_id ?? 0);
+			const { item: now } = await api.title(await frogId(item));
 			const mark = (list: SearchItem[]) =>
 				list.map((r) =>
 					sameTitle(r, item) ? { ...r, id: now.id, in_library: now.entry?.status ?? null } : r
@@ -376,6 +409,7 @@
 		movies: films.length,
 		shows: shows.length,
 		manga: more.manga.length,
+		books: books.length,
 		people: more.people.length,
 		characters: more.characters.length,
 		studios: more.studios.length
@@ -385,7 +419,8 @@
 	 *  alone only find films and shows. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows'].includes(t);
 	$effect(() => {
-		if (!q && byName(tab)) untrack(() => choose('all'));
+		// Books open on their own, from the bookshelf, ready for a name.
+		if (!q && byName(tab) && tab !== 'books') untrack(() => choose('all'));
 	});
 	/** Trending, narrowed to films or shows when that tab is open. */
 	const trendingShown = $derived(
@@ -428,7 +463,11 @@
 		sort === 'best' ? null : (SORTS.find((s) => s.value === sort)?.label ?? null)
 	);
 	const nothing = $derived(
-		searched && !loading && moreReady && TABS.every((t) => t.id === 'all' || counts[t.id] === 0)
+		searched &&
+			!loading &&
+			moreReady &&
+			booksReady &&
+			TABS.every((t) => t.id === 'all' || counts[t.id] === 0)
 	);
 	/** What a person does, in a word. */
 	const JOBS: Record<string, string> = {
@@ -487,8 +526,8 @@
 				<button
 					class="q secondary"
 					disabled={adding === key}
-					title={item.kind === 'manga' ? 'Mark as reading' : 'Mark as watching'}
-					aria-label="Mark {item.name} as {item.kind === 'manga' ? 'reading' : 'watching'}"
+					title={isReading(item.kind) ? 'Mark as reading' : 'Mark as watching'}
+					aria-label="Mark {item.name} as {isReading(item.kind) ? 'reading' : 'watching'}"
 					onclick={(e) => add(item, e.currentTarget, e, 'watching')}
 				>
 					<Icon name="play" size={13} filled />
@@ -546,6 +585,8 @@
 				{#each shows.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'manga'}
 				{#each more.manga.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
+			{:else if id === 'books'}
+				{#each books.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'people'}
 				{#each more.people.slice(0, 12) as p (p.id)}{@render personCard(p)}{/each}
 			{:else if id === 'characters'}
@@ -706,8 +747,8 @@
 				role="tab"
 				aria-selected={tab === t.id}
 				class:on={tab === t.id}
-				disabled={!q && byName(t.id)}
-				title={!q && byName(t.id) ? 'Type a name to find these' : undefined}
+				disabled={!q && byName(t.id) && t.id !== 'books'}
+				title={!q && byName(t.id) && t.id !== 'books' ? 'Type a name to find these' : undefined}
 				onclick={() => choose(t.id)}
 			>
 				{t.label}
@@ -727,7 +768,9 @@
 				</p>
 			{/if}
 
-			{#if !asking || !searched}
+			{#if tab === 'books' && !q}
+				<Empty art="search" title="Find a book" hint="Type a title or an author." />
+			{:else if !asking || !searched}
 				<!-- What was on screen stays until the first answer replaces it, so a
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>
@@ -775,12 +818,13 @@
 				{@render section('movies', 'Films')}
 				{@render section('shows', 'Shows')}
 				{@render section('manga', 'Manga')}
+				{@render section('books', 'Books')}
 				{#if !personFirst && q}{@render section('people', 'People')}{/if}
 				{@render section('characters', 'Characters')}
 				{@render section('studios', 'Studios')}
 				{@render showMore()}
 			{:else if !counts[tab]}
-				{#if moreReady || tab === 'movies' || tab === 'shows'}
+				{#if tab === 'books' ? booksReady : moreReady || tab === 'movies' || tab === 'shows'}
 					<Empty art="search" title="Nothing here" hint="Try All, or another name." />
 				{/if}
 			{:else if tab === 'movies' || tab === 'shows'}
@@ -793,6 +837,10 @@
 			{:else if tab === 'manga'}
 				<Grid>
 					{#each more.manga as item (titleKey(item))}{@render titleCard(item)}{/each}
+				</Grid>
+			{:else if tab === 'books'}
+				<Grid>
+					{#each books as item (titleKey(item))}{@render titleCard(item)}{/each}
 				</Grid>
 			{:else}
 				<div class="cards">

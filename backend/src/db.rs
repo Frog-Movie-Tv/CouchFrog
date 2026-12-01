@@ -45,10 +45,11 @@ pub async fn connect(database_url: &str) -> anyhow::Result<SqlitePool> {
 /// Which provider knows it lives in `title_external`. The column names
 /// `tmdb_status` and `tmdb_vote` are kept from when TMDB was the only
 /// source; they hold the primary provider's values. A manga keeps its
-/// chapters in `episode_count` and its volumes in `season_count`.
+/// chapters in `episode_count` and its volumes in `season_count`; a book its
+/// chapters in `episode_count` and its pages in `pages`.
 const TITLE_TABLE: &str = "CREATE TABLE title_rebuilt (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind             TEXT    NOT NULL CHECK (kind IN ('movie', 'tv', 'manga')),
+    kind             TEXT    NOT NULL CHECK (kind IN ('movie', 'tv', 'manga', 'book')),
     name             TEXT    NOT NULL,
     original_name    TEXT,
     overview         TEXT,
@@ -73,7 +74,8 @@ const TITLE_TABLE: &str = "CREATE TABLE title_rebuilt (
     next_air_episode INTEGER,
     merged_into      INTEGER REFERENCES title (id) ON DELETE SET NULL,
     countries_json   TEXT,
-    original_language TEXT
+    original_language TEXT,
+    pages            INTEGER
 )";
 
 /// The columns copied across, which are every column `TITLE_TABLE` has.
@@ -81,12 +83,12 @@ const TITLE_COLUMNS: &str = "id, kind, name, original_name, overview, poster_pat
     logo_path, release_date, last_air_date, tmdb_status, runtime, episode_count, season_count,
     genres_json, tmdb_vote, collection_id, accent_json, refreshed_at, people_synced_at,
     search_name, next_air_date, next_air_season, next_air_episode, merged_into, countries_json,
-    original_language";
+    original_language, pages";
 
 /// Bring `title` to `TITLE_TABLE`: drop the provider ids it used to carry
 /// (`tmdb_id`, `anilist_id`, `imdb_id`) once `202610301000_catalog_identity`
-/// has copied them into `title_external`, and let it hold manga, which a
-/// CHECK constraint only allows by rebuilding the table too.
+/// has copied them into `title_external`, and let it hold manga and books,
+/// which a CHECK constraint only allows by rebuilding the table too.
 ///
 /// This is a migration that SQLite cannot run inside sqlx's migration
 /// transaction: a column in a UNIQUE constraint only goes by rebuilding the
@@ -98,20 +100,21 @@ const TITLE_COLUMNS: &str = "id, kind, name, original_name, overview, poster_pat
 /// an interrupted run leaves the old table as it was. Ids are copied as they
 /// are and the id sequence is carried over, so no Frog id is ever reused.
 ///
-/// The release before manga runs on the rebuilt table as it is: the columns
-/// are the same, and only a newer binary writes a manga.
+/// The release before manga, or before books, runs on the rebuilt table as it
+/// is: its columns are all there, and only a newer binary writes a manga or a
+/// book.
 pub async fn rebuild_title(pool: &SqlitePool) -> anyhow::Result<()> {
     let (old_ids,): (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM pragma_table_info('title') WHERE name = 'tmdb_id'")
             .fetch_one(pool)
             .await?;
-    let (no_manga,): (i64,) = sqlx::query_as(
+    let (narrow,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM sqlite_master
-          WHERE type = 'table' AND name = 'title' AND sql NOT LIKE '%''manga''%'",
+          WHERE type = 'table' AND name = 'title' AND sql NOT LIKE '%''book''%'",
     )
     .fetch_one(pool)
     .await?;
-    if old_ids == 0 && no_manga == 0 {
+    if old_ids == 0 && narrow == 0 {
         return Ok(());
     }
     let mut conn = pool.acquire().await?;

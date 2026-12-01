@@ -8,7 +8,7 @@
 
 	/*
 	 * A title as a provider's address names it: /title/movie/550,
-	 * /title/tv/1399, /title/anilist/21. Search results, credits and links
+	 * /title/tv/1399, /title/anilist/21, /title/openlibrary/82563. Search results, credits and links
 	 * made before titles had addresses of their own arrive here; the title
 	 * is opened (and added to Frog if it is new) and the page moves to its
 	 * own address, /t/{id}, without leaving this one in the history.
@@ -33,7 +33,7 @@
 		error = null;
 		// AniList-only titles once had negative ids here; they still open.
 		const id = /^-?\d{1,12}$/.test(idText) ? Number(idText) : 0;
-		const known = k === 'movie' || k === 'tv' || k === 'anilist';
+		const known = k === 'movie' || k === 'tv' || k === 'anilist' || k === 'openlibrary';
 		if (!known || id === 0 || (k === 'anilist' && id < 0)) {
 			error = {
 				missing: true,
@@ -44,7 +44,7 @@
 			return;
 		}
 		try {
-			const detail = await api.titleAt(k as 'movie' | 'tv' | 'anilist', id);
+			const detail = await api.titleAt(k as 'movie' | 'tv' | 'anilist' | 'openlibrary', id);
 			if (mine !== token) return;
 			await goto(`/t/${detail.item.id}`, { replaceState: true });
 		} catch (e) {

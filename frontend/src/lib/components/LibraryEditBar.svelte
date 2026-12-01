@@ -6,7 +6,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched, type WhenAnswer } from '#lib/when.svelte';
 	import type { EntryRecord, SharedItem, Shelf, Status } from '#lib/types';
-	import { STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUSES, statusLabel } from '#lib/types';
 
 	interface Props {
 		/** The titles ticked, among those on screen. */
@@ -83,7 +83,7 @@
 	function askWhen(): Promise<WhenAnswer | null> {
 		const shows = chosen.some((i) => i.kind === 'tv');
 		// Manga alone have no release dates to offer.
-		const reading = chosen.every((i) => i.kind === 'manga');
+		const reading = chosen.every((i) => isReading(i.kind));
 		return whenWatched.ask(
 			naming,
 			reading ? 'Every chapter' : shows ? 'Every aired episode' : 'Marked as watched',

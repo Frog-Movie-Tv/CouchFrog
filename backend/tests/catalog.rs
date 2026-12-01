@@ -284,6 +284,7 @@ async fn state() -> (AppState, tempfile::TempDir) {
         anilist: None,
         fanart: None,
         tvmaze_url: "http://127.0.0.1:9".into(),
+        books: frog::config::BookSources::offline(),
         extension_releases: "http://127.0.0.1:9".into(),
         mdblist: None,
     };
@@ -658,8 +659,8 @@ async fn a_catalog_from_before_manga_takes_manga_and_loses_nothing() {
                 .await
                 .unwrap();
         assert!(sql.contains("'manga'"), "{sql}");
-        let body =
-            sql[sql.find('(').unwrap()..].replace("('movie', 'tv', 'manga')", "('movie', 'tv')");
+        let body = sql[sql.find('(').unwrap()..]
+            .replace("('movie', 'tv', 'manga', 'book')", "('movie', 'tv')");
         for step in [
             "PRAGMA foreign_keys = OFF".to_string(),
             format!("CREATE TABLE title_prev {body}"),
@@ -692,6 +693,10 @@ async fn a_catalog_from_before_manga_takes_manga_and_loses_nothing() {
             .await
             .unwrap();
     assert!(id > 12, "no id is used twice: {id}");
+    sqlx::query("INSERT INTO title (kind, name) VALUES ('book', 'Fourth Wing')")
+        .execute(&pool)
+        .await
+        .expect("it holds books too");
     assert_eq!(
         count(&pool, "SELECT user_version FROM pragma_user_version").await,
         frog::db::SCHEMA_GENERATION,

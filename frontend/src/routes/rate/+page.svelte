@@ -27,6 +27,7 @@
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import {
+		isReading,
 		KIND_LABEL,
 		statusLabel,
 		type EntryRecord,
@@ -269,7 +270,7 @@
 			answer = await whenWatched.ask(
 				it.name,
 				it.kind === 'tv' ? 'Every aired episode' : 'Marked as watched',
-				{ film: it.kind === 'movie', reading: it.kind === 'manga' }
+				{ film: it.kind === 'movie', reading: isReading(it.kind) }
 			);
 			if (!answer) return;
 		}
@@ -335,7 +336,7 @@
 				title: it.name,
 				items: () => [
 					{
-						label: it.kind === 'manga' ? 'Not read yet' : 'Not watched yet',
+						label: isReading(it.kind) ? 'Not read yet' : 'Not watched yet',
 						icon: 'eye-off',
 						run: () => void move('planned', true)
 					},
@@ -576,7 +577,7 @@
 					<span class="watched">
 						Watched {it.watched_episodes} of {it.total_episodes} episodes
 					</span>
-				{:else if it.kind === 'manga' && it.watched_episodes}
+				{:else if isReading(it.kind) && it.watched_episodes}
 					<span class="watched">
 						Read {it.watched_episodes}{it.total_episodes ? ` of ${it.total_episodes}` : ''} chapters
 					</span>

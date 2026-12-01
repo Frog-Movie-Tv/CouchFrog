@@ -3,7 +3,9 @@
 //! A title is Frog's own row and its id, `title.id`, is what everything
 //! personal points at. Which providers know a title, and as what, is
 //! `title_external`: a TMDB title is `tmdb movie/550`, an anime TMDB lacks is
-//! `anilist 21`, and TMDB's IMDb id comes along as `imdb tt0113277`. One of a
+//! `anilist 21`, a book is Open Library's work `openlibrary OL82563W`, and
+//! TMDB's IMDb id comes along as `imdb tt0113277`, a book's ISBNs as
+//! `isbn 9780747532699`. One of a
 //! title's providers is primary and supplies its metadata; a title can also
 //! have none.
 //!
@@ -43,6 +45,10 @@ pub enum ExternalId {
     },
     AniList(i64),
     Imdb(String),
+    /// An Open Library work, by the number in its key (`OL82563W` is 82563).
+    OpenLibrary(i64),
+    /// An ISBN-13, for finding a book an import names that way.
+    Isbn(String),
 }
 
 impl ExternalId {
@@ -58,6 +64,8 @@ impl ExternalId {
             ExternalId::Tmdb { .. } => "tmdb",
             ExternalId::AniList(_) => "anilist",
             ExternalId::Imdb(_) => "imdb",
+            ExternalId::OpenLibrary(_) => "openlibrary",
+            ExternalId::Isbn(_) => "isbn",
         }
     }
 
@@ -67,6 +75,8 @@ impl ExternalId {
             ExternalId::Tmdb { kind, id } => format!("{kind}/{id}"),
             ExternalId::AniList(id) => id.to_string(),
             ExternalId::Imdb(id) => id.clone(),
+            ExternalId::OpenLibrary(id) => format!("OL{id}W"),
+            ExternalId::Isbn(isbn) => isbn.clone(),
         }
     }
 
@@ -83,6 +93,14 @@ impl ExternalId {
             "imdb" => key
                 .starts_with("tt")
                 .then(|| ExternalId::Imdb(key.to_string())),
+            "openlibrary" => Some(ExternalId::OpenLibrary(
+                key.strip_prefix("OL")?
+                    .strip_suffix('W')?
+                    .parse()
+                    .ok()
+                    .filter(|n: &i64| *n > 0)?,
+            )),
+            "isbn" => crate::openlibrary::isbn13(key).map(ExternalId::Isbn),
             _ => None,
         }
     }
@@ -104,7 +122,11 @@ pub struct Externals {
     pub tmdb: Option<TmdbRef>,
     pub anilist: Vec<i64>,
     pub imdb: Vec<String>,
-    /// The provider the metadata comes from: "tmdb", "anilist", or none.
+    /// Open Library's works, by the number in their key.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub openlibrary: Vec<i64>,
+    /// The provider the metadata comes from: "tmdb", "anilist",
+    /// "openlibrary", or none.
     pub primary: Option<&'static str>,
 }
 
@@ -129,6 +151,12 @@ impl Externals {
             ExternalId::AniList(_) => {}
             ExternalId::Imdb(id) if !self.imdb.contains(&id) => self.imdb.push(id),
             ExternalId::Imdb(_) => {}
+            ExternalId::OpenLibrary(id) if !self.openlibrary.contains(&id) => {
+                self.openlibrary.push(id)
+            }
+            ExternalId::OpenLibrary(_) => {}
+            // Only for finding a book; nothing shows them.
+            ExternalId::Isbn(_) => {}
         }
     }
 }
@@ -292,6 +320,8 @@ pub struct TitleRow {
     pub accent_json: Option<String>,
     #[serde(skip)]
     pub refreshed_at: Option<String>,
+    /// A book's length, from its English edition.
+    pub pages: Option<i64>,
 }
 
 /// The columns of `TitleRow`, for queries that read titles with `t` as the
@@ -299,7 +329,7 @@ pub struct TitleRow {
 pub const TITLE_COLUMNS: &str = "t.id, t.kind, t.name, t.overview, t.poster_path, t.backdrop_path,
         t.logo_path, t.release_date, t.last_air_date, t.tmdb_status, t.runtime, t.episode_count,
         t.season_count, t.genres_json, t.tmdb_vote, t.collection_id, t.accent_json,
-        t.refreshed_at";
+        t.refreshed_at, t.pages";
 
 pub fn parse_accent(raw: Option<&str>) -> Palette {
     raw.and_then(|s| serde_json::from_str(s).ok())
@@ -328,8 +358,9 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
     match id {
         ExternalId::Tmdb { kind, id: tmdb_id } => ensure_tmdb(state, id, kind, *tmdb_id).await,
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
-        ExternalId::Imdb(_) => Err(AppError::BadRequest(
-            "Frog reads titles from TMDB or AniList, not IMDb.".into(),
+        ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
+        ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(
+            "Frog reads titles from TMDB, AniList or Open Library.".into(),
         )),
     }
 }
@@ -494,6 +525,72 @@ async fn ensure_anilist(state: &AppState, media_id: i64) -> AppResult<(i64, Valu
     Ok((title_id, detail))
 }
 
+/// A book from Open Library: its work, as its English edition presents it,
+/// in TMDB's shape (`openlibrary::detail`). A work with no English edition
+/// is not one Frog keeps. Open Library out of reach, a book Frog has opens
+/// with what it kept.
+async fn ensure_openlibrary(state: &AppState, work: i64) -> AppResult<(i64, Value)> {
+    let pool = &state.pool;
+    let id = ExternalId::OpenLibrary(work);
+    let existing = find_exact(pool, &id).await?;
+    let detail = match crate::openlibrary::detail(state, work).await {
+        Ok(detail) => detail,
+        Err(e) => {
+            let Some(title_id) = existing else {
+                return Err(e);
+            };
+            if matches!(e, AppError::NotFound(_)) {
+                mark_gone(pool, &id).await?;
+            }
+            tracing::debug!(work, error = %e, "Open Library detail unavailable; using what is kept");
+            let row = get_title(pool, title_id).await?;
+            return Ok((title_id, kept_detail(&row)));
+        }
+    };
+    let core = TitleCore::from_detail("book", &detail)
+        .ok_or_else(|| AppError::Other(anyhow::anyhow!("Open Library gave a book no name")))?;
+    let title_id = keep(state, &id, &core, &detail).await?;
+    let mut conn = pool.acquire().await?;
+    for isbn in crate::openlibrary::isbns(&detail) {
+        // Open Library has given two works one ISBN; the first keeps it.
+        if let Err(e) = link(&mut conn, title_id, &ExternalId::Isbn(isbn.clone()), false).await {
+            tracing::debug!(title_id, isbn, error = %e, "ISBN not linked");
+        }
+    }
+    Ok((title_id, detail))
+}
+
+/// The most chapters a book's count may say.
+pub const MAX_CHAPTERS: i64 = 2_000;
+
+/// How many chapters a book has, as a reader counted them. Open Library
+/// does not know, so whoever reads it first says, and anyone may correct
+/// it; `None` forgets the count. Only for books.
+pub async fn set_chapters(
+    pool: &SqlitePool,
+    title_id: i64,
+    chapters: Option<i64>,
+) -> AppResult<()> {
+    let chapters = chapters.filter(|n| *n > 0);
+    if chapters.is_some_and(|n| n > MAX_CHAPTERS) {
+        return Err(AppError::BadRequest(format!(
+            "A book has at most {MAX_CHAPTERS} chapters here."
+        )));
+    }
+    let done = sqlx::query("UPDATE title SET episode_count = ? WHERE id = ? AND kind = 'book'")
+        .bind(chapters)
+        .bind(title_id)
+        .execute(pool)
+        .await?
+        .rows_affected();
+    if done == 0 {
+        return Err(AppError::BadRequest(
+            "Only a book's chapters are counted by hand.".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// The TMDB id an AniList film, or series' first season, already is.
 async fn on_tmdb(state: &AppState, media: &Value, kind: &str) -> AppResult<Option<i64>> {
     match kind {
@@ -609,8 +706,8 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
         "INSERT INTO title (kind, name, original_name, overview, poster_path, backdrop_path,
                             logo_path, release_date, last_air_date, tmdb_status, runtime,
                             episode_count, season_count, genres_json, tmdb_vote, collection_id,
-                            refreshed_at, search_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            refreshed_at, search_name, pages)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&core.kind)
     .bind(&core.name)
@@ -630,6 +727,7 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
     .bind(core.collection_id)
     .bind(Utc::now().stamp())
     .bind(text::search_name(&core.name, core.original_name.as_deref()))
+    .bind(core.pages)
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
@@ -656,13 +754,16 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
 }
 
 async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> AppResult<()> {
+    // A book's chapters are its readers' to say (`set_chapters`): Open
+    // Library never knows them, so its answer leaves them as they are.
     sqlx::query(
         "UPDATE title SET
             name = ?, original_name = ?, search_name = ?, overview = ?, poster_path = ?,
             backdrop_path = ?, logo_path = COALESCE(?, logo_path), release_date = ?,
-            last_air_date = ?, tmdb_status = ?, runtime = ?, episode_count = ?,
+            last_air_date = ?, tmdb_status = ?, runtime = ?,
+            episode_count = CASE WHEN kind = 'book' THEN episode_count ELSE ? END,
             season_count = ?, genres_json = ?, tmdb_vote = ?, collection_id = ?,
-            refreshed_at = ?
+            refreshed_at = ?, pages = COALESCE(?, pages)
           WHERE id = ?",
     )
     .bind(&core.name)
@@ -682,6 +783,7 @@ async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> App
     .bind(core.tmdb_vote)
     .bind(core.collection_id)
     .bind(Utc::now().stamp())
+    .bind(core.pages)
     .bind(title_id)
     .execute(pool)
     .await?;
@@ -1137,6 +1239,8 @@ mod tests {
             ExternalId::tmdb("tv", 1399),
             ExternalId::AniList(21),
             ExternalId::Imdb("tt0113277".into()),
+            ExternalId::OpenLibrary(82563),
+            ExternalId::Isbn("9780747532699".into()),
         ] {
             assert_eq!(
                 ExternalId::parse(id.provider(), &id.key()),
@@ -1144,6 +1248,7 @@ mod tests {
             );
         }
         assert_eq!(ExternalId::tmdb("tv", 1399).key(), "tv/1399");
+        assert_eq!(ExternalId::OpenLibrary(82563).key(), "OL82563W");
     }
 
     #[test]
@@ -1156,6 +1261,10 @@ mod tests {
             ("anilist", "x"),
             ("imdb", "0113277"),
             ("tvdb", "81189"),
+            ("openlibrary", "OL82563M"),
+            ("openlibrary", "82563"),
+            ("openlibrary", "OL0W"),
+            ("isbn", "978074753269"),
         ] {
             assert_eq!(ExternalId::parse(provider, key), None, "{provider} {key}");
         }

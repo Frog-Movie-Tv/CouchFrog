@@ -11,7 +11,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Golden Frog —
 
-In progress.
+### Highlights
+
+- **Books.** Search any English book, from romance to fantasy to the
+  classics, and add it as you would a film.
+- **Your Bookshelf.** Books keep a shelf of their own, beside your library.
+  It appears with your first book, and one switch in Settings hides it.
+- **Read by the chapter.** Mark where you are, chapter by chapter. If a
+  book has no count yet, set it once and everyone reading it has it.
+- **From page to screen.** A book's page shows the films and series made
+  from it, and a film's page the book it came from. Manga and their anime
+  find each other the same way. Something wrong? Take it away and it stays
+  away.
+- **Bring your shelves.** Import from Goodreads or StoryGraph: read, reading
+  and want to read land where they belong, with your stars and the day you
+  finished.
+
+### Improvements
+
+- Stats has a Books half once your Bookshelf has a book, with your top
+  books, authors and how you rate them.
+- A shared profile shows its Bookshelf, unless it is hidden.
 
 ## [1.10.1] — Golden Frog — 2026-11-23
 

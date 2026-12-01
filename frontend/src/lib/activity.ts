@@ -8,7 +8,9 @@ import type { ActivityItem } from './types';
 export function activityLine(item: ActivityItem): string {
 	const name = item.title.name;
 	if (item.did === 'finished') return `finished ${name}`;
-	if (item.title.kind === 'manga') {
+	// Manga and books are read. Not `isReading`: types.ts reads settings,
+	// which the node tests cannot load.
+	if (item.title.kind === 'manga' || item.title.kind === 'book') {
 		const did = item.did === 'rewatched' ? 'reread' : 'read';
 		if (item.episodes > 1) return `${did} ${item.episodes} chapters of ${name}`;
 		if (item.episode !== null) return `${did} chapter ${item.episode} of ${name}`;

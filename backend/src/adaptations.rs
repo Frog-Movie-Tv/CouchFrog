@@ -1,0 +1,533 @@
+//! Which film or show was made from which book or manga, both ways.
+//!
+//! A book's page shows what was made from it, and a film's page the book it
+//! is based on. The pairs come from Wikidata (`wikidata.rs`) for books and
+//! for live-action films of manga, and from AniList's own relations for manga
+//! and anime. They are kept in `adaptation` by the providers' ids, so a pair
+//! is shown before anyone on this Frog has opened the other side, and a title
+//! is asked about once a month at most (`adaptation_checked`).
+//!
+//! A member may link two titles Frog already holds by hand, or take a link
+//! away. A taken-away link stays as `removed`, so the next look at Wikidata
+//! or AniList does not bring it back.
+
+use std::collections::HashSet;
+
+use chrono::Utc;
+use serde_json::Value;
+use sqlx::SqlitePool;
+
+use crate::catalog::{self, ExternalId};
+use crate::clock::Stamp;
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::tmdb::models::SearchItem;
+use crate::wikidata::{self, Screen, Source};
+
+/// How long a look at Wikidata or AniList holds.
+const RECHECK_DAYS: i64 = 30;
+
+/// The most of either side a page lists.
+const MOST: usize = 12;
+
+/// One pair, by the providers' ids as `title_external` writes them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Pair {
+    pub source: (String, String),
+    pub screen: (String, String),
+}
+
+impl Pair {
+    fn new(source: &ExternalId, screen: &ExternalId) -> Self {
+        Self {
+            source: (source.provider().to_string(), source.key()),
+            screen: (screen.provider().to_string(), screen.key()),
+        }
+    }
+}
+
+/// What a title was made from and what was made from it.
+#[derive(Debug, Default, serde::Serialize)]
+pub struct Adaptations {
+    pub based_on: Vec<SearchItem>,
+    pub adapted_as: Vec<SearchItem>,
+}
+
+/// Whether a kind of title is written (a source) or watched (a screen).
+pub fn is_source(kind: &str) -> bool {
+    matches!(kind, "book" | "manga")
+}
+
+/// The ids a title goes by on either side of a pair.
+fn sides(kind: &str, external: &catalog::Externals) -> Vec<ExternalId> {
+    let mut out: Vec<ExternalId> = Vec::new();
+    if kind == "book" {
+        out.extend(
+            external
+                .openlibrary
+                .iter()
+                .map(|w| ExternalId::OpenLibrary(*w)),
+        );
+    } else {
+        if let Some(t) = &external.tmdb {
+            out.push(ExternalId::tmdb(&t.kind, t.id));
+        }
+        out.extend(external.anilist.iter().map(|a| ExternalId::AniList(*a)));
+    }
+    out
+}
+
+// --- storage -----------------------------------------------------------------------
+
+/// The pairs that name any of `ids` on the side a title of `kind` stands.
+async fn pairs_of(pool: &SqlitePool, kind: &str, ids: &[ExternalId]) -> AppResult<Vec<Pair>> {
+    let (provider_col, id_col) = if is_source(kind) {
+        ("source_provider", "source_id")
+    } else {
+        ("screen_provider", "screen_id")
+    };
+    let mut out: Vec<Pair> = Vec::new();
+    for id in ids {
+        let sql = format!(
+            "SELECT source_provider, source_id, screen_provider, screen_id FROM adaptation
+              WHERE {provider_col} = ? AND {id_col} = ? AND removed = 0
+              ORDER BY added_at"
+        );
+        let rows: Vec<(String, String, String, String)> = sqlx::query_as(&sql)
+            .bind(id.provider())
+            .bind(id.key())
+            .fetch_all(pool)
+            .await?;
+        for (sp, si, cp, ci) in rows {
+            let pair = Pair {
+                source: (sp, si),
+                screen: (cp, ci),
+            };
+            if !out.contains(&pair) {
+                out.push(pair);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Keep pairs a provider gave. One a member took away stays away.
+async fn keep(pool: &SqlitePool, pairs: &[Pair], origin: &str) -> AppResult<()> {
+    let now = Utc::now().stamp();
+    for p in pairs {
+        sqlx::query(
+            "INSERT OR IGNORE INTO adaptation
+                (source_provider, source_id, screen_provider, screen_id, origin, added_at)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&p.source.0)
+        .bind(&p.source.1)
+        .bind(&p.screen.0)
+        .bind(&p.screen.1)
+        .bind(origin)
+        .bind(&now)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Whether `id` was looked up within the month.
+async fn checked_lately(pool: &SqlitePool, id: &ExternalId) -> AppResult<bool> {
+    let since = (Utc::now() - chrono::Duration::days(RECHECK_DAYS)).stamp();
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT checked_at FROM adaptation_checked
+          WHERE provider = ? AND external_id = ? AND checked_at > ?",
+    )
+    .bind(id.provider())
+    .bind(id.key())
+    .bind(since)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.is_some())
+}
+
+async fn mark_checked(pool: &SqlitePool, id: &ExternalId) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO adaptation_checked (provider, external_id, checked_at) VALUES (?, ?, ?)
+         ON CONFLICT (provider, external_id) DO UPDATE SET checked_at = excluded.checked_at",
+    )
+    .bind(id.provider())
+    .bind(id.key())
+    .bind(Utc::now().stamp())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Link two titles by hand, or bring back a link taken away.
+pub async fn link(pool: &SqlitePool, source: &ExternalId, screen: &ExternalId) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO adaptation
+            (source_provider, source_id, screen_provider, screen_id, origin, added_at)
+         VALUES (?, ?, ?, ?, 'member', ?)
+         ON CONFLICT (source_provider, source_id, screen_provider, screen_id)
+         DO UPDATE SET removed = 0",
+    )
+    .bind(source.provider())
+    .bind(source.key())
+    .bind(screen.provider())
+    .bind(screen.key())
+    .bind(Utc::now().stamp())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Take a link away, wherever it came from, for good.
+pub async fn unlink(pool: &SqlitePool, pair: &Pair) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO adaptation
+            (source_provider, source_id, screen_provider, screen_id, origin, removed, added_at)
+         VALUES (?, ?, ?, ?, 'member', 1, ?)
+         ON CONFLICT (source_provider, source_id, screen_provider, screen_id)
+         DO UPDATE SET removed = 1",
+    )
+    .bind(&pair.source.0)
+    .bind(&pair.source.1)
+    .bind(&pair.screen.0)
+    .bind(&pair.screen.1)
+    .bind(Utc::now().stamp())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// --- looking up --------------------------------------------------------------------
+
+/// A film or show from Wikidata as the id Frog keeps it by.
+fn screen_id(screen: &Screen) -> ExternalId {
+    ExternalId::tmdb(screen.kind, screen.tmdb_id)
+}
+
+/// An AniList anime as the id Frog keeps it by: TMDB's, when the anime
+/// lists say which, so the pair meets the title the page shows.
+async fn anime_id(state: &AppState, media_id: i64) -> AppResult<ExternalId> {
+    Ok(
+        match crate::anilist::tmdb_of(&state.pool, media_id).await? {
+            Some((kind, id)) => ExternalId::tmdb(&kind, id),
+            None => ExternalId::AniList(media_id),
+        },
+    )
+}
+
+/// AniList's own relations of one media: what it was adapted from
+/// (`SOURCE`) or into (`ADAPTATION`), as (relation, id, type, format).
+fn relations(media: &Value) -> Vec<(&str, i64, &str, &str)> {
+    media["relations"]["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            Some((
+                e["relationType"].as_str()?,
+                e["node"]["id"].as_i64()?,
+                e["node"]["type"].as_str()?,
+                e["node"]["format"].as_str().unwrap_or(""),
+            ))
+        })
+        .collect()
+}
+
+/// Ask Wikidata and AniList about one title and keep what they say. Each
+/// side fails alone: Wikidata down still keeps AniList's answer.
+async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]) -> AppResult<()> {
+    let pool = &state.pool;
+    let mut found: Vec<(Pair, &'static str)> = Vec::new();
+    let anilist = state.config.anilist.is_some();
+    match kind {
+        "book" => {
+            // Wikidata may keep the book under another of Open Library's
+            // copies of the work, so its English name and author ask too.
+            let named = match catalog::load(state, title_id).await {
+                Ok((row, detail)) => detail["authors"][0]
+                    .as_str()
+                    .map(|a| (row.name.clone(), a.to_string())),
+                Err(_) => None,
+            };
+            let keys: Vec<String> = ids.iter().map(ExternalId::key).collect();
+            let work = wikidata::Work {
+                openlibrary: &keys,
+                anilist_manga: None,
+                named: named.as_ref().map(|(n, a)| (n.as_str(), a.as_str())),
+            };
+            for screen in wikidata::screens_of(state, &work).await? {
+                for id in ids {
+                    found.push((Pair::new(id, &screen_id(&screen)), "wikidata"));
+                }
+            }
+        }
+        "manga" => {
+            for id in ids {
+                let ExternalId::AniList(media_id) = id else {
+                    continue;
+                };
+                let work = wikidata::Work {
+                    openlibrary: &[],
+                    anilist_manga: Some(*media_id),
+                    named: None,
+                };
+                match wikidata::screens_of(state, &work).await {
+                    Ok(screens) => found.extend(
+                        screens
+                            .iter()
+                            .map(|s| (Pair::new(id, &screen_id(s)), "wikidata")),
+                    ),
+                    Err(e) => tracing::debug!(title_id, error = %e, "Wikidata not read"),
+                }
+                if !anilist {
+                    continue;
+                }
+                let media = crate::anilist::media::fetch(state, *media_id).await?;
+                for (relation, other, kind, _) in relations(&media) {
+                    if relation == "ADAPTATION" && kind == "ANIME" {
+                        let screen = anime_id(state, other).await?;
+                        found.push((Pair::new(id, &screen), "anilist"));
+                    }
+                }
+            }
+        }
+        _ => {
+            for id in ids {
+                match id {
+                    ExternalId::Tmdb { kind, id: tmdb_id } => {
+                        let screen = Screen {
+                            kind: if kind == "movie" { "movie" } else { "tv" },
+                            tmdb_id: *tmdb_id,
+                        };
+                        for source in wikidata::sources_of(state, &screen).await? {
+                            let source = match source {
+                                Source::OpenLibrary(key) if key.ends_with('M') => {
+                                    let edition = crate::openlibrary::key_number(&key, 'M');
+                                    match edition {
+                                        Some(e) => crate::openlibrary::work_of_edition(state, e)
+                                            .await
+                                            .ok()
+                                            .flatten()
+                                            .map(ExternalId::OpenLibrary),
+                                        None => None,
+                                    }
+                                }
+                                Source::OpenLibrary(key) => {
+                                    crate::openlibrary::key_number(&key, 'W')
+                                        .map(ExternalId::OpenLibrary)
+                                }
+                                Source::AniListManga(m) => Some(ExternalId::AniList(m)),
+                            };
+                            if let Some(source) = source {
+                                found.push((Pair::new(&source, id), "wikidata"));
+                            }
+                        }
+                    }
+                    ExternalId::AniList(media_id) if anilist => {
+                        let media = crate::anilist::media::fetch(state, *media_id).await?;
+                        // The page's title is TMDB's when it has one.
+                        let screen = ids
+                            .iter()
+                            .find(|i| matches!(i, ExternalId::Tmdb { .. }))
+                            .unwrap_or(id);
+                        for (relation, other, kind, format) in relations(&media) {
+                            if relation == "SOURCE" && kind == "MANGA" && format != "NOVEL" {
+                                found.push((
+                                    Pair::new(&ExternalId::AniList(other), screen),
+                                    "anilist",
+                                ));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    for origin in ["wikidata", "anilist"] {
+        let pairs: Vec<Pair> = found
+            .iter()
+            .filter(|(_, o)| *o == origin)
+            .map(|(p, _)| p.clone())
+            .collect();
+        keep(pool, &pairs, origin).await?;
+    }
+    Ok(())
+}
+
+/// A title on the other side of a pair as a card, `None` when its provider
+/// no longer knows it.
+async fn card(state: &AppState, provider: &str, key: &str) -> Option<SearchItem> {
+    let id = ExternalId::parse(provider, key)?;
+    let found = match &id {
+        ExternalId::Tmdb { kind, id } => {
+            let detail = if kind == "movie" {
+                state.tmdb.movie(*id).await
+            } else {
+                state.tmdb.tv(*id).await
+            };
+            detail
+                .ok()
+                .and_then(|d| SearchItem::from_value(&d, Some(kind)))
+        }
+        ExternalId::AniList(media_id) => crate::anilist::media::search_item(state, *media_id)
+            .await
+            .ok(),
+        ExternalId::OpenLibrary(work) => {
+            crate::openlibrary::item(state, *work).await.ok().flatten()
+        }
+        _ => None,
+    };
+    if found.is_none() {
+        tracing::debug!(provider, key, "an adaptation's other side was not found");
+    }
+    found
+}
+
+/// What a title was made from and what was made from it, looked up when it
+/// has not been this month.
+pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    let external = catalog::externals(&state.pool, title_id).await?;
+    let ids = sides(&row.kind, &external);
+    if ids.is_empty() {
+        return Ok(Adaptations::default());
+    }
+    let mut stale = false;
+    for id in &ids {
+        if !checked_lately(&state.pool, id).await? {
+            stale = true;
+        }
+    }
+    if stale {
+        match look_up(state, title_id, &row.kind, &ids).await {
+            Ok(()) => {
+                for id in &ids {
+                    mark_checked(&state.pool, id).await?;
+                }
+            }
+            // Asked again next time; what is kept still shows.
+            Err(e) => tracing::info!(title_id, error = %e, "adaptations not looked up"),
+        }
+    }
+    let pairs = pairs_of(&state.pool, &row.kind, &ids).await?;
+    let mut out = Adaptations::default();
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+    for pair in pairs {
+        let other = if is_source(&row.kind) {
+            &pair.screen
+        } else {
+            &pair.source
+        };
+        if !seen.insert(other.clone()) {
+            continue;
+        }
+        let Some(item) = card(state, &other.0, &other.1).await else {
+            continue;
+        };
+        let list = if is_source(&row.kind) {
+            &mut out.adapted_as
+        } else {
+            &mut out.based_on
+        };
+        if list.len() < MOST && !list.iter().any(|i| i.same_as(&item)) {
+            list.push(item);
+        }
+    }
+    out.based_on.sort_by_key(|i| i.year.unwrap_or(9999));
+    out.adapted_as.sort_by_key(|i| i.year.unwrap_or(9999));
+    Ok(out)
+}
+
+/// The id a title of Frog's stands by in a pair: its book or manga id for a
+/// source, its TMDB (else AniList) id for a screen.
+async fn pair_id(pool: &SqlitePool, title_id: i64) -> AppResult<(String, ExternalId)> {
+    let row = catalog::get_title(pool, title_id).await?;
+    let external = catalog::externals(pool, title_id).await?;
+    let id = sides(&row.kind, &external)
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::BadRequest("This title can't be linked.".into()))?;
+    Ok((row.kind, id))
+}
+
+/// The pair two of Frog's titles make: one written, one watched.
+pub async fn pair_of(pool: &SqlitePool, a: i64, b: i64) -> AppResult<Pair> {
+    let (kind_a, id_a) = pair_id(pool, a).await?;
+    let (kind_b, id_b) = pair_id(pool, b).await?;
+    match (is_source(&kind_a), is_source(&kind_b)) {
+        (true, false) => Ok(Pair::new(&id_a, &id_b)),
+        (false, true) => Ok(Pair::new(&id_b, &id_a)),
+        _ => Err(AppError::BadRequest(
+            "Link a book or manga to a film or show.".into(),
+        )),
+    }
+}
+
+/// Link two of Frog's titles by hand.
+pub async fn link_titles(pool: &SqlitePool, a: i64, b: i64) -> AppResult<()> {
+    let pair = pair_of(pool, a, b).await?;
+    let source = ExternalId::parse(&pair.source.0, &pair.source.1)
+        .ok_or_else(|| AppError::BadRequest("This title can't be linked.".into()))?;
+    let screen = ExternalId::parse(&pair.screen.0, &pair.screen.1)
+        .ok_or_else(|| AppError::BadRequest("This title can't be linked.".into()))?;
+    link(pool, &source, &screen).await
+}
+
+/// Take away the link between a title of Frog's and a card on its page,
+/// named by its provider's id.
+pub async fn unlink_card(pool: &SqlitePool, title_id: i64, other: &ExternalId) -> AppResult<()> {
+    let kind = catalog::get_title(pool, title_id).await?.kind;
+    let external = catalog::externals(pool, title_id).await?;
+    // Every id the title goes by, so a pair found through any of them goes.
+    for own in sides(&kind, &external) {
+        let pair = if is_source(&kind) {
+            Pair::new(&own, other)
+        } else {
+            Pair::new(other, &own)
+        };
+        unlink(pool, &pair).await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn books_and_manga_are_written_and_the_rest_watched() {
+        assert!(is_source("book") && is_source("manga"));
+        assert!(!is_source("movie") && !is_source("tv"));
+    }
+
+    #[test]
+    fn a_pair_names_each_side_by_its_providers_id() {
+        let p = Pair::new(
+            &ExternalId::OpenLibrary(82563),
+            &ExternalId::tmdb("movie", 671),
+        );
+        assert_eq!(p.source, ("openlibrary".into(), "OL82563W".into()));
+        assert_eq!(p.screen, ("tmdb".into(), "movie/671".into()));
+    }
+
+    #[test]
+    fn anilists_relations_are_read_with_their_kind() {
+        let media = json!({ "relations": { "edges": [
+            { "relationType": "ADAPTATION", "node": { "id": 1, "type": "ANIME", "format": "TV" } },
+            { "relationType": "SOURCE", "node": { "id": 2, "type": "MANGA", "format": "NOVEL" } },
+            { "relationType": "SEQUEL", "node": { "id": 3, "type": "MANGA" } },
+            { "node": { "id": 4 } }
+        ]}});
+        assert_eq!(
+            relations(&media),
+            vec![
+                ("ADAPTATION", 1, "ANIME", "TV"),
+                ("SOURCE", 2, "MANGA", "NOVEL"),
+                ("SEQUEL", 3, "MANGA", ""),
+            ]
+        );
+    }
+}

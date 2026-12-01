@@ -20,14 +20,23 @@
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { titleKey } from '#lib/titles';
+	import { titleHref, titleKey } from '#lib/titles';
+	import type { MenuEntry, MenuSource } from '#lib/menu.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { recommendTitle } from '#lib/recommend';
 	import { watchShowWith, withLine } from '#lib/together';
-	import type { Companion, LibraryItem, TitleDetail, TitleScore, TitleScores } from '#lib/types';
-	import { statusLabel } from '#lib/types';
+	import type {
+		Companion,
+		LibraryItem,
+		SearchItem,
+		TitleDetail,
+		TitleScore,
+		TitleScores
+	} from '#lib/types';
+	import { isReading, statusLabel } from '#lib/types';
+	import type { Adaptations } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
 	/** Who this show is being watched with now: a quiet line once anyone is. */
@@ -193,7 +202,12 @@
 	const scores = $derived.by<TitleScore[]>(() => {
 		if (outside?.ratings.length) return outside.ratings;
 		if (!item?.tmdb_vote) return [];
-		const source = detail?.anilist_only ? 'anilist' : 'tmdb';
+		const source =
+			detail?.external?.primary === 'openlibrary'
+				? 'openlibrary'
+				: detail?.anilist_only
+					? 'anilist'
+					: 'tmdb';
 		return [{ source, score: item.tmdb_vote * 10, votes: null }];
 	});
 
@@ -210,7 +224,12 @@
 		}
 		if (item.kind === 'tv' && item.episode_count) bits.push(`${item.episode_count} episodes`);
 		if (item.tmdb_status && item.kind === 'tv') bits.push(item.tmdb_status);
-		if (item.kind === 'manga') {
+		if (item.kind === 'book') {
+			if (item.pages) bits.push(`${item.pages} pages`);
+			if (item.episode_count) {
+				bits.push(`${item.episode_count} chapter${item.episode_count === 1 ? '' : 's'}`);
+			}
+		} else if (item.kind === 'manga') {
 			if (item.season_count) {
 				bits.push(`${item.season_count} volume${item.season_count === 1 ? '' : 's'}`);
 			}
@@ -259,6 +278,73 @@
 	const recommendations = $derived(uniqueBy(detail?.recommendations ?? [], titleKey));
 
 	const playing = $derived(trailers.find((t) => t.key === trailerOpen) ?? null);
+
+	/**
+	 * The book or manga a title was made from, and the films and shows made
+	 * from it. Asked apart from the page: the first look may take Wikidata a
+	 * few seconds, and the page never waits for it.
+	 */
+	let adaptations = $state<Adaptations | null>(null);
+	$effect(() => {
+		const id = detail?.item.id;
+		adaptations = null;
+		if (!id) return;
+		void api
+			.adaptations(id)
+			.then((a) => {
+				if (detail?.item.id === id) adaptations = a;
+			})
+			.catch(() => {
+				// A nicety: the page stands without it.
+			});
+	});
+	const adaptationRails = $derived.by(() => {
+		const a = adaptations;
+		if (!a) return [];
+		const rails: { title: string; items: SearchItem[] }[] = [];
+		const based = uniqueBy(a.based_on, titleKey);
+		const made = uniqueBy(a.adapted_as, titleKey);
+		if (based.length) rails.push({ title: 'Based on', items: based });
+		if (made.length) rails.push({ title: 'On screen', items: made });
+		return rails;
+	});
+
+	/** A card in those rows: open it, or say it is the wrong one. */
+	function adaptationMenu(other: SearchItem): MenuSource {
+		return {
+			title: other.name,
+			items: () => {
+				const href = titleHref(other);
+				const entries: MenuEntry[] = [];
+				if (href) entries.push({ label: 'Open', icon: 'external', run: () => goto(href) });
+				entries.push({
+					label: 'Not an adaptation',
+					icon: 'link-break',
+					run: () => void unlinkAdaptation(other)
+				});
+				return entries;
+			}
+		};
+	}
+
+	async function unlinkAdaptation(other: SearchItem) {
+		if (!item) return;
+		const id = item.id;
+		const ref: [string, string] | null = other.openlibrary_id
+			? ['openlibrary', `OL${other.openlibrary_id}W`]
+			: other.tmdb_id
+				? ['tmdb', `${other.kind}/${other.tmdb_id}`]
+				: other.anilist_id
+					? ['anilist', String(other.anilist_id)]
+					: null;
+		if (!ref) return;
+		try {
+			adaptations = await api.unlinkAdaptation(id, ref[0], ref[1]);
+			toasts.push(`${other.name} is no longer linked`);
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
 
 	/**
 	 * The trailer playing without sound behind the hero, when Settings asks
@@ -392,7 +478,7 @@
 		providers
 			? [
 					{
-						label: item?.kind === 'manga' ? 'Read' : 'Stream',
+						label: isReading(item?.kind) ? 'Read' : 'Stream',
 						list: uniqueBy(providers.flatrate, (p) => p.id)
 					},
 					{ label: 'Rent', list: uniqueBy(providers.rent, (p) => p.id) },
@@ -628,7 +714,12 @@
 						<p class="tagline">{detail.tagline}</p>
 					{/if}
 
-					{#if authors.length}
+					{#if detail.authors?.length}
+						<!-- A book's authors are Open Library's, with no page here to open. -->
+						<p class="byline">
+							by {detail.authors.slice(0, 3).join(detail.authors.length === 2 ? ' and ' : ', ')}
+						</p>
+					{:else if authors.length}
 						<p class="byline">
 							by
 							{#each authors as a, i (a.id)}{#if i > 0}{i === authors.length - 1
@@ -699,7 +790,7 @@
 								<Icon name="users" size={17} />
 							</button>
 						{/if}
-						{#if item.entry?.status === 'completed' && item.kind !== 'manga'}
+						{#if item.entry?.status === 'completed' && !isReading(item.kind)}
 							<button
 								class="btn icon"
 								title="Watched it again"
@@ -726,7 +817,7 @@
 						</button>
 					{/if}
 
-					{#if item.kind === 'manga' && item.entry}
+					{#if isReading(item.kind) && item.entry}
 						<div class="reading"><ChapterCount {item} onchange={updateItem} /></div>
 					{:else if item.total_episodes > 0 && item.entry}
 						<a class="progress-line hit" href="#seasons">
@@ -834,7 +925,7 @@
 					{#if hasProviders && providers}
 						<section class="block">
 							<div class="section-head">
-								<h2>{item.kind === 'manga' ? 'Where to read' : 'Where to watch'}</h2>
+								<h2>{isReading(item.kind) ? 'Where to read' : 'Where to watch'}</h2>
 								{#if !detail.anilist_only}<span class="faint">{detail.provider_region}</span>{/if}
 							</div>
 							<div class="providers">
@@ -1028,6 +1119,25 @@
 					</Rail>
 				</section>
 			{/if}
+
+			{#each adaptationRails as rail (rail.title)}
+				<section class="block">
+					<Rail title={rail.title}>
+						{#each rail.items as other (titleKey(other))}
+							<Poster
+								kindBadge
+								kind={other.kind}
+								ref={other}
+								name={other.name}
+								posterPath={other.poster_path}
+								year={other.year}
+								status={other.in_library}
+								menu={adaptationMenu(other)}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{/each}
 
 			{#if parts.length}
 				<section class="block">

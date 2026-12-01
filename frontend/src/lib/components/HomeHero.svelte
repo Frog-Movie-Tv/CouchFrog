@@ -71,6 +71,7 @@
 </script>
 
 <script lang="ts">
+	import { isReading } from '#lib/types';
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { addFrom } from '#lib/add';
@@ -266,7 +267,7 @@
 			? 'Caught up'
 			: fresh
 				? 'Start watching'
-				: item.kind === 'manga' && item.entry?.status === 'watching'
+				: isReading(item.kind) && item.entry?.status === 'watching'
 					? 'Continue reading'
 					: next || item.entry?.status === 'watching'
 						? 'Continue watching'
@@ -493,7 +494,7 @@
 									<Icon name="play" size={14} filled />
 									{fresh
 										? 'Start watching'
-										: item.kind === 'manga'
+										: isReading(item.kind)
 											? `Chapter ${item.watched_episodes + 1}`
 											: next
 												? 'Next episode'

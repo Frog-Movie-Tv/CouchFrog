@@ -5,7 +5,7 @@
 	import { airTime, episodeCode, prettyDate } from '#lib/format';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { withLine } from '#lib/together';
-	import type { UpNextEntry } from '#lib/types';
+	import { isReading, type UpNextEntry } from '#lib/types';
 
 	interface Props {
 		entry: UpNextEntry;
@@ -17,7 +17,7 @@
 
 	const item = $derived(entry.item);
 	/** A manga goes on by the chapter, and may not know how many there are. */
-	const manga = $derived(item.kind === 'manga');
+	const manga = $derived(isReading(item.kind));
 	const next = $derived(entry.next);
 	const backdrop = $derived(img(item.backdrop_path ?? item.poster_path, 'w780'));
 	const progress = $derived(

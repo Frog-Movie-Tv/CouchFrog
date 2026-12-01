@@ -50,6 +50,12 @@ pub struct SearchItem {
     /// AniList's id, for an anime TMDB lacks, and for every manga.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anilist_id: Option<i64>,
+    /// Open Library's work, for a book: the number in its key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openlibrary_id: Option<i64>,
+    /// Who wrote a book, for telling two of the same name apart.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<String>,
     /// Frog's id, when the title is in this account's library.
     #[serde(default)]
     pub id: Option<i64>,
@@ -74,23 +80,34 @@ impl SearchItem {
         let kind = force_kind
             .map(str::to_string)
             .or_else(|| str_at(v, "media_type"))?;
-        if !matches!(kind.as_str(), "movie" | "tv" | "manga") {
+        if !matches!(kind.as_str(), "movie" | "tv" | "manga" | "book") {
             return None;
         }
         let name = str_at(v, "title").or_else(|| str_at(v, "name"))?;
         let date = str_at(v, "release_date").or_else(|| str_at(v, "first_air_date"));
-        // AniList's answers come in TMDB's shape, marked as AniList's.
+        // AniList's and Open Library's answers come in TMDB's shape, marked
+        // as theirs.
         let raw_id = i64_at(v, "id")?;
-        let (tmdb_id, anilist_id) = if str_at(v, "source").as_deref() == Some("anilist") {
-            (None, Some(raw_id))
-        } else {
-            (Some(raw_id), None)
+        let (tmdb_id, anilist_id, openlibrary_id) = match str_at(v, "source").as_deref() {
+            Some("anilist") => (None, Some(raw_id), None),
+            Some("openlibrary") => (None, None, Some(raw_id)),
+            _ => (Some(raw_id), None, None),
         };
 
         Some(Self {
             kind,
             tmdb_id,
             anilist_id,
+            openlibrary_id,
+            authors: v
+                .get("authors")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|n| n.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
             id: None,
             name,
             poster_path: str_at(v, "poster_path"),
@@ -111,10 +128,11 @@ impl SearchItem {
 
     /// The provider id this item stands for.
     pub fn external(&self) -> Option<crate::catalog::ExternalId> {
-        match (self.tmdb_id, self.anilist_id) {
-            (Some(id), _) => Some(crate::catalog::ExternalId::tmdb(&self.kind, id)),
-            (None, Some(id)) => Some(crate::catalog::ExternalId::AniList(id)),
-            (None, None) => None,
+        match (self.tmdb_id, self.anilist_id, self.openlibrary_id) {
+            (Some(id), _, _) => Some(crate::catalog::ExternalId::tmdb(&self.kind, id)),
+            (None, Some(id), _) => Some(crate::catalog::ExternalId::AniList(id)),
+            (None, None, Some(work)) => Some(crate::catalog::ExternalId::OpenLibrary(work)),
+            (None, None, None) => None,
         }
     }
 
@@ -123,6 +141,9 @@ impl SearchItem {
         self.kind == other.kind
             && match (self.tmdb_id, other.tmdb_id) {
                 (Some(a), Some(b)) => a == b,
+                (None, None) if self.openlibrary_id.is_some() => {
+                    self.openlibrary_id == other.openlibrary_id
+                }
                 (None, None) => self.anilist_id.is_some() && self.anilist_id == other.anilist_id,
                 _ => false,
             }
@@ -150,6 +171,8 @@ pub struct TitleCore {
     pub tmdb_vote: Option<f64>,
     pub imdb_id: Option<String>,
     pub collection_id: Option<i64>,
+    /// A book's length.
+    pub pages: Option<i64>,
 }
 
 /// Empty, but with genres as the empty list SQL's `json_each` can read: an
@@ -174,6 +197,7 @@ impl Default for TitleCore {
             tmdb_vote: None,
             imdb_id: None,
             collection_id: None,
+            pages: None,
         }
     }
 }
@@ -220,6 +244,7 @@ impl TitleCore {
             tmdb_vote: f64_at(v, "vote_average").filter(|n| *n > 0.0),
             imdb_id,
             collection_id: v.get("belongs_to_collection").and_then(|c| i64_at(c, "id")),
+            pages: i64_at(v, "number_of_pages").filter(|n| *n > 0),
         })
     }
 }
