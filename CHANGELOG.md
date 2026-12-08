@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.11.1](https://github.com/Frog-Movie-Tv/Frog/compare/v1.11.0...v1.11.1) (2026-12-08)
+
+
+### Fixes
+
+* 1.11.1 polish for Home, Library, profiles, search and Administration ([92f03cd](https://github.com/Frog-Movie-Tv/Frog/commit/92f03cda44c3597cd88f9c040ef22949de10e29d))
+* 1.11.1 polish for Home, Library, profiles, search and Administration ([b7c7d83](https://github.com/Frog-Movie-Tv/Frog/commit/b7c7d83bbf6ab50310ab7debbc36b469488ddcba))
+
+
+### Documentation
+
+* **roadmap:** renew the Firefox signing keys ([8cfb736](https://github.com/Frog-Movie-Tv/Frog/commit/8cfb73626c238901a8c97b93e7155af5cf5258a2))
+
 ## [1.11.0](https://github.com/Frog-Movie-Tv/Frog/compare/v1.10.1...v1.11.0) (2026-12-01)
 
 
