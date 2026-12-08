@@ -15,7 +15,8 @@ use crate::text::{self, Closeness};
 use crate::tmdb::models::SearchItem;
 
 /// Words that only pornography is described with. Matched as whole words in
-/// the name and the description.
+/// the name, the original name and the description. Each is chosen because no
+/// film or show people watch uses it.
 const PORN: &[&str] = &[
     "porn",
     "porno",
@@ -29,10 +30,60 @@ const PORN: &[&str] = &[
     "jav",
     "milf",
     "camgirl",
+    "fetish",
+    "fetishes",
+    "lewd",
+    "perverted",
+    "gangbang",
+    "creampie",
+    "bukkake",
+    "blowjob",
+    "cumshot",
+];
+
+/// Phrases of more than one word that only pornography uses, in the folded text.
+const PORN_PHRASES: &[&str] = &[
+    "hard sex",
+    "big ass",
+    "big tits",
+    "adult video",
+    "av idol",
+    "av actress",
+];
+
+/// Japanese, Chinese and Korean terms that only adult video uses. Those
+/// languages write no spaces, so these are found inside the text, as written:
+/// folding would take the marks off kana. エロ is not here, because
+/// Eromanga Sensei is an anime people watch.
+const PORN_CJK: &[&str] = &[
+    "中出し",
+    "痴漢",
+    "痴女",
+    "人妻",
+    "熟女",
+    "巨乳",
+    "爆乳",
+    "美乳",
+    "素人",
+    "無修正",
+    "寝取",
+    "凌辱",
+    "陵辱",
+    "調教",
+    "淫",
+    "デカマラ",
+    "肉弾",
+    "av女優",
+    "セックス",
+    "섹스",
+    "야동",
+    "成人影片",
+    "色情",
 ];
 
 /// Words that mean pornography only on a title nobody has rated: an erotic
-/// thriller people have seen keeps its place.
+/// thriller people have seen keeps its place, and so do Sex Education and
+/// Kick-Ass.
 const RISQUE: &[&str] = &[
     "erotic",
     "erotica",
@@ -46,7 +97,45 @@ const RISQUE: &[&str] = &[
     "sexy",
     "stripper",
     "gravure",
+    "sex",
+    "sexual",
+    "horny",
+    "ass",
+    "busty",
+    "boobs",
+    "tits",
+    "slut",
+    "sluts",
+    "slutty",
+    "whore",
+    "whores",
+    "fuck",
+    "fucked",
+    "fucking",
+    "orgy",
+    "incest",
+    "uncensored",
+    "bdsm",
 ];
+
+/// Whether `text` says outright that it is pornography, whoever rated it.
+pub fn explicit(text: &str) -> bool {
+    let words = text::words(text);
+    if words.iter().any(|w| PORN.contains(&w.as_str())) {
+        return true;
+    }
+    let joined = words.join(" ");
+    if PORN_PHRASES.iter().any(|p| contains_phrase(&joined, p)) {
+        return true;
+    }
+    let lower = text.to_lowercase();
+    PORN_CJK.iter().any(|t| lower.contains(t))
+}
+
+/// `phrase` as whole words inside `joined`, words separated by one space.
+fn contains_phrase(joined: &str, phrase: &str) -> bool {
+    format!(" {joined} ").contains(&format!(" {phrase} "))
+}
 
 /// Words that describe a video someone uploaded rather than a film or show.
 const UPLOAD: &[&str] = &[
@@ -81,7 +170,27 @@ const UPLOAD_PHRASES: &[&str] = &[
 /// Under this many ratings a title is one hardly anyone has seen.
 const UNSEEN_VOTES: i64 = 20;
 
+/// Whether a title is pornography by its words: [`explicit`] in its name or
+/// description, or a risqué word on one hardly anyone has rated. Every list a
+/// provider feeds goes through this, not only search: a person's credits,
+/// recommendations, and Frog's own catalogue.
+pub fn adult(item: &SearchItem) -> bool {
+    if explicit(&item.name) || item.overview.as_deref().is_some_and(explicit) {
+        return true;
+    }
+    if item.vote_count.unwrap_or(0) >= UNSEEN_VOTES {
+        return false;
+    }
+    let mut said = text::words(&item.name);
+    if let Some(about) = &item.overview {
+        said.extend(text::words(about));
+    }
+    said.iter().any(|w| RISQUE.contains(&w.as_str()))
+}
+
 /// Whether a result is worth showing for `typed`, the words searched.
+/// TMDB's adult titles and anything [`explicit`] in its original name never
+/// get this far: `SearchItem::from_value` drops them.
 pub fn keep(item: &SearchItem, typed: &[String]) -> bool {
     // A card with no picture at all is never the one meant, and a wall of
     // empty cards looks broken.
@@ -93,14 +202,11 @@ pub fn keep(item: &SearchItem, typed: &[String]) -> bool {
         said.extend(text::words(about));
     }
     let has = |list: &[&str]| said.iter().any(|w| list.contains(&w.as_str()));
-    if has(PORN) {
+    if adult(item) {
         return false;
     }
     let votes = item.vote_count.unwrap_or(0);
     let unseen = votes < UNSEEN_VOTES;
-    if unseen && has(RISQUE) {
-        return false;
-    }
     match item.kind.as_str() {
         "movie" | "tv" => keep_screen(item, typed, &said, votes, unseen, has(UPLOAD)),
         "book" => keep_book(item, typed),
@@ -214,6 +320,51 @@ mod tests {
             ..item("movie", "Heat")
         };
         assert!(!keep(&blunt, &typed("heat")));
+    }
+
+    #[test]
+    fn what_slipped_into_a_search_for_big_goes() {
+        // The first two came up for "big" on the live site.
+        for name in [
+            "Ultra Hard Sex Unleashed! Aimi Yoshikawa",
+            "Lewd Fetish: Peverted Big Ass",
+            // And this one for "hot".
+            "Hot Sluts",
+        ] {
+            let found = SearchItem {
+                vote_count: Some(3),
+                ..item("movie", name)
+            };
+            assert!(!keep(&found, &typed("big")), "{name}");
+        }
+    }
+
+    #[test]
+    fn adult_video_in_japanese_goes() {
+        assert!(explicit("黒人デカマラ肉弾FUCK 吉川あいみ"));
+        assert!(explicit("人妻の秘密"));
+        assert!(!explicit("エロマンガ先生"));
+        assert!(!explicit("千と千尋の神隠し"));
+        assert!(!explicit("僕のヒーローアカデミア"));
+    }
+
+    #[test]
+    fn films_people_watch_stay_whatever_they_are_called() {
+        for (name, votes) in [
+            ("Sex Education", 9000),
+            ("Kick-Ass", 12000),
+            ("Michael Bolton's Big, Sexy Valentine's Day Special", 150),
+            ("Big", 4290),
+            ("Hot Fuzz", 8000),
+            ("The Pervert's Guide to Cinema", 400),
+            ("Eromanga Sensei", 600),
+        ] {
+            let film = SearchItem {
+                vote_count: Some(votes),
+                ..item("movie", name)
+            };
+            assert!(keep(&film, &typed(name)), "{name}");
+        }
     }
 
     #[test]

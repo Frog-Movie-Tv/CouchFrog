@@ -1534,20 +1534,24 @@ pub async fn library_ids(
     .await?)
 }
 
-/// (id, kind, primary provider, its id, name, poster, backdrop, release date,
-///  vote, genres)
-pub type KnownRow = (
-    i64,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<f64>,
-    String,
-);
+/// A title this Frog already knows, as search adds it to TMDB's answers.
+#[derive(Debug, sqlx::FromRow)]
+pub struct KnownTitle {
+    pub id: i64,
+    pub kind: String,
+    /// The primary provider and its id.
+    pub provider: Option<String>,
+    pub external_id: Option<String>,
+    pub name: String,
+    pub original_name: Option<String>,
+    pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
+    pub release_date: Option<String>,
+    pub tmdb_vote: Option<f64>,
+    pub genres_json: String,
+    /// In the asking account's library, which always comes through.
+    pub mine: bool,
+}
 
 /// Titles this Frog knows whose folded name, or a word of it, starts with
 /// `pattern` or `alternative`; the account's own first.
@@ -1556,19 +1560,19 @@ pub async fn known_by_name(
     user_id: i64,
     pattern: &str,
     alternative: &str,
-) -> AppResult<Vec<KnownRow>> {
+) -> AppResult<Vec<KnownTitle>> {
     Ok(sqlx::query_as(
-        "SELECT t.id, t.kind, x.provider, x.external_id, t.name, t.poster_path,
-                t.backdrop_path, t.release_date, t.tmdb_vote, t.genres_json
+        "SELECT t.id, t.kind, x.provider, x.external_id, t.name, t.original_name, t.poster_path,
+                t.backdrop_path, t.release_date, t.tmdb_vote, t.genres_json,
+                EXISTS (SELECT 1 FROM library_entry l
+                         WHERE l.title_id = t.id AND l.user_id = ?2) AS mine
            FROM title t
            LEFT JOIN title_external x ON x.title_id = t.id AND x.is_primary = 1
           WHERE t.merged_into IS NULL
             AND (t.search_name LIKE ?1 || '%' OR t.search_name LIKE '% ' || ?1 || '%'
                  OR t.search_name LIKE '%' || char(10) || ?1 || '%'
                  OR t.search_name LIKE ?3 || '%' OR t.search_name LIKE '% ' || ?3 || '%')
-          ORDER BY EXISTS (SELECT 1 FROM library_entry l
-                            WHERE l.title_id = t.id AND l.user_id = ?2) DESC,
-                   t.tmdb_vote DESC
+          ORDER BY mine DESC, t.tmdb_vote DESC
           LIMIT 8",
     )
     .bind(pattern)

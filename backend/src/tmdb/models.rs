@@ -84,6 +84,16 @@ impl SearchItem {
             return None;
         }
         let name = str_at(v, "title").or_else(|| str_at(v, "name"))?;
+        // TMDB marks adult titles, and its search leaves them out, but
+        // credits, recommendations and collections still carry them. Some
+        // say what they are only in their original name.
+        if v.get("adult").and_then(Value::as_bool) == Some(true) {
+            return None;
+        }
+        let original = str_at(v, "original_title").or_else(|| str_at(v, "original_name"));
+        if original.as_deref().is_some_and(crate::sift::explicit) {
+            return None;
+        }
         let date = str_at(v, "release_date").or_else(|| str_at(v, "first_air_date"));
         // AniList's and Open Library's answers come in TMDB's shape, marked
         // as theirs.
@@ -775,6 +785,7 @@ pub fn related(v: &Value, key: &str, limit: usize) -> Vec<SearchItem> {
                     };
                     SearchItem::from_value(item, Some(forced))
                 })
+                .filter(|item| !crate::sift::adult(item))
                 .collect()
         })
         .unwrap_or_default();
