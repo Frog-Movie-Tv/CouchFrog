@@ -16,6 +16,7 @@
 //! a title may be asked again.
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 
@@ -120,7 +121,7 @@ async fn from_fanart(state: &AppState, kind: &str, tmdb_id: i64) -> Option<Strin
         .get(format!("{}{path}", client.api_url.trim_end_matches('/')))
         .header("api-key", &client.key)
         .header("accept", "application/json")
-        .send()
+        .timed("fanart")
         .await
         .map_err(|e| tracing::debug!(error = %e.without_url(), "fanart.tv not reached"))
         .ok()?;

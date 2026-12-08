@@ -1,6 +1,6 @@
 <script module lang="ts">
 	import type { LibraryAnswer } from '#lib/api';
-	import type { SharedLibrary } from '#lib/types';
+	import type { LibraryItem, SharedLibrary } from '#lib/types';
 
 	/** One reading: all of my own library, or pages of someone else's. */
 	type Answer = LibraryAnswer | SharedLibrary;
@@ -22,6 +22,14 @@
 		while (kept.size > 6) kept.delete(kept.keys().next().value as string);
 	}
 
+	/**
+	 * Your own halves, read whole: every filter after the first is answered
+	 * from these in the browser (`narrow`), with no round trip. Replaced
+	 * after anything changes the library from this page.
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const wholes = new Map<string, LibraryItem[]>();
+
 	/** How many of someone else's titles to read at a time. */
 	const PAGE = 60;
 </script>
@@ -40,6 +48,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, ApiError, img, type LibraryQuery, SEARCH_PAUSE } from '#lib/api';
+	import { narrow } from '#lib/library-filter';
 	import Empty from '#lib/components/Empty.svelte';
 	import SpineRows from '#lib/components/SpineRows.svelte';
 	import Grid from '#lib/components/Grid.svelte';
@@ -243,10 +252,13 @@
 		if (readingAhead || kept.has(key)) return;
 		readingAhead = true;
 		try {
-			keep(
-				key,
-				await api.library({ shelf: books ? 'watch' : 'read', sort: 'added', order: 'desc' })
-			);
+			const read = await api.library({
+				shelf: books ? 'watch' : 'read',
+				sort: 'added',
+				order: 'desc'
+			});
+			keep(key, read);
+			wholes.set(wholeKey(half), read.items);
 		} catch {
 			// The click reads it anyway.
 		} finally {
@@ -256,6 +268,8 @@
 
 	/** A typed name waits for a pause; the rest of the filters apply at once. */
 	let sent = untrack(() => name);
+	/** The first reading on opening is always fresh: the library may have changed elsewhere. */
+	let opening = true;
 
 	$effect(() => {
 		if (!session.authenticated) return;
@@ -267,7 +281,8 @@
 				if (wanted !== untrack(() => address().search)) {
 					void goto(`${home}${wanted}`, { shallow: true, replace: true, state: page.state });
 				}
-				void load(query, keyOf(wanted));
+				void load(query, keyOf(wanted), opening);
+				opening = false;
 			},
 			name === sent ? 0 : SEARCH_PAUSE
 		);
@@ -291,15 +306,53 @@
 
 	let token = 0;
 
-	async function load(query: LibraryQuery, key: string) {
+	const wholeKey = (half: string = page_) => keyOf('*', half);
+
+	/** The newest reading of the whole half; an older one landing late is dropped. */
+	let wholeRead = 0;
+
+	/**
+	 * Your own library: drawn at once from the half already read, and read
+	 * again when `fresh` (on opening, and after a change made here). Someone
+	 * else's: from the server, a page at a time.
+	 */
+	async function load(query: LibraryQuery, key: string, fresh = false) {
 		const mine = ++token;
+		if (!owner) {
+			const all = wholes.get(wholeKey());
+			if (all) {
+				answer = narrow(all, query);
+				keep(key, answer);
+				loading = false;
+				failed = false;
+				if (!fresh) return;
+			} else {
+				loading = true;
+			}
+			const reading = ++wholeRead;
+			try {
+				const read = await api.library({ shelf: query.shelf, sort: 'added', order: 'desc' });
+				if (reading !== wholeRead) return;
+				wholes.set(wholeKey(), read.items);
+				// The filters as they are now, which may have moved meanwhile.
+				answer = narrow(read.items, currentQuery());
+				keep(keyOf(search()), answer);
+				failed = false;
+				missing = false;
+			} catch (e) {
+				if (reading !== wholeRead || all) return;
+				failed = true;
+				toasts.error(e);
+			} finally {
+				if (reading === wholeRead) loading = false;
+			}
+			return;
+		}
 		loading = true;
 		try {
 			// Everything already in view, so coming back does not shrink the page.
 			const shared = books ? api.profileBookshelf : api.profileLibrary;
-			const read = owner
-				? await shared(owner, { ...query, limit: Math.max(PAGE, items.length) })
-				: await api.library(query);
+			const read = await shared(owner, { ...query, limit: Math.max(PAGE, items.length) });
 			if (mine !== token) return;
 			answer = read;
 			keep(key, read);
@@ -428,7 +481,7 @@
 	/** After an action: the list as it is now, and nothing ticked. */
 	async function changed() {
 		picked.clear();
-		await load(currentQuery(), keyOf(search()));
+		await load(currentQuery(), keyOf(search()), true);
 	}
 
 	/** A right-click's offer on a title: none in someone else's library, or while editing. */

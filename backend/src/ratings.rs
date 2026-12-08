@@ -18,6 +18,7 @@
 //! (`next_check`). Without a key, MDBList is simply not asked.
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use std::sync::atomic::Ordering;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
@@ -173,7 +174,7 @@ async fn call(
     };
     let resp = request
         .header("accept", "application/json")
-        .send()
+        .timed("mdblist")
         .await
         .map_err(quiet)?;
 

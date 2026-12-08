@@ -1,6 +1,7 @@
 pub mod models;
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use chrono::{Duration, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
@@ -14,7 +15,7 @@ const API_BASE: &str = "https://api.themoviedb.org/3";
 /// How long a cached response stays fresh. Metadata for a finished film barely
 /// changes; a show that is still airing, and the discovery lists, change often.
 pub mod ttl {
-    pub const SEARCH_MINUTES: i64 = 60;
+    pub const SEARCH_MINUTES: i64 = 24 * 60;
     pub const MOVIE_HOURS: i64 = 24 * 7;
     pub const TV_HOURS: i64 = 12;
     pub const SEASON_HOURS: i64 = 12;
@@ -199,7 +200,7 @@ impl Tmdb {
             };
         }
 
-        let resp = match self.request(path, params).send().await {
+        let resp = match self.request(path, params).timed("tmdb").await {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(%path, error = %e, "TMDB unreachable, falling back to cache");
@@ -265,7 +266,7 @@ impl Tmdb {
         }
         let mut last = String::from("no answer");
         for attempt in 0..4u32 {
-            let resp = match self.request(path, params).send().await {
+            let resp = match self.request(path, params).timed("tmdb").await {
                 Ok(r) => r,
                 Err(e) => {
                     last = e.without_url().to_string();
@@ -584,7 +585,7 @@ impl Tmdb {
             .inner
             .http
             .get(&url)
-            .send()
+            .timed("tmdb")
             .await
             .map_err(|e| AppError::Tmdb(e.to_string()))?;
 

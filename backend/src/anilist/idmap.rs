@@ -2,6 +2,7 @@
 //! lists kept in `anime_map`, and what Frog remembers of each AniList id.
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
@@ -29,7 +30,7 @@ struct ListEntry {
 }
 
 async fn download<T: serde::de::DeserializeOwned>(state: &AppState, url: &str) -> Option<T> {
-    match state.http.get(url).send().await {
+    match state.http.get(url).timed("anime-lists").await {
         Ok(r) if r.status().is_success() => match r.json::<T>().await {
             Ok(v) => Some(v),
             Err(e) => {

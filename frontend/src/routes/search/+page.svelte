@@ -89,6 +89,10 @@
 	/** English books from Open Library, asked apart: it is slower than TMDB. */
 	let books = $state<SearchItem[]>([]);
 	let booksReady = $state(false);
+	/** Open Library is taking its time; asked again shortly. */
+	let booksPending = $state(false);
+	/** When to ask Open Library again while it is still looking. */
+	const BOOKS_AGAIN = [2000, 4000, 8000];
 	/** What shows before anything is typed: this week, or the best of all time. */
 	let list = $state<'trending' | 'top'>(start.get('list') === 'top' ? 'top' : 'trending');
 	let trending = $state<SearchItem[]>([]);
@@ -209,23 +213,36 @@
 			return;
 		}
 		booksReady = false;
-		const timer = setTimeout(() => {
-			const ask = new AbortController();
-			askingBooks = ask;
+		booksPending = false;
+		let again: ReturnType<typeof setTimeout> | undefined;
+		const ask = (tries: number) => {
+			const asking = new AbortController();
+			askingBooks = asking;
 			api
-				.searchBooks(q, ask.signal)
+				.searchBooks(q, asking.signal)
 				.then((res) => {
 					if (mine !== booksToken) return;
+					if (res.pending && tries < BOOKS_AGAIN.length) {
+						booksPending = true;
+						again = setTimeout(() => ask(tries + 1), BOOKS_AGAIN[tries]);
+						return;
+					}
 					books = uniqueBy(res.books, titleKey);
+					booksPending = false;
 					booksReady = true;
 				})
 				.catch((e) => {
 					if (mine !== booksToken || isAbort(e)) return;
 					books = [];
+					booksPending = false;
 					booksReady = true;
 				});
-		}, MORE_PAUSE);
-		return () => clearTimeout(timer);
+		};
+		const timer = setTimeout(() => ask(0), MORE_PAUSE);
+		return () => {
+			clearTimeout(timer);
+			clearTimeout(again);
+		};
 	});
 
 	// The list before anything is typed, again whenever it is switched. The
@@ -826,12 +843,15 @@
 				{@render section('shows', 'Shows')}
 				{@render section('manga', 'Manga')}
 				{@render section('books', 'Books')}
+				{#if booksPending && !counts.books}<p class="faint still">Books still loading…</p>{/if}
 				{#if !personFirst && q}{@render section('people', 'People')}{/if}
 				{@render section('characters', 'Characters')}
 				{@render section('studios', 'Studios')}
 				{@render showMore()}
 			{:else if !counts[tab]}
-				{#if tab === 'books' ? booksReady : moreReady || tab === 'movies' || tab === 'shows'}
+				{#if tab === 'books' && booksPending}
+					<p class="faint still">Books still loading…</p>
+				{:else if tab === 'books' ? booksReady : moreReady || tab === 'movies' || tab === 'shows'}
 					<Empty art="search" title="Nothing here" hint="Try All, or another name." />
 				{/if}
 			{:else if tab === 'movies' || tab === 'shows'}
@@ -1234,5 +1254,10 @@
 		color: var(--text-dim);
 		font-family: var(--font-display);
 		font-size: 1.8rem;
+	}
+
+	.still {
+		padding: 4px 2px 12px;
+		font-size: 0.9rem;
 	}
 </style>

@@ -11,6 +11,7 @@
 //! so queries go one at a time, a second apart, and each title is asked
 //! about once a month at most (`adaptations`).
 
+use crate::timing::Timed;
 use std::time::{Duration, Instant};
 
 use reqwest::header::{ACCEPT, USER_AGENT};
@@ -59,7 +60,7 @@ async fn select(state: &AppState, query: &str) -> AppResult<Vec<Value>> {
         .header(USER_AGENT, crate::openlibrary::user_agent(state))
         .header(ACCEPT, "application/sparql-results+json")
         .timeout(Duration::from_secs(20))
-        .send()
+        .timed("wikidata")
         .await
         .map_err(|e| AppError::Books(format!("Wikidata: {}", e.without_url())))?;
     let status = res.status();

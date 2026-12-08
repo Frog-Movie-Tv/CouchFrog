@@ -37,6 +37,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - A title's cast starts with top billing and shows twelve, then Show all.
 
+- Library filters and sorting change at once. Search shows films and shows
+  without waiting for books, which follow as they arrive.
+
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.
 

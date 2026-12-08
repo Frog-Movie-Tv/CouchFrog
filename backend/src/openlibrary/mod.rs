@@ -18,6 +18,7 @@
 
 pub mod subjects;
 
+use crate::timing::Timed;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -101,7 +102,7 @@ async fn get(state: &AppState, path: &str) -> AppResult<Option<Value>> {
             .http
             .get(&url)
             .header(USER_AGENT, user_agent(state))
-            .send()
+            .timed("openlibrary")
             .await
         {
             Ok(res) => res,

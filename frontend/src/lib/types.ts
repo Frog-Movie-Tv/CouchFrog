@@ -110,6 +110,8 @@ export interface LibraryItem {
 	rewatches: number;
 	/** Who it was watched with, most recent first. Only on your own library. */
 	watched_with?: Mate[];
+	/** The name and original name, folded, for the library's own filter. */
+	search_name?: string;
 }
 
 /** Someone a title was watched with. */

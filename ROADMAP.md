@@ -71,14 +71,16 @@ administrator override, the backfill, manga volumes out of Books, one card
 per title, cast in billing order with Show all. Anime already show once
 across AniList and TMDB through `anime_map`, `tmdb_twin` and `merge_twins`.
 
+Done on `feat/couchfrog-speed`: `Server-Timing` with every provider's
+calls, your library filtered in the browser (a chip 27–45 ms to the screen,
+from a 42–103 ms round trip), search cached a day (41 ms cached), books
+answered as pending after 1.5 s, studio checks capped at 700 ms. Left as
+they were, measured: images are already TMDB's w342, lazy and boxed, and
+cached reads are fast enough that an in-memory cache would only spend the
+1 GB server's memory.
+
 The rest, in order:
 
-- **Speed.** `Server-Timing` and per-provider latency first, then the
-  biggest number: library filters on the client, debounce and
-  `AbortController`, stale-while-revalidate, indexes, a metadata cache
-  with TTLs, right-sized images. Search sections render as they arrive,
-  books with a 1.5 s timeout. Targets: filters under 100 ms, cached search
-  under 500 ms.
 - **Front page and browsing signed out.** Hero, four feature blocks, live
   rows through the filter, footer with attribution; search, titles,
   people, Airing and public profiles open to everyone, actions behind a

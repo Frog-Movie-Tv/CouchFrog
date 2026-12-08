@@ -9,6 +9,7 @@
 //! The public API needs no key and allows about 20 calls every 10 seconds, so
 //! calls are spaced across the whole process and a 429 waits.
 
+use crate::timing::Timed;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
@@ -223,7 +224,7 @@ async fn get(state: &AppState, path: &str) -> AppResult<Option<Vec<u8>>> {
     let mut last = String::from("no answer");
     for attempt in 0..ATTEMPTS {
         turn().await;
-        let res = match state.http.get(&url).send().await {
+        let res = match state.http.get(&url).timed("tvmaze").await {
             Ok(res) => res,
             Err(e) => {
                 last = e.without_url().to_string();

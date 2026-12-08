@@ -52,6 +52,7 @@ pub mod taste;
 pub mod text;
 pub mod throttle;
 pub mod timeline;
+pub mod timing;
 pub mod tmdb;
 pub mod together;
 pub mod tokens;

@@ -126,10 +126,13 @@ pub async fn books(
     // AniList's, and go to Manga. Its name search is kept a day, so this is
     // most often the answer `more` already had.
     let (found, named) = tokio::join!(
-        crate::openlibrary::search(&state, term),
+        books_within(&state, term),
         timeout(MANGA_FOR_BOOKS, by_name(&state, term))
     );
-    let mut found = found?;
+    let Some(found) = found? else {
+        return Ok(Json(json!({ "books": [], "pending": true })));
+    };
+    let mut found = found;
     let manga = match named {
         Ok(Some(named)) => anilist::media::manga_found(&state, &named, term)
             .await
@@ -139,6 +142,64 @@ pub async fn books(
     crate::routes::search::listed(&state, auth.user_id(), &mut found, term).await?;
     crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))
+}
+
+/// How long a search waits to hear whether a studio has any titles.
+const STUDIO_WAIT: Duration = Duration::from_millis(700);
+
+/// How long a search waits for Open Library before answering "still
+/// loading". The search goes on behind the answer and is kept, so asking
+/// again a moment later is answered from what it found.
+const BOOKS_WAIT: Duration = Duration::from_millis(1500);
+
+/// Names Open Library is being asked about now, so asking again while one
+/// runs waits for it rather than queueing a second call behind the first.
+static ASKING_BOOKS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Open Library's books for a name, or `None` when they take longer than
+/// `BOOKS_WAIT`.
+async fn books_within(state: &AppState, term: &str) -> AppResult<Option<Vec<SearchItem>>> {
+    let key = term.to_lowercase();
+    let running = ASKING_BOOKS
+        .lock()
+        .map(|a| a.contains(&key))
+        .unwrap_or(false);
+    if running {
+        // Someone's search for this is under way: wait for it to be kept.
+        let until = tokio::time::Instant::now() + BOOKS_WAIT;
+        while ASKING_BOOKS
+            .lock()
+            .map(|a| a.contains(&key))
+            .unwrap_or(false)
+        {
+            if tokio::time::Instant::now() >= until {
+                return Ok(None);
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    } else if let Ok(mut asking) = ASKING_BOOKS.lock() {
+        asking.push(key.clone());
+    }
+    let (owned, typed, mine) = (state.clone(), term.to_string(), !running);
+    let asked = tokio::spawn(async move {
+        let found = crate::openlibrary::search(&owned, &typed).await;
+        if mine {
+            if let Ok(mut asking) = ASKING_BOOKS.lock() {
+                asking.retain(|k| *k != typed.to_lowercase());
+            }
+        }
+        found
+    });
+    match timeout(BOOKS_WAIT, asked).await {
+        Ok(Ok(found)) => found.map(Some),
+        Ok(Err(e)) => {
+            if let Ok(mut asking) = ASKING_BOOKS.lock() {
+                asking.retain(|k| *k != key);
+            }
+            Err(AppError::Books(format!("book search stopped: {e}")))
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 /// TMDB finds people by every name they have ever gone by, so "Tom & Jerry"
@@ -312,12 +373,18 @@ async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
         let ask = !held.contains(&id);
         // A studio with no logo is asked about anyway, for a poster to wear.
         let bare = s.value["logo_path"].is_null();
+        let owned = state.clone();
         async move {
             if !ask && !bare {
                 return (true, None);
             }
-            let (has, poster) = titles_of(state, id).await;
-            (!ask || has, poster)
+            // Asked behind the answer, so a slow one is kept for next time.
+            let asked = tokio::spawn(async move { titles_of(&owned, id).await });
+            match timeout(STUDIO_WAIT, asked).await {
+                Ok(Ok((has, poster))) => (!ask || has, poster),
+                // Not known in time: a studio with a logo is given the benefit.
+                _ => (!ask || !bare, None),
+            }
         }
     });
     let answers = futures_util::future::join_all(checks).await;

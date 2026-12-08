@@ -77,6 +77,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
+  src/timing.rs     Server-Timing: each request's time and its providers' calls
   src/events/       countdowns: the pure rules (mod), packs, records, the worker (sync), views
   src/announce.rs   notifications: what is due for whom, and what it says
   src/tmdb/         TMDB client, cache, and the JSON → view mapping
@@ -644,10 +645,27 @@ part you are about to touch; change it when the code changes.
 - **Imports and exports** — matching, conflict modes, Netflix, the backup
   formats: [docs/IMPORTS.md](docs/IMPORTS.md).
 - **Library filters** live in the address, read through `lib/address.ts`,
-  because a shallow navigation leaves `page.url` where it was. The server
-  answers items, status counts and genres from one request; a status counts every
-  filter but itself, so its number is what choosing it shows. The page keeps its
-  last answer in the module, so Back draws at once and the scroll lands.
+  because a shallow navigation leaves `page.url` where it was. Your own
+  library is read whole once per open (`wholes` in `LibraryBrowser`) and
+  every filter, sort and count after that is `lib/library-filter.ts`'s
+  `narrow`, in the browser, with no request: it mirrors the server's rules
+  (a status counts every filter but itself, empty sort values last, ties by
+  name without case) and matches `search_name`, which only the owner's
+  items carry. Opening the page or a change elsewhere reads it again behind
+  what is drawn. Someone else's library still pages from the server. On 172
+  titles a chip went from a 42–103 ms round trip to 27–45 ms to the screen.
+- **Where time goes** (`timing.rs`). Every provider call ends in
+  `.timed("tmdb")` (or anilist, tvmaze, openlibrary, …) instead of
+  `.send()`, and every response carries `Server-Timing`: `app` for the
+  whole request and one entry per provider with its calls, so the browser's
+  network panel shows what a slow page waited on. A call of a second or more
+  is logged at info. Search answers are cached a day (`SEARCH_MINUTES`).
+  Books wait 1.5 s (`BOOKS_WAIT`) and then answer `pending` while the lookup
+  finishes behind; the page asks again at 2, 4 and 8 s and says Books are
+  still loading. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
+  after which a studio already kept or with a logo stays. Measured on a
+  debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
+  Open Library search 2.6 s before and 1.5 s now, then 27 ms.
 - **Two pages hold four.** Calendar looks ahead: Month, Agenda and Airing
   (`/calendar?view=airing`, drawn by `AiringView.svelte`). Activity looks
   back: Everyone and Diary (`/activity?view=diary`, `DiaryView.svelte`).

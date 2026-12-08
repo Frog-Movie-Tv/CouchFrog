@@ -2,6 +2,7 @@
 //! read strictly so half an answer is never taken for an empty list), and
 //! AniList's list entries as plain values.
 
+use crate::timing::Timed;
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
@@ -104,7 +105,7 @@ impl<'a> Api<'a> {
                 "redirect_uri": self.client.redirect_uri,
                 "code": code,
             }))
-            .send()
+            .timed("anilist")
             .await
             .map_err(|e| AppError::AniList(e.to_string()))?;
         let status = resp.status();
@@ -171,7 +172,7 @@ impl<'a> Api<'a> {
             let resp = match req
                 .header("accept", "application/json")
                 .json(&json!({ "query": query, "variables": variables }))
-                .send()
+                .timed("anilist")
                 .await
             {
                 Ok(resp) => resp,

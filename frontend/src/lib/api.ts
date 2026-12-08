@@ -452,7 +452,7 @@ export const api = {
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
 	/** English books from Open Library, apart from the rest of a search. */
 	searchBooks: (q: string, signal?: AbortSignal) =>
-		get<{ books: SearchItem[] }>(`/api/search/books${qs({ q })}`, signal),
+		get<{ books: SearchItem[]; pending?: boolean }>(`/api/search/books${qs({ q })}`, signal),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 
