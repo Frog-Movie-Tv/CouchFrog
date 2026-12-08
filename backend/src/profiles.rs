@@ -163,7 +163,10 @@ pub type CardRow = (String, i64, String, Option<String>, Option<f64>);
 /// Everything a profile page shows of one account.
 pub struct Facts {
     pub look: Look,
+    /// Films and shows under way.
     pub watching: Vec<CardRow>,
+    /// Manga and books under way: the reading half, shown on its own.
+    pub reading: Vec<CardRow>,
     pub favourites: Vec<CardRow>,
     pub recent: Vec<CardRow>,
     /// Pinned titles, in the order chosen, skipping any no longer tracked.
@@ -183,15 +186,22 @@ pub struct Facts {
 pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResult<Facts> {
     let look = look(pool, user_id).await?;
 
-    let watching: Vec<CardRow> = sqlx::query_as(
-        "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
-           FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND l.status = 'watching'
-          ORDER BY l.updated_at DESC LIMIT 18",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
+    let under_way = |kinds: &'static str| {
+        format!(
+            "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
+               FROM library_entry l JOIN title t ON t.id = l.title_id
+              WHERE l.user_id = ? AND l.status = 'watching' AND t.kind IN {kinds}
+              ORDER BY l.updated_at DESC LIMIT 18"
+        )
+    };
+    let watching: Vec<CardRow> = sqlx::query_as(&under_way("('movie', 'tv')"))
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?;
+    let reading: Vec<CardRow> = sqlx::query_as(&under_way("('manga', 'book')"))
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?;
     let favourites: Vec<CardRow> = sqlx::query_as(
         "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
@@ -239,6 +249,7 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     Ok(Facts {
         look,
         watching,
+        reading,
         favourites,
         recent,
         pinned,

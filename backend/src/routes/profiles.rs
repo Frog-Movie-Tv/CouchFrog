@@ -66,7 +66,7 @@ async fn watching_cards(
                                        "episode": next.episode_number,
                                        "name": next.name });
             }
-        } else if kind == "manga" {
+        } else if kind == "manga" || kind == "book" {
             let read = store::counted_progress(pool, user_id, id)
                 .await?
                 .unwrap_or(0);
@@ -239,6 +239,12 @@ pub async fn get(
         "genres": f.genres.iter().map(|(name, titles)| json!({ "name": name, "titles": titles })).collect::<Vec<_>>(),
         "pinned": cards(facts.pinned),
         "watching": watching_cards(pool, user_id, facts.watching).await?,
+        // Manga and books only where their owner shows the Bookshelf.
+        "reading": if crate::bookshelf::shown(pool, user_id).await? {
+            watching_cards(pool, user_id, facts.reading).await?
+        } else {
+            Vec::new()
+        },
         "favourites": cards(facts.favourites),
         "recent": cards(facts.recent),
     })))

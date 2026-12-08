@@ -1112,6 +1112,8 @@ export interface Profile {
 	genres: { name: string; titles: number }[];
 	pinned: ProfileCard[];
 	watching: ProfileCard[];
+	/** Manga and books under way; empty where the Bookshelf is hidden. */
+	reading: ProfileCard[];
 	favourites: ProfileCard[];
 	recent: ProfileCard[];
 }
