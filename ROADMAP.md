@@ -4,7 +4,7 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 1.11.0 Marsh Frog. **Next:** 1.11.1 Marsh Frog, polish. **Live at** a DuckDNS hostname on Oracle Cloud Always
+**Release:** 1.11.1 Marsh Frog. **Next:** 1.12.0 Tree Frog: a calmer title page, Related from AniList, adult titles kept out. **Live at** a DuckDNS hostname on Oracle Cloud Always
 Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 ## On the server
