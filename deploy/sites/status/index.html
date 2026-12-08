@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'"
+		/>
+		<meta name="robots" content="noindex" />
+		<title>Status · Frog</title>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="/common.css" />
+		<link rel="stylesheet" href="/status.css" />
+		<script src="/status.js" defer></script>
+	</head>
+	<body>
+		<main class="wrap">
+			<a class="brand" href="/"><img src="/icon.svg" alt="" />Frog <span>Status</span></a>
+
+			<section id="summary" class="summary card" aria-live="polite">
+				<span class="dot" id="summary-dot"></span>
+				<div>
+					<h1 id="summary-title">Checking…</h1>
+					<p class="faint" id="summary-time"></p>
+				</div>
+			</section>
+
+			<h2>Frog</h2>
+			<ul class="rows" id="frog"></ul>
+
+			<h2>Services Frog reads from</h2>
+			<p class="faint">
+				Each one is asked every few minutes. A bar is one check over the last day.
+			</p>
+			<ul class="rows" id="services"></ul>
+
+			<h2>Hosting</h2>
+			<ul class="rows" id="hosting"></ul>
+
+			<footer>
+				Updates on its own every minute. Oracle Cloud's own page:
+				<a href="https://ocistatus.oraclecloud.com/" rel="noreferrer">ocistatus.oraclecloud.com</a>
+			</footer>
+		</main>
+	</body>
+</html>

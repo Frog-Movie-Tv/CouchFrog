@@ -1,0 +1,94 @@
+.summary {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.summary .dot {
+	width: 16px;
+	height: 16px;
+}
+
+.summary h1 {
+	font-size: 22px;
+	margin: 0;
+}
+
+.summary p {
+	margin: 2px 0 0;
+}
+
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	background: var(--bg-elev);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+
+.rows li {
+	padding: 14px 18px;
+	border-top: 1px solid var(--line);
+}
+
+.rows li:first-child {
+	border-top: 0;
+}
+
+.row-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.row-head .name {
+	font-weight: 600;
+	flex: 1;
+	min-width: 0;
+}
+
+.row-head .word {
+	color: var(--text-dim);
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+/* One thin bar per check, newest on the right. Fixed width so a day with
+   few checks does not stretch into a solid block. */
+.bars {
+	display: flex;
+	gap: 1px;
+	height: 26px;
+	margin-top: 10px;
+	justify-content: flex-end;
+	overflow: hidden;
+}
+
+.bars i {
+	flex: 0 0 2px;
+	border-radius: 1px;
+	background: var(--none);
+}
+
+.bars i.up {
+	background: var(--up);
+}
+.bars i.slow {
+	background: var(--slow);
+}
+.bars i.down {
+	background: var(--down);
+}
+
+.scale {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 4px;
+}
+
+@media (min-width: 640px) {
+	.bars i {
+		flex-basis: 2.5px;
+	}
+}

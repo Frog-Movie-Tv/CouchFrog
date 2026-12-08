@@ -81,6 +81,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/tmdb/         TMDB client, cache, and the JSON → view mapping
   src/auth.rs       sessions, roles, the Auth and AdminAuth extractors
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
+  src/uptime.rs     the status page's checks of each provider and Oracle Cloud
   events/           one pack per event: event.json and its two badge SVGs
   migrations/       timestamped .sql files, embedded at compile time
   tests/            api, anilist, catalog, images, transfer, scoping, migrations;
@@ -99,6 +100,7 @@ frontend/           SvelteKit 3 + Svelte 5 runes, adapter-static SPA, Vite 8
 scripts/dev.ps1, dev.sh   one command: build, seed two demo accounts, run
 scripts/seed-demo.mjs     the two demo accounts, for seeing isolation by eye
 deploy/             compose, Caddyfile, install/update/backup/restore scripts
+deploy/sites/       the status page and the API guide, served by Caddy itself
 ARCHITECTURE.md     layers, modules, data model — read before moving code
 docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep

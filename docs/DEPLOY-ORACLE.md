@@ -485,6 +485,24 @@ through steps 2–6, a new `backup-key` added to the repository as a deploy key
 `restore.sh` keeps whatever database it replaces beside the new one as
 `frog.db.replaced-*`.
 
+### 11. The status page and the API guide
+
+Both are static pages Caddy serves on names of their own, so the status
+page still answers when Frog is down.
+
+1. Point `status.couchfrog.com` and `api.couchfrog.com` at the instance's
+   public IP (an A record each, at the domain's DNS).
+2. Put both names in `/opt/frog/caddy/.env` as `STATUS_DOMAIN` and
+   `API_DOMAIN` (see `deploy/caddy.env.example`).
+3. Re-run `install.sh` from a fresh checkout, which copies `deploy/sites`
+   to `/opt/frog/caddy/sites` along with the Caddyfile, then
+   `cd /opt/frog/caddy && sudo docker compose up -d --force-recreate`.
+4. Open both. The status page fills its service rows within five minutes
+   of Frog starting.
+
+An image update never touches these pages: like the Caddyfile, they change
+only when `install.sh` runs again.
+
 ## How updates work
 
 Nothing is open to the internet except 80 and 443, and SSH by key. The machine

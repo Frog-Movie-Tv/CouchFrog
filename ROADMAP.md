@@ -11,6 +11,12 @@ Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 Owner steps; nothing in a release does them.
 
+- **Put the status page and the API guide online.** Point
+  `status.couchfrog.com` and `api.couchfrog.com` at the instance, add
+  `STATUS_DOMAIN` and `API_DOMAIN` to `/opt/frog/caddy/.env`, and re-run
+  `install.sh` (`docs/DEPLOY-ORACLE.md` step 11). The API guide's examples
+  assume Frog itself answers on `couchfrog.com`.
+
 - **Give the space back to pictures.** Once the release that packs TMDB's
   cached answers has run a day, stop the instance, `VACUUM`, and raise
   `FROG_IMAGE_CACHE_MB` from 128 to 384 (`docs/DEPLOY-ORACLE.md`). Today the

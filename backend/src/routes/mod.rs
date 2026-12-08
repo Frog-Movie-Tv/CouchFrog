@@ -271,6 +271,9 @@ pub fn router(state: AppState) -> Router {
         .nest("/api", api)
         .route("/img/{size}/{*path}", get(images::proxy))
         .route("/healthz", get(meta::healthz))
+        // The status page's one source. Public like /healthz: it names the
+        // services Frog reads from and nothing about anyone on it.
+        .route("/status.json", get(meta::status))
         // Outside /api, so the service worker treats it as a page and lets it
         // through; a link from /api/extension/link opens it.
         .route("/extension/frog.xpi", get(tokens::addon_file))

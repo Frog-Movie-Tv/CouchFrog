@@ -15,6 +15,10 @@ services:
     environment:
       PRODUCTION_DOMAIN: ${PRODUCTION_DOMAIN:?set PRODUCTION_DOMAIN}
       STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN}
+      # The status page and the API guide. Left out, they answer only on
+      # these local names, which never get a certificate from outside.
+      STATUS_DOMAIN: ${STATUS_DOMAIN:-status.localhost}
+      API_DOMAIN: ${API_DOMAIN:-api.localhost}
       # Swap for the staging directory while testing, so a few bad attempts
       # cannot use up the real rate limit for a week.
       ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
@@ -22,6 +26,7 @@ services:
 
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/srv/sites:ro
       - caddy-data:/data
       - caddy-config:/config
 

@@ -63,6 +63,26 @@ talk between them. For a tracker this size every job is a `tokio::spawn` and
 a sleep. The worker is its own module (`jobs/`), so it can move out without
 touching the routes if it ever has to.
 
+### The status page and the API guide
+
+Two static sites in `deploy/sites/`, served by Caddy itself on their own
+names (`STATUS_DOMAIN`, `API_DOMAIN`), not by Frog. That is the point of the
+status page: when Frog is down, Caddy still serves it and its request for
+`/status.json` fails, which it shows as Frog being down.
+
+`/status.json` (`routes/meta.rs`) is public like `/healthz` and only reads
+`state.uptime`, which the `uptime` job fills every five minutes
+(`uptime.rs`): one keyless request to TMDB, AniList, TVmaze, Open Library and
+Wikidata each, anything below 500 counting as up, and Oracle's public
+status feed. A day of checks is kept in memory; a restart forgets it. These
+probes are the one place a provider is reached without its client, on
+purpose: they read no data and carry no key.
+
+The API guide's route list (`deploy/sites/api/routes.json`) is written by
+`scripts/api-guide.mjs` from the router and each handler's `///` comment and
+extractors, and `frontend/tests/api-guide.test.mjs` fails when it is out of
+date. `node scripts/preview-sites.mjs` serves both the way Caddy does.
+
 ### Why SQLite and not Postgres
 
 The working set is a few people's watch histories. Postgres would add a

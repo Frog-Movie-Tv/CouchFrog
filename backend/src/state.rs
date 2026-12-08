@@ -27,6 +27,9 @@ pub struct AppState {
     pub names: Arc<tokio::sync::Mutex<()>>,
     /// For everything that is not TMDB: push services, TVmaze.
     pub http: reqwest::Client,
+    /// The status page's picture of the services Frog reads from, kept by
+    /// the worker and read by `/status.json`.
+    pub uptime: Arc<crate::uptime::Board>,
 }
 
 impl AppState {
@@ -51,6 +54,7 @@ impl AppState {
                 .user_agent(concat!("Frog/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .unwrap_or_default(),
+            uptime: Arc::new(crate::uptime::Board::default()),
         }
     }
 }
