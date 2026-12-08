@@ -8,6 +8,9 @@
 	import { onMount } from 'svelte';
 	import { FONTS, NAME, TONE, WORDMARK, family, pageTitle } from '#lib/brand';
 	import Logo from '#lib/components/Logo.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
+	import StandIn from '#lib/components/StandIn.svelte';
+	import { api, img } from '#lib/api';
 	import { THEMES } from '#lib/settings.svelte';
 
 	// What a panel needs to look like its theme. Themes are tokens on the
@@ -28,6 +31,34 @@
 
 	let looks = $state<Record<string, string>>({});
 	let tone = $state<'one' | 'two'>(TONE);
+
+	// Cast without a portrait, on a title trending now: the poster as today,
+	// and the backdrop crop with initials.
+	const PEOPLE = [
+		'Zendaya Coleman',
+		'Oscar Isaac',
+		'Rebecca Ferguson',
+		'Javier Bardem',
+		'Léa Seydoux',
+		'Dave'
+	];
+	let sample = $state<{ name: string; poster: string | null; backdrop: string | null } | null>(
+		null
+	);
+	onMount(async () => {
+		try {
+			const found = await api.trending();
+			const pick = found.results.find((r) => r.poster_path && r.backdrop_path);
+			if (pick)
+				sample = {
+					name: pick.name,
+					poster: img(pick.poster_path, 'w185'),
+					backdrop: img(pick.backdrop_path, 'w300')
+				};
+		} catch {
+			// Offline or signed out: the fallbacks still show.
+		}
+	});
 
 	onMount(() => {
 		const root = document.documentElement;
@@ -98,9 +129,94 @@
 			</section>
 		{/each}
 	</div>
+
+	<section class="cast">
+		<h2>Cast without a portrait</h2>
+		<p class="sub">
+			{sample ? `On ${sample.name}.` : 'No title to borrow from; the fallbacks.'} Today's poster first,
+			then the backdrop crop with initials, and the gradient used when a title has no backdrop.
+		</p>
+		<div class="ways">
+			<div>
+				<h3>Poster (in use)</h3>
+				<div class="row">
+					{#each PEOPLE as person (person)}
+						<div class="card">
+							<div class="face">
+								{#if sample?.poster}<StandIn src={sample.poster} badge="Actor" />{/if}
+							</div>
+							<span>{person}</span>
+						</div>
+					{/each}
+				</div>
+			</div>
+			<div>
+				<h3>Backdrop and initials</h3>
+				<div class="row">
+					{#each PEOPLE as person (person)}
+						<div class="card">
+							<div class="face">
+								<Monogram name={person} backdrop={sample?.backdrop} badge="Actor" />
+							</div>
+							<span>{person}</span>
+						</div>
+					{/each}
+				</div>
+			</div>
+			<div>
+				<h3>No backdrop</h3>
+				<div class="row">
+					{#each PEOPLE as person (person)}
+						<div class="card">
+							<div class="face"><Monogram name={person} badge="Actor" /></div>
+							<span>{person}</span>
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
+	</section>
 </div>
 
 <style>
+	.cast {
+		margin-top: 32px;
+		display: grid;
+		gap: 10px;
+	}
+
+	.ways {
+		display: grid;
+		gap: 18px;
+	}
+
+	.ways h3 {
+		font-size: 0.9rem;
+		color: var(--text-dim);
+		margin-bottom: 8px;
+	}
+
+	.row {
+		display: flex;
+		gap: 12px;
+		overflow-x: auto;
+		padding-bottom: 4px;
+	}
+
+	.card {
+		flex: 0 0 108px;
+		display: grid;
+		gap: 6px;
+		font-size: 0.8rem;
+	}
+
+	.card .face {
+		aspect-ratio: 2 / 3;
+		border-radius: var(--radius);
+		overflow: hidden;
+		background: var(--bg-elev);
+	}
+
 	.faces {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));

@@ -39,7 +39,15 @@ Owner decisions waiting:
   `"wordmarkTone"` in `brand.json`, run `npm run icons`, then delete
   `frontend/src/routes/dev/brand` and the candidates' `@import`s in
   `app.css` that lost.
-- Short films: hidden completely, or a "Show shorts" filter in search.
+- Short films are hidden unless 200 or more people voted on them
+  (`backend/quality.json`). Say if search should have a "Show shorts"
+  filter instead.
+- **Cast without a portrait**: today's borrowed poster, or the backdrop crop
+  with initials (`Monogram.svelte`), side by side on `/dev/brand`. The
+  title page still uses the poster until one is picked.
+- A show whose new season is airing reads its first year in Trending
+  (Signal, 2016): show the season's year, or "New season", in the search
+  rework.
 - The calendar app's name and address.
 
 Still to do from the rename:
@@ -58,18 +66,13 @@ Still to do from the rename:
 - README's "Nothing is public" and "Invitation only" in CLAUDE.md stop
   being true with open sign-up; rewrite both with it.
 
+Done on `feat/couchfrog-quality`: the quality gate on every list, its
+administrator override, the backfill, manga volumes out of Books, one card
+per title, cast in billing order with Show all. Anime already show once
+across AniList and TMDB through `anime_map`, `tmdb_twin` and `merge_twins`.
+
 The rest, in order:
 
-- **Quality filter.** One `isListable` gate, stored as `quality_tier`, on
-  every list (search, trending, top rated, recommendations, person
-  credits, Airing, the front page), with thresholds in one file, an admin
-  allow/block list, a backfill job and fixture tests (In Shapes hidden;
-  Dune: Part Three, Avengers: Doomsday, One Piece, a popular reality show
-  shown; why Signal (2016) is in Trending). Builds on `sift.rs`.
-  Cross-source dedupe of anime (AniList ↔ TMDB) and of manga against Open
-  Library's volumes, books grouped into works. Cast without a photo: a
-  blurred crop of the title's backdrop with the actor's initials, built
-  beside today's on `/dev/brand` to pick.
 - **Speed.** `Server-Timing` and per-provider latency first, then the
   biggest number: library filters on the client, debounce and
   `AbortController`, stale-while-revalidate, indexes, a metadata cache

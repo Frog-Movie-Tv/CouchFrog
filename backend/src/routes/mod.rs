@@ -195,6 +195,11 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/server", get(admin::server))
         .route("/admin/db/tables", get(admin::db_tables))
         .route("/admin/db/tables/{name}", get(admin::db_table))
+        .route("/admin/quality", get(admin::quality_overrides))
+        .route(
+            "/admin/quality/{title_id}",
+            get(admin::quality_standing).put(admin::set_quality),
+        )
         .route("/anilist", get(anilist::status).delete(anilist::disconnect))
         .route("/anilist/connect", post(anilist::connect))
         .route("/anilist/callback", get(anilist::callback))

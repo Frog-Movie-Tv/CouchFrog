@@ -17,6 +17,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   for the icon, the tab and the toolbar. Links you share now show a card
   of their own.
 
+- **Cleaner lists.** Search, Trending, recommendations, people's pages and
+  Airing leave out shorts, music videos, making-ofs, talk shows and titles
+  almost nobody has seen. Anything in your library always stays. A manga's
+  volumes no longer fill Books, they are under Manga.
+
 - **A calmer title page.** Status, rating, favourite and shelves sit together,
   with everything else, Remove last, behind one "…". On a phone the logo,
   your progress and every control fit the first screen, the overview opens
@@ -29,6 +34,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   with how it relates. Redline included.
 
 ### Improvements
+
+- A title's cast starts with top billing and shows twelve, then Show all.
 
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.

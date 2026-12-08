@@ -1594,6 +1594,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/admin/badges/1',
 		'/api/admin/badges/1/original',
 		'/api/admin/badges/1/images/large',
+		'/api/admin/quality',
+		'/api/admin/quality/1',
 		'/api/account/badges',
 		'/api/profiles/someone/badges/1/small',
 		'/api/profiles/someone/badges',
@@ -1675,7 +1677,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/account/device',
 		'/api/events/avengers-doomsday/hidden',
 		'/api/admin/events/avengers-doomsday/state',
-		'/api/admin/events/avengers-doomsday/pin'
+		'/api/admin/events/avengers-doomsday/pin',
+		'/api/admin/quality/1'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);

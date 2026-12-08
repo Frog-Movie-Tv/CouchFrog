@@ -73,6 +73,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
+  src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
@@ -529,6 +530,31 @@ part you are about to touch; change it when the code changes.
   at 200 left so opening a title still works. A title is asked about again
   after 3, 14 or 45 days by age. An AniList-only title borrows TMDB's score and
   logo through `anime_map` without being linked to TMDB: the sync decides that.
+- **What is listed** (`quality.rs`, `backend/quality.json`). One gate for
+  every list: search, Trending, top rated, recommendations, More like this,
+  Home's hero, people's credits and Airing. `judge` is pure; its numbers
+  are all in the JSON (feature films 40 min and up unless 200 votes, 15
+  votes, TMDB keyword ids for shorts, music videos, making-ofs and
+  concerts, talk and news shows by type or genre, reality under 60 votes,
+  web episodes under 5 min except anime, AniList popularity 500, OVA and
+  ONA 2,000, MUSIC and NOVEL never). A title out in the last 60 days, or
+  not out yet, is judged by popularity or a collection instead of votes,
+  which is what keeps Dune: Part Three and Avengers: Doomsday listed. The
+  TMDB detail asks for `keywords` for this. A kept title's verdict is
+  written whenever its detail is (`catalog`'s three ensure paths), and the
+  worker reads older ones again, 25 every two minutes
+  (`backfill_quality_once`). A stored verdict or an administrator's
+  (`quality_override`, Administration → Listing, or Listing at the foot of
+  a title page) beats what a list item says; an unjudged kept title stays
+  listed. Lists go through `routes::search::listed` after
+  `annotate_library`, so a title in the viewer's library is never taken
+  away; credits and Home call `quality::listable` before stripping
+  overviews, which the gate reads. A talk or news show, hidden everywhere,
+  still answers its exact name in search, stored verdict or not. Airing keeps every row and marks
+  `listable`, so a show anyone follows still shows for them. Books leave
+  out what AniList's manga search answers for the same words, and keep one
+  card per series of volumes. Signal (2016) in Trending on 2026-12-08 was
+  real: its second season started airing that week.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.

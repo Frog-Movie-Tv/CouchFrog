@@ -172,7 +172,7 @@ async fn detail_of(
         "tagline": models::str_at(&raw, "tagline"),
         "age_rating": models::age_rating(&raw, state.tmdb.region()),
         "homepage": models::str_at(&raw, "homepage"),
-        "cast": models::cast(&raw, 24),
+        "cast": models::cast(&raw, 60),
         "crew": models::key_crew(&raw),
         "studios": models::studios(&raw),
         "trailers": models::trailers(&raw),
@@ -341,9 +341,12 @@ pub async fn person(
         }
         let mut items: Vec<SearchItem> = merged.iter().map(|m| m.0.clone()).collect();
         crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+        let listable = crate::quality::listable(&state.pool, &items, "").await?;
         let mut credits: Vec<Value> = merged
             .into_iter()
             .zip(items)
+            .zip(listable)
+            .filter_map(|(pair, listable)| listable.then_some(pair))
             .map(|((_, department, roles), item)| {
                 let role = (!roles.is_empty()).then(|| roles.join(" / "));
                 json!({ "item": item, "department": department, "role": role,
@@ -374,7 +377,7 @@ pub async fn person(
                 Some(k) if k == "movie" || k == "tv" => k,
                 _ => continue,
             };
-            let Some(mut item) = SearchItem::from_value(c, Some(&kind)) else {
+            let Some(item) = SearchItem::from_value(c, Some(&kind)) else {
                 continue;
             };
             let known = item.vote.is_some() || models::i64_at(c, "vote_count").unwrap_or(0) >= 5;
@@ -386,7 +389,6 @@ pub async fn person(
             if crate::sift::adult(&item) || role.as_deref().is_some_and(crate::sift::explicit) {
                 continue;
             }
-            item.overview = None;
             // One card per title: an actor who also produced it, or a talk
             // show visited three times, reads as one entry with every role.
             let key = (item.kind.clone(), item.tmdb_id);
@@ -446,11 +448,20 @@ pub async fn person(
         .filter_map(|c| serde_json::from_value(c.get("item").cloned()?).ok())
         .collect();
     crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
-    for (c, item) in credits.iter_mut().zip(items) {
+    // Only what search would list: no shorts, making-ofs or talk shows.
+    let listable = crate::quality::listable(&state.pool, &items, "").await?;
+    let mut kept = Vec::with_capacity(credits.len());
+    for ((mut c, mut item), listable) in credits.into_iter().zip(items).zip(listable) {
+        if !listable {
+            continue;
+        }
+        item.overview = None;
         if let Some(obj) = c.as_object_mut() {
             obj.insert("item".into(), serde_json::to_value(item)?);
         }
+        kept.push(c);
     }
+    let credits = kept;
 
     // Someone with no photo borrows the poster of their best-known work.
     let stand_in = credits
@@ -744,7 +755,7 @@ pub async fn more(
 ) -> AppResult<Json<Value>> {
     let (name, mut items, next) =
         crate::home::more_like(&state, title_id, q.page.unwrap_or(1)).await?;
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+    crate::routes::search::listed(&state, auth.user_id(), &mut items, "").await?;
     Ok(Json(json!({
         "seed": { "id": title_id, "name": name },
         "items": items,

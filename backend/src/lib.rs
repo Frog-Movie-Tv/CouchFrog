@@ -36,6 +36,7 @@ pub mod palette;
 pub mod prefs;
 pub mod profiles;
 pub mod push;
+pub mod quality;
 pub mod ratings;
 pub mod recommend;
 pub mod release;

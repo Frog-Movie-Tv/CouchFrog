@@ -308,7 +308,8 @@ pub async fn search(
         let known = known.into_iter().filter(|i| filters.matches(i)).collect();
         items = merge_known(items, known, term);
     }
-    annotate_library(&state, auth.user_id(), &mut items).await?;
+    listed(&state, auth.user_id(), &mut items, term).await?;
+    crate::quality::one_each(&mut items);
     items.retain(|i| filters.matches_status(i));
     if page == 1 && filters.library_and_beyond() {
         let mine = Filters {
@@ -377,9 +378,7 @@ async fn named(
     for n in page..page + pages {
         let raw = state.tmdb.search_multi(term, n).await?;
         total = raw["total_pages"].as_i64().unwrap_or(1) as u32;
-        let mut found = collect(&raw, None);
-        crate::sift::sift(&mut found, term);
-        items.extend(found);
+        items.extend(collect(&raw, None));
         last = n;
         if n >= total {
             break;
@@ -408,9 +407,7 @@ async fn discovered(
         let params = filters.discover_params(kind);
         let raw = state.tmdb.discover(kind, &params, page).await?;
         more |= raw["total_pages"].as_i64().unwrap_or(1) > i64::from(page);
-        let mut found = collect(&raw, Some(kind));
-        crate::sift::sift(&mut found, "");
-        items.extend(found);
+        items.extend(collect(&raw, Some(kind)));
     }
     if filters.sort.is_none() {
         items.sort_by(|a, b| {
@@ -550,8 +547,8 @@ pub async fn trending(
         (collect(&raw, None), next_page(&raw, page))
     };
     let mut items = models::unique_items(items);
-    crate::sift::sift(&mut items, "");
-    annotate_library(&state, auth.user_id(), &mut items).await?;
+    listed(&state, auth.user_id(), &mut items, "").await?;
+    crate::quality::one_each(&mut items);
     Ok(Json(
         serde_json::json!({ "results": items, "next_page": next }),
     ))
@@ -698,6 +695,18 @@ fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
 
 /// Mark results that are already tracked, so the grid can show their status
 /// instead of offering to add them again.
+/// Mark what is in the library, then leave out what is not worth listing
+/// (`quality`), the same way for every list a person is shown.
+pub async fn listed(
+    state: &AppState,
+    user_id: i64,
+    items: &mut Vec<SearchItem>,
+    term: &str,
+) -> AppResult<()> {
+    annotate_library(state, user_id, items).await?;
+    crate::quality::screen(&state.pool, items, term).await
+}
+
 pub async fn annotate_library(
     state: &AppState,
     user_id: i64,

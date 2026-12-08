@@ -350,7 +350,7 @@ impl Tmdb {
         vec![
             (
                 "append_to_response",
-                "credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates".into(),
+                "credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords".into(),
             ),
             ("include_image_language", self.logo_languages()),
         ]
@@ -360,7 +360,7 @@ impl Tmdb {
         vec![
             (
                 "append_to_response",
-                "credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings"
+                "credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords"
                     .into(),
             ),
             ("include_image_language", self.logo_languages()),

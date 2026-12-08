@@ -6,6 +6,7 @@
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
+	import AdminListing from '#lib/components/AdminListing.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -287,6 +288,10 @@
 	);
 
 	const cast = $derived(uniqueBy(detail?.cast ?? [], (p) => p.id));
+	/** Top billing first (the server's order); the rest behind Show all. */
+	const CAST_SHOWN = 12;
+	let castAll = $state(false);
+	const castShown = $derived(castAll ? cast : cast.slice(0, CAST_SHOWN));
 	// Anyone in the cast without a portrait borrows this title's poster.
 	const poster = $derived(img(detail?.item.poster_path, 'w185'));
 	const studios = $derived(uniqueBy(detail?.studios ?? [], (s) => s.id));
@@ -1143,7 +1148,14 @@
 			{#if cast.length}
 				<section class="block">
 					<Rail title="Cast" width="108px">
-						{#each cast as person (person.id)}
+						{#snippet action()}
+							{#if cast.length > CAST_SHOWN}
+								<button class="see-all hit" onclick={() => (castAll = !castAll)}>
+									{castAll ? 'Show fewer' : `Show all ${cast.length}`}
+								</button>
+							{/if}
+						{/snippet}
+						{#each castShown as person (person.id)}
 							<a class="person" href="/person/{person.id}">
 								<div class="face">
 									{#if person.profile_path}
@@ -1305,6 +1317,7 @@
 					</Rail>
 				</section>
 			{/if}
+			{#if item?.id}<AdminListing titleId={item.id} />{/if}
 		</div>
 	</article>
 {/if}
@@ -2334,5 +2347,17 @@
 
 	.with-line:hover {
 		color: var(--text);
+	}
+
+	.see-all {
+		color: var(--accent);
+		font: inherit;
+		font-size: 0.86rem;
+		font-weight: 600;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
 	}
 </style>

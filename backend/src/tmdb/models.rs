@@ -90,6 +90,10 @@ impl SearchItem {
         if v.get("adult").and_then(Value::as_bool) == Some(true) {
             return None;
         }
+        // A bare video release (a concert, a making-of): never a title.
+        if v.get("video").and_then(Value::as_bool) == Some(true) {
+            return None;
+        }
         let original = str_at(v, "original_title").or_else(|| str_at(v, "original_name"));
         if original.as_deref().is_some_and(crate::sift::explicit) {
             return None;

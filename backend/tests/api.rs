@@ -1177,7 +1177,7 @@ async fn cache_show(h: &Harness, id: i64, name: &str, seasons: &[(i64, i64)]) {
         })).collect::<Vec<_>>(),
     });
     let detail_key = format!(
-        "/tv/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings&include_image_language=en,null,ja"
+        "/tv/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja"
     );
     let mut rows = vec![(detail_key, detail)];
     for (s, n) in seasons {
@@ -1417,7 +1417,7 @@ async fn cache_film(h: &Harness, id: i64, name: &str, year: &str, actors: &[(i64
         "production_companies": [{ "id": 50, "name": "Pond Pictures" }]
     });
     let key = format!(
-        "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates&include_image_language=en,null,ja"
+        "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords&include_image_language=en,null,ja"
     );
     sqlx::query(
         "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
@@ -2480,12 +2480,15 @@ async fn cache_recommending(h: &Harness, id: i64, recs: &[(i64, Option<&str>)]) 
     let detail = json!({
         "id": id,
         "title": format!("Seed {id}"),
+        "poster_path": "/p.jpg", "overview": "A film.", "genres": [{ "id": 18, "name": "Drama" }],
+        "release_date": "2020-01-01", "vote_count": 120, "runtime": 100,
         "recommendations": { "results": recs.iter().map(|(rid, poster)| json!({
-            "id": rid, "title": format!("Pick {rid}"), "poster_path": poster, "release_date": "2020-01-01"
+            "id": rid, "title": format!("Pick {rid}"), "poster_path": poster, "release_date": "2020-01-01",
+            "overview": "A film.", "genre_ids": [18], "vote_count": 120, "popularity": 9.0
         })).collect::<Vec<_>>() }
     });
     let key = format!(
-        "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates&include_image_language=en,null,ja"
+        "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords&include_image_language=en,null,ja"
     );
     sqlx::query(
         "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
@@ -2614,7 +2617,8 @@ async fn featured_is_trending_with_a_picture_and_not_in_your_library() {
 
     let film = |id: i64, backdrop: Option<&str>| {
         json!({ "id": id, "media_type": "movie", "title": format!("Seed {id}"),
-                "poster_path": "/p.jpg", "backdrop_path": backdrop, "release_date": "2026-01-01" })
+                "poster_path": "/p.jpg", "backdrop_path": backdrop, "release_date": "2026-01-01",
+                "overview": "A film.", "genre_ids": [18], "vote_count": 120, "popularity": 9.0 })
     };
     let trending = json!({ "results": [
         film(301, Some("/b.jpg")),
@@ -5808,7 +5812,7 @@ async fn search_finds_known_titles_by_their_first_letters() {
         json!({ "results": [
             // A real film as TMDB lists one: search leaves out bare entries.
             { "media_type": "movie", "id": 1, "title": "Inter-Pol", "release_date": "1967-01-01",
-              "poster_path": "/interpol.jpg", "overview": "A spy caper.",
+              "poster_path": "/interpol.jpg", "overview": "A spy caper.", "genre_ids": [35],
               "vote_count": 40, "vote_average": 6.1, "popularity": 3.2 }
         ] })
         .to_string(),
@@ -6638,7 +6642,7 @@ async fn a_show_on_tmdb(h: &Harness, tmdb_id: i64, episodes: i64) {
         })).collect::<Vec<_>>()
     });
     let keys = [
-        format!("/tv/{tmdb_id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings&include_image_language=en,null,ja"),
+        format!("/tv/{tmdb_id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja"),
         format!("/tv/{tmdb_id}/season/1?lang=en-US"),
     ];
     for (key, body) in keys.iter().zip([&detail, &season]) {
@@ -8375,4 +8379,115 @@ async fn a_card_names_who_it_was_watched_with_for_its_owner_only() {
     let items = theirs["items"].as_array().unwrap();
     assert_eq!(items.len(), 3);
     assert!(items.iter().all(|i| i.get("watched_with").is_none()));
+}
+
+/// Search lists what is worth listing: a short made for an EP and a talk
+/// show go, a real film stays. An administrator's word beats the rules, and
+/// a title in someone's library is always theirs to see.
+#[tokio::test]
+async fn search_leaves_out_what_is_not_worth_listing() {
+    let h = Harness::new().await;
+    let (_, _, cookie) = h
+        .post(
+            "/api/auth/setup",
+            json!({ "username": "mihai", "password": "a-long-enough-pass" }),
+            None,
+        )
+        .await;
+    let cookie = cookie.unwrap();
+    sqlx::query(
+        "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
+         VALUES ('/search/multi?lang=en-US&query=shapes&page=1&include_adult=false', ?,
+                 '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')",
+    )
+    .bind(
+        json!({ "results": [
+            { "media_type": "movie", "id": 11, "title": "In Shapes", "poster_path": "/s.jpg",
+              "overview": "A musical short for an EP.", "genre_ids": [10402],
+              "vote_count": 1, "popularity": 0.6 },
+            { "media_type": "tv", "id": 12, "name": "Shapes Tonight", "poster_path": "/t.jpg",
+              "overview": "Guests talk shapes.", "genre_ids": [10767], "first_air_date": "2015-01-01",
+              "vote_count": 300, "popularity": 9.0 },
+            { "media_type": "movie", "id": 13, "title": "Shapes of Water", "poster_path": "/w.jpg",
+              "overview": "A love story.", "genre_ids": [18], "release_date": "2017-12-01",
+              "vote_count": 9000, "popularity": 40.0 }
+        ] })
+        .to_string(),
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let names = |body: &Value| -> Vec<String> {
+        body["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|r| r["name"].as_str().map(str::to_string))
+            .collect()
+    };
+
+    let (status, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(names(&body), ["Shapes of Water"]);
+
+    // Kept by Frog and judged hidden; an administrator lists it anyway.
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (5, 'movie', 11, 'In Shapes')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE title SET quality_tier = 'hidden', quality_reason = 'short film' WHERE id = 5",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let (status, body) = h
+        .send(
+            "PUT",
+            "/api/admin/quality/5",
+            json!({ "tier": "listable" }),
+            &cookie,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["override"], json!("listable"));
+    assert_eq!(body["reason"], json!("short film"));
+    let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
+    assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
+    let (_, list) = h.get("/api/admin/quality", Some(&cookie)).await;
+    assert_eq!(list["items"][0]["title_id"], json!(5), "{list}");
+
+    // Taken back, it is hidden again, unless it is in the library.
+    let (status, _) = h
+        .send(
+            "PUT",
+            "/api/admin/quality/5",
+            json!({ "tier": null }),
+            &cookie,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
+    assert!(!names(&body).contains(&"In Shapes".to_string()), "{body}");
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at)
+         VALUES (1, 5, 'completed', 'x', 'x')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
+    assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
+
+    let (status, _) = h
+        .send(
+            "PUT",
+            "/api/admin/quality/5",
+            json!({ "tier": "maybe" }),
+            &cookie,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

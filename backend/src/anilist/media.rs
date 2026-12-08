@@ -32,7 +32,7 @@ const MEDIA_QUERY: &str = "query ($id: Int) {
     endDate { year month day }
     coverImage { extraLarge color }
     bannerImage
-    genres averageScore popularity
+    genres averageScore popularity isAdult
     trailer { id site }
     nextAiringEpisode { episode airingAt }
     studios(isMain: true) { nodes { id name } }
@@ -386,7 +386,7 @@ pub async fn related(state: &AppState, media_id: i64) -> AppResult<Vec<(String, 
 pub async fn fetch(state: &AppState, media_id: i64) -> AppResult<Value> {
     // 2: the answer names its type and its links' colours and languages.
     // 3: and what kind of work it was made from (`source`).
-    let key = format!("anilist:media:3:{media_id}");
+    let key = format!("anilist:media:4:{media_id}");
     let cached: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
             .bind(&key)

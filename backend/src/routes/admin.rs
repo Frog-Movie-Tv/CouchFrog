@@ -303,3 +303,47 @@ pub async fn db_table(
     .ok_or_else(|| AppError::NotFound("No such table.".into()))?;
     Ok(Json(json!(page)))
 }
+
+/// Every title an administrator has said should or should not be listed.
+pub async fn quality_overrides(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+) -> AppResult<Json<Value>> {
+    let items = crate::quality::overrides(&state.pool).await?;
+    Ok(Json(json!({ "items": items })))
+}
+
+/// Where one title stands with the listing rules.
+pub async fn quality_standing(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let (judged, reason, set) = crate::quality::standing(&state.pool, title_id).await?;
+    Ok(Json(
+        json!({ "judged": judged, "reason": reason, "override": set }),
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct QualityBody {
+    /// listable, hidden or blocked; null takes the override back.
+    pub tier: Option<String>,
+}
+
+pub async fn set_quality(
+    AdminAuth(auth): AdminAuth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<QualityBody>,
+) -> AppResult<Json<Value>> {
+    let tier = match body.tier.as_deref() {
+        None => None,
+        Some(t) => Some(
+            crate::quality::Tier::parse(t)
+                .ok_or_else(|| AppError::BadRequest("Choose listed, hidden or blocked.".into()))?,
+        ),
+    };
+    crate::quality::set_override(&state.pool, title_id, tier, auth.user_id()).await?;
+    quality_standing(AdminAuth(auth), State(state), Path(title_id)).await
+}

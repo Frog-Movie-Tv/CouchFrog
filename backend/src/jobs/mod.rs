@@ -420,7 +420,52 @@ pub async fn report_ops_failures(state: &AppState) -> anyhow::Result<Vec<(i64, u
 async fn credits(state: &AppState) -> Next {
     backfill_credits_once(state).await;
     backfill_origins_once(state).await;
+    backfill_quality_once(state).await;
     Some(CREDITS_TICK)
+}
+
+/// Give titles kept from before the quality gate their verdict: each is
+/// read again from its provider, as opening it would, which records it. One
+/// that no provider answers for any more keeps being listed as it was.
+pub async fn backfill_quality_once(state: &AppState) -> usize {
+    let rows: Vec<(i64,)> = sqlx::query_as(
+        "SELECT id FROM title WHERE quality_tier IS NULL AND merged_into IS NULL ORDER BY id LIMIT ?",
+    )
+    .bind(CREDITS_BATCH)
+    .fetch_all(&state.pool)
+    .await
+    .unwrap_or_default();
+    let mut done = 0;
+    for (title_id,) in rows {
+        let source = match catalog::primary(&state.pool, title_id).await {
+            Ok(source) => source,
+            Err(e) => {
+                tracing::debug!(title_id, error = %e, "quality backfill paused");
+                break;
+            }
+        };
+        if let Some(source) = source {
+            if let Err(e) = catalog::ensure(state, &source).await {
+                tracing::debug!(title_id, error = %e, "quality backfill paused");
+                break;
+            }
+        }
+        let unjudged = sqlx::query(
+            "UPDATE title SET quality_tier = 'listable', quality_reason = 'unchecked'
+              WHERE id = ? AND quality_tier IS NULL",
+        )
+        .bind(title_id)
+        .execute(&state.pool)
+        .await;
+        if unjudged.is_err() {
+            break;
+        }
+        done += 1;
+    }
+    if done > 0 {
+        tracing::info!(done, "judged older titles for listing");
+    }
+    done
 }
 
 /// Fill in where a title comes from and its language for titles stored

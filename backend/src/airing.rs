@@ -408,9 +408,10 @@ async fn list_films(
         let original = detail["original_title"].as_str().filter(|o| *o != name);
         sqlx::query(
             "INSERT INTO airing_film (tmdb_id, name, search_name, poster_path, genres, popularity,
-                                      release_date, release_type, listed_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      release_date, release_type, listed_at, listable)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (tmdb_id) DO UPDATE SET
+                listable = excluded.listable,
                 name = excluded.name,
                 search_name = excluded.search_name,
                 poster_path = excluded.poster_path,
@@ -429,11 +430,20 @@ async fn list_films(
         .bind(day.to_string())
         .bind(kind)
         .bind(started)
+        .bind(listable(&detail, "movie"))
         .execute(&state.pool)
         .await?;
         listed += 1;
     }
     Ok(listed)
+}
+
+/// Whether `quality` would list it. Airing's own reads carry no keywords;
+/// the rest of the gate applies as anywhere.
+fn listable(detail: &Value, kind: &str) -> bool {
+    let facts = crate::quality::Facts::from_tmdb(kind, detail);
+    crate::quality::judge(&facts, crate::quality::thresholds()).tier
+        == crate::quality::Tier::Listable
 }
 
 /// TMDB's genre names between bars, "|Animation|Drama|", or nothing.
@@ -517,9 +527,10 @@ async fn store(
     let mut tx = pool.begin().await?;
     sqlx::query(
         "INSERT INTO airing_show (tmdb_id, name, search_name, poster_path, network, genres,
-                                  anime, popularity, listed_at, countries)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  anime, popularity, listed_at, countries, listable)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (tmdb_id) DO UPDATE SET
+            listable = excluded.listable,
             name = excluded.name,
             countries = excluded.countries,
             search_name = excluded.search_name,
@@ -540,6 +551,7 @@ async fn store(
     .bind(detail["popularity"].as_f64().unwrap_or(0.0))
     .bind(started)
     .bind(&countries)
+    .bind(listable(detail, "tv"))
     .execute(&mut *tx)
     .await?;
 
@@ -731,7 +743,7 @@ const ON_THE_DAY: &str = "
     WITH shows AS (
       SELECT 'tv' AS kind, e.tmdb_id, s.name, s.poster_path, s.network, e.season, e.episode,
              e.name AS episode_name, e.air_date, e.air_at, s.popularity, s.anime, s.genres,
-             s.search_name, NULL AS release_type,
+             s.search_name, NULL AS release_type, s.listable,
              ROW_NUMBER() OVER (PARTITION BY e.tmdb_id
                                 ORDER BY COALESCE(e.air_at, e.air_date), e.season, e.episode) AS n,
              COUNT(*) OVER (PARTITION BY e.tmdb_id) - 1 AS more
@@ -740,17 +752,20 @@ const ON_THE_DAY: &str = "
     ),
     every AS (
       SELECT kind, tmdb_id, name, poster_path, network, season, episode, episode_name,
-             air_date, air_at, popularity, anime, genres, search_name, release_type, more
+             air_date, air_at, popularity, anime, genres, search_name, release_type, more,
+             listable
         FROM shows WHERE n = 1
       UNION ALL
       SELECT 'movie', f.tmdb_id, f.name, f.poster_path, NULL, 0, 0, NULL,
-             f.release_date, NULL, f.popularity, 0, f.genres, f.search_name, f.release_type, 0
+             f.release_date, NULL, f.popularity, 0, f.genres, f.search_name, f.release_type, 0,
+             f.listable
         FROM airing_film f WHERE f.release_date = ?1
     )";
 
 /// The filters, from `?4` on. The library is read only for the viewer (`?5`).
+/// What `quality` would not list shows only to whoever has it.
 const FILTERS: &str = "
-    WHERE (?4 = 0 OR EXISTS (
+    WHERE ((?4 = 0 AND every.listable = 1) OR EXISTS (
           SELECT 1 FROM title_external x
             JOIN title t ON t.id = x.title_id
             JOIN library_entry l ON l.title_id = COALESCE(t.merged_into, t.id)

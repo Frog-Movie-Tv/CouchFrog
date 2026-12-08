@@ -2,6 +2,7 @@
 	import { NAME, pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
+	import AdminQuality from '#lib/components/AdminQuality.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -504,6 +505,11 @@
 				</section>
 			</div>
 			<div class="col">
+				<section class="block" id="listing">
+					<h2>Listing</h2>
+					<AdminQuality />
+				</section>
+
 				<section class="block">
 					<h2>This instance</h2>
 					<dl class="facts card">

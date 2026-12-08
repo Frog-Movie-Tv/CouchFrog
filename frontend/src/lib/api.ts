@@ -161,6 +161,24 @@ export function img(path: string | null | undefined, size = 'w342'): string | nu
 }
 
 /** One reading of the library: the titles, and what its filters have to offer. */
+/** Whether a title is listed: by the rules, or by an administrator's word. */
+export type QualityTier = 'listable' | 'hidden' | 'blocked';
+export interface QualityStanding {
+	judged: QualityTier | null;
+	reason: string | null;
+	override: QualityTier | null;
+}
+export interface QualityOverride {
+	title_id: number;
+	kind: string;
+	name: string;
+	poster_path: string | null;
+	tier: QualityTier;
+	judged: QualityTier | null;
+	reason: string | null;
+	set_at: string;
+}
+
 export interface LibraryAnswer {
 	items: LibraryItem[];
 	/** What each status would show with the other filters as they are. */
@@ -366,6 +384,10 @@ export const api = {
 	arrangeBadges: (badges: { id: number; shown: boolean }[]) =>
 		send<{ badges: HeldBadge[] }>('PUT', '/api/account/badges', { badges }),
 	instance: () => get<InstanceInfo>('/api/admin/instance'),
+	qualityOverrides: () => get<{ items: QualityOverride[] }>('/api/admin/quality'),
+	quality: (titleId: number) => get<QualityStanding>(`/api/admin/quality/${titleId}`),
+	setQuality: (titleId: number, tier: QualityTier | null) =>
+		send<QualityStanding>('PUT', `/api/admin/quality/${titleId}`, { tier }),
 	server: () => get<ServerStatus>('/api/admin/server'),
 	dbTables: () => get<{ tables: DbTable[] }>('/api/admin/db/tables'),
 	dbTable: (

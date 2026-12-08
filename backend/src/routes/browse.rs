@@ -30,6 +30,10 @@ pub struct MoreQuery {
 /// in the queue behind a sync, and no more.
 const ANILIST_WAIT: Duration = Duration::from_millis(3500);
 
+/// How long Books waits for AniList's manga, to leave them out: Books is
+/// already the slowest list, and a miss only shows a volume or two.
+const MANGA_FOR_BOOKS: Duration = Duration::from_millis(1500);
+
 /// People, characters, studios and manga for one search, each list on its own
 /// so a slow or failing source leaves the others standing.
 pub async fn more(
@@ -99,8 +103,7 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         return Ok(Vec::new());
     }
     let mut found = anilist::media::manga_found(state, named, term).await?;
-    crate::sift::sift(&mut found, term);
-    annotate_library(state, user_id, &mut found).await?;
+    crate::routes::search::listed(state, user_id, &mut found, term).await?;
     Ok(found
         .into_iter()
         .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
@@ -119,9 +122,22 @@ pub async fn books(
     if term.chars().count() < 2 {
         return Ok(Json(json!({ "books": [] })));
     }
-    let mut found = crate::openlibrary::search(&state, term).await?;
-    crate::sift::sift(&mut found, term);
-    annotate_library(&state, auth.user_id(), &mut found).await?;
+    // Open Library lists manga too, often a card a volume: those are
+    // AniList's, and go to Manga. Its name search is kept a day, so this is
+    // most often the answer `more` already had.
+    let (found, named) = tokio::join!(
+        crate::openlibrary::search(&state, term),
+        timeout(MANGA_FOR_BOOKS, by_name(&state, term))
+    );
+    let mut found = found?;
+    let manga = match named {
+        Ok(Some(named)) => anilist::media::manga_found(&state, &named, term)
+            .await
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    crate::routes::search::listed(&state, auth.user_id(), &mut found, term).await?;
+    crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))
 }
 
@@ -522,10 +538,10 @@ pub async fn studio(
             .unwrap_or(0.0)
             .total_cmp(&a.popularity.unwrap_or(0.0))
     });
+    crate::routes::search::listed(&state, auth.user_id(), &mut items, "").await?;
     for item in &mut items {
         item.overview = None;
     }
-    annotate_library(&state, auth.user_id(), &mut items).await?;
 
     Ok(Json(json!({
         "id": id,
