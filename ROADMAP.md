@@ -23,15 +23,6 @@ Owner steps; nothing in a release does them.
   picture cache turns over within a day and 14% of `/img` requests take over
   250 ms. A `VACUUM` before then gives back only about 48 MB.
 
-- **Renew the Firefox signing keys.** Since 1.11.0, addons.mozilla.org
-  refuses `web-ext sign` with "Upload failed: Forbidden", so v1.11.0 has no
-  extension files and `releases/latest/download` finds none: Settings'
-  extension links and Firefox's `update_url` miss until a release has them.
-  Make a new JWT issuer and secret at addons.mozilla.org → Developer Hub →
-  API keys, put them in the repository's `AMO_JWT_ISSUER` and
-  `AMO_JWT_SECRET` secrets, then re-run the failed job of the latest
-  release (`gh run rerun <id> --failed`).
-
 ## CouchFrog 2.0
 
 The plan is [docs/COUCHFROG-2.0.md](docs/COUCHFROG-2.0.md): one branch and
