@@ -416,6 +416,13 @@
 		color: var(--text-dim);
 	}
 
+	/* A phone keeps the row's title and its one link on one line. */
+	@media (max-width: 760px) {
+		.row-note {
+			display: none;
+		}
+	}
+
 	.see-all {
 		color: var(--accent);
 		font-size: 0.86rem;

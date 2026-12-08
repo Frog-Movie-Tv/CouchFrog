@@ -11,7 +11,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Tree Frog —
 
+### Improvements
+
+- A calmer event on Home: when it opens, the countdown and how many
+  essentials you have seen, with one button to catch up.
+
 ### Fixes
+
+- A profile lists what someone is reading under Reading now, apart from
+  what they are watching. Recently added on Home holds films and shows,
+  like the Library.
 
 - Switching between Library and Bookshelf shows the right titles straight
   away.
