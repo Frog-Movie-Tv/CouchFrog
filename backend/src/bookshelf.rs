@@ -1,8 +1,9 @@
-//! The bookshelf: an account's books, apart from its films and shows.
+//! The bookshelf: an account's manga and books, apart from its films and shows.
 //!
-//! Books are library entries like any other title (`kind = 'book'`), but
-//! the library leaves them out and they have a page of their own. Not
-//! everyone reads, so the bookshelf appears once an account has a book on it,
+//! Both are library entries like any other title (`kind = 'manga'` or
+//! `'book'`), but the Library shows what is watched (`store::Shelf`) and
+//! these have a page of their own. Not everyone reads, so the bookshelf
+//! appears once an account has a manga or book on it,
 //! and anyone may hide it (`app_setting` `bookshelf_hidden`): hidden, it is
 //! gone from their menu and their profile, and the books stay where they are.
 
@@ -41,11 +42,11 @@ pub async fn set_hidden(pool: &SqlitePool, user_id: i64, hide: bool) -> AppResul
     Ok(())
 }
 
-/// How many books the account has.
+/// How many manga and books the account has: everything on the bookshelf.
 pub async fn count(pool: &SqlitePool, user_id: i64) -> AppResult<i64> {
     let (n,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind = 'book'",
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'book')",
     )
     .bind(user_id)
     .fetch_one(pool)

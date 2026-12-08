@@ -531,20 +531,22 @@
 					{/each}
 				</div>
 			{/if}
-			<div class="case">
-				<BookRows
-					items={shown}
-					{lengths}
-					{watchlist}
-					sheen={shelf.kind === 'smart'}
-					{size}
-					named={morph.key === `shelf${shelf.id}`}
-					menuFor={(item) =>
-						titleMenu(
-							{ ...item, status: item.entry?.status ?? null, favourite: item.entry?.favourite },
-							{ shelf: { ...shelf!, remove: () => remove(item) }, onchanged: load }
-						)}
-				/>
+			<div class="bookcase">
+				<div class="inner">
+					<BookRows
+						items={shown}
+						{lengths}
+						{watchlist}
+						sheen={shelf.kind === 'smart'}
+						{size}
+						named={morph.key === `shelf${shelf.id}`}
+						menuFor={(item) =>
+							titleMenu(
+								{ ...item, status: item.entry?.status ?? null, favourite: item.entry?.favourite },
+								{ shelf: { ...shelf!, remove: () => remove(item) }, onchanged: load }
+							)}
+					/>
+				</div>
 			</div>
 		{/if}
 	{/if}
@@ -778,18 +780,12 @@
 		padding: 4px 2px;
 	}
 
-	/* The bookcase the shelf's titles stand in, as on the Shelves page. */
-	.case {
-		padding: 0 30px 26px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: linear-gradient(180deg, var(--shine), transparent 30%), var(--bg-elev);
-		box-shadow:
-			var(--shadow-3),
-			inset 0 1px 0 var(--shine);
-		backdrop-filter: var(--frost);
-		-webkit-backdrop-filter: var(--frost);
+	/* The bookcase the shelf's titles stand in, as on the Shelves page
+	   (`.bookcase` in app.css). Inside it, the shelves run wall to wall. */
+	.inner {
+		--case-pad: 30px;
 		overflow: hidden;
+		padding: 0 var(--case-pad) 6px;
 	}
 
 	.order {
@@ -797,9 +793,8 @@
 	}
 
 	@media (max-width: 720px) {
-		.case {
-			padding: 0 12px 18px;
-			border-radius: var(--radius);
+		.inner {
+			--case-pad: 12px;
 		}
 	}
 </style>

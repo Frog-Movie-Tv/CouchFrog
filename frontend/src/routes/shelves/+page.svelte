@@ -201,7 +201,7 @@
 		{/if}
 
 		<ol
-			class="case"
+			class="case bookcase"
 			class:arranging
 			use:sortable={{
 				onmove: (from, to) => (shelves = moved(shelves, from, to)),
@@ -276,39 +276,12 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The bookcase: a glass cabinet with a faint grain on its back wall and
-	   light catching its two sides. */
+	/* The bookcase (`.bookcase` in app.css); its shelves span it wall to wall. */
 	.case {
-		position: relative;
+		--case-pad: 26px;
 		list-style: none;
 		margin: 0;
-		padding: 6px 30px 26px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		background: linear-gradient(180deg, var(--shine), transparent 30%), var(--bg-elev);
-		box-shadow:
-			var(--shadow-3),
-			inset 0 1px 0 var(--shine);
-		backdrop-filter: var(--frost);
-		-webkit-backdrop-filter: var(--frost);
-	}
-
-	.case::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		pointer-events: none;
-		background:
-			linear-gradient(
-				90deg,
-				var(--line),
-				transparent 18px,
-				transparent calc(100% - 18px),
-				var(--line)
-			),
-			repeating-linear-gradient(90deg, var(--shine) 0 2px, transparent 2px 9px);
-		opacity: 0.6;
+		padding: 0 var(--case-pad);
 	}
 
 	.case > li {
@@ -352,8 +325,7 @@
 
 	@media (max-width: 720px) {
 		.case {
-			padding: 4px 14px 18px;
-			border-radius: var(--radius);
+			--case-pad: 12px;
 		}
 	}
 </style>

@@ -15,6 +15,7 @@
 	import WhenWatched from '#lib/components/WhenWatched.svelte';
 	import PeoplePicker from '#lib/components/PeoplePicker.svelte';
 	import { showCutOffText } from '#lib/cutoff';
+	import { showFrom } from '#lib/menu.svelte';
 	import { inbox } from '#lib/inbox.svelte';
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { reachable } from '#lib/people.svelte';
@@ -153,7 +154,6 @@
 	});
 
 	type Page = (typeof NAV_PAGES)[number];
-	const BOOKSHELF: Page = { href: '/bookshelf', label: 'Bookshelf', icon: 'books' };
 
 	/** Pages in the order chosen in Settings; anything new goes at the end. */
 	const ordered = $derived.by(() => {
@@ -161,16 +161,79 @@
 		const known = order
 			.map((href) => NAV_PAGES.find((p) => p.href === href))
 			.filter((p): p is Page => !!p);
-		const all = [...known, ...NAV_PAGES.filter((p) => !order.includes(p.href))];
-		// The bookshelf follows the library, once there is a book on it.
-		if (!bookshelf.shown) return all;
-		const at = all.findIndex((p) => p.href === '/library');
-		return [...all.slice(0, at + 1), BOOKSHELF, ...all.slice(at + 1)];
+		return [...known, ...NAV_PAGES.filter((p) => !order.includes(p.href))];
 	});
 
 	const nav = $derived(
 		ordered.filter((p) => p.fixed || !settings.current.navHidden.includes(p.href))
 	);
+
+	/* The sections that fit across the bar; the rest go under its More, so a
+	   narrow window never scrolls the bar or cuts a name in half. Each link's
+	   width is kept from when it last showed, since a folded one has none. */
+	let barEl = $state<HTMLElement>();
+	let linksEl = $state<HTMLElement>();
+	let fit = $state(Infinity);
+	const widths: Record<string, number> = {};
+	/** The More button and the gap before it. */
+	const MORE_W = 80;
+	const LINK_GAP = 2;
+
+	function measure() {
+		const bar = barEl;
+		const links = linksEl;
+		if (!bar || !links || !links.offsetParent) return;
+		for (const a of links.querySelectorAll<HTMLElement>('a[data-href]')) {
+			if (a.offsetWidth) widths[a.dataset.href ?? ''] = a.offsetWidth;
+		}
+		// Everything on the bar but the sections, which the sections must leave room for.
+		const others = bar.offsetWidth - links.offsetWidth;
+		const room = document.documentElement.clientWidth - 28 - others;
+		const each = nav.map((l) => (widths[l.href] ?? 90) + LINK_GAP);
+		if (each.reduce((a, b) => a + b, 0) <= room) {
+			fit = Infinity;
+			return;
+		}
+		let used = 0;
+		let n = 0;
+		for (const w of each) {
+			if (used + w > room - MORE_W) break;
+			used += w;
+			n++;
+		}
+		fit = n;
+	}
+
+	$effect(() => {
+		void nav.length;
+		// Everything shows first, so each link's width is known.
+		fit = Infinity;
+		const frame = requestAnimationFrame(measure);
+		void document.fonts?.ready.then(measure);
+		addEventListener('resize', measure);
+		return () => {
+			cancelAnimationFrame(frame);
+			removeEventListener('resize', measure);
+		};
+	});
+
+	const folded = $derived(nav.slice(fit));
+
+	function openFolded(e: MouseEvent) {
+		showFrom(
+			e.currentTarget as HTMLElement,
+			{
+				items: () =>
+					folded.map((l) => ({
+						label: l.label,
+						icon: l.icon as IconName,
+						checked: isActive(l.href),
+						run: () => void goto(l.href)
+					}))
+			},
+			e
+		);
+	}
 
 	/** What fits across a phone; everything else lives under More. */
 	const tabs = $derived(
@@ -202,7 +265,12 @@
 		void current;
 		moreOpen = false;
 	});
-	const isActive = (href: string) => (href === '/' ? current === '/' : current.startsWith(href));
+	const isActive = (href: string) =>
+		href === '/'
+			? current === '/'
+			: current.startsWith(href) ||
+				// The Bookshelf is the Library's other half, switched to on its page.
+				(href === '/library' && current.startsWith('/bookshelf'));
 
 	/** Escape closes the More sheet, like every other sheet and dialog. */
 	function closeMore(event: KeyboardEvent) {
@@ -224,15 +292,17 @@
 	<div class="boot"><Spinner label="Starting Frog" /></div>
 {:else}
 	{#if showChrome}
-		<header class="bar">
+		<header class="bar" bind:this={barEl}>
 			<a class="brand hit" href="/" aria-label="Frog, home">
 				<Logo size={28} word />
 			</a>
 
-			<nav class="links" aria-label="Sections">
-				{#each nav as link (link.href)}
+			<nav class="links" aria-label="Sections" bind:this={linksEl}>
+				{#each nav as link, i (link.href)}
 					<a
 						href={link.href}
+						data-href={link.href}
+						class:folded={i >= fit}
 						class:active={isActive(link.href)}
 						aria-current={isActive(link.href) ? 'page' : undefined}
 					>
@@ -240,6 +310,20 @@
 						{#if link.href === '/settings' && updated}<i class="dot" aria-label="Updated"></i>{/if}
 					</a>
 				{/each}
+				{#if folded.length}
+					<button
+						class="folded-more"
+						class:active={folded.some((l) => isActive(l.href))}
+						aria-label="More sections"
+						onclick={openFolded}
+					>
+						More <Icon name="chevron-down" size={14} />
+						{#if updated && folded.some((l) => l.href === '/settings')}<i
+								class="dot"
+								aria-hidden="true"
+							></i>{/if}
+					</button>
+				{/if}
 			</nav>
 
 			<div class="right">
@@ -411,6 +495,34 @@
 		transition:
 			background var(--fast) var(--ease),
 			color var(--fast) var(--ease);
+	}
+
+	.links a.folded {
+		display: none;
+	}
+
+	.folded-more {
+		position: relative;
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		height: 40px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: transparent;
+		color: var(--text-dim);
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.folded-more:hover,
+	.folded-more.active {
+		color: var(--text);
+		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
 	}
 
 	.links a:hover {

@@ -41,6 +41,7 @@ pub mod release;
 pub mod reset;
 pub mod routes;
 pub mod shelves;
+pub mod sift;
 pub mod state;
 pub mod stats;
 pub mod store;

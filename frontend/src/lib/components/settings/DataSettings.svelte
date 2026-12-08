@@ -1,11 +1,7 @@
 <script lang="ts">
-	import { api } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
-	import { prettyDate } from '#lib/format';
-	import { session } from '#lib/session.svelte';
 	import { DEFAULTS, settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import type { TitleMerge } from '#lib/types';
 
 	/** Your data: bringing a library in, taking copies of it out. */
 	const s = $derived(settings.current);
@@ -21,39 +17,6 @@
 			homeRowsSeen: before.homeRowsSeen
 		});
 		toasts.undoable('Settings reset', () => settings.replace(before));
-	}
-
-	/** Titles Frog folded into another, for taking back. Shown on request. */
-	let merges = $state<TitleMerge[]>([]);
-	let showMerges = $state(false);
-	let undoing = $state<number | null>(null);
-
-	$effect(() => {
-		if (!session.authenticated) return;
-		api
-			.merges()
-			.then((answer) => (merges = answer.merges))
-			.catch(() => (merges = []));
-	});
-
-	function why(reason: string): string {
-		if (reason.startsWith('anilist')) return 'Matched from AniList';
-		if (reason.includes('same film')) return 'The same film';
-		if (reason.includes('same show')) return 'The same show';
-		return 'Merged';
-	}
-
-	async function undo(merge: TitleMerge) {
-		undoing = merge.id;
-		try {
-			await api.undoMerge(merge.id);
-			merges = (await api.merges()).merges;
-			toasts.push(`${merge.from_name} is its own title again`);
-		} catch (e) {
-			toasts.error(e);
-		} finally {
-			undoing = null;
-		}
 	}
 </script>
 
@@ -83,48 +46,6 @@
 				</a>
 			</span>
 		</div>
-
-		{#if merges.length}
-			<div class="row">
-				<span class="label">
-					<strong>Merged titles</strong>
-					<span class="faint">Titles Frog found to be one</span>
-				</span>
-				<button
-					class="btn ghost small"
-					aria-expanded={showMerges}
-					onclick={() => (showMerges = !showMerges)}
-				>
-					{showMerges ? 'Hide' : `Show (${merges.length})`}
-				</button>
-			</div>
-			{#if showMerges}
-				<ul class="merges">
-					{#each merges as merge (merge.id)}
-						<li>
-							<span class="label">
-								<strong
-									><a href="/t/{merge.from_id}">{merge.from_name}</a> →
-									<a href="/t/{merge.to_id}">{merge.to_name}</a></strong
-								>
-								<span class="faint">{why(merge.reason)} · {prettyDate(merge.merged_at)}</span>
-							</span>
-							{#if merge.undone_at}
-								<span class="faint undone">Undone</span>
-							{:else}
-								<button
-									class="btn ghost small"
-									disabled={undoing !== null}
-									onclick={() => undo(merge)}
-								>
-									{undoing === merge.id ? 'Undoing…' : 'Undo'}
-								</button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{/if}
 	</div>
 </section>
 
@@ -199,40 +120,6 @@
 	.btn.small {
 		flex: none;
 		padding: 7px 13px;
-		font-size: 0.8rem;
-	}
-
-	/* The merges, opened under their row, inside the same pane. */
-	.merges {
-		list-style: none;
-		margin: 0;
-		padding: 4px 18px 10px;
-		background: var(--bg-elev-2);
-	}
-
-	.merges li {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		padding: 10px 0;
-	}
-
-	.merges li + li {
-		border-top: 1px solid var(--line);
-	}
-
-	.merges strong {
-		font-size: 0.86rem;
-		font-weight: 600;
-	}
-
-	.merges a:hover {
-		text-decoration: underline;
-	}
-
-	.undone {
-		flex: none;
 		font-size: 0.8rem;
 	}
 

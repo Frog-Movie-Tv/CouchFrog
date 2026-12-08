@@ -4,7 +4,6 @@
 	import { page } from '$app/state';
 	import Notifications from '#lib/components/Notifications.svelte';
 	import AccountSettings from '#lib/components/AccountSettings.svelte';
-	import ProfileSettings from '#lib/components/ProfileSettings.svelte';
 	import AniListConnect from '#lib/components/AniListConnect.svelte';
 	import TwoFactor from '#lib/components/TwoFactor.svelte';
 	import AppearanceSettings from '#lib/components/settings/AppearanceSettings.svelte';
@@ -84,11 +83,6 @@
 
 		<div class="panel">
 			{#if tab === 'account'}
-				<section class="block">
-					<div class="section-head"><h2>Profile</h2></div>
-					<ProfileSettings />
-				</section>
-
 				<section class="block">
 					<div class="section-head"><h2>Account</h2></div>
 					<AccountSettings />

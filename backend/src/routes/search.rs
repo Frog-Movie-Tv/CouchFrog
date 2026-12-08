@@ -377,7 +377,9 @@ async fn named(
     for n in page..page + pages {
         let raw = state.tmdb.search_multi(term, n).await?;
         total = raw["total_pages"].as_i64().unwrap_or(1) as u32;
-        items.extend(collect(&raw, None));
+        let mut found = collect(&raw, None);
+        crate::sift::sift(&mut found, term);
+        items.extend(found);
         last = n;
         if n >= total {
             break;
@@ -406,7 +408,9 @@ async fn discovered(
         let params = filters.discover_params(kind);
         let raw = state.tmdb.discover(kind, &params, page).await?;
         more |= raw["total_pages"].as_i64().unwrap_or(1) > i64::from(page);
-        items.extend(collect(&raw, Some(kind)));
+        let mut found = collect(&raw, Some(kind));
+        crate::sift::sift(&mut found, "");
+        items.extend(found);
     }
     if filters.sort.is_none() {
         items.sort_by(|a, b| {
@@ -546,6 +550,7 @@ pub async fn trending(
         (collect(&raw, None), next_page(&raw, page))
     };
     let mut items = models::unique_items(items);
+    crate::sift::sift(&mut items, "");
     annotate_library(&state, auth.user_id(), &mut items).await?;
     Ok(Json(
         serde_json::json!({ "results": items, "next_page": next }),

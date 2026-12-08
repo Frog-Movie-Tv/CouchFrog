@@ -133,9 +133,13 @@
 			<Empty
 				art="rest"
 				title="Nobody is sharing yet"
-				hint="When someone turns on their profile in Settings, they appear here."
+				hint="When someone shows their profile, they appear here."
 			>
-				<a class="btn primary" href="/settings#account">Share my profile</a>
+				<a
+					class="btn primary"
+					href="/people/{encodeURIComponent(session.status?.username ?? '')}?edit"
+					>Share my profile</a
+				>
 			</Empty>
 		{:else if nobody}
 			<Empty

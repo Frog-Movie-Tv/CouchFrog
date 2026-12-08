@@ -45,3 +45,9 @@ test('a manga is read, by the chapter', () => {
 	);
 	assert.equal(activityLine(item({ title: berserk, did: 'finished' })), 'finished Berserk');
 });
+
+test('a book added with nothing read says what it is to them', () => {
+	const dune = { id: 3, kind: 'book', name: 'Dune', poster_path: null };
+	assert.equal(activityLine(item({ title: dune, did: 'started' })), 'started reading Dune');
+	assert.equal(activityLine(item({ title: dune, did: 'planned' })), 'wants to read Dune');
+});

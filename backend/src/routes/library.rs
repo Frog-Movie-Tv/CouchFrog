@@ -18,6 +18,8 @@ pub const BULK_MAX_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Debug, Deserialize)]
 pub struct ListQuery {
     pub status: Option<String>,
+    /// watch | read: films and shows, or manga and books.
+    pub shelf: Option<String>,
     pub kind: Option<String>,
     pub genre: Option<String>,
     pub q: Option<String>,
@@ -50,7 +52,7 @@ pub async fn list(
     let rows = store::library_titles(&state.pool, auth.user_id(), &filter, &page).await?;
     let items = store::build_items(&state.pool, auth.user_id(), rows).await?;
     let counts = store::library_counts(&state.pool, auth.user_id(), &filter).await?;
-    let genres = store::library_genres(&state.pool, auth.user_id()).await?;
+    let genres = store::library_genres(&state.pool, auth.user_id(), filter.shelf).await?;
 
     Ok(Json(json!({
         "items": items,
@@ -67,8 +69,16 @@ impl ListQuery {
                 return Err(AppError::BadRequest(format!("unknown status {status}")));
             }
         }
+        let shelf = match self.shelf.as_deref() {
+            None => None,
+            Some(s) => Some(
+                store::Shelf::parse(s)
+                    .ok_or_else(|| AppError::BadRequest(format!("unknown shelf {s}")))?,
+            ),
+        };
         Ok(LibraryFilter {
             status: self.status.clone(),
+            shelf,
             kind: self.kind.clone(),
             genre: self.genre.clone(),
             term: self.q.clone(),

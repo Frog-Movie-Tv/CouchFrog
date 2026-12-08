@@ -234,6 +234,104 @@ fn relations(media: &Value) -> Vec<(&str, i64, &str, &str)> {
         .collect()
 }
 
+/// How far back through earlier seasons an anime is followed to its source.
+const CLIMB: usize = 4;
+
+/// What AniList says an anime was made from when the anime itself is not
+/// original: anything written.
+const WRITTEN: &[&str] = &[
+    "MANGA",
+    "LIGHT_NOVEL",
+    "NOVEL",
+    "WEB_NOVEL",
+    "DOUJINSHI",
+    "COMIC",
+    "PICTURE_BOOK",
+];
+
+/// What an anime was made from, among the written works (a manga, a light
+/// novel, a one-shot) AniList relates it to. `SOURCE` says so outright. AniList
+/// also files many a source as `ADAPTATION`, the word it uses as well for a
+/// manga made from an original anime, so that counts only when the anime's own
+/// `source` says it came from something written.
+fn sources(media: &Value) -> Vec<i64> {
+    let related = relations(media);
+    let written = |kind: &str| kind == "MANGA";
+    let stated: Vec<i64> = related
+        .iter()
+        .filter(|(relation, _, kind, _)| *relation == "SOURCE" && written(kind))
+        .map(|(_, id, _, _)| *id)
+        .collect();
+    if !stated.is_empty() {
+        return stated;
+    }
+    let from_writing = media["source"]
+        .as_str()
+        .is_some_and(|s| WRITTEN.contains(&s));
+    if !from_writing {
+        return Vec::new();
+    }
+    related
+        .iter()
+        .filter(|(relation, _, kind, _)| *relation == "ADAPTATION" && written(kind))
+        .map(|(_, id, _, _)| *id)
+        .collect()
+}
+
+/// Where to look when an anime names no source: a later season or a film
+/// leaves that to the series it follows, its parent or its prequel.
+fn earlier(media: &Value) -> Option<i64> {
+    let related = relations(media);
+    ["PARENT", "PREQUEL"].iter().find_map(|wanted| {
+        related
+            .iter()
+            .find(|(relation, _, kind, _)| relation == wanted && *kind == "ANIME")
+            .map(|(_, id, _, _)| *id)
+    })
+}
+
+/// The written works an anime was made from, as AniList says. The anime is
+/// the title's own AniList entry, else the ones the anime lists give its
+/// TMDB id, first season first; each is followed back through the seasons
+/// before it until one names a source.
+async fn anime_source(state: &AppState, ids: &[ExternalId]) -> AppResult<Vec<i64>> {
+    let mut anime: Vec<i64> = ids
+        .iter()
+        .filter_map(|i| match i {
+            ExternalId::AniList(m) => Some(*m),
+            _ => None,
+        })
+        .collect();
+    for id in ids {
+        if let ExternalId::Tmdb { kind, id } = id {
+            for m in crate::anilist::anilist_of(&state.pool, kind, *id).await? {
+                if !anime.contains(&m) {
+                    anime.push(m);
+                }
+            }
+        }
+    }
+    let mut seen: HashSet<i64> = HashSet::new();
+    for start in anime.into_iter().take(3) {
+        let mut at = start;
+        for _ in 0..=CLIMB {
+            if !seen.insert(at) {
+                break;
+            }
+            let media = crate::anilist::media::fetch(state, at).await?;
+            let found = sources(&media);
+            if !found.is_empty() {
+                return Ok(found);
+            }
+            match earlier(&media) {
+                Some(next) => at = next,
+                None => break,
+            }
+        }
+    }
+    Ok(Vec::new())
+}
+
 /// Ask Wikidata and AniList about one title and keep what they say. Each
 /// side fails alone: Wikidata down still keeps AniList's answer.
 async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]) -> AppResult<()> {
@@ -294,53 +392,51 @@ async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]
         }
         _ => {
             for id in ids {
-                match id {
-                    ExternalId::Tmdb { kind, id: tmdb_id } => {
-                        let screen = Screen {
-                            kind: if kind == "movie" { "movie" } else { "tv" },
-                            tmdb_id: *tmdb_id,
-                        };
-                        for source in wikidata::sources_of(state, &screen).await? {
-                            let source = match source {
-                                Source::OpenLibrary(key) if key.ends_with('M') => {
-                                    let edition = crate::openlibrary::key_number(&key, 'M');
-                                    match edition {
-                                        Some(e) => crate::openlibrary::work_of_edition(state, e)
-                                            .await
-                                            .ok()
-                                            .flatten()
-                                            .map(ExternalId::OpenLibrary),
-                                        None => None,
-                                    }
-                                }
-                                Source::OpenLibrary(key) => {
-                                    crate::openlibrary::key_number(&key, 'W')
-                                        .map(ExternalId::OpenLibrary)
-                                }
-                                Source::AniListManga(m) => Some(ExternalId::AniList(m)),
-                            };
-                            if let Some(source) = source {
-                                found.push((Pair::new(&source, id), "wikidata"));
+                let ExternalId::Tmdb { kind, id: tmdb_id } = id else {
+                    continue;
+                };
+                let screen = Screen {
+                    kind: if kind == "movie" { "movie" } else { "tv" },
+                    tmdb_id: *tmdb_id,
+                };
+                let sources = match wikidata::sources_of(state, &screen).await {
+                    Ok(sources) => sources,
+                    Err(e) => {
+                        tracing::debug!(title_id, error = %e, "Wikidata not read");
+                        continue;
+                    }
+                };
+                for source in sources {
+                    let source = match source {
+                        Source::OpenLibrary(key) if key.ends_with('M') => {
+                            let edition = crate::openlibrary::key_number(&key, 'M');
+                            match edition {
+                                Some(e) => crate::openlibrary::work_of_edition(state, e)
+                                    .await
+                                    .ok()
+                                    .flatten()
+                                    .map(ExternalId::OpenLibrary),
+                                None => None,
                             }
                         }
-                    }
-                    ExternalId::AniList(media_id) if anilist => {
-                        let media = crate::anilist::media::fetch(state, *media_id).await?;
-                        // The page's title is TMDB's when it has one.
-                        let screen = ids
-                            .iter()
-                            .find(|i| matches!(i, ExternalId::Tmdb { .. }))
-                            .unwrap_or(id);
-                        for (relation, other, kind, format) in relations(&media) {
-                            if relation == "SOURCE" && kind == "MANGA" && format != "NOVEL" {
-                                found.push((
-                                    Pair::new(&ExternalId::AniList(other), screen),
-                                    "anilist",
-                                ));
-                            }
+                        Source::OpenLibrary(key) => {
+                            crate::openlibrary::key_number(&key, 'W').map(ExternalId::OpenLibrary)
                         }
+                        Source::AniListManga(m) => Some(ExternalId::AniList(m)),
+                    };
+                    if let Some(source) = source {
+                        found.push((Pair::new(&source, id), "wikidata"));
                     }
-                    _ => {}
+                }
+            }
+            if anilist {
+                // The page's title is TMDB's when it has one.
+                let screen = ids
+                    .iter()
+                    .find(|i| matches!(i, ExternalId::Tmdb { .. }))
+                    .unwrap_or(&ids[0]);
+                for source in anime_source(state, ids).await? {
+                    found.push((Pair::new(&ExternalId::AniList(source), screen), "anilist"));
                 }
             }
         }
@@ -529,5 +625,44 @@ mod tests {
                 ("SEQUEL", 3, "MANGA", ""),
             ]
         );
+    }
+
+    #[test]
+    fn an_adaptation_counts_as_the_source_only_of_what_came_from_writing() {
+        let edges = json!([
+            { "relationType": "ADAPTATION", "node": { "id": 144946, "type": "MANGA", "format": "MANGA" } },
+            { "relationType": "SEQUEL", "node": { "id": 204436, "type": "ANIME", "format": "TV" } }
+        ]);
+        let from_manga = json!({ "source": "MANGA", "relations": { "edges": edges } });
+        assert_eq!(sources(&from_manga), vec![144946]);
+        // Cowboy Bebop is original: the manga were made from it.
+        let original = json!({ "source": "ORIGINAL", "relations": { "edges": edges } });
+        assert!(sources(&original).is_empty());
+        let unsaid = json!({ "relations": { "edges": edges } });
+        assert!(sources(&unsaid).is_empty());
+    }
+
+    #[test]
+    fn a_light_novel_is_a_source_like_a_manga() {
+        let media = json!({ "relations": { "edges": [
+            { "relationType": "SOURCE", "node": { "id": 2, "type": "MANGA", "format": "NOVEL" } },
+            { "relationType": "ADAPTATION", "node": { "id": 5, "type": "MANGA", "format": "MANGA" } },
+            { "relationType": "SOURCE", "node": { "id": 6, "type": "ANIME", "format": "TV" } }
+        ]}});
+        assert_eq!(sources(&media), vec![2]);
+    }
+
+    #[test]
+    fn a_later_season_is_followed_to_its_parent_before_its_prequel() {
+        let season = json!({ "relations": { "edges": [
+            { "relationType": "PREQUEL", "node": { "id": 10, "type": "ANIME", "format": "TV" } },
+            { "relationType": "PARENT", "node": { "id": 11, "type": "ANIME", "format": "TV" } },
+            { "relationType": "PREQUEL", "node": { "id": 12, "type": "MANGA", "format": "MANGA" } }
+        ]}});
+        assert_eq!(earlier(&season), Some(11));
+        let first = json!({ "relations": { "edges": [
+            { "relationType": "SEQUEL", "node": { "id": 13, "type": "ANIME", "format": "TV" } }
+        ]}});
+        assert_eq!(earlier(&first), None);
     }
 }

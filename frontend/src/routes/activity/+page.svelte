@@ -7,7 +7,6 @@
 	import Empty from '#lib/components/Empty.svelte';
 	import LoadMore from '#lib/components/LoadMore.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import { prettyDate } from '#lib/format';
 	import { toasts } from '#lib/toast.svelte';
 	import type { ActivityItem } from '#lib/types';
 
@@ -62,6 +61,22 @@
 		}
 	}
 
+	/** A day's heading: its number large, and what to call it beside. */
+	function dayName(at: string) {
+		const d = new Date(at);
+		const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+		const ago = Math.round((start(new Date()) - start(d)) / 86_400_000);
+		const weekday = d.toLocaleDateString(undefined, { weekday: 'long' });
+		return {
+			n: d.getDate(),
+			name: ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : weekday,
+			rest: d.toLocaleDateString(undefined, {
+				month: 'long',
+				year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+			})
+		};
+	}
+
 	const key = (i: ActivityItem) => `${i.who.username}:${i.title.id}:${i.at}`;
 
 	/** The cards under the day they happened, in your own time zone. */
@@ -111,8 +126,14 @@
 		/>
 	{:else}
 		{#each days as group (group.day)}
+			{@const d = dayName(group.items[0].at)}
 			<section class="day">
-				<h2 class="sticky-head">{prettyDate(group.items[0].at)}</h2>
+				<h2 class="day-head">
+					<span class="date">
+						<span class="n">{d.n}</span>
+						<span class="words"><strong>{d.name}</strong><small>{d.rest}</small></span>
+					</span>
+				</h2>
 				<div class="cards">
 					{#each group.items as item (key(item))}
 						<ActivityCard {item} />
@@ -137,19 +158,63 @@
 		}
 	}
 
-	h2 {
-		margin: 0 -15px 12px;
-		padding: 8px 14px;
-		font-size: 0.95rem;
-		color: var(--text-dim);
+	/* A day is a small glass tag that rides along while its cards scroll,
+	   not a bar across the page. */
+	.day-head {
+		position: sticky;
+		top: calc(var(--header-h) + 6px);
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: fit-content;
+		margin: 0 0 14px;
+		padding: 5px 14px 5px 5px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-pill);
+		background: var(--bg-bar);
+		backdrop-filter: var(--frost);
+		box-shadow:
+			inset 0 1px 0 var(--shine),
+			0 10px 26px -18px rgb(0 0 0 / 0.7);
+		font-size: 1rem;
 	}
 
-	/* A phone's margin is narrower: the strip steps out only part of it. */
-	@media (max-width: 720px) {
-		h2 {
-			margin-inline: -8px;
-			padding-inline: 8px;
-		}
+	.date {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.n {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: 1.05rem;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.02em;
+	}
+
+	.words {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.15;
+	}
+
+	.words strong {
+		font-size: 0.95rem;
+		color: var(--text);
+	}
+
+	.words small {
+		font-size: 0.76rem;
+		font-weight: 500;
+		color: var(--text-faint);
 	}
 
 	.cards {

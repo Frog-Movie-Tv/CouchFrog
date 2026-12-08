@@ -18,6 +18,7 @@
 
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
+	import { bookshelf } from '#lib/bookshelf.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -29,6 +30,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, ApiError, img, type LibraryQuery, SEARCH_PAUSE } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
+	import SpineRows from '#lib/components/SpineRows.svelte';
 	import Grid from '#lib/components/Grid.svelte';
 	import LibraryEditBar from '#lib/components/LibraryEditBar.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -49,7 +51,7 @@
 		owner?: string;
 		/** Under a profile's header, which already says whose and where. */
 		embedded?: boolean;
-		/** The bookshelf: books only, which the library leaves out. */
+		/** The bookshelf: manga and books, which the library leaves out. */
 		books?: boolean;
 	}
 
@@ -94,9 +96,9 @@
 	let order = $state<Order>(orderFrom(start, startSort));
 
 	function kindFrom(params: Query): Kind | 'all' {
-		if (books) return 'book';
 		const k = params.get('kind');
-		return k === 'tv' || k === 'movie' || k === 'manga' ? k : 'all';
+		if (books) return k === 'manga' || k === 'book' ? k : 'all';
+		return k === 'tv' || k === 'movie' ? k : 'all';
 	}
 
 	function orderFrom(params: Query, s: Sort): Order {
@@ -112,8 +114,7 @@
 	const ownerName = $derived(shared?.display_name || shared?.username || owner || '');
 	const page_ = $derived(books ? 'bookshelf' : 'library');
 	const home = $derived(owner ? `/people/${encodeURIComponent(owner)}/${page_}` : `/${page_}`);
-	/** A kind chosen here, which the bookshelf never offers. */
-	const kindChosen = $derived(!books && kind !== 'all');
+	const kindChosen = $derived(kind !== 'all');
 	const counts = $derived(answer?.counts ?? {});
 	const everyStatus = $derived(Object.values(counts).reduce((n, c) => n + (c ?? 0), 0));
 
@@ -127,12 +128,41 @@
 			.length
 	);
 
-	const kindOptions = [
-		{ value: 'all', label: 'Everything' },
-		{ value: 'movie', label: 'Films' },
-		{ value: 'tv', label: 'Shows' },
-		{ value: 'manga', label: 'Manga' }
-	];
+	/** The library holds what is watched; the bookshelf what is read. */
+	const kindOptions = $derived(
+		books
+			? [
+					{ value: 'all', label: 'Everything' },
+					{ value: 'manga', label: 'Manga' },
+					{ value: 'book', label: 'Books' }
+				]
+			: [
+					{ value: 'all', label: 'Everything' },
+					{ value: 'movie', label: 'Films' },
+					{ value: 'tv', label: 'Shows' }
+				]
+	);
+
+	/** A status in the words of what is shown: a reader's on the bookshelf. */
+	const labelOf = (s: Status) => statusLabel(s, kind === 'all' ? (books ? 'manga' : null) : kind);
+
+	/** Filters behind the Filters button, for its badge. */
+	const moreCount = $derived(
+		[kindChosen, genre !== '', favourite, rewatched].filter(Boolean).length
+	);
+
+	let popWrap = $state<HTMLElement | null>(null);
+	// The desktop popover closes on a click anywhere else on the page.
+	$effect(() => {
+		if (!sheetOpen || !popWrap) return;
+		const away = (e: PointerEvent) => {
+			if (popWrap && !popWrap.contains(e.target as Node) && window.innerWidth > 760) {
+				sheetOpen = false;
+			}
+		};
+		window.addEventListener('pointerdown', away, true);
+		return () => window.removeEventListener('pointerdown', away, true);
+	});
 
 	const genreOptions = $derived([
 		{ value: '', label: 'Any genre' },
@@ -170,6 +200,7 @@
 	function currentQuery(): LibraryQuery {
 		return {
 			status: status === 'all' ? undefined : status,
+			shelf: books ? 'read' : 'watch',
 			kind: kind === 'all' ? undefined : kind,
 			genre: genre || undefined,
 			q: name || undefined,
@@ -289,7 +320,7 @@
 
 	function reset() {
 		status = 'all';
-		kind = books ? 'book' : 'all';
+		kind = 'all';
 		genre = '';
 		term = '';
 		favourite = false;
@@ -303,6 +334,16 @@
 
 	const style = $derived(settings.current.cardStyle);
 
+	/** Wider than a phone: the bookshelf stands its titles on shelves. */
+	let wide = $state(typeof window !== 'undefined' && window.innerWidth > 760);
+	$effect(() => {
+		const query = window.matchMedia('(min-width: 761px)');
+		const update = () => (wide = query.matches);
+		update();
+		query.addEventListener('change', update);
+		return () => query.removeEventListener('change', update);
+	});
+
 	function progressOf(item: SharedItem): number {
 		return item.total_episodes > 0 ? (item.watched_episodes / item.total_episodes) * 100 : 0;
 	}
@@ -310,6 +351,8 @@
 	// Edit mode: a click ticks a title instead of opening it, in every view.
 	let editing = $state(false);
 	const picked = new SvelteSet<number>();
+	const shelved = $derived(books && wide && style === 'poster' && !editing);
+
 	/** What is ticked and still on screen: a filter can take a title away. */
 	const chosen = $derived(items.filter((i) => picked.has(i.id)));
 
@@ -387,16 +430,27 @@
 			{ownerName}
 		</a>
 	{/if}
-	<div class="page-head">
-		<h1 class:quiet={embedded}>{books ? 'Bookshelf' : 'Library'}</h1>
-		<div class="head-tools actions">
-			{#if answer}<span class="faint">{plural(total, books ? 'book' : 'title')}</span>{/if}
-			{#if !owner && items.length && !editing}
-				{#if !books}
-					<a class="btn ghost rate-link" href="/rate" aria-label="Rate your library">
-						<Icon name="star" size={15} /> <span>Rate</span>
-					</a>
+	<div class="lib-head">
+		<div class="lib-title">
+			{#if !owner && !embedded && (books || bookshelf.shown)}
+				<!-- One place in the menu: what is watched and what is read are two
+				     halves of it, switched here. -->
+				<h1 class="hidden-title">{books ? 'Bookshelf' : 'Library'}</h1>
+				<nav class="halves" aria-label="Library or Bookshelf">
+					<a href="/library" class:on={!books} aria-current={books ? undefined : 'page'}>Library</a>
+					<a href="/bookshelf" class:on={books} aria-current={books ? 'page' : undefined}
+						>Bookshelf</a
+					>
+				</nav>
+			{:else}
+				<h1 class:quiet={embedded}>{books ? 'Bookshelf' : 'Library'}</h1>
+				{#if answer}
+					<span class="total">{plural(total, 'title')}</span>
 				{/if}
+			{/if}
+		</div>
+		<div class="head-tools">
+			{#if !owner && items.length && !editing}
 				<button class="btn ghost" onclick={() => (editing = true)}>
 					<Icon name="pencil" size={15} /> Edit
 				</button>
@@ -429,9 +483,54 @@
 		</div>
 	</div>
 
-	<!-- Desktop: everything laid out. Mobile: one button into a sheet. -->
-	<div class="controls" class:open={sheetOpen}>
-		<div class="segmented" role="group" aria-label="Status filter">
+	{#snippet filterFields()}
+		<div class="field">
+			<span>Type</span>
+			<Select
+				full
+				label="Type"
+				value={kind}
+				options={kindOptions}
+				onchange={(v) => (kind = v as Kind | 'all')}
+			/>
+		</div>
+		<div class="field">
+			<span>Genre</span>
+			<Select
+				full
+				label="Genre"
+				value={genre}
+				options={genreOptions}
+				onchange={(v) => (genre = v)}
+			/>
+		</div>
+		<div class="sheet-row">
+			<button
+				class="btn ghost"
+				class:on={favourite}
+				aria-pressed={favourite}
+				onclick={() => (favourite = !favourite)}
+			>
+				<Icon name="heart" filled={favourite} />
+				Favourites
+			</button>
+			{#if !books}
+				<button
+					class="btn ghost"
+					class:on={rewatched}
+					aria-pressed={rewatched}
+					onclick={() => (rewatched = !rewatched)}
+				>
+					<Icon name="repeat" />
+					Rewatched
+				</button>
+			{/if}
+		</div>
+	{/snippet}
+
+	<!-- Desktop: one bar. Mobile: one button into a sheet. -->
+	<div class="toolbar">
+		<div class="segmented status-filter" role="group" aria-label="Status filter">
 			<button class="chip" class:on={status === 'all'} onclick={() => (status = 'all')}>
 				All
 				{#if everyStatus}<span class="n">{everyStatus}</span>{/if}
@@ -439,31 +538,24 @@
 			{#each STATUSES as s (s)}
 				<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
 					<i class="sdot" aria-hidden="true"></i>
-					{statusLabel(s, kind === 'all' ? null : kind)}
+					{labelOf(s)}
 					{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 				</button>
 			{/each}
 		</div>
 
-		<div class="row">
-			<input
-				class="input search"
-				placeholder="Filter by name"
-				bind:value={term}
-				enterkeyhint="search"
-				onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-			/>
-
-			{#if !books}
-				<Select
-					label="Type"
-					value={kind}
-					options={kindOptions}
-					onchange={(v) => (kind = v as Kind | 'all')}
+		<div class="tools">
+			<label class="find">
+				<Icon name="search" size={15} />
+				<input
+					class="input"
+					placeholder="Filter by name"
+					aria-label="Filter by name"
+					bind:value={term}
+					enterkeyhint="search"
+					onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 				/>
-			{/if}
-
-			<Select label="Genre" value={genre} options={genreOptions} onchange={(v) => (genre = v)} />
+			</label>
 
 			<Select label="Sort by" value={sort} options={sortOptions} onchange={chooseSort} />
 
@@ -476,29 +568,30 @@
 				<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
 			</button>
 
-			<button
-				class="btn ghost icon-only"
-				class:on={favourite}
-				aria-pressed={favourite}
-				aria-label="Favourites only"
-				title="Favourites only"
-				onclick={() => (favourite = !favourite)}
-			>
-				<Icon name="heart" filled={favourite} />
-			</button>
-
-			{#if !books}
+			<div class="pop-wrap" bind:this={popWrap}>
 				<button
-					class="btn ghost icon-only"
-					class:on={rewatched}
-					aria-pressed={rewatched}
-					aria-label="Rewatched only"
-					title="Rewatched only"
-					onclick={() => (rewatched = !rewatched)}
+					class="btn ghost"
+					class:lit={moreCount > 0}
+					aria-haspopup="dialog"
+					aria-expanded={sheetOpen}
+					onclick={() => (sheetOpen = !sheetOpen)}
 				>
-					<Icon name="repeat" />
+					<Icon name="filter" size={16} />
+					Filters
+					{#if moreCount}<span class="count">{moreCount}</span>{/if}
 				</button>
-			{/if}
+				{#if sheetOpen}
+					<div class="pop" role="dialog" aria-label="Filters">
+						{@render filterFields()}
+						<div class="sheet-row">
+							<button class="btn ghost" onclick={reset}>Clear all</button>
+							<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
+								Show {plural(total, 'title')}
+							</button>
+						</div>
+					</div>
+				{/if}
+			</div>
 
 			{#if filtered}
 				<button class="btn ghost" onclick={reset}>Clear</button>
@@ -536,7 +629,7 @@
 							onclick={() => (status = s)}
 						>
 							<i class="sdot" aria-hidden="true"></i>
-							{statusLabel(s, kind === 'all' ? null : kind)}
+							{labelOf(s)}
 							{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 						</button>
 					{/each}
@@ -553,30 +646,6 @@
 					/>
 				</label>
 
-				{#if !books}
-					<div class="field">
-						<span>Type</span>
-						<Select
-							full
-							label="Type"
-							value={kind}
-							options={kindOptions}
-							onchange={(v) => (kind = v as Kind | 'all')}
-						/>
-					</div>
-				{/if}
-
-				<div class="field">
-					<span>Genre</span>
-					<Select
-						full
-						label="Genre"
-						value={genre}
-						options={genreOptions}
-						onchange={(v) => (genre = v)}
-					/>
-				</div>
-
 				<div class="field">
 					<span>Sort</span>
 					<Select full label="Sort" value={sort} options={sortOptions} onchange={chooseSort} />
@@ -587,22 +656,14 @@
 						<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
 						{order === 'desc' ? 'Descending' : 'Ascending'}
 					</button>
-					<button class="btn ghost" class:on={favourite} onclick={() => (favourite = !favourite)}>
-						<Icon name="heart" filled={favourite} />
-						Favourites
-					</button>
-					{#if !books}
-						<button class="btn ghost" class:on={rewatched} onclick={() => (rewatched = !rewatched)}>
-							<Icon name="repeat" />
-							Rewatched
-						</button>
-					{/if}
 				</div>
+
+				{@render filterFields()}
 
 				<div class="sheet-row">
 					<button class="btn ghost" onclick={reset}>Clear all</button>
 					<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
-						Show {plural(total, books ? 'book' : 'title')}
+						Show {plural(total, 'title')}
 					</button>
 				</div>
 			</div>
@@ -644,13 +705,13 @@
 				: owner
 					? undefined
 					: books
-						? 'Every book you add lives here.'
+						? 'Every manga and book you add lives here.'
 						: 'Everything you track will live here.'}
 		>
 			{#if filtered}
 				<button class="btn" onclick={reset}>Clear filters</button>
 			{:else if !owner && books}
-				<a class="btn primary" href="/search?type=books">Find a book</a>
+				<a class="btn primary" href="/search">Find a book</a>
 			{:else if !owner}
 				<a class="btn primary" href="/search">Find something to watch</a>
 				<a class="btn ghost" href="/import">
@@ -659,6 +720,12 @@
 				</a>
 			{/if}
 		</Empty>
+	{:else if shelved}
+		<div class="bookcase">
+			<div class="case-inner">
+				<SpineRows {items} size={settings.current.posterSize} menuFor={menuOf} />
+			</div>
+		</div>
 	{:else if style === 'poster'}
 		<Grid>
 			{#each items as item (item.id)}
@@ -805,18 +872,142 @@
 </div>
 
 <style>
-	/* On a phone the header is tight: Rate keeps its star, not its word. */
-	@media (max-width: 600px) {
-		.rate-link span {
-			display: none;
-		}
+	/* The name and how many, and the two things done to the whole list. */
+	.lib-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 12px 20px;
+		margin-bottom: 22px;
 	}
 
-	.controls {
+	.lib-title {
+		display: flex;
+		align-items: baseline;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.hidden-title {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* The two halves read as the page's title: the one you are on bright, the
+	   other one dim beside it, a word to click rather than another pill. */
+	.halves {
+		display: flex;
+		align-items: baseline;
+		gap: 20px;
+		overflow-wrap: normal;
+	}
+
+	.halves a {
+		font-family: var(--font-display);
+		font-size: clamp(1.75rem, 4vw, 2.6rem);
+		font-weight: 800;
+		letter-spacing: -0.032em;
+		line-height: 1.15;
+		color: var(--text-faint);
+		text-decoration: none;
+		transition: color var(--fast) var(--ease);
+	}
+
+	.halves a:hover {
+		color: var(--text-dim);
+	}
+
+	.halves a.on {
+		color: var(--text);
+	}
+
+	.total {
+		font-size: 0.95rem;
+		font-weight: 600;
+		color: var(--text-faint);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	/* One glass bar: the statuses on the left, the rest on the right. */
+	.toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 10px 16px;
+		margin-bottom: 28px;
+	}
+
+	.status-filter {
+		overflow-x: auto;
+		scrollbar-width: none;
+		max-width: 100%;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: 1 1 360px;
+		justify-content: flex-end;
+		min-width: 0;
+	}
+
+	.find {
+		position: relative;
+		display: flex;
+		align-items: center;
+		flex: 0 1 240px;
+		min-width: 140px;
+		color: var(--text-faint);
+	}
+
+	.find :global(svg) {
+		position: absolute;
+		left: 12px;
+		pointer-events: none;
+	}
+
+	.find .input {
+		width: 100%;
+		padding: 9px 12px 9px 34px;
+		border-radius: var(--radius-pill);
+		font-size: 0.86rem;
+	}
+
+	.pop-wrap {
+		position: relative;
+	}
+
+	.btn.lit {
+		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+		color: var(--text);
+	}
+
+	/* The rest of the filters, under their button: a menu's glass. */
+	.pop {
+		position: absolute;
+		z-index: 61;
+		right: 0;
+		top: calc(100% + 8px);
+		width: 300px;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		margin-bottom: 26px;
+		gap: 14px;
+		padding: 16px;
+		border-radius: var(--radius);
+		background: var(--bg-float);
+		border: 1px solid var(--line-strong);
+		box-shadow:
+			inset 0 1px 0 var(--shine),
+			var(--shadow-3);
+		animation: pop 180ms var(--spring) backwards;
+		transform-origin: top right;
 	}
 
 	.sdot {
@@ -884,24 +1075,6 @@
 		font-size: 0.74rem;
 		opacity: 0.75;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		align-items: center;
-	}
-
-	.row .input {
-		width: auto;
-		padding: 9px 12px;
-		font-size: 0.86rem;
-	}
-
-	.search {
-		flex: 1;
-		min-width: 190px;
 	}
 
 	.btn.on {
@@ -1179,22 +1352,34 @@
 		padding: 24px 0;
 	}
 
+	/* The bookshelf's titles stand by their spines in a bookcase (`.bookcase`
+	   in app.css), its shelves running rail to rail. Nothing clips it: a
+	   cover comes forward over whatever is near. */
+	.case-inner {
+		--case-pad: 30px;
+		padding: 0 var(--case-pad) 6px;
+	}
+
 	/* The last row clears the bar. */
 	.bar-room {
 		height: 160px;
 	}
 
 	@media (max-width: 760px) {
-		.controls {
-			display: none;
-		}
-
-		.controls.open {
+		.toolbar {
 			display: none;
 		}
 
 		.mobile-bar {
 			display: flex;
+		}
+	}
+
+	/* The sheet is the phone's; a desktop has the popover. */
+	@media (min-width: 761px) {
+		.scrim,
+		.sheet {
+			display: none;
 		}
 	}
 

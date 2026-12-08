@@ -6,17 +6,17 @@
 	}
 </script>
 
-<script lang="ts">
+<script lang="ts" generics="T extends SharedItem">
 	import { flip } from 'svelte/animate';
 	import { plural, runtime, year } from '#lib/format';
 	import type { MenuSource } from '#lib/menu.svelte';
-	import type { Length, LibraryItem } from '#lib/types';
+	import type { Length, SharedItem } from '#lib/types';
 	import { statusLabel } from '#lib/types';
 	import Icon from './Icon.svelte';
 	import Poster from './Poster.svelte';
 
 	interface Props {
-		items: LibraryItem[];
+		items: T[];
 		lengths: Record<string, Length>;
 		/** A watchlist says what is left of each title. */
 		watchlist?: boolean;
@@ -26,7 +26,7 @@
 		size: number;
 		/** Opened from the bookcase: the first titles carry its books' names. */
 		named?: boolean;
-		menuFor: (item: LibraryItem) => MenuSource;
+		menuFor: (item: T) => MenuSource | undefined;
 	}
 
 	let {
@@ -49,7 +49,7 @@
 	/** A bookend closes the last shelf when there is room for one. */
 	const bookend = $derived(items.length % per !== 0);
 
-	const length = (item: LibraryItem) => lengths[String(item.id)];
+	const length = (item: T) => lengths[String(item.id)];
 	/** Today as TMDB writes a day, to tell what is not out yet. */
 	const today = new Date().toISOString().slice(0, 10);
 </script>
@@ -141,11 +141,18 @@
 		min-width: 0;
 	}
 
+	/* Each shelf's light washes up the wall from its lit edge. */
 	.cell {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
 		padding-top: 30px;
+		background: linear-gradient(
+				to top,
+				color-mix(in srgb, var(--shelf-lit, var(--accent)) 12%, transparent),
+				transparent 55%
+			)
+			top / 100% calc(100% - 66px) no-repeat;
 	}
 
 	.book {
@@ -205,86 +212,101 @@
 		height: calc(var(--size) * 1.05);
 		margin-top: calc(var(--size) * 0.45);
 		border-radius: 8px 8px 2px 2px;
-		background: linear-gradient(90deg, var(--line-strong), var(--bg-elev) 45%, var(--line));
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--glow, var(--accent)) 55%, #000),
+			color-mix(in srgb, var(--glow, var(--accent)) 85%, #fff) 45%,
+			var(--glow, var(--accent))
+		);
 		box-shadow:
-			inset 0 1px 0 var(--shine),
+			inset 0 1px 0 rgb(255 255 255 / 0.35),
 			0 10px 20px -8px rgb(0 0 0 / 0.8);
 	}
 
-	/* Each cell carries its piece of the shelf; side by side they read as one. */
+	/* Each cell carries its piece of the shelf; side by side they read as one,
+	   and the first and last of a row run on to the bookcase's rails. */
 	.ledge {
 		position: relative;
+		z-index: 1;
 		margin-top: 0;
 	}
 
+	.first .ledge::before,
+	.last .ledge::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 2000px;
+		background:
+			var(--shelf-top, none) top / 100% 8px no-repeat,
+			var(--shelf-face, var(--bg-elev-2)) bottom / 100% calc(100% - 8px) no-repeat;
+		box-shadow: 0 18px 28px -16px rgb(0 0 0 / 0.6);
+	}
+
+	.first .ledge::before {
+		right: 100%;
+	}
+
+	.last .ledge::after {
+		left: 100%;
+	}
+
 	.top {
-		height: 9px;
-		background: linear-gradient(180deg, var(--line-strong), var(--line));
+		height: 8px;
+		background: var(--shelf-top, var(--line-strong));
 		box-shadow: inset 0 1px 0 var(--shine);
 	}
 
 	.front {
+		position: relative;
 		display: flex;
 		min-height: 58px;
 		padding: 7px 6px 8px;
-		background: linear-gradient(180deg, var(--bg-elev-2), var(--bg-elev));
-		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--bg) 40%, transparent),
-			0 26px 30px -18px color-mix(in srgb, var(--bg) 85%, transparent);
+		background: var(--shelf-face, var(--bg-elev-2));
+		box-shadow: 0 18px 28px -16px rgb(0 0 0 / 0.6);
 	}
 
-	.first .top {
-		border-top-left-radius: 5px;
+	/* The lit edge along the shelf, as on the Shelves page. */
+	.front::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: 2px;
+		background: var(--shelf-lit, var(--accent));
+		opacity: 0.4;
 	}
 
-	.first .front {
-		border-bottom-left-radius: 10px;
-	}
-
-	.last .top {
-		border-top-right-radius: 5px;
-	}
-
-	.last .front {
-		border-bottom-right-radius: 10px;
-	}
-
-	.sheen .top {
-		background:
-			linear-gradient(
-					90deg,
-					transparent 0 35%,
-					color-mix(in srgb, var(--glow, var(--accent)) 70%, transparent) 50%,
-					transparent 65% 100%
-				)
-				bottom / 300% 2px no-repeat,
-			linear-gradient(180deg, var(--line-strong), var(--line));
-		animation: sheen 4.5s linear infinite;
+	.sheen .front::before {
+		background: linear-gradient(
+			90deg,
+			transparent 0 38%,
+			var(--shelf-lit, var(--accent)) 50%,
+			transparent 62% 100%
+		);
+		background-size: 300% 100%;
+		animation: sheen 5s linear infinite;
+		opacity: 0.9;
 	}
 
 	@keyframes sheen {
 		from {
-			background-position:
-				100% 100%,
-				0 0;
+			background-position: 100% 0;
 		}
 		to {
-			background-position:
-				-100% 100%,
-				0 0;
+			background-position: -100% 0;
 		}
 	}
 
-	/* A label card slotted into the edge under each title. */
+	/* A small label slotted into the edge under each title. */
 	.card {
 		flex: 1;
 		min-width: 0;
 		padding: 5px 9px;
-		border-radius: 7px;
-		background: color-mix(in srgb, var(--bg) 35%, transparent);
-		box-shadow:
-			inset 0 1px 3px color-mix(in srgb, var(--bg) 70%, transparent),
-			0 1px 0 var(--shine);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--bg) 45%, transparent);
+		box-shadow: inset 0 1px 0 var(--shine);
 		font-size: 0.74rem;
 		line-height: 1.3;
 		color: var(--text-faint);
@@ -324,7 +346,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.book,
-		.sheen .top {
+		.sheen .front::before {
 			animation: none;
 		}
 	}

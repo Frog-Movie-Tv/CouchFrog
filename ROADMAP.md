@@ -4,7 +4,7 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 1.10.1 Golden Frog. **Next:** 1.11.0 Marsh Frog, books. **Live at** a DuckDNS hostname on Oracle Cloud Always
+**Release:** 1.11.0 Marsh Frog. **Next:** 1.11.1 Marsh Frog, polish. **Live at** a DuckDNS hostname on Oracle Cloud Always
 Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 ## On the server
@@ -43,8 +43,14 @@ Owner steps; nothing in a release does them.
   picker on a film's page, searching books and manga.
 - **A page for a book's author.** Authors are names only; Open Library has
   their works, so a page like a person's could list them.
-- **Count books where manga are counted.** A profile's chapters figure and
-  Administration's title counts leave books out.
+- **Feel the tablet scroll on the OnePlus Pad Go 2 itself.** Measured only
+  in Edge at its size and density with the CPU slowed six times: the bar's
+  24px frosting left 14% of a loaded Library scroll late, 10px (now used on
+  touch screens) 2%. A cold Library still stutters as each page of 60
+  titles draws in; look at that on the real tablet before changing it.
+- **See the Bookshelf's spines with a long shelf.** The demo has 11 books;
+  check rows, the cover that turns on hover at either end of a shelf, and
+  keyboard focus with a hundred.
 
 - **Estimated days for undated history**, so the diary, streaks and badges
   see all of it. Needs a decision first: badges about a moment count only

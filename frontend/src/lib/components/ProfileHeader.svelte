@@ -84,7 +84,7 @@
 			<div class="names">
 				<div class="name-line">
 					<h1 title={shownName}>{shownName}</h1>
-					<Badges badges={profile.badges ?? []} size={28} />
+					<Badges badges={profile.badges ?? []} size={28} tally={false} />
 				</div>
 				<p class="faint handle">
 					<span class="at" title="@{profile.username}">@{profile.username}</span>
@@ -97,7 +97,7 @@
 				{/if}
 			</div>
 			{#if profile.me}
-				<a class="btn ghost edit" href="/settings#account">
+				<a class="btn ghost edit" href="{base}?edit">
 					<Icon name="pencil" size={15} /> Edit profile
 				</a>
 			{/if}
@@ -108,7 +108,7 @@
 		{/if}
 		{#if profile.me && !profile.public}
 			<p class="private faint">
-				Only you can see this. <a href="/settings#account">Show it to others</a>
+				Only you can see this. <a href="{base}?edit">Show it to others</a>
 			</p>
 		{/if}
 	</div>

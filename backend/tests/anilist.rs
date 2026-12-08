@@ -191,6 +191,8 @@ async fn answer(State(fake): State<Shared>, Json(body): Json<Value>) -> Json<Val
             "manga": { "media": [
                 { "id": 31000, "type": "MANGA", "format": "MANGA",
                   "title": { "english": "Pond Diaries", "romaji": "Ike Nikki", "native": null },
+                  // Search leaves out a manga with no cover.
+                  "coverImage": { "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/pond.jpg" },
                   "synonyms": [], "startDate": { "year": 2019 } }
             ] },
             "characters": { "characters": [

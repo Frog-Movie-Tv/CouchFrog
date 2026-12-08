@@ -430,13 +430,25 @@
 		text-align: center;
 	}
 
+	/* As the hero's own label, so the hand-over at the end is seamless. */
 	.label {
 		opacity: 0;
-		font-size: 0.85rem;
-		font-weight: 800;
-		text-transform: uppercase;
-		color: var(--event-accent);
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		font-size: 1rem;
+		font-weight: 700;
+		color: #fff;
 		text-shadow: 0 1px 12px rgb(0 0 0 / 0.7);
+	}
+
+	.label::before {
+		content: '';
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--event-accent);
+		box-shadow: 0 0 12px var(--event-accent);
 	}
 
 	.mark {

@@ -419,9 +419,11 @@
 	 *  alone only find films and shows. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows'].includes(t);
 	$effect(() => {
-		// Books open on their own, from the bookshelf, ready for a name.
-		if (!q && byName(tab) && tab !== 'books') untrack(() => choose('all'));
+		if (!q && byName(tab)) untrack(() => choose('all'));
 	});
+	/** A tab found by name opens once it has something to show. */
+	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReady);
+	const locked = (t: Tab) => byName(t) && (!q || !ready(t) || counts[t] === 0) && tab !== t;
 	/** Trending, narrowed to films or shows when that tab is open. */
 	const trendingShown = $derived(
 		uniqueBy(trending, titleKey).filter(
@@ -564,7 +566,7 @@
 	{@const src = img(s.logo_path, 'w185')}
 	<a class="studio" href="/studio/{s.id}">
 		<span class="logo" class:blank={!src}>
-			{#if src}<img {src} alt="" loading="lazy" />{:else}<span>{s.name.slice(0, 1)}</span>{/if}
+			{#if src}<img {src} alt="" loading="lazy" />{:else}<Icon name="film" size={22} />{/if}
 		</span>
 		<strong>{s.name}</strong>
 		<span class="faint sub">Studio{s.country ? ` · ${s.country}` : ''}</span>
@@ -613,7 +615,7 @@
 			bind:this={input}
 			bind:value={term}
 			class="field-input"
-			placeholder="Films, shows, people, characters, studios"
+			placeholder="Films, shows, manga, books, people"
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
@@ -747,8 +749,8 @@
 				role="tab"
 				aria-selected={tab === t.id}
 				class:on={tab === t.id}
-				disabled={!q && byName(t.id) && t.id !== 'books'}
-				title={!q && byName(t.id) && t.id !== 'books' ? 'Type a name to find these' : undefined}
+				disabled={locked(t.id)}
+				title={!q && byName(t.id) ? 'Type a name to find these' : undefined}
 				onclick={() => choose(t.id)}
 			>
 				{t.label}
@@ -768,9 +770,7 @@
 				</p>
 			{/if}
 
-			{#if tab === 'books' && !q}
-				<Empty art="search" title="Find a book" hint="Type a title or an author." />
-			{:else if !asking || !searched}
+			{#if !asking || !searched}
 				<!-- What was on screen stays until the first answer replaces it, so a
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>

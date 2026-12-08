@@ -260,20 +260,23 @@
 		position: relative;
 	}
 
-	/* The shelf's own light, on when it is pointed at. */
+	/* The shelf's own light washing up the wall from its lit edge, brighter
+	   when it is pointed at. */
 	.bay::before {
 		content: '';
 		position: absolute;
-		left: -2%;
-		right: -2%;
+		left: 0;
+		right: 0;
 		bottom: 0;
-		height: 130%;
-		background: radial-gradient(
-			55% 70% at 35% 100%,
-			color-mix(in srgb, var(--glow) 30%, transparent),
-			transparent 70%
-		);
-		opacity: 0;
+		height: 100%;
+		background:
+			radial-gradient(
+				55% 70% at 35% 100%,
+				color-mix(in srgb, var(--glow) 26%, transparent),
+				transparent 70%
+			),
+			linear-gradient(to top, color-mix(in srgb, var(--glow) 12%, transparent), transparent 70%);
+		opacity: 0.5;
 		transition: opacity 450ms var(--ease);
 		pointer-events: none;
 	}
@@ -562,9 +565,14 @@
 		height: calc(var(--face) * 1.05);
 		margin-left: 6px;
 		border-radius: 8px 8px 2px 2px;
-		background: linear-gradient(90deg, var(--line-strong), var(--bg-elev) 45%, var(--line));
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--glow, var(--accent)) 55%, #000),
+			color-mix(in srgb, var(--glow, var(--accent)) 85%, #fff) 45%,
+			var(--glow, var(--accent))
+		);
 		box-shadow:
-			inset 0 1px 0 var(--shine),
+			inset 0 1px 0 rgb(255 255 255 / 0.35),
 			0 10px 20px -8px rgb(0 0 0 / 0.8);
 		transition:
 			height 500ms var(--ease),
@@ -578,26 +586,38 @@
 	}
 
 	/* ---- the label on the shelf's edge ---- */
+	/* The shelf's name on a tag clipped to its edge, a dot of its colour first. */
 	.holder {
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
 		min-width: 0;
-		padding: 6px 14px 6px 12px;
-		border-radius: 9px;
-		background: color-mix(in srgb, var(--bg) 35%, transparent);
+		padding: 5px 12px 5px 10px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-pill);
+		background: var(--bg-float);
 		box-shadow:
-			inset 0 1px 3px color-mix(in srgb, var(--bg) 70%, transparent),
-			0 1px 0 var(--shine);
-		transition: background 300ms var(--ease);
+			inset 0 1px 0 var(--shine),
+			0 4px 12px -6px rgb(0 0 0 / 0.6);
+		transition:
+			transform 300ms var(--spring),
+			border-color 300ms var(--ease);
+	}
+
+	.holder::before {
+		content: '';
+		flex: none;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--glow, var(--accent));
+		box-shadow: 0 0 10px var(--glow, var(--accent));
 	}
 
 	a.shelfrow:hover .holder,
 	a.shelfrow:focus-visible .holder {
-		background: color-mix(in srgb, var(--glow) 14%, transparent);
-		box-shadow:
-			inset 0 1px 3px color-mix(in srgb, var(--bg) 60%, transparent),
-			0 0 0 1px color-mix(in srgb, var(--glow) 35%, transparent);
+		transform: translateY(-1px);
+		border-color: color-mix(in srgb, var(--glow) 60%, transparent);
 	}
 
 	.name {
@@ -619,9 +639,9 @@
 		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--glow) 14%, transparent);
 		color: color-mix(in srgb, var(--glow) 70%, var(--text));
-		font-size: 0.72rem;
-		font-weight: 650;
-		letter-spacing: 0.03em;
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
 		text-transform: uppercase;
 	}
 

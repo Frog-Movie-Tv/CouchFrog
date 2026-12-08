@@ -482,11 +482,13 @@ pub async fn sign_in_row(pool: &SqlitePool, username: &str) -> AppResult<Option<
     .await?)
 }
 
-/// A new account with a hashed password. Returns its id.
+/// A new account with a hashed password. Returns its id. Its profile is
+/// shown to the others here from the start, as a profile on a small invited
+/// instance is meant to be. Nothing hides it: there is no switch for it.
 pub async fn insert_user(pool: &SqlitePool, name: &str, hash: &str, role: Role) -> AppResult<i64> {
     let row: (i64,) = sqlx::query_as(
-        "INSERT INTO app_user (username, password_hash, role, created_at)
-         VALUES (?, ?, ?, ?) RETURNING id",
+        "INSERT INTO app_user (username, password_hash, role, created_at, profile_public)
+         VALUES (?, ?, ?, ?, 1) RETURNING id",
     )
     .bind(name)
     .bind(hash)

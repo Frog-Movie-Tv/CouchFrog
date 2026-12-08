@@ -177,7 +177,7 @@ async function open(engine, setup) {
 	await context.addCookies([{ name: key, value, url: BASE }]);
 	if (setup) await context.addInitScript(setup);
 	const page = await context.newPage();
-	await page.goto(`${BASE}/settings#account`);
+	await page.goto(`${BASE}/people/${USER}?edit`);
 	await poll(page, () => document.querySelectorAll('.file input').length > 0);
 	return { browser, page };
 }

@@ -14,9 +14,11 @@
 		most?: number;
 		/** Pictures only, for inside a link: the card opens on the profile. */
 		still?: boolean;
+		/** Say how many more there are; beside a name the badges alone are enough. */
+		tally?: boolean;
 	}
 
-	let { badges: held, size = 26, most = 3, still = false }: Props = $props();
+	let { badges: held, size = 26, most = 3, still = false, tally = true }: Props = $props();
 
 	const badges = $derived(topSteps(held));
 	const shown = $derived(badges.slice(0, most));
@@ -50,7 +52,7 @@
 				</button>
 			{/if}
 		{/each}
-		{#if more > 0}
+		{#if more > 0 && tally}
 			{#if still}
 				<span class="more" aria-label="{more} more {more === 1 ? 'badge' : 'badges'}">+{more}</span>
 			{:else}

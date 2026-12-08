@@ -11,7 +11,43 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Marsh Frog —
 
-In progress.
+### Improvements
+
+- Library and Bookshelf share one place in the menu: switch between them at
+  the top of the page. Manga sit on the Bookshelf with your books.
+- On a computer, the Bookshelf stands your books by their spines. Point at
+  one and it turns to show its cover; click to open it.
+- A calmer Library: filters, sort and search sit in one tidy row, with the
+  rest behind Filters.
+- Shelves have a new look: slim rails, floating shelves and a colour of
+  their own for each.
+- Edit your profile on the profile itself. Every profile is shown to the
+  others here.
+- Badges on a profile are quieter: three beside your name, the rest a tap
+  away, and each badge says only what it needs to.
+- Starting a book or manga, or wanting to read one, shows in Activity.
+- Manga and books you are reading have a row of their own on Home,
+  Continue reading. Continue watching is films and shows.
+- Search leaves out empty entries, uploads, home videos and adult titles,
+  for films, shows, manga and books alike, as well as people and studios
+  with nothing to their name.
+- Anime and manga find what they were based on far more often, sequels and
+  light novels included.
+- The Books tab in Search opens once there are books to show.
+- Calendar entries take the colours of their poster, and Activity's days
+  have a new heading.
+- The countdown on Home is sleeker, and Administration's events and people
+  are tidier, with each person's actions behind one button.
+- A title with no picture of its own takes its colours from its poster.
+- The menu bar never cuts off a section: what does not fit goes under More.
+- Scrolling is smoother on tablets and phones.
+- Books count wherever manga do: a profile's chapters, its ratings and
+  Administration.
+- The browser extension's window is simpler.
+
+### Removed
+
+- Merged titles in Settings. Titles that are the same are joined for good.
 
 ## [1.11.0] — Marsh Frog — 2026-12-01
 

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	doneBy,
+	readWidth,
+	rowsOf,
 	sortItems,
 	spineHeight,
 	spineWidth,
@@ -78,4 +80,30 @@ test('a watchlist is done after its hours, a day at a time', () => {
 	const today = new Date(2026, 10, 23);
 	assert.equal(doneBy(4935, 2, today).toDateString(), new Date(2027, 0, 4).toDateString());
 	assert.equal(doneBy(60, 2, today).toDateString(), new Date(2026, 10, 24).toDateString());
+});
+
+test('a book is as thick as its pages, manga as its chapters', () => {
+	const novella = readWidth(110, 0);
+	const novel = readWidth(350, 0);
+	const tome = readWidth(1200, 0);
+	assert.ok(novella < novel && novel < tome);
+	assert.ok(tome <= THICK);
+	assert.ok(readWidth(null, 8) < readWidth(null, 200));
+	assert.ok(readWidth(null, 1100) <= THICK);
+	// Pages win over chapters, and neither known is an ordinary book.
+	assert.equal(readWidth(350, 3), novel);
+	assert.equal(readWidth(null, 0), 26);
+});
+
+test('spines fill a shelf in order, then the next', () => {
+	const rows = rowsOf([30, 30, 30, 30, 100], (w) => w, 100, 5);
+	assert.deepEqual(rows, [[30, 30, 30], [30], [100]]);
+	assert.deepEqual(
+		rowsOf([150], (w) => w, 100, 5),
+		[[150]]
+	);
+	assert.deepEqual(
+		rowsOf([], (w) => w, 100, 5),
+		[]
+	);
 });

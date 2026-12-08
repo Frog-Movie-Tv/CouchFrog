@@ -188,15 +188,16 @@ export const NAV_PAGES: { href: string; label: string; icon: string; fixed?: boo
 export const MAX_TABS = 4;
 
 /** Home as a new account has it: one idea a row, shelves first. */
-export const HOME_LAYOUT = ['shelves', 'continue', 'thisweek', 'activity', 'because'];
+export const HOME_LAYOUT = ['shelves', 'continue', 'reading', 'thisweek', 'activity', 'because'];
 
 export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 	{ id: 'shelves', label: 'Your shelves', hint: 'Every shelf, one tap away' },
 	{
 		id: 'continue',
 		label: 'Continue watching',
-		hint: 'Shows you are part-way through, then those waiting on an episode'
+		hint: 'Films and shows you are part-way through, then those waiting on an episode'
 	},
+	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
 	{ id: 'thisweek', label: 'Airing this week', hint: 'Episodes due in the next seven days' },
 	{ id: 'activity', label: 'Activity', hint: 'What everyone on this Frog has been watching' },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },
@@ -223,7 +224,13 @@ function introduceRows(s: Settings): Settings {
 	for (const id of fresh) {
 		if (rows.includes(id)) continue;
 		// Shelves lead: they are how you get to what you put together.
-		const after = id === 'shelves' ? -1 : rows.indexOf('thisweek');
+		// What is read sits under what is watched, as it did inside that row.
+		const after =
+			id === 'shelves'
+				? -1
+				: id === 'reading' && rows.includes('continue')
+					? rows.indexOf('continue')
+					: rows.indexOf('thisweek');
 		rows.splice(after >= 0 ? after + 1 : id === 'shelves' ? 0 : rows.length, 0, id);
 	}
 	return { ...s, homeRows: rows, homeRowsSeen: all };
