@@ -19,6 +19,8 @@
 		name: string;
 		posterPath: string | null;
 		year?: string | number | null;
+		/** A word under the name that is always shown: "Sequel", "Side story". */
+		note?: string | null;
 		status?: Status | null;
 		rating?: number | null;
 		watched?: number;
@@ -48,6 +50,7 @@
 		name,
 		posterPath,
 		year = null,
+		note = null,
 		status = null,
 		rating = null,
 		watched = 0,
@@ -151,7 +154,9 @@
 	{#if !bare}
 		<div class="meta">
 			<span class="name">{name}</span>
-			{#if year && show.showYear}<span class="year">{year}</span>{/if}
+			{#if note}
+				<span class="year">{note}{year && show.showYear ? ` · ${year}` : ''}</span>
+			{:else if year && show.showYear}<span class="year">{year}</span>{/if}
 			<!-- Where it stands in your library, in words under its name, so
 		     nothing covers the picture. The dot keeps the status's colour. -->
 			{#if status && show.showBadge}

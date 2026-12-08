@@ -37,7 +37,7 @@
 		TitleScores
 	} from '#lib/types';
 	import { isReading, statusLabel } from '#lib/types';
-	import type { Adaptations } from '#lib/types';
+	import type { Adaptations, RelatedItem } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
 	/** Who this show is being watched with now: a quiet line once anyone is. */
@@ -285,22 +285,70 @@
 	/**
 	 * The book or manga a title was made from, and the films and shows made
 	 * from it. Asked apart from the page: the first look may take Wikidata a
-	 * few seconds, and the page never waits for it.
+	 * few seconds, and the page never waits for it. While the server is still
+	 * looking it says so, and the page asks again a little later. It hangs on
+	 * the id alone, so a tick or a rating never makes the row blink.
 	 */
+	const pageId = $derived(detail?.item.id);
 	let adaptations = $state<Adaptations | null>(null);
 	$effect(() => {
-		const id = detail?.item.id;
+		const id = pageId;
 		adaptations = null;
 		if (!id) return;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let gone = false;
+		const ask = (wait: number) => {
+			void api
+				.adaptations(id)
+				.then((a) => {
+					if (gone) return;
+					adaptations = a;
+					// 2, 4, 8, 16 seconds: about half a minute in all.
+					if (a.pending && wait <= 16_000) timer = setTimeout(() => ask(wait * 2), wait);
+				})
+				.catch(() => {
+					// A nicety: the page stands without it.
+				});
+		};
+		ask(2000);
+		return () => {
+			gone = true;
+			clearTimeout(timer);
+		};
+	});
+
+	/**
+	 * The rest of an anime's franchise from AniList, for any title AniList
+	 * knows. When there is any, it takes the TMDB collection's place.
+	 */
+	let related = $state<RelatedItem[]>([]);
+	$effect(() => {
+		const id = pageId;
+		related = [];
+		if (!id) return;
+		let gone = false;
 		void api
-			.adaptations(id)
-			.then((a) => {
-				if (detail?.item.id === id) adaptations = a;
+			.related(id)
+			.then((r) => {
+				if (!gone) related = uniqueBy(r.results, titleKey);
 			})
 			.catch(() => {
-				// A nicety: the page stands without it.
+				// A nicety: the collection shows instead.
 			});
+		return () => {
+			gone = true;
+		};
 	});
+	const RELATIONS: Record<string, string> = {
+		SEQUEL: 'Sequel',
+		PREQUEL: 'Prequel',
+		PARENT: 'Main story',
+		SIDE_STORY: 'Side story',
+		SPIN_OFF: 'Spin-off',
+		ALTERNATIVE: 'Alternative',
+		SUMMARY: 'Recap',
+		COMPILATION: 'Compilation'
+	};
 	const adaptationRails = $derived.by(() => {
 		const a = adaptations;
 		if (!a) return [];
@@ -1145,7 +1193,23 @@
 				</section>
 			{/each}
 
-			{#if parts.length}
+			{#if related.length}
+				<section class="block">
+					<Rail title="Related">
+						{#each related as other (titleKey(other))}
+							<Poster
+								kind={other.kind}
+								ref={other}
+								name={other.name}
+								posterPath={other.poster_path}
+								year={other.year}
+								note={RELATIONS[other.relation] ?? null}
+								status={other.in_library}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{:else if parts.length}
 				<section class="block">
 					<Rail title={detail.collection?.name ?? 'Franchise'}>
 						{#each parts as part (titleKey(part))}

@@ -322,7 +322,12 @@ export interface TitleDetail {
 export interface Adaptations {
 	based_on: SearchItem[];
 	adapted_as: SearchItem[];
+	/** Still being looked up: ask again shortly. */
+	pending?: boolean;
 }
+
+/** One of an anime's relations on AniList, as `/api/t/{id}/related` gives it. */
+export type RelatedItem = SearchItem & { relation: string };
 
 export interface Bookshelf {
 	count: number;

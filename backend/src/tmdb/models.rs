@@ -42,7 +42,7 @@ pub fn unique_by<T, K: Eq + Hash>(items: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T
 
 /// A film, show or manga as a provider lists it: a search result, a credit,
 /// a recommendation. Not necessarily in Frog's catalog yet.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SearchItem {
     pub kind: String,
     /// TMDB's id; none for an anime only AniList has.

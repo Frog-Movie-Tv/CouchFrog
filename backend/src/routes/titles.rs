@@ -629,6 +629,70 @@ pub async fn adaptations(
     Ok(Json(json!(found)))
 }
 
+/// The rest of an anime's franchise from AniList: sequels, prequels, side
+/// stories and films, for any title AniList knows, Redline's film included.
+/// Asked apart from the page so the page never waits on AniList; empty when
+/// AniList is not reached.
+pub async fn related(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let externals = catalog::externals(&state.pool, title_id).await?;
+    let media_id = match state.config.anilist {
+        Some(_) => crate::anilist::anilist_for_title(&state.pool, &externals).await?,
+        None => None,
+    };
+    let Some(media_id) = media_id else {
+        return Ok(Json(json!({ "results": [] })));
+    };
+    let found = match crate::anilist::media::related(&state, media_id).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::info!(title_id, error = %e, "related not read from AniList");
+            Vec::new()
+        }
+    };
+    let this = SearchItem {
+        kind: catalog::get_title(&state.pool, title_id).await?.kind,
+        tmdb_id: externals.tmdb.as_ref().map(|t| t.id),
+        anilist_id: Some(media_id),
+        ..SearchItem::default()
+    };
+    // A show's seasons are separate anime on AniList and one show on TMDB,
+    // so each title comes once, under the first relation that names it.
+    let mut items: Vec<SearchItem> = Vec::new();
+    let mut relations: Vec<String> = Vec::new();
+    for (relation, value) in found {
+        let Some(item) = SearchItem::from_value(&value, None) else {
+            continue;
+        };
+        if item.same_as(&this) || crate::sift::adult(&item) {
+            continue;
+        }
+        if items.iter().any(|i| i.same_as(&item)) || items.len() >= 24 {
+            continue;
+        }
+        items.push(item);
+        relations.push(relation);
+    }
+    crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+    let mut results: Vec<(Option<i32>, Value)> = items
+        .into_iter()
+        .zip(relations)
+        .map(|(item, relation)| {
+            let year = item.year;
+            let mut v = json!(item);
+            v["relation"] = json!(relation);
+            (year, v)
+        })
+        .collect();
+    results.sort_by_key(|(year, _)| year.unwrap_or(9999));
+    Ok(Json(json!({
+        "results": results.into_iter().map(|(_, v)| v).collect::<Vec<_>>()
+    })))
+}
+
 #[derive(Deserialize)]
 pub struct LinkBody {
     /// The other title, by Frog's id.

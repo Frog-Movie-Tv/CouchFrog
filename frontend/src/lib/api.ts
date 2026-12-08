@@ -11,6 +11,7 @@ import type {
 	BadgeBoard,
 	StatsNarrow,
 	Adaptations,
+	RelatedItem,
 	Bookshelf,
 	ActivityItem,
 	AiringDay,
@@ -582,6 +583,8 @@ export const api = {
 		send<{ chapters: number | null }>('PUT', `/api/t/${titleId}/chapters`, { chapters }),
 	/** What a title was made from, and what was made from it. */
 	adaptations: (titleId: number) => get<Adaptations>(`/api/t/${titleId}/adaptations`),
+	/** The rest of an anime's franchise, from AniList. */
+	related: (titleId: number) => get<{ results: RelatedItem[] }>(`/api/t/${titleId}/related`),
 	linkAdaptation: (titleId: number, other: number) =>
 		send<Adaptations>('POST', `/api/t/${titleId}/adaptations`, { title_id: other }),
 	unlinkAdaptation: (titleId: number, provider: string, key: string) =>

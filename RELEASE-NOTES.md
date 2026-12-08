@@ -13,6 +13,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Anime show their whole franchise from AniList under Related, in place of
+  the collection: sequels, prequels, side stories and films, each marked
+  with how it relates. Redline included.
+
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.
 
