@@ -44,10 +44,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Books count wherever manga do: a profile's chapters, its ratings and
   Administration.
 - The browser extension's window is simpler.
-
-### Removed
-
-- Merged titles in Settings. Titles that are the same are joined for good.
+- Settings is shorter: titles that are the same are joined for good, so
+  there is no list of merged titles to keep.
 
 ## [1.11.0] — Marsh Frog — 2026-12-01
 
