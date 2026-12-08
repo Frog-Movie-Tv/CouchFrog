@@ -40,6 +40,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixes
 
+- A dismissed update note stays dismissed after a reload.
+
+- The Bookshelf's bookend takes the shelf's colour instead of a bright bar
+  in the accent.
+
+- Airing on a phone fits its filters in three rows.
+
 - A profile lists what someone is reading under Reading now, apart from
   what they are watching. Recently added on Home holds films and shows,
   like the Library.
