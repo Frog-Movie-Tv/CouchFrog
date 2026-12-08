@@ -5,6 +5,7 @@
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
+	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
@@ -104,6 +105,9 @@
 			detail = res;
 			outside = null;
 			noteDraft = null;
+			noting = false;
+			overviewOpen = false;
+			allStudios = false;
 			// Scores may ask another site; the page never waits for them.
 			void api
 				.scores(id)
@@ -170,6 +174,12 @@
 
 	/** What is being typed; null shows the saved note. */
 	let noteDraft = $state<string | null>(null);
+	/** The note box is open: asked for, or a draft is under way. */
+	let noting = $state(false);
+	/** The whole overview on a phone, where it starts at five lines. */
+	let overviewOpen = $state(false);
+	/** Every studio, not the first four. */
+	let allStudios = $state(false);
 	let savingNote = $state(false);
 	const savedNote = $derived(item?.entry?.notes ?? '');
 	const noteText = $derived(noteDraft ?? savedNote);
@@ -184,6 +194,7 @@
 			const { item: updated } = await api.track(id, { notes: text || null });
 			updateItem(updated);
 			noteDraft = null;
+			noting = false;
 			if (!text && before) {
 				toasts.undoable('Note removed', async () => {
 					const { item: back } = await api.track(id, { notes: before });
@@ -240,6 +251,8 @@
 			const state = item.tmdb_status ? PUBLISHING[item.tmdb_status] : null;
 			if (state) bits.push(state);
 		} else if (detail?.anilist_only) bits.push('From AniList');
+		// The genres close the same quiet line rather than taking one of their own.
+		if (item.genres.length) bits.push(item.genres.slice(0, 3).join(', '));
 		return [...new Set(bits)];
 	});
 
@@ -359,6 +372,56 @@
 		if (made.length) rails.push({ title: 'On screen', items: made });
 		return rails;
 	});
+
+	let shelfPicker = $state<AddToShelf | undefined>();
+
+	/** What the "…" beside the status offers, read as it opens. */
+	function moreItems(): MenuEntry[] {
+		if (!item?.entry) return [];
+		const t = item;
+		const entry = t.entry!;
+		const out: MenuEntry[] = [];
+		if (t.kind === 'movie' && entry.status !== 'completed') {
+			out.push({ label: 'Mark watched', icon: 'check', run: markFilmWatched });
+		}
+		if (entry.status === 'completed' && !isReading(t.kind)) {
+			out.push({ label: 'Watched it again', icon: 'repeat', run: watchedAgain });
+		}
+		if (
+			(t.kind === 'tv' || comingFilm) &&
+			['watching', 'planned', 'paused'].includes(entry.status)
+		) {
+			out.push({
+				label: t.kind === 'movie' ? 'Release alert' : 'New episode alerts',
+				icon: entry.notify ? 'bell' : 'bell-off',
+				checked: entry.notify,
+				run: toggleNotify
+			});
+		}
+		if (t.kind === 'tv' && entry.status !== 'completed' && reachable.together) {
+			out.push({
+				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
+				icon: 'users',
+				run: async () => {
+					const now = await watchShowWith(t, companions);
+					if (now) companions = now;
+				}
+			});
+		}
+		if (reachable.recommend) {
+			out.push({ label: 'Recommend', icon: 'share', run: () => recommendTitle(t) });
+		}
+		// A phone has no room for the shelf button beside the rest.
+		if (window.matchMedia(SHEET_QUERY).matches) {
+			out.push({
+				label: 'Add to shelf',
+				icon: 'layers',
+				// After the menu's own click has finished closing things.
+				run: () => void setTimeout(() => shelfPicker?.show(), 0)
+			});
+		}
+		return out;
+	}
 
 	/** A card in those rows: open it, or say it is the wrong one. */
 	function adaptationMenu(other: SearchItem): MenuSource {
@@ -788,12 +851,11 @@
 							<span>{bit}</span>
 						{/each}
 					</div>
-					{#if item.genres.length}
-						<p class="genres">{item.genres.slice(0, 3).join(', ')}</p>
-					{/if}
 
 					<Scores {scores} />
 
+					<!-- Status, rating, favourite and shelves at hand; everything else,
+					     Remove last, behind the "…". -->
 					<div class="actions">
 						<TrackControls
 							{item}
@@ -802,59 +864,23 @@
 								await refreshAfterEpisodes(updated);
 								seasonsVersion++;
 							}}
-						/>
-						{#if item.kind === 'movie' && item.entry && item.entry.status !== 'completed'}
-							<button class="btn" onclick={markFilmWatched}>Mark watched</button>
+							more={moreItems}
+						>
+							<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
+						</TrackControls>
+						{#if !item.entry}
+							<AddToShelf titleId={item.id} name={item.name} />
+							{#if reachable.recommend}
+								<button
+									class="btn icon"
+									title="Recommend"
+									aria-label="Recommend"
+									onclick={() => recommendTitle(item)}
+								>
+									<Icon name="share" size={17} />
+								</button>
+							{/if}
 						{/if}
-						{#if (item.kind === 'tv' || comingFilm) && item.entry && ['watching', 'planned', 'paused'].includes(item.entry.status)}
-							{@const on = item.entry.notify}
-							{@const what = item.kind === 'movie' ? 'Release alert' : 'New episode alerts'}
-							<button
-								class="btn bell"
-								class:on
-								aria-pressed={on}
-								aria-label="{what} {on ? 'on' : 'off'}"
-								title="{what} {on ? 'on' : 'off'}"
-								onclick={toggleNotify}
-							>
-								<Icon name={on ? 'bell' : 'bell-off'} size={17} />
-							</button>
-						{/if}
-						<AddToShelf titleId={item.id} name={item.name} />
-						{#if reachable.recommend}
-							<button
-								class="btn icon"
-								title="Recommend"
-								aria-label="Recommend"
-								onclick={() => recommendTitle(item)}
-							>
-								<Icon name="share" size={17} />
-							</button>
-						{/if}
-						{#if item.kind === 'tv' && item.entry && item.entry.status !== 'completed' && reachable.together && !companions.length}
-							<button
-								class="btn icon"
-								title="Watching with…"
-								aria-label="Watching with…"
-								onclick={async () => {
-									const now = await watchShowWith(item, companions);
-									if (now) companions = now;
-								}}
-							>
-								<Icon name="users" size={17} />
-							</button>
-						{/if}
-						{#if item.entry?.status === 'completed' && !isReading(item.kind)}
-							<button
-								class="btn icon"
-								title="Watched it again"
-								aria-label="Watched it again"
-								onclick={watchedAgain}
-							>
-								<Icon name="repeat" size={16} />
-							</button>
-						{/if}
-						<span class="row-break" aria-hidden="true"></span>
 					</div>
 
 					{#if companions.length}
@@ -919,34 +945,60 @@
 				<div class="main">
 					{#if item.overview}
 						<section class="block">
-							<p class="overview">{item.overview}</p>
+							<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
+							{#if !overviewOpen && item.overview.length > 260}
+								<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+							{/if}
 						</section>
 					{/if}
 
+					<!-- A note is a line until there is one: an empty box on every page
+					     said nothing. Saved, it reads as text and a click edits it. -->
 					{#if item.entry}
 						<section class="block notes">
-							<div class="section-head"><h2>Your notes</h2></div>
-							<textarea
-								class="input"
-								rows="3"
-								maxlength="2000"
-								aria-label="Your notes on {item.name}"
-								placeholder="What stayed with you, who you watched it with, where you left off."
-								value={noteText}
-								oninput={(e) => (noteDraft = e.currentTarget.value)}></textarea>
-							{#if noteText.trim() !== savedNote}
+							{#if noting || noteDraft !== null}
+								<div class="section-head"><h2>Your notes</h2></div>
+								<!-- svelte-ignore a11y_autofocus -->
+								<textarea
+									class="input"
+									rows="3"
+									maxlength="2000"
+									autofocus={noting}
+									aria-label="Your notes on {item.name}"
+									placeholder="What stayed with you, who you watched it with, where you left off."
+									value={noteText}
+									oninput={(e) => (noteDraft = e.currentTarget.value)}></textarea>
 								<div class="note-actions">
-									<button class="btn ghost" onclick={() => (noteDraft = null)}>Cancel</button>
-									<button class="btn primary" disabled={savingNote} onclick={saveNote}>
-										{noteText.trim() ? 'Save note' : 'Remove note'}
-									</button>
+									<button
+										class="btn ghost"
+										onclick={() => {
+											noteDraft = null;
+											noting = false;
+										}}>Cancel</button
+									>
+									{#if noteText.trim() !== savedNote}
+										<button class="btn primary" disabled={savingNote} onclick={saveNote}>
+											{noteText.trim() ? 'Save note' : 'Remove note'}
+										</button>
+									{/if}
 								</div>
+							{:else if savedNote}
+								<div class="section-head"><h2>Your notes</h2></div>
+								<button class="note-text" title="Edit your note" onclick={() => (noting = true)}
+									>{savedNote}</button
+								>
+							{:else}
+								<button class="btn ghost small add-note" onclick={() => (noting = true)}>
+									<Icon name="plus" size={14} />
+									Add a note
+								</button>
 							{/if}
 						</section>
 					{/if}
 				</div>
 
 				<aside class="side">
+					<h2 class="details-head">Details</h2>
 					{#if others.length}
 						<section class="block others">
 							<div class="section-head"><h2>On this Frog</h2></div>
@@ -1032,23 +1084,31 @@
 					{/if}
 
 					{#if studios.length}
+						<!-- Their marks in a row, named on hover; four, then how many more. -->
 						<section class="block studios">
 							<div class="section-head"><h2>Studios</h2></div>
-							<div class="studio-list">
-								{#each studios as s (s.id)}
+							<div class="studio-row">
+								{#each allStudios ? studios : studios.slice(0, 4) as s (s.id)}
 									{@const logo = img(s.logo_path, 'w185')}
-									<a href="/studio/{s.id}" class="studio-item">
+									<a
+										href="/studio/{s.id}"
+										class="studio-tile"
+										class:named={!logo}
+										title={s.country ? `${s.name} · ${s.country}` : s.name}
+										aria-label={s.name}
+									>
 										{#if logo}
-											<span class="studio-logo" aria-hidden="true">
-												<img src={logo} alt="" loading="lazy" />
-											</span>
+											<img src={logo} alt="" loading="lazy" />
+										{:else}
+											<span>{s.name}</span>
 										{/if}
-										<span class="studio-name">
-											<strong>{s.name}</strong>
-											{#if s.country}<span class="faint">{s.country}</span>{/if}
-										</span>
 									</a>
 								{/each}
+								{#if !allStudios && studios.length > 4}
+									<button class="studio-tile more-tiles" onclick={() => (allStudios = true)}>
+										+{studios.length - 4}
+									</button>
+								{/if}
 							</div>
 						</section>
 					{/if}
@@ -1100,6 +1160,58 @@
 					</Rail>
 				</section>
 			{/if}
+
+			{#if related.length}
+				<section class="block">
+					<Rail title="Related">
+						{#each related as other (titleKey(other))}
+							<Poster
+								kind={other.kind}
+								ref={other}
+								name={other.name}
+								posterPath={other.poster_path}
+								year={other.year}
+								note={RELATIONS[other.relation] ?? null}
+								status={other.in_library}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{:else if parts.length}
+				<section class="block">
+					<Rail title={detail.collection?.name ?? 'Franchise'}>
+						{#each parts as part (titleKey(part))}
+							<Poster
+								kind={part.kind}
+								ref={part}
+								name={part.name}
+								posterPath={part.poster_path}
+								year={part.year}
+								status={part.in_library}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{/if}
+
+			{#each adaptationRails as rail (rail.title)}
+				<section class="block">
+					<Rail title={rail.title}>
+						{#each rail.items as other (titleKey(other))}
+							<Poster
+								kindBadge
+								kind={other.kind}
+								ref={other}
+								name={other.name}
+								posterPath={other.poster_path}
+								year={other.year}
+								status={other.in_library}
+								menu={adaptationMenu(other)}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{/each}
 
 			{#if trailers.length}
 				<section class="block">
@@ -1169,58 +1281,6 @@
 								<span class="tname">{t.name}</span>
 								<span class="tkind">{t.kind}</span>
 							</button>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
-
-			{#each adaptationRails as rail (rail.title)}
-				<section class="block">
-					<Rail title={rail.title}>
-						{#each rail.items as other (titleKey(other))}
-							<Poster
-								kindBadge
-								kind={other.kind}
-								ref={other}
-								name={other.name}
-								posterPath={other.poster_path}
-								year={other.year}
-								status={other.in_library}
-								menu={adaptationMenu(other)}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{/each}
-
-			{#if related.length}
-				<section class="block">
-					<Rail title="Related">
-						{#each related as other (titleKey(other))}
-							<Poster
-								kind={other.kind}
-								ref={other}
-								name={other.name}
-								posterPath={other.poster_path}
-								year={other.year}
-								note={RELATIONS[other.relation] ?? null}
-								status={other.in_library}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{:else if parts.length}
-				<section class="block">
-					<Rail title={detail.collection?.name ?? 'Franchise'}>
-						{#each parts as part (titleKey(part))}
-							<Poster
-								kind={part.kind}
-								ref={part}
-								name={part.name}
-								posterPath={part.poster_path}
-								year={part.year}
-								status={part.in_library}
-							/>
 						{/each}
 					</Rail>
 				</section>
@@ -1298,8 +1358,9 @@
 	/* With a picture, the picture is the page: it fills the screen, and the
 	   words sit on it where the poster was. */
 	.hero.pictured {
-		/* The picture's height, from the screen alone. */
-		--picture-h: 90vh;
+		/* The picture's height, from the screen alone: tall, with the start
+		   of the page still in sight below it. */
+		--picture-h: 78vh;
 		display: flex;
 		align-items: flex-end;
 		min-height: var(--picture-h);
@@ -1516,17 +1577,12 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 4px 8px;
-		font-size: 0.9rem;
-		color: var(--text);
+		font-size: 0.88rem;
+		color: var(--text-dim);
 	}
 
 	.dot {
 		color: var(--text-faint);
-	}
-
-	.genres {
-		font-size: 0.86rem;
-		color: var(--text-dim);
 	}
 
 	.byline {
@@ -1671,14 +1727,51 @@
 		font-size: 1rem;
 	}
 
+	/* Two to a row, without rules between: a list, not a table. */
 	.side .crew-list {
-		grid-template-columns: 1fr;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 14px;
 	}
 
+	.side .crew-item {
+		padding: 6px 0;
+		border-bottom: none;
+		min-width: 0;
+	}
+
+	/* Under the overview, the side's blocks sit together as one Details
+	   section, each a small heading rather than a section of its own. */
 	@media (max-width: 1100px) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0;
+		}
+
+		.side:has(.block) .details-head {
+			display: block;
+			margin-bottom: 16px;
+			font-size: 1.35rem;
+		}
+
+		.side .block {
+			margin-bottom: 22px;
+		}
+
+		.side .section-head {
+			min-height: 0;
+			margin-bottom: 8px;
+		}
+
+		.side .section-head h2 {
+			font-size: 0.78rem;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			color: var(--text-faint);
+		}
+
+		.side .crew-list {
+			grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 		}
 	}
 
@@ -1832,62 +1925,95 @@
 		font-size: 0.75rem;
 	}
 
-	.studio-list {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		gap: 0 16px;
-	}
-
-	.side .studio-list {
-		grid-template-columns: 1fr;
-	}
-
-	.studio-item {
+	/* Four marks and the count of the rest fit the side's width. */
+	.studio-row {
 		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-		min-height: 53px;
-		padding: 8px 0;
-		border-bottom: 1px solid var(--line);
-		font-size: 0.88rem;
-	}
-
-	.studio-item:hover strong {
-		color: var(--accent);
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 
 	/* Logos are drawn for white paper, often dark on transparent, so they sit
 	   on a light tile in every theme, as in Search. */
-	.studio-logo {
-		flex: none;
+	.studio-tile {
 		display: grid;
 		place-items: center;
 		width: 54px;
-		height: 36px;
+		height: 38px;
 		padding: 5px;
 		overflow: hidden;
 		border-radius: var(--radius-sm);
 		background: #f6f4ec;
 		border: 1px solid var(--line);
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.studio-tile:hover {
+		transform: translateY(-1px);
 	}
 
 	/* Sized to the tile, so a tall logo shrinks instead of spilling out. */
-	.studio-logo img {
+	.studio-tile img {
 		width: 100%;
 		height: 100%;
 		min-height: 0;
 		object-fit: contain;
 	}
 
-	.studio-name {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
+	/* No logo: the name, small, on the page's own surface. */
+	.studio-tile.named,
+	.studio-tile.more-tiles {
+		width: auto;
+		max-width: 100%;
+		min-width: 38px;
+		padding: 0 10px;
+		background: var(--bg-elev-2);
+		color: var(--text);
+		font: inherit;
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
 	}
 
-	.studio-name span {
-		font-size: 0.75rem;
+	.studio-tile.named span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Phones clamp a long overview (below); a computer shows it whole. */
+	.more-text {
+		display: none;
+		margin-top: 6px;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text);
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.note-text {
+		display: block;
+		max-width: 76ch;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-dim);
+		font: inherit;
+		line-height: 1.6;
+		text-align: left;
+		white-space: pre-wrap;
+		cursor: text;
+	}
+
+	.note-text:hover {
+		color: var(--text);
+	}
+
+	.details-head {
+		display: none;
 	}
 
 	.trailer {
@@ -2130,14 +2256,20 @@
 			padding-top: calc(var(--header-h) + 150px);
 		}
 
+		/* The picture, the logo and every control on the first screen. */
 		.hero.pictured {
-			--picture-h: 72vh;
+			--picture-h: 58vh;
 			min-height: var(--picture-h);
-			padding: calc(var(--header-h) + 150px) var(--page-pad) 32px;
+			padding: calc(var(--header-h) + 90px) var(--page-pad) 20px;
 		}
 
 		.logo {
-			max-height: 110px;
+			max-height: 72px;
+			max-width: min(300px, 74vw);
+		}
+
+		.hero h1 {
+			font-size: clamp(2rem, 9vw, 2.6rem);
 		}
 
 		.actions :global(.btn .label) {
@@ -2149,42 +2281,39 @@
 			padding: 0;
 		}
 
-		/* Two rows: what the title is to you (its status and your rating),
-		   then every icon, with remove last at the far end. */
+		/* One row: the status takes what is left, then rating, favourite and
+		   the "…", which holds the shelves here as well. */
+		.actions {
+			flex-wrap: nowrap;
+		}
+
 		.actions :global(.track) {
-			display: contents;
+			flex: 1;
+			flex-wrap: nowrap;
+			min-width: 0;
+			gap: 8px;
 		}
 
-		.actions > :global(*),
-		.actions :global(.track > *) {
-			order: 2;
+		.actions :global(.track > .select) {
+			flex: 1;
+			min-width: 0;
 		}
 
-		.actions :global(.track > .select),
-		.actions :global(.track > .rating),
-		.actions :global(.track > .btn.primary) {
-			order: 0;
+		.actions :global(.track .add) {
+			display: none;
 		}
 
-		.actions .row-break {
-			display: block;
-			order: 1;
-			flex-basis: 100%;
-			height: 0;
+		.overview.clamped {
+			display: -webkit-box;
+			-webkit-line-clamp: 5;
+			line-clamp: 5;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
 		}
 
-		.actions :global(.track > .remove) {
-			order: 3;
-			margin-left: auto;
+		.more-text {
+			display: inline;
 		}
-	}
-
-	.row-break {
-		display: none;
-	}
-
-	.bell.on {
-		color: var(--accent);
 	}
 
 	/* Who a show is being watched with: a line, not a control, until tapped. */

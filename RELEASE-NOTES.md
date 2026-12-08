@@ -11,6 +11,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Tree Frog —
 
+### Highlights
+
+- A calmer title page. Status, rating, favourite and shelves sit together,
+  with everything else, Remove last, behind one "…". On a phone the logo,
+  your progress and every control fit the first screen, the overview opens
+  with More, and where to watch, studios and crew sit together under
+  Details. A long season shows twelve episodes around where you are, then
+  Show all.
+
 ### Improvements
 
 - Anime show their whole franchise from AniList under Related, in place of

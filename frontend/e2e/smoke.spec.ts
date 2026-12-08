@@ -940,7 +940,13 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 		})
 	);
 	await page.goto('/t/9197');
-	await page.getByRole('button', { name: 'Add to shelf' }).click();
+	// A phone keeps the shelves behind the title's "…".
+	if (isMobile) {
+		await page.getByRole('button', { name: 'More actions' }).click();
+		await page.getByRole('menuitem', { name: 'Add to shelf' }).click();
+	} else {
+		await page.getByRole('button', { name: 'Add to shelf' }).click();
+	}
 	const menu = page.getByRole('menu', { name: 'Shelves' });
 	await expect(menu).toBeVisible();
 	await page.waitForTimeout(400);
