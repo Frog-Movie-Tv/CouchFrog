@@ -13,18 +13,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Highlights
 
-- A calmer title page. Status, rating, favourite and shelves sit together,
+- **A calmer title page.** Status, rating, favourite and shelves sit together,
   with everything else, Remove last, behind one "…". On a phone the logo,
   your progress and every control fit the first screen, the overview opens
   with More, and where to watch, studios and crew sit together under
   Details. A long season shows twelve episodes around where you are, then
   Show all.
 
-### Improvements
-
-- Anime show their whole franchise from AniList under Related, in place of
+- **Related, from AniList.** Anime show their whole franchise in place of
   the collection: sequels, prequels, side stories and films, each marked
   with how it relates. Redline included.
+
+### Improvements
 
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.
@@ -40,26 +40,26 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixes
 
+- Switching between Library and Bookshelf shows the right titles straight
+  away.
+
+- Adult titles stay out of search, people's credits and related titles,
+  including ones written in Japanese.
+
+- A profile lists what someone is reading under Reading now, apart from
+  what they are watching. Recently added on Home holds films and shows,
+  like the Library.
+
+- Based on arrives on a title's first visit without a reload, leads with
+  the work it was made from, and no longer blinks when you tick an
+  episode.
+
 - A dismissed update note stays dismissed after a reload.
 
 - The Bookshelf's bookend takes the shelf's colour instead of a bright bar
   in the accent.
 
 - Airing on a phone fits its filters in three rows.
-
-- A profile lists what someone is reading under Reading now, apart from
-  what they are watching. Recently added on Home holds films and shows,
-  like the Library.
-
-- Switching between Library and Bookshelf shows the right titles straight
-  away.
-
-- Based on arrives on a title's first visit without a reload, leads with
-  the work it was made from, and no longer blinks when you tick an
-  episode.
-
-- Adult titles stay out of search, people's credits and related titles,
-  including ones written in Japanese.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
