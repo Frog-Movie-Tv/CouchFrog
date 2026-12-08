@@ -9,9 +9,12 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Marsh Frog —
+## Upcoming — Tree Frog —
 
-In progress.
+### Fixes
+
+- Switching between Library and Bookshelf shows the right titles straight
+  away.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
