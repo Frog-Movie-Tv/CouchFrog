@@ -156,20 +156,38 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
             if p["adult"].as_bool() == Some(true) {
                 return None;
             }
-            let known: Vec<SearchItem> = p["known_for"]
+            // (name, poster) of each title they are known for that search
+            // would show.
+            let known: Vec<(String, Option<String>)> = p["known_for"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|t| {
-                    let kind = models::str_at(t, "media_type");
-                    let item = SearchItem::from_value(t, kind.as_deref())?;
-                    (!crate::sift::adult(&item)).then_some(item)
+                    let name = models::str_at(t, "title").or_else(|| models::str_at(t, "name"))?;
+                    if t["adult"].as_bool() == Some(true) || crate::sift::explicit(&name) {
+                        return None;
+                    }
+                    // A film has a title and a show a name, when TMDB leaves
+                    // out which it is.
+                    let kind = models::str_at(t, "media_type").unwrap_or_else(|| {
+                        if t["title"].is_string() {
+                            "movie"
+                        } else {
+                            "tv"
+                        }
+                        .to_string()
+                    });
+                    let item = SearchItem::from_value(t, Some(&kind));
+                    if item.as_ref().is_some_and(crate::sift::adult) {
+                        return None;
+                    }
+                    Some((name, models::str_at(t, "poster_path")))
                 })
                 .take(3)
                 .collect();
             // Someone with no photo borrows the poster of what they are known for.
-            let stand_in = known.iter().find_map(|i| i.poster_path.clone());
-            let known: Vec<String> = known.into_iter().map(|i| i.name).collect();
+            let stand_in = known.iter().find_map(|(_, poster)| poster.clone());
+            let known: Vec<String> = known.into_iter().map(|(name, _)| name).collect();
             let name = models::str_at(p, "name")?;
             // Known for nothing: a page with no credits to show.
             if known.is_empty() {
