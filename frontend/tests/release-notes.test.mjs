@@ -173,6 +173,16 @@ test('promoting works on the real file, line endings and all', () => {
 	assert.equal(parseNotes(after).length, parseNotes(notes).length + 1);
 });
 
+test('what waits under Upcoming already follows the layout it will be released in', () => {
+	// The release pull request promotes Upcoming as it stands, so a section
+	// the layout does not know fails there, after the change has merged.
+	const [latest] = parseNotes(notes);
+	const [major, minor, patch] = latest.version.split('.').map(Number);
+	const after = promoteUpcoming(notes, `${major}.${minor}.${patch + 1}`, '2026-11-02');
+	if (after === null) return; // Nothing waiting yet.
+	assert.deepEqual(layoutProblems(after), []);
+});
+
 test('only what reaches people needs a note', () => {
 	const c = (subject, body = '') => ({ subject, body });
 	assert.deepEqual(
