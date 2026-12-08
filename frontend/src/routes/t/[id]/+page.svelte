@@ -11,6 +11,7 @@
 	import Scores from '#lib/components/Scores.svelte';
 	import SeasonList from '#lib/components/SeasonList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import StandIn from '#lib/components/StandIn.svelte';
 	import TrackControls from '#lib/components/TrackControls.svelte';
 	import ChapterCount from '#lib/components/ChapterCount.svelte';
 	import { failure, idParam, type Failure } from '#lib/failure';
@@ -272,6 +273,8 @@
 	);
 
 	const cast = $derived(uniqueBy(detail?.cast ?? [], (p) => p.id));
+	// Anyone in the cast without a portrait borrows this title's poster.
+	const poster = $derived(img(detail?.item.poster_path, 'w185'));
 	const studios = $derived(uniqueBy(detail?.studios ?? [], (s) => s.id));
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	const parts = $derived(uniqueBy(detail?.collection?.parts ?? [], titleKey));
@@ -1036,6 +1039,8 @@
 								<div class="face">
 									{#if person.profile_path}
 										<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
+									{:else if poster}
+										<StandIn src={poster} badge="Actor" />
 									{:else}
 										<span aria-hidden="true">{person.name.slice(0, 1)}</span>
 									{/if}

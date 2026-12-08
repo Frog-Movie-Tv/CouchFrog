@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Rail from '#lib/components/Rail.svelte';
+	import StandIn from '#lib/components/StandIn.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import { titleHref } from '#lib/titles';
 	import { goto } from '$app/navigation';
@@ -397,12 +398,15 @@
 			<ol class="people">
 				{#each list as person, i (person.tmdb_id)}
 					{@const src = img(person.image, 'w185')}
+					{@const borrowed = src ? null : img(person.stand_in, 'w185')}
 					<li>
 						<a class="person" href={base ? `${base}/${person.tmdb_id}` : undefined}>
 							<span class="rank">{i + 1}</span>
-							<span class="avatar" class:logo>
+							<span class="avatar" class:logo={logo && !!src}>
 								{#if src}
 									<img {src} alt="" loading="lazy" />
+								{:else if borrowed}
+									<StandIn src={borrowed} />
 								{:else}
 									{initials(person.name)}
 								{/if}

@@ -378,10 +378,15 @@ pub async fn person(
                 continue;
             };
             let known = item.vote.is_some() || models::i64_at(c, "vote_count").unwrap_or(0) >= 5;
-            item.overview = None;
             let role = models::str_at(c, "character")
                 .or_else(|| models::str_at(c, "job"))
                 .filter(|r| !r.trim().is_empty());
+            // What search would never show, a person's page does not either,
+            // and nor does a part named for it.
+            if crate::sift::adult(&item) || role.as_deref().is_some_and(crate::sift::explicit) {
+                continue;
+            }
+            item.overview = None;
             // One card per title: an actor who also produced it, or a talk
             // show visited three times, reads as one entry with every role.
             let key = (item.kind.clone(), item.tmdb_id);
@@ -447,8 +452,20 @@ pub async fn person(
         }
     }
 
+    // Someone with no photo borrows the poster of their best-known work.
+    let stand_in = credits
+        .iter()
+        .filter(|c| c["appearance"] != json!(true))
+        .filter_map(|c| {
+            let poster = c["item"]["poster_path"].as_str()?;
+            Some((c["item"]["vote_count"].as_i64().unwrap_or(0), poster))
+        })
+        .max_by_key(|(votes, _)| *votes)
+        .map(|(_, poster)| poster.to_string());
+
     Ok(Json(json!({
         "id": person_id,
+        "stand_in": stand_in,
         "name": models::str_at(&raw, "name"),
         "biography": models::str_at(&raw, "biography"),
         "profile_path": models::str_at(&raw, "profile_path"),

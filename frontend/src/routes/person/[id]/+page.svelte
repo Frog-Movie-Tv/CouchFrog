@@ -10,7 +10,8 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { prettyDate } from '#lib/format';
+	import { jobWord, prettyDate } from '#lib/format';
+	import StandIn from '#lib/components/StandIn.svelte';
 	import { addMany, chooseStatus } from '#lib/add';
 	import Icon from '#lib/components/Icon.svelte';
 	import PickBar from '#lib/components/PickBar.svelte';
@@ -157,13 +158,20 @@
 		</Empty>
 	{:else if person}
 		<header class="head card">
-			<div class="photo">
-				{#if person.profile_path}
+			<!-- No portrait borrows their best-known poster; with neither, the
+			     name stands alone rather than beside an empty frame. -->
+			{#if person.profile_path}
+				<div class="photo">
 					<img src={img(person.profile_path, 'w342')} alt="Portrait of {person.name}" />
-				{:else}
-					<span aria-hidden="true">{person.name?.slice(0, 1) ?? '?'}</span>
-				{/if}
-			</div>
+				</div>
+			{:else if person.stand_in}
+				<div class="photo">
+					<StandIn
+						src={img(person.stand_in, 'w342') ?? ''}
+						badge={jobWord(person.known_for_department)}
+					/>
+				</div>
+			{/if}
 
 			<div class="info">
 				<h1>{person.name}</h1>

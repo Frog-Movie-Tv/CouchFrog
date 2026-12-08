@@ -13,6 +13,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- People and studios without a picture of their own show their best-known
+  title, marked Actor, Director, Studio and so on.
+
 - A calmer event on Home: when it opens, the countdown and how many
   essentials you have seen, with one button to catch up.
 

@@ -242,7 +242,8 @@ pub async fn figures(pool: &SqlitePool, user_id: i64) -> AppResult<Figures> {
 type TopRow = (String, i64, String, Option<String>, i64, f64, Option<f64>);
 
 /// (tmdb_id, name, profile or logo, titles)
-type PersonRow = (i64, String, Option<String>, i64);
+/// (tmdb id, name, photo, titles, a poster of theirs when there is no photo)
+type PersonRow = (i64, String, Option<String>, i64, Option<String>);
 
 /// (title id, kind, name, poster, genres, release year, rating, library
 ///  status, unit, minutes, films, episodes, rewatches)
@@ -695,7 +696,11 @@ async fn reading(
 
     // Whoever wrote or drew them: a manga's creators.
     let authors: Vec<PersonRow> = sqlx::query_as(&format!(
-        "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n
+        "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
+                (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
+                  WHERE q.tmdb_id = p.tmdb_id AND q.role = 'creator'
+                    AND t.poster_path IS NOT NULL AND q.title_id IN ({titles})
+                  ORDER BY t.tmdb_vote DESC LIMIT 1)
            FROM title_person p
           WHERE p.role = 'creator' AND p.title_id IN ({titles})
           GROUP BY p.tmdb_id
@@ -796,12 +801,7 @@ async fn reading(
             .into_iter()
             .map(|(name, titles)| json!({ "name": name, "titles": titles }))
             .collect::<Vec<_>>(),
-        "authors": authors
-            .into_iter()
-            .map(|(id, name, image, titles)| json!({
-                "tmdb_id": id, "name": name, "image": image, "titles": titles,
-            }))
-            .collect::<Vec<_>>(),
+        "authors": authors.into_iter().map(person_json).collect::<Vec<_>>(),
         "ratings": ratings,
         "top": top
             .into_iter()
@@ -908,7 +908,12 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
         .fetch_one(pool)
         .await?;
         let authors: Vec<PersonRow> = sqlx::query_as(&format!(
-            "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n
+            "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
+                    (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
+                      WHERE q.tmdb_id = p.tmdb_id AND q.role = 'creator' AND t.poster_path IS NOT NULL
+                        AND q.title_id IN (SELECT l.title_id FROM library_entry l
+                                            WHERE l.user_id = ?1 AND l.title_id IN ({titles}))
+                      ORDER BY t.tmdb_vote DESC LIMIT 1)
                FROM title_person p
               WHERE p.role = 'creator'
                 AND p.title_id IN (SELECT l.title_id FROM library_entry l
@@ -950,8 +955,9 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
     }))
 }
 
-fn person_json((tmdb_id, name, image, titles): PersonRow) -> Value {
-    json!({ "tmdb_id": tmdb_id, "name": name, "image": image, "titles": titles })
+fn person_json((tmdb_id, name, image, titles, stand_in): PersonRow) -> Value {
+    json!({ "tmdb_id": tmdb_id, "name": name, "image": image, "titles": titles,
+            "stand_in": stand_in })
 }
 
 async fn people(scope: &Scope, pool: &SqlitePool, roles: &str) -> AppResult<Vec<Value>> {
@@ -960,7 +966,11 @@ async fn people(scope: &Scope, pool: &SqlitePool, roles: &str) -> AppResult<Vec<
         .all(
             pool,
             &format!(
-                "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n
+                "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
+                        (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
+                          WHERE q.tmdb_id = p.tmdb_id AND t.poster_path IS NOT NULL
+                            AND q.title_id IN (SELECT title_id FROM scoped)
+                          ORDER BY t.tmdb_vote DESC LIMIT 1)
                    FROM title_person p
                   WHERE p.role IN ({roles})
                     AND p.title_id IN (SELECT title_id FROM scoped)

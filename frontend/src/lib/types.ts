@@ -375,6 +375,8 @@ export interface PersonDetail {
 	deathday: string | null;
 	place_of_birth: string | null;
 	known_for_department: string | null;
+	/** The poster of their best-known title, when they have no portrait. */
+	stand_in?: string | null;
 	credits: PersonCredit[];
 }
 
@@ -474,6 +476,8 @@ export interface StatsPerson {
 	name: string;
 	/** A headshot, or a logo for studios. */
 	image: string | null;
+	/** Their best-known title's poster here, when there is no image. */
+	stand_in?: string | null;
 	titles: number;
 }
 
@@ -1138,6 +1142,8 @@ export interface PersonResult {
 	profile_path: string | null;
 	department: string | null;
 	known_for: string[];
+	/** The poster of what they are best known for, when they have no photo. */
+	stand_in?: string | null;
 }
 
 export interface StudioResult {
@@ -1145,6 +1151,8 @@ export interface StudioResult {
 	name: string;
 	logo_path: string | null;
 	country: string | null;
+	/** The poster of its most popular title, when it has no logo. */
+	stand_in?: string | null;
 }
 
 /** A character: from a cast list (TMDB), or from AniList for anime. */
