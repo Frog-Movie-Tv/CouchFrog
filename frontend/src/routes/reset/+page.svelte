@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
 	import Logo from '#lib/components/Logo.svelte';
@@ -30,7 +31,7 @@
 </script>
 
 <svelte:head>
-	<title>Reset password · Frog</title>
+	<title>{pageTitle('Reset password')}</title>
 </svelte:head>
 
 <div class="screen">
@@ -73,7 +74,7 @@
 				{busy ? 'Saving…' : 'Save password'}
 			</button>
 		{:else}
-			<p class="notice">Ask whoever runs this Frog for a reset link.</p>
+			<p class="notice">Ask an administrator for a reset link.</p>
 			<a class="btn wide" href="/login">Sign in</a>
 		{/if}
 	</form>

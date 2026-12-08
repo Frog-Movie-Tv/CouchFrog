@@ -4,6 +4,7 @@ import type { ScoreFormat } from './format';
 import { moveTheme, rooms, type Glow } from './glow';
 import { toasts } from './toast.svelte';
 import type { Status } from './types';
+import { NAME } from '#lib/brand';
 
 export type ThemeName = 'glass' | 'glass-light' | 'dark' | 'light';
 export type MascotName =
@@ -199,7 +200,7 @@ export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 	},
 	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
 	{ id: 'thisweek', label: 'Airing this week', hint: 'Episodes due in the next seven days' },
-	{ id: 'activity', label: 'Activity', hint: 'What everyone on this Frog has been watching' },
+	{ id: 'activity', label: 'Activity', hint: `What everyone on ${NAME} has been watching` },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },
 	{ id: 'recent', label: 'Recently added', hint: 'The newest films and shows in your library' },
 	{ id: 'favourites', label: 'Favourites', hint: 'Everything you hearted' }

@@ -206,7 +206,7 @@ impl Config {
             tvmaze_url: env_or("TVMAZE_API_URL", "https://api.tvmaze.com"),
             extension_releases: env_or(
                 "FROG_EXTENSION_RELEASES",
-                "https://github.com/Frog-Movie-Tv/Frog/releases",
+                concat!(env!("BRAND_REPOSITORY"), "/releases"),
             ),
             books: BookSources::from_env(),
         })

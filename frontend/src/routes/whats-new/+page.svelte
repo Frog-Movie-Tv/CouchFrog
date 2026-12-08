@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import Logo from '#lib/components/Logo.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { prettyDate } from '#lib/format';
@@ -69,7 +70,7 @@
 </script>
 
 <svelte:head>
-	<title>What's new · Frog</title>
+	<title>{pageTitle("What's new")}</title>
 </svelte:head>
 
 <div class="page">

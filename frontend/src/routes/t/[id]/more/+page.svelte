@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { page } from '$app/state';
 	import { api } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
@@ -68,7 +69,7 @@
 </script>
 
 <svelte:head>
-	<title>{name ? `More like ${name}` : 'More like this'} · Frog</title>
+	<title>{pageTitle(name ? `More like ${name}` : 'More like this')}</title>
 </svelte:head>
 
 <div class="page">

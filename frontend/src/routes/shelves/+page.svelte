@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { goto } from '$app/navigation';
@@ -145,7 +146,7 @@
 </script>
 
 <svelte:head>
-	<title>Shelves · Frog</title>
+	<title>{pageTitle('Shelves')}</title>
 </svelte:head>
 
 <div class="page">

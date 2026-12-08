@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
@@ -32,14 +33,14 @@
 </script>
 
 <svelte:head>
-	<title>Join · Frog</title>
+	<title>{pageTitle('Join')}</title>
 </svelte:head>
 
 <div class="screen">
 	<form class="card panel" onsubmit={submit}>
 		<div class="head">
 			<span class="mark" aria-hidden="true"><Logo size={44} /></span>
-			<h1>Join Frog</h1>
+			<h1>Join {NAME}</h1>
 			<p class="muted">
 				{invite
 					? 'Pick a username and a password. Your library is yours alone.'
@@ -84,7 +85,7 @@
 			</button>
 		{:else}
 			<p class="notice">
-				An invite link looks like <code>/join?code=…</code>. Ask whoever runs this Frog for one.
+				An invite link looks like <code>/join?code=…</code>. Ask whoever invited you for one.
 			</p>
 			<a class="btn wide" href="/login">Sign in instead</a>
 		{/if}

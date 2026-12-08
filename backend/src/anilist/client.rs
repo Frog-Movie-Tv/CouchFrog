@@ -25,7 +25,11 @@ const PER_CHUNK: i64 = 500;
 /// Lists longer than this many chunks are not read; nobody has 20,000.
 const MAX_CHUNKS: i64 = 40;
 
-const SIGNED_OUT: &str = "AniList signed Frog out. Connect it again in Settings.";
+const SIGNED_OUT: &str = concat!(
+    "AniList signed ",
+    env!("BRAND_NAME"),
+    " out. Connect it again in Settings."
+);
 
 static GATE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new(None);
 
@@ -64,7 +68,7 @@ impl<'a> Api<'a> {
             .config
             .anilist
             .as_ref()
-            .ok_or_else(|| AppError::NotFound("AniList is not set up on this Frog.".into()))?;
+            .ok_or_else(|| AppError::NotFound("AniList is not set up here yet.".into()))?;
         Ok(Self {
             http: &state.http,
             client,
@@ -139,7 +143,10 @@ impl<'a> Api<'a> {
         // AniList is a source, never a destination. Every call in Frog comes
         // through here, so this one check holds for all of them.
         if !is_read(query) {
-            return Err(AppError::AniList("Frog only reads from AniList".into()));
+            return Err(AppError::AniList(format!(
+                "{} only reads from AniList",
+                crate::brand::NAME
+            )));
         }
         let mut last_error = String::from("no answer");
         for attempt in 0..ATTEMPTS {
@@ -483,9 +490,10 @@ async fn fetch_list(api: &Api<'_>, token: &str, query: &str, who: Value) -> AppR
             ));
         }
     }
-    Err(AppError::AniList(
-        "the list is longer than Frog reads".into(),
-    ))
+    Err(AppError::AniList(format!(
+        "the list is longer than {} reads",
+        crate::brand::NAME
+    )))
 }
 
 /// Somebody's anime list by name, read anonymously. Public lists only.

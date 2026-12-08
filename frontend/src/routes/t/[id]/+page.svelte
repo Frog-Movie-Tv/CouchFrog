@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import Score from '#lib/components/Score.svelte';
 	import { page } from '$app/state';
@@ -758,7 +759,7 @@
 </script>
 
 <svelte:head>
-	<title>{item ? `${item.name} · Frog` : error ? `${error.heading} · Frog` : 'Frog'}</title>
+	<title>{item ? `${item.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}</title>
 </svelte:head>
 
 {#if loading && !detail}
@@ -1001,7 +1002,7 @@
 					<h2 class="details-head">Details</h2>
 					{#if others.length}
 						<section class="block others">
-							<div class="section-head"><h2>On this Frog</h2></div>
+							<div class="section-head"><h2>On {NAME}</h2></div>
 							<ul>
 								{#each others as o (o.username)}
 									<li>

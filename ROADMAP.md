@@ -26,6 +26,93 @@ Owner steps; nothing in a release does them.
   `AMO_JWT_SECRET` secrets, then re-run the failed job of the latest
   release (`gh run rerun <id> --failed`).
 
+## CouchFrog 2.0
+
+The plan is [docs/COUCHFROG-2.0.md](docs/COUCHFROG-2.0.md): one branch and
+pull request per part, nothing released or moved to the new domain until
+all of it is done. The rename itself is on `feat/couchfrog-brand`.
+
+Owner decisions waiting:
+
+- **Pick the wordmark face** on `/dev/brand` (Bricolage Grotesque, Fredoka,
+  Outfit or Sora; one or two colours), set `"wordmark"` and
+  `"wordmarkTone"` in `brand.json`, run `npm run icons`, then delete
+  `frontend/src/routes/dev/brand` and the candidates' `@import`s in
+  `app.css` that lost.
+- Short films: hidden completely, or a "Show shorts" filter in search.
+- The calendar app's name and address.
+
+Still to do from the rename:
+
+- **Rename the apps on TMDB and AniList** to CouchFrog (owner step: their
+  developer settings), and the AniList redirect address once the domain
+  moves.
+- **A share card per title** (poster, name, logo) with an absolute
+  `og:image`: `app.html` names `/og.png` relative, which some sites
+  ignore. Both need the server to write each page's head from `APP_URL`,
+  which is the search-engine work below.
+- **The image and container names** (`ghcr.io/frog-movie-tv/frog`, the
+  `frog` service) move with the domain cutover, together with
+  `install.sh` on the server: renaming the image alone would leave the
+  server pulling a name nothing publishes to.
+- README's "Nothing is public" and "Invitation only" in CLAUDE.md stop
+  being true with open sign-up; rewrite both with it.
+
+The rest, in order:
+
+- **Quality filter.** One `isListable` gate, stored as `quality_tier`, on
+  every list (search, trending, top rated, recommendations, person
+  credits, Airing, the front page), with thresholds in one file, an admin
+  allow/block list, a backfill job and fixture tests (In Shapes hidden;
+  Dune: Part Three, Avengers: Doomsday, One Piece, a popular reality show
+  shown; why Signal (2016) is in Trending). Builds on `sift.rs`.
+  Cross-source dedupe of anime (AniList ↔ TMDB) and of manga against Open
+  Library's volumes, books grouped into works. Cast without a photo: a
+  blurred crop of the title's backdrop with the actor's initials, built
+  beside today's on `/dev/brand` to pick.
+- **Speed.** `Server-Timing` and per-provider latency first, then the
+  biggest number: library filters on the client, debounce and
+  `AbortController`, stale-while-revalidate, indexes, a metadata cache
+  with TTLs, right-sized images. Search sections render as they arrive,
+  books with a 1.5 s timeout. Targets: filters under 100 ms, cached search
+  under 500 ms.
+- **Front page and browsing signed out.** Hero, four feature blocks, live
+  rows through the filter, footer with attribution; search, titles,
+  people, Airing and public profiles open to everyone, actions behind a
+  sign-in that finishes what was clicked. Open sign-up replaces invite
+  links (removed, old links send to sign-up) with Turnstile, rate limits,
+  email verification, a disposable-email list and reserved names; admin
+  can find, suspend and delete accounts. Server-written titles and meta,
+  sitemap, robots, canonical addresses, structured data.
+- **Search.** Tabs All · Films · Shows · Anime · Manga · Books · People ·
+  Characters · Studios; filters in the address; romaji and English titles
+  match; Ctrl K with recent searches; poster buttons on hover and
+  long-press only; empty and error states.
+- **Status labels.** Monochrome Phosphor icons, colour only on the chosen
+  tab, muted per-theme tokens; "Reading" and "Chapters" for manga and
+  books everywhere.
+- **Shelves.** `/dev/shelves` with three designs (floating ledge, bookcase
+  niche, spine-forward) to pick from; a ghost "+ add" spine, even spine
+  heights, readable spine text, drag to reorder, snap scrolling on phones.
+- **Themes.** Drop Light and Dark (moving their users to Glass Light and
+  Glass), add Pond, Ember and Aurora, and an adaptive backdrop from the
+  poster; previews as a real mini-UI; every theme AA.
+- **Privacy and security.** Profile visibility levels, per-part and
+  per-shelf hiding, private entries, activity toggles per status, block,
+  mute and report, no-index; privacy policy, terms, export, real
+  deletion; password hashing, reset tokens, sessions list, CSRF, CORS,
+  security headers; check git history for keys and rotate any found.
+- **Audit and cleanup.** Every feature checked everywhere it appears
+  (Continue reading on profiles, one navigation, wording by media type,
+  title page facts, books at the same level as the rest, Characters and
+  Studios finished or hidden); unused code, variables and dependencies
+  gone.
+- **Launch.** Cloudflare DNS and redirects from the DuckDNS name, `/v1`
+  API behind `API_URL`, `/health` and `/ready` for the status page,
+  per-user iCal feeds, accessibility and phone passes, Playwright smoke
+  through sign-up, imports from AniList, MyAnimeList, Letterboxd and
+  Trakt, onboarding, What's new for 2.0, TMDB's required notice.
+
 ## To build
 
 - **Feel the bookcase's zoom on a real phone.** The zoom into a shelf and

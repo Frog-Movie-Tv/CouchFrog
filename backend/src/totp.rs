@@ -49,9 +49,10 @@ pub fn verify(secret_b32: &str, code: &str, now_unix: i64) -> Option<i64> {
 
 /// The otpauth:// link an authenticator app reads from the QR code.
 pub fn provisioning_uri(secret_b32: &str, username: &str) -> String {
-    let label = urlencoding::encode(&format!("Frog:{username}")).into_owned();
+    let issuer = urlencoding::encode(crate::brand::NAME);
+    let label = urlencoding::encode(&format!("{}:{username}", crate::brand::NAME)).into_owned();
     format!(
-        "otpauth://totp/{label}?secret={secret_b32}&issuer=Frog&algorithm=SHA1&digits={DIGITS}&period={STEP_SECONDS}"
+        "otpauth://totp/{label}?secret={secret_b32}&issuer={issuer}&algorithm=SHA1&digits={DIGITS}&period={STEP_SECONDS}"
     )
 }
 

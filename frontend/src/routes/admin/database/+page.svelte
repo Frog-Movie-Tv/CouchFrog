@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
@@ -25,7 +26,7 @@
 	const rows = $derived(tables.reduce((n, t) => n + t.rows, 0));
 </script>
 
-<svelte:head><title>Database · Frog</title></svelte:head>
+<svelte:head><title>{pageTitle('Database')}</title></svelte:head>
 
 <div class="page">
 	<header class="page-head">

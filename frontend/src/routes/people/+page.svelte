@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { api, img, MORE_PAUSE, isAbort } from '#lib/api';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Badges from '#lib/components/Badges.svelte';
@@ -78,7 +79,7 @@
 </script>
 
 <svelte:head>
-	<title>People · Frog</title>
+	<title>{pageTitle('People')}</title>
 </svelte:head>
 
 {#snippet member(person: PersonSummary)}
@@ -149,7 +150,7 @@
 			/>
 		{:else}
 			{#if members.length}
-				{#if q}<h2>On this Frog</h2>{/if}
+				{#if q}<h2>On {NAME}</h2>{/if}
 				<ul class="people list-pane">
 					{#each members as person (person.username)}{@render member(person)}{/each}
 				</ul>

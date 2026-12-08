@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AiringView from '#lib/components/AiringView.svelte';
@@ -158,7 +159,7 @@
 </script>
 
 <svelte:head>
-	<title>{view === 'airing' ? 'Airing' : 'Calendar'} · Frog</title>
+	<title>{pageTitle(view === 'airing' ? 'Airing' : 'Calendar')}</title>
 </svelte:head>
 
 <div class="page">

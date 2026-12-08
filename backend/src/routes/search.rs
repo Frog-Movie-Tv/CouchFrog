@@ -117,7 +117,7 @@ impl Filters {
             .as_deref()
             .is_some_and(|s| !matches!(s, "popular" | "rating" | "newest" | "oldest"))
         {
-            return Err(AppError::BadRequest("Frog can't sort by that.".into()));
+            return Err(AppError::BadRequest("Search can't sort by that.".into()));
         }
         let statuses = list(&q.statuses);
         if statuses

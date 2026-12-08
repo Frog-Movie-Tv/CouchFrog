@@ -33,5 +33,8 @@ pub async fn health(State(state): State<AppState>) -> Json<Value> {
         "version": env!("CARGO_PKG_VERSION"),
         "tmdb_configured": state.tmdb.is_configured(),
         "region": state.config.region,
+        // The instance's own addresses; any may be missing, and the app hides
+        // whatever points at one that is.
+        "links": crate::brand::links(),
     }))
 }

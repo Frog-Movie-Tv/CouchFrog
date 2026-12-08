@@ -1,6 +1,8 @@
 /**
- * Generates every piece of Frog's identity from the shared mascot geometry:
- * SVG logos, PNG PWA icons and a per-variant web manifest.
+ * Generates every piece of the brand's identity from the shared mascot
+ * geometry and brand.json: SVG logos (mark, and mark with wordmark), the
+ * favicons, PNG PWA icons, the Apple touch icon, the share picture and a
+ * per-variant web manifest.
  *
  * Run with `npm run icons` after changing anything in mascots.mjs. Nothing is
  * hand-drawn and no binary is committed that cannot be rebuilt.
@@ -9,18 +11,19 @@
  * with 4x4 supersampling, then a hand-rolled PNG encoder.
  */
 import { deflateSync } from 'node:zlib';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { POND, VARIANTS, VARIANT_IDS, toSvg } from './mascots.mjs';
+import { BRAND, loadFont, pathData, polygons, setText, wordParts, wrap } from './wordmark.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const staticDir = join(here, '..', 'static');
 const mascotDir = join(staticDir, 'mascots');
 
 /** Pond background, matching --bg of the Pond theme. */
-const POND_BG = '#07120e';
+const POND_BG = BRAND.colours.pond;
 const GRID = 64;
 
 // ---------------------------------------------------------------- raster ---
@@ -77,6 +80,8 @@ function hits(x, y, shape) {
 			return inRoundedRect(x, y, shape);
 		case 'stroke':
 			return inStroke(x, y, shape);
+		case 'path':
+			return inPath(x, y, shape);
 		default:
 			return false;
 	}
@@ -90,6 +95,12 @@ function bounds(shape) {
 			return [shape.cx - shape.r, shape.cy - shape.r, shape.cx + shape.r, shape.cy + shape.r];
 		case 'rect':
 			return [shape.x, shape.y, shape.x + shape.w, shape.y + shape.h];
+		case 'path': {
+			const pts = pathPolys(shape).flat();
+			const xs = pts.map((p) => p[0]);
+			const ys = pts.map((p) => p[1]);
+			return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+		}
 		case 'stroke': {
 			const xs = shape.points.map((p) => p[0]);
 			const ys = shape.points.map((p) => p[1]);
@@ -106,6 +117,61 @@ function bounds(shape) {
 	}
 }
 
+/** A path's outline as polygons on the grid, worked out once per shape. */
+const POLYS = new WeakMap();
+function pathPolys(shape) {
+	if (!POLYS.has(shape)) {
+		const commands = shape.d.map(([type, ...n]) =>
+			type === 'C'
+				? { type, x1: n[0], y1: n[1], x2: n[2], y2: n[3], x: n[4], y: n[5] }
+				: type === 'Z'
+					? { type }
+					: { type, x: n[0], y: n[1] }
+		);
+		POLYS.set(shape, polygons(commands, 24));
+	}
+	return POLYS.get(shape);
+}
+
+/** Inside by the nonzero rule. */
+function inPath(x, y, shape) {
+	let winding = 0;
+	for (const poly of pathPolys(shape)) {
+		for (let i = 0; i < poly.length; i++) {
+			const [x0, y0] = poly[i];
+			const [x1, y1] = poly[(i + 1) % poly.length];
+			if (y0 <= y ? y1 > y : y1 <= y) {
+				const at = x0 + ((y - y0) / (y1 - y0)) * (x1 - x0);
+				if (at > x) winding += y1 > y0 ? 1 : -1;
+			}
+		}
+	}
+	return winding !== 0;
+}
+
+/** A fill's colour and opacity at a point on the grid: flat or a gradient. */
+function colourAt(fill, gx, gy) {
+	if (typeof fill === 'string') return [...parseHex(fill), 1];
+	let t;
+	if (fill.type === 'linear') {
+		const dx = fill.x2 - fill.x1;
+		const dy = fill.y2 - fill.y1;
+		t = ((gx - fill.x1) * dx + (gy - fill.y1) * dy) / (dx * dx + dy * dy);
+	} else {
+		t = Math.hypot(gx - fill.cx, gy - fill.cy) / fill.r;
+	}
+	t = Math.min(1, Math.max(0, t));
+	const stops = fill.stops;
+	let i = 0;
+	while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+	const [o0, c0, a0 = 1] = stops[i];
+	const [o1, c1, a1 = 1] = stops[i + 1];
+	const k = o1 === o0 ? 0 : Math.min(1, Math.max(0, (t - o0) / (o1 - o0)));
+	const p0 = parseHex(c0);
+	const p1 = parseHex(c1);
+	return [...p0.map((v, ch) => v + (p1[ch] - v) * k), a0 + (a1 - a0) * k];
+}
+
 function parseHex(hex) {
 	const v = hex.replace('#', '');
 	return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
@@ -115,15 +181,26 @@ function parseHex(hex) {
  * Paint shapes onto an RGBA buffer.
  * `scale` maps the 64-unit grid onto pixels; `offset` shifts it.
  */
-function paint(buf, size, shapes, scale, offsetX, offsetY) {
+function paint(buf, size, shapes, scale, offsetX, offsetY, height = size) {
 	for (const shape of shapes) {
+		if (shape.type === 'path') {
+			// A sample-by-sample test of a long outline is far too slow at
+			// 512px, so outlines are filled a scanline at a time.
+			const polys = pathPolys(shape).map((poly) =>
+				poly.map(([x, y]) => [x * scale + offsetX, y * scale + offsetY])
+			);
+			const at = (px, py) =>
+				colourAt(shape.fill, (px + 0.5 - offsetX) / scale, (py + 0.5 - offsetY) / scale);
+			fillPolys(buf, size, height, polys, at, shape.opacity ?? 1);
+			continue;
+		}
 		const [bx0, by0, bx1, by1] = bounds(shape);
 		const px0 = Math.max(0, Math.floor(bx0 * scale + offsetX) - 1);
 		const py0 = Math.max(0, Math.floor(by0 * scale + offsetY) - 1);
 		const px1 = Math.min(size - 1, Math.ceil(bx1 * scale + offsetX) + 1);
-		const py1 = Math.min(size - 1, Math.ceil(by1 * scale + offsetY) + 1);
+		const py1 = Math.min(height - 1, Math.ceil(by1 * scale + offsetY) + 1);
 
-		const colour = parseHex(shape.fill ?? shape.color ?? '#000000');
+		const fill = shape.fill ?? shape.color ?? '#000000';
 		const alpha = shape.opacity ?? 1;
 
 		for (let py = py0; py <= py1; py++) {
@@ -138,7 +215,13 @@ function paint(buf, size, shapes, scale, offsetX, offsetY) {
 				}
 				if (!covered) continue;
 
-				const a = (covered / (SS * SS)) * alpha;
+				const [cr, cg, cb, ca] = colourAt(
+					fill,
+					(px + 0.5 - offsetX) / scale,
+					(py + 0.5 - offsetY) / scale
+				);
+				const colour = [cr, cg, cb];
+				const a = (covered / (SS * SS)) * alpha * ca;
 				const i = (py * size + px) * 4;
 				const dstA = buf[i + 3] / 255;
 				const outA = a + dstA * (1 - a);
@@ -202,16 +285,16 @@ function chunk(type, data) {
 	return Buffer.concat([head, data, crc]);
 }
 
-function png(size, rgba) {
+function png(size, rgba, height = size) {
 	const ihdr = Buffer.alloc(13);
 	ihdr.writeUInt32BE(size, 0);
-	ihdr.writeUInt32BE(size, 4);
+	ihdr.writeUInt32BE(height, 4);
 	ihdr[8] = 8; // bit depth
 	ihdr[9] = 6; // truecolour with alpha
 
 	const stride = size * 4;
-	const raw = Buffer.alloc((stride + 1) * size);
-	for (let y = 0; y < size; y++) {
+	const raw = Buffer.alloc((stride + 1) * height);
+	for (let y = 0; y < height; y++) {
 		raw[y * (stride + 1)] = 0; // filter: none
 		rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
 	}
@@ -228,11 +311,12 @@ function png(size, rgba) {
  * `maskable` fills the canvas edge to edge and shrinks the frog into Android's
  * safe zone, so any mask shape crops background rather than the face.
  */
-function renderIcon(shapes, size, { maskable = false } = {}) {
+function renderIcon(shapes, size, { maskable = false, bleed = false } = {}) {
 	const buf = Buffer.alloc(size * size * 4);
-	fillRounded(buf, size, POND_BG, maskable ? 0 : size * 0.22);
+	fillRounded(buf, size, POND_BG, maskable || bleed ? 0 : size * 0.22);
 
-	const inset = maskable ? 0.58 : 0.84;
+	// A bleed icon (Apple's) is square and gets its corners from the system.
+	const inset = maskable ? 0.58 : bleed ? 0.76 : 0.84;
 	const scale = (size / GRID) * inset;
 	const offset = (size - GRID * scale) / 2;
 	paint(buf, size, shapes, scale, offset, offset);
@@ -257,6 +341,160 @@ function renderBadge(shapes, size) {
 		buf[i] = buf[i + 1] = buf[i + 2] = 255;
 	}
 	return png(size, buf);
+}
+
+// ------------------------------------------------------------- outlines ---
+
+/**
+ * Fill polygons (pixel coordinates) by the nonzero rule, one scanline per
+ * sample row, with the same 4x4 supersampling as the shapes above.
+ */
+function fillPolys(buf, width, height, polys, hex, alpha = 1) {
+	// A colour, or a function giving [r, g, b, a] for a pixel.
+	const at = typeof hex === 'function' ? hex : () => [...parseHex(hex), 1];
+	const edges = [];
+	for (const poly of polys) {
+		for (let i = 0; i < poly.length; i++) {
+			const [x0, y0] = poly[i];
+			const [x1, y1] = poly[(i + 1) % poly.length];
+			if (y0 !== y1) edges.push(y0 < y1 ? [x0, y0, x1, y1, 1] : [x1, y1, x0, y0, -1]);
+		}
+	}
+	if (!edges.length) return;
+	const top = Math.max(0, Math.floor(Math.min(...edges.map((e) => e[1]))));
+	const bottom = Math.min(height - 1, Math.ceil(Math.max(...edges.map((e) => e[3]))));
+	const cover = new Float32Array(width);
+	for (let py = top; py <= bottom; py++) {
+		cover.fill(0);
+		for (let sy = 0; sy < SS; sy++) {
+			const y = py + (sy + 0.5) / SS;
+			const hits = [];
+			for (const [x0, y0, x1, y1, dir] of edges) {
+				if (y < y0 || y >= y1) continue;
+				hits.push([x0 + ((y - y0) / (y1 - y0)) * (x1 - x0), dir]);
+			}
+			hits.sort((a, b) => a[0] - b[0]);
+			let winding = 0;
+			for (let i = 0; i < hits.length - 1; i++) {
+				winding += hits[i][1];
+				if (!winding) continue;
+				const from = hits[i][0];
+				const to = hits[i + 1][0];
+				const first = Math.max(0, Math.ceil(from * SS - 0.5));
+				const last = Math.min(width * SS - 1, Math.floor(to * SS - 0.5));
+				for (let k = first; k <= last; k++) cover[(k / SS) | 0] += 1;
+			}
+		}
+		for (let px = 0; px < width; px++) {
+			if (!cover[px]) continue;
+			const [r, g, b, a] = at(px, py);
+			blend(buf, (py * width + px) * 4, [r, g, b], (cover[px] / (SS * SS)) * alpha * a);
+		}
+	}
+}
+
+function blend(buf, i, [r, g, b], a) {
+	const dstA = buf[i + 3] / 255;
+	const outA = a + dstA * (1 - a);
+	const src = [r, g, b];
+	for (let ch = 0; ch < 3; ch++) {
+		buf[i + ch] = Math.round((src[ch] * a + buf[i + ch] * dstA * (1 - a)) / (outA || 1));
+	}
+	buf[i + 3] = Math.round(outA * 255);
+}
+
+/** A soft round light, strongest at its centre. */
+function glow(buf, width, height, { cx, cy, r, hex, alpha }) {
+	const colour = parseHex(hex);
+	for (let y = Math.max(0, cy - r); y < Math.min(height, cy + r); y++) {
+		for (let x = Math.max(0, cx - r); x < Math.min(width, cx + r); x++) {
+			const d = Math.hypot(x - cx, y - cy) / r;
+			if (d < 1) blend(buf, (y * width + x) * 4, colour, alpha * (1 - d) * (1 - d));
+		}
+	}
+}
+
+/** The two colours of the wordmark on a dark or a light ground. */
+function inks(ground) {
+	const c = BRAND.colours;
+	const text = ground === 'dark' ? c.cream : '#10231a';
+	const frog = ground === 'dark' ? c.frog : c.frogDeep;
+	return BRAND.wordmarkTone === 'one' ? [text, text] : [text, frog];
+}
+
+/** The wordmark as two runs of outlines, set from `x` on `baseline`. */
+function wordRuns(size, x, baseline) {
+	const spec = BRAND.fonts[BRAND.wordmark];
+	const font = loadFont();
+	const [first, second] = wordParts();
+	const a = setText(font, first, { x, y: baseline, size, tracking: spec.tracking });
+	const b = setText(font, second, {
+		x: x + a.width + spec.tracking * size,
+		y: baseline,
+		size,
+		tracking: spec.tracking
+	});
+	return {
+		runs: [a.commands, b.commands],
+		width: a.width + (second ? spec.tracking * size + b.width : 0)
+	};
+}
+
+/**
+ * The share picture shown when a link is posted: 1200x630, the mark, the
+ * wordmark and the tagline, all from outlines.
+ */
+function renderShare() {
+	const W = 1200;
+	const H = 630;
+	const buf = Buffer.alloc(W * H * 4);
+	const [r, g, b] = parseHex(POND_BG);
+	for (let i = 0; i < buf.length; i += 4) {
+		buf[i] = r;
+		buf[i + 1] = g;
+		buf[i + 2] = b;
+		buf[i + 3] = 255;
+	}
+	glow(buf, W, H, { cx: 160, cy: 60, r: 620, hex: '#2c8a83', alpha: 0.45 });
+	glow(buf, W, H, { cx: 1120, cy: 600, r: 560, hex: BRAND.colours.frog, alpha: 0.22 });
+
+	const mark = VARIANTS.classic.build(POND);
+	const markSize = 250;
+	paint(buf, W, mark, markSize / GRID, 96, (H - markSize) / 2 - 6, H);
+
+	const x = 400;
+	const word = wordRuns(112, x, 300);
+	const [ink, frog] = inks('dark');
+	fillPolys(buf, W, H, polygons(word.runs[0]), ink);
+	fillPolys(buf, W, H, polygons(word.runs[1]), frog);
+
+	const body = loadFont(BRAND.wordmark, 500);
+	const lines = wrap(body, BRAND.tagline, { size: 38, width: W - x - 80 });
+	lines.forEach((line, i) => {
+		const run = setText(body, line, { x: x + 4, y: 382 + i * 52, size: 38 });
+		fillPolys(buf, W, H, polygons(run.commands), '#c9d8cd');
+	});
+	return png(W, buf, H);
+}
+
+/** PNGs packed into one .ico, which every browser still asks for. */
+function ico(images) {
+	const head = Buffer.alloc(6 + images.length * 16);
+	head.writeUInt16LE(0, 0);
+	head.writeUInt16LE(1, 2);
+	head.writeUInt16LE(images.length, 4);
+	let offset = head.length;
+	images.forEach(({ size, data }, i) => {
+		const at = 6 + i * 16;
+		head[at] = size >= 256 ? 0 : size;
+		head[at + 1] = size >= 256 ? 0 : size;
+		head.writeUInt16LE(1, at + 4);
+		head.writeUInt16LE(32, at + 6);
+		head.writeUInt32LE(data.length, at + 8);
+		head.writeUInt32LE(offset, at + 12);
+		offset += data.length;
+	});
+	return Buffer.concat([head, ...images.map((i) => i.data)]);
 }
 
 // ----------------------------------------------------------------- emit ---
@@ -301,7 +539,31 @@ emit(
 	join(staticDir, 'manifest.webmanifest'),
 	Buffer.from(JSON.stringify(manifest('classic'), null, '\t') + '\n')
 );
-emit(join(staticDir, 'wordmark.svg'), Buffer.from(wordmark()));
+emit(join(staticDir, 'logo.svg'), Buffer.from(logo('dark')));
+emit(join(staticDir, 'logo-light.svg'), Buffer.from(logo('light')));
+emit(join(staticDir, 'logo-mark.svg'), toSvg(classic));
+
+// Favicons: the SVG above for browsers that take one, these for the rest.
+const fav16 = renderIcon(classic, 16);
+const fav32 = renderIcon(classic, 32);
+emit(join(staticDir, 'favicon-16.png'), fav16);
+emit(join(staticDir, 'favicon-32.png'), fav32);
+emit(
+	join(staticDir, 'favicon.ico'),
+	ico([
+		{ size: 16, data: fav16 },
+		{ size: 32, data: fav32 }
+	])
+);
+emit(join(staticDir, 'apple-touch-icon.png'), renderIcon(classic, 180, { bleed: true }));
+emit(join(staticDir, 'og.png'), renderShare());
+
+// The browser extension's toolbar and store icons, the same mark.
+const extensionIcons = join(here, '..', '..', 'extension', 'public', 'icon');
+for (const size of [16, 32, 48, 96, 128]) {
+	writeFileSync(join(extensionIcons, `${size}.png`), renderIcon(classic, size));
+	written.push(`extension/public/icon/${size}.png`);
+}
 
 function manifest(id) {
 	const prefix = id === 'classic' ? '' : `mascots/${id}-`;
@@ -311,9 +573,9 @@ function manifest(id) {
 	void prefix;
 
 	return {
-		name: 'Frog',
-		short_name: 'Frog',
-		description: 'Your self-hosted film and TV diary.',
+		name: BRAND.name,
+		short_name: BRAND.name,
+		description: BRAND.description,
 		id: '/',
 		start_url: '/',
 		scope: '/',
@@ -334,25 +596,64 @@ function manifest(id) {
 	};
 }
 
-/** The wordmark: mascot plus "Frog" set in the app's own type stack. */
-function wordmark() {
-	const mark = VARIANTS.classic
-		.build(POND)
-		.map((s) => s)
-		.map((s) => s);
-	const inner = toSvg(mark)
+/**
+ * The logo: the mark and the wordmark, the letters as outlines so the file
+ * looks the same wherever it is opened. `ground` is what it sits on.
+ */
+function logo(ground) {
+	const mark = toSvg(VARIANTS.classic.build(POND))
 		.replace(/^<svg[^>]*>\n?/, '')
 		.replace(/<\/svg>\n?$/, '')
 		.trim();
-
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 64" width="230" height="64" role="img" aria-label="Frog">
+	const word = wordRuns(44, 74, 47);
+	const [ink, frog] = inks(ground);
+	const width = Math.ceil(74 + word.width + 4);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 64" width="${width}" height="64" role="img" aria-label="${BRAND.name}">
   <g transform="translate(2 2) scale(0.94)">
-    ${inner}
+    ${mark}
   </g>
-  <text x="76" y="46" font-family="Segoe UI Variable Display, Segoe UI, -apple-system, Helvetica, Arial, sans-serif"
-        font-size="40" font-weight="700" letter-spacing="-1.2" fill="${POND.skin}">Frog</text>
+  <path fill="${ink}" d="${pathData(word.runs[0])}"/>
+  <path fill="${frog}" d="${pathData(word.runs[1])}"/>
 </svg>
 `;
+}
+
+writeAppHtml();
+
+/**
+ * The page's own name, description and share card, between the brand
+ * markers in app.html, so a link shared anywhere reads the brand.json name.
+ */
+function writeAppHtml() {
+	const file = join(here, '..', 'src', 'app.html');
+	const html = readFileSync(file, 'utf8');
+	const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	const lines = [
+		`<meta name="application-name" content="${esc(BRAND.name)}" />`,
+		`<meta name="apple-mobile-web-app-title" content="${esc(BRAND.name)}" />`,
+		`<meta name="description" content="${esc(BRAND.description)}" />`,
+		`<meta property="og:site_name" content="${esc(BRAND.name)}" />`,
+		`<meta property="og:type" content="website" />`,
+		`<meta property="og:title" content="${esc(BRAND.name)}" />`,
+		`<meta property="og:description" content="${esc(BRAND.tagline)}" />`,
+		`<meta property="og:image" content="/og.png" />`,
+		`<meta property="og:image:width" content="1200" />`,
+		`<meta property="og:image:height" content="630" />`,
+		`<meta name="twitter:card" content="summary_large_image" />`,
+		`<title>${esc(BRAND.name)}</title>`
+	];
+	const block = /(<!-- brand:[^>]*-->\r?\n)[\s\S]*?(\t*<!-- \/brand -->)/;
+	// Keep the file's own line endings (a Windows checkout has CRLF).
+	const eol = html.includes('\r\n') ? '\r\n' : '\n';
+	if (!block.test(html)) throw new Error('app.html has lost its brand markers');
+	const next = html.replace(
+		block,
+		(_, open, close) => open + lines.map((l) => `\t\t${l}${eol}`).join('') + close
+	);
+	if (next !== html) {
+		writeFileSync(file, next);
+		written.push('src/app.html');
+	}
 }
 
 console.log(`wrote ${written.length} files:`);

@@ -207,7 +207,7 @@ pub async fn set_device(
 ) -> AppResult<Json<Value>> {
     let Some(form) = FORMS.into_iter().find(|f| *f == body.form) else {
         return Err(AppError::BadRequest(
-            "That kind of device is not one Frog knows.".into(),
+            "That kind of device is not one we know.".into(),
         ));
     };
     let hash = auth::token_fingerprint(&auth.token);

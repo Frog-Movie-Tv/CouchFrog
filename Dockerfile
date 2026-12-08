@@ -16,6 +16,8 @@ COPY frontend/ ./
 # The build turns the release notes into the JSON the What's new page reads,
 # and the script looks for them beside the frontend directory.
 COPY RELEASE-NOTES.md /RELEASE-NOTES.md
+# The brand (name, colours, wordmark face) is one file beside both halves.
+COPY brand.json /brand.json
 RUN npm run build
 
 
@@ -32,6 +34,8 @@ RUN mkdir -p src \
 	&& rm -rf src
 
 COPY backend/ ./
+# build.rs reads the brand from beside the crate, which here is /.
+COPY brand.json /brand.json
 # Cargo keys off mtime, and the stub above is newer than the real sources.
 RUN touch src/main.rs src/lib.rs && cargo build --release --locked
 

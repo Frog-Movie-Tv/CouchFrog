@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { addFrom } from '#lib/add';
@@ -187,7 +188,7 @@
 </script>
 
 <svelte:head>
-	<title>{e ? e.title.name : 'Event'} · Frog</title>
+	<title>{pageTitle(e ? e.title.name : 'Event')}</title>
 </svelte:head>
 
 {#if failed}

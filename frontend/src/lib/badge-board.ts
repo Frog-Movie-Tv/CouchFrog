@@ -5,6 +5,7 @@
  */
 
 import type { BadgeBoard, BadgeCondition, BadgeGroup, HeldBadge, LockedBadge } from './types';
+import { NAME } from '#lib/brand';
 
 export interface BadgeCard {
 	id: number;
@@ -36,10 +37,10 @@ export const GROUPS: { id: BadgeGroup; label: string; about: string }[] = [
 	{ id: 'taste', label: 'Taste', about: 'What you watch and how you rate it.' },
 	{ id: 'anime', label: 'Anime and manga', about: 'Episodes, films and chapters.' },
 	{ id: 'events', label: 'Events', about: 'Ready before the big ones, and there when they open.' },
-	{ id: 'frog', label: 'Your Frog', about: 'Your library, your shelves and your people.' },
+	{ id: 'frog', label: `Your ${NAME}`, about: 'Your library, your shelves and your people.' },
 	{ id: 'collector', label: 'Collector', about: 'Badges for badges.' },
-	{ id: 'custom', label: 'Made on this Frog', about: 'Made here, earned like any other.' },
-	{ id: 'given', label: 'Given by hand', about: 'From the people who run this Frog.' }
+	{ id: 'custom', label: 'Made here', about: 'Made here, earned like any other.' },
+	{ id: 'given', label: 'Given by hand', about: `From the people who run ${NAME}.` }
 ];
 
 export const DIFFICULTY = ['Easy', 'Medium', 'Hard', 'Very hard', 'Legendary'];
@@ -58,7 +59,7 @@ export const LADDERS: Record<string, string> = {
 	rewatches: 'Rewatches',
 	extension: 'Browser extension',
 	favourites: 'Favourites',
-	years: 'Years on Frog',
+	years: `Years on ${NAME}`,
 	together: 'Watched together',
 	anime: 'Anime',
 	seasons: 'Seasons finished',
@@ -99,7 +100,7 @@ export const COUNTS: { id: string; label: string; reads: (n: string) => string }
 		label: 'Logged by the browser extension',
 		reads: (n) => `${n} logged by the browser extension`
 	},
-	{ id: 'years', label: 'Years on Frog', reads: (n) => `${n} years on Frog` }
+	{ id: 'years', label: `Years on ${NAME}`, reads: (n) => `${n} years on ${NAME}` }
 ];
 
 /** "25 films", or nothing for a count Frog does not know. */

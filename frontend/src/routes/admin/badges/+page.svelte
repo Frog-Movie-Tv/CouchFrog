@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
@@ -35,7 +36,7 @@
 	});
 </script>
 
-<svelte:head><title>Badges · Frog</title></svelte:head>
+<svelte:head><title>{pageTitle('Badges')}</title></svelte:head>
 
 <div class="page">
 	<header class="page-head">

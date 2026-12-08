@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { sameTitle, titleHref, titleKey } from '#lib/titles';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -490,7 +491,7 @@
 </script>
 
 <svelte:head>
-	<title>Search · Frog</title>
+	<title>{pageTitle('Search')}</title>
 </svelte:head>
 
 {#snippet titleCard(item: SearchItem)}

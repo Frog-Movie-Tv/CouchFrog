@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { api, img } from '#lib/api';
 	import { eventDay } from '#lib/events';
 	import { toasts } from '#lib/toast.svelte';
@@ -77,7 +78,7 @@
 {#if loading}
 	<p class="muted">Loading…</p>
 {:else if !events.length}
-	<Empty art="none" title="No events" hint="Events come with Frog's releases." />
+	<Empty art="none" title="No events" hint="Events come with {NAME}'s releases." />
 {:else}
 	<ul class="events">
 		{#each events as e (e.slug)}

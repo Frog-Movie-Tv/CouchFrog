@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import Spinner from '#lib/components/Spinner.svelte';
 
@@ -8,6 +9,6 @@
 	});
 </script>
 
-<svelte:head><title>Diary · Frog</title></svelte:head>
+<svelte:head><title>{pageTitle('Diary')}</title></svelte:head>
 
 <Spinner label="Opening your diary" />

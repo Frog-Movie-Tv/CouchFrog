@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
 	import Empty from '#lib/components/Empty.svelte';
@@ -284,7 +285,7 @@
 </script>
 
 <svelte:head>
-	<title>Administration · Frog</title>
+	<title>{pageTitle('Administration')}</title>
 </svelte:head>
 
 <div class="page">
@@ -453,7 +454,8 @@
 					{#if fresh}
 						<div class="fresh card">
 							<p>
-								<strong>Copy this now.</strong> It is shown once — Frog keeps only a fingerprint of it.
+								<strong>Copy this now.</strong> It is shown once — {NAME} keeps only a fingerprint of
+								it.
 							</p>
 							<code>{linkFor(fresh)}</code>
 							<button class="btn" onclick={() => copy(linkFor(fresh!))}>

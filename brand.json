@@ -1,0 +1,43 @@
+{
+  "name": "CouchFrog",
+  "slug": "couchfrog",
+  "organisation": "Frog",
+  "tagline": "Every film, show, anime, manga and book you love – on one couch.",
+  "description": "Track films, shows, anime, manga and books, and see what your friends are watching.",
+  "repository": "https://github.com/Frog-Movie-Tv/Frog",
+  "colours": {
+    "pond": "#07120e",
+    "frog": "#6cc46b",
+    "frogDeep": "#2f7d46",
+    "lily": "#9be27a",
+    "cream": "#fbfaf1"
+  },
+  "wordmark": "bricolage",
+  "wordmarkTone": "two",
+  "fonts": {
+    "bricolage": {
+      "package": "@fontsource/bricolage-grotesque",
+      "family": "Bricolage Grotesque",
+      "weight": 800,
+      "tracking": -0.035
+    },
+    "fredoka": {
+      "package": "@fontsource/fredoka",
+      "family": "Fredoka",
+      "weight": 600,
+      "tracking": -0.01
+    },
+    "outfit": {
+      "package": "@fontsource/outfit",
+      "family": "Outfit",
+      "weight": 700,
+      "tracking": -0.03
+    },
+    "sora": {
+      "package": "@fontsource/sora",
+      "family": "Sora",
+      "weight": 700,
+      "tracking": -0.045
+    }
+  }
+}

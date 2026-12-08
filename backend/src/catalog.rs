@@ -359,9 +359,10 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
         ExternalId::Tmdb { kind, id: tmdb_id } => ensure_tmdb(state, id, kind, *tmdb_id).await,
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
         ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
-        ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(
-            "Frog reads titles from TMDB, AniList or Open Library.".into(),
-        )),
+        ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(format!(
+            "{} reads titles from TMDB, AniList or Open Library.",
+            crate::brand::NAME
+        ))),
     }
 }
 

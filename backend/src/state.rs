@@ -52,7 +52,7 @@ impl AppState {
             looking_up: Arc::default(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
-                .user_agent(concat!("Frog/", env!("CARGO_PKG_VERSION")))
+                .user_agent(crate::brand::USER_AGENT)
                 .build()
                 .unwrap_or_default(),
         }

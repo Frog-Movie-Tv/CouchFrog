@@ -173,7 +173,7 @@ test("Frog's own backup comes back with its ids, rating, favourite and first wat
 			['Game of Thrones', 'tv', 1399, null, null, 'dropped', false, null]
 		]
 	);
-	await assert.rejects(rows('frog', 'other.json', '{"format":"other"}'), /not a Frog backup/);
+	await assert.rejects(rows('frog', 'other.json', '{"format":"other"}'), /not a \S+ backup/);
 });
 
 test('a backup names titles by provider ids, never by the Frog id it carries', async () => {

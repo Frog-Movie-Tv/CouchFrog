@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { NAME } from '#lib/brand';
 
 /** What a page says when the thing it shows could not be loaded. */
 export interface Failure {
@@ -25,7 +26,7 @@ export function failure(e: unknown, missing: { title: string; hint: string }): F
 		return {
 			missing: false,
 			heading: 'Offline',
-			title: "Can't reach Frog",
+			title: `Can't reach ${NAME}`,
 			hint: 'Check your connection and try again.'
 		};
 	}
@@ -42,7 +43,7 @@ export function failure(e: unknown, missing: { title: string; hint: string }): F
 			missing: false,
 			heading: 'Unavailable',
 			title: "Details aren't available",
-			hint: "This Frog isn't connected to TMDB yet."
+			hint: `${NAME} isn't connected to TMDB yet.`
 		};
 	}
 	return {

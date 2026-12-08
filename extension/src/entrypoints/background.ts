@@ -35,6 +35,7 @@ import type {
 	ToastAction,
 	ToContent
 } from '../lib/types.ts';
+import { NAME } from '../lib/brand.ts';
 
 /** How long Undo stays on the page after a log. */
 const UNDO_SECONDS = 10;
@@ -113,7 +114,7 @@ async function badge(tabId: number) {
 	const m = t?.resolution?.match ?? null;
 	let text = '';
 	let colour = COLOURS.guess;
-	let title = 'Frog';
+	let title = NAME;
 	if (t && t.state !== 'idle') {
 		if (t.state === 'resolving') {
 			text = '…';
@@ -127,7 +128,7 @@ async function badge(tabId: number) {
 					: t.state === 'seen'
 						? `${what}, already watched`
 						: t.state === 'queued'
-							? `${what}, waiting to reach Frog`
+							? `${what}, waiting to reach ${NAME}`
 							: `${what} (${m.confidence === 'exact' ? 'sure' : m.confidence === 'likely' ? 'likely' : 'a guess'})`;
 		} else {
 			text = '?';
@@ -212,7 +213,7 @@ async function refresh(tabId: number) {
 	} catch (e) {
 		t.resolveKey = null;
 		t.state = 'unknown';
-		console.warn('Frog could not resolve this page', e instanceof Error ? e.message : e);
+		console.warn(`${NAME} could not resolve this page`, e instanceof Error ? e.message : e);
 	}
 	await badge(tabId);
 }
@@ -278,7 +279,7 @@ async function decide(tabId: number) {
 	if (!m) {
 		await toast(
 			tabId,
-			'What are you watching? Open Frog in the toolbar to pick it.',
+			`What are you watching? Open ${NAME} in the toolbar to pick it.`,
 			[{ label: 'OK', action: 'dismiss' }],
 			ASK_SECONDS
 		);
@@ -292,7 +293,7 @@ async function decide(tabId: number) {
 	const what = label(m.name, m.season, m.episode);
 	await toast(
 		tabId,
-		loggable ? `Log ${what}?` : `Watching ${m.name}? Pick the episode in Frog’s toolbar button.`,
+		loggable ? `Log ${what}?` : `Watching ${m.name}? Pick the episode in ${NAME}’s toolbar button.`,
 		loggable
 			? [
 					{ label: 'Log', action: 'log', primary: true },
@@ -369,7 +370,7 @@ async function logMatch(
 	} else if (result.outcome === 'refused') {
 		await toast(
 			tabId,
-			`Frog could not log ${what}. ${result.message}`,
+			`${NAME} could not log ${what}. ${result.message}`,
 			[{ label: 'OK', action: 'dismiss' }],
 			ASK_SECONDS
 		);
@@ -377,8 +378,8 @@ async function logMatch(
 		await toast(
 			tabId,
 			result.outcome === 'reconnect'
-				? `${what} is saved. Frog did not accept the token; reconnect in the extension’s settings.`
-				: `${what} is saved and reaches Frog as soon as it can.`,
+				? `${what} is saved. ${NAME} did not accept the token; reconnect in the extension’s settings.`
+				: `${what} is saved and reaches ${NAME} as soon as it can.`,
 			[{ label: 'Undo', action: 'undo' }],
 			UNDO_SECONDS
 		);
@@ -572,7 +573,7 @@ export default defineBackground(() => {
 			if (msg.action === 'not-this') {
 				const open = (browser.action as { openPopup?: () => Promise<void> }).openPopup;
 				void (open ? open() : Promise.reject()).catch(() =>
-					toast(tab, 'Open Frog in the toolbar to pick what you are watching.', [], 8)
+					toast(tab, `Open ${NAME} in the toolbar to pick what you are watching.`, [], 8)
 				);
 			}
 			return;

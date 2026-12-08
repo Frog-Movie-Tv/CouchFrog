@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { titleHref, titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
 	import { untrack } from 'svelte';
@@ -224,7 +225,7 @@
 </script>
 
 <svelte:head>
-	<title>Frog</title>
+	<title>{NAME}</title>
 </svelte:head>
 
 {#if loading && !data}

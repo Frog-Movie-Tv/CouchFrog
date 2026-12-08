@@ -108,6 +108,8 @@ docs/CONTRIBUTING.md  how the two of us work on it
 docs/DEPLOY-ORACLE.md the live deployment, and the research behind it
 docs/EXTENSION.md   the browser extension: install, tokens, detection, site rules
 RELEASE-NOTES.md        source of truth for release notes (parsed into the app)
+brand.json              the product's name, tagline, colours and wordmark face; read by
+                        the frontend, the extension, backend/build.rs and `npm run icons`
 ```
 
 ## Where new code goes
@@ -229,7 +231,10 @@ each with its own throwaway database.
 - Dropdowns use `Select.svelte`, not native `<select>`.
 - Destructive actions use `toasts.undoable(…)`, not a confirm dialog.
 - Empty states use `Empty` with `art`, a short title and one clear action.
-- Every route sets `<svelte:head><title>Name · Frog</title></svelte:head>`.
+- Every route sets `<svelte:head><title>{pageTitle('Name')}</title></svelte:head>`
+  (`#lib/brand`). Never write the product's name in code or copy: it is
+  `NAME` in the frontend and the extension, `brand::NAME` (or
+  `env!("BRAND_NAME")` inside `concat!`) in Rust.
 - New API routes go behind the `Auth` extractor — or `AdminAuth`, which
   refuses anyone below administrator — and get added to the auth-wall test in
   `e2e/smoke.spec.ts`.
@@ -291,6 +296,29 @@ when the owner asks.
 
 What each part of Frog does and why, learned while building it. Read the
 part you are about to touch; change it when the code changes.
+
+- **The brand is one file** (`brand.json`, `backend/src/brand.rs`,
+  `frontend/src/lib/brand.ts`, `extension/src/lib/brand.ts`). The product
+  is CouchFrog, made by Frog (the organisation, which keeps the repository,
+  the image and the code's own names: the `frog` binary, `FROG_*`
+  variables, `frog_session`, `frog-library` backups). A rename is the
+  `name` line there plus `npm run icons`, which redraws every logo, icon,
+  the share picture (`og.png`) and the extension's icons from it, and
+  writes the name, description and share card into `app.html` between its
+  brand markers. The logo's letters are outlines taken from the bundled
+  font (`scripts/wordmark.mjs`, opentype.js placing glyph by glyph, since
+  it trips over some fonts' substitutions), so no logo file needs a font.
+  The wordmark face is `"wordmark"` there; all four candidates are
+  declared in `app.css` and only the chosen one is ever fetched outside
+  `/dev/brand`, the page that compares them in every theme. Addresses are
+  never in code: `APP_URL`, `API_URL`, `STATUS_URL` and `CALENDAR_URL`
+  come from the environment (`brand::links`) and reach the app as
+  `/api/health`'s `links`, each missing until set.
+- **The mascot is one outline with light on it** (`scripts/mascots.mjs`):
+  head and eye bumps as a single path, skin lit from above, a ring round
+  each eye. The PNGs come from the same shapes through `make-icons.mjs`'s
+  own rasteriser, which fills paths by scanline (a per-sample test was
+  far too slow at 512 px) and knows linear and radial gradients.
 
 - **Air times and notifications** (`backend/src/airtime.rs`, `tvmaze.rs`,
   `announce.rs`). `airtime::resolve` gives each TMDB episode its day and,

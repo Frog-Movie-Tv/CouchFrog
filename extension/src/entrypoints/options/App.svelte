@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '../../lib/brand.ts';
 	import { browser } from 'wxt/browser';
 	import { ask } from '../../lib/ask.ts';
 	import Pip from '../../lib/Pip.svelte';
@@ -63,7 +64,7 @@
 			return;
 		}
 		if (!(await granted)) {
-			problem = 'Frog needs to read the sites you watch on to find what plays.';
+			problem = `${NAME} needs to read the sites you watch on to find what plays.`;
 			return;
 		}
 		busy = true;
@@ -85,7 +86,7 @@
 	async function disconnect() {
 		settings = await store.saveSettings({ token: '' });
 		me = null;
-		status = 'Disconnected. Revoke the token in Frog if you no longer need it.';
+		status = `Disconnected. Revoke the token in ${NAME} if you no longer need it.`;
 	}
 
 	async function save(change: Partial<Settings>) {
@@ -131,7 +132,7 @@
 		}
 		const rule = checkRule(parsed);
 		if (!rule) {
-			editing.error = 'That is not a rule Frog understands.';
+			editing.error = `That is not a rule ${NAME} understands.`;
 			return;
 		}
 		void saveRules({ ...rules, [editing.domain]: rule });
@@ -197,11 +198,13 @@
 	const when = (iso: string) => new Date(iso).toLocaleDateString();
 </script>
 
+<svelte:head><title>{NAME} · Settings</title></svelte:head>
+
 <main>
 	<header>
 		<Pip size={44} />
 		<div>
-			<h1>Frog</h1>
+			<h1>{NAME}</h1>
 			<p class="faint">Logs what you watch on any site.</p>
 		</div>
 	</header>
@@ -210,7 +213,7 @@
 	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
 	<section class="card">
-		<h2>Your Frog</h2>
+		<h2>Your {NAME}</h2>
 		{#if me}
 			<p>Connected as <strong>{me.username}</strong> at {settings?.url}.</p>
 		{:else}
@@ -273,7 +276,7 @@
 			<label class="row">
 				<span>
 					<strong>Always ask first</strong>
-					<span class="faint">Even when Frog is sure what is playing.</span>
+					<span class="faint">Even when {NAME} is sure what is playing.</span>
 				</span>
 				<input
 					type="checkbox"

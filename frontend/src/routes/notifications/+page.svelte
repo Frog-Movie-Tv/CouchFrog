@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { addFrom, chooseStatus } from '#lib/add';
 	import { api, img } from '#lib/api';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -288,7 +289,7 @@
 				};
 			case 'update':
 				return {
-					text: `Frog is now ${text('version') ?? 'up to date'}`,
+					text: `${NAME} is now ${text('version') ?? 'up to date'}`,
 					detail: "See what's new",
 					href: '/whats-new',
 					icon: 'sparkle'
@@ -326,7 +327,7 @@
 </script>
 
 <svelte:head>
-	<title>Notifications · Frog</title>
+	<title>{pageTitle('Notifications')}</title>
 </svelte:head>
 
 <div class="page">

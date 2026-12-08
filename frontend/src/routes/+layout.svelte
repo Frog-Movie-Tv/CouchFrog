@@ -9,6 +9,7 @@
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
 	import ContextMenu from '#lib/components/ContextMenu.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import { NAME, applyBrand } from '#lib/brand';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
@@ -27,6 +28,8 @@
 	import { MAX_TABS, NAV_PAGES, settings } from '#lib/settings.svelte';
 	import type { IconName } from '#lib/components/Icon.svelte';
 	import type { Snippet } from 'svelte';
+
+	applyBrand();
 
 	let { children }: { children: Snippet } = $props();
 
@@ -289,11 +292,11 @@
 <svelte:window onkeydown={closeMore} />
 
 {#if !checked}
-	<div class="boot"><Spinner label="Starting Frog" /></div>
+	<div class="boot"><Spinner label="Starting {NAME}" /></div>
 {:else}
 	{#if showChrome}
 		<header class="bar" bind:this={barEl}>
-			<a class="brand hit" href="/" aria-label="Frog, home">
+			<a class="brand hit" href="/" aria-label="{NAME}, home">
 				<Logo size={28} word />
 			</a>
 
@@ -700,6 +703,12 @@
 
 	@media (max-width: 760px) {
 		.links {
+			display: none;
+		}
+
+		/* The name fits beside search and you down to 320px, but not beside a
+		   warning as well: then the mascot stands for it. */
+		.bar:has(.right .warn) .brand :global(.word) {
 			display: none;
 		}
 

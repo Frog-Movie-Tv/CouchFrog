@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND, NAME, pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
@@ -28,7 +29,7 @@
 		try {
 			if (setup) {
 				await api.setup(username, password);
-				toasts.push('Account created. Welcome to Frog.');
+				toasts.push(`Account created. Welcome to ${NAME}.`);
 			} else {
 				await api.login(username, password, remember, askCode ? code : undefined);
 			}
@@ -54,20 +55,20 @@
 </script>
 
 <svelte:head>
-	<title>{setup ? 'Set up' : 'Sign in'} · Frog</title>
+	<title>{pageTitle(setup ? 'Set up' : 'Sign in')}</title>
 </svelte:head>
 
 <div class="screen">
 	<form class="card panel" onsubmit={submit}>
 		<div class="head">
 			<span class="mark"><Mascot pose="wave" size={112} /></span>
-			<h1>{setup ? 'Set up Frog' : 'Frog'}</h1>
+			<h1 class="wordmark">{setup ? `Set up ${NAME}` : NAME}</h1>
 			<p class="muted">
 				{setup
 					? 'Choose the account you will sign in with.'
 					: askCode
 						? 'Enter the code from your authenticator app.'
-						: 'Your film and television diary.'}
+						: BRAND.tagline}
 			</p>
 		</div>
 

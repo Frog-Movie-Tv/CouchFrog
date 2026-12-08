@@ -27,6 +27,7 @@
 </script>
 
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { backCloses } from '#lib/layers.svelte';
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -719,7 +720,7 @@
 		<Empty
 			art="lost"
 			title="No profile here"
-			hint="It may be private, or there is no such account on this Frog."
+			hint="It may be private, or there is no such account on {NAME}."
 		>
 			<a class="btn" href="/people">Everyone sharing</a>
 		</Empty>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import Rail from '#lib/components/Rail.svelte';
 	import StandIn from '#lib/components/StandIn.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -388,7 +389,7 @@
 </script>
 
 <svelte:head>
-	<title>Stats · Frog</title>
+	<title>{pageTitle('Stats')}</title>
 </svelte:head>
 
 {#snippet people(title: string, list: StatsPerson[], base: string, logo = false)}

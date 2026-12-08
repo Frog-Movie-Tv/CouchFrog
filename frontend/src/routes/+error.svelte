@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { page } from '$app/state';
 	import Mascot from '#lib/components/Mascot.svelte';
 
@@ -6,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>{missing ? 'Not found' : 'Something went wrong'} · Frog</title>
+	<title>{pageTitle(missing ? 'Not found' : 'Something went wrong')}</title>
 </svelte:head>
 
 <div class="page">

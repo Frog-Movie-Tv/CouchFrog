@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
 	import { DEFAULTS, settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -27,7 +28,7 @@
 		<a class="row link-row" href="/import">
 			<span class="label">
 				<strong>Import</strong>
-				<span class="faint">From another tracker or a Frog backup</span>
+				<span class="faint">From another tracker or a {NAME} backup</span>
 			</span>
 			<Icon name="chevron-right" size={18} />
 		</a>

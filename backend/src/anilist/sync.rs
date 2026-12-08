@@ -188,9 +188,15 @@ fn failure_message(e: &AppError) -> String {
     match e {
         AppError::Forbidden(m) | AppError::BadRequest(m) => m.clone(),
         AppError::Tmdb(_) | AppError::TmdbUnconfigured => {
-            "Could not reach TMDB to place your titles. Frog will try again shortly.".to_string()
+            format!(
+                "Could not reach TMDB to place your titles. {} will try again shortly.",
+                crate::brand::NAME
+            )
         }
-        _ => "Could not reach AniList. Frog will try again shortly.".to_string(),
+        _ => format!(
+            "Could not reach AniList. {} will try again shortly.",
+            crate::brand::NAME
+        ),
     }
 }
 
@@ -415,7 +421,7 @@ impl Run<'_> {
                     method: None,
                     confidence: 0,
                     note: Some(
-                        "AniList no longer shares this title's details, so Frog can't match it. It stays in your library as AniList has it.".into(),
+                        format!("AniList no longer shares this title's details, so {} can't match it. It stays in your library as AniList has it.", crate::brand::NAME),
                     ),
                     show: None,
                     candidates: Vec::new(),
@@ -453,7 +459,10 @@ impl Run<'_> {
                     outcome: "matched",
                     method: Some("kept"),
                     confidence: p.confidence.min(CONFIDENT - 1),
-                    note: Some("Kept where it was. Frog could not confirm it, so check it.".into()),
+                    note: Some(format!(
+                        "Kept where it was. {} could not confirm it, so check it.",
+                        crate::brand::NAME
+                    )),
                 },
                 candidates: p.candidates,
             })),

@@ -70,7 +70,7 @@ pub fn check_colour(
     color: Option<&str>,
     shade: Option<&str>,
 ) -> AppResult<(Option<String>, Option<String>)> {
-    let refuse = || AppError::BadRequest("That colour is not one Frog offers.".into());
+    let refuse = || AppError::BadRequest("That colour is not one on offer.".into());
     let shade = shade.map(str::trim).filter(|s| !s.is_empty());
     if shade.is_some_and(|s| !SHADES.contains(&s)) {
         return Err(refuse());
@@ -101,7 +101,7 @@ pub fn check_choice(value: &str, allowed: &[&str], what: &str) -> AppResult<Opti
         Ok(Some(value.to_string()))
     } else {
         Err(AppError::BadRequest(format!(
-            "That {what} is not one Frog offers."
+            "That {what} is not one on offer."
         )))
     }
 }

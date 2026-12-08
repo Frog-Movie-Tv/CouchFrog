@@ -72,6 +72,7 @@ import type {
 	Recommendation,
 	WaitingBadge
 } from './types';
+import { NAME } from '#lib/brand';
 
 export class ApiError extends Error {
 	constructor(
@@ -104,7 +105,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		if (init?.signal?.aborted) throw e;
 		// Offline, or the backend is down. The caller decides whether to fall
 		// back to cached data or show the banner.
-		throw new ApiError('Cannot reach Frog. Are you on the right network?', 0);
+		throw new ApiError(`Cannot reach ${NAME}. Are you on the right network?`, 0);
 	}
 
 	if (res.status === 204) return undefined as T;

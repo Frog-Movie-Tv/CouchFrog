@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { titleHref, titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
 	import { api, img } from '#lib/api';
@@ -17,31 +18,31 @@
 		{
 			key: 'check',
 			title: 'Needs a check',
-			hint: 'Frog has a likely match for these, but not a certain one. Confirm it or pick another.',
+			hint: `${NAME} has a likely match for these, but not a certain one. Confirm it or pick another.`,
 			attention: true
 		},
 		{
 			key: 'missing',
 			title: 'Not found',
-			hint: 'Nothing on TMDB looks like these yet. They are in your library as AniList has them, and Frog keeps looking. Search under another name to match one now.',
+			hint: `Nothing on TMDB looks like these yet. They are in your library as AniList has them, and ${NAME} keeps looking. Search under another name to match one now.`,
 			attention: true
 		},
 		{
 			key: 'failed',
 			title: 'Couldn’t apply',
-			hint: 'Matched, but not written to your library yet. Frog tries again at the next sync.',
+			hint: `Matched, but not written to your library yet. ${NAME} tries again at the next sync.`,
 			attention: true
 		},
 		{
 			key: 'later',
 			title: 'Coming later',
-			hint: 'Not out yet. They wait in your library, and Frog places them once TMDB lists them.',
+			hint: `Not out yet. They wait in your library, and ${NAME} places them once TMDB lists them.`,
 			attention: false
 		},
 		{ key: 'matched', title: 'Matched', hint: '', attention: false },
 		{
 			key: 'ignored',
-			title: 'Not in Frog',
+			title: `Not in ${NAME}`,
 			hint: 'You chose to leave these out. They stay on AniList as they are.',
 			attention: false
 		}
@@ -482,7 +483,7 @@
 			{/if}
 			<div class="actions">
 				{#if entry.state !== 'ignored'}
-					<button class="btn ghost small" onclick={() => ignore(entry)}>Not in Frog</button>
+					<button class="btn ghost small" onclick={() => ignore(entry)}>Not in {NAME}</button>
 				{/if}
 				<button class="btn ghost small" onclick={() => (choosing = null)}>Cancel</button>
 			</div>
@@ -502,7 +503,7 @@
 				{#if !status}
 					Checking…
 				{:else if !status.available}
-					Not set up on this Frog.
+					Not set up here yet.
 				{:else if !status.connected || leaving}
 					Your anime and manga, kept in step. Read only.
 				{:else}
@@ -539,7 +540,7 @@
 	{#if status?.connected && !leaving}
 		{#if status.needs_reconnect}
 			<p class="problem">
-				{status.error ?? 'AniList signed Frog out.'}
+				{status.error ?? `AniList signed ${NAME} out.`}
 				<button class="link" onclick={connect}>Reconnect</button>
 			</p>
 		{:else if status.error}
@@ -567,7 +568,7 @@
 					<dt>Last sync</dt>
 					<dd>{s.to_frog ? `${s.to_frog} new` : 'Up to date'}</dd>
 				</div>
-				<div title="Even while Frog is closed">
+				<div title="Even while {NAME} is closed">
 					<dt>Syncs</dt>
 					<dd>Every {status.interval_minutes ?? 3} min</dd>
 				</div>

@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { enforceDeployedCsp } from '../scripts/caddy-csp.mjs';
+import brand from '../../brand.json' with { type: 'json' };
+
+const NAME = brand.name;
+/** A page title as the app writes it: "Library · CouchFrog", or the name alone. */
+const titled = (page?: string) => new RegExp(`^${page ? `${page} · ` : ''}${NAME}$`);
 
 /**
  * These run against the real Rust binary with an empty database and no TMDB
@@ -41,7 +46,7 @@ test.describe('a cold instance', () => {
 		// has an account, and the very first request hits a server that has just
 		// started and migrated.
 		// CI's runners are slow to start the very first time; 15 seconds was flaky.
-		await expect(page.getByRole('heading', { name: 'Set up Frog' })).toBeVisible({
+		await expect(page.getByRole('heading', { name: `Set up ${NAME}` })).toBeVisible({
 			timeout: 30000
 		});
 	});
@@ -116,21 +121,21 @@ test('every page names itself in the browser tab', async ({ page }) => {
 	await signIn(page);
 
 	for (const [path, expected] of [
-		['/', /^Frog$/],
-		['/library', /^Library · Frog$/],
-		['/search', /^Search · Frog$/],
-		['/calendar', /^Calendar · Frog$/],
-		['/airing', /^Airing · Frog$/],
-		['/calendar?view=airing', /^Airing · Frog$/],
-		['/activity', /^Activity · Frog$/],
-		['/diary', /^Diary · Frog$/],
-		['/calendar?view=diary', /^Diary · Frog$/],
-		['/activity?view=diary', /^Diary · Frog$/],
-		['/stats', /^Stats · Frog$/],
-		['/settings', /^Settings · Frog$/],
-		['/about', /^About · Frog$/],
-		['/import', /^Import · Frog$/],
-		['/whats-new', /^What's new · Frog$/]
+		['/', titled()],
+		['/library', titled('Library')],
+		['/search', titled('Search')],
+		['/calendar', titled('Calendar')],
+		['/airing', titled('Airing')],
+		['/calendar?view=airing', titled('Airing')],
+		['/activity', titled('Activity')],
+		['/diary', titled('Diary')],
+		['/calendar?view=diary', titled('Diary')],
+		['/activity?view=diary', titled('Diary')],
+		['/stats', titled('Stats')],
+		['/settings', titled('Settings')],
+		['/about', titled('About')],
+		['/import', titled('Import')],
+		['/whats-new', titled("What's new")]
 	] as const) {
 		await page.goto(path);
 		await expect(page).toHaveTitle(expected);
@@ -141,7 +146,7 @@ test('an unknown address says so and leads home', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/no-such-page');
 
-	await expect(page).toHaveTitle(/^Not found · Frog$/);
+	await expect(page).toHaveTitle(titled('Not found'));
 	await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
 	await page.getByRole('link', { name: 'Go home' }).click();
 	await expect(page).toHaveURL(/\/$/);
@@ -158,7 +163,7 @@ test('a bad title or shelf address reads like Frog, not like the server', async 
 	] as const) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-		await expect(page).toHaveTitle(/^Not found · Frog$/);
+		await expect(page).toHaveTitle(titled('Not found'));
 		await expect(page.getByText(/must be|Request failed|no such/i)).toHaveCount(0);
 	}
 });
@@ -276,7 +281,14 @@ test('the importer offers every supported source and both exports', async ({ pag
 	await signIn(page);
 	await page.goto('/import');
 
-	for (const source of ['MyAnimeList', 'Letterboxd', 'IMDb', 'Trakt', 'TV Time', 'Frog backup']) {
+	for (const source of [
+		'MyAnimeList',
+		'Letterboxd',
+		'IMDb',
+		'Trakt',
+		'TV Time',
+		`${NAME} backup`
+	]) {
 		await expect(page.getByRole('button', { name: source, exact: true })).toBeVisible();
 	}
 
@@ -313,18 +325,18 @@ test('airing is a view of the calendar, and its old address opens it', async ({ 
 	// Switching views keeps one page; each view names the tab.
 	await page.getByRole('button', { name: 'Month', pressed: false }).click();
 	await expect(page).toHaveURL(/\/calendar$/);
-	await expect(page).toHaveTitle(/^Calendar · Frog$/);
+	await expect(page).toHaveTitle(titled('Calendar'));
 	await page.goto('/activity');
 	await page.getByRole('button', { name: 'Diary', pressed: false }).click();
 	await expect(page).toHaveURL(/\/activity\?view=diary$/);
-	await expect(page).toHaveTitle(/^Diary · Frog$/);
+	await expect(page).toHaveTitle(titled('Diary'));
 });
 
 test('the about page credits its sources', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/about');
 
-	await expect(page.getByRole('heading', { name: 'Frog', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
 	// The name of the release that is running, from its release notes.
 	const { version } = await (await page.request.get('/healthz')).json();
 	const releases: { version: string; codename: string }[] = await (
@@ -1523,7 +1535,7 @@ test('the app is installable: manifest and icons are served', async ({ request }
 	expect(manifest.ok()).toBeTruthy();
 
 	const json = await manifest.json();
-	expect(json.name).toContain('Frog');
+	expect(json.name).toBe(NAME);
 	expect(json.icons.length).toBeGreaterThanOrEqual(2);
 
 	for (const icon of json.icons) {
@@ -1730,7 +1742,7 @@ test('a reset link sets a new password, once', async ({ page, browser, playwrigh
 	const seen = await enforceDeployedCsp(stranger, baseURL ?? '');
 	const tab = await stranger.newPage();
 	await tab.goto(link ?? '');
-	await expect(tab).toHaveTitle('Reset password · Frog');
+	await expect(tab).toHaveTitle(`Reset password · ${NAME}`);
 	await tab.getByLabel('New password').fill('a-brand-new-pass');
 	await tab.getByRole('button', { name: 'Save password' }).click();
 	await expect(tab.getByRole('heading', { name: 'Password changed' })).toBeVisible();

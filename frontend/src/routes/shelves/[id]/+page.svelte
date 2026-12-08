@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -271,7 +272,11 @@
 
 <svelte:head>
 	<title
-		>{shelf ? `${shelf.name} · Frog` : error ? `${error.heading} · Frog` : 'Shelf · Frog'}</title
+		>{shelf
+			? `${shelf.name} · ${NAME}`
+			: error
+				? `${error.heading} · ${NAME}`
+				: pageTitle('Shelf')}</title
 	>
 </svelte:head>
 

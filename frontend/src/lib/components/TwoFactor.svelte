@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, BRAND } from '#lib/brand';
 	import { api } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -84,7 +85,7 @@
 
 	const download = $derived(
 		`data:text/plain;charset=utf-8,${encodeURIComponent(
-			`Frog recovery codes\nEach code signs you in once.\n\n${codes.join('\n')}\n`
+			`${NAME} recovery codes\nEach code signs you in once.\n\n${codes.join('\n')}\n`
 		)}`
 	);
 </script>
@@ -153,7 +154,7 @@
 			</ol>
 			<div class="actions">
 				<button class="btn" onclick={copyCodes}><Icon name="copy" size={16} /> Copy</button>
-				<a class="btn" href={download} download="frog-recovery-codes.txt">
+				<a class="btn" href={download} download="{BRAND.slug}-recovery-codes.txt">
 					<Icon name="download" size={16} /> Download
 				</a>
 				<button

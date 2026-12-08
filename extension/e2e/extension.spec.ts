@@ -234,13 +234,13 @@ test('a log Frog cannot take yet waits, and is never lost', async ({ context, ex
 	await expect.poll(async () => (await frog.calls()).resolve.length).toBeGreaterThan(0);
 	await frog.fail(true);
 	await play(page, 0.95);
-	await expect(toast(page)).toContainText('reaches Frog as soon as it can');
+	await expect(toast(page)).toContainText('reaches CouchFrog as soon as it can');
 	expect((await frog.calls()).log).toHaveLength(0);
 
 	await frog.fail(false);
 	const popup = await context.newPage();
 	await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-	await expect(popup.getByText('One watch waiting to reach Frog')).toBeVisible();
+	await expect(popup.getByText('One watch waiting to reach CouchFrog')).toBeVisible();
 	await popup.getByRole('button', { name: 'Send now' }).click();
 	await expect.poll(async () => (await frog.calls()).log.length).toBe(1);
 	expect((await frog.calls()).log[0]).toMatchObject({ title_id: 1, season: 2, episode: 7 });

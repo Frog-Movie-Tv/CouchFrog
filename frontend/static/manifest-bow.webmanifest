@@ -1,7 +1,7 @@
 {
-	"name": "Frog",
-	"short_name": "Frog",
-	"description": "Your self-hosted film and TV diary.",
+	"name": "CouchFrog",
+	"short_name": "CouchFrog",
+	"description": "Track films, shows, anime, manga and books, and see what your friends are watching.",
 	"id": "/",
 	"start_url": "/",
 	"scope": "/",

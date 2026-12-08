@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { api } from '#lib/api';
 	import { reachable } from '#lib/people.svelte';
 	import { claimPush } from '#lib/push';
@@ -129,9 +130,9 @@
 	const hint = $derived(
 		{
 			loading: '',
-			unsupported: 'This browser cannot show notifications from Frog.',
-			insecure: 'Available when Frog is opened over HTTPS.',
-			blocked: 'Blocked in this browser. Allow notifications for Frog in its site settings.',
+			unsupported: `This browser cannot show notifications from ${NAME}.`,
+			insecure: `Available when ${NAME} is opened over HTTPS.`,
+			blocked: `Blocked in this browser. Allow notifications for ${NAME} in its site settings.`,
 			off: 'On this device, the moment something happens',
 			on:
 				devices > 1
@@ -163,7 +164,7 @@
 		{ key: 'digest', label: 'Your week', hint: 'Monday morning: what you watched, what airs' },
 		{ key: 'badges', label: 'Badges', hint: 'When you earn or are given one' },
 		{ key: 'events', label: 'Events', hint: 'A week before, the day before, and when it is out' },
-		{ key: 'updates', label: 'Frog updates', hint: 'When Frog gets a new version' }
+		{ key: 'updates', label: `${NAME} updates`, hint: `When ${NAME} gets a new version` }
 	];
 
 	async function setWant(key: keyof NoticeWants, on: boolean) {

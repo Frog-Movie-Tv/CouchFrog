@@ -11,6 +11,7 @@ pub mod auth;
 pub mod awards;
 pub mod badges;
 pub mod bookshelf;
+pub mod brand;
 pub mod bulk;
 pub mod catalog;
 pub mod clock;

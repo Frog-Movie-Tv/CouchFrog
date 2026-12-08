@@ -10,6 +10,13 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/newsreader';
 @import '@fontsource-variable/jetbrains-mono';
+/* The wordmark's candidates, one weight each (brand.json picks one). A
+   @font-face costs a few bytes until a page uses its family, so only the
+   chosen face is ever fetched outside the brand page. */
+@import '@fontsource/bricolage-grotesque/800.css';
+@import '@fontsource/fredoka/600.css';
+@import '@fontsource/outfit/700.css';
+@import '@fontsource/sora/700.css';
 
 /* ---------------------------------------------------------------------------
    Frog design tokens.
@@ -106,6 +113,14 @@
 	--font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-display: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	/* The logo and hero headings only. `applyBrand` (lib/brand.ts) writes the
+	   face brand.json names; these hold until it has. */
+	--font-wordmark: var(--font-display);
+	--wordmark-weight: 800;
+	--wordmark-tracking: -0.03em;
+	/* The second half of the wordmark: the frog's own green, darker on a
+	   light theme so it still reads on white. */
+	--brand-frog: #6cc46b;
 
 	--ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 	/* A little past the mark and back, for things that spring into place. */
@@ -126,6 +141,8 @@
 /* Glass Light: the same panes in daylight. */
 :root[data-theme='glass-light'] {
 	color-scheme: light;
+
+	--brand-frog: #2f7d46;
 
 	--bg: #eef1f7;
 	--room-1: rgba(120, 170, 255, 0.55);
@@ -202,6 +219,8 @@
 /* Light: paper, under a soft lilac light. */
 :root[data-theme='light'] {
 	color-scheme: light;
+
+	--brand-frog: #2f7d46;
 
 	--bg: #f6f5f8;
 	--room-1: rgba(150, 130, 255, 0.34);
@@ -368,6 +387,13 @@ kbd,
 }
 
 /* --- shared primitives ---------------------------------------------------- */
+
+/* The brand's own face, for the logo and a hero heading that names it. */
+.wordmark {
+	font-family: var(--font-wordmark);
+	font-weight: var(--wordmark-weight);
+	letter-spacing: var(--wordmark-tracking);
+}
 
 .page {
 	max-width: 1440px;

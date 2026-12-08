@@ -215,9 +215,11 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
 pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
     let rows = export_rows(state, user_id).await?;
 
-    let mut out = String::from(
-        "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,Frog ID,AniList ID\n",
-    );
+    let mut out = String::from(concat!(
+        "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,",
+        env!("BRAND_NAME"),
+        " ID,AniList ID\n"
+    ));
     for (
         title_id,
         kind,

@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import brand from '../brand.json' with { type: 'json' };
 
 /**
  * Where Zen and Firefox look for a newer version: the newest release's
@@ -15,14 +16,14 @@ export default defineConfig({
 	modules: ['@wxt-dev/module-svelte'],
 	manifestVersion: 3,
 	manifest: ({ browser }) => ({
-		name: 'Frog',
-		description: 'Logs what you watch on any site to your Frog.',
+		name: brand.name,
+		description: `Logs what you watch on any site to ${brand.name}.`,
 		// Every site, because Frog cannot know in advance where you watch. The
 		// content script does nothing until a video plays, and only what a
 		// match needs ever leaves the browser, to your own Frog.
 		host_permissions: ['<all_urls>'],
 		permissions: ['storage', 'alarms', 'tabs'],
-		action: { default_title: 'Frog' },
+		action: { default_title: brand.name },
 		...(browser === 'firefox'
 			? {
 					browser_specific_settings: {

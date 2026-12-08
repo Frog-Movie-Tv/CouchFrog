@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '../../lib/brand.ts';
 	import { browser } from 'wxt/browser';
 	import { ask } from '../../lib/ask.ts';
 	import Pip from '../../lib/Pip.svelte';
@@ -103,11 +104,13 @@
 	);
 </script>
 
+<svelte:head><title>{NAME}</title></svelte:head>
+
 <main>
 	<header>
 		<Pip size={30} />
 		<div class="who">
-			<strong>Frog</strong>
+			<strong>{NAME}</strong>
 			{#if me}<span class="faint">{me.username}</span>{/if}
 		</div>
 		<button class="btn ghost small" onclick={() => browser.runtime.openOptionsPage()}
@@ -118,8 +121,8 @@
 	{#if connected === false}
 		<section class="card empty">
 			<Pip size={56} />
-			<h2>Connect to your Frog</h2>
-			<p class="faint">Make a token in Frog under Settings → Connections, then paste it here.</p>
+			<h2>Connect to {NAME}</h2>
+			<p class="faint">Make a token in {NAME} under Settings → Connections, then paste it here.</p>
 			<button class="btn primary" onclick={() => browser.runtime.openOptionsPage()}>Connect</button>
 		</section>
 	{:else if connected}
@@ -134,7 +137,7 @@
 							: view?.state === 'seen'
 								? 'Already watched'
 								: view?.state === 'queued'
-									? 'Waiting to reach Frog'
+									? `Waiting to reach ${NAME}`
 									: 'Playing'}
 					</span>
 					<span class="chip {m.confidence}">{CONFIDENCE[m.confidence]}</span>
@@ -229,7 +232,7 @@
 					>
 					{#if m}<button class="btn ghost" onclick={() => (searching = false)}>Back</button>{/if}
 				</div>
-				<p class="faint hint">Frog remembers your answer for {view?.domain ?? 'this site'}.</p>
+				<p class="faint hint">{NAME} remembers your answer for {view?.domain ?? 'this site'}.</p>
 			{:else}
 				<p class="faint">Nothing playing here yet.</p>
 			{/if}
@@ -241,7 +244,7 @@
 					<strong>Detect on {view.domain}</strong>
 					{#if view.allowOnly && view.ignored}
 						<span class="faint">Not one of your allowed sites.</span>
-					{:else if view.hasRule}<span class="faint">Frog knows this site.</span>{/if}
+					{:else if view.hasRule}<span class="faint">{NAME} knows this site.</span>{/if}
 				</span>
 				<input
 					type="checkbox"
@@ -258,7 +261,7 @@
 				{#if waiting.length}
 					<div class="line">
 						<span
-							>{waiting.length === 1 ? 'One watch' : `${waiting.length} watches`} waiting to reach Frog</span
+							>{waiting.length === 1 ? 'One watch' : `${waiting.length} watches`} waiting to reach {NAME}</span
 						>
 						<button class="btn small" onclick={() => onQueue({ type: 'flush' })}>Send now</button>
 					</div>

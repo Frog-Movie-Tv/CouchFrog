@@ -883,9 +883,10 @@ async fn both_exports_keep_their_shape() {
     assert_eq!(
         csv,
         format!(
-            "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,Frog ID,AniList ID\n\
+            "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,{name} ID,AniList ID\n\
              Show,70523,Dark,2015,watching,,no,{today},2,{dark},\n\
-             Film,949,\"Heat, the film\",1995,completed,85,yes,{today},1,{heat},\n"
+             Film,949,\"Heat, the film\",1995,completed,85,yes,{today},1,{heat},\n",
+            name = frog::brand::NAME
         )
     );
 }

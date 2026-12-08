@@ -73,7 +73,10 @@ impl IntoResponse for AppError {
         let message = match &self {
             AppError::Db(_) | AppError::Other(_) => {
                 tracing::error!(error = ?self, "request failed");
-                "Something went wrong inside Frog. The details are in the server log.".to_string()
+                format!(
+                    "Something went wrong inside {}. The details are in the server log.",
+                    crate::brand::NAME
+                )
             }
             AppError::Tmdb(detail) => {
                 tracing::error!(%detail, "TMDB request failed");

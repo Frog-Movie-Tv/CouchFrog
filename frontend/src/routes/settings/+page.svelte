@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -58,14 +59,14 @@
 		welcomedBack = true;
 		if (outcome === 'connected') toasts.push('AniList connected. The first sync is under way');
 		else if (outcome === 'signed-out')
-			toasts.push('Sign in to Frog, then connect AniList', 'error');
+			toasts.push(`Sign in to ${NAME}, then connect AniList`, 'error');
 		else toasts.push('AniList did not finish connecting. Try again', 'error');
 		void goto('/settings#connections', { replace: true, shallow: true, state: {} });
 	});
 </script>
 
 <svelte:head>
-	<title>Settings · Frog</title>
+	<title>{pageTitle('Settings')}</title>
 </svelte:head>
 
 <div class="page">
@@ -107,7 +108,7 @@
 				<section class="block">
 					<div class="section-head"><h2>Connections</h2></div>
 					<p class="faint intro">
-						Keep Frog in step with the other places you track what you watch.
+						Keep {NAME} in step with the other places you track what you watch.
 					</p>
 					<AniListConnect />
 					<BrowserExtension />

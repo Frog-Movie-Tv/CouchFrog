@@ -13,6 +13,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Highlights
 
+- **Meet CouchFrog.** A new name and a new wordmark, with a sharper frog
+  for the icon, the tab and the toolbar. Links you share now show a card
+  of their own.
+
 - **A calmer title page.** Status, rating, favourite and shelves sit together,
   with everything else, Remove last, behind one "…". On a phone the logo,
   your progress and every control fit the first screen, the overview opens
