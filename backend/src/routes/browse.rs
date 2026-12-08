@@ -99,6 +99,7 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         return Ok(Vec::new());
     }
     let mut found = anilist::media::manga_found(state, named, term).await?;
+    crate::sift::sift(&mut found, term);
     annotate_library(state, user_id, &mut found).await?;
     Ok(found
         .into_iter()
@@ -119,6 +120,7 @@ pub async fn books(
         return Ok(Json(json!({ "books": [] })));
     }
     let mut found = crate::openlibrary::search(&state, term).await?;
+    crate::sift::sift(&mut found, term);
     annotate_library(&state, auth.user_id(), &mut found).await?;
     Ok(Json(json!({ "books": found })))
 }
@@ -200,8 +202,8 @@ struct Studio {
 /// several entries for one studio, usually only one of them with a logo: that
 /// is why so many came up blank. Entries with the same name become one, the
 /// one with a logo, and a logo-less one only stays if its name answers what
-/// was typed. A studio with no logo anywhere keeps its initial; nothing is
-/// guessed.
+/// was typed. A studio with no logo anywhere is drawn by its name alone;
+/// nothing is guessed.
 async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let typed = text::words(term);
     let raw = state.tmdb.search_company(term).await?;
@@ -251,9 +253,8 @@ async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     found.sort_by_key(|s| (s.rank, s.order));
     found.truncate(20);
 
-    // A studio with no logo is often a shell with nothing to its name, whose
-    // page would be empty: those go. One whose titles this Frog holds, or
-    // that has a logo, is kept without asking.
+    // A studio with nothing to its name would open on an empty page: those
+    // go, logo or not. One whose titles this Frog holds is kept without asking.
     let ids: Vec<i64> = found
         .iter()
         .filter_map(|s| s.value["id"].as_i64())
@@ -261,7 +262,7 @@ async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let held = studios::held(&state.pool, &ids).await?;
     let checks = found.iter().map(|s| {
         let id = s.value["id"].as_i64().unwrap_or(0);
-        let ask = s.value["logo_path"].is_null() && !held.contains(&id);
+        let ask = !held.contains(&id);
         async move { !ask || has_titles(state, id).await }
     });
     let keep = futures_util::future::join_all(checks).await;

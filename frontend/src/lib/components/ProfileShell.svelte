@@ -8,6 +8,8 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api';
 	import Empty from './Empty.svelte';
+	import Icon from './Icon.svelte';
+	import ProfileSettings from './ProfileSettings.svelte';
 	import LoadFailed from './LoadFailed.svelte';
 	import ProfileHeader, { type ProfileTab } from './ProfileHeader.svelte';
 	import Spinner from './Spinner.svelte';
@@ -68,6 +70,16 @@
 			});
 	}
 
+	/** Your own profile, open as its editor: `?edit` in its address. */
+	const editing = $derived(!!profile?.me && page.url.searchParams.has('edit'));
+	const base = $derived(`/people/${encodeURIComponent(username)}`);
+	// Back from the editor: read the profile again, to show what was changed.
+	let wasEditing = false;
+	$effect(() => {
+		if (wasEditing && !editing) load(username);
+		wasEditing = editing;
+	});
+
 	const shownName = $derived(profile?.display_name || profile?.username || '');
 	/*
 	 * The profile's own colour, on this page only and for everyone who opens
@@ -114,6 +126,15 @@
 		>
 			<a class="btn" href="/people">Everyone sharing</a>
 		</Empty>
+	{:else if editing}
+		<div class="editor">
+			<div class="editor-head">
+				<a class="back faint hit" href={base}><Icon name="chevron-left" size={16} /> Profile</a>
+				<h1>Edit profile</h1>
+				<a class="btn primary" href={base}>Done</a>
+			</div>
+			<ProfileSettings />
+		</div>
 	{:else}
 		<div class="profile" class:vertical={profile.banner_layout === 'vertical'}>
 			<ProfileHeader {profile} {tab} />
@@ -125,6 +146,34 @@
 </div>
 
 <style>
+	.editor {
+		max-width: 960px;
+		margin: 0 auto;
+		padding-top: 8px;
+	}
+
+	.bleed .editor {
+		padding-inline: var(--page-pad);
+	}
+
+	.editor-head {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: end;
+		gap: 4px 16px;
+		margin-bottom: 22px;
+	}
+
+	.editor-head .back {
+		grid-column: 1 / -1;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		width: fit-content;
+		font-size: 0.86rem;
+		text-decoration: none;
+	}
+
 	/* Across the top, the banner runs from edge to edge of the window, past
 	   the page's 1440px, as a title page's picture does; what is under it
 	   keeps the page's column. */

@@ -168,7 +168,7 @@
 				{#if logo}
 					<img src={logo} alt="" />
 				{:else}
-					<span aria-hidden="true">{studio.name?.slice(0, 1) ?? '?'}</span>
+					<Icon name="film" size={34} />
 				{/if}
 			</div>
 			<div class="info">

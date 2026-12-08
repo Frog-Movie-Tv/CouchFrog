@@ -920,10 +920,47 @@ struct EntryOfTitle {
 ///
 /// A library of six hundred titles was eighteen hundred queries and over a
 /// second before the page could draw.
+/// Which half of a library: what is watched, or what is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shelf {
+    /// Films and shows: the Library.
+    Watch,
+    /// Manga and books: the Bookshelf.
+    Read,
+}
+
+impl Shelf {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "watch" => Some(Self::Watch),
+            "read" => Some(Self::Read),
+            _ => None,
+        }
+    }
+
+    /// The kinds on it, as a SQL list.
+    fn kinds(self) -> &'static str {
+        match self {
+            Self::Watch => "('movie', 'tv')",
+            Self::Read => "('manga', 'book')",
+        }
+    }
+
+    /// Whether a kind belongs on it.
+    pub fn holds(self, kind: &str) -> bool {
+        match self {
+            Self::Watch => matches!(kind, "movie" | "tv"),
+            Self::Read => matches!(kind, "manga" | "book"),
+        }
+    }
+}
+
 /// What the library page narrows by.
 #[derive(Debug, Default)]
 pub struct LibraryFilter {
     pub status: Option<String>,
+    /// Which half. Left out, everything but books, as before the split.
+    pub shelf: Option<Shelf>,
     pub kind: Option<String>,
     pub genre: Option<String>,
     /// A name, typed by a person.
@@ -937,13 +974,17 @@ impl LibraryFilter {
     /// Everything but the status, which `library_counts` must not narrow by.
     fn push_without_status(&self, q: &mut QueryBuilder<Sqlite>) {
         // Books are on the bookshelf, and in the library only when asked for.
+        if let Some(shelf) = self.shelf {
+            q.push(" AND t.kind IN ").push(shelf.kinds());
+        }
         match &self.kind {
             Some(kind) => {
                 q.push(" AND t.kind = ").push_bind(kind.clone());
             }
-            None => {
+            None if self.shelf.is_none() => {
                 q.push(" AND t.kind != 'book'");
             }
+            None => {}
         }
         if let Some(genre) = &self.genre {
             q.push(" AND t.genres_json LIKE ")
@@ -1060,18 +1101,25 @@ pub async fn library_counts(
     Ok(q.build_query_as().fetch_all(pool).await?)
 }
 
-/// Every genre in one account's library, so a filter never hides its own options.
-pub async fn library_genres(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<String>> {
-    let rows: Vec<(String,)> = sqlx::query_as(
+/// Every genre in one account's library, or one half of it, so a filter never
+/// hides its own options.
+pub async fn library_genres(
+    pool: &SqlitePool,
+    user_id: i64,
+    shelf: Option<Shelf>,
+) -> AppResult<Vec<String>> {
+    let mut q: QueryBuilder<Sqlite> = QueryBuilder::new(
         "SELECT DISTINCT g.value
            FROM library_entry l
            JOIN title t ON t.id = l.title_id, json_each(t.genres_json) g
-          WHERE l.user_id = ?
-          ORDER BY g.value COLLATE NOCASE",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
+          WHERE l.user_id = ",
+    );
+    q.push_bind(user_id);
+    if let Some(shelf) = shelf {
+        q.push(" AND t.kind IN ").push(shelf.kinds());
+    }
+    q.push(" ORDER BY g.value COLLATE NOCASE");
+    let rows: Vec<(String,)> = q.build_query_as().fetch_all(pool).await?;
     Ok(rows.into_iter().map(|(g,)| g).collect())
 }
 

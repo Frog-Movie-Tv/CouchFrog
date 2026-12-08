@@ -349,7 +349,7 @@ test('the instance asks not to be indexed', async ({ request }) => {
 test('search says plainly when metadata is not connected', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/search');
-	await expect(page.getByPlaceholder('Films, shows, people, characters, studios')).toBeVisible();
+	await expect(page.getByPlaceholder('Films, shows, manga, books, people')).toBeVisible();
 	await expect(page.getByText('Search is unavailable until metadata is connected')).toBeVisible();
 });
 
@@ -567,14 +567,13 @@ function clearLibrary(project: string) {
 }
 
 /** On a phone the filters are in a sheet; everywhere else they are on the page. */
-async function filters(
-	page: Page,
-	isMobile: boolean | undefined,
-	act: (at: Page) => Promise<void>
-) {
-	if (isMobile) await page.getByRole('button', { name: 'Filters', exact: false }).click();
+async function filters(page: Page, act: (at: Page) => Promise<void>) {
+	// Type, genre and the rest sit behind Filters on both: a sheet on a phone, a
+	// small panel on a desktop, where choosing a status outside it closes it.
+	await page.getByRole('button', { name: 'Filters', exact: false }).click();
 	await act(page);
-	if (isMobile) await page.getByRole('button', { name: /^Show \d+ title/ }).click();
+	const show = page.getByRole('button', { name: /^Show \d+ title/ });
+	if (await show.isVisible()) await show.click();
 }
 
 const statusChip = (page: Page, name: RegExp) =>
@@ -655,15 +654,14 @@ test('the rating deck takes a slid score, skips, and takes both back', async ({
 });
 
 test('library filters combine, and each status says what it would show', async ({
-	page,
-	isMobile
+	page
 }, testInfo) => {
 	await signIn(page);
 	seedLibrary(testInfo.project.name);
 	await page.goto('/library');
 	await expect(titles(page)).toHaveCount(5);
 
-	await filters(page, isMobile, async (at) => {
+	await filters(page, async (at) => {
 		await at.getByRole('button', { name: 'Type', exact: true }).click();
 		await at.getByRole('option', { name: 'Shows', exact: true }).click();
 		// With Shows on, Completed is worth 1 even though the library holds 3.
@@ -675,13 +673,13 @@ test('library filters combine, and each status says what it would show', async (
 	await expect(titles(page)).toHaveCount(1);
 	await expect(titles(page).first()).toHaveAttribute('title', 'Dark');
 
-	await filters(page, isMobile, async (at) => {
-		await at.getByRole('button', { name: isMobile ? 'Clear all' : 'Clear', exact: true }).click();
+	await filters(page, async (at) => {
+		await at.getByRole('button', { name: 'Clear all', exact: true }).click();
 	});
 	await expect(page).toHaveURL('/library');
 	await expect(titles(page)).toHaveCount(5);
 
-	await filters(page, isMobile, async (at) => {
+	await filters(page, async (at) => {
 		await at.getByRole('button', { name: 'Genre', exact: true }).click();
 		await at.getByRole('option', { name: 'Action & Adventure', exact: true }).click();
 	});
@@ -690,16 +688,13 @@ test('library filters combine, and each status says what it would show', async (
 	clearLibrary(testInfo.project.name);
 });
 
-test('a name sorts from A, and Back from a title keeps the filters', async ({
-	page,
-	isMobile
-}, testInfo) => {
+test('a name sorts from A, and Back from a title keeps the filters', async ({ page }, testInfo) => {
 	await signIn(page);
 	seedLibrary(testInfo.project.name);
 	await page.goto('/library');
 	await expect(titles(page)).toHaveCount(5);
 
-	await filters(page, isMobile, async (at) => {
+	await filters(page, async (at) => {
 		await at.getByRole('button', { name: /^Sort/ }).click();
 		await at.getByRole('option', { name: 'Name', exact: true }).click();
 		await statusChip(at, /Completed/).click();
@@ -1719,7 +1714,8 @@ test('a reset link sets a new password, once', async ({ page, browser, playwrigh
 	});
 
 	await page.goto('/admin');
-	await page.getByRole('button', { name: `Reset link for ${name}` }).click();
+	await page.getByRole('button', { name: `Options for ${name}` }).click();
+	await page.getByRole('menuitem', { name: 'Reset link' }).click();
 	const link = await page.locator('.fresh.reset code').textContent();
 	expect(link).toContain('/reset?code=');
 
@@ -1840,7 +1836,7 @@ function readPicture(page: Page, address: string) {
 
 test('pictures are made small before they leave the browser', async ({ page }) => {
 	await signIn(page);
-	await page.goto('/settings#account');
+	await page.goto(`/people/${USER}?edit`);
 	const avatar = `/api/profiles/${USER}/images/avatar`;
 	const banner = `/api/profiles/${USER}/images/banner`;
 	const sent: number[] = [];
@@ -2184,6 +2180,7 @@ test('a very long name never widens a page on a phone', async ({
 		`/people/${LONG.username}/library`,
 		`/people/${LONG.friend}`,
 		`/people/${LONG.friend}/library`,
+		`/people/${LONG.username}?edit`,
 		'/settings#account',
 		'/settings#appearance',
 		'/settings#home',

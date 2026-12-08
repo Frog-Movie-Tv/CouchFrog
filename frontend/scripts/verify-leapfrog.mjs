@@ -310,7 +310,7 @@ check(
 );
 
 console.log('\n== Profile ==');
-await page.goto(`${BASE}/settings#account`);
+await page.goto(`${BASE}/people/${USER}?edit`);
 await page.getByLabel('Name').fill('Leap Frog');
 await page.getByLabel(/About you/).fill('Anime on weeknights, films on Sundays.');
 await page.getByRole('button', { name: 'Save changes' }).click();
@@ -338,8 +338,6 @@ await toast('Profile picture updated').waitFor({ timeout: 15000 });
 await page.getByRole('button', { name: 'Add', exact: true }).click();
 await page.locator('.choice').first().click();
 await page.waitForTimeout(800);
-await page.getByLabel('Show my profile').check();
-await page.waitForTimeout(500);
 check('the top bar shows the picture', (await page.locator('.account .avatar img').count()) === 1);
 
 await page.goto(`${BASE}/people/${USER}`);
@@ -374,9 +372,9 @@ await page.locator('.hero .avatar img').waitFor();
 check('a banner picture is set', !!backdrop);
 check('the profile picture is in front of the banner', await onTop('.hero .avatar'));
 await page.screenshot({ path: join(out, '3b-profile-banner.png') });
-await page.goto(`${BASE}/settings#account`);
+await page.goto(`${BASE}/people/${USER}?edit`);
 await page.locator('.profile .banner img').waitFor();
-check('and in Settings too', await onTop('.profile .picture .avatar'));
+check('and in the profile editor too', await onTop('.profile .picture .avatar'));
 
 // The people on Stats share one row.
 await page.goto(`${BASE}/stats`);

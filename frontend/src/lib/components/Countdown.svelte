@@ -4,7 +4,7 @@
 	interface Props {
 		/** The moment it counts down to. */
 		zero: string;
-		/** Smaller tiles, for a page header beside other things. */
+		/** Smaller, for a page header beside other things. */
 		compact?: boolean;
 		/** Reached while this was on screen. */
 		onzero?: () => void;
@@ -47,7 +47,8 @@
 
 <div class="countdown" class:compact role="timer" aria-label={spoken}>
 	{#each tiles as t, i (t.unit)}
-		<div class="tile" aria-hidden="true">
+		{#if i > 0}<span class="sep" aria-hidden="true"></span>{/if}
+		<div class="part" aria-hidden="true">
 			<span class="n">{i === 0 ? t.n : pad(t.n)}</span>
 			<span class="unit">{t.unit}</span>
 		</div>
@@ -55,66 +56,72 @@
 </div>
 
 <style>
+	/* One strip of glass with the four figures in a row: a clock, not four cards. */
 	.countdown {
-		display: flex;
-		gap: 10px;
+		display: inline-flex;
+		align-items: center;
+		gap: 18px;
+		padding: 12px 24px 11px;
+		border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+		border-radius: 20px;
+		background: color-mix(in srgb, var(--bg) 34%, transparent);
+		backdrop-filter: var(--frost);
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent),
+			0 18px 40px -24px rgb(0 0 0 / 0.7);
 		overflow-wrap: normal;
 	}
 
-	.tile {
+	.part {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		min-width: 76px;
-		padding: 12px 10px 10px;
-		border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-		border-radius: var(--radius);
-		background: color-mix(in srgb, var(--bg) 42%, transparent);
-		backdrop-filter: var(--frost);
-		box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent);
+		min-width: 2.6ch;
+	}
+
+	.sep {
+		align-self: stretch;
+		width: 1px;
+		margin: 4px 0;
+		background: color-mix(in srgb, var(--text) 14%, transparent);
 	}
 
 	.n {
-		font-size: 2.3rem;
-		font-weight: 800;
+		font-size: 2.1rem;
+		font-weight: 700;
 		line-height: 1;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.035em;
 		font-variant-numeric: tabular-nums;
 		color: var(--text);
 	}
 
 	.unit {
-		margin-top: 6px;
-		font-size: 0.68rem;
-		font-weight: 700;
-		letter-spacing: 0.12em;
+		margin-top: 5px;
+		font-size: 0.62rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
 		text-transform: uppercase;
 		color: var(--text-dim);
 	}
 
-	.compact .tile {
-		min-width: 60px;
-		padding: 9px 8px 8px;
+	.compact {
+		gap: 14px;
+		padding: 9px 18px 8px;
+		border-radius: 16px;
 	}
 
 	.compact .n {
-		font-size: 1.7rem;
+		font-size: 1.6rem;
 	}
 
 	@media (max-width: 480px) {
 		.countdown {
-			gap: 6px;
-		}
-
-		.tile {
-			min-width: 0;
-			flex: 1 1 0;
-			padding: 10px 4px 8px;
+			gap: 12px;
+			padding: 10px 16px 9px;
 		}
 
 		.n {
-			font-size: 1.8rem;
+			font-size: 1.75rem;
 		}
 	}
 </style>

@@ -26,6 +26,7 @@
 
 	const shown = $derived((ratings ?? []).filter((t) => kind === 'all' || t.kind === kind));
 	const hasManga = $derived((ratings ?? []).some((t) => t.kind === 'manga'));
+	const hasBooks = $derived((ratings ?? []).some((t) => t.kind === 'book'));
 	const partName = (s: { season: number; first_episode: number }) =>
 		(s.season === 0 ? 'Specials' : `S${s.season}`) +
 		(s.first_episode > 1 ? ` from E${s.first_episode}` : '');
@@ -46,6 +47,11 @@
 			{#if hasManga}
 				<button class="chip" class:on={kind === 'manga'} onclick={() => (kind = 'manga')}
 					>Manga</button
+				>
+			{/if}
+			{#if hasBooks}
+				<button class="chip" class:on={kind === 'book'} onclick={() => (kind = 'book')}
+					>Books</button
 				>
 			{/if}
 		</div>

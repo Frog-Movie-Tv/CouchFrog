@@ -1,6 +1,10 @@
 //! What everyone here has been watching and reading, the viewer included, for a
 //! row on Home and the Activity page behind it. A manga's chapters read (`chapter_read`)
 //! come in as its episodes do: one with no season, its number the chapter.
+//! Reading has a second way in: a manga or book added, started or finished
+//! (`status_change`) is a card even with no chapter ticked, since a book is
+//! often read without one. A day on which more than `BUSY_DAY` titles
+//! changed is an import or a first sync, and stays out.
 //!
 //! This reads one account's diary for another, so what it may touch is narrow on
 //! purpose. Only accounts that are switched on and have their profile on
@@ -31,6 +35,9 @@ use crate::store;
 const WINDOW_DAYS: i64 = 14;
 /// The most the row shows. Activity has the rest.
 const ROW_LENGTH: usize = 12;
+/// More status changes than this on one day is a library being filled, not
+/// someone picking up a book.
+const BUSY_DAY: i64 = 10;
 
 /// One watch, as `summarise` needs it.
 #[derive(Debug, Clone)]
@@ -47,6 +54,9 @@ pub struct Watch {
     pub last_episode: bool,
     /// The show or film stands as completed in that library.
     pub completed: bool,
+    /// Not a watch but a manga or book moved to this status: planned,
+    /// watching or completed.
+    pub status: Option<String>,
 }
 
 /// What a person did with a title.
@@ -56,6 +66,10 @@ pub enum Did {
     Finished,
     Watched,
     Rewatched,
+    /// A manga or book begun, with no chapter ticked that day.
+    Started,
+    /// A manga or book put on the list to read.
+    Planned,
 }
 
 /// The title a card is about.
@@ -135,12 +149,22 @@ fn summary(group: &[&Watch]) -> Summary {
     let episodes = group.iter().filter(|w| w.episode.is_some()).count();
     // A manga is finished by its last chapter as a show is by its last episode.
     let is_show = newest.kind != "movie";
+    let moved = group.iter().find_map(|w| w.status.as_deref());
+    let read = group.iter().any(|w| w.status.is_none());
     let did = if group.iter().all(|w| w.is_rewatch) {
         Did::Rewatched
-    } else if is_show && newest.completed && group.iter().any(|w| w.last_episode) {
+    } else if group
+        .iter()
+        .any(|w| w.status.as_deref() == Some("completed"))
+        || (is_show && newest.completed && group.iter().any(|w| w.last_episode))
+    {
         Did::Finished
-    } else {
+    } else if read {
         Did::Watched
+    } else if moved == Some("planned") {
+        Did::Planned
+    } else {
+        Did::Started
     };
     let one = episodes == 1;
     Summary {
@@ -230,7 +254,7 @@ fn row(mut cards: Vec<Card>) -> Vec<Card> {
 }
 
 /// (title id, name, kind, poster, watched at, rewatch, season, episode, last
-/// regular episode, completed)
+/// regular episode, completed, status moved to)
 type WatchRow = (
     i64,
     String,
@@ -242,6 +266,7 @@ type WatchRow = (
     Option<i64>,
     bool,
     bool,
+    Option<String>,
 );
 
 /// One person's dated watches and reads, newest first: from `from` (when
@@ -260,7 +285,7 @@ async fn watches(
                                   WHERE f.title_id = w.title_id AND f.season_number > 0
                                   ORDER BY f.season_number DESC, f.episode_number DESC
                                   LIMIT 1), 0),
-                l.status = 'completed'
+                l.status = 'completed', NULL
            FROM watch_event w
            JOIN title t ON t.id = w.title_id
            JOIN library_entry l ON l.title_id = w.title_id AND l.user_id = w.user_id
@@ -270,11 +295,22 @@ async fn watches(
          UNION ALL
          SELECT r.title_id, t.name, t.kind, t.poster_path, r.read_at AS at, 0,
                 NULL, r.chapter, COALESCE(r.chapter = t.episode_count, 0),
-                l.status = 'completed'
+                l.status = 'completed', NULL
            FROM chapter_read r
            JOIN title t ON t.id = r.title_id
            JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = r.user_id
           WHERE r.user_id = ?1 AND (?2 IS NULL OR r.read_at >= ?2) AND r.read_at < ?3
+         UNION ALL
+         SELECT s.title_id, t.name, t.kind, t.poster_path, s.at, 0,
+                NULL, NULL, 0, l.status = 'completed', s.to_status
+           FROM status_change s
+           JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book')
+           JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
+          WHERE s.user_id = ?1 AND s.to_status IN ('planned', 'watching', 'completed')
+            AND (?2 IS NULL OR s.at >= ?2) AND s.at < ?3
+            AND (SELECT COUNT(*) FROM status_change d
+                  WHERE d.user_id = ?1 AND d.at >= substr(s.at, 1, 10)
+                    AND d.at < substr(s.at, 1, 10) || 'T24') <= ?5
           ORDER BY at DESC
           LIMIT ?4",
     )
@@ -282,6 +318,7 @@ async fn watches(
     .bind(from)
     .bind(to)
     .bind(limit)
+    .bind(BUSY_DAY)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -298,6 +335,7 @@ async fn watches(
                 episode,
                 last_episode,
                 completed,
+                status,
             )| Watch {
                 title_id,
                 name,
@@ -309,6 +347,7 @@ async fn watches(
                 episode,
                 last_episode,
                 completed,
+                status,
             },
         )
         .collect())
@@ -423,7 +462,50 @@ mod tests {
             episode: None,
             last_episode: false,
             completed: true,
+            status: None,
         }
+    }
+
+    fn moved(id: i64, name: &str, to: &str, at: &str) -> Watch {
+        Watch {
+            kind: "book".into(),
+            completed: to == "completed",
+            status: Some(to.into()),
+            ..film(id, name, at)
+        }
+    }
+
+    #[test]
+    fn a_book_begun_or_wanted_is_a_card_of_its_own() {
+        let utc: Tz = "UTC".parse().unwrap();
+        let started = summarise(&[moved(1, "Dune", "watching", "2026-12-01T10:00:00Z")], utc);
+        assert_eq!(started[0].did, Did::Started);
+        assert_eq!(started[0].episodes, 0);
+        let wanted = summarise(&[moved(1, "Dune", "planned", "2026-12-01T10:00:00Z")], utc);
+        assert_eq!(wanted[0].did, Did::Planned);
+        let done = summarise(
+            &[moved(1, "Dune", "completed", "2026-12-01T10:00:00Z")],
+            utc,
+        );
+        assert_eq!(done[0].did, Did::Finished);
+    }
+
+    #[test]
+    fn chapters_read_the_day_a_book_began_say_what_was_read() {
+        let utc: Tz = "UTC".parse().unwrap();
+        let read = Watch {
+            kind: "book".into(),
+            episode: Some(3),
+            completed: false,
+            ..film(1, "Dune", "2026-12-01T11:00:00Z")
+        };
+        let cards = summarise(
+            &[read, moved(1, "Dune", "watching", "2026-12-01T10:00:00Z")],
+            utc,
+        );
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].did, Did::Watched);
+        assert_eq!(cards[0].episodes, 1);
     }
 
     fn episode(id: i64, name: &str, number: i64, at: &str) -> Watch {

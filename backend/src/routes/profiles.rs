@@ -88,8 +88,11 @@ pub async fn ratings(
     let user_id = visible(&state, &auth, &username).await?.0;
     let pool = &state.pool;
     let (rows, seasons) = profiles::rated(pool, user_id).await?;
+    // A Bookshelf switched off keeps what is read off the profile, ratings too.
+    let reading = crate::bookshelf::shown(pool, user_id).await?;
     let mut list: Vec<Value> = rows
         .into_iter()
+        .filter(|row| reading || !matches!(row.0.as_str(), "manga" | "book"))
         .map(|(kind, id, name, poster_path, status, rating)| {
             let parts: Vec<Value> = seasons
                 .iter()
@@ -251,8 +254,10 @@ pub async fn library(
     Query(q): Query<ListQuery>,
 ) -> AppResult<Json<Value>> {
     let owner = visible(&state, &auth, &username).await?;
-    // Books only through the bookshelf, which its owner may hide.
-    if q.kind.as_deref() == Some("book") && !crate::bookshelf::shown(&state.pool, owner.0).await? {
+    // Manga and books only through the bookshelf, which its owner may hide.
+    let reading =
+        q.shelf.as_deref() == Some("read") || matches!(q.kind.as_deref(), Some("book" | "manga"));
+    if reading && !crate::bookshelf::shown(&state.pool, owner.0).await? {
         return Err(AppError::NotFound("no such bookshelf".into()));
     }
     let (user_id, username, display_name) = (owner.0, owner.1, owner.4);
@@ -277,7 +282,7 @@ pub async fn library(
         .filter(|(status, _)| filter.status.as_ref().is_none_or(|s| s == status))
         .map(|(_, n)| n)
         .sum();
-    let genres = store::library_genres(pool, user_id).await?;
+    let genres = store::library_genres(pool, user_id, filter.shelf).await?;
 
     Ok(Json(json!({
         "owner": { "username": username, "display_name": display_name },
@@ -288,14 +293,17 @@ pub async fn library(
     })))
 }
 
-/// Someone's bookshelf, read only, when they show it: their library's books.
+/// Someone's bookshelf, read only, when they show it: their manga and books.
 pub async fn bookshelf(
     auth: Auth,
     state: State<AppState>,
     username: Path<String>,
     Query(mut q): Query<ListQuery>,
 ) -> AppResult<Json<Value>> {
-    q.kind = Some("book".into());
+    q.shelf = Some("read".into());
+    if !matches!(q.kind.as_deref(), Some("book" | "manga")) {
+        q.kind = None;
+    }
     library(auth, state, username, Query(q)).await
 }
 

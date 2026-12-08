@@ -496,7 +496,8 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
     .bind(user_id)
     .fetch_one(pool)
     .await?;
-    let books = crate::bookshelf::count(pool, user_id).await?;
+    // The bookshelf holds manga and books; the books are the rest of it.
+    let books = crate::bookshelf::count(pool, user_id).await? - manga;
 
     // The person watched with most, among those this account may still see.
     let shown = crate::store::shown_to(pool, user_id).await?;

@@ -203,18 +203,11 @@ await owner.page.screenshot({ path: join(out, '2-owner-library.png') });
 await guest.page.screenshot({ path: join(out, '2-guest-library.png') });
 
 console.log('\n== profiles ==');
-await guest.page.goto(`${BASE}/people/${OWNER[0]}`);
-await guest.page.getByText('No profile here').waitFor();
-check('a private profile cannot be seen', true);
-await owner.page.goto(`${BASE}/settings`);
-await owner.page.getByRole('heading', { name: 'Account' }).waitFor();
-await owner.page.getByLabel(/Show my profile/).check();
-await owner.page.waitForTimeout(500);
 await guest.page.goto(`${BASE}/people`);
 await guest.page.getByRole('link', { name: OWNER[0] }).click();
 await guest.page.getByRole('heading', { name: OWNER[0] }).waitFor();
 check(
-	'turned on, it appears under People and opens',
+	'every profile appears under People and opens',
 	(await guest.page.getByRole('heading', { name: 'Watching' }).count()) === 1
 );
 await guest.page.screenshot({ path: join(out, '3-profile.png'), fullPage: true });
@@ -249,7 +242,8 @@ check('and the new password works', new URL(guest.page.url()).pathname === '/');
 console.log('\n== switching an account off ==');
 await owner.page.goto(`${BASE}/admin`);
 const row = owner.page.locator('.users li', { hasText: GUEST[0] });
-await row.getByRole('button', { name: 'Switch off' }).click();
+await row.getByRole('button', { name: `Options for ${GUEST[0]}` }).click();
+await owner.page.getByRole('menuitem', { name: 'Switch off' }).click();
 await owner.page.getByText(`${GUEST[0]} is switched off`).waitFor();
 check(
 	'the second person is signed out at once',

@@ -242,8 +242,17 @@
 												class="mini"
 												class:film={entry.kind === 'movie'}
 												class:seen={entry.watched}
+												class:toned={!!entry.accent}
+												style:--tone={entry.accent}
 											>
 												{#if entry.poster_path}
+													<img
+														class="wash"
+														src={img(entry.poster_path, 'w92')}
+														alt=""
+														loading="lazy"
+														aria-hidden="true"
+													/>
 													<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
 												{/if}
 												<span class="t">{entry.title}{count > 1 ? ` ×${count}` : ''}</span>
@@ -505,16 +514,56 @@
 		line-height: 1.2;
 	}
 
+	/* A title's chip wears that title: its poster, blurred, under its own
+	   colour, so a month reads as the shows in it. */
+	.mini.toned,
+	.titles .mini:has(.wash) {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		background: color-mix(in srgb, var(--tone, var(--bg-elev-2)) 62%, #000);
+		color: #fff;
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+	}
+
+	.mini .wash {
+		position: absolute;
+		inset: -6px;
+		z-index: -2;
+		width: calc(100% + 12px);
+		height: calc(100% + 12px);
+		border-radius: 0;
+		object-fit: cover;
+		filter: blur(6px) saturate(1.4);
+		opacity: 0.75;
+	}
+
+	.mini:has(.wash)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--tone, #000) 70%, rgb(0 0 0 / 0.35)),
+			color-mix(in srgb, var(--tone, #000) 25%, rgb(0 0 0 / 0.2))
+		);
+	}
+
 	.mini.film {
 		outline: 1px dashed var(--line-strong);
 		outline-offset: -1px;
+	}
+
+	.mini.film:has(.wash) {
+		outline-color: rgb(255 255 255 / 0.55);
 	}
 
 	.mini.seen {
 		opacity: 0.55;
 	}
 
-	.mini img {
+	.mini img:not(.wash) {
 		width: 14px;
 		height: 21px;
 		border-radius: 2px;

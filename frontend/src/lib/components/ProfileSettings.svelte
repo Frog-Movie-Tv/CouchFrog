@@ -3,7 +3,6 @@
 	import { api, img } from '#lib/api';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import BadgeSettings from '#lib/components/settings/BadgeSettings.svelte';
 	import BannerPicker from '#lib/components/settings/BannerPicker.svelte';
 	import ProfileLook from '#lib/components/settings/ProfileLook.svelte';
 	import { AVATAR_PIXELS, BANNER_PIXELS, decode, encode, shrink, staysAsItIs } from '#lib/picture';
@@ -527,27 +526,6 @@
 			</div>
 		{/if}
 	</div>
-
-	<BadgeSettings />
-
-	<label class="setting">
-		<span class="setting-top">
-			<span class="setting-tile" aria-hidden="true"><Icon name="users" size={18} /></span>
-			<span class="setting-label">
-				<strong>Show my profile</strong>
-				<span class="faint">
-					Others on this Frog see your profile, library, ratings and recent watching, never your
-					notes. Off, only you can.
-				</span>
-			</span>
-			<input
-				type="checkbox"
-				class="toggle-switch"
-				checked={account?.profile_public ?? false}
-				onchange={(e) => save({ public: e.currentTarget.checked })}
-			/>
-		</span>
-	</label>
 </div>
 
 {#if framing}
@@ -1155,9 +1133,5 @@
 
 	.small {
 		font-size: 0.8rem;
-	}
-
-	label.setting {
-		cursor: pointer;
 	}
 </style>

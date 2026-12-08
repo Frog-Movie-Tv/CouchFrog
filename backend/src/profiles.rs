@@ -171,8 +171,8 @@ pub struct Facts {
     /// Films, episodes, the library, genres and streaks, computed by the
     /// stats page's own definitions (`stats::figures`), so the two agree.
     pub figures: crate::stats::Figures,
-    /// Chapters read, of every manga in the library: the reading half,
-    /// counted apart as Stats counts it.
+    /// Chapters read, of every manga and book in the library: the reading
+    /// half, counted apart as Stats counts it.
     pub chapters: i64,
     /// Titles marked favourite, films, shows and manga alike.
     pub favourites_count: i64,
@@ -220,7 +220,7 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     let (chapters,): (i64,) = sqlx::query_as(
         "SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
            JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind = 'manga'",
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'book')",
     )
     .bind(user_id)
     .fetch_one(pool)

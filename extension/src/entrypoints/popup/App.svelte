@@ -279,22 +279,6 @@
 				{/each}
 			</section>
 		{/if}
-
-		{#if me?.watching.length}
-			<section class="next">
-				<h3>Up next</h3>
-				<ul>
-					{#each me.watching.slice(0, 6) as w (w.title_id)}
-						<li>
-							<span>{w.name}</span>
-							<span class="faint"
-								>{w.next ? `S${w.next.season_number}E${w.next.episode_number}` : 'Caught up'}</span
-							>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
 	{/if}
 </main>
 
@@ -481,27 +465,5 @@
 		display: flex;
 		gap: 4px;
 		flex: none;
-	}
-
-	.next h3 {
-		font-size: 13px;
-		color: var(--text-dim);
-		margin: 4px 0 6px;
-	}
-
-	.next ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
-	}
-
-	.next li {
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
 	}
 </style>

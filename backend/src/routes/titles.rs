@@ -356,7 +356,9 @@ pub async fn person(
     }
     let raw = state.tmdb.person(person_id).await?;
 
-    let mut credits_by_title: Vec<(Value, Vec<String>)> = Vec::new();
+    // (credit, roles, known): a title hardly anyone has rated is a bit part
+    // or uncredited work, left out when there is better-known work to show.
+    let mut credits_by_title: Vec<(Value, Vec<String>, bool)> = Vec::new();
     let mut seen: std::collections::HashMap<(String, Option<i64>), usize> = Default::default();
     for section in ["cast", "crew"] {
         let Some(list) = raw
@@ -375,10 +377,7 @@ pub async fn person(
             let Some(mut item) = SearchItem::from_value(c, Some(&kind)) else {
                 continue;
             };
-            // Bit parts and uncredited crew drown the list; keep what is known.
-            if item.vote.is_none() && models::i64_at(c, "vote_count").unwrap_or(0) < 5 {
-                continue;
-            }
+            let known = item.vote.is_some() || models::i64_at(c, "vote_count").unwrap_or(0) >= 5;
             item.overview = None;
             let role = models::str_at(c, "character")
                 .or_else(|| models::str_at(c, "job"))
@@ -387,7 +386,8 @@ pub async fn person(
             // show visited three times, reads as one entry with every role.
             let key = (item.kind.clone(), item.tmdb_id);
             if let Some(&at) = seen.get(&key) {
-                let merged: &mut (Value, Vec<String>) = &mut credits_by_title[at];
+                let merged = &mut credits_by_title[at];
+                merged.2 |= known;
                 if let Some(role) = role {
                     if !merged.1.contains(&role) {
                         merged.1.push(role);
@@ -399,12 +399,18 @@ pub async fn person(
             credits_by_title.push((
                 json!({ "item": item, "department": section }),
                 role.into_iter().collect(),
+                known,
             ));
         }
     }
+    // Bit parts drown a long list, but someone whose only work is new or
+    // obscure still has that to show: an empty page says nothing.
+    if credits_by_title.iter().any(|c| c.2) {
+        credits_by_title.retain(|c| c.2);
+    }
     let mut credits: Vec<Value> = credits_by_title
         .into_iter()
-        .map(|(mut credit, roles)| {
+        .map(|(mut credit, roles, _)| {
             let genres: Vec<i64> = credit["item"]["genre_ids"]
                 .as_array()
                 .into_iter()

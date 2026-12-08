@@ -72,6 +72,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
+  src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
@@ -623,7 +624,7 @@ part you are about to touch; change it when the code changes.
   on, since either would let someone guess them.
 - **Administration shows initials on purpose.** A picture is served only to those
   who can see the profile (`visible` in `routes/profiles.rs`), so drawing one
-  there would show it for an account that has its profile off.
+  there would show it for an account whose profile is hidden.
 - **The Dark themes' accent stays at 4.37:1 on its buttons.** White and that
   theme's background are about 20:1 apart, so no single accent reaches 4.5
   against both, and it is also a text colour. Bold button text keeps it.
@@ -680,7 +681,27 @@ part you are about to touch; change it when the code changes.
 - **Someone else's library** is `LibraryBrowser` with `owner`, reading 60 titles
   at a time from `/api/profiles/{name}/library`. Its items are
   `store::SharedItem`, which has no notes field: do not hand that route
-  `LibraryItem`. Having the profile on is the only switch.
+  `LibraryItem`.
+- **Every profile is shown.** There is no switch since 1.11.1: new accounts
+  get `profile_public = 1` and a migration set it for everyone. The column
+  and the API's `public` stay (tests hide a profile through it, and the
+  previous image reads it). A profile is edited on itself,
+  `/people/{name}?edit` (`ProfileSettings` inside `ProfileShell`), not in
+  Settings.
+- **Search leaves things out** (`sift.rs`, `sift::keep` on one result and
+  the words typed, tested without a provider): anything with no picture,
+  pornography by its words, and for a title hardly anyone has rated,
+  uploads, home videos and risqué words; a book that answers the words
+  only loosely. A person or studio with no titles is left out the same way,
+  and a person's page drops credits with no picture or votes when they have
+  any other (`known` in `routes/titles.rs`). A title in the library always
+  comes through, from Frog's own catalogue.
+- **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
+  go behind More, measured from the bar's own width, so no name is cut off
+  at any window size.
+- **Glass blurs less on touch screens** (`app.css`, `--frost` under
+  `pointer: coarse`): ten pixels, because a big blur re-drawn on every
+  scroll frame is what made a low-end tablet stutter.
 - **Keyed lists throw in production.** A repeated key in a Svelte `{#each}` takes
   the whole page down, not just a warning. Anything a provider or a saved setting
   feeds goes through `uniqueBy`, and `models` narrows TMDB's lists as well.
@@ -764,18 +785,27 @@ part you are about to touch; change it when the code changes.
   Library with `FROG_CONTACT`, which only goes in the User-Agent). A book
   is kind `book`; its authors are `created_by` people with ids
   `-(1_000_000_000_000 + n)` (`openlibrary::author_id`), which no TMDB
-  person can have, and are shown as names only. Books never reach the
-  library list, its counts or any film-and-show figure: the Bookshelf is
-  the library asked for `kind=book`, in the menu once there is a first
-  book, unless Settings → Watching hides it, which also hides it on the
-  profile. Read by the chapter like manga (`progress`, `chapter_read`);
+  person can have, and are shown as names only. Books and manga never
+  reach the Library, its counts or any film-and-show figure: the Library
+  is `store::Shelf::Watch` and the Bookshelf `Shelf::Read` (`shelf=read`),
+  manga and books together. They are one menu item, Library, with a
+  Library | Bookshelf switch for its heading once there is something to
+  read, unless Settings → Watching hides it, which also hides it on the
+  profile. On desktop the Bookshelf draws spines (`SpineRows.svelte`,
+  `books::readWidth` and `rowsOf`): a hovered or focused spine turns its
+  cover out, and a click opens it; phones keep the cards. Read by the chapter like manga (`progress`, `chapter_read`);
   Open Library has no chapter counts, so readers set one on the page for
   everyone (`catalog::set_chapters`, at most 2,000). The frontend asks
   `isReading(kind)` wherever manga used to be the only thing read.
   Adaptations go both ways: a book's page shows the films and shows made
   from it (Wikidata, by its Open Library keys, else its English name and
   first author), a film's page the book or manga it is based on, a manga's
-  page its anime (AniList's relations too). Looked up once a month per
+  page its anime (AniList's relations too). An anime's source comes from
+  AniList's relations by AniList id, or through `anime_map` for a TMDB
+  show: a SOURCE edge to a manga, or an ADAPTATION edge only when the
+  anime's own `source` says it came from writing (Gachiakuta files its
+  manga as ADAPTATION; Cowboy Bebop, an original, must find none). A
+  sequel season climbs PARENT and PREQUEL up to four steps to the first. Looked up once a month per
   title, asked apart from the page so it never waits on Wikidata. "Not an
   adaptation" keeps the pair as removed for good, for everyone. Goodreads
   and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).

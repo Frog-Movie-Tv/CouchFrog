@@ -556,7 +556,8 @@ export interface AiringEntry {
 export interface ActivityItem {
 	who: { username: string; display_name: string | null; avatar: string | null };
 	title: { id: number; kind: Kind; name: string; poster_path: string | null };
-	did: 'finished' | 'watched' | 'rewatched';
+	/** Started and planned only for a manga or book added with nothing read that day. */
+	did: 'finished' | 'watched' | 'rewatched' | 'started' | 'planned';
 	/** Zero for a film. */
 	episodes: number;
 	season: number | null;
@@ -589,6 +590,8 @@ export interface HomeData {
 	recommended?: HomeRecommendation[];
 	/** Part-way through, with an episode already out. */
 	continue: UpNextEntry[];
+	/** Manga and books part-way through: Continue watching is films and shows. */
+	reading?: UpNextEntry[];
 	/** Caught up: the next episode has not aired yet. */
 	waiting: UpNextEntry[];
 	this_week: AiringEntry[];
@@ -926,7 +929,7 @@ export interface InstanceInfo {
 	};
 	accounts: number;
 	/** Every title this Frog has come to know. */
-	titles?: { all: number; films: number; shows: number; manga: number };
+	titles?: { all: number; films: number; shows: number; manga: number; books?: number };
 	last_backup: { at: string; label: string; pushed: boolean } | null;
 }
 

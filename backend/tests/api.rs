@@ -5148,7 +5148,19 @@ async fn a_profile_is_only_seen_when_its_owner_turns_it_on() {
     let (owner, guest) = two_accounts(&h).await;
     seed_owner_history(&h).await;
 
-    // Off by default: not listed, and looking answers like a missing account.
+    // On for a new account, so people find each other from the start.
+    let (_, body) = h.get("/api/profiles", Some(&guest)).await;
+    assert_eq!(body["profiles"].as_array().unwrap().len(), 2, "{body}");
+    let (code, _, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "public": false }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+
+    // Off: not listed, and looking answers like a missing account.
     let (_, body) = h.get("/api/profiles", Some(&guest)).await;
     let names: Vec<_> = body["profiles"]
         .as_array()
@@ -5457,6 +5469,14 @@ async fn profiles_carry_a_name_an_about_pins_and_pictures() {
     assert_eq!(code, StatusCode::OK);
 
     // Private: the other account sees neither the profile nor its picture.
+    let (code, _, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "public": false }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
     assert_eq!(
         h.get("/api/profiles/mihai", Some(&guest)).await.0,
         StatusCode::NOT_FOUND
@@ -5786,7 +5806,10 @@ async fn search_finds_known_titles_by_their_first_letters() {
     )
     .bind(
         json!({ "results": [
-            { "media_type": "movie", "id": 1, "title": "Inter-Pol", "release_date": "1967-01-01" }
+            // A real film as TMDB lists one: search leaves out bare entries.
+            { "media_type": "movie", "id": 1, "title": "Inter-Pol", "release_date": "1967-01-01",
+              "poster_path": "/interpol.jpg", "overview": "A spy caper.",
+              "vote_count": 40, "vote_average": 6.1, "popularity": 3.2 }
         ] })
         .to_string(),
     )
@@ -6685,6 +6708,57 @@ async fn a_planned_import_that_ticks_episodes_is_under_way() {
 }
 
 #[tokio::test]
+async fn a_manga_being_read_is_continued_reading_not_watching() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, episode_count, season_count)
+         VALUES (1, 'manga', -30001, 'Monster', 162, NULL),
+                (2, 'tv', 84958, 'Loki', 2, 1)",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, progress, added_at, updated_at)
+         VALUES (1, 1, 'watching', 27, '2026-01-01', '2026-01-02'),
+                (1, 2, 'watching', NULL, '2026-01-01', '2026-01-01')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO episode (id, title_id, season_number, episode_number, air_date)
+         VALUES (1, 2, 1, 1, '2020-01-01'), (2, 2, 1, 2, '2020-01-08')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, source)
+         VALUES (1, 2, 1, '2020-01-02T20:00:00Z', 'manual')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+
+    let (_, home) = h.get("/api/home", Some(&owner)).await;
+    let names = |key: &str| {
+        home[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["item"]["name"].clone())
+            .collect::<Vec<_>>()
+    };
+    // The show leads Home, and the manga has a row of its own.
+    assert_eq!(home["hero"]["item"]["name"], json!("Loki"), "{home}");
+    assert_eq!(names("reading"), [json!("Monster")], "{home}");
+    assert!(!names("continue").contains(&json!("Monster")), "{home}");
+    assert!(names("waiting").is_empty(), "{home}");
+}
+
+#[tokio::test]
 async fn nothing_watched_and_no_next_episode_stays_off_continue_watching() {
     let h = Harness::new().await;
     let (owner, _) = two_accounts(&h).await;
@@ -7476,6 +7550,14 @@ async fn a_recommendation_reaches_only_who_it_was_for_and_answers_once() {
     .unwrap();
 
     // A private profile cannot be chosen, nor sent anything.
+    let (code, _, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "public": false }),
+            Some(&guest),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
     let (_, people) = h
         .get("/api/people/choosable?title_id=1", Some(&owner))
         .await;
@@ -7728,6 +7810,14 @@ async fn watching_with_someone_tells_them_and_never_writes_for_them() {
     }
 
     // A private profile cannot be named.
+    let (code, _, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "public": false }),
+            Some(&guest),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
     let (code, _, _) = h
         .post(
             "/api/library/bulk",

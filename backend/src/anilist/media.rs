@@ -25,7 +25,7 @@ use crate::tmdb::models::{EpisodeInfo, SearchItem};
 
 const MEDIA_QUERY: &str = "query ($id: Int) {
   Media(id: $id) {
-    id type format status episodes chapters volumes duration countryOfOrigin
+    id type format status episodes chapters volumes duration countryOfOrigin source
     title { english romaji native }
     description(asHtml: false)
     startDate { year month day }
@@ -351,7 +351,8 @@ pub async fn search_item(state: &AppState, media_id: i64) -> AppResult<SearchIte
 /// while it is airing or yet to air, a week once it has finished.
 pub async fn fetch(state: &AppState, media_id: i64) -> AppResult<Value> {
     // 2: the answer names its type and its links' colours and languages.
-    let key = format!("anilist:media:2:{media_id}");
+    // 3: and what kind of work it was made from (`source`).
+    let key = format!("anilist:media:3:{media_id}");
     let cached: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
             .bind(&key)

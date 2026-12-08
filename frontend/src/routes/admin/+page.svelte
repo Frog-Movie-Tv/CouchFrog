@@ -4,6 +4,8 @@
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import { goto } from '$app/navigation';
+	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { relativeDate, fileSize } from '#lib/format';
@@ -222,6 +224,56 @@
 		}
 	}
 
+	/** Everything that can be done to one account, behind its one button. */
+	function personMenu(user: AdminUser, ev: MouseEvent) {
+		showFrom(
+			ev.currentTarget as HTMLElement,
+			{
+				title: user.username,
+				items: () => {
+					const items: MenuEntry[] = [
+						{
+							label: 'Badges',
+							icon: 'sparkle',
+							run: () => void goto(`/admin/badges?person=${user.id}`)
+						}
+					];
+					if (roleSettable(user)) {
+						items.push({
+							label: 'Role',
+							icon: 'crown',
+							children: () =>
+								(['user', 'admin', 'owner'] as const).map((r) => ({
+									label: ROLE[r],
+									checked: user.role === r,
+									run: () => setRole(user, r)
+								}))
+						});
+					}
+					if (manageable(user)) {
+						items.push('rule');
+						if (!user.disabled) {
+							items.push({ label: 'Reset link', icon: 'link', run: () => makeReset(user) });
+						}
+						items.push({
+							label: user.disabled ? 'Switch on' : 'Switch off',
+							icon: user.disabled ? 'eye' : 'eye-off',
+							run: () => setDisabled(user, !user.disabled)
+						});
+						items.push('rule', {
+							label: 'Delete',
+							icon: 'trash',
+							danger: true,
+							run: () => remove(user)
+						});
+					}
+					return items;
+				}
+			},
+			ev
+		);
+	}
+
 	function when(iso: string): string {
 		return new Date(iso).toLocaleDateString(undefined, {
 			day: 'numeric',
@@ -271,7 +323,9 @@
 				{#if instance?.titles}
 					<span class="faint"
 						>{instance.titles.films.toLocaleString()} films · {instance.titles.shows.toLocaleString()}
-						shows{#if instance.titles.manga}&nbsp;· {instance.titles.manga.toLocaleString()} manga{/if}</span
+						shows{#if instance.titles.manga}&nbsp;· {instance.titles.manga.toLocaleString()} manga{/if}{#if instance.titles.books}&nbsp;·
+							{instance.titles.books.toLocaleString()}
+							{instance.titles.books === 1 ? 'book' : 'books'}{/if}</span
 					>
 				{/if}
 			</div>
@@ -325,49 +379,14 @@
 									</span>
 								</span>
 							</div>
-							<div class="controls">
-								<a
-									class="btn ghost"
-									aria-label="Badges for {user.username}"
-									href="/admin/badges?person={user.id}"
-								>
-									Badges
-								</a>
-								{#if roleSettable(user)}
-									<Select
-										label="Role for {user.username}"
-										compact
-										value={user.role}
-										options={[
-											{ value: 'user', label: 'Member' },
-											{ value: 'admin', label: 'Administrator' },
-											{ value: 'owner', label: 'Owner' }
-										]}
-										onchange={(v) => setRole(user, v as 'owner' | 'admin' | 'user')}
-									/>
-								{/if}
-								{#if manageable(user)}
-									{#if !user.disabled}
-										<button
-											class="btn ghost"
-											aria-label="Reset link for {user.username}"
-											onclick={() => makeReset(user)}
-										>
-											Reset link
-										</button>
-									{/if}
-									<button class="btn ghost" onclick={() => setDisabled(user, !user.disabled)}>
-										{user.disabled ? 'Switch on' : 'Switch off'}
-									</button>
-									<button
-										class="btn ghost danger"
-										aria-label="Delete {user.username}"
-										onclick={() => remove(user)}
-									>
-										<Icon name="trash" size={16} /> Delete
-									</button>
-								{/if}
-							</div>
+							<button
+								class="btn ghost icon-only"
+								aria-label="Options for {user.username}"
+								aria-haspopup="menu"
+								onclick={(e) => personMenu(user, e)}
+							>
+								<Icon name="more" size={18} />
+							</button>
 						</li>
 					{/each}
 				</ul>
@@ -500,7 +519,7 @@
 						</div>
 						{#if instance?.titles}
 							{@const known = instance.titles}
-							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0]] as [name, n] (name)}
+							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0]] as [name, n] (name)}
 								<div class="part">
 									<dt>{name}</dt>
 									<dd>{Number(n).toLocaleString()}</dd>
@@ -952,9 +971,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		flex-wrap: wrap;
 		gap: 12px;
-		padding: 14px 18px;
+		padding: 12px 14px 12px 18px;
 	}
 
 	.users li.off {
@@ -995,36 +1013,8 @@
 		color: var(--bad);
 	}
 
-	/* A person's controls: small and quiet; deleting is red words, not a box. */
-	.controls {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.controls .btn {
-		min-height: 32px;
-		padding: 0 13px;
-		font-size: 0.8rem;
-		border-color: transparent;
-		background: var(--bg-elev-2);
-	}
-
-	.controls .btn.danger {
-		background: transparent;
-		box-shadow: none;
-	}
-
-	.controls .btn.danger:hover {
-		background: color-mix(in srgb, var(--bad) 14%, transparent);
-	}
-
-	/* Still a finger's width on a phone. */
-	@media (max-width: 760px) {
-		.controls .btn {
-			min-height: 44px;
-		}
+	.users li > .btn {
+		flex: none;
 	}
 
 	.facts dd a {
@@ -1033,9 +1023,5 @@
 
 	.facts dt {
 		color: var(--text-faint);
-	}
-
-	.danger {
-		color: var(--bad);
 	}
 </style>

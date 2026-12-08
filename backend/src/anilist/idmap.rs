@@ -178,6 +178,20 @@ pub(super) async fn remember_media(
     Ok(())
 }
 
+/// The AniList ids the anime lists give one TMDB film or show, lowest first:
+/// a show's first season is nearly always its lowest id.
+pub async fn anilist_of(pool: &SqlitePool, kind: &str, tmdb_id: i64) -> AppResult<Vec<i64>> {
+    let rows: Vec<(i64,)> = sqlx::query_as(
+        "SELECT anilist_id FROM anime_map
+          WHERE tmdb_kind = ? AND tmdb_id = ? ORDER BY anilist_id LIMIT 4",
+    )
+    .bind(kind)
+    .bind(tmdb_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
+}
+
 /// The TMDB film or show the anime lists say an AniList id is.
 pub async fn tmdb_of(pool: &SqlitePool, anilist_id: i64) -> AppResult<Option<(String, i64)>> {
     Ok(sqlx::query_as(

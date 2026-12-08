@@ -306,7 +306,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 14px;
+		gap: 16px;
 		min-width: 0;
 	}
 
@@ -323,13 +323,24 @@
 		animation-delay: 180ms;
 	}
 
+	/* Home's hero label, with the event's colour as a single dot. */
 	.hero-label {
-		font-size: 0.82rem;
-		font-weight: 800;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--event-accent);
-		text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		font-size: 1rem;
+		font-weight: 700;
+		color: var(--text);
+		text-shadow: 0 1px 10px rgb(0 0 0 / 0.45);
+	}
+
+	.hero-label::before {
+		content: '';
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--event-accent);
+		box-shadow: 0 0 12px var(--event-accent);
 	}
 
 	.name-link {
@@ -368,28 +379,29 @@
 	.ready {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		max-width: 60ch;
-		font-size: 0.98rem;
-		color: var(--text);
+		font-size: 0.92rem;
+		color: var(--text-dim);
 		text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
 	}
 
 	.ready strong {
-		font-weight: 800;
+		font-weight: 700;
+		color: var(--text);
 		margin-right: 4px;
 	}
 
 	.ring {
 		flex: none;
-		width: 34px;
-		height: 34px;
+		width: 22px;
+		height: 22px;
 		transform: rotate(-90deg);
 	}
 
 	.ring circle {
 		fill: none;
-		stroke-width: 3.4;
+		stroke-width: 4;
 	}
 
 	.ring .track {

@@ -153,6 +153,7 @@ const routes = (me, pal) => [
 	`/people/${me}/library`,
 	`/people/${pal}`,
 	`/people/${pal}/library`,
+	`/people/${me}?edit`,
 	'/settings#account',
 	'/settings#appearance',
 	'/settings#home',

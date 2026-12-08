@@ -678,6 +678,9 @@
 					alt=""
 					fetchpriority="high"
 				/>
+			{:else if item.poster_path}
+				<!-- No picture of its own: its poster, blurred, gives the page its colour. -->
+				<img class="wash" src={img(item.poster_path, 'w92')} alt="" />
 			{/if}
 			{#if ambient && !trailerOpen && item.backdrop_path}
 				<div class="ambient" aria-hidden="true">
@@ -984,13 +987,11 @@
 								{#each studios as s (s.id)}
 									{@const logo = img(s.logo_path, 'w185')}
 									<a href="/studio/{s.id}" class="studio-item">
-										<span class="studio-logo" class:blank={!logo} aria-hidden="true">
-											{#if logo}
+										{#if logo}
+											<span class="studio-logo" aria-hidden="true">
 												<img src={logo} alt="" loading="lazy" />
-											{:else}
-												{s.name.slice(0, 1)}
-											{/if}
-										</span>
+											</span>
+										{/if}
 										<span class="studio-name">
 											<strong>{s.name}</strong>
 											{#if s.country}<span class="faint">{s.country}</span>{/if}
@@ -1246,6 +1247,29 @@
 		display: none;
 	}
 
+	/* A title with no picture: its poster's smallest copy, stretched and
+	   softened past recognising, fills the hero with its colours and fades into
+	   the page. Stretching does most of the blurring, so the filter stays
+	   small; drawn once, nothing blurs again while the page scrolls. */
+	.wash {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		z-index: -2;
+		filter: blur(18px) saturate(1.6) brightness(0.9);
+		opacity: 1;
+		mask-image: linear-gradient(to top, transparent 0, #000 45%);
+		pointer-events: none;
+		animation: backdrop-in 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+	}
+
+	:global(:root[data-tone='light']) .wash {
+		filter: blur(18px) saturate(1.2) brightness(1.1);
+		opacity: 0.45;
+	}
+
 	/* As tall as the screen says, never as tall as the words over it: a hero
 	   that grew or shrank by a line when a status or rating was saved zoomed
 	   the picture with it. Past it, the page; its bottom fades anyway. */
@@ -1405,6 +1429,11 @@
 	.hero h1 {
 		font-size: clamp(2.8rem, 6vw, 5rem);
 		letter-spacing: -0.045em;
+	}
+
+	/* Beside a poster rather than over a picture: a size down. */
+	.hero:not(.pictured) h1 {
+		font-size: clamp(2.2rem, 4.2vw, 3.6rem);
 	}
 
 	.tagline {
@@ -1749,6 +1778,7 @@
 		align-items: center;
 		gap: 12px;
 		min-width: 0;
+		min-height: 53px;
 		padding: 8px 0;
 		border-bottom: 1px solid var(--line);
 		font-size: 0.88rem;
@@ -1779,13 +1809,6 @@
 		height: 100%;
 		min-height: 0;
 		object-fit: contain;
-	}
-
-	.studio-logo.blank {
-		background: var(--bg-elev-2);
-		color: var(--text-dim);
-		font-family: var(--font-display);
-		font-size: 1rem;
 	}
 
 	.studio-name {

@@ -165,7 +165,12 @@
 
 	/** Nothing tracked yet: a new account is welcomed instead. */
 	const untracked = $derived(
-		!!data && !data.hero && !data.continue.length && !data.recent.length && !data.favourites.length
+		!!data &&
+			!data.hero &&
+			!data.continue.length &&
+			!data.reading?.length &&
+			!data.recent.length &&
+			!data.favourites.length
 	);
 	// A live event is something to show even with nothing tracked.
 	const isEmpty = $derived(untracked && !events.length);
@@ -207,6 +212,7 @@
 		const available: Record<string, boolean> = {
 			shelves: data.shelves.length > 0,
 			continue: following.length > 0,
+			reading: (data.reading?.length ?? 0) > 0,
 			thisweek: data.this_week.length > 0,
 			recent: recent.length > 0,
 			favourites: data.favourites.length > 0,
@@ -292,6 +298,12 @@
 				{:else if row === 'continue'}
 					<Rail title="Continue watching" wide>
 						{#each following as entry (entry.item.id)}
+							<ContinueCard {entry} menu={menuOfNext(entry)} />
+						{/each}
+					</Rail>
+				{:else if row === 'reading'}
+					<Rail title="Continue reading" wide>
+						{#each data.reading ?? [] as entry (entry.item.id)}
 							<ContinueCard {entry} menu={menuOfNext(entry)} />
 						{/each}
 					</Rail>

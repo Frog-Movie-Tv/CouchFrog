@@ -114,6 +114,15 @@
 	--slow: 320ms;
 }
 
+/* A touch screen's GPU redraws a wide blur every frame of a scroll: at a
+   tablet's size and 2× density, with six times less CPU, 24px left 14% of a
+   Library scroll's frames late and 10px left 2%. */
+@media (pointer: coarse) {
+	:root {
+		--frost: blur(10px);
+	}
+}
+
 /* Glass Light: the same panes in daylight. */
 :root[data-theme='glass-light'] {
 	color-scheme: light;
@@ -763,6 +772,53 @@ textarea.input {
 
 .section-head h2 {
 	font-size: 1.35rem;
+}
+
+/* A bookcase: the Shelves page, an opened shelf and the Bookshelf. A modern
+   wall unit in the theme's own glass: two slim rails, and matte planks that
+   float between them with their front edge lit by the shelf's colour
+   (`--glow`, else the accent). No box around it: the page is the wall. */
+.bookcase {
+	--shelf-top: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--text) 40%, var(--bg)),
+		color-mix(in srgb, var(--text) 20%, var(--bg))
+	);
+	--shelf-face: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--text) 15%, var(--bg)),
+		color-mix(in srgb, var(--text) 8%, var(--bg))
+	);
+	--shelf-lit: var(--glow, var(--accent));
+	position: relative;
+	padding-top: 6px;
+}
+
+/* The rails the planks rest on, with rounded caps above the first. */
+.bookcase::before,
+.bookcase::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 8px;
+	border-radius: var(--radius-pill);
+	background: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--text) 22%, var(--bg)),
+		color-mix(in srgb, var(--text) 42%, var(--bg)) 45%,
+		color-mix(in srgb, var(--text) 18%, var(--bg))
+	);
+	box-shadow: inset 0 1px 0 var(--shine);
+	pointer-events: none;
+}
+
+.bookcase::before {
+	left: 0;
+}
+
+.bookcase::after {
+	right: 0;
 }
 
 /* A heading that stays put while its list scrolls under it (Diary, Activity,

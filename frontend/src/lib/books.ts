@@ -29,6 +29,43 @@ export function spineHeight(id: number): number {
 	return 0.8 + ((id * 37) % 19) / 100;
 }
 
+/** The thinnest spine on the Bookshelf, where nothing is as slight as a short film. */
+const PAMPHLET = 18;
+
+/**
+ * A spine's width for something read: a book by its pages, manga by its
+ * chapters, both on a log scale so a doorstop or a long-running series reads
+ * thick without taking the shelf. Neither known stands at an ordinary novel's.
+ */
+export function readWidth(pages: number | null | undefined, chapters: number): number {
+	const [n, short, long] = pages && pages > 0 ? [pages, 80, 1500] : [chapters, 5, 1200];
+	if (!n || n <= 0) return 26;
+	const at = Math.log(Math.max(n, short) / short) / Math.log(long / short);
+	return Math.round(PAMPHLET + (THICK - PAMPHLET) * Math.min(1, at) ** 0.8);
+}
+
+/**
+ * Titles in their order onto shelves `room` pixels wide, `gap` between
+ * spines. A spine wider than a whole shelf still gets one to itself.
+ */
+export function rowsOf<T>(items: T[], width: (t: T) => number, room: number, gap: number): T[][] {
+	const rows: T[][] = [];
+	let row: T[] = [];
+	let used = 0;
+	for (const item of items) {
+		const w = width(item);
+		if (row.length && used + gap + w > room) {
+			rows.push(row);
+			row = [];
+			used = 0;
+		}
+		used += (row.length ? gap : 0) + w;
+		row.push(item);
+	}
+	if (row.length) rows.push(row);
+	return rows;
+}
+
 export interface Standing<T> {
 	/** Face out, first in the shelf's order. */
 	faces: T[];

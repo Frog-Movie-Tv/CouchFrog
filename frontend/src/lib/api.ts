@@ -169,6 +169,8 @@ export interface LibraryAnswer {
 
 export interface LibraryQuery {
 	status?: Status;
+	/** Films and shows, or manga and books. */
+	shelf?: 'watch' | 'read';
 	kind?: Kind;
 	genre?: string;
 	q?: string;

@@ -7,13 +7,10 @@
 	import {
 		DIFFICULTY,
 		GROUPS,
-		LADDERS,
 		SORTS,
 		cards as toCards,
-		conditionText,
 		fromAddress,
 		grouped,
-		heldBy,
 		highlights,
 		narrow,
 		share,
@@ -138,6 +135,8 @@
 
 	// Follows what is chosen, and moves under a drag until it is saved.
 	let besideOrder = $derived(beside);
+	/** Past the first three, worn but one tap away: folded until asked for. */
+	let besideAll = $state(false);
 
 	function saveBeside() {
 		const ids = new Set(besideOrder.map((b) => b.id));
@@ -201,11 +200,9 @@
 					<div class="beside-text">
 						<strong id="beside-title">Beside your name</strong>
 						<span class="faint">
-							{beside.length > 3
-								? 'The first three show beside your name, the rest one tap away. Drag to change the order.'
-								: beside.length
-									? 'Drag to change the order. Open any badge you hold to add it.'
-									: 'Open a badge you hold to wear it beside your name.'}
+							{beside.length
+								? 'Drag to change the order. Open a badge to add it.'
+								: 'Open a badge you hold to wear it here.'}
 						</span>
 					</div>
 					<ol
@@ -216,7 +213,7 @@
 						}}
 					>
 						{#each besideOrder as b, i (b.id)}
-							<li data-sort-item class:extra={i >= 3}>
+							<li data-sort-item class:extra={i >= 3} hidden={i >= 3 && !besideAll}>
 								<button
 									class="slot"
 									data-sort-handle
@@ -237,6 +234,16 @@
 						{#each Array(Math.max(0, 3 - besideOrder.length)) as _, i (i)}
 							<li class="empty" aria-hidden="true"></li>
 						{/each}
+						{#if besideOrder.length > 3}
+							<li class="fold">
+								<button
+									class="slot more"
+									aria-expanded={besideAll}
+									onclick={() => (besideAll = !besideAll)}
+									>{besideAll ? 'Less' : `+${besideOrder.length - 3}`}</button
+								>
+							</li>
+						{/if}
 					</ol>
 				</section>
 			{/if}
@@ -299,64 +306,41 @@
 						{#each section.cards as c, i (c.id)}
 							<li style="--i: {Math.min(i, 18)}">
 								<button class="badge-card" class:locked={!c.earned} onclick={() => (openId = c.id)}>
-									<span class="top">
-										<img src={c.small} alt="" width="64" height="64" loading="lazy" />
-										<span class="names">
-											{#if c.ladder && c.step !== null && c.steps}
-												<span class="eyebrow"
-													>{LADDERS[c.ladder] ?? c.ladder} · step {c.step + 1} of {c.steps}</span
+									<img src={c.small} alt="" width="56" height="56" loading="lazy" />
+									<span class="names">
+										<strong>{c.name}</strong>
+										{#if c.description}<span class="about">{c.description}</span>{/if}
+										<span class="foot">
+											{#if c.earned && c.held}
+												<span class="when"
+													><Icon name="check" size={12} />
+													{c.held.earned_on
+														? day(c.held.earned_on)
+														: prettyDate(c.held.awarded_at)}</span
 												>
-											{:else if c.condition}
-												<span class="eyebrow">Made here · {conditionText(c.condition)}</span>
-											{/if}
-											<strong>{c.name}</strong>
-											<span class="tags">
-												{#if c.difficulty}
-													<span class="tag difficulty d{c.difficulty}"
-														>{DIFFICULTY[c.difficulty - 1]}</span
+											{:else if c.progress}
+												<span class="progress">
+													<span
+														class="meter small"
+														role="progressbar"
+														aria-label="{c.name}: {count(c.progress.have)} of {count(
+															c.progress.need
+														)}"
+														aria-valuemin={0}
+														aria-valuemax={c.progress.need}
+														aria-valuenow={c.progress.have}
 													>
-												{/if}
-												{#if c.moment}<span class="tag">As it happens</span>{/if}
-												{#if c.earned}<span class="tag done"
-														><Icon name="check" size={11} /> Earned</span
-													>{/if}
-											</span>
-										</span>
-									</span>
-									{#if c.description}<span class="about">{c.description}</span>{/if}
-									<span class="foot">
-										{#if c.earned && c.held}
-											<span>
-												{c.held.automatic ? 'Earned' : 'Given'}
-												{c.held.earned_on ? day(c.held.earned_on) : prettyDate(c.held.awarded_at)}
-												{#if c.held.earned_with}<span class="faint with"
-														>· with {c.held.earned_with}</span
-													>{/if}
-											</span>
-										{:else if c.progress}
-											<span class="progress">
-												<span
-													class="meter small"
-													role="progressbar"
-													aria-label="{c.name}: {count(c.progress.have)} of {count(
-														c.progress.need
-													)}"
-													aria-valuemin={0}
-													aria-valuemax={c.progress.need}
-													aria-valuenow={c.progress.have}
-												>
-													<span style:width="{share(c) * 100}%"></span>
+														<span style:width="{share(c) * 100}%"></span>
+													</span>
+													<span class="numbers"
+														>{count(c.progress.have)} / {count(c.progress.need)}</span
+													>
 												</span>
-												<span class="numbers"
-													>{count(c.progress.have)} / {count(c.progress.need)}</span
-												>
-											</span>
-										{:else}
-											<span class="faint">Still to earn</span>
-										{/if}
-										<span class="faint held"
-											><Icon name="users" size={12} /> {heldBy(c.holders, accounts)}</span
-										>
+											{/if}
+											{#if c.difficulty}
+												<span class="level d{c.difficulty}">{DIFFICULTY[c.difficulty - 1]}</span>
+											{/if}
+										</span>
 									</span>
 								</button>
 							</li>
@@ -513,8 +497,7 @@
 
 	/* Past the first three: one tap away beside the name, so drawn quieter. */
 	.slots li.extra .slot {
-		opacity: 0.6;
-		transform: scale(0.86);
+		opacity: 0.7;
 	}
 
 	.slots li {
@@ -538,6 +521,14 @@
 		background: var(--bg-elev);
 		cursor: grab;
 		touch-action: none;
+	}
+
+	.slot.more {
+		cursor: pointer;
+		color: var(--text-dim);
+		font: inherit;
+		font-size: 0.8rem;
+		font-weight: 650;
 	}
 
 	.slot:focus-visible {
@@ -655,10 +646,10 @@
 	.badge-card {
 		flex: 1;
 		display: flex;
-		flex-direction: column;
-		gap: 10px;
+		align-items: center;
+		gap: 14px;
 		min-width: 0;
-		padding: 14px;
+		padding: 12px 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
@@ -683,25 +674,18 @@
 		outline-offset: 2px;
 	}
 
-	.top {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-	}
-
-	.top img {
+	.badge-card > img {
 		flex: none;
-		width: 64px;
-		height: 64px;
+		width: 56px;
+		height: 56px;
 		transition: transform var(--fast) var(--ease);
 	}
 
-	.badge-card:hover .top img {
+	.badge-card:hover > img {
 		transform: scale(1.05) rotate(-3deg);
 	}
 
-	.locked .top img {
+	.locked > img {
 		filter: grayscale(1);
 		opacity: 0.45;
 	}
@@ -711,70 +695,49 @@
 	}
 
 	.names {
+		flex: 1;
 		display: grid;
+		align-content: center;
 		gap: 3px;
 		min-width: 0;
 	}
 
 	.names strong {
-		font-size: 1rem;
+		font-size: 0.98rem;
 		overflow-wrap: anywhere;
-	}
-
-	.eyebrow {
-		color: var(--text-faint);
-		font-size: 0.74rem;
-		font-weight: 600;
-		letter-spacing: 0.02em;
-	}
-
-	.tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
-
-	.tag {
-		display: inline-flex;
-		align-items: center;
-		gap: 3px;
-		padding: 1px 7px;
-		border-radius: 999px;
-		background: var(--bg-elev-2);
-		color: var(--text-dim);
-		font-size: 0.7rem;
-		font-weight: 600;
-		white-space: nowrap;
-	}
-
-	.tag.done {
-		background: color-mix(in srgb, var(--accent) 16%, transparent);
-		color: var(--accent);
-	}
-
-	.difficulty.d4,
-	.difficulty.d5 {
-		color: var(--text);
 	}
 
 	.about {
 		color: var(--text-dim);
-		font-size: 0.88rem;
-		line-height: 1.4;
+		font-size: 0.84rem;
+		line-height: 1.35;
 	}
 
 	.foot {
-		margin-top: auto;
-		display: grid;
-		gap: 6px;
-		padding-top: 10px;
-		border-top: 1px solid var(--line);
-		font-size: 0.8rem;
-		color: var(--text-dim);
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 4px;
+		font-size: 0.76rem;
+		color: var(--text-faint);
 	}
 
-	.with {
-		overflow-wrap: anywhere;
+	.when {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--good);
+		font-weight: 600;
+	}
+
+	.level {
+		margin-left: auto;
+		font-weight: 600;
+	}
+
+	.level.d4,
+	.level.d5 {
+		color: var(--text-dim);
 	}
 
 	.progress {
@@ -786,13 +749,6 @@
 	.numbers {
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
-	}
-
-	.held {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		font-size: 0.76rem;
 	}
 
 	@media (max-width: 760px) {
@@ -834,7 +790,7 @@
 
 		.badge-card,
 		.badge-card:hover,
-		.badge-card:hover .top img {
+		.badge-card:hover > img {
 			transform: none;
 		}
 	}

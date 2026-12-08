@@ -80,6 +80,24 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
         in_flight.push(UpNext { item, next });
     }
 
+    // What is read has its own row: Continue watching is films and shows,
+    // the way the Library and the Bookshelf are two halves.
+    let (reading, in_flight): (Vec<UpNext>, Vec<UpNext>) = in_flight
+        .into_iter()
+        .partition(|u| matches!(u.item.title.kind.as_str(), "manga" | "book"));
+    let reading: Vec<UpNext> = reading
+        .into_iter()
+        .filter(|u| {
+            let item = &u.item;
+            crate::release::in_progress(
+                &item.title.kind,
+                item.watched_episodes,
+                item.total_episodes,
+                u.next.is_some(),
+            )
+        })
+        .collect();
+
     // A show whose next episode has not aired is not something to continue,
     // it is something to wait for. Saying so beats a play button pointing at
     // an episode that does not exist yet.
@@ -163,6 +181,10 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
         "events": crate::events::view::for_home(pool, me, &facts).await?,
         "recommended": recommended,
         "continue": continuing
+            .iter()
+            .filter(|u| Some(u.item.title.id) != hero_id)
+            .collect::<Vec<_>>(),
+        "reading": reading
             .iter()
             .filter(|u| Some(u.item.title.id) != hero_id)
             .collect::<Vec<_>>(),

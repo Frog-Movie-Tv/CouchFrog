@@ -1,5 +1,5 @@
 //! The signed-in account's bookshelf: whether it is shown, and hiding it.
-//! The books themselves are `/api/library?kind=book`.
+//! What is on it is `/api/library?shelf=read`.
 
 use axum::extract::State;
 use axum::Json;
@@ -17,7 +17,7 @@ async fn summary(state: &AppState, user_id: i64) -> AppResult<Value> {
     Ok(json!({ "count": count, "hidden": hidden, "shown": count > 0 && !hidden }))
 }
 
-/// How many books, and whether the bookshelf is hidden.
+/// How many manga and books, and whether the bookshelf is hidden.
 pub async fn get(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
     Ok(Json(summary(&state, auth.user_id()).await?))
 }
