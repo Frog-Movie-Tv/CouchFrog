@@ -51,7 +51,14 @@ impl Pair {
 pub struct Adaptations {
     pub based_on: Vec<SearchItem>,
     pub adapted_as: Vec<SearchItem>,
+    /// Still being looked up: the page asks again shortly.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pending: bool,
 }
+
+/// How long a page waits for a lookup before it is answered with what is
+/// kept and told to ask again. Wikidata can take many seconds.
+const WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Whether a kind of title is written (a source) or watched (a screen).
 pub fn is_source(kind: &str) -> bool {
@@ -496,19 +503,45 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             stale = true;
         }
     }
+    // The lookup runs on its own, so a page that leaves never cuts it short
+    // and the next ask finds it kept; the page waits only a moment for it.
+    let mut pending = false;
     if stale {
-        match look_up(state, title_id, &row.kind, &ids).await {
-            Ok(()) => {
-                for id in &ids {
-                    mark_checked(&state.pool, id).await?;
+        let first = state
+            .looking_up
+            .lock()
+            .map(|mut set| set.insert(title_id))
+            .unwrap_or(false);
+        if first {
+            let state = state.clone();
+            let kind = row.kind.clone();
+            let ids = ids.clone();
+            let task = tokio::spawn(async move {
+                match look_up(&state, title_id, &kind, &ids).await {
+                    Ok(()) => {
+                        for id in &ids {
+                            if let Err(e) = mark_checked(&state.pool, id).await {
+                                tracing::warn!(title_id, error = %e, "adaptations not marked");
+                            }
+                        }
+                    }
+                    // Asked again next time; what is kept still shows.
+                    Err(e) => tracing::info!(title_id, error = %e, "adaptations not looked up"),
                 }
-            }
-            // Asked again next time; what is kept still shows.
-            Err(e) => tracing::info!(title_id, error = %e, "adaptations not looked up"),
+                if let Ok(mut set) = state.looking_up.lock() {
+                    set.remove(&title_id);
+                }
+            });
+            pending = tokio::time::timeout(WAIT, task).await.is_err();
+        } else {
+            pending = true;
         }
     }
     let pairs = pairs_of(&state.pool, &row.kind, &ids).await?;
-    let mut out = Adaptations::default();
+    let mut out = Adaptations {
+        pending,
+        ..Adaptations::default()
+    };
     let mut seen: HashSet<(String, String)> = HashSet::new();
     for pair in pairs {
         let other = if is_source(&row.kind) {
@@ -531,7 +564,14 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             list.push(item);
         }
     }
-    out.based_on.sort_by_key(|i| i.year.unwrap_or(9999));
+    // The work a title was made from leads: of a manga and its one-shots,
+    // the one most people know, then the oldest.
+    out.based_on.sort_by(|a, b| {
+        b.popularity
+            .unwrap_or(0.0)
+            .total_cmp(&a.popularity.unwrap_or(0.0))
+            .then(a.year.unwrap_or(9999).cmp(&b.year.unwrap_or(9999)))
+    });
     out.adapted_as.sort_by_key(|i| i.year.unwrap_or(9999));
     Ok(out)
 }

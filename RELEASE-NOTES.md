@@ -34,6 +34,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Switching between Library and Bookshelf shows the right titles straight
   away.
 
+- Based on arrives on a title's first visit without a reload, leads with
+  the work it was made from, and no longer blinks when you tick an
+  episode.
+
 - Adult titles stay out of search, people's credits and related titles,
   including ones written in Japanese.
 
