@@ -1,0 +1,1234 @@
+[
+	{
+		"method": "GET",
+		"path": "/api/health",
+		"group": "health",
+		"access": "public",
+		"about": "Public: enough for the shell to decide between setup, login and app."
+	},
+	{
+		"method": "GET",
+		"path": "/api/auth/status",
+		"group": "auth",
+		"access": "public",
+		"about": "The one endpoint the SvelteKit shell calls before anything else: it decides between the setup screen, the login screen and the app."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/setup",
+		"group": "auth",
+		"access": "public",
+		"about": "First-run account creation, which makes the owner. Closed for good the moment any account exists; everyone after the owner signs up."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/login",
+		"group": "auth",
+		"access": "public",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/signup",
+		"group": "auth",
+		"access": "public",
+		"about": "Anyone may make an account: a name, an email and a password. What keeps that from being abused is in `signup.rs`: reserved names, addresses that delete themselves, Turnstile, and five sign-ups an hour from one address. The account is signed in at once; until its email is confirmed nobody else sees it."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/verify",
+		"group": "auth",
+		"access": "public",
+		"about": "The link from a confirmation email. Public, since it may be opened on another device; the code alone says whose address it is, and tries are throttled by address like a reset link's."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/reset",
+		"group": "auth",
+		"access": "public",
+		"about": "Set a new password with a reset link.  Public, because the person using it cannot sign in. What keeps that safe: the code is 128 random bits, only its hash is stored, it works once and expires, and attempts are throttled by address. Every way a code can be wrong gets one answer, after the same password work, so this says nothing about which codes exist or who they are for. Nothing is signed in here: the person signs in with the new password, which is also where two-factor asks."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/logout",
+		"group": "auth",
+		"access": "public",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/auth/two-factor",
+		"group": "auth",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/two-factor/start",
+		"group": "auth",
+		"access": "session",
+		"about": "A new secret to scan. It only takes effect once a code from it is confirmed."
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/two-factor/confirm",
+		"group": "auth",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/two-factor/disable",
+		"group": "auth",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/auth/two-factor/recovery-codes",
+		"group": "auth",
+		"access": "session",
+		"about": "A fresh set of recovery codes; the old ones stop working."
+	},
+	{
+		"method": "GET",
+		"path": "/api/front",
+		"group": "front",
+		"access": "public",
+		"about": "The front page's rows. It and the pages after it (search, titles, people, studios, Airing) take `Viewer`: anyone may read them."
+	},
+	{
+		"method": "GET",
+		"path": "/api/search",
+		"group": "search",
+		"access": "public",
+		"about": "Everything else needs a session."
+	},
+	{
+		"method": "GET",
+		"path": "/api/search/genres",
+		"group": "search",
+		"access": "public",
+		"about": "The genres to offer: the one vocabulary every title is stored in."
+	},
+	{
+		"method": "GET",
+		"path": "/api/search/backdrops/{kind}/{tmdb_id}",
+		"group": "search",
+		"access": "public",
+		"about": "Any film's or show's wide pictures, to choose a profile banner from. Read through the TMDB client's cache, like a title page."
+	},
+	{
+		"method": "GET",
+		"path": "/api/discover/trending",
+		"group": "discover",
+		"access": "public",
+		"about": "What Search shows before anything is typed: this week's trending titles, or the best rated of all time, films and shows together, page by page."
+	},
+	{
+		"method": "GET",
+		"path": "/api/search/more",
+		"group": "search",
+		"access": "public",
+		"about": "People, characters, studios and manga for one search, each list on its own so a slow or failing source leaves the others standing."
+	},
+	{
+		"method": "GET",
+		"path": "/api/search/books",
+		"group": "search",
+		"access": "public",
+		"about": "English books from Open Library, marked with what is on the bookshelf already. Its own request: Open Library is slower than TMDB, and the rest of a search does not wait for it."
+	},
+	{
+		"method": "GET",
+		"path": "/api/studios/{id}",
+		"group": "studios",
+		"access": "public",
+		"about": "A studio, and what it made, films and shows together, most popular first, a page at a time: everything it made, not only the first page."
+	},
+	{
+		"method": "GET",
+		"path": "/api/home",
+		"group": "home",
+		"access": "session",
+		"about": "Everything the home screen draws, in one request."
+	},
+	{
+		"method": "GET",
+		"path": "/api/home/because",
+		"group": "home",
+		"access": "session",
+		"about": "\"Because you watched X\". Separate from `/home` because it may need TMDB, and Home itself must stay instant."
+	},
+	{
+		"method": "GET",
+		"path": "/api/home/featured",
+		"group": "home",
+		"access": "session",
+		"about": "Trending titles for the hero. Separate from `/home` for the same reason as `because`: it may need TMDB."
+	},
+	{
+		"method": "GET",
+		"path": "/api/home/activity",
+		"group": "home",
+		"access": "session",
+		"about": "What other people here have been watching. Separate from `/home`, so a row that reads other accounts is only asked for by those who show it."
+	},
+	{
+		"method": "GET",
+		"path": "/api/activity",
+		"group": "activity",
+		"access": "session",
+		"about": "All of it, page by page, for the Activity page."
+	},
+	{
+		"method": "GET",
+		"path": "/api/calendar",
+		"group": "calendar",
+		"access": "session",
+		"about": "Episodes of anything followed, plus release dates of films on the watchlist, inside a window."
+	},
+	{
+		"method": "GET",
+		"path": "/api/airing",
+		"group": "airing",
+		"access": "public",
+		"about": "Seven days from `from`, each with its first shows and how many there are."
+	},
+	{
+		"method": "GET",
+		"path": "/api/airing/day",
+		"group": "airing",
+		"access": "public",
+		"about": "More of one day, for \"Show more\"."
+	},
+	{
+		"method": "GET",
+		"path": "/api/diary",
+		"group": "diary",
+		"access": "session",
+		"about": "Everything watched and read, newest first, one entry per title per day."
+	},
+	{
+		"method": "GET",
+		"path": "/api/bookshelf",
+		"group": "bookshelf",
+		"access": "session",
+		"about": "How many manga and books, and whether the bookshelf is hidden."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/bookshelf",
+		"group": "bookshelf",
+		"access": "session",
+		"about": "Hide the bookshelf from the menu and the profile, or show it again."
+	},
+	{
+		"method": "GET",
+		"path": "/api/library",
+		"group": "library",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/library/stats",
+		"group": "library",
+		"access": "session",
+		"about": "Counts for the library header and the first cut of the stats page."
+	},
+	{
+		"method": "POST",
+		"path": "/api/library/bulk",
+		"group": "library",
+		"access": "session",
+		"about": "Undo sends back what a remove answered, notes and all."
+	},
+	{
+		"method": "GET",
+		"path": "/api/stats",
+		"group": "stats",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/stats/manga",
+		"group": "stats",
+		"access": "session",
+		"about": "The manga half of Stats."
+	},
+	{
+		"method": "GET",
+		"path": "/api/stats/books",
+		"group": "stats",
+		"access": "session",
+		"about": "The books half of Stats."
+	},
+	{
+		"method": "GET",
+		"path": "/api/stats/narrow",
+		"group": "stats",
+		"access": "session",
+		"about": "Days, streaks and people for the titles a pick keeps."
+	},
+	{
+		"method": "GET",
+		"path": "/api/shelves",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/shelves",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/shelves/order",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/shelves/{id}",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/shelves/{id}",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/shelves/{id}",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/shelves/{id}/items",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/shelves/{id}/items/order",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/shelves/{id}/items/{title_id}",
+		"group": "shelves",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/notifications",
+		"group": "notifications",
+		"access": "session",
+		"about": "One page of everything, the recommendations to you, and the count."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/notifications",
+		"group": "notifications",
+		"access": "session",
+		"about": "Off the page: every notification, Clear all."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/notifications/{id}",
+		"group": "notifications",
+		"access": "session",
+		"about": "Off the page: one notification."
+	},
+	{
+		"method": "POST",
+		"path": "/api/notifications/restore",
+		"group": "notifications",
+		"access": "session",
+		"about": "Undo of a removal."
+	},
+	{
+		"method": "GET",
+		"path": "/api/notifications/unread",
+		"group": "notifications",
+		"access": "session",
+		"about": "The bell's number, asked on load, on focus and now and then."
+	},
+	{
+		"method": "POST",
+		"path": "/api/notifications/read",
+		"group": "notifications",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/notifications/settings",
+		"group": "notifications",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/notifications/settings",
+		"group": "notifications",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/people/choosable",
+		"group": "people",
+		"access": "session",
+		"about": "Who a people picker may offer this viewer."
+	},
+	{
+		"method": "POST",
+		"path": "/api/recommendations/{id}/answer",
+		"group": "recommendations",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/recommend",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/together",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/t/{id}/together",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/diary/with",
+		"group": "diary",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/notifications/{id}/together",
+		"group": "notifications",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/push",
+		"group": "push",
+		"access": "session",
+		"about": "The key a browser needs to subscribe, and how many devices already have."
+	},
+	{
+		"method": "POST",
+		"path": "/api/push/subscribe",
+		"group": "push",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/push/unsubscribe",
+		"group": "push",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/settings",
+		"group": "settings",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/settings",
+		"group": "settings",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/account",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account",
+		"group": "account",
+		"access": "session",
+		"about": "Leave the instance, taking every personal row along (the foreign keys cascade). The owner cannot: the instance is theirs, and without an owner nobody could invite an administrator again."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/password",
+		"group": "account",
+		"access": "session",
+		"about": "Change the password and sign out every other device, which is the point of changing it after a scare."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/email",
+		"group": "account",
+		"access": "session",
+		"about": "A new address for the account. It takes effect once its link is opened; until then the old one stays, and so does being confirmed."
+	},
+	{
+		"method": "POST",
+		"path": "/api/account/email/resend",
+		"group": "account",
+		"access": "session",
+		"about": "The confirmation link again, for an address still waiting on it."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/username",
+		"group": "account",
+		"access": "session",
+		"about": "Take another name, under the same rules as a new account. Nothing is keyed by a name: an account's rows go by its id, and the addresses that do use one (a profile, its pictures) are built from the current name on each request."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/profile",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/images/{kind}",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/images/{kind}",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/account/badges",
+		"group": "account",
+		"access": "session",
+		"about": "The badges you hold, hidden ones too, for Settings."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/badges",
+		"group": "account",
+		"access": "session",
+		"about": "Your order, and which show. Only badges you hold are touched."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/library",
+		"group": "account",
+		"access": "session",
+		"about": "Empty this account's library and keep the account.  Goes: every title tracked, every watch, every episode rating and note, and every shelf. Stays: the account itself, its settings, its devices and its profile. Scoped to the caller throughout, so one account emptying its own library cannot touch another's."
+	},
+	{
+		"method": "GET",
+		"path": "/api/account/merges",
+		"group": "account",
+		"access": "session",
+		"about": "This account's merges between titles, newest first, for Settings."
+	},
+	{
+		"method": "POST",
+		"path": "/api/account/merges/{id}/undo",
+		"group": "account",
+		"access": "session",
+		"about": "Undo one merge: this account's data goes back on both titles."
+	},
+	{
+		"method": "GET",
+		"path": "/api/account/sessions",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/account/device",
+		"group": "account",
+		"access": "session",
+		"about": "This device says what it is, which its user agent cannot always."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/sessions/others",
+		"group": "account",
+		"access": "session",
+		"about": "Every device but this one."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/sessions/{id}",
+		"group": "account",
+		"access": "session",
+		"about": "Sign one of your own devices out."
+	},
+	{
+		"method": "GET",
+		"path": "/api/account/calendar",
+		"group": "account",
+		"access": "session",
+		"about": "Whether the account has a feed, since when, and when a calendar last read it."
+	},
+	{
+		"method": "POST",
+		"path": "/api/account/calendar",
+		"group": "account",
+		"access": "session",
+		"about": "A new feed address; the old one stops working. The only time it is shown."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/calendar",
+		"group": "account",
+		"access": "session",
+		"about": "Turn the feed off: its address stops working."
+	},
+	{
+		"method": "GET",
+		"path": "/api/feed/{code}",
+		"group": "feed",
+		"access": "public",
+		"about": "The calendar feed itself, as iCalendar. A calendar app asks without signing in, so the code in the address is the only key, and wrong codes count against the caller's limit like any visitor's request."
+	},
+	{
+		"method": "GET",
+		"path": "/api/account/tokens",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/account/tokens",
+		"group": "account",
+		"access": "session",
+		"about": "The token itself is in this answer and nowhere else, ever."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/account/tokens/{id}",
+		"group": "account",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/extension/link",
+		"group": "extension",
+		"access": "session",
+		"about": "A link that installs the Firefox build from this Frog, good for an hour."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/users",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/users/{id}",
+		"group": "admin",
+		"access": "admin",
+		"about": "Change someone's role or switch their account off.  Nobody changes themselves here (that is how an instance ends up with no administrator or owner). Only an owner makes or unmakes administrators and owners, and an owner's account takes no other change: no administrator touches it, and no owner switches another off. An administrator manages ordinary accounts."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/admin/users/{id}",
+		"group": "admin",
+		"access": "admin",
+		"about": "Remove someone from this Frog for good: their library, diary, shelves, settings and sessions all go with the account (the foreign keys cascade).  The same rules as changing an account: never yourself (Settings has that), never the owner, and only the owner removes an administrator."
+	},
+	{
+		"method": "POST",
+		"path": "/api/admin/users/{id}/reset",
+		"group": "admin",
+		"access": "admin",
+		"about": "Make a single-use link that sets a new password for someone who forgot theirs. The same rules as changing an account: never yourself (Settings has that), never the owner, and only the owner acts on an administrator. The code comes back once."
+	},
+	{
+		"method": "POST",
+		"path": "/api/admin/users/{id}/clear-profile",
+		"group": "admin",
+		"access": "admin",
+		"about": "Take down someone's display name, bio and pictures: what an open site's administrator needs when a profile says something it should not. The same rules as any change to an account."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/badges",
+		"group": "admin",
+		"access": "admin",
+		"about": "Every badge, and who holds each."
+	},
+	{
+		"method": "POST",
+		"path": "/api/admin/badges",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/admin/badges/restore",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/badges/{id}",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/badges/{id}",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/admin/badges/{id}",
+		"group": "admin",
+		"access": "admin",
+		"about": "Remove a badge from everyone. The answer is everything it was, which is what undo sends back."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/badges/{id}/original",
+		"group": "admin",
+		"access": "admin",
+		"about": "What was uploaded, for the editor to start again from."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/badges/{id}/condition",
+		"group": "admin",
+		"access": "admin",
+		"about": "What earns a badge made here on its own, or `null` for given by hand only. Frog's own badges keep their rules."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/badges/{id}/images/{size}",
+		"group": "admin",
+		"access": "admin",
+		"about": "A finished picture, for Administration."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/badges/{id}/holders/{user_id}",
+		"group": "admin",
+		"access": "admin",
+		"about": "Give a badge to someone. They hear about it on any device they asked for notifications on; giving it again says nothing."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/admin/badges/{id}/holders/{user_id}",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/events",
+		"group": "events",
+		"access": "session",
+		"about": "Now, scheduled and past. Administrators also see events switched off."
+	},
+	{
+		"method": "GET",
+		"path": "/api/events/{slug}",
+		"group": "events",
+		"access": "session",
+		"about": "One event's whole page. An administrator may open one switched off, to preview it."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/events/{slug}/hidden",
+		"group": "events",
+		"access": "session",
+		"about": "Off Home, and no reminders. The page stays."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/events/{slug}/hidden",
+		"group": "events",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/events/{slug}/seen",
+		"group": "events",
+		"access": "session",
+		"about": "The premiere has started on this device. `first` is false when another device of the account already played it."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/events",
+		"group": "admin",
+		"access": "admin",
+		"about": "Every pack this release carries, with its switch and moment."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/events/{slug}/state",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/events/{slug}/pin",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/instance",
+		"group": "admin",
+		"access": "admin",
+		"about": "How the instance is doing: version, space used, and the last backup the server's backup script recorded next to the database."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/server",
+		"group": "admin",
+		"access": "admin",
+		"about": "What the server's own jobs last did: backups, updates, rollbacks. Written by the deploy scripts beside the database; see `crate::ops`."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/db/tables",
+		"group": "admin",
+		"access": "admin",
+		"about": "Administration → Database: every table with its rows and size."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/db/tables/{name}",
+		"group": "admin",
+		"access": "admin",
+		"about": "One page of a table, read only, with its secrets kept back."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/quality",
+		"group": "admin",
+		"access": "admin",
+		"about": "Every title an administrator has said should or should not be listed."
+	},
+	{
+		"method": "GET",
+		"path": "/api/admin/quality/{title_id}",
+		"group": "admin",
+		"access": "admin",
+		"about": "Where one title stands with the listing rules."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/admin/quality/{title_id}",
+		"group": "admin",
+		"access": "admin",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/anilist",
+		"group": "anilist",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/anilist",
+		"group": "anilist",
+		"access": "session",
+		"about": "Forget the connection and every placement. Nothing on AniList or in the Frog library changes."
+	},
+	{
+		"method": "POST",
+		"path": "/api/anilist/connect",
+		"group": "anilist",
+		"access": "session",
+		"about": "Start AniList's sign-in. The state ties the answer to this account."
+	},
+	{
+		"method": "GET",
+		"path": "/api/anilist/callback",
+		"group": "anilist",
+		"access": "session",
+		"about": "Where AniList sends the browser back. Always ends on Settings, with the outcome in the address for the page to say."
+	},
+	{
+		"method": "POST",
+		"path": "/api/anilist/sync",
+		"group": "anilist",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/anilist/entries",
+		"group": "anilist",
+		"access": "session",
+		"about": "Every AniList entry and where it went, the unsure ones first."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/anilist/entries/{media_id}",
+		"group": "anilist",
+		"access": "session",
+		"about": "Say where an entry belongs (or that it does not belong in Frog). The next sync treats it as new, so nothing on either side is lost."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles",
+		"group": "profiles",
+		"access": "session",
+		"about": "You, whom you follow and who follows you; or anyone by name."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}",
+		"group": "profiles",
+		"access": "public",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/library",
+		"group": "profiles",
+		"access": "public",
+		"about": "Someone's whole library, read only, a page at a time: having the profile on is the only switch, so `visible` answers for this too. It carries `SharedItem`s, which have no notes to give away."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/bookshelf",
+		"group": "profiles",
+		"access": "public",
+		"about": "Someone's bookshelf, read only, when they show it: their manga and books."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/ratings",
+		"group": "profiles",
+		"access": "public",
+		"about": "Everything someone has rated, best first, each show with its seasons' ratings: what a profile's Ratings tab lists."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/compare",
+		"group": "profiles",
+		"access": "session",
+		"about": "The viewer's library beside someone else's: what both have, with both ratings, and what only one of them has."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/profiles/{username}/follow",
+		"group": "profiles",
+		"access": "session",
+		"about": "Follow someone: their watching joins your Activity and Your people."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/profiles/{username}/follow",
+		"group": "profiles",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/images/{kind}",
+		"group": "profiles",
+		"access": "public",
+		"about": "A profile picture or banner, to whoever may see the profile."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/badges/{id}/{size}",
+		"group": "profiles",
+		"access": "public",
+		"about": "A badge's picture, through the profile of someone holding it: only to whoever may see that profile, and a hidden badge only to its holder."
+	},
+	{
+		"method": "GET",
+		"path": "/api/profiles/{username}/badges",
+		"group": "profiles",
+		"access": "public",
+		"about": "Everything there is to earn on one profile: every badge held, then every badge Frog gives on its own that is still to come, with how far along the holder is when the viewer is the holder."
+	},
+	{
+		"method": "GET",
+		"path": "/api/badges/{id}/{size}",
+		"group": "badges",
+		"access": "session",
+		"about": "The picture of a badge Frog gives on its own, for the list of what there is to earn. Badges made by hand are only seen through a holder."
+	},
+	{
+		"method": "GET",
+		"path": "/api/export/library.json",
+		"group": "export",
+		"access": "session",
+		"about": "A complete backup: everything needed to rebuild the library elsewhere."
+	},
+	{
+		"method": "GET",
+		"path": "/api/export/library.csv",
+		"group": "export",
+		"access": "session",
+		"about": "A flat sheet, for anything that reads CSV."
+	},
+	{
+		"method": "POST",
+		"path": "/api/import/match",
+		"group": "import",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/import/apply",
+		"group": "import",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/person/{person_id}",
+		"group": "person",
+		"access": "public",
+		"about": "A person, with their filmography marked up by what I have seen."
+	},
+	{
+		"method": "GET",
+		"path": "/api/titles/{kind}/{id}",
+		"group": "titles",
+		"access": "public",
+		"about": "A title page reached by a provider's address. The answer carries Frog's id, which the page then uses as its own address."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}",
+		"group": "t",
+		"access": "public",
+		"about": "One request per title page. Everything the page draws above the fold comes back here; seasons are fetched lazily as they are opened."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/scores",
+		"group": "t",
+		"access": "public",
+		"about": "What other sites score a title, and its age rating. Apart from the page itself, since a first look may ask another site."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/more",
+		"group": "t",
+		"access": "public",
+		"about": "More like a title, a page at a time, each marked when it is in the library."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/related",
+		"group": "t",
+		"access": "public",
+		"about": "The rest of an anime's franchise from AniList: sequels, prequels, side stories and films, for any title AniList knows, Redline's film included. Asked apart from the page so the page never waits on AniList; empty when AniList is not reached."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/t/{id}/chapters",
+		"group": "t",
+		"access": "session",
+		"about": "Say how many chapters a book has. Open Library does not know, so its readers do, and the count is the same for everyone reading it."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/adaptations",
+		"group": "t",
+		"access": "public",
+		"about": "What a title was made from and what was made from it: a book's films and shows, a film's book, a manga's anime."
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/adaptations",
+		"group": "t",
+		"access": "session",
+		"about": "Link a book or manga to a film or show by hand."
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/t/{id}/adaptations",
+		"group": "t",
+		"access": "session",
+		"about": "Take a link away from a title's page, for everyone. It stays away."
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/rewatch",
+		"group": "t",
+		"access": "session",
+		"about": "Watched it again: a film gets another watch, a show another time through."
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/seasons/{season}",
+		"group": "t",
+		"access": "public",
+		"about": "Episodes of one season, merged with my watches, ratings and notes."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/t/{id}/seasons/{season}/rating",
+		"group": "t",
+		"access": "session",
+		"about": "Rate a season (or one part of it). Only a season that has come out in full can be rated: a rating is a verdict on the whole of it."
+	},
+	{
+		"method": "PUT",
+		"path": "/api/t/{id}/library",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "DELETE",
+		"path": "/api/t/{id}/library",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "GET",
+		"path": "/api/t/{id}/shelves",
+		"group": "t",
+		"access": "session",
+		"about": "The hand-picked shelves and watchlists, and whether this title is on each: the title page's \"Add to shelf\" menu."
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/episodes/{season}/{episode}/watch",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "PUT",
+		"path": "/api/t/{id}/episodes/{season}/{episode}/state",
+		"group": "t",
+		"access": "session",
+		"about": ""
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/episodes/{season}/watch",
+		"group": "t",
+		"access": "session",
+		"about": "Tick or clear a whole season in one go."
+	},
+	{
+		"method": "POST",
+		"path": "/api/t/{id}/episodes/watch",
+		"group": "t",
+		"access": "session",
+		"about": "Tick or clear every aired episode of a show."
+	},
+	{
+		"method": "POST",
+		"path": "/api/diary/redate",
+		"group": "diary",
+		"access": "session",
+		"about": "Move a day's group of watches to another date, onto each episode's release date, or out of the diary altogether."
+	},
+	{
+		"method": "GET",
+		"path": "/api/ext/me",
+		"group": "ext",
+		"access": "token",
+		"about": "Who the token belongs to, and what is next in each show being watched."
+	},
+	{
+		"method": "POST",
+		"path": "/api/ext/resolve",
+		"group": "ext",
+		"access": "token",
+		"about": "Find the film or episode a page or player is showing, from whatever ids and names it gives, with how sure the match is."
+	},
+	{
+		"method": "POST",
+		"path": "/api/ext/log",
+		"group": "ext",
+		"access": "token",
+		"about": "Mark a film or episode watched, as its page's tick would. Never a rewatch, and the same watch twice within hours writes once."
+	},
+	{
+		"method": "POST",
+		"path": "/api/ext/undo",
+		"group": "ext",
+		"access": "token",
+		"about": "Take back a watch this token logged."
+	},
+	{
+		"method": "GET",
+		"path": "/healthz",
+		"group": "server",
+		"access": "public",
+		"about": "Liveness for the container healthcheck and for the deploy script, which rolls back when this does not come back 200. Deliberately outside `/api` and outside the auth wall: a load balancer cannot sign in, and it tells an unauthenticated caller nothing but the version."
+	},
+	{
+		"method": "GET",
+		"path": "/readyz",
+		"group": "server",
+		"access": "public",
+		"about": "Ready to serve: the database answers and so does TMDB, with this instance's own key, which every page of titles needs. For an outside monitor; the status page reads `/status.json`. TMDB is asked at most once a minute however often it is polled."
+	},
+	{
+		"method": "GET",
+		"path": "/status.json",
+		"group": "server",
+		"access": "public",
+		"about": "Frog itself, the services it reads from, and Oracle Cloud, for the status page. Only reads what the worker found (`crate::uptime`)."
+	}
+]

@@ -74,6 +74,8 @@ cp -r "$HERE"/*.sh "$ROOT/deploy/"
 cp -r "$HERE"/systemd "$ROOT/deploy/"
 cp "$HERE/caddy/compose.yml" "$ROOT/caddy/compose.yml"
 cp "$HERE/caddy/Caddyfile" "$ROOT/caddy/Caddyfile"
+rm -rf "$ROOT/caddy/sites"
+cp -r "$HERE/sites" "$ROOT/caddy/sites"
 chmod +x "$ROOT"/deploy/*.sh
 
 for instance in $INSTANCES; do

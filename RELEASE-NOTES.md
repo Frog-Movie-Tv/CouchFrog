@@ -40,6 +40,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- A status page shows at a glance whether CouchFrog and the services it
+  reads from are up, with the last day of checks.
+
+- An API guide explains personal tokens, with examples for logging what
+  you watch from your own scripts, and a place to try each call. Find it
+  beside your tokens in Settings → Connections.
+
 - Your calendar, anywhere: Settings → Connections gives you a private
   address for Google Calendar, Outlook or Apple Calendar with everything
   you follow.

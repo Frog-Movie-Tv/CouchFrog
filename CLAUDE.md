@@ -90,6 +90,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/follows.rs    who follows whom: whose watching you see
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
+  src/uptime.rs     the status page's checks of each provider and Oracle Cloud
   events/           one pack per event: event.json and its two badge SVGs
   migrations/       timestamped .sql files, embedded at compile time
   tests/            api, anilist, catalog, images, transfer, scoping, migrations;
@@ -108,6 +109,7 @@ frontend/           SvelteKit 3 + Svelte 5 runes, adapter-static SPA, Vite 8
 scripts/dev.ps1, dev.sh   one command: build, seed two demo accounts, run
 scripts/seed-demo.mjs     the two demo accounts, for seeing isolation by eye
 deploy/             compose, Caddyfile, install/update/backup/restore scripts
+deploy/sites/       the status page and the API guide, served by Caddy itself
 ARCHITECTURE.md     layers, modules, data model — read before moving code
 docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep
@@ -614,11 +616,18 @@ part you are about to touch; change it when the code changes.
   instance was done on 2026-10-30: 2 accounts, 193 library entries and 6,909
   watches, the same as production. `docs/DEPLOY-ORACLE.md` steps 7 and 10.
 
-- **Health for the status page** (`routes/meta.rs`): `/healthz` is alive
-  with its database, `/readyz` also asks TMDB (`/configuration`, three
-  seconds at most, the answer kept a minute so a status page polling every
-  few seconds costs TMDB one call a minute). An instance with no TMDB key
-  is ready on its database alone (`"tmdb": null`). Both answer 503 when not.
+- **Health, and the status page** (`routes/meta.rs`, `uptime.rs`,
+  `deploy/sites/`): `/healthz` is alive with its database; `/readyz` also
+  asks TMDB with the instance's key (`/configuration`, three seconds at
+  most, kept a minute), for an outside monitor; an instance with no TMDB
+  key is ready on its database alone (`"tmdb": null`). Both answer 503 when
+  not. The status page and the API guide are static pages Caddy serves on
+  their own names, so the status page still answers when the app is down;
+  it reads `/status.json`, which the `uptime` job fills. They wear the
+  app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
+  writes their logo, icon and the brand.json name (`data-brand` spans,
+  `application-name`, which their scripts read). `STATUS_URL` and `API_URL`
+  link to them from the footer and Settings → Connections.
 
 - **Server jobs report to Frog through `ops.jsonl`** beside the database.
   `update.sh` and `backup.sh` append one line per outcome through

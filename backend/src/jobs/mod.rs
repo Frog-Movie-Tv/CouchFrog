@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 10] = [
+const JOBS: [Job; 11] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -107,6 +107,10 @@ const JOBS: [Job; 10] = [
     Job {
         name: "events",
         run: |s| Box::pin(async move { events(&s).await }),
+    },
+    Job {
+        name: "uptime",
+        run: |s| Box::pin(async move { check_uptime(&s).await }),
     },
 ];
 
@@ -337,6 +341,19 @@ async fn sync_anilist(state: &AppState) -> Next {
     }
     // Looked at twice a minute; `due` decides who is actually synced.
     Some(ANILIST_TICK)
+}
+
+/// Ask every service the status page lists, one after another, so a slow one
+/// only delays this job.
+async fn check_uptime(state: &AppState) -> Next {
+    for (name, url) in crate::uptime::PROBES {
+        let check = crate::uptime::probe(&state.http, url).await;
+        state.uptime.record(name, check);
+    }
+    state
+        .uptime
+        .set_oracle(crate::uptime::oracle(&state.http).await);
+    Some(crate::uptime::EVERY)
 }
 
 async fn watch_ops(state: &AppState) -> Next {

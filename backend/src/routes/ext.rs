@@ -24,6 +24,8 @@ pub async fn me(auth: TokenAuth, State(state): State<AppState>) -> AppResult<Jso
     })))
 }
 
+/// Find the film or episode a page or player is showing, from whatever
+/// ids and names it gives, with how sure the match is.
 pub async fn resolve(
     auth: TokenAuth,
     State(state): State<AppState>,
@@ -33,6 +35,8 @@ pub async fn resolve(
     Ok(Json(json!(found)))
 }
 
+/// Mark a film or episode watched, as its page's tick would. Never a
+/// rewatch, and the same watch twice within hours writes once.
 pub async fn log(
     auth: TokenAuth,
     State(state): State<AppState>,
@@ -59,6 +63,7 @@ pub struct UndoBody {
     pub log_id: i64,
 }
 
+/// Take back a watch this token logged.
 pub async fn undo(
     auth: TokenAuth,
     State(state): State<AppState>,

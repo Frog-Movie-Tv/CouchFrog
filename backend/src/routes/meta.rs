@@ -25,9 +25,10 @@ pub async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<Value>)
     )
 }
 
-/// Ready to serve: the database answers and so does TMDB, which every page
-/// of titles needs. For the status page; TMDB is asked at most once a minute
-/// however often it polls.
+/// Ready to serve: the database answers and so does TMDB, with this
+/// instance's own key, which every page of titles needs. For an outside
+/// monitor; the status page reads `/status.json`. TMDB is asked at most once
+/// a minute however often it is polled.
 pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
@@ -66,6 +67,25 @@ pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<Value>) 
             // Null when this instance has no TMDB key: nothing to reach.
             "tmdb": tmdb,
             "version": env!("CARGO_PKG_VERSION"),
+        })),
+    )
+}
+
+/// Frog itself, the services it reads from, and Oracle Cloud, for the status
+/// page. Only reads what the worker found (`crate::uptime`).
+pub async fn status(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
+    let db_ok = crate::db::is_up(&state.pool).await;
+    (
+        StatusCode::OK,
+        Json(json!({
+            "frog": {
+                "ok": db_ok,
+                "version": env!("CARGO_PKG_VERSION"),
+            },
+            "services": state.uptime.services(),
+            "oracle": state.uptime.oracle(),
+            "every_seconds": crate::uptime::EVERY.as_secs(),
+            "at": crate::clock::now(),
         })),
     )
 }

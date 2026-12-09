@@ -11,6 +11,12 @@ Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 Owner steps; nothing in a release does them.
 
+- **Put the status page and the API guide online.** Point
+  `status.couchfrog.com` and `api.couchfrog.com` at the instance, add
+  `STATUS_DOMAIN` and `API_DOMAIN` to `/opt/frog/caddy/.env`, and re-run
+  `install.sh` (`docs/DEPLOY-ORACLE.md` step 11). The API guide's examples
+  assume Frog itself answers on `couchfrog.com`.
+
 - **Give the space back to pictures.** Once the release that packs TMDB's
   cached answers has run a day, stop the instance, `VACUUM`, and raise
   `FROG_IMAGE_CACHE_MB` from 128 to 384 (`docs/DEPLOY-ORACLE.md`). Today the
@@ -164,13 +170,16 @@ The rest, in order:
 - **Launch, the owners' part.** Point couchfrog.com at the server through
   Cloudflare with `www` and the DuckDNS name sending 301s to it, an origin
   certificate, AniList's callback moved, SPF, DKIM and DMARC once mail
-  goes out; then `APP_URL`, `API_URL` and `STATUS_URL` in the instance's
-  env. Not done here: it is DNS and server work.
+  goes out; then `APP_URL`, and `API_URL` and `STATUS_URL` as the API
+  guide's and the status page's addresses (above, under On the server),
+  in the instance's env: the footer and Settings link to them once set.
+  Not done here: it is DNS and server work.
 - **`/v1` for api.couchfrog.com.** Versioned routes with token sign-in, an
   OpenAPI description and CORS for its origin, so moving the API is a
   matter of `API_URL`. Waits on the coworker's design.
-- **Error monitoring and uptime checks.** A self-hosted GlitchTip or a free
-  tier, and the status page polling `/readyz`.
+- **Error monitoring.** A self-hosted GlitchTip or a free tier. The status
+  page has its own checks (`/status.json`); `/readyz` is there for an
+  outside monitor that should page someone.
 - **An `/apps` page** for the calendar app, hidden until it exists, once it
   has a name.
 - **Lighthouse ≥ 90** on the landing and title pages, measured on the

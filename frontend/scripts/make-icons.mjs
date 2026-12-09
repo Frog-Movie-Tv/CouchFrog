@@ -543,6 +543,17 @@ emit(join(staticDir, 'logo.svg'), Buffer.from(logo('dark')));
 emit(join(staticDir, 'logo-light.svg'), Buffer.from(logo('light')));
 emit(join(staticDir, 'logo-mark.svg'), toSvg(classic));
 
+// The status page and the API guide, which Caddy serves on names of their
+// own, wear the same mark and logo.
+const sitesDir = join(here, '..', '..', 'deploy', 'sites');
+for (const [name, data] of [
+	['icon.svg', toSvg(classic)],
+	['logo.svg', Buffer.from(logo('dark'))]
+]) {
+	writeFileSync(join(sitesDir, name), data);
+	written.push(`deploy/sites/${name}`);
+}
+
 // Favicons: the SVG above for browsers that take one, these for the rest.
 const fav16 = renderIcon(classic, 16);
 const fav32 = renderIcon(classic, 32);
@@ -619,6 +630,30 @@ function logo(ground) {
 }
 
 writeAppHtml();
+writeSites();
+
+/**
+ * The brand.json name in the status page and the API guide: the
+ * `application-name` their scripts read, each title's last part, the logo's
+ * alt text and every `<span data-brand>`.
+ */
+function writeSites() {
+	const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	const name = esc(BRAND.name);
+	for (const page of ['status', 'api']) {
+		const file = join(here, '..', '..', 'deploy', 'sites', page, 'index.html');
+		const html = readFileSync(file, 'utf8');
+		const next = html
+			.replace(/(<meta name="application-name" content=")[^"]*(")/, `$1${name}$2`)
+			.replace(/(<title>[^<]*? · )[^<]*(<\/title>)/, `$1${name}$2`)
+			.replace(/(<img src="\/logo\.svg" alt=")[^"]*(")/g, `$1${name}$2`)
+			.replace(/(<span data-brand>)[^<]*(<\/span>)/g, `$1${name}$2`);
+		if (next !== html) {
+			writeFileSync(file, next);
+			written.push(`deploy/sites/${page}/index.html`);
+		}
+	}
+}
 
 /**
  * The page's own name, description and share card, between the brand

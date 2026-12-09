@@ -16,8 +16,9 @@ fn address(headers: &HeaderMap, code: &str) -> String {
     format!("{}/api/feed/{code}.ics", crate::seo::origin(headers))
 }
 
-/// The feed itself. A calendar app asks with no session, so the code is the
-/// only key; `Viewer` holds an address that guesses to the visitor's limit.
+/// The calendar feed itself, as iCalendar. A calendar app asks without
+/// signing in, so the code in the address is the only key, and wrong codes
+/// count against the caller's limit like any visitor's request.
 pub async fn read(
     _viewer: Viewer,
     State(state): State<AppState>,
@@ -55,7 +56,7 @@ pub async fn status(auth: Auth, State(state): State<AppState>) -> AppResult<Json
     }))
 }
 
-/// A new address, the old one stops working. The only time it is shown.
+/// A new feed address; the old one stops working. The only time it is shown.
 pub async fn renew(
     auth: Auth,
     State(state): State<AppState>,
@@ -65,6 +66,7 @@ pub async fn renew(
     Ok(Json(json!({ "on": true, "url": address(&headers, &code) })))
 }
 
+/// Turn the feed off: its address stops working.
 pub async fn remove(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
     crate::feed::remove(&state.pool, auth.user_id()).await?;
     Ok(Json(json!({ "on": false })))
