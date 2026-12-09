@@ -17,7 +17,7 @@ release with a red test.
 
 - `0.x` bumps the patch for everything, so a large release has to say so.
   Put `Release-As: 0.5.0` in a commit footer on `main` and the next release
-  pull request becomes that version. `docs/CONTRIBUTING.md` has the detail.
+  pull request becomes that version. `docs/DEVELOPMENT.md` has the detail.
 - Take the next codename from `ROADMAP.md`. It goes in the `RELEASE-NOTES.md`
   heading only: the About page and its test read it from the notes. A minor
   or major never reuses a name (`npm test` checks); a patch keeps its
@@ -71,7 +71,7 @@ Voice rules — these are strict:
   heading with the line `In progress.` under it. The codename order is in
   ROADMAP.md.
 - At the bottom, add a link reference for the new version only, for example
-  `[0.4.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v0.4.0`. The Upcoming
+  `[0.4.0]: https://github.com/Frog-Movie-Tv/CouchFrog/releases/tag/v0.4.0`. The Upcoming
   heading has no brackets, so it gets no link reference.
 
 ## 3. Verify everything
@@ -130,6 +130,6 @@ git push origin main --follow-tags
 - What shipped, in a short list.
 - What was not finished (and that it is now in ROADMAP.md).
 - That the GitHub Release needs creating by hand from the tag at
-  `https://github.com/Frog-Movie-Tv/Frog/releases/new?tag=v0.4.0`, with the
+  `https://github.com/Frog-Movie-Tv/CouchFrog/releases/new?tag=v0.4.0`, with the
   RELEASE-NOTES.md section as the notes — unless `gh` is installed and signed in.
 - Restart their server: `.\scripts\run-local.ps1`.

@@ -116,7 +116,7 @@ docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep
 docs/CATALOG-IDENTITY.md  Frog's own title ids, provider ids, merges, addresses
 docs/INSTALL.md     install, updating, backups
-docs/CONTRIBUTING.md  how the two of us work on it
+docs/DEVELOPMENT.md   how the two of us work on it: branches, releases, migrations
 docs/DEPLOY-ORACLE.md the live deployment, and the research behind it
 docs/EXTENSION.md   the browser extension: install, tokens, detection, site rules
 RELEASE-NOTES.md        source of truth for release notes (parsed into the app)
@@ -257,7 +257,7 @@ each with its own throwaway database.
 ## Working together
 
 Two owners work on this in parallel, often both with Claude Code.
-`docs/CONTRIBUTING.md` is the full version; the rules that matter here:
+`docs/DEVELOPMENT.md` is the full version; the rules that matter here:
 
 - **Never commit to `main`.** It is protected. Branch `feat/…`, `fix/…`,
   `docs/…`, `chore/…`, open a pull request, get CI green and the other owner's
@@ -659,7 +659,7 @@ part you are about to touch; change it when the code changes.
   **Migrations stay additive**: a failed update rolls back to the previous
   image, which skips migrations it does not know (`set_ignore_missing`) and
   has to run on the newer schema. A destructive change takes two releases;
-  `docs/CONTRIBUTING.md` has the rule. One taken in a single release raises
+  `docs/DEVELOPMENT.md` has the rule. One taken in a single release raises
   `db::SCHEMA_GENERATION` (2 since 1.5.0 dropped `title_airing`), so a failed
   update restores the snapshot instead. If the previous image still fails,
   `update.sh` puts back the plain snapshot it took just before the update.

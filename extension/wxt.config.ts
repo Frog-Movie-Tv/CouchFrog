@@ -7,7 +7,7 @@ import brand from '../brand.json' with { type: 'json' };
  */
 const UPDATES =
 	process.env.FROG_EXTENSION_UPDATES ??
-	'https://github.com/Frog-Movie-Tv/Frog/releases/latest/download/updates.json';
+	'https://github.com/Frog-Movie-Tv/CouchFrog/releases/latest/download/updates.json';
 
 // One source, two browsers: `wxt build` makes the Chromium build (Brave,
 // Chrome, Edge) and `wxt build -b firefox` the Firefox one (Zen, Firefox).

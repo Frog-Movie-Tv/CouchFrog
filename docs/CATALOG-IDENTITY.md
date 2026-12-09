@@ -149,7 +149,7 @@ database: it restores the snapshot and starts the previous image on that.
 `deploy/tests/update-rollback.sh` runs every path (healthy, additive
 failure, failure past the previous generation, both images failing) against
 stand-ins for Docker, in CI. This is a deliberate exception to the
-two-release rule in `docs/CONTRIBUTING.md`, taken because Frog is before 1.0.
+two-release rule in `docs/DEVELOPMENT.md`, taken because Frog is before 1.0.
 
 The server keeps its own copy of the deploy scripts (`install.sh` copies
 them to `/opt/frog/deploy`), so the new `update.sh` has to be copied there
