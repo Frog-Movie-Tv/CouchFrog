@@ -603,7 +603,10 @@ part you are about to touch; change it when the code changes.
   `store::shown_to`, `recommend`); without them an account counts as
   confirmed at once. Accounts made any other way (setup, tests) are
   confirmed from the start. Following is one way: whose watching you see
-  on Home and Activity is whom you follow (`store::shown_to`); a
+  on Home and Activity's Following is whom you follow
+  (`store::shown_to`), never yourself; Activity's Everyone is you and every
+  open profile. People lists every confirmed account the viewer may see
+  (`profiles::listed`), whom they follow first. A
   recommendation or "watched with" needs both ways. The migration that
   opened sign-up made everyone already here follow everyone else. Invite
   links are gone; `/join?code=…` lands on sign-up, and the `invite` table

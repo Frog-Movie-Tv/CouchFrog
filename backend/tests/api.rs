@@ -3560,7 +3560,8 @@ async fn anyone_signs_up_with_a_name_and_an_address_of_their_own() {
         StatusCode::OK
     );
 
-    // A new account follows nobody, and nobody sees it until they follow.
+    // A new account follows nobody, and People lists it first, then every
+    // profile it may see, without a search.
     let (_, people) = h.get("/api/profiles", Some(&first)).await;
     let names: Vec<&str> = people["profiles"]
         .as_array()
@@ -3568,7 +3569,8 @@ async fn anyone_signs_up_with_a_name_and_an_address_of_their_own() {
         .iter()
         .filter_map(|p| p["username"].as_str())
         .collect();
-    assert_eq!(names, vec!["first"]);
+    assert_eq!(names.first(), Some(&"first"), "{people}");
+    assert!(names.contains(&"mihai"), "{people}");
     let (_, found) = h.get("/api/profiles?q=mih", Some(&first)).await;
     assert_eq!(found["profiles"][0]["username"], json!("mihai"));
     let (_, choosable) = h
@@ -4824,8 +4826,9 @@ async fn hidden_parts_of_a_profile_stay_with_its_owner() {
     );
 }
 
-/// Activity's Everyone shows an open profile nobody follows; Following does
-/// not, and a library kept back keeps its owner out of Everyone too.
+/// Activity's Everyone shows an open profile nobody follows, and the viewer's
+/// own watches; Following shows only whom they follow, and a library kept
+/// back keeps its owner out of Everyone too.
 #[tokio::test]
 async fn activity_reads_everyone_or_only_whom_you_follow() {
     let h = Harness::new().await;
@@ -4844,6 +4847,9 @@ async fn activity_reads_everyone_or_only_whom_you_follow() {
     };
     let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
     assert_eq!(names(&everyone), ["zjef"], "{everyone}");
+    let mine = user_id(&h, "mihai").await;
+    track(&h, mine, 9302, None).await;
+    watch(&h, mine, 9302, false).await;
     let (_, following) = h.get("/api/activity?who=following", Some(&owner)).await;
     assert!(names(&following).is_empty(), "{following}");
 
@@ -4854,7 +4860,7 @@ async fn activity_reads_everyone_or_only_whom_you_follow() {
     )
     .await;
     let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
-    assert!(names(&everyone).is_empty(), "{everyone}");
+    assert_eq!(names(&everyone), ["mihai"], "{everyone}");
 }
 
 #[tokio::test]

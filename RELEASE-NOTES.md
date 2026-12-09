@@ -158,6 +158,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Each status's icon wears its own colour: in the Library, on cards, in the status picker and in edit mode.
 
+- People lists everyone whose profile you can see, the people you follow first, so nobody has to be searched for.
+
+- Activity's Following shows only the people you follow.
+
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
 A few improvements and fixes.
