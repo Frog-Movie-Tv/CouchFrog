@@ -57,6 +57,51 @@
 	{/if}
 {/snippet}
 
+{#snippet underWay(heading: string, list: ProfileCard[])}
+	{#if list.length}
+		<!-- Where they are in each title, the way AniList lists what someone
+		     is watching or reading: what comes next and how far through. -->
+		<section class="block">
+			<h2>{heading}</h2>
+			<ul class="watching">
+				{#each list as card (card.id)}
+					{@const src = img(card.poster_path, 'w185')}
+					{@const done = card.progress?.total
+						? Math.min(100, (card.progress.watched / card.progress.total) * 100)
+						: 0}
+					<li>
+						<a href={titleHref(card) ?? `/t/${card.id}`} class="now card">
+							<span class="cover"
+								>{#if src}<img {src} alt="" loading="lazy" />{/if}</span
+							>
+							<span class="now-body">
+								<strong>{card.name}</strong>
+								{#if card.next}
+									<span class="ep">
+										On {episodeCode(card.next.season, card.next.episode)}
+										{#if card.next.name}<span class="faint">· {card.next.name}</span>{/if}
+									</span>
+								{:else if card.kind === 'movie'}
+									<span class="ep faint">Film</span>
+								{:else if isReading(card.kind) && card.progress}
+									<span class="ep">Chapter {card.progress.watched + 1}</span>
+								{/if}
+								{#if card.progress && card.progress.total > 0}
+									<span class="bar"><i style:width="{done}%"></i></span>
+									<span class="faint count">
+										{card.progress.watched} of {card.progress.total}
+										{isReading(card.kind) ? 'chapters' : 'episodes'}
+									</span>
+								{/if}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+{/snippet}
+
 <ProfileShell tab="overview">
 	{#snippet children(profile: Profile)}
 		<div class="tiles">
@@ -96,50 +141,10 @@
 			</section>
 		{/if}
 
-		{#if profile.watching.length}
-			<!-- Where they are in each show, the way AniList lists what someone
-			     is watching: the next episode and how far through. -->
-			<section class="block">
-				<h2>Watching now</h2>
-				<ul class="watching">
-					{#each profile.watching as card (card.id)}
-						{@const src = img(card.poster_path, 'w185')}
-						{@const done = card.progress?.total
-							? Math.min(100, (card.progress.watched / card.progress.total) * 100)
-							: 0}
-						<li>
-							<a href={titleHref(card) ?? `/t/${card.id}`} class="now card">
-								<span class="cover"
-									>{#if src}<img {src} alt="" loading="lazy" />{/if}</span
-								>
-								<span class="now-body">
-									<strong>{card.name}</strong>
-									{#if card.next}
-										<span class="ep">
-											On {episodeCode(card.next.season, card.next.episode)}
-											{#if card.next.name}<span class="faint">· {card.next.name}</span>{/if}
-										</span>
-									{:else if card.kind === 'movie'}
-										<span class="ep faint">Film</span>
-									{:else if isReading(card.kind) && card.progress}
-										<span class="ep">Chapter {card.progress.watched + 1}</span>
-									{/if}
-									{#if card.progress && card.progress.total > 0}
-										<span class="bar"><i style:width="{done}%"></i></span>
-										<span class="faint count">
-											{card.progress.watched} of {card.progress.total}
-											{isReading(card.kind) ? 'chapters' : 'episodes'}
-										</span>
-									{/if}
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
+		{@render underWay('Watching now', profile.watching)}
+		{@render underWay('Reading now', profile.reading ?? [])}
 
-		{#if !profile.watching.length && !profile.favourites.length && !profile.recent.length}
+		{#if !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
 			<Empty art="rest" title="Nothing watched yet" />
 		{/if}
 

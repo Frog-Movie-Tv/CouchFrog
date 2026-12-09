@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stuck } from '#lib/stuck';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api';
@@ -61,16 +62,16 @@
 		}
 	}
 
-	/** A day's heading: its number large, and what to call it beside. */
+	/** A day's heading: what to call it, and its date quietly beside. */
 	function dayName(at: string) {
 		const d = new Date(at);
 		const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
 		const ago = Math.round((start(new Date()) - start(d)) / 86_400_000);
 		const weekday = d.toLocaleDateString(undefined, { weekday: 'long' });
 		return {
-			n: d.getDate(),
 			name: ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : weekday,
 			rest: d.toLocaleDateString(undefined, {
+				day: 'numeric',
 				month: 'long',
 				year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
 			})
@@ -128,11 +129,8 @@
 		{#each days as group (group.day)}
 			{@const d = dayName(group.items[0].at)}
 			<section class="day">
-				<h2 class="day-head">
-					<span class="date">
-						<span class="n">{d.n}</span>
-						<span class="words"><strong>{d.name}</strong><small>{d.rest}</small></span>
-					</span>
+				<h2 class="day-head" use:stuck>
+					{d.name}<small>{d.rest}</small>
 				</h2>
 				<div class="cards">
 					{#each group.items as item (key(item))}
@@ -158,63 +156,42 @@
 		}
 	}
 
-	/* A day is a small glass tag that rides along while its cards scroll,
-	   not a bar across the page. */
+	/* A day reads like any section heading at rest, and turns into a glass
+	   capsule only while it rides under the bar, so the cards scrolling past
+	   never run through its words. */
 	.day-head {
 		position: sticky;
 		top: calc(var(--header-h) + 6px);
 		z-index: 5;
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: 10px;
 		width: fit-content;
-		margin: 0 0 14px;
-		padding: 5px 14px 5px 5px;
-		border: 1px solid var(--line);
+		margin: 0 0 14px -14px;
+		padding: 6px 14px;
+		border: 1px solid transparent;
 		border-radius: var(--radius-pill);
+		font-size: 1.35rem;
+		transition:
+			background-color var(--fast) var(--ease),
+			border-color var(--fast) var(--ease),
+			box-shadow var(--fast) var(--ease);
+	}
+
+	.day-head small {
+		font-size: 0.85rem;
+		font-weight: 500;
+		letter-spacing: 0;
+		color: var(--text-faint);
+	}
+
+	.day-head:global([data-stuck]) {
+		border-color: var(--line);
 		background: var(--bg-bar);
 		backdrop-filter: var(--frost);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
 			0 10px 26px -18px rgb(0 0 0 / 0.7);
-		font-size: 1rem;
-	}
-
-	.date {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.n {
-		display: grid;
-		place-items: center;
-		width: 38px;
-		height: 38px;
-		border-radius: 50%;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-size: 1.05rem;
-		font-weight: 800;
-		font-variant-numeric: tabular-nums;
-		letter-spacing: -0.02em;
-	}
-
-	.words {
-		display: flex;
-		flex-direction: column;
-		line-height: 1.15;
-	}
-
-	.words strong {
-		font-size: 0.95rem;
-		color: var(--text);
-	}
-
-	.words small {
-		font-size: 0.76rem;
-		font-weight: 500;
-		color: var(--text-faint);
 	}
 
 	.cards {

@@ -202,3 +202,33 @@ pub async fn tmdb_of(pool: &SqlitePool, anilist_id: i64) -> AppResult<Option<(St
     .fetch_optional(pool)
     .await?)
 }
+
+/// The AniList anime a title of Frog's is, when one is known: its own
+/// AniList id, else the anime lists' entry for its TMDB id (a show's first
+/// season), else for its IMDb id, which is how most films are listed there
+/// (Redline has no TMDB id in them at all).
+pub async fn anilist_for_title(
+    pool: &SqlitePool,
+    externals: &crate::catalog::Externals,
+) -> AppResult<Option<i64>> {
+    if let Some(id) = externals.anilist.first() {
+        return Ok(Some(*id));
+    }
+    if let Some(tmdb) = &externals.tmdb {
+        if let Some(id) = anilist_of(pool, &tmdb.kind, tmdb.id).await?.first() {
+            return Ok(Some(*id));
+        }
+    }
+    for imdb in &externals.imdb {
+        let found: Option<(i64,)> = sqlx::query_as(
+            "SELECT anilist_id FROM anime_map WHERE imdb_id = ? ORDER BY anilist_id LIMIT 1",
+        )
+        .bind(imdb)
+        .fetch_optional(pool)
+        .await?;
+        if let Some((id,)) = found {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}

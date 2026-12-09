@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { addAs, seenIt } from '#lib/add';
 	import { api, img } from '#lib/api';
-	import { afterLine, isOut, label, readyLine } from '#lib/events';
+	import { afterLine, isOut, label, opening, readyLine } from '#lib/events';
 	import { year, runtime } from '#lib/format';
 	import { showFrom } from '#lib/menu.svelte';
 	import { titleHref } from '#lib/titles';
@@ -147,7 +147,8 @@
 		<div class="stage">
 			{#key e.slug}
 				<div class="hero-body" bind:this={body}>
-					<span class="hero-label" class:out>{label(e, out)}</span>
+					<!-- Home already says what this is: before zero, only when. -->
+					<span class="hero-label" class:out>{out ? label(e, true) : opening(e)}</span>
 
 					<a class="name-link" href={titleHref(t)}>
 						{#if t.logo_path}
@@ -180,7 +181,11 @@
 									stroke-dasharray="{Math.round(share * 100)} 100"
 								/>
 							</svg>
-							<span><strong>{line.strong}</strong> {line.rest}</span>
+							<!-- Before zero the countdown says the rest; the pace is on the
+							     event's page. After it, this is the line the premiere ends on. -->
+							<span
+								><strong>{line.strong}</strong>{#if out}&nbsp;{line.rest}{/if}</span
+							>
 						</p>
 					{/if}
 
@@ -213,7 +218,6 @@
 								Add to watchlist
 							</button>
 						{/if}
-						<a class="btn on-picture" href="/events/{e.slug}">Event page</a>
 						<button
 							class="btn on-picture more"
 							aria-label="More"

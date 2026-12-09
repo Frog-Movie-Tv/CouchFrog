@@ -347,6 +347,40 @@ pub async fn search_item(state: &AppState, media_id: i64) -> AppResult<SearchIte
         .ok_or_else(|| AppError::NotFound("AniList has no such title".into()))
 }
 
+/// The relations a title page shows as Related: the rest of a franchise.
+/// Characters and loose links say nothing, and a manga or novel is what
+/// Based on shows.
+const RELATED: &[&str] = &[
+    "SEQUEL",
+    "PREQUEL",
+    "PARENT",
+    "SIDE_STORY",
+    "SPIN_OFF",
+    "ALTERNATIVE",
+    "SUMMARY",
+    "COMPILATION",
+];
+
+/// An anime's relations on AniList as list items, each with its relation
+/// (`SEQUEL`, `SIDE_STORY`, …): the TMDB title when the anime lists know it,
+/// else AniList's own.
+pub async fn related(state: &AppState, media_id: i64) -> AppResult<Vec<(String, Value)>> {
+    let media = fetch(state, media_id).await?;
+    let mut out = Vec::new();
+    for edge in media["relations"]["edges"].as_array().into_iter().flatten() {
+        let Some(relation) = edge["relationType"].as_str() else {
+            continue;
+        };
+        if !RELATED.contains(&relation) || edge["node"]["type"].as_str() != Some("ANIME") {
+            continue;
+        }
+        if let Some(item) = as_item(state, &edge["node"]).await? {
+            out.push((relation.to_string(), item));
+        }
+    }
+    Ok(out)
+}
+
 /// One anime or manga from AniList, cached like TMDB's answers: half a day
 /// while it is airing or yet to air, a week once it has finished.
 pub async fn fetch(state: &AppState, media_id: i64) -> AppResult<Value> {

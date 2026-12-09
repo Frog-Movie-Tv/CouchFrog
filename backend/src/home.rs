@@ -114,12 +114,14 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
         })
         .partition(|u| matches!(&u.next, Some(n) if !n.aired));
 
+    // The Library's newest: books and manga are on the Bookshelf, and in
+    // Continue reading when under way.
     let recent = items(
         pool,
         &format!(
             "SELECT {TITLE_COLUMNS}
                FROM library_entry l JOIN title t ON t.id = l.title_id
-              WHERE l.user_id = ?1
+              WHERE l.user_id = ?1 AND t.kind IN ('movie', 'tv')
               ORDER BY l.added_at DESC LIMIT 20"
         ),
         me,

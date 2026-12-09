@@ -235,20 +235,25 @@ check('opening Frog sends it back', back === 1, String(back));
 
 console.log('\n== per-show switch ==');
 await page.goto(`${BASE}/title/tv/${THE_OFFICE}`);
-const bell = page.getByRole('button', { name: /New episode alerts/ });
-await bell.waitFor();
+// The switch is in the title's "…" menu, ticked while on.
+const alerts = async () => {
+	await page.getByRole('button', { name: 'More actions' }).click();
+	const item = page.getByRole('menuitemcheckbox', { name: /New episode alerts/ });
+	await item.waitFor();
+	return item;
+};
 check(
 	'a followed show starts with alerts on',
-	(await bell.getAttribute('aria-pressed')) === 'true'
+	(await (await alerts()).getAttribute('aria-checked')) === 'true'
 );
-await bell.click();
-await page.getByRole('button', { name: 'New episode alerts off' }).waitFor();
+await page.keyboard.press('Escape');
+await (await alerts()).click();
+await page.waitForTimeout(500);
 await page.reload();
-await page.getByRole('button', { name: /New episode alerts/ }).waitFor();
+const reloaded = await alerts();
 check(
 	'switching it off survives a reload',
-	(await page.getByRole('button', { name: /New episode alerts/ }).getAttribute('aria-pressed')) ===
-		'false'
+	(await reloaded.getAttribute('aria-checked')) === 'false'
 );
 await page.screenshot({ path: join(out, '2-bell-off.png') });
 

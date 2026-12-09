@@ -740,6 +740,41 @@
 		}
 	}
 
+	/* A phone: three rows of controls, not five. Whose shows beside the
+	   week; the search beside the genre; the kinds under them. */
+	@media (max-width: 760px) {
+		.controls {
+			width: 100%;
+			flex-wrap: nowrap;
+			justify-content: space-between;
+		}
+
+		.weekbar .range {
+			min-width: 0;
+		}
+
+		.filters {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+
+		.filters .search {
+			grid-row: 1;
+			max-width: none;
+		}
+
+		.filters :global(.select) {
+			grid-row: 1;
+			grid-column: 2;
+			width: auto;
+		}
+
+		.filters .segmented {
+			grid-column: 1 / -1;
+			justify-self: start;
+		}
+	}
+
 	/* A phone: the days become a row that scrolls on its own. */
 	@media (max-width: 760px) {
 		.layout {

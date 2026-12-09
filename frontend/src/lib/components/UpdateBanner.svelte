@@ -3,17 +3,28 @@
 	import { settings } from '#lib/settings.svelte';
 
 	// Shown once per release, then never again: the dot on Settings carries on
-	// nagging gently until the notes are actually read.
-	let dismissed = $state(false);
+	// nagging gently until the notes are actually read. Dismissed is kept on
+	// this browser per version, so a reload does not bring the banner back.
+	const KEY = 'frog.update.dismissed';
+	let dismissedFor = $state(typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY));
 
 	const version = $derived(session.status?.version ?? '');
 	const show = $derived(
-		!dismissed &&
+		dismissedFor !== version &&
 			!!version &&
 			settings.loaded &&
 			!!settings.current.lastSeenVersion &&
 			settings.current.lastSeenVersion !== version
 	);
+
+	function dismiss() {
+		dismissedFor = version;
+		try {
+			localStorage.setItem(KEY, version);
+		} catch {
+			// Private mode: dismissed for this visit only.
+		}
+	}
 
 	// A first-ever run has nothing to announce, so record the version quietly.
 	$effect(() => {
@@ -31,7 +42,7 @@
 			<span class="faint">Something new happened while you were out.</span>
 		</span>
 		<a class="btn primary small" href="/whats-new">See what changed</a>
-		<button class="close" aria-label="Dismiss" onclick={() => (dismissed = true)}>×</button>
+		<button class="close" aria-label="Dismiss" onclick={dismiss}>×</button>
 	</div>
 {/if}
 

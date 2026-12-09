@@ -151,3 +151,24 @@ export function fileSize(bytes: number): string {
 	if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 	return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
+
+const JOBS: Record<string, string> = {
+	Acting: 'Actor',
+	Directing: 'Director',
+	Writing: 'Writer',
+	Production: 'Producer',
+	Sound: 'Sound',
+	Camera: 'Camera',
+	Editing: 'Editor',
+	Art: 'Designer',
+	'Costume & Make-Up': 'Costumes',
+	'Visual Effects': 'Effects',
+	Lighting: 'Lighting',
+	Crew: 'Crew',
+	Creator: 'Creator'
+};
+
+/** What someone does, from TMDB's department: "Acting" reads "Actor". */
+export function jobWord(department: string | null | undefined): string {
+	return department ? (JOBS[department] ?? department) : 'Person';
+}
