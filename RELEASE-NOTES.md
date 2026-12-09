@@ -38,6 +38,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A calmer event on Home: when it opens, the countdown and how many
   essentials you have seen, with one button to catch up.
 
+- A status page shows at a glance whether Frog and the services it reads
+  from are up, with the last day of checks.
+
+- An API guide explains personal tokens, with examples for logging what
+  you watch from your own scripts, and a place to try each call.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight
@@ -60,13 +66,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   in the accent.
 
 - Airing on a phone fits its filters in three rows.
-
-### Improvements
-
-- A status page shows at a glance whether Frog and the services it reads
-  from are up, with the last day of checks.
-- An API guide explains personal tokens, with examples for logging what
-  you watch from your own scripts, and a place to try each call.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

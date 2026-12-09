@@ -994,6 +994,13 @@
 		"about": "More like a title, a page at a time, each marked when it is in the library."
 	},
 	{
+		"method": "GET",
+		"path": "/api/t/{id}/related",
+		"group": "t",
+		"access": "session",
+		"about": "The rest of an anime's franchise from AniList: sequels, prequels, side stories and films, for any title AniList knows, Redline's film included. Asked apart from the page so the page never waits on AniList; empty when AniList is not reached."
+	},
+	{
 		"method": "PUT",
 		"path": "/api/t/{id}/chapters",
 		"group": "t",
