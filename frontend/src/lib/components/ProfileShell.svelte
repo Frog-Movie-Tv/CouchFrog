@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '#lib/api';
@@ -38,8 +39,10 @@
 	let loading = $state(true);
 	let failed = $state<Failure | null>(null);
 
+	// Read again on signing in or out: whether you follow them changes.
 	$effect(() => {
-		if (session.authenticated && username) load(username);
+		void session.authenticated;
+		if (username) load(username);
 	});
 
 	let token = 0;
@@ -62,7 +65,7 @@
 				profile = null;
 				failed = failure(e, {
 					title: 'No profile here',
-					hint: 'It may be private, or there is no such account on this Frog.'
+					hint: `It may be private, or there is no such account on ${NAME}.`
 				});
 			})
 			.finally(() => {
@@ -101,10 +104,10 @@
 <svelte:head>
 	<title>
 		{profile
-			? `${shownName}${label[tab]} · Frog`
+			? `${shownName}${label[tab]} · ${NAME}`
 			: failed?.missing
-				? 'Not found · Frog'
-				: 'Profile · Frog'}
+				? pageTitle('Not found')
+				: pageTitle('Profile')}
 	</title>
 </svelte:head>
 
@@ -122,7 +125,7 @@
 		<Empty
 			art="lost"
 			title="No profile here"
-			hint="It may be private, or there is no such account on this Frog."
+			hint="It may be private, or there is no such account on {NAME}."
 		>
 			<a class="btn" href="/people">Everyone sharing</a>
 		</Empty>

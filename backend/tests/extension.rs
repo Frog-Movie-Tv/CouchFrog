@@ -56,6 +56,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: releases.into(),
             mdblist: None,
         };
@@ -141,32 +142,23 @@ impl Harness {
         cookie.split(';').next().unwrap().to_string()
     }
 
-    /// A second account, through an invite as anyone joins.
-    async fn second(&self, owner: &str) -> String {
-        let (_, invite) = self
-            .call(
-                "POST",
-                "/api/invites",
-                Who::Session(owner),
-                Some(json!({ "role": "user" })),
-            )
-            .await;
-        let code = invite["code"].as_str().expect("an invite code").to_string();
+    /// A second account, signed up as anyone does.
+    async fn second(&self, _owner: &str) -> String {
         let res = frog::routes::router(self.state.clone())
             .oneshot(
                 Request::builder()
-                    .uri("/api/auth/register")
+                    .uri("/api/auth/signup")
                     .method("POST")
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
-                        json!({ "username": "zjef", "password": "another-long-pass", "invite": code })
+                        json!({ "username": "zjef", "email": "zjef@example.com", "password": "another-long-pass" })
                             .to_string(),
                     ))
                     .unwrap(),
             )
             .await
             .unwrap();
-        assert_eq!(res.status(), StatusCode::OK, "the invite worked");
+        assert_eq!(res.status(), StatusCode::OK, "signing up worked");
         let cookie = res
             .headers()
             .get(header::SET_COOKIE)
@@ -267,8 +259,6 @@ async fn a_token_reaches_the_extension_and_nothing_else() {
             "/api/account/tokens",
             Some(json!({ "name": "another" })),
         ),
-        ("GET", "/api/invites", None),
-        ("POST", "/api/invites", Some(json!({}))),
         ("GET", "/api/admin/users", None),
         ("POST", "/api/t/1/episodes/1/1/watch", Some(json!({}))),
     ] {

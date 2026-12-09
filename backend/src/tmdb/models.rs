@@ -30,6 +30,27 @@ fn year_of(date: Option<&str>) -> Option<i32> {
     date.and_then(|d| d.get(0..4)).and_then(|y| y.parse().ok())
 }
 
+/// TMDB's genre id for Animation, films and shows alike.
+const ANIMATION: i64 = 16;
+
+/// Whether a provider's item is anime: AniList says so (`anime` on its
+/// answers), or TMDB has it animated with Japanese as its first language.
+/// Chinese and Korean animation stay with films and shows, as on AniList.
+fn is_anime(v: &Value, kind: &str, genre_ids: &[i64]) -> bool {
+    if !matches!(kind, "movie" | "tv") {
+        return false;
+    }
+    if v.get("anime").and_then(Value::as_bool) == Some(true) {
+        return true;
+    }
+    let animated = genre_ids.contains(&ANIMATION)
+        || v.get("genres").and_then(Value::as_array).is_some_and(|g| {
+            g.iter()
+                .any(|g| g.get("id").and_then(Value::as_i64) == Some(ANIMATION))
+        });
+    animated && v.get("original_language").and_then(Value::as_str) == Some("ja")
+}
+
 /// The first of each, by `key`, in order. Providers repeat themselves, and a
 /// page keyed on one of these ids cannot draw a repeat.
 pub fn unique_by<T, K: Eq + Hash>(items: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
@@ -71,6 +92,10 @@ pub struct SearchItem {
     pub genre_ids: Vec<i64>,
     /// Populated by the route when the title is already in the library.
     pub in_library: Option<String>,
+    /// An anime: AniList's, or animated and Japanese on TMDB. Search gives
+    /// these a tab of their own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub anime: bool,
 }
 
 impl SearchItem {
@@ -90,6 +115,10 @@ impl SearchItem {
         if v.get("adult").and_then(Value::as_bool) == Some(true) {
             return None;
         }
+        // A bare video release (a concert, a making-of): never a title.
+        if v.get("video").and_then(Value::as_bool) == Some(true) {
+            return None;
+        }
         let original = str_at(v, "original_title").or_else(|| str_at(v, "original_name"));
         if original.as_deref().is_some_and(crate::sift::explicit) {
             return None;
@@ -103,6 +132,12 @@ impl SearchItem {
             Some("openlibrary") => (None, None, Some(raw_id)),
             _ => (Some(raw_id), None, None),
         };
+        let genre_ids: Vec<i64> = v
+            .get("genre_ids")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_i64).collect())
+            .unwrap_or_default();
+        let anime = is_anime(v, &kind, &genre_ids);
 
         Some(Self {
             kind,
@@ -127,12 +162,9 @@ impl SearchItem {
             vote: f64_at(v, "vote_average").filter(|n| *n > 0.0),
             popularity: f64_at(v, "popularity"),
             vote_count: i64_at(v, "vote_count"),
-            genre_ids: v
-                .get("genre_ids")
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(Value::as_i64).collect())
-                .unwrap_or_default(),
+            genre_ids,
             in_library: None,
+            anime,
         })
     }
 
@@ -1118,5 +1150,39 @@ mod tests {
         assert_eq!(of("creator")[0].name, "Maker");
         assert_eq!(of("studio")[0].profile_path.as_deref(), Some("/s.png"));
         assert!(stat_credits(&json!({})).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod anime_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn kind(v: Value) -> bool {
+        SearchItem::from_value(&v, None).unwrap().anime
+    }
+
+    #[test]
+    fn anime_is_animated_and_japanese_or_anilists_word() {
+        let base = |lang: &str, genres: Vec<i64>| {
+            json!({"media_type": "tv", "id": 1, "name": "A", "original_language": lang,
+                   "genre_ids": genres})
+        };
+        assert!(kind(base("ja", vec![16, 10759])));
+        // Animated but Chinese, or Japanese and live action: films and shows.
+        assert!(!kind(base("zh", vec![16])));
+        assert!(!kind(base("ja", vec![18])));
+        // A detail carries its genres whole.
+        assert!(kind(json!({"media_type": "movie", "id": 2, "title": "B",
+                            "original_language": "ja", "genres": [{"id": 16, "name": "Animation"}]})));
+        // AniList's own answers say so themselves; a manga never is.
+        assert!(kind(
+            json!({"media_type": "tv", "id": 3, "name": "C", "source": "anilist",
+                            "anime": true})
+        ));
+        assert!(!kind(
+            json!({"media_type": "manga", "id": 4, "name": "D", "source": "anilist",
+                             "anime": true})
+        ));
     }
 }

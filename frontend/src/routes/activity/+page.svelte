@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import { stuck } from '#lib/stuck';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -95,7 +96,7 @@
 </script>
 
 <svelte:head>
-	<title>{view === 'diary' ? 'Diary' : 'Activity'} · Frog</title>
+	<title>{pageTitle(view === 'diary' ? 'Diary' : 'Activity')}</title>
 </svelte:head>
 
 <div class="page">
@@ -123,7 +124,7 @@
 		<Empty
 			art="rest"
 			title="Nothing yet"
-			hint="What you and everyone on this Frog watch shows here."
+			hint="What you and everyone on {NAME} watch shows here."
 		/>
 	{:else}
 		{#each days as group (group.day)}

@@ -29,10 +29,11 @@ test('a spine is as thick as the title is long, within bounds', () => {
 	assert.equal(spineWidth(0), 20, 'no known length stands as a film');
 });
 
-test('a spine height is fixed per title and stays below a poster', () => {
-	assert.equal(spineHeight(7), spineHeight(7));
-	for (let id = 1; id < 60; id++) {
-		const h = spineHeight(id);
+test('a spine height is one per kind of title and stays below a poster', () => {
+	assert.equal(spineHeight('movie'), spineHeight('movie'));
+	assert.notEqual(spineHeight('movie'), spineHeight('tv'));
+	for (const kind of ['movie', 'tv', 'manga', 'book', 'other']) {
+		const h = spineHeight(kind);
 		assert.ok(h >= 0.8 && h < 1, String(h));
 	}
 });

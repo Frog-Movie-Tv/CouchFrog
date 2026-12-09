@@ -13,6 +13,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Highlights
 
+- **Open to everyone.** Anyone can look around: titles, people, search and
+  what is airing, no account needed. Signing up takes a name, an email and
+  a password, and anything you click before then is done as soon as you
+  are in. Follow people to see what they watch.
+
+- **Meet CouchFrog.** A new name and a new wordmark, with a sharper frog
+  for the icon, the tab and the toolbar. Links you share now show a card
+  of their own.
+
+- **Cleaner lists.** Search, Trending, recommendations, people's pages and
+  Airing leave out shorts, music videos, making-ofs, talk shows and titles
+  almost nobody has seen. Anything in your library always stays. A manga's
+  volumes no longer fill Books, they are under Manga.
+
 - **A calmer title page.** Status, rating, favourite and shelves sit together,
   with everything else, Remove last, behind one "…". On a phone the logo,
   your progress and every control fit the first screen, the overview opens
@@ -25,6 +39,56 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   with how it relates. Redline included.
 
 ### Improvements
+
+- Every account has an email now. If yours has none, CouchFrog asks for it
+  the next time you open it: it gets you back in if you forget your
+  password. Open the link it sends to carry on.
+
+- A status page shows at a glance whether CouchFrog and the services it
+  reads from are up, with the last day of checks.
+
+- An API guide explains personal tokens, with examples for logging what
+  you watch from your own scripts, and a place to try each call. Find it
+  beside your tokens in Settings → Connections.
+
+- Your calendar, anywhere: Settings → Connections gives you a private
+  address for Google Calendar, Outlook or Apple Calendar with everything
+  you follow.
+
+- Choose who sees your profile (everyone, members, the people you follow
+  or only you) and keep your library, ratings or stats to yourself, in
+  Settings → Account → Privacy.
+
+- Three new themes: Pond in CouchFrog's own greens, Ember for late
+  nights, and Aurora, whose northern lights drift slowly by. Dark and
+  Light make way; whoever used them moves to Glass and Glass Light.
+- Poster light, in Settings → Appearance, lets a title's page glow in its
+  poster's colours.
+- Theme previews show each theme as it really looks.
+
+- Shelves float on a slim lit ledge, on Shelves and on your Bookshelf
+  alike. Each ends in an empty spine with room for one more, books of a
+  kind stand at one height, and a spine's name reads on any cover.
+
+- Cast and people without a photo show their initials over a soft crop of
+  the title's picture, so a row of them never repeats one poster.
+
+- Statuses wear a quiet icon of their own instead of a coloured dot, and
+  the colour shows only on the one you chose.
+
+- Search has an Anime tab, and finds anime by their English, romaji or
+  Japanese names. A tab with nothing on it says where the results are.
+
+- Ctrl K remembers what you searched for and opened lately, and can search
+  everything for what you typed.
+
+- Posters in search show their buttons when you point at them. On a phone,
+  hold a poster for the same choices.
+
+- A title's cast starts with top billing and shows twelve, then Show all.
+
+- Library filters and sorting change at once. Search shows films and shows
+  without waiting for books, which follow as they arrive.
 
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.
@@ -60,13 +124,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   in the accent.
 
 - Airing on a phone fits its filters in three rows.
-
-### Improvements
-
-- A status page shows at a glance whether Frog and the services it reads
-  from are up, with the last day of checks.
-- An API guide explains personal tokens, with examples for logging what
-  you watch from your own scripts, and a place to try each call.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

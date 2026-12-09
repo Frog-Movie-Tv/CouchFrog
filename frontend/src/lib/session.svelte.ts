@@ -1,5 +1,6 @@
 import { browser } from '$app/env';
 import { api, ApiError } from './api';
+import { forgetRecent } from './recent';
 import { settings } from './settings.svelte';
 import type { AuthStatus } from './types';
 
@@ -47,6 +48,8 @@ class Session {
 
 	async logout() {
 		await settings.flush();
+		// What they searched for and opened stays with them, not the browser.
+		if (browser) forgetRecent(this.status?.username);
 		this.forget();
 		// Take the offline copy of the library with us.
 		if (browser) navigator.serviceWorker?.controller?.postMessage('frog:signed-out');

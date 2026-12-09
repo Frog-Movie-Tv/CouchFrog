@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
 	import { page } from '$app/state';
@@ -155,7 +156,7 @@
 
 <svelte:head>
 	<title>
-		{studio?.name ? `${studio.name} · Frog` : error ? `${error.heading} · Frog` : 'Frog'}
+		{studio?.name ? `${studio.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}
 	</title>
 </svelte:head>
 

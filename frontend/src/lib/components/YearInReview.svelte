@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from '#lib/brand';
 	import { backCloses } from '#lib/layers.svelte';
 	import { fade, fly } from 'svelte/transition';
 	import Icon from './Icon.svelte';
@@ -22,7 +23,7 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
-	const fileName = $derived(`frog-${year}-in-review.png`);
+	const fileName = $derived(`${BRAND.slug}-${year}-in-review.png`);
 	const canShare = $derived(
 		!!blob &&
 			typeof navigator !== 'undefined' &&

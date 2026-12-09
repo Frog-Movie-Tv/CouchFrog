@@ -4,8 +4,9 @@ import type { ScoreFormat } from './format';
 import { moveTheme, rooms, type Glow } from './glow';
 import { toasts } from './toast.svelte';
 import type { Status } from './types';
+import { NAME } from '#lib/brand';
 
-export type ThemeName = 'glass' | 'glass-light' | 'dark' | 'light';
+export type ThemeName = 'glass' | 'glass-light' | 'pond' | 'ember' | 'aurora';
 export type MascotName =
 	'classic' | 'sleepy' | 'popcorn' | 'cinema' | 'starry' | 'bow' | 'delighted' | 'sprout';
 export type CardStyle = 'poster' | 'landscape' | 'list' | 'compact';
@@ -28,7 +29,7 @@ export const THEMES: {
 		label: 'Glass',
 		hint: 'The default',
 		tone: 'dark',
-		swatches: ['#05060b', '#2a3b6e', '#3d9bff']
+		swatches: ['#05060b', '#2a3b6e', '#3893fa']
 	},
 	{
 		id: 'glass-light',
@@ -38,18 +39,25 @@ export const THEMES: {
 		swatches: ['#eef1f7', '#ffffff', '#0a6fe0']
 	},
 	{
-		id: 'dark',
-		label: 'Dark',
-		hint: 'Deep charcoal',
+		id: 'pond',
+		label: 'Pond',
+		hint: 'Deep water, lily-pad green',
 		tone: 'dark',
-		swatches: ['#08080c', '#191922', '#7a5cff']
+		swatches: ['#03100d', '#1e3e36', '#5cc878']
 	},
 	{
-		id: 'light',
-		label: 'Light',
-		hint: 'Paper',
-		tone: 'light',
-		swatches: ['#f6f5f8', '#ffffff', '#5b3fd6']
+		id: 'ember',
+		label: 'Ember',
+		hint: 'Warm, for late nights',
+		tone: 'dark',
+		swatches: ['#0d0709', '#3e282c', '#ffa95c']
+	},
+	{
+		id: 'aurora',
+		label: 'Aurora',
+		hint: 'Northern lights, drifting',
+		tone: 'dark',
+		swatches: ['#03060d', '#222c3c', '#5fe0b8']
 	}
 ];
 
@@ -82,6 +90,8 @@ export interface Settings {
 
 	heroStyle: HeroStyle;
 	followPoster: boolean;
+	/** The light behind a title's page takes its poster's colours. */
+	posterBackdrop?: boolean;
 
 	spoilerProtection: boolean;
 	/** Episodes as cards with their stills, or as a compact list. */
@@ -199,7 +209,7 @@ export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 	},
 	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
 	{ id: 'thisweek', label: 'Airing this week', hint: 'Episodes due in the next seven days' },
-	{ id: 'activity', label: 'Activity', hint: 'What everyone on this Frog has been watching' },
+	{ id: 'activity', label: 'Activity', hint: `What everyone on ${NAME} has been watching` },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },
 	{ id: 'recent', label: 'Recently added', hint: 'The newest films and shows in your library' },
 	{ id: 'favourites', label: 'Favourites', hint: 'Everything you hearted' }
@@ -443,6 +453,9 @@ class SettingsStore {
 				this.failing = false;
 				return;
 			}
+			// Held until the email is confirmed: kept, and saved as the hold
+			// lifts (`ConfirmEmail.svelte`).
+			if (res.status === 403) return;
 			refused = true;
 		} catch {
 			// Offline: the local copy holds, and goes with the next change.

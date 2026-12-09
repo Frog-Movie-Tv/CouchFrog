@@ -6,7 +6,7 @@
 	import { titleHref } from '#lib/titles';
 	import type { SharedItem } from '#lib/types';
 	import { statusLabel } from '#lib/types';
-	import Plank from './Plank.svelte';
+	import Ledge from './Ledge.svelte';
 
 	interface Props {
 		items: T[];
@@ -51,7 +51,7 @@
 						aria-label={item.name}
 						data-edge={edge(i, row.length, size, row)}
 						style:--sw="{width(item)}px"
-						style:--sh={spineHeight(item.id)}
+						style:--sh={spineHeight(item.kind)}
 						style:--k={i}
 						style:background-image={art ? `url(${art})` : undefined}
 						use:contextMenu={menuFor(item)}
@@ -80,7 +80,7 @@
 					<span class="bookend" aria-hidden="true"></span>
 				{/if}
 			</div>
-			<Plank />
+			<Ledge />
 		</div>
 	{/each}
 </div>
@@ -89,6 +89,10 @@
 	.spines {
 		display: grid;
 		min-width: 0;
+	}
+
+	.row + .row {
+		margin-top: 18px;
 	}
 
 	.row {

@@ -1,6 +1,6 @@
 <script module lang="ts">
 	import type { LibraryAnswer } from '#lib/api';
-	import type { SharedLibrary } from '#lib/types';
+	import type { LibraryItem, SharedLibrary } from '#lib/types';
 
 	/** One reading: all of my own library, or pages of someone else's. */
 	type Answer = LibraryAnswer | SharedLibrary;
@@ -22,11 +22,20 @@
 		while (kept.size > 6) kept.delete(kept.keys().next().value as string);
 	}
 
+	/**
+	 * Your own halves, read whole: every filter after the first is answered
+	 * from these in the browser (`narrow`), with no round trip. Replaced
+	 * after anything changes the library from this page.
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const wholes = new Map<string, LibraryItem[]>();
+
 	/** How many of someone else's titles to read at a time. */
 	const PAGE = 60;
 </script>
 
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { backCloses } from '#lib/layers.svelte';
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -39,6 +48,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, ApiError, img, type LibraryQuery, SEARCH_PAUSE } from '#lib/api';
+	import { narrow } from '#lib/library-filter';
 	import Empty from '#lib/components/Empty.svelte';
 	import SpineRows from '#lib/components/SpineRows.svelte';
 	import Grid from '#lib/components/Grid.svelte';
@@ -54,7 +64,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import type { Kind, SharedItem, Status } from '#lib/types';
-	import { KIND_LABEL, STATUSES, statusLabel } from '#lib/types';
+	import { KIND_LABEL, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
 
 	interface Props {
 		/** Whose library, read only. Left out, it is your own. */
@@ -242,10 +252,13 @@
 		if (readingAhead || kept.has(key)) return;
 		readingAhead = true;
 		try {
-			keep(
-				key,
-				await api.library({ shelf: books ? 'watch' : 'read', sort: 'added', order: 'desc' })
-			);
+			const read = await api.library({
+				shelf: books ? 'watch' : 'read',
+				sort: 'added',
+				order: 'desc'
+			});
+			keep(key, read);
+			wholes.set(wholeKey(half), read.items);
 		} catch {
 			// The click reads it anyway.
 		} finally {
@@ -255,9 +268,12 @@
 
 	/** A typed name waits for a pause; the rest of the filters apply at once. */
 	let sent = untrack(() => name);
+	/** The first reading on opening is always fresh: the library may have changed elsewhere. */
+	let opening = true;
 
 	$effect(() => {
-		if (!session.authenticated) return;
+		// Someone else's library is open to anyone their profile is.
+		if (!session.authenticated && !owner) return;
 		const query = currentQuery();
 		const wanted = search();
 		const timer = setTimeout(
@@ -266,7 +282,8 @@
 				if (wanted !== untrack(() => address().search)) {
 					void goto(`${home}${wanted}`, { shallow: true, replace: true, state: page.state });
 				}
-				void load(query, keyOf(wanted));
+				void load(query, keyOf(wanted), opening);
+				opening = false;
 			},
 			name === sent ? 0 : SEARCH_PAUSE
 		);
@@ -290,15 +307,53 @@
 
 	let token = 0;
 
-	async function load(query: LibraryQuery, key: string) {
+	const wholeKey = (half: string = page_) => keyOf('*', half);
+
+	/** The newest reading of the whole half; an older one landing late is dropped. */
+	let wholeRead = 0;
+
+	/**
+	 * Your own library: drawn at once from the half already read, and read
+	 * again when `fresh` (on opening, and after a change made here). Someone
+	 * else's: from the server, a page at a time.
+	 */
+	async function load(query: LibraryQuery, key: string, fresh = false) {
 		const mine = ++token;
+		if (!owner) {
+			const all = wholes.get(wholeKey());
+			if (all) {
+				answer = narrow(all, query);
+				keep(key, answer);
+				loading = false;
+				failed = false;
+				if (!fresh) return;
+			} else {
+				loading = true;
+			}
+			const reading = ++wholeRead;
+			try {
+				const read = await api.library({ shelf: query.shelf, sort: 'added', order: 'desc' });
+				if (reading !== wholeRead) return;
+				wholes.set(wholeKey(), read.items);
+				// The filters as they are now, which may have moved meanwhile.
+				answer = narrow(read.items, currentQuery());
+				keep(keyOf(search()), answer);
+				failed = false;
+				missing = false;
+			} catch (e) {
+				if (reading !== wholeRead || all) return;
+				failed = true;
+				toasts.error(e);
+			} finally {
+				if (reading === wholeRead) loading = false;
+			}
+			return;
+		}
 		loading = true;
 		try {
 			// Everything already in view, so coming back does not shrink the page.
 			const shared = books ? api.profileBookshelf : api.profileLibrary;
-			const read = owner
-				? await shared(owner, { ...query, limit: Math.max(PAGE, items.length) })
-				: await api.library(query);
+			const read = await shared(owner, { ...query, limit: Math.max(PAGE, items.length) });
 			if (mine !== token) return;
 			answer = read;
 			keep(key, read);
@@ -427,7 +482,7 @@
 	/** After an action: the list as it is now, and nothing ticked. */
 	async function changed() {
 		picked.clear();
-		await load(currentQuery(), keyOf(search()));
+		await load(currentQuery(), keyOf(search()), true);
 	}
 
 	/** A right-click's offer on a title: none in someone else's library, or while editing. */
@@ -582,7 +637,7 @@
 			</button>
 			{#each STATUSES as s (s)}
 				<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
-					<i class="sdot" aria-hidden="true"></i>
+					<Icon name={STATUS_ICON[s]} size={15} />
 					{labelOf(s)}
 					{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 				</button>
@@ -673,7 +728,7 @@
 							class:on={status === s}
 							onclick={() => (status = s)}
 						>
-							<i class="sdot" aria-hidden="true"></i>
+							<Icon name={STATUS_ICON[s]} size={15} />
 							{labelOf(s)}
 							{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 						</button>
@@ -719,7 +774,7 @@
 		<Empty
 			art="lost"
 			title="No profile here"
-			hint="It may be private, or there is no such account on this Frog."
+			hint="It may be private, or there is no such account on {NAME}."
 		>
 			<a class="btn" href="/people">Everyone sharing</a>
 		</Empty>
@@ -766,10 +821,8 @@
 			{/if}
 		</Empty>
 	{:else if shelved}
-		<div class="bookcase">
-			<div class="case-inner">
-				<SpineRows {items} size={settings.current.posterSize} menuFor={menuOf} />
-			</div>
+		<div class="case-inner">
+			<SpineRows {items} size={settings.current.posterSize} menuFor={menuOf} />
 		</div>
 	{:else if style === 'poster'}
 		<Grid>
@@ -1055,17 +1108,28 @@
 		transform-origin: top right;
 	}
 
-	.sdot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--status);
-		flex: none;
+	/* A status says its colour only once it is chosen: a thin line under it
+	   and a tinted count. The rest are outlines in the text's colour. */
+	.chip[data-status] {
+		position: relative;
 	}
 
-	/* On an accent chip (the phone's sheet) the dot keeps a ring to stand on. */
-	.chips .chip.on .sdot {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-ink) 70%, transparent);
+	.chip[data-status].on::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		bottom: 2px;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--status);
+	}
+
+	.chip[data-status].on .n {
+		padding: 0 6px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--status) 22%, transparent);
+		opacity: 1;
 	}
 
 	.head-tools {
@@ -1397,9 +1461,9 @@
 		padding: 24px 0;
 	}
 
-	/* The bookshelf's titles stand by their spines in a bookcase (`.bookcase`
-	   in app.css), its shelves running rail to rail. Nothing clips it: a
-	   cover comes forward over whatever is near. */
+	/* The bookshelf's titles stand by their spines on floating ledges, as on
+	   the Shelves page. Nothing clips it: a cover comes forward over whatever
+	   is near. */
 	.case-inner {
 		--case-pad: 30px;
 		padding: 0 var(--case-pad) 6px;

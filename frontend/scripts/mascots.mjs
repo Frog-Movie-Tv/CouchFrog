@@ -9,8 +9,42 @@
  * silhouette at the top, and nothing thinner than about 3 units.
  */
 
+import { readFileSync } from 'node:fs';
+
+/** The name each SVG is read out as, from brand.json. */
+const BRAND_NAME = JSON.parse(
+	readFileSync(new URL('../../brand.json', import.meta.url), 'utf8')
+).name;
+
+/** Two colours mixed, `t` of the way from `a` to `b`. */
+function mix(a, b, t) {
+	const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+	const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+	return (
+		'#' +
+		pa
+			.map((v, i) =>
+				Math.round(v + (pb[i] - v) * t)
+					.toString(16)
+					.padStart(2, '0')
+			)
+			.join('')
+	);
+}
+
+// The skin is lit from above: light at the top of the eyes, deeper at the
+// chin. Both ends are here so shapes that patch the skin can match it.
+const SKIN_TOP = '#97e382';
+const SKIN_BOTTOM = '#3c9655';
+/** The skin's colour at height `y` on the 64 grid (8 is the top, 58 the chin). */
+const skinAt = (y) => mix(SKIN_TOP, SKIN_BOTTOM, Math.min(1, Math.max(0, (y - 8) / 50)));
+
 export const POND = {
 	skin: '#6cc46b',
+	skinTop: SKIN_TOP,
+	skinBottom: SKIN_BOTTOM,
+	// Under the eyes, a ring a shade deeper than the skin around it.
+	rim: '#2f7d46',
 	skinDeep: '#4ea85f',
 	belly: '#8ad88a',
 	eyeWhite: '#fbfaf1',
@@ -27,22 +61,107 @@ export const POND = {
 	bow: '#ff8fb1',
 	bowKnot: '#e5577f',
 	leaf: '#9be27a',
-	// The belly as it looks laid over the skin, for shapes that cut into it.
-	bellyOnSkin: '#7acd79',
+	// The skin as it looks where a shape patches it: the muzzle at the
+	// grin's height, and the dip between the eyes.
+	bellyOnSkin: mix(skinAt(39), '#8ad88a', 0.45),
+	skinHigh: skinAt(16),
 	stem: '#3f8f52'
 };
+
+/**
+ * The head and both eye bumps as one outline, so the mark is a single
+ * shape with a soft dip between the eyes rather than three circles laid
+ * over each other. Same footprint as before (x 7–57, y 8–58), so every
+ * variant's extras still sit where they did. Left half, mirrored.
+ */
+const HALF = [
+	['C', 19, 58, 7, 51, 7, 39],
+	['C', 7, 33, 7.6, 27.5, 7.6, 22],
+	['C', 7.6, 14, 12.6, 8, 19.5, 8],
+	['C', 25.4, 8, 29, 11.8, 30.4, 16.4],
+	['C', 31, 18.2, 32, 18.4, 32, 18.4]
+];
+
+function headPath() {
+	const flip = (x) => 64 - x;
+	const right = [];
+	// Walk the left half backwards, mirrored, to come down the right side.
+	const starts = [[32, 58], ...HALF.map((c) => [c[5], c[6]])];
+	for (let i = HALF.length - 1; i >= 0; i--) {
+		const [, x1, y1, x2, y2] = HALF[i];
+		const [x0, y0] = starts[i];
+		right.push(['C', flip(x2), y2, flip(x1), y1, flip(x0), y0]);
+	}
+	return [['M', 32, 58], ...HALF, ...right, ['Z']];
+}
 
 /** The head, eye bumps and cheeks: shared by every variant. */
 function base(c) {
 	return [
-		{ type: 'ellipse', cx: 32, cy: 38, rx: 25, ry: 20, fill: c.skin },
+		{
+			type: 'path',
+			d: headPath(),
+			fill: {
+				type: 'linear',
+				x1: 0,
+				y1: 8,
+				x2: 0,
+				y2: 58,
+				stops: [
+					[0, c.skinTop],
+					[1, c.skinBottom]
+				]
+			}
+		},
+		// The muzzle, a lighter oval the smile sits on.
 		{ type: 'ellipse', cx: 32, cy: 45, rx: 15.5, ry: 11, fill: c.belly, opacity: 0.45 },
-		{ type: 'circle', cx: 19, cy: 20, r: 12, fill: c.skin },
-		{ type: 'circle', cx: 45, cy: 20, r: 12, fill: c.skin },
+		// Light from above, catching the forehead.
+		{
+			type: 'ellipse',
+			cx: 32,
+			cy: 30,
+			rx: 20,
+			ry: 10,
+			fill: {
+				type: 'radial',
+				cx: 32,
+				cy: 28,
+				r: 20,
+				stops: [
+					[0, '#ffffff', 0.32],
+					[1, '#ffffff', 0]
+				]
+			}
+		},
 		{ type: 'ellipse', cx: 12.5, cy: 40, rx: 5, ry: 3.3, fill: c.blush, opacity: 0.82 },
 		{ type: 'ellipse', cx: 51.5, cy: 40, rx: 5, ry: 3.3, fill: c.blush, opacity: 0.82 }
 	];
 }
+
+/** A deeper ring around each eye, where the lid meets the skin. */
+const rims = (c, r = 9.4) => [
+	{ type: 'circle', cx: 19, cy: 20, r, fill: c.rim, opacity: 0.55 },
+	{ type: 'circle', cx: 45, cy: 20, r, fill: c.rim, opacity: 0.55 }
+];
+
+/** An eye's white, a touch shaded at the bottom so it reads as round. */
+const white = (c, cx, r = 8) => ({
+	type: 'circle',
+	cx,
+	cy: 20,
+	r,
+	fill: {
+		type: 'linear',
+		x1: 0,
+		y1: 20 - r,
+		x2: 0,
+		y2: 20 + r,
+		stops: [
+			[0, c.eyeWhite],
+			[1, '#dfe8d2']
+		]
+	}
+});
 
 /** Sample a quadratic bezier into a polyline, for stroked curves. */
 function quad(x0, y0, cx, cy, x1, y1, steps = 14) {
@@ -63,12 +182,15 @@ const smile = (c) => ({
 });
 
 const openEyes = (c) => [
-	{ type: 'circle', cx: 19, cy: 20, r: 8, fill: c.eyeWhite },
-	{ type: 'circle', cx: 45, cy: 20, r: 8, fill: c.eyeWhite },
+	...rims(c),
+	white(c, 19),
+	white(c, 45),
 	{ type: 'circle', cx: 20.2, cy: 21, r: 4.2, fill: c.pupil },
 	{ type: 'circle', cx: 43.8, cy: 21, r: 4.2, fill: c.pupil },
 	{ type: 'circle', cx: 18.2, cy: 18.8, r: 1.7, fill: c.shine },
-	{ type: 'circle', cx: 41.8, cy: 18.8, r: 1.7, fill: c.shine }
+	{ type: 'circle', cx: 41.8, cy: 18.8, r: 1.7, fill: c.shine },
+	{ type: 'circle', cx: 22, cy: 23, r: 0.8, fill: c.shine, opacity: 0.8 },
+	{ type: 'circle', cx: 45.6, cy: 23, r: 0.8, fill: c.shine, opacity: 0.8 }
 ];
 
 export const VARIANTS = {
@@ -83,8 +205,9 @@ export const VARIANTS = {
 		hint: 'Just one more episode',
 		build: (c = POND) => [
 			...base(c),
-			{ type: 'circle', cx: 19, cy: 20, r: 8, fill: c.eyeWhite },
-			{ type: 'circle', cx: 45, cy: 20, r: 8, fill: c.eyeWhite },
+			...rims(c),
+			white(c, 19),
+			white(c, 45),
 			// Closed lids: a downward arc reads as "asleep" even very small.
 			{
 				type: 'stroke',
@@ -161,8 +284,9 @@ export const VARIANTS = {
 			// Fuller cheeks than the others.
 			{ type: 'ellipse', cx: 12.5, cy: 40, rx: 6, ry: 3.8, fill: c.blush, opacity: 0.95 },
 			{ type: 'ellipse', cx: 51.5, cy: 40, rx: 6, ry: 3.8, fill: c.blush, opacity: 0.95 },
-			{ type: 'circle', cx: 19, cy: 20, r: 8.5, fill: c.eyeWhite },
-			{ type: 'circle', cx: 45, cy: 20, r: 8.5, fill: c.eyeWhite },
+			...rims(c, 9.8),
+			white(c, 19, 8.5),
+			white(c, 45, 8.5),
 			{ type: 'circle', cx: 19.6, cy: 21, r: 6.2, fill: c.pupil },
 			{ type: 'circle', cx: 44.4, cy: 21, r: 6.2, fill: c.pupil },
 			// Two shines per eye is what makes them sparkle.
@@ -191,7 +315,7 @@ export const VARIANTS = {
 			...openEyes(c),
 			smile(c),
 			// The bow sits in the dip between the eyes, so fill the dip first.
-			{ type: 'rect', x: 27, y: 12, w: 10, h: 9, r: 2, fill: c.skin },
+			{ type: 'rect', x: 27, y: 12, w: 10, h: 9, r: 2, fill: c.skinHigh },
 			{ type: 'ellipse', cx: 25.5, cy: 11.5, rx: 6.5, ry: 4.8, fill: c.bow },
 			{ type: 'ellipse', cx: 38.5, cy: 11.5, rx: 6.5, ry: 4.8, fill: c.bow },
 			{ type: 'circle', cx: 32, cy: 13, r: 4.2, fill: c.bowKnot }
@@ -241,9 +365,26 @@ export const VARIANT_IDS = Object.keys(VARIANTS);
 
 /** Render primitives to an SVG string. */
 export function toSvg(shapes, { size = 64, background = null, monochrome = null } = {}) {
+	const defs = [];
+	const paint = (fill) => {
+		if (!fill || typeof fill === 'string') return fill ?? 'none';
+		const id = `g${defs.length}`;
+		const stops = fill.stops
+			.map(
+				([o, colour, a = 1]) =>
+					`<stop offset="${o}" stop-color="${colour}"${a === 1 ? '' : ` stop-opacity="${a}"`}/>`
+			)
+			.join('');
+		defs.push(
+			fill.type === 'linear'
+				? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fill.x1}" y1="${fill.y1}" x2="${fill.x2}" y2="${fill.y2}">${stops}</linearGradient>`
+				: `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fill.cx}" cy="${fill.cy}" r="${fill.r}">${stops}</radialGradient>`
+		);
+		return `url(#${id})`;
+	};
 	const body = shapes
 		.map((s) => {
-			const fill = monochrome ?? s.fill ?? 'none';
+			const fill = monochrome ?? paint(s.fill);
 			const op = s.opacity !== undefined && monochrome === null ? ` opacity="${s.opacity}"` : '';
 			switch (s.type) {
 				case 'ellipse':
@@ -252,6 +393,8 @@ export function toSvg(shapes, { size = 64, background = null, monochrome = null 
 					return `<circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="${fill}"${op}/>`;
 				case 'rect':
 					return `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r}" fill="${fill}"${op}/>`;
+				case 'path':
+					return `<path d="${s.d.map(([cmd, ...n]) => cmd + n.map(round).join(' ')).join('')}" fill="${fill}"${op}/>`;
 				case 'stroke': {
 					const pts = s.points.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
 					const color = monochrome ?? s.color;
@@ -265,8 +408,9 @@ export function toSvg(shapes, { size = 64, background = null, monochrome = null 
 
 	const bg = background ? `<rect width="64" height="64" rx="14" fill="${background}"/>\n  ` : '';
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="Frog">
-  ${bg}${body}
+	const head = defs.length ? `<defs>${defs.join('')}</defs>\n  ` : '';
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${BRAND_NAME}">
+  ${head}${bg}${body}
 </svg>
 `;
 }

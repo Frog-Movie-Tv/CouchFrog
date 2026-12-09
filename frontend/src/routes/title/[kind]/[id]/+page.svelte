@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api';
@@ -55,7 +56,7 @@
 </script>
 
 <svelte:head>
-	<title>{error ? `${error.heading} · Frog` : 'Frog'}</title>
+	<title>{error ? `${error.heading} · ${NAME}` : NAME}</title>
 </svelte:head>
 
 <div class="page">

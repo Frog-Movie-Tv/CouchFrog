@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { chooseStatus, statusEntries } from '#lib/add';
 	import { api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
@@ -551,7 +552,7 @@
 </script>
 
 <svelte:head>
-	<title>Rate · Frog</title>
+	<title>{pageTitle('Rate')}</title>
 </svelte:head>
 
 <svelte:window onkeydown={onKey} />

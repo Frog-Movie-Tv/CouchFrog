@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { NAME } from '#lib/brand';
 
 export type OfflineState =
 	| { status: 'pending' }
@@ -39,7 +40,7 @@ class Offline {
 			this.state = {
 				status: 'unavailable',
 				reason: 'Offline mode needs a secure connection.',
-				detail: `Frog is being served over ${location.protocol}//${location.host}. Put Tailscale Serve in front of it for HTTPS, or open it on localhost.`
+				detail: `${NAME} is being served over ${location.protocol}//${location.host}. Put Tailscale Serve in front of it for HTTPS, or open it on localhost.`
 			};
 			return;
 		}

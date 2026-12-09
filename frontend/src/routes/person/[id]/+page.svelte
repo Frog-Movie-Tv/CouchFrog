@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
 	import { page } from '$app/state';
@@ -11,7 +12,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
 	import { jobWord, prettyDate } from '#lib/format';
-	import StandIn from '#lib/components/StandIn.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
 	import { addMany, chooseStatus } from '#lib/add';
 	import Icon from '#lib/components/Icon.svelte';
 	import PickBar from '#lib/components/PickBar.svelte';
@@ -142,7 +143,7 @@
 
 <svelte:head>
 	<title>
-		{person?.name ? `${person.name} · Frog` : error ? `${error.heading} · Frog` : 'Frog'}
+		{person?.name ? `${person.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}
 	</title>
 </svelte:head>
 
@@ -158,16 +159,17 @@
 		</Empty>
 	{:else if person}
 		<header class="head card">
-			<!-- No portrait borrows their best-known poster; with neither, the
-			     name stands alone rather than beside an empty frame. -->
+			<!-- No portrait: their initials over their best-known title's picture;
+			     with neither, the name stands alone rather than beside an empty frame. -->
 			{#if person.profile_path}
 				<div class="photo">
 					<img src={img(person.profile_path, 'w342')} alt="Portrait of {person.name}" />
 				</div>
 			{:else if person.stand_in}
 				<div class="photo">
-					<StandIn
-						src={img(person.stand_in, 'w342') ?? ''}
+					<Monogram
+						name={person.name ?? ''}
+						backdrop={img(person.stand_in, 'w342')}
 						badge={jobWord(person.known_for_department)}
 					/>
 				</div>

@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::airing::{self, Filters};
-use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -81,11 +81,11 @@ fn parse_day(raw: &str) -> AppResult<NaiveDate> {
 
 /// Seven days from `from`, each with its first shows and how many there are.
 pub async fn week(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<WeekQuery>,
 ) -> AppResult<Json<Value>> {
-    let zone = zone(&state, auth.user_id(), q.tz.as_deref()).await;
+    let zone = zone(&state, viewer.user_id(), q.tz.as_deref()).await;
     let today = Utc::now().with_timezone(&zone).date_naive();
     let (first, last) = airing::window(today);
     let from = match q.from.as_deref() {
@@ -103,7 +103,7 @@ pub async fn week(
     let mut days = Vec::with_capacity(7);
     let mut day = from;
     while day <= last && days.len() < 7 {
-        days.push(airing::day(&state.pool, auth.user_id(), zone, day, &filters, 0, PAGE).await?);
+        days.push(airing::day(&state.pool, viewer.user_id(), zone, day, &filters, 0, PAGE).await?);
         day += Duration::days(1);
     }
     let (listed_at, shows) = airing::status(&state.pool).await?;
@@ -122,11 +122,11 @@ pub async fn week(
 
 /// More of one day, for "Show more".
 pub async fn day(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<DayQuery>,
 ) -> AppResult<Json<airing::Day>> {
-    let zone = zone(&state, auth.user_id(), q.tz.as_deref()).await;
+    let zone = zone(&state, viewer.user_id(), q.tz.as_deref()).await;
     let date = parse_day(&q.date)?;
     let filters = filters(
         q.list.as_deref(),
@@ -139,7 +139,7 @@ pub async fn day(
     Ok(Json(
         airing::day(
             &state.pool,
-            auth.user_id(),
+            viewer.user_id(),
             zone,
             date,
             &filters,

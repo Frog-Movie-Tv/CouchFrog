@@ -14,6 +14,7 @@
 //! itself does not shrink.
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use axum::http::header;
 use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
@@ -189,7 +190,7 @@ async fn remote_image(state: &AppState, key: &str, url: &str) -> AppResult<(Stri
     let resp = state
         .http
         .get(url)
-        .send()
+        .timed("images")
         .await
         .map_err(|e| AppError::AniList(e.to_string()))?;
     if !resp.status().is_success() {

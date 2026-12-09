@@ -1,74 +1,86 @@
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta
-			http-equiv="Content-Security-Policy"
-			content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'"
-		/>
-		<meta name="robots" content="noindex" />
-		<title>API · Frog</title>
-		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
-		<link rel="stylesheet" href="/common.css" />
-		<link rel="stylesheet" href="/api.css" />
-		<script src="/api.js" defer></script>
-	</head>
-	<body>
-		<div class="layout">
-			<nav class="side" aria-label="Sections">
-				<a class="brand" href="/"><img src="/icon.svg" alt="" />Frog <span>API</span></a>
-				<a href="#start">Get started</a>
-				<a href="#token">Your token</a>
-				<a href="#ext">Watching from anywhere</a>
-				<a href="#try">Try it</a>
-				<a href="#errors">Errors and limits</a>
-				<a href="#reference">Every route</a>
-			</nav>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'"
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="application-name" content="CouchFrog" />
+    <title>API · CouchFrog</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/common.css" />
+    <link rel="stylesheet" href="/api.css" />
+    <script src="/api.js" defer></script>
+  </head>
+  <body>
+    <div class="layout">
+      <nav class="side" aria-label="Sections">
+        <a class="brand" href="/"
+          ><img src="/logo.svg" alt="CouchFrog" /><span>API</span></a
+        >
+        <a href="#start">Get started</a>
+        <a href="#token">Your token</a>
+        <a href="#ext">Watching from anywhere</a>
+        <a href="#try">Try it</a>
+        <a href="#errors">Errors and limits</a>
+        <a href="#reference">Every route</a>
+      </nav>
 
-			<main class="wrap">
-				<section id="start">
-					<h1>Frog API</h1>
-					<p class="dim">
-						Log what you watch from your own scripts, players and tools. Everything here works with
-						a personal token, over plain HTTPS and JSON.
-					</p>
-					<div class="card">
-						<p class="label">Base address</p>
-						<pre><code id="base">https://couchfrog.com</code></pre>
-						<p class="label">Every request</p>
-						<pre><code>Authorization: Bearer frog_…
+      <main class="wrap">
+        <section id="start">
+          <h1><span data-brand>CouchFrog</span> API</h1>
+          <p class="dim">
+            Log what you watch from your own scripts, players and tools.
+            Everything here works with a personal token, over plain HTTPS and
+            JSON.
+          </p>
+          <div class="card">
+            <p class="label">Base address</p>
+            <pre><code id="base">https://couchfrog.com</code></pre>
+            <p class="label">Every request</p>
+            <pre><code>Authorization: Bearer frog_…
 Content-Type: application/json</code></pre>
-					</div>
-				</section>
+          </div>
+        </section>
 
-				<section id="token">
-					<h2>Your token</h2>
-					<p>
-						In Frog, open <strong>Settings → Connections</strong> and make a personal token. It
-						starts with <code>frog_</code> and is shown once. A token can only reach the
-						<code>/api/ext</code> routes below: it can log and undo watches, and read what you are
-						watching. It cannot change your account or read anyone else's.
-					</p>
-					<p class="faint">
-						Treat it like a password. Revoke it in the same place when a device or script no longer
-						needs it.
-					</p>
-				</section>
+        <section id="token">
+          <h2>Your token</h2>
+          <p>
+            In <span data-brand>CouchFrog</span>, open
+            <strong>Settings → Connections</strong> and make a personal token.
+            It starts with <code>frog_</code> and is shown once. A token can
+            only reach the <code>/api/ext</code> routes below: it can log and
+            undo watches, and read what you are watching. It cannot change your
+            account or read anyone else's.
+          </p>
+          <p class="faint">
+            Treat it like a password. Revoke it in the same place when a device
+            or script no longer needs it.
+          </p>
+        </section>
 
-				<section id="ext">
-					<h2>Watching from anywhere</h2>
-					<p>
-						These four routes are what the browser extension uses. A typical script finds the title
-						with <code>resolve</code>, then sends it to <code>log</code>.
-					</p>
+        <section id="ext">
+          <h2>Watching from anywhere</h2>
+          <p>
+            These four routes are what the browser extension uses. A typical
+            script finds the title with <code>resolve</code>, then sends it to
+            <code>log</code>.
+          </p>
 
-					<article class="endpoint card">
-						<h3><span class="method get">GET</span> <code>/api/ext/me</code></h3>
-						<p>Who the token belongs to, and what is next in each show you are watching.</p>
-						<pre><code>curl https://couchfrog.com/api/ext/me \
+          <article class="endpoint card">
+            <h3>
+              <span class="method get">GET</span> <code>/api/ext/me</code>
+            </h3>
+            <p>
+              Who the token belongs to, and what is next in each show you are
+              watching.
+            </p>
+            <pre><code>curl https://couchfrog.com/api/ext/me \
   -H "Authorization: Bearer $FROG_TOKEN"</code></pre>
-						<pre><code>{
+            <pre><code>{
   "username": "mihal",
   "watching": [
     {
@@ -87,83 +99,86 @@ Content-Type: application/json</code></pre>
     }
   ]
 }</code></pre>
-					</article>
+          </article>
 
-					<article class="endpoint card">
-						<h3>
-							<span class="method post">POST</span>
-							<code>/api/ext/resolve</code>
-						</h3>
-						<p>
-							Find a film or episode from what you know about it. Every field is optional; the more
-							you send, the surer the answer. An id beats a name.
-						</p>
-						<table>
-							<thead>
-								<tr>
-									<th>Field</th>
-									<th>Type</th>
-									<th>Meaning</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<td><code>title_id</code></td>
-									<td>number</td>
-									<td>Frog's own id for the title</td>
-								</tr>
-								<tr>
-									<td><code>tmdb_id</code></td>
-									<td>number</td>
-									<td>The title's TMDB id</td>
-								</tr>
-								<tr>
-									<td><code>imdb_id</code></td>
-									<td>string</td>
-									<td>Such as <code>tt0903747</code></td>
-								</tr>
-								<tr>
-									<td><code>kind</code></td>
-									<td>string</td>
-									<td><code>movie</code> or <code>tv</code></td>
-								</tr>
-								<tr>
-									<td><code>season</code></td>
-									<td>number</td>
-									<td>Season number</td>
-								</tr>
-								<tr>
-									<td><code>episode</code></td>
-									<td>number</td>
-									<td>Episode number in that season</td>
-								</tr>
-								<tr>
-									<td><code>absolute</code></td>
-									<td>number</td>
-									<td>Episode counted from the start of the show</td>
-								</tr>
-								<tr>
-									<td><code>title</code></td>
-									<td>string</td>
-									<td>The title's name</td>
-								</tr>
-								<tr>
-									<td><code>year</code></td>
-									<td>number</td>
-									<td>Year of release</td>
-								</tr>
-								<tr>
-									<td><code>page_title</code></td>
-									<td>string</td>
-									<td>A page or file name to read clues from</td>
-								</tr>
-							</tbody>
-						</table>
-						<pre><code>curl https://couchfrog.com/api/ext/resolve \
+          <article class="endpoint card">
+            <h3>
+              <span class="method post">POST</span>
+              <code>/api/ext/resolve</code>
+            </h3>
+            <p>
+              Find a film or episode from what you know about it. Every field is
+              optional; the more you send, the surer the answer. An id beats a
+              name.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Type</th>
+                  <th>Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>title_id</code></td>
+                  <td>number</td>
+                  <td>
+                    <span data-brand>CouchFrog</span>'s own id for the title
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>tmdb_id</code></td>
+                  <td>number</td>
+                  <td>The title's TMDB id</td>
+                </tr>
+                <tr>
+                  <td><code>imdb_id</code></td>
+                  <td>string</td>
+                  <td>Such as <code>tt0903747</code></td>
+                </tr>
+                <tr>
+                  <td><code>kind</code></td>
+                  <td>string</td>
+                  <td><code>movie</code> or <code>tv</code></td>
+                </tr>
+                <tr>
+                  <td><code>season</code></td>
+                  <td>number</td>
+                  <td>Season number</td>
+                </tr>
+                <tr>
+                  <td><code>episode</code></td>
+                  <td>number</td>
+                  <td>Episode number in that season</td>
+                </tr>
+                <tr>
+                  <td><code>absolute</code></td>
+                  <td>number</td>
+                  <td>Episode counted from the start of the show</td>
+                </tr>
+                <tr>
+                  <td><code>title</code></td>
+                  <td>string</td>
+                  <td>The title's name</td>
+                </tr>
+                <tr>
+                  <td><code>year</code></td>
+                  <td>number</td>
+                  <td>Year of release</td>
+                </tr>
+                <tr>
+                  <td><code>page_title</code></td>
+                  <td>string</td>
+                  <td>A page or file name to read clues from</td>
+                </tr>
+              </tbody>
+            </table>
+            <pre><code>curl https://couchfrog.com/api/ext/resolve \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title": "Breaking Bad", "season": 1, "episode": 3}'</code></pre>
-						<pre><code>{
+            <pre><code>{
   "match": {
     "title_id": 87,
     "tmdb": { "kind": "tv", "id": 1396 },
@@ -179,66 +194,72 @@ Content-Type: application/json</code></pre>
   },
   "alternatives": []
 }</code></pre>
-						<p class="faint">
-							<code>confidence</code> is <code>exact</code>, <code>likely</code> or
-							<code>guess</code>. Log a guess only after a person has confirmed it.
-							<code>match</code> is <code>null</code> when nothing fits.
-						</p>
-					</article>
+            <p class="faint">
+              <code>confidence</code> is <code>exact</code>,
+              <code>likely</code> or <code>guess</code>. Log a guess only after
+              a person has confirmed it. <code>match</code> is
+              <code>null</code> when nothing fits.
+            </p>
+          </article>
 
-					<article class="endpoint card">
-						<h3><span class="method post">POST</span> <code>/api/ext/log</code></h3>
-						<p>
-							Mark a film or episode watched, as a tick on its page would. Send the
-							<code>title_id</code> from <code>resolve</code>, or its <code>tmdb_id</code> and
-							<code>kind</code> when Frog has not seen the title yet.
-						</p>
-						<table>
-							<thead>
-								<tr>
-									<th>Field</th>
-									<th>Type</th>
-									<th>Meaning</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<td><code>title_id</code></td>
-									<td>number</td>
-									<td>Frog's id for the title</td>
-								</tr>
-								<tr>
-									<td><code>tmdb_id</code></td>
-									<td>number</td>
-									<td>Instead of <code>title_id</code></td>
-								</tr>
-								<tr>
-									<td><code>kind</code></td>
-									<td>string</td>
-									<td>
-										<code>movie</code> or <code>tv</code>, with
-										<code>tmdb_id</code>
-									</td>
-								</tr>
-								<tr>
-									<td><code>season</code>, <code>episode</code></td>
-									<td>number</td>
-									<td>For a show</td>
-								</tr>
-								<tr>
-									<td><code>watched_at</code></td>
-									<td>string</td>
-									<td>
-										UTC, <code>2026-12-08T20:00:00Z</code>. Now when left out; never in the future
-									</td>
-								</tr>
-							</tbody>
-						</table>
-						<pre><code>curl https://couchfrog.com/api/ext/log \
+          <article class="endpoint card">
+            <h3>
+              <span class="method post">POST</span> <code>/api/ext/log</code>
+            </h3>
+            <p>
+              Mark a film or episode watched, as a tick on its page would. Send
+              the
+              <code>title_id</code> from <code>resolve</code>, or its
+              <code>tmdb_id</code> and <code>kind</code> when
+              <span data-brand>CouchFrog</span> has not seen the title yet.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Type</th>
+                  <th>Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>title_id</code></td>
+                  <td>number</td>
+                  <td><span data-brand>CouchFrog</span>'s id for the title</td>
+                </tr>
+                <tr>
+                  <td><code>tmdb_id</code></td>
+                  <td>number</td>
+                  <td>Instead of <code>title_id</code></td>
+                </tr>
+                <tr>
+                  <td><code>kind</code></td>
+                  <td>string</td>
+                  <td>
+                    <code>movie</code> or <code>tv</code>, with
+                    <code>tmdb_id</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>season</code>, <code>episode</code></td>
+                  <td>number</td>
+                  <td>For a show</td>
+                </tr>
+                <tr>
+                  <td><code>watched_at</code></td>
+                  <td>string</td>
+                  <td>
+                    UTC, <code>2026-12-08T20:00:00Z</code>. Now when left out;
+                    never in the future
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <pre><code>curl https://couchfrog.com/api/ext/log \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title_id": 87, "season": 1, "episode": 3}'</code></pre>
-						<pre><code>{
+            <pre><code>{
   "log_id": 5521,
   "already": false,
   "seen": false,
@@ -248,112 +269,132 @@ Content-Type: application/json</code></pre>
   "episode": 3,
   "status": "watching"
 }</code></pre>
-						<p class="faint">
-							Safe to send twice: the same watch within six hours answers
-							<code>"already": true</code>. Something you had already watched answers
-							<code>"seen": true</code> and writes nothing, so a rewatch is never logged here.
-						</p>
-					</article>
+            <p class="faint">
+              Safe to send twice: the same watch within six hours answers
+              <code>"already": true</code>. Something you had already watched
+              answers <code>"seen": true</code> and writes nothing, so a rewatch
+              is never logged here.
+            </p>
+          </article>
 
-					<article class="endpoint card">
-						<h3><span class="method post">POST</span> <code>/api/ext/undo</code></h3>
-						<p>Take back a watch this token logged, by the <code>log_id</code> it answered.</p>
-						<pre><code>curl https://couchfrog.com/api/ext/undo \
+          <article class="endpoint card">
+            <h3>
+              <span class="method post">POST</span> <code>/api/ext/undo</code>
+            </h3>
+            <p>
+              Take back a watch this token logged, by the <code>log_id</code> it
+              answered.
+            </p>
+            <pre><code>curl https://couchfrog.com/api/ext/undo \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"log_id": 5521}'</code></pre>
-						<pre><code>{ "ok": true, "title_id": 87 }</code></pre>
-					</article>
-				</section>
+            <pre><code>{ "ok": true, "title_id": 87 }</code></pre>
+          </article>
+        </section>
 
-				<section id="try">
-					<h2>Try it</h2>
-					<p class="faint">
-						Runs from this page with your token. The token stays in this tab and is gone when you
-						close it.
-					</p>
-					<form class="card try" id="try-form">
-						<label>
-							Token
-							<input
-								id="try-token"
-								type="password"
-								autocomplete="off"
-								spellcheck="false"
-								placeholder="frog_…"
-							/>
-						</label>
-						<label>
-							Route
-							<select id="try-route"></select>
-						</label>
-						<label id="try-body-label">
-							Body
-							<textarea id="try-body" rows="5" spellcheck="false"></textarea>
-						</label>
-						<div class="try-actions">
-							<button type="submit">Send</button>
-							<span class="faint" id="try-status"></span>
-						</div>
-						<pre class="try-out" id="try-out" hidden></pre>
-					</form>
-				</section>
+        <section id="try">
+          <h2>Try it</h2>
+          <p class="faint">
+            Runs from this page with your token. The token stays in this tab and
+            is gone when you close it.
+          </p>
+          <form class="card try" id="try-form">
+            <label>
+              Token
+              <input
+                id="try-token"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="frog_…"
+              />
+            </label>
+            <label>
+              Route
+              <select id="try-route"></select>
+            </label>
+            <label id="try-body-label">
+              Body
+              <textarea id="try-body" rows="5" spellcheck="false"></textarea>
+            </label>
+            <div class="try-actions">
+              <button type="submit">Send</button>
+              <span class="faint" id="try-status"></span>
+            </div>
+            <pre class="try-out" id="try-out" hidden></pre>
+          </form>
+        </section>
 
-				<section id="errors">
-					<h2>Errors and limits</h2>
-					<p>An error answers with a status and a short message:</p>
-					<pre><code>{ "error": "no such address" }</code></pre>
-					<table>
-						<thead>
-							<tr>
-								<th>Status</th>
-								<th>When</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td><code>400</code></td>
-								<td>The body is missing something or does not fit</td>
-							</tr>
-							<tr>
-								<td><code>401</code></td>
-								<td>No token, or one that was revoked</td>
-							</tr>
-							<tr>
-								<td><code>403</code></td>
-								<td>A token sent to a route it cannot reach</td>
-							</tr>
-							<tr>
-								<td><code>404</code></td>
-								<td>No such title, log or address</td>
-							</tr>
-							<tr>
-								<td><code>429</code></td>
-								<td>Too many wrong tokens from one address; wait a few minutes</td>
-							</tr>
-							<tr>
-								<td><code>502</code></td>
-								<td>A service Frog reads from did not answer. See the status page</td>
-							</tr>
-						</tbody>
-					</table>
-				</section>
+        <section id="errors">
+          <h2>Errors and limits</h2>
+          <p>An error answers with a status and a short message:</p>
+          <pre><code>{ "error": "no such address" }</code></pre>
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>400</code></td>
+                <td>The body is missing something or does not fit</td>
+              </tr>
+              <tr>
+                <td><code>401</code></td>
+                <td>No token, or one that was revoked</td>
+              </tr>
+              <tr>
+                <td><code>403</code></td>
+                <td>A token sent to a route it cannot reach</td>
+              </tr>
+              <tr>
+                <td><code>404</code></td>
+                <td>No such title, log or address</td>
+              </tr>
+              <tr>
+                <td><code>429</code></td>
+                <td>
+                  Too many wrong tokens from one address; wait a few minutes
+                </td>
+              </tr>
+              <tr>
+                <td><code>502</code></td>
+                <td>
+                  A service <span data-brand>CouchFrog</span> reads from did not
+                  answer. See the status page
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
 
-				<section id="reference">
-					<h2>Every route</h2>
-					<p class="faint">
-						Everything Frog serves. Only
-						<span class="access token">token</span> routes take a personal token;
-						<span class="access session">session</span> and
-						<span class="access admin">admin</span> routes are the Frog app's own and need a
-						signed-in browser.
-					</p>
-					<input id="filter" type="search" placeholder="Filter routes" aria-label="Filter routes" />
-					<div id="routes"></div>
-				</section>
+        <section id="reference">
+          <h2>Every route</h2>
+          <p class="faint">
+            Everything <span data-brand>CouchFrog</span> serves. Only
+            <span class="access token">token</span> routes take a personal
+            token; <span class="access session">session</span> and
+            <span class="access admin">admin</span> routes are the
+            <span data-brand>CouchFrog</span> app's own and need a signed-in
+            browser.
+          </p>
+          <input
+            id="filter"
+            type="search"
+            placeholder="Filter routes"
+            aria-label="Filter routes"
+          />
+          <div id="routes"></div>
+        </section>
 
-				<footer>Built from Frog's own router, so this list is always what Frog serves.</footer>
-			</main>
-		</div>
-	</body>
+        <footer>
+          Built from <span data-brand>CouchFrog</span>'s own router, so this
+          list is always what it serves.
+        </footer>
+      </main>
+    </div>
+  </body>
 </html>

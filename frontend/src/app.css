@@ -10,6 +10,8 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/newsreader';
 @import '@fontsource-variable/jetbrains-mono';
+/* The wordmark's face, in the one weight it is drawn in (brand.json). */
+@import '@fontsource/bricolage-grotesque/800.css';
 
 /* ---------------------------------------------------------------------------
    Frog design tokens.
@@ -57,22 +59,23 @@
 	--line: rgba(255, 255, 255, 0.11);
 	--line-strong: rgba(255, 255, 255, 0.2);
 
-	--accent: #3d9bff;
+	--accent: #3893fa;
 	--accent-ink: #ffffff;
-	--accent-soft: rgba(61, 155, 255, 0.2);
+	--accent-soft: rgba(56, 147, 250, 0.2);
 
 	--good: #32d74b;
 	--warn: #ffb340;
 	--bad: #ff6961;
 	--bad-ink: #1a0508;
 
-	/* One colour per status, used by cards, stats and filters alike. Five
-	   distinct hues, so Watching and Completed never read as the same green. */
-	--status-watching: #64d2ff;
-	--status-completed: #32d74b;
-	--status-planned: #bf5af2;
-	--status-paused: #ffb340;
-	--status-dropped: #ff6961;
+	/* One colour per status, used by the chosen status tab, stats and charts.
+	   Five distinct hues, muted so none shouts, and each bright enough to read
+	   on the darkest background. */
+	--status-watching: #6cb8dc;
+	--status-completed: #5fbf7f;
+	--status-planned: #ad8fdc;
+	--status-paused: #d9a65c;
+	--status-dropped: #dc7f78;
 
 	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--shadow-2: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
@@ -106,6 +109,14 @@
 	--font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-display: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	/* The logo and hero headings only. `applyBrand` (lib/brand.ts) writes the
+	   face brand.json names; these hold until it has. */
+	--font-wordmark: var(--font-display);
+	--wordmark-weight: 800;
+	--wordmark-tracking: -0.03em;
+	/* The second half of the wordmark: the frog's own green, darker on a
+	   light theme so it still reads on white. */
+	--brand-frog: #6cc46b;
 
 	--ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 	/* A little past the mark and back, for things that spring into place. */
@@ -124,8 +135,11 @@
 }
 
 /* Glass Light: the same panes in daylight. */
-:root[data-theme='glass-light'] {
+:root[data-theme='glass-light'],
+[data-theme-preview='glass-light'] {
 	color-scheme: light;
+
+	--brand-frog: #2f7d46;
 
 	--bg: #eef1f7;
 	--room-1: rgba(120, 170, 255, 0.55);
@@ -166,80 +180,165 @@
 	--shadow-3: 0 40px 80px -30px rgba(30, 40, 80, 0.35);
 }
 
-/* Dark: deep charcoal under a violet light. */
-:root[data-theme='dark'] {
+/* Glass's colours again, for a preview of it drawn inside another theme
+   (`ThemePreview`): every theme's tokens also answer to
+   `data-theme-preview`, so a preview is the real thing, small. */
+[data-theme-preview='glass'] {
 	color-scheme: dark;
-
-	--bg: #08080c;
-	--room-1: rgba(122, 92, 255, 0.32);
-	--room-2: rgba(70, 110, 255, 0.22);
-	--room-3: rgba(200, 90, 255, 0.14);
-	--bg-elev: rgba(44, 40, 66, 0.46);
-	--bg-elev-2: rgba(70, 64, 100, 0.4);
-	--bg-hover: rgba(100, 92, 140, 0.36);
-	--bg-float: rgba(22, 20, 32, 0.98);
-	--bg-bar: rgba(16, 16, 22, 0.76);
-	--seg-on: rgba(122, 92, 255, 0.3);
+	--brand-frog: #6cc46b;
+	--bg: #05060b;
+	--room-1: rgba(64, 120, 255, 0.4);
+	--room-2: rgba(170, 92, 255, 0.3);
+	--room-3: rgba(40, 190, 170, 0.24);
+	--bg-elev: rgba(40, 42, 54, 0.4);
+	--bg-elev-2: rgba(72, 74, 90, 0.36);
+	--bg-hover: rgba(110, 112, 130, 0.34);
+	--bg-float: rgba(27, 28, 37, 0.98);
+	--bg-bar: rgba(22, 23, 31, 0.74);
+	--seg-on: rgba(128, 130, 148, 0.42);
 	--shine: rgba(255, 255, 255, 0.04);
-	--scrim: rgba(8, 8, 12, 0.72);
-
-	--text: #f3f2f7;
-	--text-dim: #a9a7b8;
-	--text-faint: #8e8ca2;
-	--line: rgba(255, 255, 255, 0.09);
-	--line-strong: rgba(255, 255, 255, 0.16);
-
-	--accent: #7a5cff;
+	--text: #f5f5f7;
+	--text-dim: #c3c3cc;
+	--text-faint: #9a9aa6;
+	--line: rgba(255, 255, 255, 0.11);
+	--line-strong: rgba(255, 255, 255, 0.2);
+	--accent: #3893fa;
 	--accent-ink: #ffffff;
-	--accent-soft: rgba(122, 92, 255, 0.16);
-
-	--good: #3ecf8e;
-	--warn: #f5a524;
-	--bad: #f3506c;
-	--bad-ink: #1a0508;
+	--status-watching: #6cb8dc;
+	--status-completed: #5fbf7f;
+	--status-planned: #ad8fdc;
+	--status-paused: #d9a65c;
+	--status-dropped: #dc7f78;
 }
 
-/* Light: paper, under a soft lilac light. */
-:root[data-theme='light'] {
-	color-scheme: light;
+/* A preview's light is worked out from its own glows, not the page's. */
+[data-theme-preview] {
+	--room:
+		radial-gradient(60% 50% at 12% -8%, var(--room-1), transparent 62%),
+		radial-gradient(52% 46% at 96% 8%, var(--room-2), transparent 60%),
+		radial-gradient(70% 56% at 70% 108%, var(--room-3), transparent 62%), var(--bg);
+}
 
-	--bg: #f6f5f8;
-	--room-1: rgba(150, 130, 255, 0.34);
-	--room-2: rgba(120, 180, 255, 0.28);
-	--room-3: rgba(255, 170, 210, 0.26);
-	--bg-elev: rgba(255, 255, 255, 0.62);
-	--bg-elev-2: rgba(255, 255, 255, 0.52);
-	--bg-hover: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, 0.92));
-	--bg-float: rgba(255, 255, 255, 0.98);
-	--bg-bar: rgba(252, 251, 255, 0.8);
-	--seg-on: #ffffff;
-	--shine: rgba(255, 255, 255, 0.55);
-	--scrim: rgba(246, 245, 248, 0.8);
+/* Pond: CouchFrog's own colours, deep water under a lily-pad green. */
+:root[data-theme='pond'],
+[data-theme-preview='pond'] {
+	color-scheme: dark;
 
-	--text: #14131a;
-	--text-dim: #4a4857;
-	--text-faint: #6b6979;
-	--line: rgba(10, 8, 20, 0.1);
-	--line-strong: rgba(10, 8, 20, 0.18);
+	--brand-frog: #7ad67a;
 
-	--accent: #5b3fd6;
-	--accent-ink: #ffffff;
-	--accent-soft: rgba(91, 63, 214, 0.13);
+	--bg: #03100d;
+	--room-1: rgba(46, 170, 120, 0.38);
+	--room-2: rgba(20, 120, 140, 0.32);
+	--room-3: rgba(120, 200, 90, 0.2);
+	--bg-elev: rgba(30, 62, 54, 0.42);
+	--bg-elev-2: rgba(52, 92, 80, 0.38);
+	--bg-hover: rgba(80, 130, 112, 0.34);
+	--bg-float: rgba(13, 30, 26, 0.98);
+	--bg-bar: rgba(9, 26, 22, 0.76);
+	--seg-on: rgba(100, 170, 140, 0.36);
+	--shine: rgba(255, 255, 255, 0.04);
+	--scrim: rgba(2, 8, 6, 0.62);
 
-	--good: #17754f;
-	--warn: #9a6512;
-	--bad: #c62f4d;
-	--bad-ink: #ffffff;
+	--text: #eef7f2;
+	--text-dim: #b8d0c5;
+	--text-faint: #8fab9f;
+	--line: rgba(220, 255, 240, 0.11);
+	--line-strong: rgba(220, 255, 240, 0.2);
 
-	--status-watching: #1f63c6;
-	--status-completed: #1c8452;
-	--status-planned: #6b4fd1;
-	--status-paused: #a4620c;
-	--status-dropped: #c2364f;
+	--accent: #5cc878;
+	--accent-ink: #03140a;
+	--accent-soft: rgba(92, 200, 120, 0.2);
+}
 
-	--shadow-1: 0 1px 2px rgba(20, 16, 40, 0.12);
-	--shadow-2: 0 18px 40px -18px rgba(20, 16, 40, 0.3);
-	--shadow-3: 0 40px 80px -30px rgba(20, 16, 40, 0.35);
+/* Ember: a couch at night, amber into plum, little blue for long reads. */
+:root[data-theme='ember'],
+[data-theme-preview='ember'] {
+	color-scheme: dark;
+
+	--brand-frog: #9fd474;
+
+	--bg: #0d0709;
+	--room-1: rgba(255, 150, 60, 0.32);
+	--room-2: rgba(150, 50, 120, 0.32);
+	--room-3: rgba(220, 90, 60, 0.2);
+	--bg-elev: rgba(62, 40, 44, 0.42);
+	--bg-elev-2: rgba(92, 62, 66, 0.38);
+	--bg-hover: rgba(130, 92, 92, 0.34);
+	--bg-float: rgba(30, 19, 22, 0.98);
+	--bg-bar: rgba(26, 15, 18, 0.76);
+	--seg-on: rgba(160, 110, 100, 0.38);
+	--shine: rgba(255, 240, 230, 0.04);
+	--scrim: rgba(10, 5, 6, 0.62);
+
+	--text: #fbf1ea;
+	--text-dim: #d8c4b8;
+	--text-faint: #ae988c;
+	--line: rgba(255, 230, 210, 0.11);
+	--line-strong: rgba(255, 230, 210, 0.2);
+
+	--accent: #ffa95c;
+	--accent-ink: #1f0d02;
+	--accent-soft: rgba(255, 169, 92, 0.2);
+
+	--status-watching: #e0b07a;
+	--status-completed: #9cc47a;
+	--status-planned: #d79ab8;
+	--status-paused: #e6c15e;
+	--status-dropped: #e08a7a;
+}
+
+/* Aurora: dark glass under northern lights that drift slowly by. */
+:root[data-theme='aurora'],
+[data-theme-preview='aurora'] {
+	color-scheme: dark;
+
+	--bg: #03060d;
+	--room-1: rgba(60, 220, 170, 0.3);
+	--room-2: rgba(110, 90, 255, 0.3);
+	--room-3: rgba(40, 160, 255, 0.24);
+	--bg-elev: rgba(34, 44, 60, 0.42);
+	--bg-elev-2: rgba(60, 72, 94, 0.38);
+	--bg-hover: rgba(96, 110, 138, 0.34);
+	--bg-float: rgba(15, 21, 32, 0.98);
+	--bg-bar: rgba(11, 17, 28, 0.76);
+	--seg-on: rgba(110, 130, 165, 0.38);
+	--shine: rgba(255, 255, 255, 0.04);
+	--scrim: rgba(2, 4, 10, 0.62);
+
+	--text: #f1f6fb;
+	--text-dim: #bfcadb;
+	--text-faint: #93a1b5;
+	--line: rgba(220, 235, 255, 0.11);
+	--line-strong: rgba(220, 235, 255, 0.2);
+
+	--accent: #5fe0b8;
+	--accent-ink: #03140f;
+	--accent-soft: rgba(95, 224, 184, 0.2);
+}
+
+/* The lights move, slowly enough to be noticed only now and then. The layer
+   is already its own (`will-change: transform`), so this costs a frame's
+   compositing, not a repaint. Still for anyone who asks for less motion. */
+:root[data-theme='aurora'] body::before {
+	animation: aurora 60s ease-in-out infinite alternate;
+}
+
+@keyframes aurora {
+	0% {
+		transform: scale(1.3) translate3d(-5%, -3%, 0);
+	}
+	50% {
+		transform: scale(1.35) translate3d(4%, 2%, 0);
+	}
+	100% {
+		transform: scale(1.3) translate3d(-2%, 4%, 0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root[data-theme='aurora'] body::before {
+		animation: none;
+	}
 }
 
 *,
@@ -368,6 +467,13 @@ kbd,
 }
 
 /* --- shared primitives ---------------------------------------------------- */
+
+/* The brand's own face, for the logo and a hero heading that names it. */
+.wordmark {
+	font-family: var(--font-wordmark);
+	font-weight: var(--wordmark-weight);
+	letter-spacing: var(--wordmark-tracking);
+}
 
 .page {
 	max-width: 1440px;
@@ -774,10 +880,9 @@ textarea.input {
 	font-size: 1.35rem;
 }
 
-/* A bookcase: the Shelves page, an opened shelf and the Bookshelf. A modern
-   wall unit in the theme's own glass: two slim rails, and matte planks that
-   float between them with their front edge lit by the shelf's colour
-   (`--glow`, else the accent). No box around it: the page is the wall. */
+/* An opened shelf: its titles stand on matte planks with no case around
+   them, the front edge lit by the shelf's colour (`--glow`, else the
+   accent). The page is the wall, as on the Shelves page's floating ledges. */
 .bookcase {
 	--shelf-top: linear-gradient(
 		180deg,
@@ -792,33 +897,6 @@ textarea.input {
 	--shelf-lit: var(--glow, var(--accent));
 	position: relative;
 	padding-top: 6px;
-}
-
-/* The rails the planks rest on, with rounded caps above the first. */
-.bookcase::before,
-.bookcase::after {
-	content: '';
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 8px;
-	border-radius: var(--radius-pill);
-	background: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--text) 22%, var(--bg)),
-		color-mix(in srgb, var(--text) 42%, var(--bg)) 45%,
-		color-mix(in srgb, var(--text) 18%, var(--bg))
-	);
-	box-shadow: inset 0 1px 0 var(--shine);
-	pointer-events: none;
-}
-
-.bookcase::before {
-	left: 0;
-}
-
-.bookcase::after {
-	right: 0;
 }
 
 /* A heading that stays put while its list scrolls under it (Diary, Activity,

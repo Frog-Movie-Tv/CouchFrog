@@ -55,6 +55,10 @@ pub struct LibraryItem {
     /// owner; `SharedItem` leaves it out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub watched_with: Vec<Mate>,
+    /// The name and original name, folded (`text::search_name`), for the
+    /// library's own filter. Only on titles in the owner's library.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub search_name: Option<String>,
 }
 
 /// Someone a title was watched with, as a card names them.
@@ -831,6 +835,7 @@ pub async fn build_item(
         last_watched_at: last,
         rewatches,
         watched_with,
+        search_name: None,
         title,
     })
 }
@@ -1146,6 +1151,7 @@ pub struct ItemFacts {
     /// A film's repeat watches; a show's rewatches are counted on its entry.
     film_again: std::collections::HashMap<i64, i64>,
     with: std::collections::HashMap<i64, Vec<Mate>>,
+    names: std::collections::HashMap<i64, String>,
 }
 
 impl ItemFacts {
@@ -1223,6 +1229,18 @@ impl ItemFacts {
         .collect();
 
         let with = mates(pool, user_id, None).await?;
+        // The library page filters by name in the browser, against the same
+        // folded name the server would match.
+        let names: HashMap<i64, String> = sqlx::query_as::<_, (i64, String)>(
+            "SELECT t.id, COALESCE(t.search_name, lower(t.name || char(10) || COALESCE(t.original_name, '')))
+               FROM library_entry l JOIN title t ON t.id = l.title_id
+              WHERE l.user_id = ?",
+        )
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
 
         Ok(ItemFacts {
             entries,
@@ -1232,6 +1250,7 @@ impl ItemFacts {
             counted,
             film_again,
             with,
+            names,
         })
     }
 
@@ -1257,6 +1276,7 @@ impl ItemFacts {
             },
             last_watched_at: self.last.get(&title.id).cloned().flatten(),
             watched_with: self.with.get(&title.id).cloned().unwrap_or_default(),
+            search_name: self.names.get(&title.id).cloned(),
             title,
         }
     }

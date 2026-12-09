@@ -1,16 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Frog">
-  <ellipse cx="32" cy="38" rx="25" ry="20" fill="#6cc46b"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="CouchFrog">
+  <defs><linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="58"><stop offset="0" stop-color="#97e382"/><stop offset="1" stop-color="#3c9655"/></linearGradient><radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="32" cy="28" r="20"><stop offset="0" stop-color="#ffffff" stop-opacity="0.32"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="28"><stop offset="0" stop-color="#fbfaf1"/><stop offset="1" stop-color="#dfe8d2"/></linearGradient><linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="28"><stop offset="0" stop-color="#fbfaf1"/><stop offset="1" stop-color="#dfe8d2"/></linearGradient></defs>
+  <path d="M32 58C19 58 7 51 7 39C7 33 7.6 27.5 7.6 22C7.6 14 12.6 8 19.5 8C25.4 8 29 11.8 30.4 16.4C31 18.2 32 18.4 32 18.4C32 18.4 33 18.2 33.6 16.4C35 11.8 38.6 8 44.5 8C51.4 8 56.4 14 56.4 22C56.4 27.5 57 33 57 39C57 51 45 58 32 58Z" fill="url(#g0)"/>
   <ellipse cx="32" cy="45" rx="15.5" ry="11" fill="#8ad88a" opacity="0.45"/>
-  <circle cx="19" cy="20" r="12" fill="#6cc46b"/>
-  <circle cx="45" cy="20" r="12" fill="#6cc46b"/>
+  <ellipse cx="32" cy="30" rx="20" ry="10" fill="url(#g1)"/>
   <ellipse cx="12.5" cy="40" rx="5" ry="3.3" fill="#f4738f" opacity="0.82"/>
   <ellipse cx="51.5" cy="40" rx="5" ry="3.3" fill="#f4738f" opacity="0.82"/>
-  <circle cx="19" cy="20" r="8" fill="#fbfaf1"/>
-  <circle cx="45" cy="20" r="8" fill="#fbfaf1"/>
+  <circle cx="19" cy="20" r="9.4" fill="#2f7d46" opacity="0.55"/>
+  <circle cx="45" cy="20" r="9.4" fill="#2f7d46" opacity="0.55"/>
+  <circle cx="19" cy="20" r="8" fill="url(#g2)"/>
+  <circle cx="45" cy="20" r="8" fill="url(#g3)"/>
   <circle cx="20.2" cy="21" r="4.2" fill="#11231a"/>
   <circle cx="43.8" cy="21" r="4.2" fill="#11231a"/>
   <circle cx="18.2" cy="18.8" r="1.7" fill="#ffffff"/>
   <circle cx="41.8" cy="18.8" r="1.7" fill="#ffffff"/>
+  <circle cx="22" cy="23" r="0.8" fill="#ffffff" opacity="0.8"/>
+  <circle cx="45.6" cy="23" r="0.8" fill="#ffffff" opacity="0.8"/>
   <polyline points="23,41.5 24.29,42.69 25.57,43.7 26.86,44.53 28.14,45.17 29.43,45.63 30.71,45.91 32,46 33.29,45.91 34.57,45.63 35.86,45.17 37.14,44.53 38.43,43.7 39.71,42.69 41,41.5" fill="none" stroke="#2c6b40" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="48" cy="46" r="3.4" fill="#ffe9a8"/>
   <circle cx="53" cy="44.5" r="3" fill="#ffe9a8"/>

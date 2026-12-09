@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Set up a fresh Oracle Cloud Ubuntu machine to run Frog.
 #
-#   sudo ./install.sh                  production only
-#   sudo ./install.sh --with-staging   and a staging instance beside it
+#   sudo ./install.sh             this machine runs production
+#   sudo ./install.sh --staging   this machine runs staging, following :main
 #
 # Safe to run again: everything it does is idempotent. It does not start
 # anything that needs secrets — fill in the .env files it creates, then
@@ -12,10 +12,10 @@ set -euo pipefail
 [ "$(id -u)" = "0" ] || { echo "run this with sudo"; exit 1; }
 
 ROOT=/opt/frog
-# Production alone unless asked: a micro instance cannot carry two Frogs,
-# and an enabled staging timer with an unfilled .env starts at the next boot.
+# One Frog per machine: a micro instance cannot carry two, so staging has a
+# machine of its own.
 INSTANCES="production"
-[ "${1:-}" = "--with-staging" ] && INSTANCES="production staging"
+[ "${1:-}" = "--staging" ] && INSTANCES="staging"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 step() { echo; echo "==> $*"; }
 
@@ -65,7 +65,10 @@ netfilter-persistent save > /dev/null
 echo "    saved; check /etc/iptables/rules.v4 for duplicates"
 
 step "directories"
-mkdir -p "$ROOT"/{deploy,caddy}
+mkdir -p "$ROOT"/{deploy,caddy,caddy/origin}
+# Cloudflare's origin certificate and key go here, by hand; see
+# docs/DEPLOY-ORACLE.md.
+chmod 700 "$ROOT/caddy/origin"
 for instance in $INSTANCES; do
 	mkdir -p "$ROOT/$instance" "$ROOT/backups/$instance"
 	cp "$HERE/compose.yml" "$ROOT/$instance/compose.yml"
@@ -74,6 +77,7 @@ cp -r "$HERE"/*.sh "$ROOT/deploy/"
 cp -r "$HERE"/systemd "$ROOT/deploy/"
 cp "$HERE/caddy/compose.yml" "$ROOT/caddy/compose.yml"
 cp "$HERE/caddy/Caddyfile" "$ROOT/caddy/Caddyfile"
+cp "$HERE/caddy/origin-pull-ca.pem" "$ROOT/caddy/origin-pull-ca.pem"
 rm -rf "$ROOT/caddy/sites"
 cp -r "$HERE/sites" "$ROOT/caddy/sites"
 chmod +x "$ROOT"/deploy/*.sh
@@ -92,6 +96,10 @@ done
 
 if [ ! -f "$ROOT/caddy/.env" ]; then
 	cp "$HERE/caddy.env.example" "$ROOT/caddy/.env"
+	if [ "$INSTANCES" = "staging" ]; then
+		# Staging has no status page or API guide of its own.
+		sed -i 's/^SITE_DOMAIN=.*/SITE_DOMAIN=stage.couchfrog.com/; s/^FROG_INSTANCE=.*/FROG_INSTANCE=staging/; s/^STATUS_DOMAIN=/# STATUS_DOMAIN=/; s/^API_DOMAIN=/# API_DOMAIN=/' "$ROOT/caddy/.env"
+	fi
 	echo "    created $ROOT/caddy/.env — fill it in"
 fi
 chmod 600 "$ROOT/caddy/.env"
@@ -130,9 +138,15 @@ done
 echo "    timers enabled but not started; start them once the .env files are filled in"
 
 step "hardening"
-# Keys only. The Oracle image already does this, but say so explicitly.
-sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
-sed -i 's/^#\?PermitRootLogin .*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+# Keys only, and nobody as root. A drop-in, because sshd keeps the first
+# value it reads and reads these before its main file.
+cat > /etc/ssh/sshd_config.d/10-frog.conf <<'EOF'
+# Frog: keys only, nobody signs in as root, and nothing here needs X11.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+X11Forwarding no
+EOF
 systemctl reload ssh 2> /dev/null || systemctl reload sshd 2> /dev/null || true
 
 cat > /etc/fail2ban/jail.d/frog.conf <<'EOF'
@@ -154,10 +168,9 @@ cat <<EOF
 
 Done. Next, by hand:
 
-  1. Fill in $ROOT/<instance>/.env for each of: $INSTANCES
-     (TMDB_API_KEY, TZ)
-  2. Fill in $ROOT/caddy/.env (the DuckDNS names and an email; without
-     staging, STAGING_DOMAIN=http://unused.invalid asks for no certificate)
+  1. Fill in $ROOT/$INSTANCES/.env (TMDB_API_KEY, TZ, APP_URL…)
+  2. Check $ROOT/caddy/.env (SITE_DOMAIN), and put Cloudflare's origin
+     certificate and key in $ROOT/caddy/origin as cert.pem and key.pem
   3. Fill in $ROOT/backup.env (AGE_RECIPIENT, BACKUP_REPO_DIR)
   4. docker login ghcr.io       (only if the repository is private)
   5. cd $ROOT/caddy && docker compose up -d

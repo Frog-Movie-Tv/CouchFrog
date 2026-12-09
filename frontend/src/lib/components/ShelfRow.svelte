@@ -8,7 +8,7 @@
 	import { morph } from '#lib/morph.svelte';
 	import type { Shelf } from '#lib/types';
 	import Icon from './Icon.svelte';
-	import Plank from './Plank.svelte';
+	import Ledge from './Ledge.svelte';
 
 	interface Props {
 		shelf: Shelf;
@@ -46,7 +46,7 @@
 
 	const books = $derived(shelf.books ?? []);
 	/** On a phone the shelf scrolls sideways, so everything it was sent stands. */
-	const standing = $derived(
+	const laid = $derived(
 		phone
 			? {
 					faces: books.slice(0, 3),
@@ -55,6 +55,7 @@
 				}
 			: stand(books, shelf.count, Math.max(width - 36, 0), FACE, GAP)
 	);
+	const standing = $derived(laid);
 	/** Three of what did not fit, lying flat. */
 	const pile = $derived.by(() => {
 		const after = books.slice(
@@ -128,6 +129,40 @@
 	}
 </script>
 
+{#snippet label()}
+	<span class="holder">
+		{@render children?.()}
+		<strong class="name" style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
+			>{shelf.name}</strong
+		>
+		<span class="kind"
+			><Icon name={KIND[shelf.kind].icon} size={13} /> {KIND[shelf.kind].label}</span
+		>
+	</span>
+{/snippet}
+
+{#snippet facts()}
+	<span class="facts">
+		{#if shelf.kind === 'watchlist' && total > 0}
+			<span class="time">
+				<svg class="ring" viewBox="0 0 22 22" aria-hidden="true">
+					<circle class="track" cx="11" cy="11" r="9" />
+					<circle
+						class="done"
+						cx="11"
+						cy="11"
+						r="9"
+						stroke-dasharray="{(RING * watched).toFixed(1)} {RING.toFixed(1)}"
+					/>
+				</svg>
+				{#if left > 0}<span><b>{runtime(left)}</b> to go</span>{:else}<span>All watched</span>{/if}
+			</span>
+		{/if}
+		<span class="count">{plural(shelf.count, 'title')}</span>
+		{#if link}<span class="open">Open <Icon name="chevron-right" size={14} /></span>{/if}
+	</span>
+{/snippet}
+
 <svelte:element
 	this={link ? 'a' : 'div'}
 	bind:this={root}
@@ -142,6 +177,7 @@
 	onclick={open}
 	role={link ? undefined : 'group'}
 >
+	<div class="header">{@render label()}{@render facts()}</div>
 	<div class="bay" bind:clientWidth={width}>
 		<div class="stand" use:tilt>
 			{#each standing.faces as book, k (book.id)}
@@ -166,7 +202,7 @@
 							class:lean={!standing.rest && k === standing.spines.length - 1 && k > 1}
 							style:--k={standing.faces.length + k}
 							style:--sw="{spineWidth(book.minutes)}px"
-							style:--sh={spineHeight(book.id)}
+							style:--sh={spineHeight(book.kind)}
 							style:background-image={book.poster_path
 								? `url(${img(book.poster_path, 'w185')})`
 								: undefined}
@@ -198,41 +234,12 @@
 					>{shelf.kind === 'smart' ? 'Nothing matches yet' : 'Nothing here yet'}</span
 				>
 			{/if}
-			<span class="bookend" aria-hidden="true"></span>
+			{#if shelf.kind !== 'smart'}
+				<!-- Room for one more: a spine's outline where the next would go. -->
+				<span class="ghost" aria-hidden="true"><Icon name="plus" size={14} /></span>
+			{/if}
 		</div>
-		<Plank sheen={shelf.kind === 'smart'}>
-			<span class="holder">
-				{@render children?.()}
-				<strong
-					class="name"
-					style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
-					>{shelf.name}</strong
-				>
-				<span class="kind"
-					><Icon name={KIND[shelf.kind].icon} size={13} /> {KIND[shelf.kind].label}</span
-				>
-			</span>
-			<span class="facts">
-				{#if shelf.kind === 'watchlist' && total > 0}
-					<span class="time">
-						<svg class="ring" viewBox="0 0 22 22" aria-hidden="true">
-							<circle class="track" cx="11" cy="11" r="9" />
-							<circle
-								class="done"
-								cx="11"
-								cy="11"
-								r="9"
-								stroke-dasharray="{(RING * watched).toFixed(1)} {RING.toFixed(1)}"
-							/>
-						</svg>
-						{#if left > 0}<span><b>{runtime(left)}</b> to go</span>{:else}<span>All watched</span
-							>{/if}
-					</span>
-				{/if}
-				<span class="count">{plural(shelf.count, 'title')}</span>
-				{#if link}<span class="open">Open <Icon name="chevron-right" size={14} /></span>{/if}
-			</span>
-		</Plank>
+		<Ledge done={shelf.kind === 'watchlist' ? watched : 0} sheen={shelf.kind === 'smart'} />
 	</div>
 </svelte:element>
 
@@ -371,7 +378,7 @@
 	.peek {
 		position: absolute;
 		left: 50%;
-		bottom: calc(100% + 8px);
+		top: calc(var(--face) * -1.5 * (1 - var(--sh, 1)) - 30px);
 		translate: -50% 0;
 		z-index: 5;
 		padding: 5px 10px;
@@ -463,7 +470,10 @@
 		writing-mode: vertical-rl;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-		color: rgb(255 255 255 / 0.92);
+		padding: 4px 1px;
+		border-radius: 3px;
+		background: rgb(0 0 0 / 0.5);
+		color: rgb(255 255 255 / 0.95);
 		text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
 		font-size: 0.64rem;
 		font-weight: 700;
@@ -493,7 +503,7 @@
 		filter: brightness(1.2);
 	}
 
-	/* ---- what did not fit, lying flat, and the bookend ---- */
+	/* ---- what did not fit, lying flat, and room for one more ---- */
 	.pile {
 		position: relative;
 		flex: none;
@@ -558,31 +568,46 @@
 		font-size: 0.86rem;
 	}
 
-	.bookend {
-		position: relative;
+	/* Where the next title would stand: a spine's outline, a + in it. */
+	.ghost {
 		flex: none;
-		width: 16px;
-		height: calc(var(--face) * 1.05);
-		margin-left: 6px;
-		border-radius: 8px 8px 2px 2px;
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 55%, #000),
-			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 85%, #fff) 45%,
-			var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg)))
-		);
-		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.35),
-			0 10px 20px -8px rgb(0 0 0 / 0.8);
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: calc(var(--face) * 1.5 * 0.86);
+		margin-left: 8px;
+		border: 1.5px dashed var(--line-strong);
+		border-radius: 3px 3px 2px 2px;
+		color: var(--text-faint);
 		transition:
-			height 500ms var(--ease),
-			box-shadow 400ms;
+			border-color 300ms var(--ease),
+			color 300ms var(--ease);
 	}
 
-	a.shelfrow:hover .bookend {
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			0 0 18px color-mix(in srgb, var(--glow) 35%, transparent);
+	a.shelfrow:hover .ghost {
+		border-color: color-mix(in srgb, var(--glow) 60%, var(--line-strong));
+		color: var(--text-dim);
+	}
+
+	/* ---- the label above the books ---- */
+	.header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+
+	.header .holder {
+		padding: 0;
+		border: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	.header .open {
+		max-width: 80px;
+		opacity: 0.7;
 	}
 
 	/* ---- the label on the shelf's edge ---- */
@@ -729,9 +754,21 @@
 		.stand {
 			overflow-x: auto;
 			scrollbar-width: none;
+			scroll-snap-type: x proximity;
+			scroll-padding-inline: 26px;
 			margin: 0 -14px;
 			padding: 18px 26px 0;
 			gap: 9px;
+		}
+
+		.face,
+		.spine {
+			scroll-snap-align: start;
+		}
+
+		.header .count,
+		.header .open {
+			display: none;
 		}
 
 		.stand::-webkit-scrollbar {
@@ -758,6 +795,15 @@
 		.pile,
 		.shelfrow {
 			animation: none;
+		}
+
+		.face,
+		.spine,
+		.peek,
+		a.shelfrow:hover .spine,
+		a.shelfrow .spine:hover {
+			transition: none;
+			transform: none;
 		}
 	}
 </style>

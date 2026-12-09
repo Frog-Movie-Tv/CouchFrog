@@ -1,0 +1,1105 @@
+//! What is worth listing. TMDB holds everything anyone uploaded: student
+//! shorts, music videos, making-ofs, talk-show episodes as shows, fan cuts.
+//! One gate decides, from what a provider says about a title, whether it
+//! belongs in a list (search, trending, top rated, recommendations, credits,
+//! Airing). `judge` is pure and reads its numbers from `quality.json`, so a
+//! threshold is tuned in one place and tested without a provider.
+//!
+//! A title Frog keeps has its verdict stored (`title.quality_tier`), worked
+//! out from the provider's whole detail when it is written; a list item
+//! nobody has opened is judged from what the list says about it. An
+//! administrator's word (`quality_override`) beats both, and a title in the
+//! viewer's own library is always shown to them.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use chrono::{Datelike, Utc};
+use serde::Deserialize;
+use serde_json::Value;
+use sqlx::SqlitePool;
+
+use crate::error::AppResult;
+use crate::text::{self, Closeness};
+use crate::tmdb::models::SearchItem;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tier {
+    Listable,
+    /// Left out of lists; its page still opens for a link.
+    Hidden,
+    /// Adult or a bare video: never listed, whatever an override of the
+    /// rules below would say about it.
+    Blocked,
+}
+
+impl Tier {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tier::Listable => "listable",
+            Tier::Hidden => "hidden",
+            Tier::Blocked => "blocked",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Tier> {
+        match s {
+            "listable" => Some(Tier::Listable),
+            "hidden" => Some(Tier::Hidden),
+            "blocked" => Some(Tier::Blocked),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Verdict {
+    pub tier: Tier,
+    /// Why, in a word or two, for Administration.
+    pub reason: &'static str,
+}
+
+impl Verdict {
+    const fn listable() -> Verdict {
+        Verdict {
+            tier: Tier::Listable,
+            reason: "",
+        }
+    }
+    const fn hidden(reason: &'static str) -> Verdict {
+        Verdict {
+            tier: Tier::Hidden,
+            reason,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Thresholds {
+    pub film: FilmRules,
+    pub show: ShowRules,
+    pub anilist: AniListRules,
+    pub book: BookRules,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Keyword {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FilmRules {
+    pub min_runtime: i64,
+    /// Votes that make a short, or a film with a blocked keyword, notable
+    /// enough to list anyway.
+    pub notable_votes: i64,
+    pub min_votes: i64,
+    /// Fewer votes are enough when the title is exactly the name typed.
+    pub exact_name_min_votes: i64,
+    pub upcoming_min_popularity: f64,
+    pub blocked_keywords: Vec<Keyword>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShowRules {
+    pub min_votes: i64,
+    pub exact_name_min_votes: i64,
+    pub upcoming_min_popularity: f64,
+    pub blocked_types: Vec<String>,
+    /// TMDB's genres for the same: a list item carries genres, not a type.
+    pub blocked_genres: Vec<i64>,
+    pub reality_types: Vec<String>,
+    pub reality_genres: Vec<i64>,
+    pub reality_min_votes: i64,
+    pub min_episode_runtime: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AniListRules {
+    pub min_popularity: i64,
+    pub always_formats: Vec<String>,
+    pub popular_formats: Vec<String>,
+    pub popular_min_popularity: i64,
+    pub hidden_formats: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct BookRules {
+    pub needs_cover: bool,
+    pub needs_author: bool,
+}
+
+/// The thresholds, from `backend/quality.json`, compiled in.
+pub fn thresholds() -> &'static Thresholds {
+    static RULES: OnceLock<Thresholds> = OnceLock::new();
+    RULES.get_or_init(|| {
+        serde_json::from_str(include_str!("../quality.json"))
+            .expect("quality.json is the shape quality::Thresholds reads")
+    })
+}
+
+/// What a provider says about a title, as far as it says it. `None` is
+/// "not known", which never counts against a title: a list item has no
+/// runtime, and a short is only hidden when one says so.
+#[derive(Debug, Clone, Default)]
+pub struct Facts {
+    /// movie, tv, manga or book.
+    pub kind: String,
+    /// Known only from AniList; TMDB's anime are judged as TMDB's.
+    pub anilist: bool,
+    pub adult: bool,
+    pub video: bool,
+    pub poster: bool,
+    pub overview: Option<bool>,
+    pub genres: Option<Vec<i64>>,
+    /// A release or first-air date, or at least a year.
+    pub dated: bool,
+    /// Not out yet, or out so lately that few have voted: judged by how
+    /// many are looking at it instead.
+    pub fresh: bool,
+    pub votes: Option<i64>,
+    pub popularity: Option<f64>,
+    /// Part of a collection, which is how a sequel still to come is known.
+    pub collection: bool,
+    pub keywords: Option<Vec<(i64, String)>>,
+    /// A film's runtime in minutes.
+    pub runtime: Option<i64>,
+    /// A show's TMDB type: Scripted, Reality, Talk Show, News, …
+    pub show_type: Option<String>,
+    pub episodes: Option<i64>,
+    pub episode_runtime: Option<i64>,
+    /// Animation from Japan: short episodes are normal there.
+    pub anime: bool,
+    /// AniList's format: TV, MOVIE, OVA, MUSIC, MANGA, NOVEL, …
+    pub format: Option<String>,
+    pub authors: Option<usize>,
+    /// The title is exactly the name typed into search.
+    pub exact_name: bool,
+}
+
+const ANIMATION: i64 = 16;
+const UPCOMING_STATUSES: &[&str] = &[
+    "Rumored",
+    "Planned",
+    "In Production",
+    "Post Production",
+    "NOT_YET_RELEASED",
+];
+
+/// The one gate.
+pub fn judge(f: &Facts, t: &Thresholds) -> Verdict {
+    if f.adult {
+        return Verdict {
+            tier: Tier::Blocked,
+            reason: "adult",
+        };
+    }
+    if f.video {
+        return Verdict {
+            tier: Tier::Blocked,
+            reason: "video release",
+        };
+    }
+    if f.anilist && f.kind != "book" {
+        return judge_anilist(f, &t.anilist);
+    }
+    match f.kind.as_str() {
+        "movie" => judge_film(f, &t.film),
+        "tv" => judge_show(f, &t.show),
+        "book" => judge_book(f, &t.book),
+        // A manga is AniList's; one without its facts has nothing against it.
+        _ => Verdict::listable(),
+    }
+}
+
+fn judge_film(f: &Facts, t: &FilmRules) -> Verdict {
+    let votes = f.votes.unwrap_or(0);
+    let notable = votes >= t.notable_votes;
+    if !notable {
+        if let Some(words) = &f.keywords {
+            let blocked = words.iter().any(|(id, name)| {
+                t.blocked_keywords
+                    .iter()
+                    .any(|k| k.id == *id || k.name.eq_ignore_ascii_case(name))
+            });
+            if blocked {
+                return Verdict::hidden("short, video or making-of");
+            }
+        }
+        // TMDB writes 0 for a runtime nobody entered.
+        if f.runtime.is_some_and(|r| r > 0 && r < t.min_runtime) {
+            return Verdict::hidden("short film");
+        }
+    }
+    if let Some(v) = basics(f) {
+        return v;
+    }
+    if f.fresh && f.votes.unwrap_or(0) < t.min_votes {
+        return upcoming(f, t.upcoming_min_popularity);
+    }
+    if !f.dated {
+        return Verdict::hidden("no release date");
+    }
+    enough_votes(f, t.min_votes, t.exact_name_min_votes)
+}
+
+fn judge_show(f: &Facts, t: &ShowRules) -> Verdict {
+    let votes = f.votes.unwrap_or(0);
+    let typed = |list: &[String]| f.show_type.as_ref().is_some_and(|s| list.contains(s));
+    let genre = |list: &[i64]| {
+        f.genres
+            .as_ref()
+            .is_some_and(|g| g.iter().any(|id| list.contains(id)))
+    };
+    // Kept out of every list, but still found by its exact name: people do
+    // follow The Daily Show.
+    if (typed(&t.blocked_types) || genre(&t.blocked_genres)) && !f.exact_name {
+        return Verdict::hidden("news, talk or video");
+    }
+    if (typed(&t.reality_types) || genre(&t.reality_genres)) && votes < t.reality_min_votes {
+        return Verdict::hidden("small reality show");
+    }
+    if !f.anime
+        && f.episode_runtime
+            .is_some_and(|r| r > 0 && r < t.min_episode_runtime)
+    {
+        return Verdict::hidden("web shorts");
+    }
+    if let Some(v) = basics(f) {
+        return v;
+    }
+    if f.fresh && f.votes.unwrap_or(0) < t.min_votes {
+        return upcoming(f, t.upcoming_min_popularity);
+    }
+    if !f.dated {
+        return Verdict::hidden("no first air date");
+    }
+    if f.episodes == Some(0) {
+        return Verdict::hidden("no episodes");
+    }
+    enough_votes(f, t.min_votes, t.exact_name_min_votes)
+}
+
+/// A poster, words about it and a genre: what every listed title shows.
+fn basics(f: &Facts) -> Option<Verdict> {
+    if !f.poster {
+        return Some(Verdict::hidden("no poster"));
+    }
+    if f.overview == Some(false) {
+        return Some(Verdict::hidden("no overview"));
+    }
+    if f.genres.as_ref().is_some_and(Vec::is_empty) {
+        return Some(Verdict::hidden("no genre"));
+    }
+    None
+}
+
+/// A title still to come has no votes yet: it is listed when people are
+/// already looking at it, or when it continues something.
+fn upcoming(f: &Facts, min_popularity: f64) -> Verdict {
+    if f.collection || f.popularity.is_some_and(|p| p >= min_popularity) {
+        Verdict::listable()
+    } else {
+        Verdict::hidden("obscure, not out yet")
+    }
+}
+
+fn enough_votes(f: &Facts, min: i64, exact_min: i64) -> Verdict {
+    let Some(votes) = f.votes else {
+        return Verdict::listable();
+    };
+    if votes >= min || (f.exact_name && votes >= exact_min) {
+        Verdict::listable()
+    } else {
+        Verdict::hidden("too few votes")
+    }
+}
+
+fn judge_anilist(f: &Facts, t: &AniListRules) -> Verdict {
+    if !f.poster {
+        return Verdict::hidden("no poster");
+    }
+    let format = f.format.as_deref().unwrap_or("");
+    if t.hidden_formats.iter().any(|h| h == format) {
+        return Verdict::hidden("music video or light novel");
+    }
+    let Some(popularity) = f.popularity else {
+        return Verdict::listable();
+    };
+    let popular = t.popular_formats.iter().any(|p| p == format);
+    let least = if popular {
+        t.popular_min_popularity
+    } else {
+        t.min_popularity
+    };
+    if popularity >= least as f64 {
+        Verdict::listable()
+    } else {
+        Verdict::hidden("obscure on AniList")
+    }
+}
+
+fn judge_book(f: &Facts, t: &BookRules) -> Verdict {
+    if t.needs_cover && !f.poster {
+        return Verdict::hidden("no cover");
+    }
+    if t.needs_author && f.authors == Some(0) {
+        return Verdict::hidden("no author");
+    }
+    Verdict::listable()
+}
+
+/// How long a title counts as new: votes come in over its first weeks.
+const FRESH_DAYS: i64 = 60;
+
+fn lately() -> String {
+    (Utc::now() - chrono::Duration::days(FRESH_DAYS))
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
+fn text_at<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    v[key].as_str().map(str::trim).filter(|s| !s.is_empty())
+}
+
+impl Facts {
+    /// From a list item: a search result, a credit, a trending entry.
+    pub fn from_item(item: &SearchItem, typed: &[String]) -> Facts {
+        let anilist = item.anilist_id.is_some() && item.tmdb_id.is_none();
+        let this_year = Utc::now().year();
+        Facts {
+            kind: item.kind.clone(),
+            anilist,
+            adult: crate::sift::adult(item),
+            poster: item.poster_path.is_some(),
+            overview: (!anilist && item.kind != "book").then(|| {
+                item.overview
+                    .as_deref()
+                    .is_some_and(|o| !o.trim().is_empty())
+            }),
+            // AniList's genres are not TMDB's ids, and books carry none.
+            genres: (!anilist && matches!(item.kind.as_str(), "movie" | "tv"))
+                .then(|| item.genre_ids.clone()),
+            dated: item.year.is_some(),
+            // A list item has a year, not a day.
+            fresh: item.year.is_some_and(|y| y >= this_year),
+            votes: (!anilist).then_some(item.vote_count).flatten(),
+            popularity: item.popularity,
+            authors: (item.kind == "book").then_some(item.authors.len()),
+            exact_name: text::closeness(&item.name, typed) == Closeness::Exact,
+            ..Facts::default()
+        }
+    }
+
+    /// From TMDB's whole detail of a film or show (with `keywords`
+    /// appended when it was asked for).
+    pub fn from_tmdb(kind: &str, d: &Value) -> Facts {
+        let date = if kind == "movie" {
+            text_at(d, "release_date")
+        } else {
+            text_at(d, "first_air_date")
+        };
+        let status = text_at(d, "status").unwrap_or("");
+        let genres: Vec<i64> = d["genres"]
+            .as_array()
+            .map(|g| g.iter().filter_map(|x| x["id"].as_i64()).collect())
+            .unwrap_or_default();
+        let words = d["keywords"]
+            .get(if kind == "movie" {
+                "keywords"
+            } else {
+                "results"
+            })
+            .and_then(Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(|k| Some((k["id"].as_i64()?, k["name"].as_str()?.to_string())))
+                    .collect()
+            });
+        let japanese = d["original_language"].as_str() == Some("ja")
+            || d["origin_country"]
+                .as_array()
+                .is_some_and(|c| c.iter().any(|x| x.as_str() == Some("JP")));
+        let episode_runtime = d["episode_run_time"]
+            .as_array()
+            .and_then(|r| r.iter().filter_map(Value::as_i64).min())
+            .or_else(|| d["last_episode_to_air"]["runtime"].as_i64());
+        let explicit = [
+            "title",
+            "name",
+            "original_title",
+            "original_name",
+            "overview",
+        ]
+        .iter()
+        .filter_map(|k| d[*k].as_str())
+        .any(crate::sift::explicit);
+        Facts {
+            kind: kind.to_string(),
+            adult: d["adult"].as_bool() == Some(true) || explicit,
+            video: kind == "movie" && d["video"].as_bool() == Some(true),
+            poster: text_at(d, "poster_path").is_some(),
+            overview: Some(text_at(d, "overview").is_some()),
+            genres: Some(genres.clone()),
+            dated: date.is_some(),
+            fresh: UPCOMING_STATUSES.contains(&status)
+                || date.is_some_and(|day| day > lately().as_str()),
+            votes: d["vote_count"].as_i64(),
+            popularity: d["popularity"].as_f64(),
+            collection: d["belongs_to_collection"].is_object(),
+            keywords: words,
+            runtime: (kind == "movie").then(|| d["runtime"].as_i64()).flatten(),
+            show_type: text_at(d, "type").map(str::to_string),
+            episodes: d["number_of_episodes"].as_i64(),
+            episode_runtime: (kind == "tv").then_some(episode_runtime).flatten(),
+            anime: japanese && genres.contains(&ANIMATION),
+            ..Facts::default()
+        }
+    }
+
+    /// From AniList's media.
+    pub fn from_anilist(kind: &str, m: &Value) -> Facts {
+        Facts {
+            kind: kind.to_string(),
+            anilist: true,
+            adult: m["isAdult"].as_bool() == Some(true),
+            poster: m["coverImage"]["extraLarge"].as_str().is_some()
+                || m["coverImage"]["large"].as_str().is_some(),
+            dated: m["startDate"]["year"].as_i64().is_some(),
+            fresh: m["status"].as_str() == Some("NOT_YET_RELEASED"),
+            popularity: m["popularity"].as_f64(),
+            format: m["format"].as_str().map(str::to_string),
+            ..Facts::default()
+        }
+    }
+
+    /// From a book's detail as Frog keeps it.
+    pub fn from_book(d: &Value) -> Facts {
+        Facts {
+            kind: "book".into(),
+            poster: text_at(d, "poster_path").is_some(),
+            authors: d["created_by"].as_array().map(Vec::len),
+            ..Facts::default()
+        }
+    }
+}
+
+/// Write a kept title's verdict.
+pub async fn record(pool: &SqlitePool, title_id: i64, facts: &Facts) -> AppResult<Verdict> {
+    let verdict = judge(facts, thresholds());
+    sqlx::query("UPDATE title SET quality_tier = ?, quality_reason = ? WHERE id = ?")
+        .bind(verdict.tier.as_str())
+        .bind((!verdict.reason.is_empty()).then_some(verdict.reason))
+        .bind(title_id)
+        .execute(pool)
+        .await?;
+    Ok(verdict)
+}
+
+/// What Frog already knows about listed items it keeps: an administrator's
+/// word (`true`), else the stored verdict, else none while the worker has
+/// yet to judge it.
+type Known = Option<(Tier, bool)>;
+
+/// `provider`/`external_id` pairs of the items, as `title_external` keys them.
+fn keys(items: &[SearchItem]) -> Vec<(String, String)> {
+    items
+        .iter()
+        .filter_map(|i| {
+            let source = i.external()?;
+            Some((source.provider().to_string(), source.key()))
+        })
+        .collect()
+}
+
+type KnownRow = (String, String, Option<String>, Option<String>);
+
+async fn known(pool: &SqlitePool, items: &[SearchItem]) -> AppResult<HashMap<String, Known>> {
+    let pairs = keys(items);
+    if pairs.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let list = serde_json::to_string(&pairs).unwrap_or_else(|_| "[]".into());
+    // provider, external id, the override's tier, the stored one
+    let rows: Vec<KnownRow> = sqlx::query_as(
+        "SELECT e.provider, e.external_id, o.tier, t.quality_tier
+           FROM json_each(?) j
+           JOIN title_external e ON e.provider = json_extract(j.value, '$[0]')
+                                AND e.external_id = json_extract(j.value, '$[1]')
+           JOIN title t ON t.id = COALESCE((SELECT m.merged_into FROM title m WHERE m.id = e.title_id),
+                                           e.title_id)
+           LEFT JOIN quality_override o ON o.title_id = t.id",
+    )
+    .bind(list)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(provider, key, set, stored)| {
+            let known = match set.as_deref().and_then(Tier::parse) {
+                Some(tier) => Some((tier, true)),
+                None => stored.as_deref().and_then(Tier::parse).map(|t| (t, false)),
+            };
+            (format!("{provider}:{key}"), known)
+        })
+        .collect())
+}
+
+/// Whether each item is worth listing, by `sift`'s rules (a picture, no
+/// explicit words, no uploads) and the gate's. Run after `annotate_library`,
+/// so a title in the viewer's library is never taken away from them, and
+/// before anything strips an item's overview, which both read. A verdict
+/// Frog stored from the whole detail, or an administrator's, beats both.
+pub async fn listable(pool: &SqlitePool, items: &[SearchItem], term: &str) -> AppResult<Vec<bool>> {
+    let known = known(pool, items).await?;
+    let typed = text::words(term);
+    let rules = thresholds();
+    let exact = |item: &SearchItem| text::closeness(&item.name, &typed) == Closeness::Exact;
+    Ok(items
+        .iter()
+        .map(|item| {
+            if item.in_library.is_some() {
+                return true;
+            }
+            let kept = item
+                .external()
+                .and_then(|s| known.get(&format!("{}:{}", s.provider(), s.key())));
+            let from_list = || {
+                crate::sift::keep(item, &typed)
+                    && judge(&Facts::from_item(item, &typed), rules).tier == Tier::Listable
+            };
+            match kept {
+                // An administrator's word.
+                Some(Some((t, true))) => *t == Tier::Listable,
+                // Judged from the whole detail: that beats what a list says,
+                // except that a hidden title still answers its exact name.
+                Some(Some((Tier::Listable, false))) => true,
+                Some(Some((Tier::Hidden, false))) if exact(item) => from_list(),
+                Some(Some(_)) => false,
+                // Kept, and waiting for the worker to judge it: as before.
+                Some(None) => true,
+                None => from_list(),
+            }
+        })
+        .collect())
+}
+
+/// Leave out what is not worth listing (see `listable`).
+pub async fn screen(pool: &SqlitePool, items: &mut Vec<SearchItem>, term: &str) -> AppResult<()> {
+    let keep = listable(pool, items, term).await?;
+    let mut flags = keep.into_iter();
+    items.retain(|_| flags.next().unwrap_or(true));
+    Ok(())
+}
+
+/// One administrator's word, as Administration lists it.
+#[derive(Debug, serde::Serialize)]
+pub struct Override {
+    pub title_id: i64,
+    pub kind: String,
+    pub name: String,
+    pub poster_path: Option<String>,
+    /// What the administrator set.
+    pub tier: String,
+    /// What the rules say, and why.
+    pub judged: Option<String>,
+    pub reason: Option<String>,
+    pub set_at: String,
+}
+
+type OverrideRow = (
+    i64,
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+    String,
+);
+
+/// Every override, newest first.
+pub async fn overrides(pool: &SqlitePool) -> AppResult<Vec<Override>> {
+    // title id, kind, name, poster, the override, the rules' tier and reason, when
+    let rows: Vec<OverrideRow> = sqlx::query_as(
+        "SELECT t.id, t.kind, t.name, t.poster_path, o.tier, t.quality_tier, t.quality_reason,
+                o.set_at
+           FROM quality_override o JOIN title t ON t.id = o.title_id
+          ORDER BY o.set_at DESC",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(title_id, kind, name, poster_path, tier, judged, reason, set_at)| Override {
+                title_id,
+                kind,
+                name,
+                poster_path,
+                tier,
+                judged,
+                reason,
+                set_at,
+            },
+        )
+        .collect())
+}
+
+/// Where one title stands: the rules' verdict and why, and the override.
+pub async fn standing(
+    pool: &SqlitePool,
+    title_id: i64,
+) -> AppResult<(Option<String>, Option<String>, Option<String>)> {
+    let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT t.quality_tier, t.quality_reason, o.tier
+           FROM title t LEFT JOIN quality_override o ON o.title_id = t.id
+          WHERE t.id = ?",
+    )
+    .bind(title_id)
+    .fetch_optional(pool)
+    .await?;
+    row.ok_or_else(|| crate::error::AppError::NotFound("no such title".into()))
+}
+
+/// Set an administrator's word on a title, or take it back with `None`.
+pub async fn set_override(
+    pool: &SqlitePool,
+    title_id: i64,
+    tier: Option<Tier>,
+    by: i64,
+) -> AppResult<()> {
+    standing(pool, title_id).await?;
+    match tier {
+        Some(tier) => {
+            sqlx::query(
+                "INSERT INTO quality_override (title_id, tier, set_by, set_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (title_id) DO UPDATE SET
+                    tier = excluded.tier, set_by = excluded.set_by, set_at = excluded.set_at",
+            )
+            .bind(title_id)
+            .bind(tier.as_str())
+            .bind(by)
+            .bind(crate::clock::Stamp::stamp(&Utc::now()))
+            .execute(pool)
+            .await?;
+        }
+        None => {
+            sqlx::query("DELETE FROM quality_override WHERE title_id = ?")
+                .bind(title_id)
+                .execute(pool)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// The same title twice in one list: two TMDB entries of one name and year,
+/// a fan upload beside the real one. The one more people voted on stays.
+pub fn one_each(items: &mut Vec<SearchItem>) {
+    let mut best: HashMap<(String, String, Option<i32>), (usize, i64)> = HashMap::new();
+    for (i, item) in items.iter().enumerate() {
+        if !matches!(item.kind.as_str(), "movie" | "tv") || item.year.is_none() {
+            continue;
+        }
+        let key = (item.kind.clone(), text::fold(&item.name), item.year);
+        let votes = item.vote_count.unwrap_or(0);
+        best.entry(key)
+            .and_modify(|(at, most)| {
+                if votes > *most {
+                    *at = i;
+                    *most = votes;
+                }
+            })
+            .or_insert((i, votes));
+    }
+    let mut i = 0;
+    items.retain(|item| {
+        let here = i;
+        i += 1;
+        if !matches!(item.kind.as_str(), "movie" | "tv") || item.year.is_none() {
+            return true;
+        }
+        // The library's copy stays whatever the votes say.
+        if item.in_library.is_some() {
+            return true;
+        }
+        let key = (item.kind.clone(), text::fold(&item.name), item.year);
+        best.get(&key).is_none_or(|(at, _)| *at == here)
+    });
+}
+
+/// "Berserk, Vol. 3", "Berserk #3", "Berserk (Deluxe Edition) Volume 3": the
+/// series a volume belongs to, folded, or None when the name is not a
+/// volume's.
+pub fn series_of_volume(name: &str) -> Option<String> {
+    let folded = text::fold(name);
+    let words: Vec<&str> = folded.split_whitespace().collect();
+    let n = words.len();
+    if n < 2 {
+        return None;
+    }
+    let last = words[n - 1].trim_start_matches('#');
+    if last.is_empty() || !last.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut cut = n - 1;
+    let marked = words[n - 1].starts_with('#')
+        || matches!(
+            words[n - 2],
+            "vol" | "vol." | "volume" | "v." | "tome" | "book"
+        );
+    if matches!(
+        words[n - 2],
+        "vol" | "vol." | "volume" | "v." | "tome" | "book"
+    ) {
+        cut = n - 2;
+    }
+    if !marked {
+        return None;
+    }
+    let series = words[..cut]
+        .join(" ")
+        .trim_end_matches([',', ':', '-', ' '])
+        .to_string();
+    (!series.is_empty()).then_some(series)
+}
+
+/// Books that are a manga's volumes, or the manga itself, belong to AniList's
+/// manga, not to Books; the rest keep one card per series, the first volume
+/// standing for it.
+pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
+    let manga_names: Vec<String> = manga.iter().map(|m| text::fold(&m.name)).collect();
+    let mut seen: Vec<String> = Vec::new();
+    books.retain(|b| {
+        if b.in_library.is_some() {
+            return true;
+        }
+        let series = series_of_volume(&b.name);
+        let whole = series.clone().unwrap_or_else(|| text::fold(&b.name));
+        if manga_names.contains(&whole) {
+            return false;
+        }
+        match series {
+            Some(s) if seen.contains(&s) => false,
+            Some(s) => {
+                seen.push(s);
+                true
+            }
+            None => true,
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules() -> &'static Thresholds {
+        thresholds()
+    }
+
+    fn film() -> Facts {
+        Facts {
+            kind: "movie".into(),
+            poster: true,
+            overview: Some(true),
+            genres: Some(vec![18]),
+            dated: true,
+            votes: Some(400),
+            popularity: Some(20.0),
+            runtime: Some(110),
+            keywords: Some(vec![]),
+            ..Facts::default()
+        }
+    }
+
+    fn show() -> Facts {
+        Facts {
+            kind: "tv".into(),
+            poster: true,
+            overview: Some(true),
+            genres: Some(vec![18]),
+            dated: true,
+            votes: Some(400),
+            popularity: Some(20.0),
+            show_type: Some("Scripted".into()),
+            episodes: Some(10),
+            episode_runtime: Some(45),
+            ..Facts::default()
+        }
+    }
+
+    fn tier(f: &Facts) -> Tier {
+        judge(f, rules()).tier
+    }
+
+    #[test]
+    fn thresholds_parse() {
+        assert!(rules().film.min_runtime > 0);
+        assert!(!rules().film.blocked_keywords.is_empty());
+    }
+
+    /// "In Shapes": an eleven-minute musical short for an EP, no year, a
+    /// company for a director, nobody voting on it.
+    #[test]
+    fn in_shapes_is_hidden() {
+        let detail = Facts {
+            runtime: Some(11),
+            dated: false,
+            votes: Some(1),
+            popularity: Some(0.6),
+            keywords: Some(vec![(5699, "music video".into())]),
+            ..film()
+        };
+        assert_eq!(tier(&detail), Tier::Hidden);
+        // As a bare search result, with no runtime or keywords to go on.
+        let listed = Facts {
+            runtime: None,
+            keywords: None,
+            ..detail
+        };
+        assert_eq!(tier(&listed), Tier::Hidden);
+    }
+
+    #[test]
+    fn upcoming_blockbusters_stay() {
+        // Dune: Part Three and Avengers: Doomsday, before release.
+        let dune = Facts {
+            fresh: true,
+            votes: Some(0),
+            popularity: Some(60.0),
+            collection: true,
+            runtime: Some(0),
+            ..film()
+        };
+        assert_eq!(tier(&dune), Tier::Listable);
+        let doomsday = Facts {
+            collection: false,
+            genres: Some(vec![28, 878]),
+            ..dune.clone()
+        };
+        assert_eq!(tier(&doomsday), Tier::Listable);
+        // Something nobody looks at, still to come, is not.
+        let nobody = Facts {
+            popularity: Some(0.4),
+            collection: false,
+            ..dune
+        };
+        assert_eq!(tier(&nobody), Tier::Hidden);
+    }
+
+    #[test]
+    fn one_piece_stays() {
+        let one_piece = Facts {
+            genres: Some(vec![ANIMATION, 10759]),
+            anime: true,
+            episodes: Some(1150),
+            episode_runtime: Some(24),
+            votes: Some(5000),
+            ..show()
+        };
+        assert_eq!(tier(&one_piece), Tier::Listable);
+    }
+
+    #[test]
+    fn popular_reality_stays_and_small_reality_goes() {
+        let big = Facts {
+            show_type: Some("Reality".into()),
+            genres: Some(vec![10764]),
+            votes: Some(900),
+            ..show()
+        };
+        assert_eq!(tier(&big), Tier::Listable);
+        let small = Facts {
+            votes: Some(12),
+            ..big
+        };
+        assert_eq!(tier(&small), Tier::Hidden);
+    }
+
+    #[test]
+    fn talk_news_and_web_shorts_go() {
+        let talk = Facts {
+            show_type: Some("Talk Show".into()),
+            ..show()
+        };
+        assert_eq!(tier(&talk), Tier::Hidden);
+        let asked_for = Facts {
+            exact_name: true,
+            ..talk.clone()
+        };
+        assert_eq!(tier(&asked_for), Tier::Listable);
+        let news = Facts {
+            show_type: None,
+            genres: Some(vec![10763]),
+            ..show()
+        };
+        assert_eq!(tier(&news), Tier::Hidden);
+        let shorts = Facts {
+            episode_runtime: Some(3),
+            ..show()
+        };
+        assert_eq!(tier(&shorts), Tier::Hidden);
+        // Anime run short episodes on purpose.
+        let anime_shorts = Facts {
+            anime: true,
+            ..shorts
+        };
+        assert_eq!(tier(&anime_shorts), Tier::Listable);
+    }
+
+    #[test]
+    fn notable_shorts_stay() {
+        let short = Facts {
+            runtime: Some(8),
+            votes: Some(1200),
+            ..film()
+        };
+        assert_eq!(tier(&short), Tier::Listable);
+        let obscure = Facts {
+            votes: Some(30),
+            ..short
+        };
+        assert_eq!(tier(&obscure), Tier::Hidden);
+    }
+
+    #[test]
+    fn adult_and_video_are_blocked() {
+        let adult = Facts {
+            adult: true,
+            ..film()
+        };
+        assert_eq!(tier(&adult), Tier::Blocked);
+        let video = Facts {
+            video: true,
+            ..film()
+        };
+        assert_eq!(tier(&video), Tier::Blocked);
+    }
+
+    #[test]
+    fn few_votes_pass_only_when_named_exactly() {
+        let quiet = Facts {
+            votes: Some(5),
+            ..film()
+        };
+        assert_eq!(tier(&quiet), Tier::Hidden);
+        let named = Facts {
+            exact_name: true,
+            ..quiet
+        };
+        assert_eq!(tier(&named), Tier::Listable);
+    }
+
+    #[test]
+    fn anilist_formats() {
+        let anime = Facts {
+            kind: "tv".into(),
+            anilist: true,
+            poster: true,
+            format: Some("TV".into()),
+            popularity: Some(800.0),
+            ..Facts::default()
+        };
+        assert_eq!(tier(&anime), Tier::Listable);
+        let music = Facts {
+            format: Some("MUSIC".into()),
+            popularity: Some(90_000.0),
+            ..anime.clone()
+        };
+        assert_eq!(tier(&music), Tier::Hidden);
+        let ova = Facts {
+            format: Some("OVA".into()),
+            ..anime.clone()
+        };
+        assert_eq!(tier(&ova), Tier::Hidden);
+        let obscure = Facts {
+            popularity: Some(40.0),
+            ..anime
+        };
+        assert_eq!(tier(&obscure), Tier::Hidden);
+    }
+
+    #[test]
+    fn tmdb_detail_reads_keywords_and_type() {
+        let d = serde_json::json!({
+            "poster_path": "/p.jpg", "overview": "A song.", "genres": [{"id": 10402}],
+            "release_date": "2019-04-01", "vote_count": 2, "popularity": 0.6,
+            "runtime": 11, "video": false, "adult": false,
+            "keywords": { "keywords": [{ "id": 5699, "name": "music video" }] }
+        });
+        let f = Facts::from_tmdb("movie", &d);
+        assert_eq!(f.runtime, Some(11));
+        assert_eq!(f.keywords.as_ref().map(Vec::len), Some(1));
+        assert_eq!(judge(&f, rules()).tier, Tier::Hidden);
+
+        let s = serde_json::json!({
+            "poster_path": "/p.jpg", "overview": "Talk.", "genres": [{"id": 10767}],
+            "first_air_date": "2010-01-01", "vote_count": 300, "type": "Talk Show",
+            "number_of_episodes": 900, "episode_run_time": [42]
+        });
+        assert_eq!(
+            judge(&Facts::from_tmdb("tv", &s), rules()).tier,
+            Tier::Hidden
+        );
+    }
+
+    fn item(kind: &str, name: &str, year: i32, votes: i64) -> SearchItem {
+        SearchItem {
+            kind: kind.into(),
+            tmdb_id: Some(1),
+            name: name.into(),
+            year: Some(year),
+            vote_count: Some(votes),
+            ..SearchItem::default()
+        }
+    }
+
+    #[test]
+    fn the_better_known_twin_stays() {
+        let mut items = vec![
+            item("movie", "Signal", 2016, 3),
+            item("tv", "Signal", 2016, 300),
+            item("movie", "Signal", 2016, 90),
+            item("movie", "Signal", 2014, 1),
+        ];
+        one_each(&mut items);
+        let votes: Vec<i64> = items.iter().filter_map(|i| i.vote_count).collect();
+        assert_eq!(votes, vec![300, 90, 1]);
+    }
+
+    #[test]
+    fn volumes_fold_into_their_series() {
+        assert_eq!(
+            series_of_volume("Berserk, Vol. 3").as_deref(),
+            Some("berserk")
+        );
+        assert_eq!(series_of_volume("Berserk #3").as_deref(), Some("berserk"));
+        assert_eq!(series_of_volume("Volume 3").as_deref(), None);
+        assert_eq!(series_of_volume("Catch-22"), None);
+        assert_eq!(series_of_volume("1984"), None);
+
+        let book = |name: &str| SearchItem {
+            kind: "book".into(),
+            name: name.into(),
+            ..SearchItem::default()
+        };
+        let mut books = vec![
+            book("Berserk, Vol. 1"),
+            book("Berserk, Vol. 2"),
+            book("Vagabond, Vol. 1"),
+            book("Vagabond, Vol. 2"),
+            book("Dune"),
+        ];
+        let manga = vec![SearchItem {
+            kind: "manga".into(),
+            name: "Berserk".into(),
+            ..SearchItem::default()
+        }];
+        books_without_manga(&mut books, &manga);
+        let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, vec!["Vagabond, Vol. 1", "Dune"]);
+    }
+}

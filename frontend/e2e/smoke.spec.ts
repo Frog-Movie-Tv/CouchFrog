@@ -1,7 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { enforceDeployedCsp } from '../scripts/caddy-csp.mjs';
+import brand from '../../brand.json' with { type: 'json' };
+
+const NAME = brand.name;
+/** A page title as the app writes it: "Library · CouchFrog", or the name alone. */
+const titled = (page?: string) => new RegExp(`^${page ? `${page} · ` : ''}${NAME}$`);
 
 /**
  * These run against the real Rust binary with an empty database and no TMDB
@@ -41,7 +46,7 @@ test.describe('a cold instance', () => {
 		// has an account, and the very first request hits a server that has just
 		// started and migrated.
 		// CI's runners are slow to start the very first time; 15 seconds was flaky.
-		await expect(page.getByRole('heading', { name: 'Set up Frog' })).toBeVisible({
+		await expect(page.getByRole('heading', { name: `Set up ${NAME}` })).toBeVisible({
 			timeout: 30000
 		});
 	});
@@ -116,21 +121,21 @@ test('every page names itself in the browser tab', async ({ page }) => {
 	await signIn(page);
 
 	for (const [path, expected] of [
-		['/', /^Frog$/],
-		['/library', /^Library · Frog$/],
-		['/search', /^Search · Frog$/],
-		['/calendar', /^Calendar · Frog$/],
-		['/airing', /^Airing · Frog$/],
-		['/calendar?view=airing', /^Airing · Frog$/],
-		['/activity', /^Activity · Frog$/],
-		['/diary', /^Diary · Frog$/],
-		['/calendar?view=diary', /^Diary · Frog$/],
-		['/activity?view=diary', /^Diary · Frog$/],
-		['/stats', /^Stats · Frog$/],
-		['/settings', /^Settings · Frog$/],
-		['/about', /^About · Frog$/],
-		['/import', /^Import · Frog$/],
-		['/whats-new', /^What's new · Frog$/]
+		['/', titled()],
+		['/library', titled('Library')],
+		['/search', titled('Search')],
+		['/calendar', titled('Calendar')],
+		['/airing', titled('Airing')],
+		['/calendar?view=airing', titled('Airing')],
+		['/activity', titled('Activity')],
+		['/diary', titled('Diary')],
+		['/calendar?view=diary', titled('Diary')],
+		['/activity?view=diary', titled('Diary')],
+		['/stats', titled('Stats')],
+		['/settings', titled('Settings')],
+		['/about', titled('About')],
+		['/import', titled('Import')],
+		['/whats-new', titled("What's new")]
 	] as const) {
 		await page.goto(path);
 		await expect(page).toHaveTitle(expected);
@@ -141,7 +146,7 @@ test('an unknown address says so and leads home', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/no-such-page');
 
-	await expect(page).toHaveTitle(/^Not found · Frog$/);
+	await expect(page).toHaveTitle(titled('Not found'));
 	await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
 	await page.getByRole('link', { name: 'Go home' }).click();
 	await expect(page).toHaveURL(/\/$/);
@@ -158,7 +163,7 @@ test('a bad title or shelf address reads like Frog, not like the server', async 
 	] as const) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-		await expect(page).toHaveTitle(/^Not found · Frog$/);
+		await expect(page).toHaveTitle(titled('Not found'));
 		await expect(page.getByText(/must be|Request failed|no such/i)).toHaveCount(0);
 	}
 });
@@ -276,7 +281,14 @@ test('the importer offers every supported source and both exports', async ({ pag
 	await signIn(page);
 	await page.goto('/import');
 
-	for (const source of ['MyAnimeList', 'Letterboxd', 'IMDb', 'Trakt', 'TV Time', 'Frog backup']) {
+	for (const source of [
+		'MyAnimeList',
+		'Letterboxd',
+		'IMDb',
+		'Trakt',
+		'TV Time',
+		`${NAME} backup`
+	]) {
 		await expect(page.getByRole('button', { name: source, exact: true })).toBeVisible();
 	}
 
@@ -313,18 +325,18 @@ test('airing is a view of the calendar, and its old address opens it', async ({ 
 	// Switching views keeps one page; each view names the tab.
 	await page.getByRole('button', { name: 'Month', pressed: false }).click();
 	await expect(page).toHaveURL(/\/calendar$/);
-	await expect(page).toHaveTitle(/^Calendar · Frog$/);
+	await expect(page).toHaveTitle(titled('Calendar'));
 	await page.goto('/activity');
 	await page.getByRole('button', { name: 'Diary', pressed: false }).click();
 	await expect(page).toHaveURL(/\/activity\?view=diary$/);
-	await expect(page).toHaveTitle(/^Diary · Frog$/);
+	await expect(page).toHaveTitle(titled('Diary'));
 });
 
 test('the about page credits its sources', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/about');
 
-	await expect(page.getByRole('heading', { name: 'Frog', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
 	// The name of the release that is running, from its release notes.
 	const { version } = await (await page.request.get('/healthz')).json();
 	const releases: { version: string; codename: string }[] = await (
@@ -349,7 +361,7 @@ test('the instance asks not to be indexed', async ({ request }) => {
 test('search says plainly when metadata is not connected', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/search');
-	await expect(page.getByPlaceholder('Films, shows, manga, books, people')).toBeVisible();
+	await expect(page.getByPlaceholder('Films, shows, anime, manga, books, people')).toBeVisible();
 	await expect(page.getByText('Search is unavailable until metadata is connected')).toBeVisible();
 });
 
@@ -371,12 +383,12 @@ test('settings shows the instance facts and switches theme', async ({ page }) =>
 	// Glass is the default.
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
 
-	await page.getByRole('button', { name: 'Dark', exact: true }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.getByRole('button', { name: 'Pond', exact: true }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'pond');
 
 	// The choice must survive a reload, or it is not a setting.
 	await page.reload();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'pond');
 
 	await page.getByRole('button', { name: 'Glass Light', exact: true }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass-light');
@@ -446,8 +458,8 @@ test('settings saved with a custom theme still load, and drop it on the next sav
 		data: { ...saved, theme: 'pond', customTheme: custom, savedThemes: [custom] }
 	});
 	await page.goto('/settings#appearance');
-	// The theme it was built on, none of its colours. Pond is Glass now.
-	await expect(page.getByRole('button', { name: 'Glass', exact: true })).toHaveAttribute(
+	// The theme it was built on, none of its colours.
+	await expect(page.getByRole('button', { name: 'Pond', exact: true })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
@@ -457,13 +469,13 @@ test('settings saved with a custom theme still load, and drop it on the next sav
 	expect(inline).toBe('');
 	await expect(page.getByText('Colour editor')).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Dark', exact: true }).click();
+	await page.getByRole('button', { name: 'Glass', exact: true }).click();
 	await expect
 		.poll(async () => Object.keys(await (await page.request.get('/api/settings')).json()))
 		.not.toContain('customTheme');
 	const after = await (await page.request.get('/api/settings')).json();
 	expect(after.savedThemes).toBeUndefined();
-	expect(after.theme).toBe('dark');
+	expect(after.theme).toBe('glass');
 	await page.request.put('/api/settings', { data: saved });
 });
 
@@ -1252,11 +1264,8 @@ test("someone's whole library opens from their profile, without their notes", as
 }, testInfo) => {
 	await signIn(page);
 	const name = `friend${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const friend = await playwright.request.newContext({ baseURL });
-	await friend.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, friend, name);
 	await friend.put('/api/account/profile', { data: { public: true } });
 
 	const secret = 'Only for me to read';
@@ -1423,23 +1432,25 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 test('the next account on this device starts from its own preferences', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/settings#appearance');
-	await page.getByRole('button', { name: /^Light$/ }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-
-	const made = await page.request.post('/api/invites', { data: { role: 'user' } });
-	const invite = await made.json();
+	await page.getByRole('button', { name: /^Glass Light$/ }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass-light');
 
 	await page.getByRole('button', { name: /^Account:/ }).click();
 	await page.getByRole('menuitem', { name: 'Switch account' }).click();
 	await expect(page).toHaveURL(/\/login/);
 
-	// Joining is the other way a second account arrives on a device.
+	// Signing up is the other way a second account arrives on a device. An
+	// old invite link lands there too.
 	const name = `guest${Date.now() % 100000}`;
-	await page.goto(invite.path);
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.251.${Date.now() % 250}.1` });
+	await page.goto('/join?code=some-old-code');
+	await expect(page).toHaveURL(/\/signup/);
 	await page.getByLabel('Username').fill(name);
+	await page.getByLabel('Email').fill(`${name}@example.test`);
 	await page.getByLabel('Password').fill('another-long-pass');
-	await page.getByRole('button', { name: 'Create my account' }).click();
+	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible();
+	await page.setExtraHTTPHeaders({});
 
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
 	const theirs = await (await page.request.get('/api/settings')).json();
@@ -1449,7 +1460,7 @@ test('the next account on this device starts from its own preferences', async ({
 	await page.request.post('/api/auth/logout', { data: {} });
 	await signIn(page);
 	const mine = await (await page.request.get('/api/settings')).json();
-	expect(mine.theme).toBe('light');
+	expect(mine.theme).toBe('glass-light');
 	await page.request.put('/api/settings', { data: { ...mine, theme: 'glass' } });
 });
 
@@ -1523,7 +1534,7 @@ test('the app is installable: manifest and icons are served', async ({ request }
 	expect(manifest.ok()).toBeTruthy();
 
 	const json = await manifest.json();
-	expect(json.name).toContain('Frog');
+	expect(json.name).toBe(NAME);
 	expect(json.icons.length).toBeGreaterThanOrEqual(2);
 
 	for (const icon of json.icons) {
@@ -1532,17 +1543,14 @@ test('the app is installable: manifest and icons are served', async ({ request }
 	}
 });
 
-test('images and the API stay behind the auth wall', async ({ request }) => {
+test('what is personal stays behind the auth wall', async ({ request }) => {
 	for (const path of [
 		'/api/library',
 		'/api/library/stats',
 		'/api/home',
 		'/api/settings',
 		'/api/calendar',
-		'/api/airing',
 		'/api/account/merges',
-		'/api/t/1/more',
-		'/api/airing/day?date=2026-11-14',
 		'/api/diary',
 		'/api/export/library.json',
 		'/api/auth/two-factor',
@@ -1550,19 +1558,10 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/stats/manga',
 		'/api/stats/books',
 		'/api/bookshelf',
-		'/api/search/books?q=frog',
-		'/api/titles/openlibrary/1',
-		'/api/t/1/adaptations',
-		'/api/t/1/related',
-		'/api/profiles/someone/bookshelf',
 		'/api/stats?year=2025',
 		'/api/push',
 		'/api/shelves',
 		'/api/shelves/1',
-		'/api/titles/movie/1',
-		'/api/titles/anilist/1',
-		'/api/t/1',
-		'/api/t/1/seasons/1',
 		'/api/t/1/shelves',
 		'/api/home/because',
 		'/api/home/featured',
@@ -1571,6 +1570,7 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/account',
 		'/api/account/sessions',
 		'/api/account/tokens',
+		'/api/account/calendar',
 		'/api/extension/link',
 		'/api/ext/me',
 		'/api/admin/users',
@@ -1582,36 +1582,57 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/admin/badges/1',
 		'/api/admin/badges/1/original',
 		'/api/admin/badges/1/images/large',
+		'/api/admin/quality',
+		'/api/admin/quality/1',
 		'/api/account/badges',
-		'/api/profiles/someone/badges/1/small',
-		'/api/profiles/someone/badges',
 		'/api/badges/1/small',
 		'/api/profiles',
-		'/api/profiles/someone',
-		'/api/profiles/someone/library',
-		'/api/profiles/someone/ratings',
 		'/api/profiles/someone/compare',
-		'/api/profiles/someone/images/avatar',
-		'/api/discover/trending?list=top',
 		'/api/anilist',
 		'/api/anilist/entries',
-		'/api/invites',
-		'/api/search/more?q=frog',
-		'/api/search/genres',
-		'/api/search/backdrops/movie/550',
-		'/api/t/1/scores',
-		'/api/studios/1',
 		'/api/notifications',
 		'/api/notifications/unread',
 		'/api/notifications/settings',
 		'/api/people/choosable',
 		'/api/events',
 		'/api/events/avengers-doomsday',
-		'/api/admin/events',
-		'/img/w342/nope.jpg'
+		'/api/admin/events'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), `${path} should be 401`).toBe(401);
+	}
+	// What exists is public: titles, people, studios, search, Airing, profiles
+	// and pictures answer a visitor, whatever else they say.
+	for (const path of [
+		'/api/airing',
+		'/api/t/1/more',
+		'/api/airing/day?date=2026-11-14',
+		'/api/search/books?q=frog',
+		'/api/titles/openlibrary/1',
+		'/api/t/1/adaptations',
+		'/api/t/1/related',
+		'/api/profiles/someone/bookshelf',
+		'/api/titles/movie/1',
+		'/api/titles/anilist/1',
+		'/api/t/1',
+		'/api/t/1/seasons/1',
+		'/api/profiles/someone/badges/1/small',
+		'/api/profiles/someone/badges',
+		'/api/profiles/someone',
+		'/api/profiles/someone/library',
+		'/api/profiles/someone/ratings',
+		'/api/profiles/someone/images/avatar',
+		'/api/discover/trending?list=top',
+		'/api/search/more?q=frog',
+		'/api/search/genres',
+		'/api/search/backdrops/movie/550',
+		'/api/t/1/scores',
+		'/api/studios/1',
+		'/img/w342/nope.jpg',
+		'/api/front'
+	]) {
+		const res = await request.get(path);
+		expect(res.status(), `${path} is open to visitors`).not.toBe(401);
 	}
 	for (const path of [
 		'/api/library/bulk',
@@ -1626,7 +1647,6 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/push/unsubscribe',
 		'/api/shelves',
 		'/api/shelves/1/items',
-		'/api/invites',
 		'/api/anilist/connect',
 		'/api/anilist/sync',
 		'/api/t/1/episodes/watch',
@@ -1644,7 +1664,9 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/notifications/restore',
 		'/api/t/1/recommend',
 		'/api/recommendations/1/answer',
-		'/api/events/avengers-doomsday/seen'
+		'/api/events/avengers-doomsday/seen',
+		'/api/account/email/resend',
+		'/api/admin/users/1/clear-profile'
 	]) {
 		const res = await request.post(path, { data: {} });
 		expect(res.status(), `POST ${path} should be 401`).toBe(401);
@@ -1663,7 +1685,10 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/account/device',
 		'/api/events/avengers-doomsday/hidden',
 		'/api/admin/events/avengers-doomsday/state',
-		'/api/admin/events/avengers-doomsday/pin'
+		'/api/admin/events/avengers-doomsday/pin',
+		'/api/admin/quality/1',
+		'/api/account/email',
+		'/api/profiles/someone/follow'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);
@@ -1685,7 +1710,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/account/tokens/1',
 		'/api/notifications',
 		'/api/notifications/1',
-		'/api/events/avengers-doomsday/hidden'
+		'/api/events/avengers-doomsday/hidden',
+		'/api/profiles/someone/follow'
 	]) {
 		const res = await request.delete(path, { data: {} });
 		expect(res.status(), `DELETE ${path} should be 401`).toBe(401);
@@ -1696,12 +1722,15 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		expect((await request.get(path)).status(), `${path} should be 404`).toBe(404);
 	}
 
-	// Joining is open by design, so it cannot be behind the wall. Without a
-	// live invite it still refuses, which is what keeps sign-up closed.
-	const join = await request.post('/api/auth/register', {
-		data: { username: 'nobody', password: 'a-long-enough-pass', invite: 'made-up' }
+	// Signing up is open by design, so it cannot be behind the wall, but it
+	// still asks for an address of your own.
+	const join = await request.post('/api/auth/signup', {
+		headers: { 'x-forwarded-for': '10.250.0.1' },
+		data: { username: 'nobody', password: 'a-long-enough-pass', email: 'nobody@mailinator.com' }
 	});
-	expect(join.status(), 'registering without a real invite is refused').toBe(403);
+	expect(join.status(), 'a throwaway address is refused').toBe(400);
+	// Invite links are gone; an old one lands on sign-up.
+	expect((await request.get('/api/invites')).status()).toBe(404);
 
 	// The same for a reset link: the person using one cannot sign in, so the
 	// route stays open and a code is what it asks for.
@@ -1714,11 +1743,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 test('a reset link sets a new password, once', async ({ page, browser, playwright, baseURL }) => {
 	await signIn(page);
 	const name = `forgot${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, them, name);
 
 	await page.goto('/admin');
 	await page.getByRole('button', { name: `Options for ${name}` }).click();
@@ -1730,7 +1756,7 @@ test('a reset link sets a new password, once', async ({ page, browser, playwrigh
 	const seen = await enforceDeployedCsp(stranger, baseURL ?? '');
 	const tab = await stranger.newPage();
 	await tab.goto(link ?? '');
-	await expect(tab).toHaveTitle('Reset password · Frog');
+	await expect(tab).toHaveTitle(`Reset password · ${NAME}`);
 	await tab.getByLabel('New password').fill('a-brand-new-pass');
 	await tab.getByRole('button', { name: 'Save password' }).click();
 	await expect(tab.getByRole('heading', { name: 'Password changed' })).toBeVisible();
@@ -1763,16 +1789,8 @@ test('renaming yourself shows at once, everywhere', async ({
 }) => {
 	await signIn(page);
 	const stamp = Date.now() % 100000;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: {
-			username: `before${stamp}`,
-			password: 'another-long-pass',
-			invite: invite.code,
-			remember: true
-		}
-	});
+	await signUp(page, them, `before${stamp}`);
 	await them.put('/api/settings', { data: { onboarded: true } });
 	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
 	const tab = await context.newPage();
@@ -1937,11 +1955,8 @@ test('Home shows what your people watched, and a profile how alike you rate', as
 }, testInfo) => {
 	await signIn(page);
 	const name = `pal${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const friend = await playwright.request.newContext({ baseURL });
-	await friend.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, friend, name);
 	await friend.put('/api/account/profile', { data: { public: true, display_name: 'Mira' } });
 
 	const db = new DatabaseSync(join('.e2e-data', testInfo.project.name, 'e2e.db'));
@@ -2039,17 +2054,9 @@ async function longAccount(
 	for (const name of [LONG.username, LONG.friend]) {
 		db.prepare('DELETE FROM app_user WHERE username = ?').run(name);
 	}
-	const member = async (role: string, temporary: string, name: string) => {
-		const made = await (await owner.request.post('/api/invites', { data: { role } })).json();
+	const member = async (role: 'user' | 'admin', temporary: string, name: string) => {
 		const context = await playwright.request.newContext({ baseURL });
-		await context.post('/api/auth/register', {
-			data: {
-				username: temporary,
-				password: 'another-long-pass',
-				invite: made.code,
-				remember: true
-			}
-		});
+		await signUp(owner, context, temporary, role);
 		await context.put('/api/account/profile', {
 			data: { public: true, display_name: LONG.display, bio: 'B'.repeat(600) }
 		});
@@ -2338,7 +2345,23 @@ async function searchAnswers(page: Page, titles: [number, 'movie' | 'tv', string
 	);
 }
 
-test('the + asks for a status, and adds nothing when closed', async ({ page }, testInfo) => {
+/**
+ * Add a search result as the device offers it: the + that shows under a
+ * pointer, or on a touch screen a hold on the card and Add to library.
+ */
+async function addFromCard(page: Page, name: string, isMobile: boolean) {
+	if (!isMobile) {
+		await page.getByRole('button', { name: `Add ${name} to your library` }).click();
+		return;
+	}
+	await page.locator('.result a.poster', { hasText: name }).first().dispatchEvent('contextmenu');
+	await page.getByRole('menu', { name }).getByRole('menuitem', { name: 'Add to library' }).click();
+}
+
+test('the + asks for a status, and adds nothing when closed', async ({
+	page,
+	isMobile
+}, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
 	const titles: [number, 'movie' | 'tv', string][] = [
@@ -2351,17 +2374,16 @@ test('the + asks for a status, and adds nothing when closed', async ({ page }, t
 	await searchAnswers(page, titles);
 
 	await page.goto('/search?q=plus');
-	const plus = page.getByRole('button', { name: 'Add Plus Show to your library' });
-	await plus.click();
+	await addFromCard(page, 'Plus Show', isMobile);
 	const menu = page.getByRole('menu');
 	await expect(menu).toBeVisible();
-	// The Watchlist is focused, so Enter alone would take it.
-	await expect(menu.getByRole('menuitem', { name: 'Watchlist' })).toBeFocused();
+	// With a keyboard, the Watchlist is focused, so Enter alone would take it.
+	if (!isMobile) await expect(menu.getByRole('menuitem', { name: 'Watchlist' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
 	expect(statusOf(project, 9201)).toBeNull();
 
-	await plus.click();
+	await addFromCard(page, 'Plus Show', isMobile);
 	await page.getByRole('menuitem', { name: 'Watching', exact: true }).click();
 	await expect(page.getByText('Added Plus Show to Watching')).toBeVisible();
 	await expect.poll(() => statusOf(project, 9201)).toBe('watching');
@@ -2374,7 +2396,10 @@ test('the + asks for a status, and adds nothing when closed', async ({ page }, t
 	seedTitles(project, titles);
 });
 
-test('with a status chosen in Settings, the + adds in one tap', async ({ page }, testInfo) => {
+test('with a status chosen in Settings, the + adds in one tap', async ({
+	page,
+	isMobile
+}, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
 	const titles: [number, 'movie' | 'tv', string][] = [[9203, 'tv', 'One Tap Show']];
@@ -2384,7 +2409,7 @@ test('with a status chosen in Settings, the + adds in one tap', async ({ page },
 	await searchAnswers(page, titles);
 
 	await page.goto('/search?q=tap');
-	await page.getByRole('button', { name: 'Add One Tap Show to your library' }).click();
+	await addFromCard(page, 'One Tap Show', isMobile);
 	await expect(page.getByText('Added One Tap Show to Watchlist')).toBeVisible();
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	await expect.poll(() => statusOf(project, 9203)).toBe('planned');
@@ -2414,6 +2439,37 @@ test('an old default status carries over only when it was not the Watchlist', as
 	await page.request.put('/api/settings', { data: saved });
 });
 
+/**
+ * A new account, signed up as anyone does, from an address of its own (one
+ * address may sign up five times an hour), following and followed by the
+ * owner as every account did before sign-up opened.
+ */
+async function signUp(
+	owner: Page,
+	them: APIRequestContext,
+	username: string,
+	role: 'user' | 'admin' = 'user'
+) {
+	const octet = () => Math.floor(Math.random() * 250) + 1;
+	const res = await them.post('/api/auth/signup', {
+		headers: { 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` },
+		data: {
+			username,
+			email: `${username}@example.test`,
+			password: 'another-long-pass',
+			remember: true
+		}
+	});
+	expect(res.status(), await res.text()).toBe(200);
+	if (role !== 'user') {
+		const { users } = await (await owner.request.get('/api/admin/users')).json();
+		const id = users.find((u: { username: string }) => u.username === username).id;
+		await owner.request.put(`/api/admin/users/${id}`, { data: { role } });
+	}
+	await owner.request.put(`/api/profiles/${encodeURIComponent(username)}/follow`, { data: {} });
+	await them.put(`/api/profiles/${encodeURIComponent(USER)}/follow`, { data: {} });
+}
+
 /** Another account on this Frog, signed in, with its profile on and the welcome read. */
 async function anotherAccount(
 	page: Page,
@@ -2422,11 +2478,8 @@ async function anotherAccount(
 	prefix: string
 ) {
 	const name = `${prefix}${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, them, name);
 	await them.put('/api/account/profile', { data: { public: true } });
 	const settings = await (await them.get('/api/settings')).json();
 	await them.put('/api/settings', { data: { ...settings, onboarded: true } });
@@ -2894,7 +2947,8 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	page,
 	browser,
 	playwright,
-	baseURL
+	baseURL,
+	isMobile
 }, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
@@ -2910,7 +2964,7 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await page.goto('/search?q=film');
 
 	// Without opening the row, Completed is still one click away.
-	await page.getByRole('button', { name: 'Add Alone Film to your library' }).click();
+	await addFromCard(page, 'Alone Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('button', { name: 'Watched with…' })).toBeVisible();
@@ -2918,7 +2972,7 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await expect(page.getByText('Added Alone Film to Completed')).toBeVisible();
 	expect(watchesOf(project, USER, 9702)).toBe(1);
 
-	await page.getByRole('button', { name: 'Add With Film to your library' }).click();
+	await addFromCard(page, 'With Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Watched with…' }).click();
 	await dialog.getByText(name, { exact: true }).click();
@@ -2957,8 +3011,71 @@ async function signIn(page: import('@playwright/test').Page) {
 	// A brand-new account is shown the welcome first. Read past it, as a
 	// person would, so everything after this starts on Home.
 	await expect(page).toHaveURL(/\/(welcome)?$/);
+	// Home sends a new account on to the welcome only once its own requests
+	// have answered, so let them finish before reading where it went.
+	await page.waitForLoadState('networkidle');
 	if (page.url().includes('/welcome')) {
 		await page.getByRole('button', { name: 'Skip' }).click();
 		await expect(page).toHaveURL('/');
 	}
 }
+
+test('privacy keeps a profile from whom its owner chose', async ({
+	page,
+	browser,
+	playwright,
+	baseURL
+}) => {
+	await signIn(page);
+	const name = `quiet${Date.now() % 100000}`;
+	const them = await playwright.request.newContext({ baseURL });
+	await signUp(page, them, name);
+	await them.put('/api/settings', { data: { onboarded: true } });
+	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
+	const own = await context.newPage();
+	await own.goto('/settings#account');
+
+	// Ratings kept back first: the tab goes, the profile stays.
+	await own.getByRole('checkbox', { name: /Show ratings/ }).uncheck();
+	const stranger = await browser.newContext({ baseURL });
+	const visitor = await stranger.newPage();
+	await visitor.goto(`/people/${name}`);
+	await expect(visitor.getByRole('navigation', { name: 'Profile' })).toBeVisible();
+	await expect(
+		visitor.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Ratings' })
+	).toHaveCount(0);
+
+	// Members only: a visitor finds no profile, a signed-in member does.
+	await own.getByRole('button', { name: 'Who sees your profile' }).click();
+	await own.getByRole('option', { name: 'Signed-in members' }).click();
+	await expect
+		.poll(async () => (await (await them.get('/api/account')).json()).visibility)
+		.toBe('members');
+	await visitor.reload();
+	await expect(visitor.getByRole('heading', { name: 'No profile here' })).toBeVisible();
+	await page.goto(`/people/${name}`);
+	await expect(page.getByRole('navigation', { name: 'Profile' })).toBeVisible();
+
+	await stranger.close();
+	await context.close();
+});
+
+test('a calendar feed is made in Settings and read without signing in', async ({
+	page,
+	playwright,
+	baseURL
+}) => {
+	await signIn(page);
+	await page.goto('/settings#connections');
+	const feed = page.locator('.feed');
+	await feed.getByRole('button', { name: /Get an address|New address/ }).click();
+	const address = (await page.getByTestId('calendar-address').textContent()) ?? '';
+	expect(address).toMatch(/\/api\/feed\/[0-9a-f]+\.ics$/);
+
+	const app = await playwright.request.newContext({ baseURL });
+	const res = await app.get(new URL(address).pathname);
+	expect(res.status()).toBe(200);
+	expect(res.headers()['content-type']).toContain('text/calendar');
+	expect(await res.text()).toContain('BEGIN:VCALENDAR');
+	await app.dispose();
+});

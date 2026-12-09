@@ -6,7 +6,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched, type WhenAnswer } from '#lib/when.svelte';
 	import type { EntryRecord, SharedItem, Shelf, Status } from '#lib/types';
-	import { isReading, STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
 
 	interface Props {
 		/** The titles ticked, among those on screen. */
@@ -206,7 +206,7 @@
 				<div class="menu" role="menu" aria-label="Status">
 					{#each STATUSES as s (s)}
 						<button role="menuitem" data-status={s} onclick={() => setStatus(s)}>
-							<i class="sdot" aria-hidden="true"></i>
+							<Icon name={STATUS_ICON[s]} size={16} />
 							{statusLabel(s)}
 						</button>
 					{/each}
@@ -403,14 +403,6 @@
 		margin: 4px 0;
 		border: none;
 		border-top: 1px solid var(--line);
-	}
-
-	.sdot {
-		flex: none;
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--status);
 	}
 
 	@media (max-width: 760px) {

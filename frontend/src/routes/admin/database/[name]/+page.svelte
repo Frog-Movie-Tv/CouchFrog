@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
@@ -98,7 +99,7 @@
 		typeof cell === 'object' && cell !== null && 'bytes' in cell;
 </script>
 
-<svelte:head><title>{name} · Frog</title></svelte:head>
+<svelte:head><title>{pageTitle(name)}</title></svelte:head>
 
 <div class="page">
 	<header class="page-head">

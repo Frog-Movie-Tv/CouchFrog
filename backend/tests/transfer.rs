@@ -49,6 +49,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -143,7 +144,7 @@ impl Harness {
 
     async fn cache_film(&self, id: i64, name: &str, year: &str) {
         let key = format!(
-            "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates&include_image_language=en,null,ja"
+            "/movie/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords&include_image_language=en,null,ja"
         );
         self.cache(
             &key,
@@ -155,7 +156,7 @@ impl Harness {
     /// A show whose seasons are `(number, name, episodes)`, all aired.
     async fn cache_show(&self, id: i64, name: &str, seasons: &[(i64, &str, i64)]) {
         let key = format!(
-            "/tv/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings&include_image_language=en,null,ja"
+            "/tv/{id}?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja"
         );
         let detail = json!({
             "id": id,
@@ -883,9 +884,10 @@ async fn both_exports_keep_their_shape() {
     assert_eq!(
         csv,
         format!(
-            "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,Frog ID,AniList ID\n\
+            "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,{name} ID,AniList ID\n\
              Show,70523,Dark,2015,watching,,no,{today},2,{dark},\n\
-             Film,949,\"Heat, the film\",1995,completed,85,yes,{today},1,{heat},\n"
+             Film,949,\"Heat, the film\",1995,completed,85,yes,{today},1,{heat},\n",
+            name = frog::brand::NAME
         )
     );
 }

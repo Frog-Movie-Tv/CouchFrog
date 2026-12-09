@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import Logo from '#lib/components/Logo.svelte';
 	import { session } from '#lib/session.svelte';
@@ -53,7 +54,7 @@
 		<div class="row">
 			<Logo size={34} />
 			<span class="label">
-				<strong>Frog {status?.version ?? ''}</strong>
+				<strong>{NAME} {status?.version ?? ''}</strong>
 				<span class="faint"
 					>Signed in as {status?.username ?? '—'}{status?.region
 						? ` · Region ${status.region}`
@@ -63,7 +64,7 @@
 			<button class="btn ghost small" onclick={signOut}>Sign out</button>
 		</div>
 		{#if status && !status.tmdb_configured}
-			<p class="missing">TMDB key missing: Frog cannot find titles until one is set.</p>
+			<p class="missing">TMDB key missing: {NAME} cannot find titles until one is set.</p>
 		{/if}
 	</div>
 
@@ -79,7 +80,7 @@
 		<p class="update available">
 			<strong>Version {update.tag} is out.</strong>
 			<a href={update.url} target="_blank" rel="noreferrer noopener">Read the notes</a>
-			— Frog installs it on its own, usually within the hour.
+			— {NAME} installs it on its own, usually within the hour.
 		</p>
 	{:else if update.state === 'current'}
 		<p class="update faint">You are on the newest release.</p>

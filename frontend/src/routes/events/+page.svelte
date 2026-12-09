@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
@@ -57,7 +58,7 @@
 </script>
 
 <svelte:head>
-	<title>Events · Frog</title>
+	<title>{pageTitle('Events')}</title>
 </svelte:head>
 
 <div class="page">

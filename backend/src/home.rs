@@ -421,6 +421,12 @@ pub async fn because(state: &AppState, me: i64) -> AppResult<Value> {
             .filter(|p| p.poster_path.is_some())
             .filter(|p| p.external().is_some_and(|x| !tracked.contains(&x.key())))
             .filter(|p| offered.insert((p.kind.clone(), p.tmdb_id)))
+            .collect();
+        let listable = crate::quality::listable(pool, &picks, "").await?;
+        let picks: Vec<_> = picks
+            .into_iter()
+            .zip(listable)
+            .filter_map(|(p, listable)| listable.then_some(p))
             .take(BECAUSE_ITEMS)
             .collect();
         if picks.len() >= BECAUSE_MIN {
@@ -481,11 +487,17 @@ pub async fn featured(state: &AppState, me: i64) -> AppResult<Value> {
 
     // Its place on TMDB's list, counted before anything is left out, so "#3"
     // means what it says.
-    let ranked = crate::tmdb::models::unique_items(picks)
+    let picks: Vec<_> = crate::tmdb::models::unique_items(picks)
         .into_iter()
         .filter(|p| matches!(p.kind.as_str(), "movie" | "tv"))
+        .collect();
+    let listable = crate::quality::listable(pool, &picks, "").await?;
+    let ranked = picks
+        .into_iter()
         .enumerate()
-        .map(|(i, p)| (i + 1, p));
+        .map(|(i, p)| (i + 1, p))
+        .zip(listable)
+        .filter_map(|(pick, listable)| listable.then_some(pick));
 
     let facts = store::ItemFacts::load(pool, me).await?;
     let mut items: Vec<Value> = Vec::new();

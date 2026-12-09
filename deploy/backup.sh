@@ -107,21 +107,27 @@ else
 	cd "$BACKUP_REPO_DIR"
 	mkdir -p "$INSTANCE"
 	cp "$STORE/$NAME.gz.age" "$INSTANCE/"
-	# Thirty days in the working tree. Git history keeps the older ones, so the
-	# repository still grows; docs/DEPLOY-ORACLE.md says how to trim it.
+	# Thirty days, and nothing older anywhere: the repository holds one
+	# commit with no history behind it, replaced on every run, so an account
+	# deleted from Frog leaves the backups once its last copy ages out (the
+	# privacy page promises it). Only production pushes here.
 	find "$INSTANCE" -name '*.age' -mtime +"$KEEP_DAYS" -delete
 	git add -A
-	if ! git diff --cached --quiet; then
-		git -c user.name='frog-backup' -c user.email='backup@frog.invalid' \
-			commit -q -m "backup: $INSTANCE $STAMP ($LABEL)"
-	fi
-	# Always push: a copy that failed to go out last time goes out now. When
-	# the other instance pushed in between, catch up once and try again.
-	if git push -q origin HEAD 2> "$TMP/push.err" \
-		|| { git pull -q --rebase origin HEAD 2>> "$TMP/push.err" \
-			&& git push -q origin HEAD 2>> "$TMP/push.err"; }; then
+	tree="$(git write-tree)"
+	commit="$(git -c user.name='frog-backup' -c user.email='backup@frog.invalid' \
+		commit-tree "$tree" -m "backup: $INSTANCE $STAMP ($LABEL)")"
+	git reset -q --soft "$commit"
+	# Every copy is encrypted and none shares anything with another, so git
+	# is told not to look for deltas: on a micro instance that search took
+	# longer than the backup itself.
+	if git -c core.bigFileThreshold=1m -c pack.window=0 \
+		push -q --force origin HEAD 2> "$TMP/push.err"; then
 		log "pushed to the backup repository"
 		PUSHED=pushed
+		# And none here either, once the push has moved origin's ref off the
+		# old history.
+		git reflog expire --expire=now --all
+		git -c core.bigFileThreshold=1m -c pack.window=0 gc -q --prune=now 2> /dev/null || true
 	else
 		log "WARNING: could not push the backup; the local copy is kept"
 		sed 's/^/    /' "$TMP/push.err"

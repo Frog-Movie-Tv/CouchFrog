@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { api } from '#lib/api';
 	import { COUNTS, conditionText } from '#lib/badge-board';
@@ -993,7 +994,7 @@
 								</div>
 								<span class="faint">
 									{reachOk
-										? `${conditionText({ count, at: reach })}. Frog gives it the moment someone gets there, counting what they did before too. You can still give it by hand.`
+										? `${conditionText({ count, at: reach })}. ${NAME} gives it the moment someone gets there, counting what they did before too. You can still give it by hand.`
 										: 'Pick a whole number from 1 to 1,000,000.'}
 								</span>
 							{:else}

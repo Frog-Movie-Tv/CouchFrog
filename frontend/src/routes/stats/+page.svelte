@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import Rail from '#lib/components/Rail.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
 	import StandIn from '#lib/components/StandIn.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import { titleHref } from '#lib/titles';
@@ -388,7 +390,7 @@
 </script>
 
 <svelte:head>
-	<title>Stats · Frog</title>
+	<title>{pageTitle('Stats')}</title>
 </svelte:head>
 
 {#snippet people(title: string, list: StatsPerson[], base: string, logo = false)}
@@ -405,10 +407,12 @@
 							<span class="avatar" class:logo={logo && !!src}>
 								{#if src}
 									<img {src} alt="" loading="lazy" />
-								{:else if borrowed}
+								{:else if logo && borrowed}
 									<StandIn src={borrowed} />
-								{:else}
+								{:else if logo}
 									{initials(person.name)}
+								{:else}
+									<Monogram name={person.name} backdrop={borrowed} />
 								{/if}
 							</span>
 							<span class="name">{person.name}</span>

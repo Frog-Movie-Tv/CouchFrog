@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, pageTitle } from '#lib/brand';
 	import ThemePreview from '#lib/components/ThemePreview.svelte';
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
@@ -21,7 +22,7 @@
 </script>
 
 <svelte:head>
-	<title>Welcome · Frog</title>
+	<title>{pageTitle('Welcome')}</title>
 </svelte:head>
 
 <div class="page welcome">
@@ -34,7 +35,7 @@
 		<header>
 			<Mascot pose="wave" size={120} />
 			<h1>Welcome{name ? `, ${name}` : ''}</h1>
-			<p class="muted">Make Frog yours. You can change all of this later in Settings.</p>
+			<p class="muted">Make {NAME} yours. You can change all of this later in Settings.</p>
 		</header>
 
 		<section>
@@ -47,7 +48,7 @@
 						aria-pressed={s.theme === t.id}
 						onclick={() => settings.set('theme', t.id as ThemeName)}
 					>
-						<ThemePreview swatches={t.swatches} />
+						<ThemePreview theme={t.id} />
 						<strong>{t.label}</strong>
 						<span class="faint">{t.hint}</span>
 					</button>
@@ -91,7 +92,8 @@
 				<Icon name="upload" size={22} />
 				<span>
 					<strong>Import from another tracker</strong>
-					<span class="faint">Letterboxd, Trakt, IMDb, TV Time, MyAnimeList or a Frog backup</span>
+					<span class="faint">Letterboxd, Trakt, IMDb, TV Time, MyAnimeList or a {NAME} backup</span
+					>
 				</span>
 				<Icon name="chevron-right" size={18} />
 			</button>

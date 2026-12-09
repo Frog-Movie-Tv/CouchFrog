@@ -7,6 +7,8 @@ import { watchShowWith } from './together';
 import { episodeCode } from './format';
 import type { MenuEntry, MenuSource } from './menu.svelte';
 import { titleHref, type TitleRef } from './titles';
+import { session } from './session.svelte';
+import { signIn } from './sign-in.svelte';
 import { toasts } from './toast.svelte';
 import {
 	isReading,
@@ -256,6 +258,8 @@ async function setFavourite(t: MenuTitle, favourite: boolean, changed: () => unk
 
 /** Every shelf, ticked where the title already is; a tap puts it on or takes it off. */
 async function shelfChoices(t: MenuTitle, changed: () => unknown): Promise<MenuEntry[]> {
+	// Shelves are someone's own: a visitor signs in, then sees theirs.
+	if (!session.authenticated) await signIn.ask();
 	const id = await frogId(t);
 	const { shelves } = await api.titleShelves(id);
 	if (!shelves.length) return [{ label: 'No shelves yet', disabled: true }];

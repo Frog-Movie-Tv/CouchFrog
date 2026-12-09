@@ -145,7 +145,7 @@ failed for it, and it is tried again with backoff.
   MDBList about a manga: AniList's own score is its score. Chapters read
   after the first sync are `chapter_read` rows dated to the sync (source
   `anilist`), by the same rule as `undated_upto`; AniList lowering its count
-  takes back only its own. Search is ranked by `media::rank_manga`.
+  takes back only its own. Search is ranked by `media::rank_named`, anime and manga alike.
 - **Which ticks have a day** (`reconcile::undated_upto`, `film_seen_now`). A
   first sync or a fresh layout is a backlog, so its ticks are undated. Once an
   entry has a snapshot, episodes past the progress AniList had last time, and

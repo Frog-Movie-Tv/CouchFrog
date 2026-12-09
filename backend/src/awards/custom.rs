@@ -42,7 +42,7 @@ impl Condition {
     /// Why it cannot be, in words for the administrator.
     pub fn check(&self) -> Result<(), &'static str> {
         if !COUNTS.contains(&self.count.as_str()) {
-            return Err("Frog cannot count that.");
+            return Err(concat!(env!("BRAND_NAME"), " cannot count that."));
         }
         if !(1..=MOST).contains(&self.at) {
             return Err("Pick a number from 1 to 1,000,000.");

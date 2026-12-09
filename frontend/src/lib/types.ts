@@ -44,6 +44,21 @@ export function statusLabel(status: Status, kind?: Kind | null): string {
 	return (kind === 'manga' && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
+/**
+ * The icon each status is drawn with: one outline per status in the text's
+ * own colour, so a list of them reads as words, not a row of coloured dots.
+ */
+export const STATUS_ICON: Record<
+	Status,
+	'play-circle' | 'check-circle' | 'bookmark' | 'pause-circle' | 'x-circle'
+> = {
+	watching: 'play-circle',
+	completed: 'check-circle',
+	planned: 'bookmark',
+	paused: 'pause-circle',
+	dropped: 'x-circle'
+};
+
 /** What each kind of title is called, one of them. */
 export const KIND_LABEL: Record<Kind, string> = {
 	movie: 'Film',
@@ -110,6 +125,8 @@ export interface LibraryItem {
 	rewatches: number;
 	/** Who it was watched with, most recent first. Only on your own library. */
 	watched_with?: Mate[];
+	/** The name and original name, folded, for the library's own filter. */
+	search_name?: string;
 }
 
 /** Someone a title was watched with. */
@@ -171,6 +188,15 @@ export interface SearchItem {
 	overview: string | null;
 	vote: number | null;
 	in_library: Status | null;
+	/** An anime, which Search lists under Anime rather than Films or Shows. */
+	anime?: boolean;
+}
+
+/** One row of the front page someone signed out sees. */
+export interface FrontRow {
+	id: string;
+	name: string;
+	items: SearchItem[];
 }
 
 /** One "Because you watched" row on Home. */
@@ -397,6 +423,24 @@ export interface AuthStatus {
 	tmdb_configured: boolean;
 	region: string;
 	version: string;
+	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
+	turnstile: string | null;
+	/** Whether the signed-in account's email is confirmed; null signed out. */
+	verified: boolean | null;
+	/**
+	 * Set while the account owes a confirmed email and may change nothing:
+	 * `email` is the address waiting on its link, null when none was given.
+	 * Only on a server that sends mail.
+	 */
+	hold?: { email: string | null } | null;
+	/** Addresses set on the server; each null until it is. */
+	links?: {
+		app: string | null;
+		api: string | null;
+		status: string | null;
+		calendar: string | null;
+		contact: string | null;
+	};
 }
 
 export interface Stats {
@@ -721,26 +765,23 @@ export interface ImportSummary {
 	failed: { tmdb_id: number | null; anilist_id?: number; error: string }[];
 }
 
-/** An invite link, as the admin page lists them. Never the code itself. */
-export interface Invite {
-	id: string;
-	role: 'admin' | 'user';
-	created_by: string | null;
-	created_at: string;
-	expires_at: string;
-	used_at: string | null;
-	used_by: string | null;
-	state: 'open' | 'used' | 'expired';
-}
-
-/** Shown once, when the link is made. */
 /** You, as Settings → Account shows it. */
 export interface Account {
 	id: number;
 	username: string;
 	role: 'owner' | 'admin' | 'user';
 	created_at: string;
+	/** Where confirmation and reset emails go; none for an account from before sign-up opened. */
+	email: string | null;
+	/** Whether that address has been confirmed. */
+	verified: boolean;
+	/** An address waiting for its link to be opened. */
+	pending_email: string | null;
 	profile_public: boolean;
+	/** Who sees the profile. */
+	visibility: ProfileVisibility;
+	/** Parts of the profile kept from everyone else. */
+	hides: ProfileHide[];
 	two_factor: boolean;
 	display_name: string | null;
 	bio: string | null;
@@ -764,9 +805,24 @@ export interface Account {
 	banner: boolean;
 }
 
+/** The private calendar feed: whether it is on, made when and last read when. */
+export interface CalendarFeedStatus {
+	on: boolean;
+	created_at?: string;
+	last_read_at?: string | null;
+}
+
+/** Who may see a profile: anyone, anyone signed in, whom it follows, nobody else. */
+export type ProfileVisibility = 'public' | 'members' | 'following' | 'private';
+
+/** A part of a profile its owner may keep to themself. */
+export type ProfileHide = 'library' | 'ratings' | 'stats';
+
 /** Profile fields to change; anything left out stays as it is. */
 export interface ProfileEdit {
 	public?: boolean;
+	visibility?: ProfileVisibility;
+	hides?: ProfileHide[];
 	display_name?: string;
 	bio?: string;
 	banner_backdrop?: string;
@@ -786,6 +842,10 @@ export interface PersonSummary {
 	display_name: string | null;
 	me: boolean;
 	avatar: boolean;
+	/** Whether you follow them. */
+	following?: boolean;
+	/** Whether they follow you. */
+	follows_you?: boolean;
 	/** The badges they show, in their order. */
 	badges: HeldBadge[];
 }
@@ -923,6 +983,9 @@ export interface AdminUser {
 	created_at: string;
 	titles: number;
 	last_sign_in: string | null;
+	email: string | null;
+	/** Whether their email is confirmed; accounts from before email count, with none. */
+	verified: boolean;
 }
 
 export interface InstanceInfo {
@@ -1086,6 +1149,14 @@ export interface Profile {
 	joined: string;
 	public: boolean;
 	me: boolean;
+	/** What its owner keeps from you; empty on your own. */
+	hidden?: ProfileHide[];
+	/** Whether you follow them, and they you. */
+	following?: boolean;
+	follows_you?: boolean;
+	/** How many follow them, and how many they follow. */
+	followers?: number;
+	follows?: number;
 	/** They have books, and show their bookshelf. */
 	bookshelf?: boolean;
 	/** Absent on your own profile, and until five rated titles are shared. */
@@ -1104,6 +1175,7 @@ export interface Profile {
 	banner_height: string | null;
 	/** The badges they show, in their order. */
 	badges: HeldBadge[];
+	/** Null when its owner keeps their stats to themself. */
 	stats: {
 		films: number;
 		episodes: number;
@@ -1117,7 +1189,7 @@ export interface Profile {
 		mean_rating: number | null;
 		streak: number;
 		longest_streak: number;
-	};
+	} | null;
 	genres: { name: string; titles: number }[];
 	pinned: ProfileCard[];
 	watching: ProfileCard[];
@@ -1130,13 +1202,6 @@ export interface Profile {
 export interface ResetLink {
 	code: string;
 	path: string;
-	expires_at: string;
-}
-
-export interface NewInvite {
-	code: string;
-	path: string;
-	role: 'admin' | 'user';
 	expires_at: string;
 }
 
@@ -1215,6 +1280,8 @@ export interface MoreResults {
 	characters: CharacterResult[];
 	/** From AniList, the only place Frog finds manga. */
 	manga: SearchItem[];
+	/** AniList's anime by any of their names; TMDB's own come with the titles. */
+	anime?: SearchItem[];
 }
 
 export interface StudioDetail {

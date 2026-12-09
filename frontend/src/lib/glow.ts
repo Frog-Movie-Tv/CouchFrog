@@ -115,13 +115,16 @@ export function swatch(glow: Glow): string | null {
 }
 
 /**
- * Themes Frog no longer has, and where each one's people go: the nearest of
- * the four, and AMOLED with its glow off, so it stays as dark as it was.
+ * Themes Frog no longer has, and where each one's people go: Dark (charcoal)
+ * to Glass and Light (paper) to Glass Light, their nearest; AMOLED to Glass
+ * with its glow off, so it stays as dark as it was. Pond is a theme again,
+ * of its own.
  */
 const MOVED: Record<string, { theme: string; glow?: Glow }> = {
-	pond: { theme: 'glass' },
+	dark: { theme: 'glass' },
+	light: { theme: 'glass-light' },
 	'pond-light': { theme: 'glass-light' },
-	amoled: { theme: 'dark', glow: 'off' }
+	amoled: { theme: 'glass', glow: 'off' }
 };
 
 /** Saved settings with a retired theme moved to its nearest; anything else as it was. */

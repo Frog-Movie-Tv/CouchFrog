@@ -1,11 +1,12 @@
 # Frog — notes for Claude
 
-Frog is a self-hosted film and TV tracker for a handful of invited people.
+Frog is a film, TV, anime, manga and book tracker that anyone can sign up for.
 One Rust binary serves the API and the built SvelteKit app; one SQLite file
 holds everything.
 
-It runs as a public site on an Oracle Cloud free instance, behind Caddy with
-automatic HTTPS, and updates itself by pulling the newest release image.
+It runs as a public site on an Oracle Cloud free instance, behind Caddy and
+Cloudflare, and updates itself by pulling the newest release image. Staging
+runs on a second free instance, behind Cloudflare Access, following `:main`.
 `docs/DEPLOY-ORACLE.md` is the whole story. It still runs on a laptop for
 development, which is what `scripts/dev.ps1` is for.
 
@@ -28,9 +29,11 @@ when it ships. How things work lives here, under **How things work**.
   reaches the Airing page or an episode.
 - **AniList is read only.** Frog never writes to it. `Api::graphql` refuses
   anything that is not a query; keep it that way.
-- **Invitation only.** Several accounts, no open sign-up: an administrator
-  makes a single-use link and that is the only way in. Nothing is visible to
-  anyone without an account.
+- **Open to read, private to keep.** Anyone may read what exists (titles,
+  people, studios, search, Airing, public profiles) without an account, and
+  anyone may sign up with an email address. What someone keeps (library,
+  diary, notes, shelves, settings) is theirs alone and needs a session; a
+  visitor's click on any of it signs them in and then finishes the click.
 - **Every personal row names its owner.** Library, ratings, episodes, diary,
   shelves, settings, sessions, two-factor and notifications all carry a
   `user_id` (so do the extension's tokens and logs); only titles, episodes,
@@ -66,6 +69,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
                     media, records, sync — docs/ANILIST.md has the map
   src/ratings.rs    scores from other sites, on the title itself
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
+  src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
@@ -73,13 +77,19 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
+  src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
+  src/timing.rs     Server-Timing: each request's time and its providers' calls
   src/events/       countdowns: the pure rules (mod), packs, records, the worker (sync), views
   src/announce.rs   notifications: what is due for whom, and what it says
   src/tmdb/         TMDB client, cache, and the JSON → view mapping
-  src/auth.rs       sessions, roles, the Auth and AdminAuth extractors
+  src/auth.rs       sessions, roles, the Auth, AdminAuth, Viewer and Glance extractors
+  src/signup.rs     open sign-up: reserved names, throwaway addresses, Turnstile, confirming
+  src/mail.rs       the one SMTP sender, for confirmation links
+  src/follows.rs    who follows whom: whose watching you see
+  src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   src/uptime.rs     the status page's checks of each provider and Oracle Cloud
   events/           one pack per event: event.json and its two badge SVGs
@@ -110,6 +120,8 @@ docs/CONTRIBUTING.md  how the two of us work on it
 docs/DEPLOY-ORACLE.md the live deployment, and the research behind it
 docs/EXTENSION.md   the browser extension: install, tokens, detection, site rules
 RELEASE-NOTES.md        source of truth for release notes (parsed into the app)
+brand.json              the product's name, tagline, colours and wordmark face; read by
+                        the frontend, the extension, backend/build.rs and `npm run icons`
 ```
 
 ## Where new code goes
@@ -140,7 +152,7 @@ RELEASE-NOTES.md        source of truth for release notes (parsed into the app)
   docs/ANILIST.md).
 - **Before adding a helper, look for the one that exists.** Status words,
   merging (`transfer::merged_status`), release rules (`release.rs`), CSV
-  (`lib/import/common.ts`), downloads (`lib/download.ts`) each have one home.
+  (`lib/import/common.ts`) and exports (`transfer/export.rs`) each have one home.
 - **Split a file when it does two unrelated jobs, not because it is long.**
   `anilist/place.rs` and `import/netflix.ts` are long and cohesive. No
   catch-all `utils` modules, and no trait or layer that has one
@@ -222,6 +234,8 @@ each with its own throwaway database.
 - Ratings are stored 0–100. Score formats are display only.
 - Errors: database and internal faults show a generic message and log the
   detail; anything the user can act on keeps its own message.
+- A status is drawn with its `STATUS_ICON` in the text's colour, never a
+  coloured dot; its `--status-*` colour is for the chosen tab and charts.
 - Icons come from `Icon.svelte` (Phosphor paths, inlined, regular and filled).
   Never use a unicode glyph as an icon; add the Phosphor icon's two paths to
   `ICONS` instead, with its Phosphor name over it.
@@ -231,7 +245,10 @@ each with its own throwaway database.
 - Dropdowns use `Select.svelte`, not native `<select>`.
 - Destructive actions use `toasts.undoable(…)`, not a confirm dialog.
 - Empty states use `Empty` with `art`, a short title and one clear action.
-- Every route sets `<svelte:head><title>Name · Frog</title></svelte:head>`.
+- Every route sets `<svelte:head><title>{pageTitle('Name')}</title></svelte:head>`
+  (`#lib/brand`). Never write the product's name in code or copy: it is
+  `NAME` in the frontend and the extension, `brand::NAME` (or
+  `env!("BRAND_NAME")` inside `concat!`) in Rust.
 - New API routes go behind the `Auth` extractor — or `AdminAuth`, which
   refuses anyone below administrator — and get added to the auth-wall test in
   `e2e/smoke.spec.ts`.
@@ -293,6 +310,29 @@ when the owner asks.
 
 What each part of Frog does and why, learned while building it. Read the
 part you are about to touch; change it when the code changes.
+
+- **The brand is one file** (`brand.json`, `backend/src/brand.rs`,
+  `frontend/src/lib/brand.ts`, `extension/src/lib/brand.ts`). The product
+  is CouchFrog, made by Frog (the organisation, which keeps the repository,
+  the image and the code's own names: the `frog` binary, `FROG_*`
+  variables, `frog_session`, `frog-library` backups). A rename is the
+  `name` line there plus `npm run icons`, which redraws every logo, icon,
+  the share picture (`og.png`) and the extension's icons from it, and
+  writes the name, description and share card into `app.html` between its
+  brand markers. The logo's letters are outlines taken from the bundled
+  font (`scripts/wordmark.mjs`, opentype.js placing glyph by glyph, since
+  it trips over some fonts' substitutions), so no logo file needs a font.
+  The wordmark face is `"wordmark"` there (Bricolage Grotesque, chosen by
+  the owners over Fredoka, Outfit and Sora), declared in `app.css` in its
+  one weight. Addresses are
+  never in code: `APP_URL`, `API_URL`, `STATUS_URL` and `CALENDAR_URL`
+  come from the environment (`brand::links`) and reach the app as
+  `/api/health`'s `links`, each missing until set.
+- **The mascot is one outline with light on it** (`scripts/mascots.mjs`):
+  head and eye bumps as a single path, skin lit from above, a ring round
+  each eye. The PNGs come from the same shapes through `make-icons.mjs`'s
+  own rasteriser, which fills paths by scanline (a per-sample test was
+  far too slow at 512 px) and knows linear and radial gradients.
 
 - **Air times and notifications** (`backend/src/airtime.rs`, `tvmaze.rs`,
   `announce.rs`). `airtime::resolve` gives each TMDB episode its day and,
@@ -503,26 +543,95 @@ part you are about to touch; change it when the code changes.
   at 200 left so opening a title still works. A title is asked about again
   after 3, 14 or 45 days by age. An AniList-only title borrows TMDB's score and
   logo through `anime_map` without being linked to TMDB: the sync decides that.
+- **What is listed** (`quality.rs`, `backend/quality.json`). One gate for
+  every list: search, Trending, top rated, recommendations, More like this,
+  Home's hero, people's credits and Airing. `judge` is pure; its numbers
+  are all in the JSON (feature films 40 min and up unless 200 votes, 15
+  votes, TMDB keyword ids for shorts, music videos, making-ofs and
+  concerts, talk and news shows by type or genre, reality under 60 votes,
+  web episodes under 5 min except anime, AniList popularity 500, OVA and
+  ONA 2,000, MUSIC and NOVEL never). A title out in the last 60 days, or
+  not out yet, is judged by popularity or a collection instead of votes,
+  which is what keeps Dune: Part Three and Avengers: Doomsday listed. The
+  TMDB detail asks for `keywords` for this. A kept title's verdict is
+  written whenever its detail is (`catalog`'s three ensure paths), and the
+  worker reads older ones again, 25 every two minutes
+  (`backfill_quality_once`). A stored verdict or an administrator's
+  (`quality_override`, Administration → Listing, or Listing at the foot of
+  a title page) beats what a list item says; an unjudged kept title stays
+  listed. Lists go through `routes::search::listed` after
+  `annotate_library`, so a title in the viewer's library is never taken
+  away; credits and Home call `quality::listable` before stripping
+  overviews, which the gate reads. A talk or news show, hidden everywhere,
+  still answers its exact name in search, stored verdict or not. Airing keeps every row and marks
+  `listable`, so a show anyone follows still shows for them. Books leave
+  out what AniList's manga search answers for the same words, and keep one
+  card per series of volumes. Signal (2016) in Trending on 2026-12-08 was
+  real: its second season started airing that week.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
 - **What is followed** is one SQL fragment, `release::FOLLOWED`, shared by the
   calendar, Airing this week and notifications.
 
+- **Visitors and open sign-up** (`auth::Viewer`, `signup.rs`, `follows.rs`,
+  `seo.rs`, `routes/front.rs`, `lib/sign-in.svelte.ts`). A route that shows
+  what exists takes `Viewer`, which is an account or nobody (`NOBODY`, id
+  0, which owns no row); signed out it counts the address against 120
+  requests a minute (`throttle`), and pictures count apart (`Glance`, 600),
+  since a front page is a hundred posters. Anything personal keeps `Auth`.
+  In the app, `lib/open-pages.ts` names the pages a visitor may open, and a
+  write answered 401 opens the sign-in sheet (`SignInSheet`) and then sends
+  the same request again, so Add, Rate or Follow is done once they are in;
+  a read that needs an account first (your shelves) asks for the sheet
+  itself. Sign-up takes a name, an email and a password, five an hour per
+  address, with Cloudflare Turnstile when `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET` are set (it lets people through when Cloudflare cannot
+  be reached). Reserved names (admin, api, couchfrog…) and throwaway
+  domains are refused. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  link that lasts an hour (`email_verification`, by its hash) and stays
+  out of everyone's sight until it is opened (`profiles::visible`,
+  `store::shown_to`, `recommend`); without them an account counts as
+  confirmed at once. Accounts made any other way (setup, tests) are
+  confirmed from the start. Following is one way: whose watching you see
+  on Home and Activity is whom you follow (`store::shown_to`); a
+  recommendation or "watched with" needs both ways. The migration that
+  opened sign-up made everyone already here follow everyone else. Invite
+  links are gone; `/join?code=…` lands on sign-up, and the `invite` table
+  stays until a later release drops it. Each page is served with a head of
+  its own (`seo::head_for`: a title's name, picture and JSON-LD), written
+  between the `<!-- brand -->` markers of `index.html`; with no `APP_URL`
+  every response says noindex and robots.txt refuses everything.
 - **Titles are Frog's** (`backend/src/catalog.rs`,
   `docs/CATALOG-IDENTITY.md`). `title.id` is the identity; provider ids are
   rows in `title_external`. `/t/{id}` is a title's page and API; a
   provider's address opens it and moves there. Seed and verify scripts open
   titles by TMDB address first (`titleApi` in each), and SQL-written fixtures
   add their `title_external` row (`backend/tests/common`'s `title_seed`).
-- **Backups leave the server.** Every nightly and pre-update backup is
+- **Backups leave the server, for thirty days.** Every nightly and pre-update backup is
   age-encrypted and pushed to the private `Frog-Movie-Tv/Frog-Backups` with
   the server's deploy key (`/opt/frog/backup-key`; the organisation allows
   deploy keys since 2026-10-30). The server holds only the public half of the
   age key; the owners keep the private half, and without it no backup opens.
   A real restore of the newest copy from that repository into a throwaway
   instance was done on 2026-10-30: 2 accounts, 193 library entries and 6,909
-  watches, the same as production. `docs/DEPLOY-ORACLE.md` steps 7 and 10.
+  watches, the same as production. The repository is one commit holding the
+  last thirty days, force-pushed each run (`backup.sh`), so a deleted
+  account leaves the backups with its last copy. `docs/DEPLOY-ORACLE.md`
+  steps 7 and 10.
+
+- **Health, and the status page** (`routes/meta.rs`, `uptime.rs`,
+  `deploy/sites/`): `/healthz` is alive with its database; `/readyz` also
+  asks TMDB with the instance's key (`/configuration`, three seconds at
+  most, kept a minute), for an outside monitor; an instance with no TMDB
+  key is ready on its database alone (`"tmdb": null`). Both answer 503 when
+  not. The status page and the API guide are static pages Caddy serves on
+  their own names, so the status page still answers when the app is down;
+  it reads `/status.json`, which the `uptime` job fills. They wear the
+  app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
+  writes their logo, icon and the brand.json name (`data-brand` spans,
+  `application-name`, which their scripts read). `STATUS_URL` and `API_URL`
+  link to them from the footer and Settings → Connections.
 
 - **Server jobs report to Frog through `ops.jsonl`** beside the database.
   `update.sh` and `backup.sh` append one line per outcome through
@@ -570,7 +679,7 @@ part you are about to touch; change it when the code changes.
   `verify-long-names` (real titles, ordinary and very long names, phones),
   `verify-pictures` (uploads in Chromium, as Safari with no WebP writer, and in WebKit; needs `npx playwright install webkit`),
   `verify-trailer` (the trailer behind a title, frame by frame against
-  YouTube's own player; `--webkit` for Safari's engine), `verify-accounts` (invites,
+  YouTube's own player; `--webkit` for Safari's engine), `verify-accounts` (sign-up,
   isolation, devices, switching off), `verify-pull` (pull to refresh with
   real touch input), `verify-premiere` (an event's premiere frame by frame;
   `--slug=`, `--webkit`), plus `npm run pwa-check` and
@@ -592,10 +701,27 @@ part you are about to touch; change it when the code changes.
 - **Imports and exports** — matching, conflict modes, Netflix, the backup
   formats: [docs/IMPORTS.md](docs/IMPORTS.md).
 - **Library filters** live in the address, read through `lib/address.ts`,
-  because a shallow navigation leaves `page.url` where it was. The server
-  answers items, status counts and genres from one request; a status counts every
-  filter but itself, so its number is what choosing it shows. The page keeps its
-  last answer in the module, so Back draws at once and the scroll lands.
+  because a shallow navigation leaves `page.url` where it was. Your own
+  library is read whole once per open (`wholes` in `LibraryBrowser`) and
+  every filter, sort and count after that is `lib/library-filter.ts`'s
+  `narrow`, in the browser, with no request: it mirrors the server's rules
+  (a status counts every filter but itself, empty sort values last, ties by
+  name without case) and matches `search_name`, which only the owner's
+  items carry. Opening the page or a change elsewhere reads it again behind
+  what is drawn. Someone else's library still pages from the server. On 172
+  titles a chip went from a 42–103 ms round trip to 27–45 ms to the screen.
+- **Where time goes** (`timing.rs`). Every provider call ends in
+  `.timed("tmdb")` (or anilist, tvmaze, openlibrary, …) instead of
+  `.send()`, and every response carries `Server-Timing`: `app` for the
+  whole request and one entry per provider with its calls, so the browser's
+  network panel shows what a slow page waited on. A call of a second or more
+  is logged at info. Search answers are cached a day (`SEARCH_MINUTES`).
+  Books wait 1.5 s (`BOOKS_WAIT`) and then answer `pending` while the lookup
+  finishes behind; the page asks again at 2, 4 and 8 s and says Books are
+  still loading. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
+  after which a studio already kept or with a logo stays. Measured on a
+  debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
+  Open Library search 2.6 s before and 1.5 s now, then 27 ms.
 - **Two pages hold four.** Calendar looks ahead: Month, Agenda and Airing
   (`/calendar?view=airing`, drawn by `AiringView.svelte`). Activity looks
   back: Everyone and Diary (`/activity?view=diary`, `DiaryView.svelte`).
@@ -613,7 +739,11 @@ part you are about to touch; change it when the code changes.
   listed, a film's runtime until a watch or Completed; a title not out yet
   has none. A spine's width follows the whole length on a log scale, 13 to
   42 px, so a series reads thicker than a film without One Piece taking the
-  shelf. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
+  shelf. Its height is one per kind (`spineHeight`), so a shelf reads as a
+  set; the name over a book floats in the room above the shelf, never over
+  its neighbours. Every shelf stands on a floating ledge (`Ledge.svelte`),
+  the Shelves page's and the Bookshelf's alike, with no case around it; an
+  opened shelf keeps a plank deep enough for each title's card. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
   on `<html>`, `data-zoom` for the transition's length): its data comes from
   `lib/bookcase.ts`, read on hover, because a zoom into a spinner shows
   nothing. Only that shelf's books are named for the view transition; naming
@@ -627,9 +757,18 @@ part you are about to touch; change it when the code changes.
 - **Administration shows initials on purpose.** A picture is served only to those
   who can see the profile (`visible` in `routes/profiles.rs`), so drawing one
   there would show it for an account whose profile is hidden.
-- **The Dark themes' accent stays at 4.37:1 on its buttons.** White and that
-  theme's background are about 20:1 apart, so no single accent reaches 4.5
-  against both, and it is also a text colour. Bold button text keeps it.
+- **Every theme is checked for contrast** (`tests/profile-colours.test.mjs`,
+  read from `app.css`): text, dim and faint text at 4.5:1 on the page, and
+  the accent's ink at 3:1, the bar for bold button labels, since an accent
+  bright enough to read as text on a dark page cannot also hold 4.5 under
+  white. Glass's blue went from #3d9bff to #3893fa for it.
+- **Themes are tokens only, five of them** (Glass, Glass Light, Pond, Ember,
+  Aurora). Each block also answers to `data-theme-preview`, which is how
+  `ThemePreview` draws a theme as itself inside another. Aurora's light
+  drifts (`body::before`), still under reduced motion. Dark and Light went
+  in 1.12: `moveTheme` sends them to Glass and Glass Light. Poster light
+  (Settings → Appearance) sets `--room` on the body from a title's palette
+  while its page is open.
 - **The library filter matches `title.search_name`**, the name and original
   name with case and accents folded out (`text::fold`), against the typed
   term folded the same way. SQL cannot fold accents, so `upsert_title`
@@ -684,12 +823,20 @@ part you are about to touch; change it when the code changes.
   at a time from `/api/profiles/{name}/library`. Its items are
   `store::SharedItem`, which has no notes field: do not hand that route
   `LibraryItem`.
-- **Every profile is shown.** There is no switch since 1.11.1: new accounts
-  get `profile_public = 1` and a migration set it for everyone. The column
-  and the API's `public` stay (tests hide a profile through it, and the
-  previous image reads it). A profile is edited on itself,
-  `/people/{name}?edit` (`ProfileSettings` inside `ProfileShell`), not in
-  Settings.
+- **Who sees a profile is one rule** (`profiles::SEES`, Settings → Account
+  → Privacy): `profile_visibility` public, members (signed in), following
+  (accounts the owner follows) or private. `visible`, finding people,
+  `store::shown_to` and Recommend all read that fragment, and
+  `tests/scoping.rs` holds them to it. `profile_public` is written as
+  "visibility is public", so the previous image, which reads only that,
+  hides anything less than public; the API's `public` still sets public or
+  private. `profile_hides` keeps library, ratings or stats from everyone
+  but the owner (`Privacy::keeps`): a hidden library takes the Library,
+  Bookshelf and Compare tabs and the profile's rows of titles, hidden
+  ratings every score and the taste match, hidden stats the figures and
+  genres. Profiles are never indexed (`seo::OPEN` has no `/people/`). A
+  profile is edited on itself, `/people/{name}?edit` (`ProfileSettings`
+  inside `ProfileShell`).
 - **Search leaves things out** (`sift.rs`, `sift::keep` on one result and
   the words typed, tested without a provider): anything with no picture,
   pornography by its words, and for a title hardly anyone has rated,
@@ -705,10 +852,12 @@ part you are about to touch; change it when the code changes.
   (`PORN_CJK`; `text::fold` strips kana marks, so they are not folded),
   and risqué words on a title under 20 votes. They had come in through
   people's credits, which carry the flag and were not read. A title in the
-  viewer's own library is the one exception. A person, a studio or a
-  person in Stats with no picture borrows the poster of their best-known
-  title (`stand_in`, drawn by `StandIn.svelte` with a word for what they
-  are).
+  viewer's own library is the one exception. A person with no picture,
+  in a cast, search, Stats or on their page, is their initials over a
+  blurred crop of a picture, cropped by name so no two match
+  (`Monogram.svelte`): the title's backdrop in a cast, else their
+  best-known title's poster (`stand_in`). A studio with no logo borrows
+  that poster whole (`StandIn.svelte`, with the word Studio).
 - **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
   go behind More, measured from the bar's own width, so no name is cut off
   at any window size.
@@ -833,9 +982,18 @@ part you are about to touch; change it when the code changes.
   the TMDB collection's place on the page. "Not an
   adaptation" keeps the pair as removed for good, for everyone. Goodreads
   and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
-- **Manga search is ranked here** (`media::rank_manga`): AniList answers by
-  synonym and description too, so only what a title answers is kept,
-  synonyms after titles, light novels left out.
+- **Manga and anime search are ranked here** (`media::rank_named`): AniList
+  answers by synonym and description too, so only what a title answers is
+  kept, synonyms after titles, light novels left out. Search's Anime tab is
+  AniList's anime by English, romaji or native name (`anime_found`, in the
+  same AniList call as manga and characters), then whatever TMDB marks
+  animated with Japanese as its language (`SearchItem.anime`), each once and
+  out of Films and Shows. An anime the anime lists link to TMDB comes back
+  as TMDB's title, so the two answers meet as one card.
+- **Ctrl K remembers** (`lib/recent.ts`): titles opened and words searched
+  for, from the palette or the search page, in `localStorage` under the
+  account's name, so the next person on the browser never sees them, and
+  forgotten on sign-out.
 - **Rate your library is a queue** (`routes/rate`, `lib/rate.ts`). Every key
   and tap acts on the first card the moment it lands; a card on its way out
   is drawn apart (`flying`), so nothing pressed during its animation is lost.
@@ -906,5 +1064,3 @@ part you are about to touch; change it when the code changes.
   Frog, and nothing changes it behind their back. Decided 2026-11-06.
 - **Oracle Pay As You Go.** Always Free only, whatever the console suggests
   when A1 capacity runs out.
-- **Staging.** 954 MB will not carry a second instance.
-  `install.sh --with-staging` sets one up if it ever moves to a bigger machine.

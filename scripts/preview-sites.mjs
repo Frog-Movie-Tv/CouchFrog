@@ -22,7 +22,7 @@ const TYPES = {
 	'.svg': 'image/svg+xml'
 };
 
-const SHARED = new Set(['/common.css', '/icon.svg']);
+const SHARED = new Set(['/common.css', '/icon.svg', '/logo.svg']);
 
 function serve(site, passes) {
 	return async (req, res) => {

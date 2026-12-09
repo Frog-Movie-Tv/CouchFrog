@@ -8,6 +8,7 @@
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { KIND_LABEL, statusLabel, type LibraryItem, type SearchItem } from '#lib/types';
+	import { recent, rememberSearch, rememberTitle, type RecentTitle } from '#lib/recent';
 
 	interface Command {
 		id: string;
@@ -38,6 +39,8 @@
 	let mine = $state<LibraryItem[]>([]);
 	let remote = $state<SearchItem[]>([]);
 	let searching = $state(false);
+	/** What was opened and searched for lately on this device, read at each opening. */
+	let kept = $state(recent(null));
 
 	export function show() {
 		open = true;
@@ -45,7 +48,20 @@
 		cursor = 0;
 		pointer = null;
 		remote = [];
+		kept = recent(session.status?.username);
 		queueMicrotask(() => input?.focus());
+	}
+
+	/** Open a title, and keep it at the top of Recent. */
+	function openTitle(title: RecentTitle) {
+		rememberTitle(session.status?.username, title);
+		return goto(title.href);
+	}
+
+	/** The whole search page for these words, kept as a recent search. */
+	function searchFor(term: string) {
+		rememberSearch(session.status?.username, term);
+		return goto(`/search?q=${encodeURIComponent(term)}`);
 	}
 
 	function hide() {
@@ -219,29 +235,75 @@
 		const q = query.trim().toLowerCase();
 		const matches = (c: Command) => !q || c.label.toLowerCase().includes(q);
 
-		const titles: Command[] = localMatches(q).map((i) => ({
-			id: `l-${i.id}`,
-			group: 'Library',
-			label: i.name,
-			hint: i.entry ? statusLabel(i.entry.status, i.kind) : undefined,
-			poster: i.poster_path,
-			run: () => goto(`/t/${i.id}`)
-		}));
+		const titles: Command[] = localMatches(q).map((i) => {
+			const hint = i.entry ? statusLabel(i.entry.status, i.kind) : undefined;
+			return {
+				id: `l-${i.id}`,
+				group: 'Library',
+				label: i.name,
+				hint,
+				poster: i.poster_path,
+				run: () => openTitle({ href: `/t/${i.id}`, name: i.name, hint, poster: i.poster_path })
+			};
+		});
 
 		const found: Command[] = remote
 			.filter((r) => !mine.some((m) => sameTitle(m, r)))
-			.map((r) => ({
-				id: `r-${titleKey(r)}`,
-				group: 'On TMDB',
-				label: r.name,
-				hint: `${KIND_LABEL[r.kind]}${r.year ? ` \u00b7 ${r.year}` : ''}`,
-				poster: r.poster_path,
-				run: () => goto(titleHref(r) ?? '/search')
-			}));
+			.map((r) => {
+				const hint = `${KIND_LABEL[r.kind]}${r.year ? ` \u00b7 ${r.year}` : ''}`;
+				const href = titleHref(r);
+				return {
+					id: `r-${titleKey(r)}`,
+					group: 'On TMDB',
+					label: r.name,
+					hint,
+					poster: r.poster_path,
+					run: () =>
+						href
+							? openTitle({ href, name: r.name, hint, poster: r.poster_path })
+							: searchFor(r.name)
+				};
+			});
+
+		// Before anything is typed: what was opened and searched for lately.
+		if (!q) {
+			const lately: Command[] = [
+				...kept.titles.map((t) => ({
+					id: `h-${t.href}`,
+					group: 'Recent',
+					label: t.name,
+					hint: t.hint,
+					poster: t.poster,
+					icon: 'clock',
+					run: () => openTitle(t)
+				})),
+				...kept.searches.slice(0, 3).map((term) => ({
+					id: `s-${term}`,
+					group: 'Recent',
+					label: term,
+					hint: 'Search',
+					icon: 'search',
+					run: () => searchFor(term)
+				}))
+			];
+			return [...lately, ...pages, ...actions].slice(0, 16);
+		}
+
+		// Everything Search finds, for when none of these is it.
+		const everywhere: Command = {
+			id: 'search-all',
+			group: 'Search',
+			label: `Search everything for \u201c${query.trim()}\u201d`,
+			icon: 'search',
+			run: () => searchFor(query.trim())
+		};
 
 		// Your own library first, then where to go, then what to do, and only
 		// then the wider catalogue.
-		return [...titles, ...pages.filter(matches), ...actions.filter(matches), ...found].slice(0, 16);
+		return [
+			...[...titles, ...pages.filter(matches), ...actions.filter(matches), ...found].slice(0, 15),
+			everywhere
+		];
 	});
 
 	/** Where each group starts, so the list can be labelled as it runs. */

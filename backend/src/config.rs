@@ -33,6 +33,27 @@ pub struct Config {
     pub extension_releases: String,
     /// Where books and the films made from them come from. None needs a key.
     pub books: BookSources,
+    /// Cloudflare Turnstile on sign-up and sign-in. Free; without both keys
+    /// nothing is asked.
+    pub turnstile: Option<Turnstile>,
+}
+
+/// A site key (public: the browser renders the check with it) and its
+/// secret, which stays here and checks the browser's answer.
+#[derive(Clone)]
+pub struct Turnstile {
+    pub site_key: String,
+    pub secret: String,
+    /// Only tests point this elsewhere.
+    pub verify_url: String,
+}
+
+impl std::fmt::Debug for Turnstile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Turnstile")
+            .field("site_key", &self.site_key)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Open Library for books and their covers, Wikidata for which film or show
@@ -206,9 +227,20 @@ impl Config {
             tvmaze_url: env_or("TVMAZE_API_URL", "https://api.tvmaze.com"),
             extension_releases: env_or(
                 "FROG_EXTENSION_RELEASES",
-                "https://github.com/Frog-Movie-Tv/Frog/releases",
+                concat!(env!("BRAND_REPOSITORY"), "/releases"),
             ),
             books: BookSources::from_env(),
+            turnstile: match (env_opt("TURNSTILE_SITE_KEY"), env_opt("TURNSTILE_SECRET")) {
+                (Some(site_key), Some(secret)) => Some(Turnstile {
+                    site_key,
+                    secret,
+                    verify_url: env_or(
+                        "TURNSTILE_VERIFY_URL",
+                        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+                    ),
+                }),
+                _ => None,
+            },
         })
     }
 

@@ -3,6 +3,7 @@
 
 import { assets, immutable } from '$app/manifest';
 import { version } from '$app/env';
+import { NAME } from '#lib/brand';
 
 /**
  * Offline strategy.
@@ -163,7 +164,7 @@ sw.addEventListener('push', (event) => {
 			timestamp: Date.now(),
 			data: { url: message.url ?? '/' }
 		};
-		const title = message.title ?? 'Frog';
+		const title = message.title ?? NAME;
 		// Both fetched at once, so the wait stays one PICTURE_WAIT_MS.
 		const [image, icon] = await Promise.all([
 			message.image ? inlined(message.image) : null,
@@ -267,7 +268,7 @@ async function navigate(request: Request): Promise<Response> {
 		const cache = await caches.open(SHELL);
 		return (
 			(await cache.match(APP_SHELL)) ??
-			new Response('Frog is offline and has nothing cached yet.', {
+			new Response(`${NAME} is offline and has nothing cached yet.`, {
 				status: 503,
 				headers: { 'content-type': 'text/plain; charset=utf-8' }
 			})

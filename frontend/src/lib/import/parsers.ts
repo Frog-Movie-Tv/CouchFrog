@@ -3,6 +3,7 @@ import type { Status } from '#lib/types';
 import { readMalXml } from './anime';
 import { csvRecords, newRow, pick, toDate, toYear, type Incoming } from './common';
 import { netflixRows, readNetflix, type NetflixExport } from './netflix';
+import { NAME, BRAND } from '#lib/brand';
 
 /**
  * Readers for the exports other trackers hand out, one per format, and the
@@ -70,8 +71,8 @@ export const SOURCES: SourceFormat[] = [
 	},
 	{
 		id: 'frog',
-		label: 'Frog backup',
-		hint: 'A frog-library.json written by this app.',
+		label: `${NAME} backup`,
+		hint: `A ${BRAND.slug}-library.json written by this app.`,
 		accept: '.json'
 	}
 ];
@@ -331,12 +332,12 @@ function readFrogJson(text: string): Incoming[] {
 	}
 
 	if (data.format !== 'frog-library' || !Array.isArray(data.titles)) {
-		throw new Error('That is not a Frog backup.');
+		throw new Error(`That is not a ${NAME} backup.`);
 	}
 
 	return data.titles.map((raw) => {
 		const t = raw as Record<string, unknown>;
-		const row = newRow(String(t.name ?? 'Unknown'), 'Frog backup');
+		const row = newRow(String(t.name ?? 'Unknown'), `${NAME} backup`);
 		row.kind = t.kind === 'tv' || t.kind === 'manga' || t.kind === 'book' ? t.kind : 'movie';
 		const ids = (t.ids ?? {}) as {
 			anilist?: unknown[];

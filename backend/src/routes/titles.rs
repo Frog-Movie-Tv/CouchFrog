@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::catalog::{self, ExternalId};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -69,28 +70,28 @@ pub async fn by_address(state: &AppState, kind: &str, id: i64) -> AppResult<(i64
 /// A title page reached by a provider's address. The answer carries Frog's
 /// id, which the page then uses as its own address.
 pub async fn detail(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path((kind, id)): Path<(String, i64)>,
 ) -> AppResult<Json<Value>> {
     let (title_id, read) = by_address(&state, &kind, id).await?;
-    detail_of(&state, auth.user_id(), title_id, read).await
+    detail_of(&state, viewer.user_id(), title_id, read).await
 }
 
 /// One request per title page. Everything the page draws above the fold comes
 /// back here; seasons are fetched lazily as they are opened.
 pub async fn detail_by_id(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    detail_of(&state, auth.user_id(), title_id, None).await
+    detail_of(&state, viewer.user_id(), title_id, None).await
 }
 
 /// What other sites score a title, and its age rating. Apart from the page
 /// itself, since a first look may ask another site.
 pub async fn scores(
-    _: Auth,
+    _: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
@@ -172,7 +173,7 @@ async fn detail_of(
         "tagline": models::str_at(&raw, "tagline"),
         "age_rating": models::age_rating(&raw, state.tmdb.region()),
         "homepage": models::str_at(&raw, "homepage"),
-        "cast": models::cast(&raw, 24),
+        "cast": models::cast(&raw, 60),
         "crew": models::key_crew(&raw),
         "studios": models::studios(&raw),
         "trailers": models::trailers(&raw),
@@ -250,7 +251,7 @@ async fn collection_parts(state: &AppState, user_id: i64, collection_id: i64) ->
 
 /// Episodes of one season, merged with my watches, ratings and notes.
 pub async fn season(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path((title_id, season)): Path<(i64, i64)>,
 ) -> AppResult<Json<Value>> {
@@ -272,7 +273,7 @@ pub async fn season(
         ),
     };
 
-    let states = store::season_states(&state.pool, auth.user_id(), title_id, season).await?;
+    let states = store::season_states(&state.pool, viewer.user_id(), title_id, season).await?;
 
     let views: Vec<EpisodeView> = episodes
         .into_iter()
@@ -316,7 +317,7 @@ pub async fn season(
 
 /// A person, with their filmography marked up by what I have seen.
 pub async fn person(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(person_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
@@ -340,10 +341,13 @@ pub async fn person(
             }
         }
         let mut items: Vec<SearchItem> = merged.iter().map(|m| m.0.clone()).collect();
-        crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+        crate::routes::search::annotate_library(&state, viewer.user_id(), &mut items).await?;
+        let listable = crate::quality::listable(&state.pool, &items, "").await?;
         let mut credits: Vec<Value> = merged
             .into_iter()
             .zip(items)
+            .zip(listable)
+            .filter_map(|(pair, listable)| listable.then_some(pair))
             .map(|((_, department, roles), item)| {
                 let role = (!roles.is_empty()).then(|| roles.join(" / "));
                 json!({ "item": item, "department": department, "role": role,
@@ -374,7 +378,7 @@ pub async fn person(
                 Some(k) if k == "movie" || k == "tv" => k,
                 _ => continue,
             };
-            let Some(mut item) = SearchItem::from_value(c, Some(&kind)) else {
+            let Some(item) = SearchItem::from_value(c, Some(&kind)) else {
                 continue;
             };
             let known = item.vote.is_some() || models::i64_at(c, "vote_count").unwrap_or(0) >= 5;
@@ -386,7 +390,6 @@ pub async fn person(
             if crate::sift::adult(&item) || role.as_deref().is_some_and(crate::sift::explicit) {
                 continue;
             }
-            item.overview = None;
             // One card per title: an actor who also produced it, or a talk
             // show visited three times, reads as one entry with every role.
             let key = (item.kind.clone(), item.tmdb_id);
@@ -445,12 +448,21 @@ pub async fn person(
         .iter()
         .filter_map(|c| serde_json::from_value(c.get("item").cloned()?).ok())
         .collect();
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
-    for (c, item) in credits.iter_mut().zip(items) {
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut items).await?;
+    // Only what search would list: no shorts, making-ofs or talk shows.
+    let listable = crate::quality::listable(&state.pool, &items, "").await?;
+    let mut kept = Vec::with_capacity(credits.len());
+    for ((mut c, mut item), listable) in credits.into_iter().zip(items).zip(listable) {
+        if !listable {
+            continue;
+        }
+        item.overview = None;
         if let Some(obj) = c.as_object_mut() {
             obj.insert("item".into(), serde_json::to_value(item)?);
         }
+        kept.push(c);
     }
+    let credits = kept;
 
     // Someone with no photo borrows the poster of their best-known work.
     let stand_in = credits
@@ -619,13 +631,14 @@ pub async fn set_chapters(
 /// What a title was made from and what was made from it: a book's films
 /// and shows, a film's book, a manga's anime.
 pub async fn adaptations(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     let mut found = crate::adaptations::of(&state, title_id).await?;
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut found.based_on).await?;
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut found.adapted_as).await?;
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.based_on).await?;
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.adapted_as)
+        .await?;
     Ok(Json(json!(found)))
 }
 
@@ -634,7 +647,7 @@ pub async fn adaptations(
 /// Asked apart from the page so the page never waits on AniList; empty when
 /// AniList is not reached.
 pub async fn related(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
@@ -676,7 +689,7 @@ pub async fn related(
         items.push(item);
         relations.push(relation);
     }
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut items).await?;
     let mut results: Vec<(Option<i32>, Value)> = items
         .into_iter()
         .zip(relations)
@@ -707,7 +720,7 @@ pub async fn link_adaptation(
     Json(body): Json<LinkBody>,
 ) -> AppResult<Json<Value>> {
     crate::adaptations::link_titles(&state.pool, title_id, body.title_id).await?;
-    adaptations(auth, State(state), Path(title_id)).await
+    adaptations(Viewer(Some(auth)), State(state), Path(title_id)).await
 }
 
 #[derive(Deserialize)]
@@ -727,7 +740,7 @@ pub async fn unlink_adaptation(
     let other = ExternalId::parse(&q.provider, &q.key)
         .ok_or_else(|| AppError::BadRequest("no such title".into()))?;
     crate::adaptations::unlink_card(&state.pool, title_id, &other).await?;
-    adaptations(auth, State(state), Path(title_id)).await
+    adaptations(Viewer(Some(auth)), State(state), Path(title_id)).await
 }
 
 #[derive(Deserialize)]
@@ -737,14 +750,14 @@ pub struct MoreQuery {
 
 /// More like a title, a page at a time, each marked when it is in the library.
 pub async fn more(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
     let (name, mut items, next) =
         crate::home::more_like(&state, title_id, q.page.unwrap_or(1)).await?;
-    crate::routes::search::annotate_library(&state, auth.user_id(), &mut items).await?;
+    crate::routes::search::listed(&state, viewer.user_id(), &mut items, "").await?;
     Ok(Json(json!({
         "seed": { "id": title_id, "name": name },
         "items": items,

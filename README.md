@@ -1,14 +1,12 @@
 <div align="center">
 
-<img src="frontend/static/mascots/classic.svg" width="96" height="96" alt="">
+<img src="frontend/static/logo.svg" height="64" alt="CouchFrog">
 
-# Frog
+### Every film, show, anime, manga and book you love – on one couch.
 
-### Your own little cinema, on your own little computer.
-
-Frog remembers every film and show you watch, and gives them a beautiful place
-to live. Run it for yourself or invite a few people, each with a library of
-their own. It costs nothing at all.
+CouchFrog remembers everything you watch and read, and gives it a beautiful
+place to live, with a library of your own and the people you follow beside
+it. It costs nothing at all. Made by Frog.
 
 [**Get started →**](docs/INSTALL.md)
 &nbsp;·&nbsp;
@@ -18,7 +16,7 @@ their own. It costs nothing at all.
 
 <br>
 
-<img src="docs/screenshots/home-desktop-glass.png" alt="Frog's home screen: a full-width still from Arcane with its logo, the next episode named, and a row of shows to continue" width="920">
+<img src="docs/screenshots/home-desktop-glass.png" alt="CouchFrog's home screen: a full-width still from Arcane with its logo, the next episode named, and a row of shows to continue" width="920">
 
 </div>
 
@@ -53,7 +51,7 @@ their own. It costs nothing at all.
 <p align="center"><b>Make it yours</b><br><sub>Your profile, themes, cards and rows — all live</sub></p>
 </td>
 <td>
-<img src="docs/screenshots/import-desktop-glass.png" alt="The import page offering Letterboxd, IMDb, Trakt, TV Time, MyAnimeList and Frog backups">
+<img src="docs/screenshots/import-desktop-glass.png" alt="The import page offering Letterboxd, IMDb, Trakt, TV Time, MyAnimeList and CouchFrog backups">
 <p align="center"><b>Bring your history</b><br><sub>Letterboxd, Trakt, IMDb, TV Time, MyAnimeList and Netflix, with AniList kept in step</sub></p>
 </td>
 </tr>
@@ -83,7 +81,7 @@ their own. It costs nothing at all.
 
 ### On a phone
 
-<img src="docs/screenshots/home-phone-glass.png" alt="Frog's home screen on a phone" width="230">
+<img src="docs/screenshots/home-phone-glass.png" alt="CouchFrog's home screen on a phone" width="230">
 &nbsp;&nbsp;
 <img src="docs/screenshots/library-phone-glass.png" alt="The library on a phone" width="230">
 &nbsp;&nbsp;
@@ -95,9 +93,9 @@ their own. It costs nothing at all.
 
 ### Seven appearances, or build your own
 
-<img src="docs/screenshots/home-desktop-dark.png" alt="Frog in the dark theme" width="420">
+<img src="docs/screenshots/home-desktop-dark.png" alt="CouchFrog in the dark theme" width="420">
 &nbsp;
-<img src="docs/screenshots/library-desktop-light.png" alt="Frog in the Glass Light theme" width="420">
+<img src="docs/screenshots/library-desktop-light.png" alt="CouchFrog in the Glass Light theme" width="420">
 
 <sub>Glass, Glass Light, Dark and Light: the same frosted glass in each one's own colours, with a glow of any colour behind it.</sub>
 
@@ -108,7 +106,7 @@ their own. It costs nothing at all.
 ## A quick tour
 
 **Bring your history with you.** Import from Netflix, Letterboxd, Trakt, IMDb, TV Time
-or MyAnimeList. Frog reads the export, matches each title, shows you what it
+or MyAnimeList. CouchFrog reads the export, matches each title, shows you what it
 found and lets you correct anything it got wrong before a single row is
 written. Anime seasons land on the right season, parts and all.
 
@@ -120,11 +118,11 @@ from Goodreads or StoryGraph. Not a reader? The Bookshelf only appears once
 there is a book on it, and one switch hides it.
 
 **Bring in AniList.** Connect your AniList account in Settings and your list
-arrives in Frog, placed by id, with changes reaching Frog within minutes. Frog
+arrives in CouchFrog, placed by id, with changes reaching CouchFrog within minutes. CouchFrog
 only reads: it never changes anything on your AniList.
 
 **Find anything.** One search for films, shows, people, characters, studios
-and the other members of your Frog, each with a tab of its own. Results lead
+and the other members of CouchFrog, each with a tab of its own. Results lead
 with the thing you actually meant, a few letters of something you track are
 enough, and every studio has a page of what it made, ready to add in one go.
 Or leave the name empty and browse: genre, year, score and what is already in
@@ -140,7 +138,7 @@ title.
 
 **Tick episodes off.** Every season has a tab, and every episode a card with
 a circle on its still. Tap it and the show moves itself to Watching; tick the
-last one and it completes itself. Mark a show completed and Frog ticks every
+last one and it completes itself. Mark a show completed and CouchFrog ticks every
 aired episode, asking when you watched them and which specials you saw. Rate
 whole seasons once they have finished, and leave a note on any episode.
 
@@ -150,13 +148,13 @@ shelves and the week's new episodes. The calendar shows the month ahead and
 everything on air this week, yours or not. Activity reads back what everyone
 here has watched, and your diary everything you have, day by day.
 
-**Hear about it the minute it lands.** Notifications keeps everything Frog
+**Hear about it the minute it lands.** Notifications keeps everything CouchFrog
 has to tell you in one place: episodes and films out, recommendations, badges
 and updates. Turn on push and your phone hears the moment a show you follow
 has a new episode out, in your own time zone. Mute any show with the bell on
 its page, or any kind of notification in Settings.
 
-**Watch together.** Recommend a title to someone on your Frog, with a note if
+**Watch together.** Recommend a title to someone on CouchFrog, with a note if
 you like. Say who you watched something with, and they can add it to their
 own diary with one tap.
 
@@ -179,8 +177,8 @@ changes, so nothing is ever rounded away.
 what appears on a card, and which rows show on Home and in what order.
 
 **Make your profile yours.** A colour of its own, a banner across the top or
-standing beside everything, four pinned titles, and the badges your Frog's
-administrators hand out.
+standing beside everything, four pinned titles, and the badges you have earned
+along the way.
 
 **Keep spoilers out.** Blur the still for anything you have not watched yet.
 
@@ -189,7 +187,7 @@ keeps working when you have no signal.
 
 ---
 
-## Why Frog?
+## Why CouchFrog?
 
 - **It is yours.** The whole database is one file on your own disk. No account
   on someone else's computer, nothing that can be discontinued.
@@ -204,16 +202,17 @@ keeps working when you have no signal.
 
 ## Privacy
 
-Frog assumes everyone on it wants to be left alone, including from each other.
+CouchFrog assumes everyone on it wants to be left alone, including from each other.
 
 - **Your library is yours.** Ratings, episodes, diary, shelves and settings
-  belong to your account. Nobody else on the same Frog can see them, and that
+  belong to your account. Nobody else on CouchFrog can see them, and that
   is enforced on every request, not just hidden in the interface.
-- **Invitation only.** There is no sign-up page. An administrator makes a link
-  that works once and expires; without one there is no way in.
-- **Nothing is public.** Every page needs an account. Frog asks search engines
-  not to index it and serves a `robots.txt` that refuses everything.
-- **Sharing is something you switch on.** A profile lets others _on your Frog_
+- **Look around first.** Titles, people, search and what is airing are open
+  to anyone. Your library, diary, notes and settings need an account, and
+  signing up takes a name, an email address and a password.
+- **Nothing tracks you.** No ads, no analytics, no third-party cookies, so
+  there is no cookie banner.
+- **Sharing is something you switch on.** A profile lets others _on CouchFrog_
   see your library, but not your notes. It starts off, and it is never visible
   outside.
 - Everything sits behind a password, with two-factor sign-in if you want it.
@@ -244,7 +243,7 @@ getting the free key and reaching it from your phone.
 
 Only if you run it on your own machine. Put it on a small server instead and it
 is there whenever you are — [the deployment guide](docs/DEPLOY-ORACLE.md) walks
-through a free one, where Frog keeps itself up to date on its own.
+through a free one, where CouchFrog keeps itself up to date on its own.
 
 </details>
 
@@ -253,9 +252,9 @@ through a free one, where Frog keeps itself up to date on its own.
 
 <br>
 
-Import it. Frog reads exports from Netflix, Letterboxd, Trakt, IMDb, TV Time,
+Import it. CouchFrog reads exports from Netflix, Letterboxd, Trakt, IMDb, TV Time,
 MyAnimeList, Goodreads and StoryGraph, and restores its own backups. You see every match before anything
-is written. AniList is not imported but connected: Frog keeps reading it from then
+is written. AniList is not imported but connected: CouchFrog keeps reading it from then
 on.
 
 </details>
@@ -265,10 +264,10 @@ on.
 
 <br>
 
-Only if you let them, and only people who already have an account on the same
-Frog. Turn on your profile and they can see your picture, your badges, your whole library
-and ratings, your pinned titles and your totals, but not your notes. It starts switched off, and nothing is ever
-visible to anyone without an account.
+Your profile shows your picture, your badges, your library and ratings, your
+pinned titles and your totals, but never your notes. Follow someone and what
+they watch shows up on your Home and in Activity; following is one way, and
+recommending a title needs both.
 
 </details>
 
@@ -282,7 +281,7 @@ database, with anime from [AniList](https://anilist.co) and title logos TMDB
 lacks from [fanart.tv](https://fanart.tv). Books and their covers come from
 [Open Library](https://openlibrary.org), and which films were made from them
 from [Wikidata](https://www.wikidata.org). Scores from IMDb, Rotten Tomatoes
-and Metacritic come through [MDBList](https://mdblist.com). Frog uses their free
+and Metacritic come through [MDBList](https://mdblist.com). CouchFrog uses their free
 APIs and caches whatever it fetches.
 
 </details>

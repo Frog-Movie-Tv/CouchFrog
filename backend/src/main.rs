@@ -38,16 +38,26 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("owner-reset-link") {
         match reset::issue_for_owner(&pool).await? {
             Some((code, expires)) => println!(
-                "Open this on your Frog within a day, it works once:\n/reset?code={code}\n(until {})",
+                "Open this on {} within a day, it works once:\n/reset?code={code}\n(until {})",
+                frog::brand::NAME,
                 expires.stamp()
             ),
-            None => println!("This Frog has no owner yet. Open it and set one up."),
+            None => println!(
+                "{} has no owner yet. Open it and set one up.",
+                frog::brand::NAME
+            ),
         }
         return Ok(());
     }
 
     let bind = config.bind;
-    let state = AppState::new(pool, config);
+    let mut state = AppState::new(pool, config);
+    state.mail = frog::mail::Mail::from_env()?.map(std::sync::Arc::new);
+    if state.mail.is_none() {
+        tracing::warn!(
+            "no SMTP_URL and MAIL_FROM: new accounts count as confirmed without an email"
+        );
+    }
 
     auth::prepare_decoy();
     routes::auth::bootstrap_from_env(&state).await?;
@@ -59,7 +69,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = routes::router(state);
     let listener = tokio::net::TcpListener::bind(bind).await?;
-    tracing::info!("Frog is listening on http://{bind}");
+    tracing::info!("{} is listening on http://{bind}", frog::brand::NAME);
 
     // With connect info, so sign-in throttling can tell callers apart when
     // there is no proxy in front setting X-Forwarded-For.

@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
 	import { anchorTo, onScreen, SHEET_QUERY } from '#lib/onscreen';
-	import Icon from './Icon.svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Option {
 		value: string;
 		label: string;
 		hint?: string;
+		/** Drawn before the label, in the trigger and the list. */
+		icon?: IconName;
 	}
 
 	interface Props {
@@ -117,6 +119,7 @@
 		onclick={toggle}
 		onkeydown={onKey}
 	>
+		{#if current?.icon}<Icon name={current.icon} size={16} />{/if}
 		<span class="current">{current?.label ?? ''}</span>
 		<Icon name="chevron-down" size={15} />
 	</button>
@@ -151,6 +154,7 @@
 							<span class="tick">
 								{#if option.value === value}<Icon name="check" size={14} />{/if}
 							</span>
+							{#if option.icon}<Icon name={option.icon} size={16} />{/if}
 							<span class="text">
 								{option.label}
 								{#if option.hint}<small>{option.hint}</small>{/if}
@@ -221,8 +225,10 @@
 	}
 
 	.current {
+		flex: 1;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		text-align: start;
 	}
 
 	.menu {

@@ -23,14 +23,158 @@ Owner steps; nothing in a release does them.
   picture cache turns over within a day and 14% of `/img` requests take over
   250 ms. A `VACUUM` before then gives back only about 48 MB.
 
-- **Renew the Firefox signing keys.** Since 1.11.0, addons.mozilla.org
-  refuses `web-ext sign` with "Upload failed: Forbidden", so v1.11.0 has no
-  extension files and `releases/latest/download` finds none: Settings'
-  extension links and Firefox's `update_url` miss until a release has them.
-  Make a new JWT issuer and secret at addons.mozilla.org → Developer Hub →
-  API keys, put them in the repository's `AMO_JWT_ISSUER` and
-  `AMO_JWT_SECRET` secrets, then re-run the failed job of the latest
-  release (`gh run rerun <id> --failed`).
+## CouchFrog 2.0
+
+The plan is [docs/COUCHFROG-2.0.md](docs/COUCHFROG-2.0.md): one branch and
+pull request per part, nothing released or moved to the new domain until
+all of it is done. The rename itself is on `feat/couchfrog-brand`.
+
+Owner decisions waiting:
+
+- Short films are hidden unless 200 or more people voted on them
+  (`backend/quality.json`). Say if search should have a "Show shorts"
+  filter instead.
+- A show whose new season is airing reads its first year in Trending
+  (Signal, 2016): show the season's year, or "New season", in the search
+  rework.
+- The calendar app's name and address.
+
+Still to do from the rename:
+
+- **Rename the apps on TMDB and AniList** to CouchFrog (owner step: their
+  developer settings), and the AniList redirect address once the domain
+  moves.
+- **The image and container names** (`ghcr.io/frog-movie-tv/frog`, the
+  `frog` service) move with the domain cutover, together with
+  `install.sh` on the server: renaming the image alone would leave the
+  server pulling a name nothing publishes to.
+
+Done on `feat/couchfrog-quality`: the quality gate on every list, its
+administrator override, the backfill, manga volumes out of Books, one card
+per title, cast in billing order with Show all. Anime already show once
+across AniList and TMDB through `anime_map`, `tmdb_twin` and `merge_twins`.
+
+Done on `feat/couchfrog-speed`: `Server-Timing` with every provider's
+calls, your library filtered in the browser (a chip 27–45 ms to the screen,
+from a 42–103 ms round trip), search cached a day (41 ms cached), books
+answered as pending after 1.5 s, studio checks capped at 700 ms. Left as
+they were, measured: images are already TMDB's w342, lazy and boxed, and
+cached reads are fast enough that an in-memory cache would only spend the
+1 GB server's memory.
+
+Done on `feat/couchfrog-public`: the front page (hero, four features,
+search with a kind filter, five live rows, footer), titles, people,
+studios, search, Airing and profiles open to visitors with a limit per
+address, and every action behind a sign-in sheet that then finishes it;
+open sign-up with Turnstile, reserved names, throwaway domains, a
+confirmation link and a limit per address; follows in place of everyone
+seeing everyone; Privacy and Terms; each page's head, the sitemap and
+robots.txt written by the server; administrators find accounts by name or
+email and clear a profile.
+
+Owner steps before launch, from that part:
+
+- **Mail and Turnstile.** Set `SMTP_URL` and `MAIL_FROM` (any free SMTP
+  service), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`, `APP_URL`, and
+  `FROG_CONTACT` for the Privacy and Terms pages
+  (`deploy/instance.env.example`). Without mail, a new account counts as
+  confirmed at once.
+- **Read Privacy and Terms** as the people responsible for them. They say
+  what Frog does today, in plain words; a lawyer's eye is worth having
+  before a public launch in the EU.
+- **Drop the `invite` table** in a release after 2.0: it is unused, and
+  dropping it in the same release would break a rollback.
+
+Done on `feat/couchfrog-search`: an Anime tab (AniList's anime by
+English, romaji or native name, and TMDB's animated Japanese titles, each
+once, out of Films and Shows), the placeholder and the front page's filter
+naming anime, Ctrl K's Recent (titles opened and searches, per account on
+the device, forgotten on sign-out) and "Search everything", poster buttons
+on hover only with the hold menu on touch, and an empty tab that points to
+the tab that found something, Anime first from Films or Shows.
+
+Done on `feat/couchfrog-labels`: one monochrome Phosphor icon per status
+(`STATUS_ICON`) on library tabs, cards, the edit bar, the title page's
+status picker and who else has it; colour only as a line and a tinted
+count on the chosen tab; muted status colours on the dark themes. The
+title page already said Start reading for manga and books.
+
+Done on `feat/couchfrog-shelves`: the floating ledge, chosen by the owners,
+under every shelf and the Bookshelf, with no case around them; on every shelf a dashed "+" spine in place
+of the lit end bar, one spine height per kind of title, spine names on a
+band of their own, a hover name that floats above the books, snap
+scrolling on phones and no movement under reduced motion. Shelves and a
+hand-picked shelf's titles already drag into order.
+
+Done on `feat/couchfrog-themes`: Dark and Light gone (moved to Glass and
+Glass Light), Pond, Ember and Aurora (whose light drifts, still under
+reduced motion), Poster light in Settings → Appearance, previews drawn
+in each theme's own tokens, and a contrast test over every theme, which
+nudged Glass's blue.
+
+Done on `feat/couchfrog-privacy`: who sees a profile (everyone, signed-in
+members, people you follow, only you) and Library, Ratings and Stats kept
+to yourself, in Settings → Account → Privacy, through one rule
+(`profiles::SEES`). Checked and already in place: profiles never indexed,
+argon2 passwords, sign-in and sign-up limits, one-hour reset links,
+two-factor, devices and sign out everywhere, export, deletion, privacy and
+terms pages, HSTS, CSP with `frame-ancestors 'none'`, `SameSite=Lax`
+cookies, no cross-origin answers, a non-root container, nightly backups
+off the server. Git history holds no `.env` and no key, and the built app
+carries none.
+
+Done on `chore/couchfrog-audit`: every feature the plan names checked
+wherever it appears, in `docs/AUDIT-2.0.md`; two unused files removed.
+Nothing else was unused: every route has a caller, every variable is read,
+every dependency is used.
+
+Done on `feat/couchfrog-launch`: `/readyz` beside `/healthz` for the status
+page, and a private calendar feed per account (Settings → Connections).
+TMDB's logo, from their own page and unaltered, in the footer and on
+About → Credits. Already in place and checked: imports from AniList, MyAnimeList,
+Letterboxd and Trakt and the exports, onboarding with a theme, What's new
+and the version in the footer, TMDB's notice and credits for AniList and
+TVmaze, and Playwright tests for the front page, search, a title page,
+adding and the privacy switch.
+
+Left from privacy and security:
+
+- **A title kept private.** A flag on the library entry, left out of
+  Activity, Your people, someone's library and profile rows, "On NAME",
+  together and taste.
+- **What makes activity,** by status (watching, planning, completed,
+  dropped, paused, rewatching) and for ratings and new shelves.
+- **Block, mute and report.** Block also unfollows both ways and hides
+  each from the other everywhere `SEES` is read.
+- **Cloudflare in front** of the server, and HSTS preload once the domain
+  is settled: a step on the server, with Phase 11's DNS.
+
+Left from the search rework:
+
+- **Format and country filters.** TMDB's search answers carry no country
+  for films and AniList's format is not kept on a result, so both need the
+  search to read more per title; genre, year, score, library status and
+  sort are in the panel and the address already.
+
+The rest, in order:
+
+- **Launch, the owners' part.** Point couchfrog.com at the server through
+  Cloudflare with `www` and the DuckDNS name sending 301s to it, an origin
+  certificate, AniList's callback moved, SPF, DKIM and DMARC once mail
+  goes out; then `APP_URL`, and `API_URL` and `STATUS_URL` as the API
+  guide's and the status page's addresses (above, under On the server),
+  in the instance's env: the footer and Settings link to them once set.
+  Not done here: it is DNS and server work.
+- **`/v1` for api.couchfrog.com.** Versioned routes with token sign-in, an
+  OpenAPI description and CORS for its origin, so moving the API is a
+  matter of `API_URL`. Waits on the coworker's design.
+- **Error monitoring.** A self-hosted GlitchTip or a free tier. The status
+  page has its own checks (`/status.json`); `/readyz` is there for an
+  outside monitor that should page someone.
+- **An `/apps` page** for the calendar app, hidden until it exists, once it
+  has a name.
+- **Lighthouse ≥ 90** on the landing and title pages, measured on the
+  production build behind Caddy.
 
 ## To build
 

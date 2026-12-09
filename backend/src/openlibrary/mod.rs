@@ -18,6 +18,7 @@
 
 pub mod subjects;
 
+use crate::timing::Timed;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -54,9 +55,11 @@ static GATE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new
 /// it comes from, and the instance's contact when it has one.
 pub fn user_agent(state: &AppState) -> String {
     let base = concat!(
-        "Frog/",
+        env!("BRAND_NAME"),
+        "/",
         env!("CARGO_PKG_VERSION"),
-        " (+https://github.com/Frog-Movie-Tv/Frog"
+        " (+",
+        env!("BRAND_REPOSITORY")
     );
     match state.config.books.contact.as_deref() {
         Some(contact) => format!("{base}; {contact})"),
@@ -99,7 +102,7 @@ async fn get(state: &AppState, path: &str) -> AppResult<Option<Value>> {
             .http
             .get(&url)
             .header(USER_AGENT, user_agent(state))
-            .send()
+            .timed("openlibrary")
             .await
         {
             Ok(res) => res,
@@ -501,7 +504,10 @@ pub async fn detail(state: &AppState, work: i64) -> AppResult<Value> {
         return Err(AppError::NotFound("Open Library has no such book".into()));
     };
     if !is_english(&doc) {
-        return Err(AppError::BadRequest("Frog keeps books in English.".into()));
+        return Err(AppError::BadRequest(format!(
+            "{} keeps books in English.",
+            crate::brand::NAME
+        )));
     }
     // The description and the rest of the subjects; the page opens without them.
     let work_json = match cached(

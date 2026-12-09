@@ -127,6 +127,7 @@ impl Harness {
                 wikidata_url: format!("{base}/sparql"),
                 contact: None,
             },
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -206,10 +207,20 @@ async fn a_book_is_found_in_english_kept_on_the_bookshelf_and_read_by_the_chapte
     let me = h.signed_in().await;
     let me = Some(me.as_str());
 
-    // Search: the English book, never the German one.
-    let (status, found, _) = h
-        .send("GET", "/api/search/books?q=fourth%20wing", None, me)
-        .await;
+    // Search: the English book, never the German one. A search that takes
+    // longer than the wait answers pending and finishes behind, so ask again
+    // as the page does.
+    let mut tries = 0;
+    let (status, found) = loop {
+        let (status, found, _) = h
+            .send("GET", "/api/search/books?q=fourth%20wing", None, me)
+            .await;
+        tries += 1;
+        if found["pending"] != json!(true) || tries == 10 {
+            break (status, found);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    };
     assert_eq!(status, StatusCode::OK, "{found}");
     let books = found["books"].as_array().unwrap();
     assert_eq!(books.len(), 1, "{found}");

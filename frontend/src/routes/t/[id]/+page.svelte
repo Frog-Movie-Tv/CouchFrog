@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import Score from '#lib/components/Score.svelte';
 	import { page } from '$app/state';
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
+	import AdminListing from '#lib/components/AdminListing.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -12,7 +14,7 @@
 	import Scores from '#lib/components/Scores.svelte';
 	import SeasonList from '#lib/components/SeasonList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StandIn from '#lib/components/StandIn.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
 	import TrackControls from '#lib/components/TrackControls.svelte';
 	import ChapterCount from '#lib/components/ChapterCount.svelte';
 	import { failure, idParam, type Failure } from '#lib/failure';
@@ -37,7 +39,7 @@
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
-	import { isReading, statusLabel } from '#lib/types';
+	import { isReading, STATUS_ICON, statusLabel } from '#lib/types';
 	import type { Adaptations, RelatedItem } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
@@ -160,6 +162,23 @@
 
 	const item = $derived(detail?.item);
 	const accent = $derived(settings.current.followPoster && item ? item.accent : null);
+
+	// Poster light: the page's glows in the poster's own colours while this
+	// title is open. Set on the body, where the page's light layer reads it,
+	// so leaving the page puts the theme's back as it was.
+	$effect(() => {
+		const palette = settings.current.posterBackdrop && item ? item.accent : null;
+		if (!palette) return;
+		const body = document.body.style;
+		body.setProperty(
+			'--room',
+			`radial-gradient(60vmax 50vmax at 12% -8%, color-mix(in srgb, ${palette.accent} 42%, transparent), transparent 62%),
+			 radial-gradient(52vmax 46vmax at 96% 8%, color-mix(in srgb, ${palette.tint} 34%, transparent), transparent 60%),
+			 radial-gradient(70vmax 56vmax at 70% 108%, color-mix(in srgb, ${palette.shade} 40%, transparent), transparent 62%),
+			 var(--bg)`
+		);
+		return () => body.removeProperty('--room');
+	});
 
 	/** Text on the poster's colour: dark on a light one, white on a dark one. */
 	function inkFor(hex: string): string {
@@ -286,6 +305,10 @@
 	);
 
 	const cast = $derived(uniqueBy(detail?.cast ?? [], (p) => p.id));
+	/** Top billing first (the server's order); the rest behind Show all. */
+	const CAST_SHOWN = 12;
+	let castAll = $state(false);
+	const castShown = $derived(castAll ? cast : cast.slice(0, CAST_SHOWN));
 	// Anyone in the cast without a portrait borrows this title's poster.
 	const poster = $derived(img(detail?.item.poster_path, 'w185'));
 	const studios = $derived(uniqueBy(detail?.studios ?? [], (s) => s.id));
@@ -758,7 +781,7 @@
 </script>
 
 <svelte:head>
-	<title>{item ? `${item.name} · Frog` : error ? `${error.heading} · Frog` : 'Frog'}</title>
+	<title>{item ? `${item.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}</title>
 </svelte:head>
 
 {#if loading && !detail}
@@ -1001,7 +1024,7 @@
 					<h2 class="details-head">Details</h2>
 					{#if others.length}
 						<section class="block others">
-							<div class="section-head"><h2>On this Frog</h2></div>
+							<div class="section-head"><h2>On {NAME}</h2></div>
 							<ul>
 								{#each others as o (o.username)}
 									<li>
@@ -1010,7 +1033,7 @@
 											<span class="who">
 												<strong>{o.display_name ?? o.username}</strong>
 												<span class="what">
-													<i class="dot-status" style:background="var(--status-{o.status})"></i>
+													<Icon name={STATUS_ICON[o.status]} size={12} />
 													{statusLabel(o.status)}
 													{#if o.rating !== null}
 														· <Icon name="star" size={11} filled />
@@ -1142,15 +1165,26 @@
 			{#if cast.length}
 				<section class="block">
 					<Rail title="Cast" width="108px">
-						{#each cast as person (person.id)}
+						{#snippet action()}
+							{#if cast.length > CAST_SHOWN}
+								<button class="see-all hit" onclick={() => (castAll = !castAll)}>
+									{castAll ? 'Show fewer' : `Show all ${cast.length}`}
+								</button>
+							{/if}
+						{/snippet}
+						{#each castShown as person (person.id)}
 							<a class="person" href="/person/{person.id}">
 								<div class="face">
 									{#if person.profile_path}
 										<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
-									{:else if poster}
-										<StandIn src={poster} badge="Actor" />
 									{:else}
-										<span aria-hidden="true">{person.name.slice(0, 1)}</span>
+										<!-- No portrait: the title's backdrop, cropped by name, under
+										     their initials, so a row of them never repeats one picture. -->
+										<Monogram
+											name={person.name}
+											backdrop={img(item.backdrop_path, 'w300') ?? poster}
+											badge="Actor"
+										/>
 									{/if}
 								</div>
 								<span class="pname">{person.name}</span>
@@ -1304,6 +1338,7 @@
 					</Rail>
 				</section>
 			{/if}
+			{#if item?.id}<AdminListing titleId={item.id} />{/if}
 		</div>
 	</article>
 {/if}
@@ -2207,12 +2242,6 @@
 		color: var(--text-dim);
 	}
 
-	.dot-status {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-	}
-
 	.player {
 		aspect-ratio: 16 / 9;
 		max-width: 960px;
@@ -2333,5 +2362,17 @@
 
 	.with-line:hover {
 		color: var(--text);
+	}
+
+	.see-all {
+		color: var(--accent);
+		font: inherit;
+		font-size: 0.86rem;
+		font-weight: 600;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
 	}
 </style>

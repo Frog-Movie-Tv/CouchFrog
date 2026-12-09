@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import { relativeDate } from '#lib/format';
+	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { ApiToken } from '#lib/types';
 
@@ -30,6 +31,8 @@
 	const REVOKE_AFTER = 7500;
 
 	let tokens = $state<ApiToken[]>([]);
+	/** The API guide, where this instance has one: what a token can do. */
+	const guide = $derived(session.status?.links?.api);
 	let naming = $state(false);
 	let name = $state('');
 	let busy = $state(false);
@@ -147,6 +150,11 @@
 				title="Unzip it, then Load unpacked in chrome://extensions"
 				rel="noopener noreferrer"><Icon name="download" size={15} /> Chrome</a
 			>
+			{#if guide}
+				<a class="btn small ghost" href={guide} target="_blank" rel="noopener"
+					><Icon name="book-open" size={15} /> API guide</a
+				>
+			{/if}
 		</div>
 
 		{#if naming}

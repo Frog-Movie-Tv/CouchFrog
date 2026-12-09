@@ -1,0 +1,65 @@
+{
+  "film": {
+    "min_runtime": 40,
+    "min_votes": 15,
+    "exact_name_min_votes": 3,
+    "upcoming_min_popularity": 4.0,
+    "blocked_keywords": [
+      {
+        "id": 263548,
+        "name": "short film"
+      },
+      {
+        "id": 5699,
+        "name": "music video"
+      },
+      {
+        "id": 50244,
+        "name": "making of"
+      },
+      {
+        "id": 9817,
+        "name": "behind the scenes"
+      },
+      {
+        "id": 294074,
+        "name": "featurette"
+      },
+      {
+        "id": 280617,
+        "name": "student film"
+      },
+      {
+        "id": 156205,
+        "name": "concert film"
+      },
+      {
+        "id": 6029,
+        "name": "concert"
+      }
+    ],
+    "notable_votes": 200
+  },
+  "show": {
+    "min_votes": 15,
+    "exact_name_min_votes": 3,
+    "upcoming_min_popularity": 4.0,
+    "blocked_types": ["News", "Talk Show", "Video"],
+    "blocked_genres": [10763, 10767],
+    "reality_types": ["Reality"],
+    "reality_genres": [10764],
+    "reality_min_votes": 60,
+    "min_episode_runtime": 5
+  },
+  "anilist": {
+    "min_popularity": 500,
+    "always_formats": ["TV", "TV_SHORT", "MOVIE", "MANGA"],
+    "popular_formats": ["ONA", "OVA", "SPECIAL", "ONE_SHOT"],
+    "popular_min_popularity": 2000,
+    "hidden_formats": ["MUSIC", "NOVEL"]
+  },
+  "book": {
+    "needs_cover": true,
+    "needs_author": true
+  }
+}

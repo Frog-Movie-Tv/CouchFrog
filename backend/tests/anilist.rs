@@ -305,6 +305,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -396,7 +397,7 @@ async fn seed_tmdb(h: &Harness) {
     )
     .await;
     h.cache(
-        "/tv/95479?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings&include_image_language=en,null,ja",
+        "/tv/95479?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja",
         json!({ "id": 95479, "name": "JUJUTSU KAISEN", "first_air_date": "2020-10-03",
                 "seasons": [{ "season_number": 1, "name": "Season 1", "episode_count": 47 }] }),
     )
@@ -415,7 +416,7 @@ async fn seed_tmdb(h: &Harness) {
     )
     .await;
     h.cache(
-        "/movie/500?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates&include_image_language=en,null,ja",
+        "/movie/500?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords&include_image_language=en,null,ja",
         json!({ "id": 500, "title": "Jujutsu Kaisen 0", "release_date": "2021-12-24", "runtime": 105 }),
     )
     .await;
@@ -654,21 +655,12 @@ async fn another_account_cannot_see_or_change_your_anilist() {
     .await
     .unwrap();
 
-    // An invited second account.
-    let (_, invite, _, _) = h
-        .call(
-            "POST",
-            "/api/invites",
-            Some(json!({ "role": "user" })),
-            Some(&owner),
-        )
-        .await;
-    let code = invite["code"].as_str().unwrap().to_string();
+    // A second account, signed up.
     let (_, _, other, _) = h
         .call(
             "POST",
-            "/api/auth/register",
-            Some(json!({ "invite": code, "username": "mihai", "password": "another-long-pass" })),
+            "/api/auth/signup",
+            Some(json!({ "email": "mihai@example.com", "username": "mihai", "password": "another-long-pass" })),
             None,
         )
         .await;
@@ -824,7 +816,7 @@ async fn ids_from_either_list_or_an_exact_name_place_entries() {
     seed_tmdb(&h).await;
     let detail = "append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids";
     h.cache(
-        &format!("/movie/600?lang=en-US&{detail},release_dates&include_image_language=en,null,ja"),
+        &format!("/movie/600?lang=en-US&{detail},release_dates,keywords&include_image_language=en,null,ja"),
         json!({ "id": 600, "title": "Pond Movie", "release_date": "2020-07-01", "runtime": 90 }),
     )
     .await;
@@ -841,7 +833,7 @@ async fn ids_from_either_list_or_an_exact_name_place_entries() {
     )
     .await;
     h.cache(
-        &format!("/tv/700?lang=en-US&{detail},content_ratings&include_image_language=en,null,ja"),
+        &format!("/tv/700?lang=en-US&{detail},content_ratings,keywords&include_image_language=en,null,ja"),
         json!({ "id": 700, "name": "Lily Pad Story!", "first_air_date": "2020-04-01",
                 "seasons": [{ "season_number": 1, "name": "Season 1", "episode_count": 12 },
                             { "season_number": 2, "name": "Season 2", "episode_count": 12 }] }),
@@ -989,7 +981,7 @@ fn linked(id: i64, format: &str, episodes: Option<i64>, relations: &[(&str, i64,
     })
 }
 
-const TV_DETAIL: &str = "append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings&include_image_language=en,null,ja";
+const TV_DETAIL: &str = "append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja";
 
 impl Harness {
     /// A TMDB show in the cache: each season as a list of air dates.

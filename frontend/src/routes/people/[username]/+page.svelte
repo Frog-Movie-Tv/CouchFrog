@@ -10,6 +10,7 @@
 	import { isReading, type Profile, type ProfileCard } from '#lib/types';
 
 	function tiles(p: Profile) {
+		if (!p.stats) return [];
 		return [
 			{ label: 'Time watched', value: longRuntime(p.stats.minutes) },
 			{ label: 'Films', value: String(p.stats.films) },
@@ -104,7 +105,7 @@
 
 <ProfileShell tab="overview">
 	{#snippet children(profile: Profile)}
-		<div class="tiles">
+		<div class="tiles" hidden={!profile.stats}>
 			{#each tiles(profile) as t, i (t.label)}
 				<div class="tile card" style="--i: {i}">
 					<span class="eyebrow">{t.label}</span>

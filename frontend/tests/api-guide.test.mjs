@@ -50,8 +50,14 @@ pub async fn a(admin: AdminAuth) -> X {}
 /// Anyone signed in.
 #[allow(clippy::too_many_arguments)]
 pub async fn b(auth: Auth, State(s): State<AppState>) -> X {}
-pub async fn c(State(s): State<AppState>) -> X {}`;
+pub async fn c(State(s): State<AppState>) -> X {}
+/// Signed in, even while held for an email.
+pub async fn d(AnyAuth(auth): AnyAuth) -> X {}`;
 	assert.deepEqual(readHandler(source, 'a'), { doc: 'For administrators.', access: 'admin' });
 	assert.deepEqual(readHandler(source, 'b'), { doc: 'Anyone signed in.', access: 'session' });
 	assert.deepEqual(readHandler(source, 'c'), { doc: '', access: 'public' });
+	assert.deepEqual(readHandler(source, 'd'), {
+		doc: 'Signed in, even while held for an email.',
+		access: 'session'
+	});
 });

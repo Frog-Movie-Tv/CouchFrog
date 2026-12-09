@@ -706,7 +706,11 @@ pub(super) async fn apply_failed(pool: &SqlitePool, user_id: i64, media_id: i64)
         "UPDATE anilist_entry SET outcome = 'apply_failed', note = ?, resolver = 0
           WHERE user_id = ? AND media_id = ?",
     )
-    .bind("Placed, but Frog could not write it. It tries again at the next sync.")
+    .bind(concat!(
+        "Placed, but ",
+        env!("BRAND_NAME"),
+        " could not write it. It tries again at the next sync."
+    ))
     .bind(user_id)
     .bind(media_id)
     .execute(pool)

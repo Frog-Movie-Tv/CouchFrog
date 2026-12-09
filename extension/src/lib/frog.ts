@@ -3,6 +3,7 @@
 
 import type { Signals } from './signals.ts';
 import type { Me, Resolution, Settings } from './types.ts';
+import { NAME } from './brand.ts';
 
 export class FrogError extends Error {
 	readonly status: number;
@@ -14,7 +15,7 @@ export class FrogError extends Error {
 }
 
 async function call<T>(s: Settings, path: string, body?: unknown): Promise<T> {
-	if (!s.url || !s.token) throw new FrogError('Connect to Frog first.', 401);
+	if (!s.url || !s.token) throw new FrogError(`Connect to ${NAME} first.`, 401);
 	let res: Response;
 	try {
 		res = await fetch(`${s.url}/api/ext/${path}`, {
@@ -28,7 +29,7 @@ async function call<T>(s: Settings, path: string, body?: unknown): Promise<T> {
 			signal: AbortSignal.timeout(15_000)
 		});
 	} catch {
-		throw new FrogError('Frog cannot be reached.', 0);
+		throw new FrogError(`${NAME} cannot be reached.`, 0);
 	}
 	const text = await res.text();
 	let parsed: unknown = null;
@@ -41,10 +42,10 @@ async function call<T>(s: Settings, path: string, body?: unknown): Promise<T> {
 		const said = (parsed as { error?: string } | null)?.error;
 		const message =
 			res.status === 401
-				? 'Frog did not accept the token. Make a new one in Settings → Connections.'
+				? `${NAME} did not accept the token. Make a new one in Settings → Connections.`
 				: res.status === 429
 					? 'Too many tries. Wait a few minutes.'
-					: (said ?? `Frog answered ${res.status}.`);
+					: (said ?? `${NAME} answered ${res.status}.`);
 		throw new FrogError(message, res.status);
 	}
 	return parsed as T;

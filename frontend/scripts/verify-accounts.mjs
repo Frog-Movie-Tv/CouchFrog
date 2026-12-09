@@ -1,8 +1,8 @@
 /**
  * Verifies accounts end to end in real Chrome: two people side by side.
  *
- *   1. the owner makes an invite on the admin page; a second person joins
- *      through the join page with it, and the link stops working,
+ *   1. a second person signs up on the sign-up page, and the same address
+ *      cannot sign up twice,
  *   2. each account sees only its own library,
  *   3. a profile stays private until its owner turns it on in Settings,
  *   4. Settings lists your devices, changes your password (other devices are
@@ -114,7 +114,7 @@ const api = (page, method, path, body) =>
 		[method, path, body]
 	);
 
-console.log('== joining with an invite ==');
+console.log('== signing up ==');
 const owner = await person();
 await signIn(owner.page, OWNER);
 await owner.page.goto(`${BASE}/admin`);
@@ -124,26 +124,34 @@ check(
 	'the owner sees themselves under People',
 	(await owner.page.locator('.users li').count()) === 1
 );
-await owner.page.getByRole('button', { name: 'Make a link' }).click();
-const link = (await owner.page.locator('.fresh code').textContent())?.trim() ?? '';
-check('an invite link is made', /\/join/.test(link), link.replace(/[A-Za-z0-9_-]{16,}/, '…'));
-await owner.page.screenshot({ path: join(out, '1-admin-invite.png'), fullPage: true });
 
 const guest = await person();
-await guest.page.goto(link);
+await guest.page.goto(`${BASE}/signup`);
 await guest.page.getByLabel('Username').fill(GUEST[0]);
+await guest.page.getByLabel('Email').fill(`${GUEST[0]}@example.test`);
 await guest.page.getByLabel('Password').fill(GUEST[1]);
-await guest.page.getByRole('button', { name: 'Create my account' }).click();
-await guest.page.waitForURL(`${BASE}/`, { timeout: 15000 }).catch(() => undefined);
-check('the second person joins and lands on Home', new URL(guest.page.url()).pathname === '/');
+await guest.page.getByRole('button', { name: 'Create account' }).click();
+await guest.page.waitForURL(/\/(welcome)?$/, { timeout: 15000 }).catch(() => undefined);
+check(
+	'the second person signs up and lands in',
+	/^\/(welcome)?$/.test(new URL(guest.page.url()).pathname)
+);
+await guest.page.screenshot({ path: join(out, '1-signed-up.png'), fullPage: true });
+// They follow each other, so each sees the other's watching.
+await api(owner.page, 'PUT', `/api/profiles/${GUEST[0]}/follow`, {});
+await api(guest.page, 'PUT', `/api/profiles/${OWNER[0]}/follow`, {});
 
 const stranger = await person();
-await stranger.page.goto(link);
+await stranger.page.goto(`${BASE}/signup`);
 await stranger.page.getByLabel('Username').fill('someone');
+await stranger.page.getByLabel('Email').fill(`${GUEST[0].toUpperCase()}@example.test`);
 await stranger.page.getByLabel('Password').fill('someone-password');
-await stranger.page.getByRole('button', { name: 'Create my account' }).click();
+await stranger.page.getByRole('button', { name: 'Create account' }).click();
 await stranger.page.waitForTimeout(1500);
-check('the same link does not work twice', new URL(stranger.page.url()).pathname !== '/');
+check(
+	'the same address does not sign up twice',
+	new URL(stranger.page.url()).pathname === '/signup'
+);
 await stranger.context.close();
 
 console.log('\n== the header at every width ==');

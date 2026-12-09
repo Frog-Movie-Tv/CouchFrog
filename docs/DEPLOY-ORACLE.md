@@ -2,8 +2,9 @@
 
 Developer and operator documentation. Nothing here is user-facing.
 
-> **Status: deployed.** Frog runs on a free Oracle instance, behind Caddy,
-> updating itself from the newest release image. The facts below were checked
+> **Status: deployed.** Production runs on a free Oracle instance
+> (`couchfrog-production`) and staging on a second (`couchfrog-staging`),
+> each behind Caddy and Cloudflare, updating itself from its image. The facts below were checked
 > on **2026-10-26** and are the basis for everything in `deploy/`. Re-check
 > anything older than a few months: free tiers move.
 
@@ -16,8 +17,8 @@ always available, where A1 rarely is.
 Frog is comfortable there — the container sits under 30 MB and the machine
 idles at about a quarter of its memory — but three things follow:
 
-- **Production only.** Staging needs another instance; `install.sh` leaves it
-  out unless asked.
+- **One Frog per machine.** Staging has a micro of its own
+  (`install.sh --staging`); the two micros are the whole free allowance.
 - **The keepalive holds no memory.** Oracle's memory test is A1-only, so on
   this shape it does a short CPU and network touch instead.
 - **Images are built natively per architecture.** amd64 is what this machine
@@ -141,27 +142,41 @@ Sources: [Discourse Meta, self-hosting on Oracle Cloud](https://meta.discourse.o
 [ithelp.ithome.com.tw](https://ithelp.ithome.com.tw/articles/10286871) ·
 [Let's Encrypt community](https://community.letsencrypt.org/t/page-not-accessible-after-installing-letsencrypt-with-certbot/135801)
 
-### DuckDNS, Let's Encrypt and Caddy (checked 2026-10-26)
+### Cloudflare in front (checked 2026-12-09)
 
-- **Wildcard certificates need the DNS-01 challenge**, which in Caddy means a
-  custom build with a DNS provider module (`caddy-dns/duckdns`). I could not
-  confirm that module's current maintenance status.
-- **We do not need wildcards.** Two plain hostnames — one for production, one
-  for staging — are satisfied by HTTP-01 on stock Caddy, with no plugin, no
-  custom image and no DuckDNS token in the server's environment. That is the
-  simpler and more durable choice, so that is the plan.
-- Let's Encrypt allows **50 certificates per registered domain per week**.
-  One source argues `duckdns.org` is on the Public Suffix List, which would
-  give each subdomain its own bucket rather than sharing one; **verify at
-  publicsuffix.org** before relying on it. Either way, two hostnames with
-  normal renewals are nowhere near the limit, and renewals are exempt from the
-  failure limits.
-- Use Caddy's **staging** ACME endpoint while testing the deploy, or a few
-  broken attempts can block issuance for up to a week.
+DuckDNS and Let's Encrypt carried Frog until 2.0. The couchfrog.com zone is
+on Cloudflare, and every name is proxied (the orange cloud), which decides
+the rest:
 
-Sources: [Caddy, Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
-(official) · [Caddy community, DuckDNS wildcard](https://caddy.community/t/setting-up-caddy-with-lets-encrypt-ssl-with-duckdns-to-serve-multiple-services-running-as-docker-containers/26361) ·
-[codewithkarani, DDNS and the Public Suffix List](https://www.codewithkarani.com/blog/ddns-subdomain-letsencrypt-rate-limit-public-suffix-list)
+- **Origin CA certificate.** Cloudflare issues a free certificate for
+  `couchfrog.com` and `*.couchfrog.com`, valid 15 years, trusted only by
+  Cloudflare. Caddy serves it from `/opt/frog/caddy/origin` and asks no
+  certificate authority for anything (`auto_https disable_certs`), so there
+  is no renewal to fail and no rate limit to hit. SSL mode **Full (strict)**.
+- **Authenticated Origin Pulls.** Cloudflare shows a client certificate to
+  the origin, signed by its shared CA (`deploy/caddy/origin-pull-ca.pem`,
+  from Cloudflare's docs, valid to 2029-11-01). Caddy refuses a handshake
+  without it, so anyone who finds a server's address and goes around
+  Cloudflare, or around Access on staging, gets nothing. Replace the file
+  before 2029.
+- **The visitor's address.** Every request comes from Cloudflare, so Caddy
+  believes `CF-Connecting-IP` from Cloudflare's published ranges only
+  (<https://www.cloudflare.com/ips/>) and hands it to Frog, which throttles
+  sign-ins by it. Re-check the ranges now and then.
+- **Nothing that rewrites pages.** Rocket Loader, Email Obfuscation, Web
+  Analytics' automatic setup and Bot Fight Mode all inject scripts, which
+  the Content-Security-Policy blocks. Leave them off.
+- **`/api/` is never cached** (a Cache Rule that bypasses it), so nothing
+  personal is kept at the edge.
+- **Staging sits behind Cloudflare Access** (Zero Trust, free up to 50
+  people), one-time PIN to the owners' addresses.
+- **Mail to `privacy@couchfrog.com`** goes through Email Routing to an
+  owner's inbox. It receives only; Frog's own mail needs `SMTP_URL`.
+
+Sources: [Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) ·
+[Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/) ·
+[Restoring visitor IPs](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/) ·
+[Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)
 
 ### GHCR and GitHub Actions on the free plan (checked 2026-10-26)
 
@@ -300,40 +315,59 @@ anything by hand, but if you are debugging later:
 sudo iptables -L INPUT -n --line-numbers   # look for a REJECT above your rules
 ```
 
-### 4. DuckDNS
+### 4. Cloudflare
 
-1. Sign in at <https://www.duckdns.org> with GitHub.
-2. Create two subdomains, one for each site, e.g. `frogtv` and `frogtv-staging`.
-3. Point both at the machine's public IP.
-4. The token on that page is not needed: two plain hostnames use the HTTP
-   challenge, so there is no DNS plugin and no token on the server.
+In the couchfrog.com zone:
+
+1. **SSL/TLS → Origin Server → Create Certificate**: Cloudflare generates the
+   key, hostnames `couchfrog.com` and `*.couchfrog.com`, 15 years, PEM. Save
+   both boxes on your own computer as `cert.pem` and `key.pem`; the key is
+   shown once. Copy them to `/opt/frog/caddy/origin/` on each machine
+   (`chmod 600` the key). They never go in the repository.
+2. On the same page, switch **Authenticated Origin Pulls** on.
+3. **SSL/TLS → Overview**: Full (strict). **Edge Certificates**: Always Use
+   HTTPS on, minimum TLS 1.2.
+4. **DNS**: proxied A records. `@`, `www`, `api` and `status` to production,
+   `stage` to staging.
+5. Leave Rocket Loader, Email Obfuscation, Web Analytics and Bot Fight Mode
+   off. **Caching → Cache Rules**: URI path starts with `/api/` → Bypass
+   cache.
+6. **Zero Trust**: the free plan, then a self-hosted Access application for
+   `stage.couchfrog.com` allowing the owners' email addresses, one-time PIN.
+7. **Email → Email Routing**: `privacy@couchfrog.com` to an owner's inbox.
 
 Check from your own machine before going further:
 
 ```bash
-dig +short frogtv.duckdns.org
+curl -sI https://couchfrog.com | head -1
 ```
 
 ### 5. Install
 
 ```bash
 ssh ubuntu@<the public IP>
-git clone https://github.com/Frog-Movie-Tv/Frog.git
-sudo ./Frog/deploy/install.sh
+git clone https://github.com/Frog-Movie-Tv/CouchFrog.git
+sudo ./CouchFrog/deploy/install.sh            # production
+sudo ./CouchFrog/deploy/install.sh --staging  # or, on the other machine, staging
 ```
 
 It installs Docker, sqlite3, age, fail2ban and unattended upgrades, fixes the
-firewall, lays out `/opt/frog`, writes the systemd units, and starts the
-keepalive. It prints what to fill in next.
+firewall, lays out `/opt/frog`, writes the systemd units, keeps SSH to keys
+only with nobody signing in as root, and starts the keepalive. It prints what
+to fill in next.
 
-### 6. Fill in the three env files
+### 6. Fill in the env files
 
 ```bash
-sudo nano /opt/frog/production/.env    # TMDB_API_KEY, TZ
-sudo nano /opt/frog/staging/.env       # the same, IMAGE_TAG=main
-sudo nano /opt/frog/caddy/.env         # the two DuckDNS names, your email
+sudo nano /opt/frog/production/.env    # TMDB_API_KEY, TZ, APP_URL, FROG_CONTACT…
+sudo nano /opt/frog/caddy/.env         # SITE_DOMAIN, STATUS_DOMAIN, API_DOMAIN
 sudo nano /opt/frog/backup.env         # AGE_RECIPIENT
 ```
+
+On staging the instance is `staging` (`IMAGE_TAG=main`,
+`APP_URL=https://stage.couchfrog.com`), its Caddy `.env` already names
+`stage.couchfrog.com`, and `backup.env` has the same `AGE_RECIPIENT` but no
+repository: staging's backups stay on staging.
 
 Generate the backup key pair **on your own computer, not the server**:
 
@@ -398,17 +432,11 @@ A backup leaves out TMDB's cached answers and the cached posters: they are
 most of the database (133 MB of 151 for a library of 611 titles) and Frog
 fetches them again by itself. That library backs up in about 3 MB.
 
-**The repository still grows**, because git keeps every backup it was ever
-sent, even after the 30-day clean-up removes them from the working tree.
-Somewhere around a gigabyte, start its history over with only the last 30
-days:
-
-```bash
-cd /opt/frog/backup-repo
-sudo git checkout -q --orphan fresh && sudo git commit -qm "backups: the last 30 days"
-sudo git branch -D main && sudo git branch -m main
-sudo GIT_SSH_COMMAND="ssh -i /opt/frog/backup-key -o IdentitiesOnly=yes" git push -f origin main
-```
+**The repository holds the last 30 days and nothing older.** Each run
+replaces its single commit and force-pushes it, so a deleted account leaves
+the backups when its last copy ages out, as the privacy page says. Only
+production pushes there. GitHub may keep unreachable objects for a while
+after; they are encrypted, and only the owners hold the key.
 
 ### 8. Start it
 
@@ -417,26 +445,26 @@ sudo GIT_SSH_COMMAND="ssh -i /opt/frog/backup-key -o IdentitiesOnly=yes" git pus
 # sudo docker login ghcr.io -u <your github user>
 
 cd /opt/frog/caddy && sudo docker compose up -d
-sudo /opt/frog/deploy/update.sh production
-sudo /opt/frog/deploy/update.sh staging
-sudo systemctl start frog-update@production.timer frog-update@staging.timer
-sudo systemctl start frog-backup@production.timer frog-backup@staging.timer
+sudo /opt/frog/deploy/update.sh production      # staging on the other machine
+sudo systemctl start frog-update@production.timer frog-backup@production.timer
 ```
 
-Use the Let's Encrypt **staging** CA for the first attempt (there is a
-commented line in `caddy/.env`), confirm HTTPS answers, then switch back and
-`docker compose up -d --force-recreate`. A handful of failed attempts against
-the real CA can block issuance for a week.
+**Closing the site for a while.** `FROG_CLOSED=on` in `/opt/frog/caddy/.env`
+and `docker compose up -d` answer every page with a short "back soon" note
+and 503 (`deploy/sites/closed`), and the API name refuses `/api/`, while Frog
+keeps running behind it. Search engines take a 503 with `Retry-After` as
+temporary. To keep an instance on a version meanwhile, set `IMAGE_TAG` to it
+and stop its `frog-update@` timer.
 
 ### 9. Check it
 
 ```bash
-curl -fsS https://frogtv.duckdns.org/healthz
-curl -fsS https://frogtv-staging.duckdns.org/healthz
+curl -fsS https://status.couchfrog.com/healthz
+curl -sI https://stage.couchfrog.com | head -1   # 302 to Access
 sudo /opt/frog/deploy/keepalive.sh status
 ```
 
-Then open production in a browser and create the owner account. **Do this
+Then open the site in a browser and create the owner account. **Do this
 immediately**: the setup screen is open to whoever reaches it first, and it
 closes for good once an account exists.
 
@@ -490,8 +518,8 @@ through steps 2–6, a new `backup-key` added to the repository as a deploy key
 Both are static pages Caddy serves on names of their own, so the status
 page still answers when Frog is down.
 
-1. Point `status.couchfrog.com` and `api.couchfrog.com` at the instance's
-   public IP (an A record each, at the domain's DNS).
+1. Point `status.couchfrog.com` and `api.couchfrog.com` at production's
+   public IP (proxied A records, step 4).
 2. Put both names in `/opt/frog/caddy/.env` as `STATUS_DOMAIN` and
    `API_DOMAIN` (see `deploy/caddy.env.example`).
 3. Re-run `install.sh` from a fresh checkout, which copies `deploy/sites`

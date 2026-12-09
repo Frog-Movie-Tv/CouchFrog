@@ -159,9 +159,9 @@
       "kind": "total",
       "group": "frog",
       "steps": [
-        { "at": 1, "key": "years.1", "name": "Anniversary", "about": "One year on Frog." },
-        { "at": 2, "key": "years.2", "name": "Two Springs", "about": "Two years on Frog." },
-        { "at": 5, "key": "years.5", "name": "Old Toad", "about": "Five years on Frog." }
+        { "at": 1, "key": "years.1", "name": "Anniversary", "about": "A year since you joined." },
+        { "at": 2, "key": "years.2", "name": "Two Springs", "about": "Two years since you joined." },
+        { "at": 5, "key": "years.5", "name": "Old Toad", "about": "Five years since you joined." }
       ]
     },
     {

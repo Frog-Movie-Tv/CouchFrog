@@ -364,7 +364,7 @@ try {
 		name: 'home-desktop-dark',
 		path: '/',
 		viewport: DESKTOP,
-		theme: 'dark'
+		theme: 'pond'
 	});
 	await shoot(browser, {
 		name: 'library-desktop-light',

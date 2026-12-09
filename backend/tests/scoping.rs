@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 
 /// Tables that gained a `user_id` in migration 0008, and personal tables
 /// added since.
-const PERSONAL: [&str; 27] = [
+const PERSONAL: [&str; 30] = [
+    "calendar_feed",
     "password_reset",
     "season_rating",
     "title_merge",
@@ -44,6 +45,8 @@ const PERSONAL: [&str; 27] = [
     "watching_with",
     "event_hidden",
     "event_seen",
+    "email_verification",
+    "follow",
 ];
 
 /// Fragments that are pasted into a statement and carry the account
@@ -59,7 +62,7 @@ const SCOPED_FRAGMENTS: [&str; 7] = [
 ];
 
 /// Statements that are global on purpose, each with its reason.
-const ALLOWED: [(&str, &str); 14] = [
+const ALLOWED: [(&str, &str); 15] = [
     (
         "SELECT t.id, x.external_id, t.kind FROM title t JOIN title_external x",
         "decides which shared AniList copies are TMDB's titles at start; reads          title_merge only to leave alone a copy somebody took apart again",
@@ -75,6 +78,10 @@ const ALLOWED: [(&str, &str); 14] = [
     (
         "DELETE FROM password_reset WHERE expires_at",
         "housekeeping: links past their expiry go at once, whoever they were for",
+    ),
+    (
+        "DELETE FROM email_verification WHERE expires_at",
+        "the worker drops every confirmation link past its hour, whoever it was for",
     ),
     (
         "SELECT t.id FROM title t LEFT JOIN title_logo_check",
@@ -221,8 +228,18 @@ fn the_activity_row_only_reads_who_may_be_seen() {
         .nth(1)
         .and_then(|rest| rest.split("\n}\n").next())
         .expect("shown_to");
-    for rule in ["u.disabled = 0", "u.profile_public = 1", "u.id <> ?"] {
+    for rule in ["u.disabled = 0", "crate::profiles::SEES", "u.id <> ?"] {
         assert!(shown.contains(rule), "shown_to no longer says {rule}");
+    }
+    // Who may see a profile is one rule, and anything it does not name is no one.
+    let profiles = fs::read_to_string(src.join("profiles.rs")).expect("read source");
+    let sees = profiles
+        .split("pub const SEES: &str = ")
+        .nth(1)
+        .and_then(|rest| rest.split("\";").next())
+        .expect("SEES");
+    for rule in ["u.id = ?1", "WHEN 'public' THEN 1", "ELSE 0 END"] {
+        assert!(sees.contains(rule), "SEES no longer says {rule}");
     }
     let activity = fs::read_to_string(src.join("activity.rs")).expect("read source");
     assert!(activity.contains("store::shown_to(pool, viewer)"));

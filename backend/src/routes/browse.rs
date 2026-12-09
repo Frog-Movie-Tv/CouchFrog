@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tokio::time::timeout;
 
 use crate::anilist;
-use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::catalog::ExternalId;
 use crate::error::{AppError, AppResult};
 use crate::routes::search::annotate_library;
@@ -30,10 +30,14 @@ pub struct MoreQuery {
 /// in the queue behind a sync, and no more.
 const ANILIST_WAIT: Duration = Duration::from_millis(3500);
 
+/// How long Books waits for AniList's manga, to leave them out: Books is
+/// already the slowest list, and a miss only shows a volume or two.
+const MANGA_FOR_BOOKS: Duration = Duration::from_millis(1500);
+
 /// People, characters, studios and manga for one search, each list on its own
 /// so a slow or failing source leaves the others standing.
 pub async fn more(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
@@ -50,7 +54,8 @@ pub async fn more(
     );
     let named = named.unwrap_or(Value::Null);
     let characters = characters(&state, term, &named).await;
-    let manga = manga(&state, auth.user_id(), term, &named).await;
+    let manga = manga(&state, viewer.user_id(), term, &named).await;
+    let anime = anime(&state, viewer.user_id(), term, &named).await;
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
         r.unwrap_or_else(|e| {
             tracing::warn!(error = %e, what, "search source failed");
@@ -62,6 +67,7 @@ pub async fn more(
         "studios": quiet(studios, "studios"),
         "characters": quiet(characters, "characters"),
         "manga": quiet(manga, "manga"),
+        "anime": quiet(anime, "anime"),
     })))
 }
 
@@ -93,14 +99,28 @@ async fn by_name(state: &AppState, term: &str) -> Option<Value> {
     }
 }
 
+/// Anime by name from AniList, by any of its names, marked with what is in
+/// the library already and held to the same listing rules as TMDB's.
+async fn anime(state: &AppState, user_id: i64, term: &str, named: &Value) -> AppResult<Vec<Value>> {
+    if named.is_null() {
+        return Ok(Vec::new());
+    }
+    let mut found = anilist::media::anime_found(state, named, term).await?;
+    crate::routes::search::listed(state, user_id, &mut found, term).await?;
+    crate::quality::one_each(&mut found);
+    Ok(found
+        .into_iter()
+        .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
+        .collect())
+}
+
 /// Manga by name from AniList, marked with what is in the library already.
 async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> AppResult<Vec<Value>> {
     if named.is_null() {
         return Ok(Vec::new());
     }
     let mut found = anilist::media::manga_found(state, named, term).await?;
-    crate::sift::sift(&mut found, term);
-    annotate_library(state, user_id, &mut found).await?;
+    crate::routes::search::listed(state, user_id, &mut found, term).await?;
     Ok(found
         .into_iter()
         .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
@@ -111,7 +131,7 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
 /// already. Its own request: Open Library is slower than TMDB, and the rest
 /// of a search does not wait for it.
 pub async fn books(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
@@ -119,10 +139,84 @@ pub async fn books(
     if term.chars().count() < 2 {
         return Ok(Json(json!({ "books": [] })));
     }
-    let mut found = crate::openlibrary::search(&state, term).await?;
-    crate::sift::sift(&mut found, term);
-    annotate_library(&state, auth.user_id(), &mut found).await?;
+    // Open Library lists manga too, often a card a volume: those are
+    // AniList's, and go to Manga. Its name search is kept a day, so this is
+    // most often the answer `more` already had.
+    let (found, named) = tokio::join!(
+        books_within(&state, term),
+        timeout(MANGA_FOR_BOOKS, by_name(&state, term))
+    );
+    let Some(found) = found? else {
+        return Ok(Json(json!({ "books": [], "pending": true })));
+    };
+    let mut found = found;
+    let manga = match named {
+        Ok(Some(named)) => anilist::media::manga_found(&state, &named, term)
+            .await
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    crate::routes::search::listed(&state, viewer.user_id(), &mut found, term).await?;
+    crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))
+}
+
+/// How long a search waits to hear whether a studio has any titles.
+const STUDIO_WAIT: Duration = Duration::from_millis(700);
+
+/// How long a search waits for Open Library before answering "still
+/// loading". The search goes on behind the answer and is kept, so asking
+/// again a moment later is answered from what it found.
+const BOOKS_WAIT: Duration = Duration::from_millis(1500);
+
+/// Names Open Library is being asked about now, so asking again while one
+/// runs waits for it rather than queueing a second call behind the first.
+static ASKING_BOOKS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Open Library's books for a name, or `None` when they take longer than
+/// `BOOKS_WAIT`.
+async fn books_within(state: &AppState, term: &str) -> AppResult<Option<Vec<SearchItem>>> {
+    let key = term.to_lowercase();
+    let running = ASKING_BOOKS
+        .lock()
+        .map(|a| a.contains(&key))
+        .unwrap_or(false);
+    if running {
+        // Someone's search for this is under way: wait for it to be kept.
+        let until = tokio::time::Instant::now() + BOOKS_WAIT;
+        while ASKING_BOOKS
+            .lock()
+            .map(|a| a.contains(&key))
+            .unwrap_or(false)
+        {
+            if tokio::time::Instant::now() >= until {
+                return Ok(None);
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    } else if let Ok(mut asking) = ASKING_BOOKS.lock() {
+        asking.push(key.clone());
+    }
+    let (owned, typed, mine) = (state.clone(), term.to_string(), !running);
+    let asked = tokio::spawn(async move {
+        let found = crate::openlibrary::search(&owned, &typed).await;
+        if mine {
+            if let Ok(mut asking) = ASKING_BOOKS.lock() {
+                asking.retain(|k| *k != typed.to_lowercase());
+            }
+        }
+        found
+    });
+    match timeout(BOOKS_WAIT, asked).await {
+        Ok(Ok(found)) => found.map(Some),
+        Ok(Err(e)) => {
+            if let Ok(mut asking) = ASKING_BOOKS.lock() {
+                asking.retain(|k| *k != key);
+            }
+            Err(AppError::Books(format!("book search stopped: {e}")))
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 /// TMDB finds people by every name they have ever gone by, so "Tom & Jerry"
@@ -296,12 +390,18 @@ async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
         let ask = !held.contains(&id);
         // A studio with no logo is asked about anyway, for a poster to wear.
         let bare = s.value["logo_path"].is_null();
+        let owned = state.clone();
         async move {
             if !ask && !bare {
                 return (true, None);
             }
-            let (has, poster) = titles_of(state, id).await;
-            (!ask || has, poster)
+            // Asked behind the answer, so a slow one is kept for next time.
+            let asked = tokio::spawn(async move { titles_of(&owned, id).await });
+            match timeout(STUDIO_WAIT, asked).await {
+                Ok(Ok((has, poster))) => (!ask || has, poster),
+                // Not known in time: a studio with a logo is given the benefit.
+                _ => (!ask || !bare, None),
+            }
         }
     });
     let answers = futures_util::future::join_all(checks).await;
@@ -481,7 +581,7 @@ pub struct PageQuery {
 /// A studio, and what it made, films and shows together, most popular first,
 /// a page at a time: everything it made, not only the first page.
 pub async fn studio(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Query(q): Query<PageQuery>,
@@ -490,7 +590,7 @@ pub async fn studio(
     // A studio AniList knows: the same page, from AniList.
     if id < 0 {
         let (mut header, mut items, more) = anilist::media::studio(&state, -id, page).await?;
-        annotate_library(&state, auth.user_id(), &mut items).await?;
+        annotate_library(&state, viewer.user_id(), &mut items).await?;
         if let Some(name) = header["name"].as_str().map(str::to_string) {
             header["logo_path"] = json!(studios::logo(&state, &name).await);
         }
@@ -522,10 +622,10 @@ pub async fn studio(
             .unwrap_or(0.0)
             .total_cmp(&a.popularity.unwrap_or(0.0))
     });
+    crate::routes::search::listed(&state, viewer.user_id(), &mut items, "").await?;
     for item in &mut items {
         item.overview = None;
     }
-    annotate_library(&state, auth.user_id(), &mut items).await?;
 
     Ok(Json(json!({
         "id": id,

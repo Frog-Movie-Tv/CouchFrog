@@ -1,6 +1,7 @@
 pub mod models;
 
 use crate::clock::Stamp;
+use crate::timing::Timed;
 use chrono::{Duration, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
@@ -14,7 +15,7 @@ const API_BASE: &str = "https://api.themoviedb.org/3";
 /// How long a cached response stays fresh. Metadata for a finished film barely
 /// changes; a show that is still airing, and the discovery lists, change often.
 pub mod ttl {
-    pub const SEARCH_MINUTES: i64 = 60;
+    pub const SEARCH_MINUTES: i64 = 24 * 60;
     pub const MOVIE_HOURS: i64 = 24 * 7;
     pub const TV_HOURS: i64 = 12;
     pub const SEASON_HOURS: i64 = 12;
@@ -199,7 +200,7 @@ impl Tmdb {
             };
         }
 
-        let resp = match self.request(path, params).send().await {
+        let resp = match self.request(path, params).timed("tmdb").await {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(%path, error = %e, "TMDB unreachable, falling back to cache");
@@ -265,7 +266,7 @@ impl Tmdb {
         }
         let mut last = String::from("no answer");
         for attempt in 0..4u32 {
-            let resp = match self.request(path, params).send().await {
+            let resp = match self.request(path, params).timed("tmdb").await {
                 Ok(r) => r,
                 Err(e) => {
                     last = e.without_url().to_string();
@@ -350,7 +351,7 @@ impl Tmdb {
         vec![
             (
                 "append_to_response",
-                "credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates".into(),
+                "credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords".into(),
             ),
             ("include_image_language", self.logo_languages()),
         ]
@@ -360,7 +361,7 @@ impl Tmdb {
         vec![
             (
                 "append_to_response",
-                "credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings"
+                "credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords"
                     .into(),
             ),
             ("include_image_language", self.logo_languages()),
@@ -500,6 +501,28 @@ impl Tmdb {
         .await
     }
 
+    /// This week's trending films or shows alone, for the front page's rows.
+    pub async fn trending_of(&self, kind: &str) -> AppResult<Value> {
+        self.get(
+            &format!("/trending/{kind}/week"),
+            &[],
+            Duration::hours(ttl::TRENDING_HOURS),
+        )
+        .await
+    }
+
+    /// The films or shows the most people have rated, ever: the front
+    /// page's all-time popular, which "top rated" is not (it favours small
+    /// titles a few people love).
+    pub async fn most_voted(&self, kind: &str) -> AppResult<Value> {
+        self.get(
+            &format!("/discover/{kind}"),
+            &[("sort_by", "vote_count.desc".into())],
+            Duration::hours(24),
+        )
+        .await
+    }
+
     /// TMDB's best rated films or shows of all time, by its own voters.
     pub async fn top_rated(&self, kind: &str, page: u32) -> AppResult<Value> {
         self.get(
@@ -584,7 +607,7 @@ impl Tmdb {
             .inner
             .http
             .get(&url)
-            .send()
+            .timed("tmdb")
             .await
             .map_err(|e| AppError::Tmdb(e.to_string()))?;
 

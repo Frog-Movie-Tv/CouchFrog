@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import {
 		DIFFICULTY,
 		LADDERS,
@@ -129,7 +130,7 @@
 			{#if card.group === 'given'}
 				<div>
 					<dt>How</dt>
-					<dd>Given by hand by the people who run this Frog</dd>
+					<dd>Given by hand by the people who run {NAME}</dd>
 				</div>
 			{:else}
 				<div>

@@ -55,6 +55,19 @@ test tooling only. What ships is the image CI builds.
 5. Merge. An administrator can override the review requirement in a genuine
    emergency; it is there for outages, not for impatience.
 
+### Merging
+
+**Use "Merge pull request" or "Squash and merge". Never "Rebase and merge".**
+
+Rebasing rewrites every commit, so the copy that lands on `main` has a
+different hash from the one on the branch. Any other branch still carrying the
+original then brings it in a second time, and git has no way to know it is the
+same change. The generated changelog shows both, which is how `0.4.6` ended up
+listing every fix twice.
+
+It is worth turning "Rebase and merge" off in the repository settings so the
+button is not there to press.
+
 ## Commit messages
 
 ```
@@ -113,9 +126,10 @@ people editing a changelog is a merge conflict every time.
 - **After 1.0, `fix` bumps the patch and `feat` the minor.** Both ship the same
   way. Every minor and major has a name of its own; `npm test` fails when two
   share one.
-- **Production follows the latest release tag, and there is no staging.**
-  Merging a pull request builds the `:main` image, which nothing live runs;
-  merging the release pull request puts it in front of people.
+- **Production follows the latest release tag; staging follows `main`.**
+  Merging a pull request builds the `:main` image, which staging runs within
+  a quarter of an hour; merging the release pull request puts it in front of
+  people.
 
 ### Cutting a big release
 

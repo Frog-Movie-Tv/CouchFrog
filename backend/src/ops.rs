@@ -160,7 +160,7 @@ pub fn payload(e: &OpsEvent) -> Value {
         "backup" => "A backup failed",
         "update" => "An update failed",
         "rollback" => "Going back after an update failed",
-        "restore" => "Frog is down after an update",
+        "restore" => concat!(env!("BRAND_NAME"), " is down after an update"),
         _ => "Something on the server failed",
     };
     json!({

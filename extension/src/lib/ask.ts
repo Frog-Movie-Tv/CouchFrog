@@ -4,11 +4,12 @@
 
 import { browser } from 'wxt/browser';
 import type { FromPopup } from './types.ts';
+import { NAME } from './brand.ts';
 
 export async function ask<T>(msg: FromPopup): Promise<T> {
 	const answer = (await browser.runtime.sendMessage(msg)) as
 		{ ok: true; value: T } | { ok: false; error: string } | undefined;
-	if (!answer) throw new Error('Frog’s extension is starting. Try again.');
+	if (!answer) throw new Error(`${NAME}’s extension is starting. Try again.`);
 	if (!answer.ok) throw new Error(answer.error);
 	return answer.value;
 }

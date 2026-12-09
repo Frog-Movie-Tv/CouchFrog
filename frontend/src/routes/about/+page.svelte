@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME, WORDMARK, pageTitle } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot, { type Pose } from '#lib/components/Mascot.svelte';
 	import { offline } from '#lib/offline.svelte';
@@ -48,6 +49,11 @@
 			href: 'https://github.com/Outfitio/Outfit-Fonts'
 		},
 		{
+			name: WORDMARK.family,
+			role: 'The wordmark, SIL Open Font Licence',
+			href: `https://fontsource.org/fonts/${WORDMARK.id === 'bricolage' ? 'bricolage-grotesque' : WORDMARK.id}`
+		},
+		{
 			name: 'Newsreader',
 			role: 'Serif option, SIL Open Font Licence',
 			href: 'https://github.com/productiontype/Newsreader'
@@ -79,16 +85,16 @@
 </script>
 
 <svelte:head>
-	<title>About · Frog</title>
+	<title>{pageTitle('About')}</title>
 </svelte:head>
 
 <div class="page about">
 	<header class="head">
-		<button class="pip" aria-label="Pip, Frog's mascot" onclick={jump}>
+		<button class="pip" aria-label="Pip, {NAME}'s mascot" onclick={jump}>
 			<Mascot {pose} size={150} />
 		</button>
 		<div>
-			<h1>Frog</h1>
+			<h1 class="wordmark">{NAME}</h1>
 			<p class="muted">
 				Version {session.status?.version ?? '—'}{codename ? ` · ${codename}` : ''}
 			</p>
@@ -151,6 +157,9 @@
 
 	<section class="block" id="credits">
 		<h2>Data</h2>
+		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
+			><img src="/tmdb.svg" alt="TMDB" width="196" height="14" /></a
+		>
 		<p class="muted">
 			Films, shows, artwork and episode listings come from
 			<a href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener">TMDB</a>
@@ -223,8 +232,8 @@
 	<section class="block">
 		<h2>Licence</h2>
 		<p class="muted">
-			Frog is open source under the MIT licence. The frog is original artwork, drawn from geometry
-			that lives in the repository.
+			{NAME} is open source under the MIT licence. The frog is original artwork, drawn from geometry that
+			lives in the repository.
 		</p>
 		<div class="actions">
 			<a class="btn" href="/whats-new">What's new</a>
@@ -356,6 +365,18 @@
 
 	.tmdb:hover {
 		text-decoration: underline;
+	}
+
+	.tmdb {
+		display: block;
+		width: fit-content;
+		margin: 4px 0 12px;
+	}
+
+	.tmdb img {
+		display: block;
+		height: 14px;
+		width: auto;
 	}
 
 	.credits {

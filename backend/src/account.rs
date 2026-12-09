@@ -108,7 +108,6 @@ pub async fn end_session(pool: &SqlitePool, user_id: i64, prefix: &str) -> AppRe
 
 /// One profile field, by its column. Only the columns named here.
 pub enum ProfileField<'a> {
-    Public(bool),
     DisplayName(Option<&'a str>),
     Bio(Option<&'a str>),
     /// The column's strip ("x% y%").
@@ -131,9 +130,6 @@ pub async fn set_profile_field(
     field: ProfileField<'_>,
 ) -> AppResult<()> {
     let query = match field {
-        ProfileField::Public(public) => {
-            sqlx::query("UPDATE app_user SET profile_public = ? WHERE id = ?").bind(public)
-        }
         ProfileField::DisplayName(name) => {
             sqlx::query("UPDATE app_user SET display_name = ? WHERE id = ?").bind(name)
         }

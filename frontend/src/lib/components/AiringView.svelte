@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { session } from '#lib/session.svelte';
 	import { untrack } from 'svelte';
 	import { api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
@@ -16,13 +17,16 @@
 	import { viewerZone } from '#lib/day';
 	import { failure, type Failure } from '#lib/failure';
 	import { airTime, clockTime, episodeCode, plural } from '#lib/format';
-	import { session } from '#lib/session.svelte';
 	import { titleHref } from '#lib/titles';
 	import type { AiringDay, AiringFilters, AiringItem } from '#lib/types';
 
 	const CANNOT_LOAD = { title: 'Could not load what is airing', hint: 'Try again in a minute.' };
 
 	let list = $state<'all' | 'mine'>('all');
+	// Your list is an account's; signed out, every show is the list.
+	$effect(() => {
+		if (!session.authenticated) list = 'all';
+	});
 	let kind = $state<'' | 'shows' | 'anime' | 'films'>('');
 	let genre = $state('');
 	let term = $state('');
@@ -68,7 +72,6 @@
 	}
 
 	$effect(() => {
-		if (!session.authenticated) return;
 		void load(filters, offset);
 	});
 
@@ -263,12 +266,14 @@
 			</p>
 		</div>
 		<div class="controls">
-			<div class="segmented" role="group" aria-label="Shows">
-				<button class="chip" class:on={list === 'all'} onclick={() => (list = 'all')}>All</button>
-				<button class="chip" class:on={list === 'mine'} onclick={() => (list = 'mine')}>
-					My list
-				</button>
-			</div>
+			{#if session.authenticated}
+				<div class="segmented" role="group" aria-label="Shows">
+					<button class="chip" class:on={list === 'all'} onclick={() => (list = 'all')}>All</button>
+					<button class="chip" class:on={list === 'mine'} onclick={() => (list = 'mine')}>
+						My list
+					</button>
+				</div>
+			{/if}
 			<div class="weekbar">
 				<button aria-label="Previous week" disabled={!canBack || loading} onclick={() => offset--}>
 					<Icon name="chevron-left" size={16} />

@@ -487,9 +487,10 @@ pub async fn remove(pool: &SqlitePool, id: i64) -> AppResult<Option<Removed>> {
         .fetch_optional(pool)
         .await?;
     if matches!(rule, Some((Some(_),))) {
-        return Err(AppError::Conflict(
-            "Frog gives this badge on its own. Rename or redraw it instead.".into(),
-        ));
+        return Err(AppError::Conflict(format!(
+            "{} gives this badge on its own. Rename or redraw it instead.",
+            crate::brand::NAME
+        )));
     }
     let mut tx = pool.begin().await?;
     // (name, description, settings, created_at, large, small, original, mime)

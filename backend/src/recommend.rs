@@ -41,7 +41,7 @@ pub async fn people(
     title_id: Option<i64>,
     kind: &str,
 ) -> AppResult<Vec<Person>> {
-    let rows: Vec<PersonRow> = sqlx::query_as(
+    let sql = format!(
         "SELECT u.id, u.username, u.display_name,
                 EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar'),
                 EXISTS (SELECT 1 FROM recommendation r
@@ -50,13 +50,20 @@ pub async fn people(
                   WHERE (r.from_user_id = ?1 AND r.to_user_id = u.id)
                      OR (r.from_user_id = u.id AND r.to_user_id = ?1))
            FROM app_user u
-          WHERE u.disabled = 0 AND u.profile_public = 1 AND u.id != ?1
+          WHERE u.disabled = 0 AND {} AND u.id != ?1
+            AND u.email_verified_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM app_user me
+                         WHERE me.id = ?1 AND me.email_verified_at IS NOT NULL)
+            AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id)
+            AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
           ORDER BY 6 IS NULL, 6 DESC, u.username COLLATE NOCASE",
-    )
-    .bind(viewer)
-    .bind(title_id)
-    .fetch_all(pool)
-    .await?;
+        crate::profiles::SEES
+    );
+    let rows: Vec<PersonRow> = sqlx::query_as(&sql)
+        .bind(viewer)
+        .bind(title_id)
+        .fetch_all(pool)
+        .await?;
     let mut out = Vec::with_capacity(rows.len());
     for (id, username, display_name, avatar, sent, _) in rows {
         if !inbox::wants(pool, id).await?.allows(kind) {

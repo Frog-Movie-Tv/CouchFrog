@@ -6,6 +6,7 @@
  * matches whatever the app looks like right now.
  */
 import type { FullStats, StatsTitle } from './types';
+import { NAME } from '#lib/brand';
 
 export const REVIEW_WIDTH = 1080;
 export const REVIEW_HEIGHT = 1920;
@@ -169,7 +170,7 @@ export async function renderReview(stats: FullStats, year: number): Promise<HTML
 	// Header
 	ctx.fillStyle = p.accent;
 	ctx.font = `700 34px ${DISPLAY}`;
-	ctx.fillText('Frog', PAD, 140);
+	ctx.fillText(NAME, PAD, 140);
 	ctx.textAlign = 'right';
 	eyebrow(ctx, 'Year in review', REVIEW_WIDTH - PAD, 138, p);
 	ctx.textAlign = 'left';

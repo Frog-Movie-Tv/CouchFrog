@@ -5,7 +5,7 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::catalog::ExternalId;
 use crate::error::{AppError, AppResult};
 use crate::shelves::{self, Rules};
@@ -53,7 +53,7 @@ fn genre_ids(name: &str) -> Vec<i64> {
 }
 
 /// The genres to offer: the one vocabulary every title is stored in.
-pub async fn genres(_: Auth) -> Json<Value> {
+pub async fn genres(_: Viewer) -> Json<Value> {
     let names: Vec<&str> = GENRES.iter().map(|g| g.0).collect();
     Json(json!({ "genres": names }))
 }
@@ -117,7 +117,7 @@ impl Filters {
             .as_deref()
             .is_some_and(|s| !matches!(s, "popular" | "rating" | "newest" | "oldest"))
         {
-            return Err(AppError::BadRequest("Frog can't sort by that.".into()));
+            return Err(AppError::BadRequest("Search can't sort by that.".into()));
         }
         let statuses = list(&q.statuses);
         if statuses
@@ -279,7 +279,7 @@ impl Filters {
 const FILTERED_PAGES: u32 = 3;
 
 pub async fn search(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<SearchQuery>,
 ) -> AppResult<Json<Value>> {
@@ -291,7 +291,7 @@ pub async fn search(
         ));
     }
     if filters.library_only() {
-        let items = from_library(&state, auth.user_id(), term, &filters).await?;
+        let items = from_library(&state, viewer.user_id(), term, &filters).await?;
         return Ok(Json(
             json!({ "page": 1, "next_page": null, "results": items }),
         ));
@@ -304,11 +304,12 @@ pub async fn search(
         named(&state, term, &filters, page).await?
     };
     if page == 1 && !term.is_empty() {
-        let known = known_titles(&state, auth.user_id(), term).await?;
+        let known = known_titles(&state, viewer.user_id(), term).await?;
         let known = known.into_iter().filter(|i| filters.matches(i)).collect();
         items = merge_known(items, known, term);
     }
-    annotate_library(&state, auth.user_id(), &mut items).await?;
+    listed(&state, viewer.user_id(), &mut items, term).await?;
+    crate::quality::one_each(&mut items);
     items.retain(|i| filters.matches_status(i));
     if page == 1 && filters.library_and_beyond() {
         let mine = Filters {
@@ -321,7 +322,7 @@ pub async fn search(
             sort: filters.sort.clone(),
             ..filters.clone()
         };
-        let mut owned = from_library(&state, auth.user_id(), term, &mine).await?;
+        let mut owned = from_library(&state, viewer.user_id(), term, &mine).await?;
         items.retain(|i| i.id.is_none() || !owned.iter().any(|o| o.id == i.id));
         owned.append(&mut items);
         items = owned;
@@ -377,9 +378,7 @@ async fn named(
     for n in page..page + pages {
         let raw = state.tmdb.search_multi(term, n).await?;
         total = raw["total_pages"].as_i64().unwrap_or(1) as u32;
-        let mut found = collect(&raw, None);
-        crate::sift::sift(&mut found, term);
-        items.extend(found);
+        items.extend(collect(&raw, None));
         last = n;
         if n >= total {
             break;
@@ -408,9 +407,7 @@ async fn discovered(
         let params = filters.discover_params(kind);
         let raw = state.tmdb.discover(kind, &params, page).await?;
         more |= raw["total_pages"].as_i64().unwrap_or(1) > i64::from(page);
-        let mut found = collect(&raw, Some(kind));
-        crate::sift::sift(&mut found, "");
-        items.extend(found);
+        items.extend(collect(&raw, Some(kind)));
     }
     if filters.sort.is_none() {
         items.sort_by(|a, b| {
@@ -475,6 +472,9 @@ async fn from_library(
         .map(|r| {
             let (status, source) = known.get(&r.id).cloned().unwrap_or_default();
             SearchItem {
+                // A library row carries no original name, so only an AniList
+                // link says anime here.
+                anime: r.kind != "manga" && matches!(source, Some(ExternalId::AniList(_))),
                 kind: r.kind,
                 tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
                 anilist_id: match source {
@@ -530,7 +530,7 @@ fn next_page(raw: &Value, page: u32) -> Option<u32> {
 /// What Search shows before anything is typed: this week's trending titles,
 /// or the best rated of all time, films and shows together, page by page.
 pub async fn trending(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<DiscoverQuery>,
 ) -> AppResult<Json<Value>> {
@@ -550,8 +550,8 @@ pub async fn trending(
         (collect(&raw, None), next_page(&raw, page))
     };
     let mut items = models::unique_items(items);
-    crate::sift::sift(&mut items, "");
-    annotate_library(&state, auth.user_id(), &mut items).await?;
+    listed(&state, viewer.user_id(), &mut items, "").await?;
+    crate::quality::one_each(&mut items);
     Ok(Json(
         serde_json::json!({ "results": items, "next_page": next }),
     ))
@@ -588,7 +588,14 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 .zip(row.external_id)
                 .and_then(|(p, k)| ExternalId::parse(&p, &k));
             let names: Vec<String> = serde_json::from_str(&row.genres_json).unwrap_or_default();
+            let anime = crate::awards::facts::is_anime(
+                &row.kind,
+                &names,
+                row.original_name.as_deref(),
+                matches!(source, Some(ExternalId::AniList(_))),
+            ) && row.kind != "book";
             let item = SearchItem {
+                anime,
                 kind: row.kind,
                 tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
                 anilist_id: match source {
@@ -685,7 +692,7 @@ fn score(item: &SearchItem, typed: &[String]) -> f64 {
     close + 100.0 * confidence + popularity * confidence + art
 }
 
-fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
+pub fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
     raw.get("results")
         .and_then(Value::as_array)
         .map(|a| {
@@ -698,6 +705,18 @@ fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
 
 /// Mark results that are already tracked, so the grid can show their status
 /// instead of offering to add them again.
+/// Mark what is in the library, then leave out what is not worth listing
+/// (`quality`), the same way for every list a person is shown.
+pub async fn listed(
+    state: &AppState,
+    user_id: i64,
+    items: &mut Vec<SearchItem>,
+    term: &str,
+) -> AppResult<()> {
+    annotate_library(state, user_id, items).await?;
+    crate::quality::screen(&state.pool, items, term).await
+}
+
 pub async fn annotate_library(
     state: &AppState,
     user_id: i64,
@@ -731,7 +750,7 @@ const BACKDROPS_MOST: usize = 24;
 /// Any film's or show's wide pictures, to choose a profile banner from. Read
 /// through the TMDB client's cache, like a title page.
 pub async fn backdrops(
-    _auth: Auth,
+    _viewer: Viewer,
     State(state): State<AppState>,
     Path((kind, tmdb_id)): Path<(String, i64)>,
 ) -> AppResult<Json<Value>> {
@@ -767,6 +786,7 @@ mod tests {
             vote_count: Some(votes),
             genre_ids: vec![35, 16],
             in_library: None,
+            anime: false,
         }
     }
 

@@ -359,9 +359,10 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
         ExternalId::Tmdb { kind, id: tmdb_id } => ensure_tmdb(state, id, kind, *tmdb_id).await,
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
         ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
-        ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(
-            "Frog reads titles from TMDB, AniList or Open Library.".into(),
-        )),
+        ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(format!(
+            "{} reads titles from TMDB, AniList or Open Library.",
+            crate::brand::NAME
+        ))),
     }
 }
 
@@ -479,6 +480,12 @@ async fn ensure_tmdb(
     let core = TitleCore::from_detail(kind, &detail)
         .ok_or_else(|| AppError::Tmdb("TMDB returned a title with no name".into()))?;
     let title_id = keep(state, id, &core, &detail).await?;
+    crate::quality::record(
+        &state.pool,
+        title_id,
+        &crate::quality::Facts::from_tmdb(kind, &detail),
+    )
+    .await?;
     Ok((title_id, detail))
 }
 
@@ -519,6 +526,12 @@ async fn ensure_anilist(state: &AppState, media_id: i64) -> AppResult<(i64, Valu
     let core = TitleCore::from_detail(&kind, &detail)
         .ok_or_else(|| AppError::AniList("AniList returned a title with no name".into()))?;
     let title_id = keep(state, &id, &core, &detail).await?;
+    crate::quality::record(
+        pool,
+        title_id,
+        &crate::quality::Facts::from_anilist(&kind, &media),
+    )
+    .await?;
     if kind == "tv" {
         upsert_episodes(pool, title_id, &crate::anilist::media::episodes(&media)).await?;
     }
@@ -550,6 +563,7 @@ async fn ensure_openlibrary(state: &AppState, work: i64) -> AppResult<(i64, Valu
     let core = TitleCore::from_detail("book", &detail)
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("Open Library gave a book no name")))?;
     let title_id = keep(state, &id, &core, &detail).await?;
+    crate::quality::record(pool, title_id, &crate::quality::Facts::from_book(&detail)).await?;
     let mut conn = pool.acquire().await?;
     for isbn in crate::openlibrary::isbns(&detail) {
         // Open Library has given two works one ISBN; the first keeps it.

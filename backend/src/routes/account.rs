@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::account::{self, ProfileField};
-use crate::auth::{self, Auth, Role};
+use crate::auth::{self, AnyAuth, Auth, Role};
 use crate::error::{AppError, AppResult};
 use crate::profiles;
 use crate::reset;
@@ -33,12 +33,21 @@ pub async fn get(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Va
             json!({ "id": id, "kind": kind, "name": name, "poster_path": poster_path })
         })
         .collect();
+    let privacy = crate::profiles::privacy(&state.pool, auth.user_id()).await?;
+    let (email, verified) = crate::signup::email_of(&state.pool, auth.user_id()).await?;
+    let pending = crate::signup::pending_email(&state.pool, auth.user_id()).await?;
     Ok(Json(json!({
         "id": auth.user_id(),
         "username": row.0,
+        "email": email,
+        "verified": verified,
+        // An address asked for and not yet confirmed: the link is on its way.
+        "pending_email": pending.filter(|p| !verified || Some(p) != email.as_ref()),
         "role": row.1,
         "created_at": row.2,
         "profile_public": row.3,
+        "visibility": privacy.visibility,
+        "hides": privacy.hides,
         "two_factor": row.4,
         "display_name": row.5,
         "bio": row.6,
@@ -103,6 +112,11 @@ pub async fn change_username(
 ) -> AppResult<Json<Value>> {
     auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
     auth::check_username(&body.username)?;
+    if auth.role() == Role::User && crate::signup::reserved(&body.username) {
+        return Err(AppError::BadRequest(
+            "That username is kept for the site itself. Pick another.".into(),
+        ));
+    }
     let name = body.username.trim();
     let _one_at_a_time = state.names.lock().await;
     if auth::username_taken(&state.pool, name, Some(auth.user_id())).await? {
@@ -110,6 +124,59 @@ pub async fn change_username(
     }
     account::set_username(&state.pool, auth.user_id(), name).await?;
     Ok(Json(json!({ "username": name })))
+}
+
+#[derive(Deserialize)]
+pub struct EmailBody {
+    pub email: String,
+    pub password: String,
+}
+
+/// A new address for the account. It takes effect once its link is opened;
+/// until then the old one stays, and so does being confirmed. Open to an
+/// account held for its email, since this is how it gives one.
+pub async fn set_email(
+    AnyAuth(auth): AnyAuth,
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<EmailBody>,
+) -> AppResult<Json<Value>> {
+    auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    let email = crate::signup::check_email(&body.email)?;
+    if crate::signup::email_taken(&state.pool, &email, Some(auth.user_id())).await? {
+        return Err(AppError::Conflict(
+            "That email already has an account.".into(),
+        ));
+    }
+    state
+        .emails
+        .admit(&crate::throttle::email_keys(auth.user_id()))
+        .map_err(auth::too_many_tries)?;
+    let base = crate::seo::origin(&headers);
+    let verify = crate::signup::start(&state, auth.user_id(), &email, &base).await?;
+    Ok(Json(json!({ "ok": true, "verify": verify })))
+}
+
+/// The confirmation link again, for an address still waiting on it.
+pub async fn resend_email(
+    AnyAuth(auth): AnyAuth,
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> AppResult<Json<Value>> {
+    let (email, verified) = crate::signup::email_of(&state.pool, auth.user_id()).await?;
+    let pending = crate::signup::pending_email(&state.pool, auth.user_id()).await?;
+    let Some(email) = pending.or(if verified { None } else { email }) else {
+        return Err(AppError::BadRequest(
+            "Nothing is waiting to be confirmed.".into(),
+        ));
+    };
+    state
+        .emails
+        .admit(&crate::throttle::email_keys(auth.user_id()))
+        .map_err(auth::too_many_tries)?;
+    let base = crate::seo::origin(&headers);
+    crate::signup::start(&state, auth.user_id(), &email, &base).await?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 pub async fn sessions(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
@@ -207,7 +274,7 @@ pub async fn set_device(
 ) -> AppResult<Json<Value>> {
     let Some(form) = FORMS.into_iter().find(|f| *f == body.form) else {
         return Err(AppError::BadRequest(
-            "That kind of device is not one Frog knows.".into(),
+            "That kind of device is not one we know.".into(),
         ));
     };
     let hash = auth::token_fingerprint(&auth.token);
@@ -244,7 +311,12 @@ pub async fn end_other_sessions(
 /// Only the fields sent change. For the text fields an empty string clears.
 #[derive(Deserialize)]
 pub struct ProfileBody {
+    /// The old switch: on is public, off is private.
     pub public: Option<bool>,
+    /// One of `profiles::VISIBILITIES`.
+    pub visibility: Option<String>,
+    /// The parts kept from everyone else, from `profiles::HIDEABLE`.
+    pub hides: Option<Vec<String>>,
     pub display_name: Option<String>,
     pub bio: Option<String>,
     pub banner_backdrop: Option<String>,
@@ -313,7 +385,14 @@ pub async fn set_profile(
     let pool = &state.pool;
     let me = auth.user_id();
     if let Some(public) = body.public {
-        account::set_profile_field(pool, me, ProfileField::Public(public)).await?;
+        let visibility = if public { "public" } else { "private" };
+        crate::profiles::set_visibility(pool, me, visibility).await?;
+    }
+    if let Some(visibility) = &body.visibility {
+        crate::profiles::set_visibility(pool, me, visibility).await?;
+    }
+    if let Some(hides) = &body.hides {
+        crate::profiles::set_hides(pool, me, hides).await?;
     }
     if let Some(name) = &body.display_name {
         let name = text(name, NAME_MAX, "your name")?;

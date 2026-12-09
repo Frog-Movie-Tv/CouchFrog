@@ -10,7 +10,7 @@
 	import { titleHref, type TitleRef } from '#lib/titles';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 	import type { Kind, Mate, Status } from '#lib/types';
-	import { KIND_ICON, KIND_LABEL, statusLabel } from '#lib/types';
+	import { KIND_ICON, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
 
 	interface Props extends HTMLAnchorAttributes {
 		kind: Kind;
@@ -158,10 +158,10 @@
 				<span class="year">{note}{year && show.showYear ? ` · ${year}` : ''}</span>
 			{:else if year && show.showYear}<span class="year">{year}</span>{/if}
 			<!-- Where it stands in your library, in words under its name, so
-		     nothing covers the picture. The dot keeps the status's colour. -->
+		     nothing covers the picture. -->
 			{#if status && show.showBadge}
 				<span class="state" data-status={status}>
-					<i aria-hidden="true"></i>{statusLabel(status, kind)}
+					<Icon name={STATUS_ICON[status]} size={12} />{statusLabel(status, kind)}
 					{#if rewatches > 0}
 						<span
 							class="again"
@@ -410,14 +410,6 @@
 
 	.with :global(svg) {
 		flex: none;
-	}
-
-	.state i {
-		flex: none;
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--status);
 	}
 
 	.again {

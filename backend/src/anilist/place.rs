@@ -1644,9 +1644,15 @@ pub async fn place(
             Some(id) => {
                 let detail = state.tmdb.tv(id).await.unwrap_or(Value::Null);
                 let name = models::str_at(&detail, "name").unwrap_or_else(|| "its show".into());
-                format!("Not out yet, and not on TMDB as part of {name} yet. Frog places it once it is.")
+                format!(
+                    "Not out yet, and not on TMDB as part of {name} yet. {} places it once it is.",
+                    crate::brand::NAME
+                )
             }
-            None => "Not out yet, and not on TMDB yet. Frog places it once it is.".to_string(),
+            None => format!(
+                "Not out yet, and not on TMDB yet. {} places it once it is.",
+                crate::brand::NAME
+            ),
         };
         return Ok(Placement {
             target: None,

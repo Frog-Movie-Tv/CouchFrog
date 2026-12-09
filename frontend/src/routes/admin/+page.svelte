@@ -1,33 +1,20 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
+	import AdminQuality from '#lib/components/AdminQuality.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Select from '#lib/components/Select.svelte';
 	import { goto } from '$app/navigation';
 	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { relativeDate, fileSize } from '#lib/format';
-	import type {
-		AdminUser,
-		InstanceInfo,
-		Invite,
-		NewInvite,
-		ResetLink,
-		ServerEvent,
-		ServerStatus
-	} from '#lib/types';
+	import type { AdminUser, InstanceInfo, ResetLink, ServerEvent, ServerStatus } from '#lib/types';
 
-	let invites = $state<Invite[]>([]);
-	let loading = $state(true);
 	let denied = $state(false);
-	let busy = $state(false);
-
-	let role = $state<'user' | 'admin'>('user');
-	let days = $state('7');
-	/** Shown once, right after it is made: the server keeps only a hash. */
-	let fresh = $state<NewInvite | null>(null);
+	/** Who to find: a name or an email, matched on the server. */
+	let find = $state('');
 
 	/** The same: a reset link is shown once, with who it is for. */
 	let reset = $state<{ username: string; link: ResetLink } | null>(null);
@@ -64,18 +51,40 @@
 		return parts.join(' · ');
 	});
 
-	const openInvites = $derived(invites.filter((i) => i.state === 'open'));
-	const pastInvites = $derived(invites.filter((i) => i.state !== 'open'));
-
 	async function loadPeople() {
 		try {
 			[users, instance, server] = await Promise.all([
-				api.adminUsers().then((r) => r.users),
+				api.adminUsers(find.trim()).then((r) => r.users),
 				api.instance(),
 				api.server()
 			]);
-		} catch {
-			// The invites request already reports a refusal.
+			denied = false;
+		} catch (e) {
+			denied = e instanceof ApiError && e.status === 403;
+			if (!denied) toasts.error(e);
+		}
+	}
+
+	/** Typing narrows the list once it pauses, by name or email. */
+	let finding: ReturnType<typeof setTimeout> | undefined;
+	function findPeople() {
+		clearTimeout(finding);
+		finding = setTimeout(async () => {
+			try {
+				users = (await api.adminUsers(find.trim())).users;
+			} catch (e) {
+				toasts.error(e);
+			}
+		}, 250);
+	}
+
+	/** Their name, bio and pictures go; what they track stays. */
+	async function clearProfile(user: AdminUser) {
+		try {
+			await api.clearProfile(user.id);
+			toasts.push(`${user.username}'s profile is cleared`);
+		} catch (e) {
+			toasts.error(e);
 		}
 	}
 
@@ -162,46 +171,9 @@
 
 	const size = fileSize;
 
-	async function load() {
-		loading = true;
-		try {
-			invites = (await api.invites()).invites;
-			denied = false;
-		} catch (e) {
-			denied = e instanceof ApiError && e.status === 403;
-			if (!denied) toasts.push(e instanceof Error ? e.message : 'Could not load invites');
-		} finally {
-			loading = false;
-		}
-	}
-
 	$effect(() => {
-		load();
-		loadPeople();
+		void loadPeople();
 	});
-
-	async function create() {
-		busy = true;
-		try {
-			fresh = await api.createInvite(role, Number(days));
-			await load();
-		} catch (e) {
-			toasts.push(e instanceof Error ? e.message : 'Could not make an invite');
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function revoke(invite: Invite) {
-		try {
-			await api.revokeInvite(invite.id);
-			if (fresh && invite.state === 'open') fresh = null;
-			await load();
-			toasts.push('Invite withdrawn');
-		} catch (e) {
-			toasts.push(e instanceof Error ? e.message : 'Could not withdraw it');
-		}
-	}
 
 	function linkFor(invite: { path: string }): string {
 		return `${location.origin}${invite.path}`;
@@ -256,6 +228,11 @@
 							items.push({ label: 'Reset link', icon: 'link', run: () => makeReset(user) });
 						}
 						items.push({
+							label: 'Clear profile',
+							icon: 'user',
+							run: () => clearProfile(user)
+						});
+						items.push({
 							label: user.disabled ? 'Switch on' : 'Switch off',
 							icon: user.disabled ? 'eye' : 'eye-off',
 							run: () => setDisabled(user, !user.disabled)
@@ -273,18 +250,10 @@
 			ev
 		);
 	}
-
-	function when(iso: string): string {
-		return new Date(iso).toLocaleDateString(undefined, {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
 </script>
 
 <svelte:head>
-	<title>Administration · Frog</title>
+	<title>{pageTitle('Administration')}</title>
 </svelte:head>
 
 <div class="page">
@@ -352,7 +321,17 @@
 			<section class="block">
 				<div class="block-head">
 					<h2>People</h2>
-					<a class="btn ghost small" href="#invite"><Icon name="user-plus" size={15} /> Invite</a>
+					<label class="find">
+						<Icon name="search" size={15} />
+						<input
+							class="input"
+							type="search"
+							placeholder="Name or email"
+							aria-label="Find someone"
+							bind:value={find}
+							oninput={findPeople}
+						/>
+					</label>
 				</div>
 				<ul class="users list-pane">
 					{#each users as user (user.id)}
@@ -370,7 +349,11 @@
 											]}</span
 										>
 										{#if user.disabled}<span class="role off-label">Switched off</span>{/if}
+										{#if !user.email}<span class="role off-label">No email</span>
+										{:else if !user.verified}<span class="role off-label">Email not confirmed</span
+											>{/if}
 									</span>
+									{#if user.email}<span class="faint email">{user.email}</span>{/if}
 									<span class="faint">
 										{user.titles === 1 ? '1 title' : `${user.titles.toLocaleString()} titles`}
 										· {user.last_sign_in
@@ -407,101 +390,17 @@
 			</section>
 
 			<div class="col">
-				<section class="block" id="invite">
-					<h2>Invite someone</h2>
-					<div class="invite card">
-						<div class="invite-head">
-							<span class="kpi-icon" aria-hidden="true"><Icon name="ticket" size={18} /></span>
-							<p class="muted">
-								A link that works once and then stops. Nobody can create an account without one.
-							</p>
-						</div>
-						<div class="row">
-							<label class="field">
-								<span>Role</span>
-								<Select
-									value={role}
-									label="Role"
-									onchange={(v) => (role = v as 'user' | 'admin')}
-									options={[
-										{ value: 'user', label: 'Member' },
-										...(owner ? [{ value: 'admin', label: 'Administrator' }] : [])
-									]}
-								/>
-							</label>
-
-							<label class="field">
-								<span>Expires after</span>
-								<Select
-									value={days}
-									label="Expires after"
-									onchange={(v) => (days = v)}
-									options={[
-										{ value: '1', label: 'A day' },
-										{ value: '7', label: 'A week' },
-										{ value: '30', label: 'A month' }
-									]}
-								/>
-							</label>
-
-							<button class="btn primary" onclick={create} disabled={busy}>
-								{busy ? 'Making it…' : 'Make a link'}
-							</button>
-						</div>
-					</div>
-
-					{#if fresh}
-						<div class="fresh card">
-							<p>
-								<strong>Copy this now.</strong> It is shown once — Frog keeps only a fingerprint of it.
-							</p>
-							<code>{linkFor(fresh)}</code>
-							<button class="btn" onclick={() => copy(linkFor(fresh!))}>
-								<Icon name="copy" size={15} />
-								Copy link
-							</button>
-						</div>
-					{/if}
-				</section>
-
-				<section class="block">
-					<h2>Invites</h2>
-					{#if loading}
-						<p class="muted">Loading…</p>
-					{:else if invites.length === 0}
-						<Empty art="none" title="No invites yet" hint="Make one above to let somebody in." />
-					{:else}
-						{#if openInvites.length}
-							<ul class="invites list-pane">
-								{#each openInvites as invite (invite.id)}
-									{@render inviteRow(invite)}
-								{/each}
-							</ul>
-						{:else}
-							<p class="faint">No open invites.</p>
-						{/if}
-						{#if pastInvites.length}
-							<details class="past">
-								<summary>
-									<Icon name="chevron-right" size={14} />
-									Used and expired <span class="faint">{pastInvites.length}</span>
-								</summary>
-								<ul class="invites list-pane">
-									{#each pastInvites as invite (invite.id)}
-										{@render inviteRow(invite)}
-									{/each}
-								</ul>
-							</details>
-						{/if}
-					{/if}
-				</section>
-
 				<section class="block" id="events">
 					<h2>Events</h2>
 					<AdminEvents />
 				</section>
 			</div>
 			<div class="col">
+				<section class="block" id="listing">
+					<h2>Listing</h2>
+					<AdminQuality />
+				</section>
+
 				<section class="block">
 					<h2>This instance</h2>
 					<dl class="facts card">
@@ -603,28 +502,6 @@
 	{/if}
 </div>
 
-{#snippet inviteRow(invite: Invite)}
-	<li>
-		<div>
-			<strong>{invite.role === 'admin' ? 'Administrator' : 'Member'}</strong>
-			<span class="state {invite.state}">{invite.state}</span>
-		</div>
-		<p class="muted">
-			{#if invite.state === 'used'}
-				Used by {invite.used_by ?? 'someone'} on {when(invite.used_at ?? '')}
-			{:else if invite.state === 'expired'}
-				Expired on {when(invite.expires_at)}
-			{:else}
-				Expires on {when(invite.expires_at)}
-			{/if}
-			{#if invite.created_by}· made by {invite.created_by}{/if}
-		</p>
-		{#if invite.state === 'open'}
-			<button class="btn ghost" onclick={() => revoke(invite)}>Withdraw</button>
-		{/if}
-	</li>
-{/snippet}
-
 {#snippet outcome(event: ServerEvent)}
 	<span class="outcome" class:failed={!event.ok}>
 		{#if !event.ok}<Icon name="x" size={14} />{/if}
@@ -708,12 +585,6 @@
 		gap: 12px;
 	}
 
-	.small {
-		min-height: 32px;
-		padding: 0 12px;
-		font-size: 0.8rem;
-	}
-
 	.name-line {
 		display: flex;
 		flex-wrap: wrap;
@@ -743,50 +614,25 @@
 		background: color-mix(in srgb, var(--bad) 14%, transparent);
 	}
 
+	.email {
+		display: block;
+		font-size: 0.8rem;
+	}
+
+	.find {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--text-faint);
+	}
+
+	.find .input {
+		width: min(240px, 50vw);
+		padding: 7px 10px;
+	}
+
 	.avatar[data-role='owner'] {
 		box-shadow: 0 0 0 2px var(--accent);
-	}
-
-	.invite {
-		display: grid;
-		gap: 4px;
-		padding: 16px 0 0;
-	}
-
-	.invite-head {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 0 18px;
-	}
-
-	.invite-head .kpi-icon {
-		margin: 0;
-	}
-
-	.invite-head p {
-		margin: 0;
-		font-size: 0.88rem;
-	}
-
-	.past summary {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 4px 10px;
-		font-size: 0.88rem;
-		font-weight: 600;
-		color: var(--text-dim);
-		cursor: pointer;
-		list-style: none;
-	}
-
-	.past summary::-webkit-details-marker {
-		display: none;
-	}
-
-	.past[open] summary :global(svg) {
-		transform: rotate(90deg);
 	}
 
 	.outcome {
@@ -802,7 +648,7 @@
 		color: var(--bad);
 	}
 
-	/* People across the top; under it two steady columns, inviting on the
+	/* People across the top; under it two steady columns, events on the
 	   left and the instance on the right, each section starting on the same
 	   line as its neighbour instead of wherever the grid left room. */
 	.sections {
@@ -848,14 +694,6 @@
 		font-size: 0.9rem;
 	}
 
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px;
-		align-items: end;
-		padding: 16px 18px;
-	}
-
 	.fresh {
 		display: grid;
 		gap: 10px;
@@ -881,54 +719,6 @@
 
 	.fresh .btn {
 		justify-self: start;
-	}
-
-	.invites {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	.invites li {
-		padding: 14px 18px;
-		display: grid;
-		gap: 4px;
-	}
-
-	.invites li > div {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.invites p {
-		margin: 0;
-		font-size: 0.85rem;
-	}
-
-	.invites .btn {
-		justify-self: start;
-		margin-top: 6px;
-	}
-
-	.state {
-		display: inline-block;
-		font-size: 0.78rem;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: var(--bg-elev-2);
-	}
-
-	.state::first-letter {
-		text-transform: uppercase;
-	}
-
-	.state.open {
-		color: var(--good);
-	}
-
-	.state.expired {
-		color: var(--text-faint);
 	}
 
 	.facts {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand';
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { goto } from '$app/navigation';
 	import { api, img } from '#lib/api';
@@ -351,7 +352,7 @@
 </script>
 
 <svelte:head>
-	<title>Import · Frog</title>
+	<title>{pageTitle('Import')}</title>
 </svelte:head>
 
 <div class="page">

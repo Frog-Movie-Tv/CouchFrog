@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NAME } from '#lib/brand';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api';
 	import { conditionText } from '#lib/badge-board';
@@ -93,7 +94,7 @@
 
 	/** How a badge is earned, in a few words. */
 	function how(badge: AdminBadge): string {
-		if (badge.rule) return 'Frog gives it on its own';
+		if (badge.rule) return `${NAME} gives it on its own`;
 		if (badge.condition) return `On its own at ${conditionText(badge.condition)}`;
 		return 'Given by hand';
 	}
@@ -145,7 +146,7 @@
 	</div>
 	<div class="stat card">
 		<strong>{own.length.toLocaleString()}</strong>
-		<span class="faint">of Frog’s own</span>
+		<span class="faint">of {NAME}’s own</span>
 	</div>
 	<div class="stat card">
 		<strong>{givenOut.toLocaleString()}</strong>
@@ -162,7 +163,7 @@
 			Made here <span class="faint">{made.length}</span>
 		</button>
 		<button class:on={tab === 'own'} onclick={() => (tab = 'own')}>
-			Frog’s own <span class="faint">{own.length}</span>
+			{NAME}’s own <span class="faint">{own.length}</span>
 		</button>
 	</div>
 	<div class="searchbar">
@@ -191,8 +192,8 @@
 
 {#if tab === 'own'}
 	<p class="faint lead">
-		Frog gives these on its own, for milestones and moments. Rename or redraw any of them; their
-		rules stay as they are.
+		{NAME} gives these on its own, for milestones and moments. Rename or redraw any of them; their rules
+		stay as they are.
 	</p>
 {/if}
 
@@ -200,7 +201,9 @@
 	<p class="waiting card">
 		<Icon name="info" size={16} />
 		<span>
-			{waiting.length === 1 ? 'One of Frog’s badges is' : `${waiting.length} of Frog’s badges are`}
+			{waiting.length === 1
+				? `One of ${NAME}’s badges is`
+				: `${waiting.length} of ${NAME}’s badges are`}
 			waiting for a name a badge made here already has: {waiting.map((w) => w.name).join(', ')}.
 			Rename yours to let {waiting.length === 1 ? 'it' : 'them'} in.
 		</span>
@@ -213,7 +216,7 @@
 	<Empty
 		art="rest"
 		title="No badges made here yet"
-		hint="Draw one from any picture, then give it out by hand or let Frog give it once a count is reached."
+		hint="Draw one from any picture, then give it out by hand or let {NAME} give it once a count is reached."
 	>
 		<button class="btn primary" onclick={() => (editing = null)}>
 			<Icon name="plus" size={16} /> New badge
@@ -305,7 +308,7 @@
 		</div>
 		{#if giving?.condition}
 			<p class="faint small hint">
-				Frog gives it again to anyone still at {conditionText(giving.condition)}.
+				{NAME} gives it again to anyone still at {conditionText(giving.condition)}.
 			</p>
 		{/if}
 		<ul class="choices">

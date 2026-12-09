@@ -18,7 +18,8 @@ export default defineConfig({
 			csp: {
 				mode: 'hash',
 				directives: {
-					'script-src': ['self']
+					// Turnstile, the check at sign-up and sign-in, is Cloudflare's script.
+					'script-src': ['self', 'https://challenges.cloudflare.com']
 				}
 			}
 		})
@@ -31,6 +32,9 @@ export default defineConfig({
 	},
 	server: {
 		port: 5173,
+		// brand.json sits at the root of the repository, beside the backend
+		// that reads it too.
+		fs: { allow: ['.', '../brand.json'] },
 		// In dev the Rust API runs separately; proxying keeps cookies same-origin.
 		proxy: {
 			'/api': 'http://127.0.0.1:8080',

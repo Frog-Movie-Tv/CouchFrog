@@ -63,7 +63,7 @@ pub async fn export_json(
 ) -> AppResult<impl IntoResponse> {
     let body = transfer::library_json(&state, auth.user_id()).await?;
     Ok(download(
-        "frog-library.json",
+        &format!("{}-library.json", crate::brand::SLUG),
         "application/json; charset=utf-8",
         serde_json::to_string_pretty(&body)?,
     ))
@@ -73,7 +73,7 @@ pub async fn export_json(
 pub async fn export_csv(auth: Auth, State(state): State<AppState>) -> AppResult<impl IntoResponse> {
     let body = transfer::library_csv(&state, auth.user_id()).await?;
     Ok(download(
-        "frog-library.csv",
+        &format!("{}-library.csv", crate::brand::SLUG),
         "text/csv; charset=utf-8",
         body,
     ))

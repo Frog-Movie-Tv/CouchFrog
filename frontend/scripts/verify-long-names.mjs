@@ -101,13 +101,14 @@ await call('me', 'POST', '/api/auth/setup', {
 	password: PASSWORD,
 	remember: true
 });
-const invite = await (await call('me', 'POST', '/api/invites', { role: 'user' })).json();
-await call('pal', 'POST', '/api/auth/register', {
+await call('pal', 'POST', '/api/auth/signup', {
 	username: 'friend',
+	email: 'friend@example.test',
 	password: PASSWORD,
-	invite: invite.code,
 	remember: true
 });
+await call('me', 'PUT', '/api/profiles/friend/follow', {});
+await call('pal', 'PUT', '/api/profiles/ordinary/follow', {});
 const person = { public: true, display_name: 'A Friend', bio: 'Watches everything.' };
 await call('me', 'PUT', '/api/account/profile', person);
 await call('pal', 'PUT', '/api/account/profile', person);
