@@ -231,6 +231,31 @@ fn the_activity_row_only_reads_who_may_be_seen() {
     for rule in ["u.disabled = 0", "crate::profiles::SEES", "u.id <> ?"] {
         assert!(shown.contains(rule), "shown_to no longer says {rule}");
     }
+    // Everyone on Activity shows strangers too, so a kept-back library stays out.
+    let everyone = store
+        .split("pub async fn shown_to_everyone")
+        .nth(1)
+        .and_then(|rest| {
+            rest.split(
+                "
+}
+",
+            )
+            .next()
+        })
+        .expect("shown_to_everyone");
+    for rule in [
+        "u.disabled = 0",
+        "crate::profiles::SEES",
+        "u.id <> ?",
+        "email_verified_at IS NOT NULL",
+        "library",
+    ] {
+        assert!(
+            everyone.contains(rule),
+            "shown_to_everyone no longer says {rule}"
+        );
+    }
     // Who may see a profile is one rule, and anything it does not name is no one.
     let profiles = fs::read_to_string(src.join("profiles.rs")).expect("read source");
     let sees = profiles

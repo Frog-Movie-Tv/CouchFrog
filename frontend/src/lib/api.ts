@@ -537,9 +537,9 @@ export const api = {
 	pinEvent: (slug: string, at: string | null) =>
 		send<{ pinned: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/pin`, { at }),
 	/** Everyone's activity, all of it, a page before `before` at a time. */
-	allActivity: (before?: string | null) =>
+	allActivity: (before?: string | null, who: 'everyone' | 'following' = 'everyone') =>
 		get<{ items: ActivityItem[]; next: string | null }>(
-			`/api/activity${qs({ before: before ?? undefined })}`
+			`/api/activity${qs({ before: before ?? undefined, who })}`
 		),
 
 	matchImport: (items: unknown[]) =>

@@ -361,6 +361,31 @@ async fn people(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<store::ShownAcc
     Ok(people)
 }
 
+/// Whose watches Activity's page reads: the people the viewer follows, or
+/// everyone they may see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Who {
+    #[default]
+    Everyone,
+    Following,
+}
+
+async fn people_for(
+    pool: &SqlitePool,
+    viewer: i64,
+    who: Who,
+) -> AppResult<Vec<store::ShownAccount>> {
+    match who {
+        Who::Following => people(pool, viewer).await,
+        Who::Everyone => {
+            let mut people = vec![store::myself(pool, viewer).await?];
+            people.extend(store::shown_to_everyone(pool, viewer).await?);
+            Ok(people)
+        }
+    }
+}
+
 /// The row for one viewer: themselves and everyone they may see, each
 /// person's newest day of each title.
 pub async fn feed(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<Card>> {
@@ -403,6 +428,7 @@ const MOST_WATCHES: i64 = 25_600;
 pub async fn everything(
     pool: &SqlitePool,
     viewer: i64,
+    who: Who,
     before: Option<&str>,
     limit: usize,
 ) -> AppResult<(Vec<Card>, Option<String>)> {
@@ -412,7 +438,7 @@ pub async fn everything(
         .and_then(|b| end_of_day(b, zone))
         .unwrap_or_else(|| "9999".into());
     let mut cards = Vec::new();
-    let people = people(pool, viewer).await?;
+    let people = people_for(pool, viewer, who).await?;
     for person in &people {
         let mut want = PAGE_WATCHES;
         loop {

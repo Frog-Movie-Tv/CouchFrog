@@ -4761,6 +4761,39 @@ async fn hidden_parts_of_a_profile_stay_with_its_owner() {
     );
 }
 
+/// Activity's Everyone shows an open profile nobody follows; Following does
+/// not, and a library kept back keeps its owner out of Everyone too.
+#[tokio::test]
+async fn activity_reads_everyone_or_only_whom_you_follow() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    let (code, _, _) = h.delete("/api/profiles/zjef/follow", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+
+    let names = |body: &Value| -> Vec<String> {
+        body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["who"]["username"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
+    assert_eq!(names(&everyone), ["zjef"], "{everyone}");
+    let (_, following) = h.get("/api/activity?who=following", Some(&owner)).await;
+    assert!(names(&following).is_empty(), "{following}");
+
+    h.put(
+        "/api/account/profile",
+        json!({ "hides": ["library"] }),
+        Some(&member),
+    )
+    .await;
+    let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
+    assert!(names(&everyone).is_empty(), "{everyone}");
+}
+
 #[tokio::test]
 async fn a_private_profile_never_reaches_the_activity_row() {
     let h = Harness::new().await;

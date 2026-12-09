@@ -21,6 +21,15 @@
 
 	let { profile, tab }: Props = $props();
 
+	let nav: HTMLElement | undefined = $state();
+
+	/* A tab keeps the page where it is: jumping to the top on every tap threw
+	   a phone back above the header each time. Only when the tabs have
+	   scrolled out of sight does the page come back to them. */
+	function keepPlace() {
+		if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
+	}
+
 	const banner = $derived(
 		profile.banner ?? (profile.banner_backdrop ? img(profile.banner_backdrop, 'w1280') : null)
 	);
@@ -157,9 +166,14 @@
 		{/if}
 	</div>
 
-	<nav class="tabs segmented" aria-label="Profile">
+	<nav class="tabs segmented" aria-label="Profile" bind:this={nav} data-sveltekit-reset="false">
 		{#each tabs as t (t.id)}
-			<a href={t.href} class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined}>
+			<a
+				href={t.href}
+				onclick={keepPlace}
+				class:on={tab === t.id}
+				aria-current={tab === t.id ? 'page' : undefined}
+			>
 				{t.label}
 			</a>
 		{/each}
@@ -425,6 +439,7 @@
 
 	/* The shared segmented control, on the page's own column. */
 	.tabs {
+		scroll-margin-top: 84px;
 		margin: 22px 0 0 max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
 		max-width: calc(100% - 2 * var(--page-pad));
 	}

@@ -37,6 +37,8 @@ pub async fn activity(auth: Auth, State(state): State<AppState>) -> AppResult<Js
 pub struct EverythingQuery {
     before: Option<String>,
     limit: Option<usize>,
+    #[serde(default)]
+    who: crate::activity::Who,
 }
 
 /// All of it, page by page, for the Activity page.
@@ -46,8 +48,13 @@ pub async fn all_activity(
     axum::extract::Query(q): axum::extract::Query<EverythingQuery>,
 ) -> AppResult<Json<Value>> {
     let limit = q.limit.unwrap_or(40).clamp(1, 100);
-    let (items, next) =
-        crate::activity::everything(&state.pool, auth.user_id(), q.before.as_deref(), limit)
-            .await?;
+    let (items, next) = crate::activity::everything(
+        &state.pool,
+        auth.user_id(),
+        q.who,
+        q.before.as_deref(),
+        limit,
+    )
+    .await?;
     Ok(Json(json!({ "items": items, "next": next })))
 }

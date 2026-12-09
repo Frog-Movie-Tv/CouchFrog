@@ -113,6 +113,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - The status page shows each service's uptime over the last day at a glance, and the API guide reads like documentation, covering only what you can call with a personal token.
 
+- Activity shows everyone or only the people you follow.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight
@@ -139,6 +141,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The logo and icons update as soon as CouchFrog does, instead of an older frog lingering.
 
 - Airing gives a time to many more shows, such as soaps and weekly shows that used to read time TBA.
+
+- On a phone, switching a profile's tabs keeps your place instead of jumping back to the top.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
