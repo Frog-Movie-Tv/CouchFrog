@@ -56,6 +56,59 @@
 	}
 }
 
+# The status page and the API guide: static pages Caddy serves itself, so the
+# status page still loads, and says so, when Frog is down. Each passes only
+# what it reads on to Frog. Their Content-Security-Policy is a meta tag in
+# each page: the audit expects exactly one policy header in this file, the
+# app's.
+(pages) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	# Shared by both pages.
+	@shared path /common.css /icon.svg
+	handle @shared {
+		root * /srv/sites
+		file_server
+	}
+}
+
+{$STATUS_DOMAIN} {
+	import pages
+	@frog path /status.json /healthz
+	handle @frog {
+		reverse_proxy frog-production:8080
+	}
+	handle {
+		root * /srv/sites/status
+		file_server
+	}
+}
+
+{$API_DOMAIN} {
+	import pages
+	# The token routes, tried from the guide. Sign-in throttling needs the
+	# caller's address, as on the main site.
+	@frog path /api/* /healthz /status.json
+	handle @frog {
+		reverse_proxy frog-production:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		root * /srv/sites/api
+		file_server
+	}
+}
+
 {$STAGING_DOMAIN} {
 	import common frog-staging
 	log {

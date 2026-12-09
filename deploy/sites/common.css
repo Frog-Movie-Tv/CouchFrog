@@ -1,0 +1,124 @@
+/* Shared by the status page and the API guide. Frog's dark tokens, kept
+   small: neither page loads anything from another origin. */
+:root {
+	--bg: #05060b;
+	--bg-elev: #12131a;
+	--bg-elev-2: #1c1d26;
+	--line: #2a2b36;
+	--text: #f5f5f7;
+	--text-dim: #c3c3cc;
+	--text-faint: #9a9aa6;
+	--accent: #3d9bff;
+	--up: #4cc38a;
+	--slow: #e8b339;
+	--down: #ef5b5b;
+	--none: #3a3b47;
+	--radius: 14px;
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font:
+		15px/1.55 system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	overflow-wrap: anywhere;
+}
+
+a {
+	color: var(--accent);
+}
+
+code,
+pre {
+	font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+	font-size: 0.9em;
+}
+
+.wrap {
+	max-width: 860px;
+	margin: 0 auto;
+	padding: 32px 20px 64px;
+}
+
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 28px;
+	color: var(--text);
+	text-decoration: none;
+	font-weight: 650;
+	font-size: 18px;
+}
+
+.brand img {
+	width: 32px;
+	height: 32px;
+}
+
+.brand span {
+	color: var(--text-faint);
+	font-weight: 500;
+}
+
+h1 {
+	font-size: 28px;
+	line-height: 1.2;
+	margin: 0 0 6px;
+}
+
+h2 {
+	font-size: 18px;
+	margin: 36px 0 12px;
+}
+
+.dim {
+	color: var(--text-dim);
+}
+
+.faint {
+	color: var(--text-faint);
+	font-size: 13px;
+}
+
+.card {
+	background: var(--bg-elev);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 16px 18px;
+}
+
+.dot {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--none);
+	flex: none;
+}
+
+.dot.up {
+	background: var(--up);
+}
+.dot.slow {
+	background: var(--slow);
+}
+.dot.down {
+	background: var(--down);
+}
+
+footer {
+	margin-top: 48px;
+	color: var(--text-faint);
+	font-size: 13px;
+}
