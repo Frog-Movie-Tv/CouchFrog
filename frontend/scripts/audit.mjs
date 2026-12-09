@@ -270,7 +270,8 @@ for (const viewport of [
 
 	const page = await context.newPage();
 	page.on('console', (msg) => {
-		if (msg.type() === 'error') problems.push(`[${viewport.name}] console: ${msg.text()}`);
+		if (msg.type() === 'error')
+			problems.push(`[${viewport.name}] console on ${new URL(page.url()).pathname}: ${msg.text()}`);
 	});
 	page.on('pageerror', (err) => problems.push(`[${viewport.name}] uncaught: ${err.message}`));
 	page.on('response', (res) => {
@@ -319,7 +320,9 @@ for (const viewport of [
 	const outside = await visitor.newPage();
 	outside.on('console', (msg) => {
 		if (msg.type() === 'error')
-			problems.push(`[${viewport.name}, signed out] console: ${msg.text()}`);
+			problems.push(
+				`[${viewport.name}, signed out] console on ${new URL(outside.url()).pathname}: ${msg.text()}`
+			);
 	});
 	outside.on('pageerror', (err) =>
 		problems.push(`[${viewport.name}, signed out] uncaught: ${err.message}`)

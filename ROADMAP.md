@@ -141,6 +141,11 @@ cookies, no cross-origin answers, a non-root container, nightly backups
 off the server. Git history holds no `.env` and no key, and the built app
 carries none.
 
+Done on `chore/couchfrog-audit`: every feature the plan names checked
+wherever it appears, in `docs/AUDIT-2.0.md`; two unused files removed.
+Nothing else was unused: every route has a caller, every variable is read,
+every dependency is used.
+
 Left from privacy and security:
 
 - **A title kept private.** A flag on the library entry, left out of
@@ -162,11 +167,6 @@ Left from the search rework:
 
 The rest, in order:
 
-- **Audit and cleanup.** Every feature checked everywhere it appears
-  (Continue reading on profiles, one navigation, wording by media type,
-  title page facts, books at the same level as the rest, Characters and
-  Studios finished or hidden); unused code, variables and dependencies
-  gone.
 - **Launch.** Cloudflare DNS and redirects from the DuckDNS name, `/v1`
   API behind `API_URL`, `/health` and `/ready` for the status page,
   per-user iCal feeds, accessibility and phone passes, Playwright smoke

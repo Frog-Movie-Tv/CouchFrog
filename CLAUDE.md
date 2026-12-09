@@ -148,7 +148,7 @@ brand.json              the product's name, tagline, colours and wordmark face; 
   docs/ANILIST.md).
 - **Before adding a helper, look for the one that exists.** Status words,
   merging (`transfer::merged_status`), release rules (`release.rs`), CSV
-  (`lib/import/common.ts`), downloads (`lib/download.ts`) each have one home.
+  (`lib/import/common.ts`) and exports (`transfer/export.rs`) each have one home.
 - **Split a file when it does two unrelated jobs, not because it is long.**
   `anilist/place.rs` and `import/netflix.ts` are long and cohesive. No
   catch-all `utils` modules, and no trait or layer that has one
