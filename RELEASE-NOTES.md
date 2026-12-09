@@ -96,9 +96,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Activity's days read like the rest of Frog: the day's name with its date
   beside it, on glass only while it rides under the bar.
 
-- Calendar days wear their shows: the whole day takes the poster and colour
-  of what is on, split corner to corner when two share it.
-
 - A calmer event on Home: when it opens, the countdown and how many
   essentials you have seen, with one button to catch up.
 
