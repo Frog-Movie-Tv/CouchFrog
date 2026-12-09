@@ -719,7 +719,10 @@ part you are about to touch; change it when the code changes.
   listed, a film's runtime until a watch or Completed; a title not out yet
   has none. A spine's width follows the whole length on a log scale, 13 to
   42 px, so a series reads thicker than a film without One Piece taking the
-  shelf. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
+  shelf. Its height is one per kind (`spineHeight`), so a shelf reads as a
+  set; the name over a book floats in the room above the shelf, never over
+  its neighbours. `ShelfRow`'s `look` builds the shelf four ways while the
+  owners choose on `/dev/shelves`. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
   on `<html>`, `data-zoom` for the transition's length): its data comes from
   `lib/bookcase.ts`, read on hover, because a zoom into a spinner shows
   nothing. Only that shelf's books are named for the view transition; naming

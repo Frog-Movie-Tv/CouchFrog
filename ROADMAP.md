@@ -49,6 +49,10 @@ Owner decisions waiting:
   (Signal, 2016): show the season's year, or "New season", in the search
   rework.
 - The calendar app's name and address.
+- **Pick the shelf** on `/dev/shelves`: Today, Floating ledge, Bookcase
+  niche or Spine-forward. Make it `ShelfRow`'s default `look` (and drop
+  `.bookcase`'s rails if it is the ledge or the niche), then delete
+  `frontend/src/routes/dev/shelves`.
 
 Still to do from the rename:
 
@@ -113,6 +117,13 @@ status picker and who else has it; colour only as a line and a tinted
 count on the chosen tab; muted status colours on the dark themes. The
 title page already said Start reading for manga and books.
 
+Done on `feat/couchfrog-shelves`: `/dev/shelves` draws your own shelves
+four ways (`ShelfRow`'s `look`); on every shelf a dashed "+" spine in place
+of the lit end bar, one spine height per kind of title, spine names on a
+band of their own, a hover name that floats above the books, snap
+scrolling on phones and no movement under reduced motion. Shelves and a
+hand-picked shelf's titles already drag into order.
+
 Left from the search rework:
 
 - **Format and country filters.** TMDB's search answers carry no country
@@ -121,9 +132,7 @@ Left from the search rework:
   sort are in the panel and the address already.
 
 The rest, in order:
-- **Shelves.** `/dev/shelves` with three designs (floating ledge, bookcase
-  niche, spine-forward) to pick from; a ghost "+ add" spine, even spine
-  heights, readable spine text, drag to reorder, snap scrolling on phones.
+
 - **Themes.** Drop Light and Dark (moving their users to Glass Light and
   Glass), add Pond, Ember and Aurora, and an adaptive backdrop from the
   poster; previews as a real mini-UI; every theme AA.

@@ -168,6 +168,7 @@ const ROUTES = [
 	'/stats?year=2026',
 	'/stats?half=books',
 	'/shelves',
+	'/dev/shelves',
 	'/people',
 	'/people/audit',
 	'/people/audit/library',

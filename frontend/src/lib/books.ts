@@ -23,11 +23,19 @@ export function spineWidth(minutes: number): number {
 	return Math.round(THIN + (THICK - THIN) * Math.min(1, at) ** 0.7);
 }
 
-/** How tall a spine stands, as part of a poster's height: books vary. Fixed
- *  per title, so a shelf looks the same every time it is drawn. */
-export function spineHeight(id: number): number {
-	return 0.8 + ((id * 37) % 19) / 100;
+/** How tall a spine stands, as part of a poster's height. One height per
+ *  kind of title, so a shelf of films reads as a set rather than at random,
+ *  and a mixed shelf still tells a show from a film by its height. */
+export function spineHeight(kind: string): number {
+	return SPINE_HEIGHT[kind] ?? 0.88;
 }
+
+const SPINE_HEIGHT: Record<string, number> = {
+	movie: 0.84,
+	tv: 0.92,
+	manga: 0.86,
+	book: 0.88
+};
 
 /** The thinnest spine on the Bookshelf, where nothing is as slight as a short film. */
 const PAMPHLET = 18;
@@ -78,7 +86,7 @@ export interface Standing<T> {
 /**
  * What stands on a shelf `width` pixels wide: up to three-fifths of it face
  * out (never fewer than three), spines in what is left, and the rest counted.
- * `room` is kept free at the end for the pile and the bookend.
+ * `room` is kept free at the end for the pile and the empty spine after it.
  */
 export function stand<T extends { minutes: number }>(
 	books: T[],

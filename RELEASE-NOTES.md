@@ -40,6 +40,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Shelves end in an empty spine with room for one more, books of a kind
+  stand at one height, and a spine's name reads on any cover.
+
 - Statuses wear a quiet icon of their own instead of a coloured dot, and
   the colour shows only on the one you chose.
 

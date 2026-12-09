@@ -51,7 +51,7 @@
 						aria-label={item.name}
 						data-edge={edge(i, row.length, size, row)}
 						style:--sw="{width(item)}px"
-						style:--sh={spineHeight(item.id)}
+						style:--sh={spineHeight(item.kind)}
 						style:--k={i}
 						style:background-image={art ? `url(${art})` : undefined}
 						use:contextMenu={menuFor(item)}
