@@ -3011,6 +3011,9 @@ async function signIn(page: import('@playwright/test').Page) {
 	// A brand-new account is shown the welcome first. Read past it, as a
 	// person would, so everything after this starts on Home.
 	await expect(page).toHaveURL(/\/(welcome)?$/);
+	// Home sends a new account on to the welcome only once its own requests
+	// have answered, so let them finish before reading where it went.
+	await page.waitForLoadState('networkidle');
 	if (page.url().includes('/welcome')) {
 		await page.getByRole('button', { name: 'Skip' }).click();
 		await expect(page).toHaveURL('/');
