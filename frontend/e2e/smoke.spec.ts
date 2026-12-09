@@ -1166,24 +1166,24 @@ test('removing many titles is one request, and undo brings back every field', as
 	clearLibrary(testInfo.project.name);
 });
 
-test('marking many titles watched asks once', async ({ page }, testInfo) => {
+test('marking many titles watched asks nothing and records today', async ({ page }, testInfo) => {
 	await signIn(page);
 	seedLibrary(testInfo.project.name);
 	await page.goto('/library?kind=movie');
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	await page.getByRole('button', { name: 'Select all' }).click();
 	await page.getByRole('button', { name: 'Watched', exact: true }).click();
-	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByText('When did you watch this?')).toBeVisible();
-	await dialog.getByRole('radio', { name: /I don't know/ }).click();
-	await dialog.getByRole('button', { name: 'Mark watched' }).click();
-	await expect(dialog).toHaveCount(0);
 	await expect(page.getByText('Marked 2 titles watched')).toBeVisible();
-	const diary = await (await page.request.get('/api/diary')).json();
-	expect(diary.undated).toBeGreaterThanOrEqual(2);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 
 	const db = new DatabaseSync(join('.e2e-data', testInfo.project.name, 'e2e.db'));
 	db.exec('PRAGMA busy_timeout = 5000');
+	const dated = db
+		.prepare(
+			'SELECT COUNT(*) AS n FROM watch_event WHERE title_id BETWEEN 9101 AND 9105 AND undated = 0'
+		)
+		.get() as { n: number };
+	expect(dated.n).toBeGreaterThanOrEqual(2);
 	db.exec('DELETE FROM watch_event WHERE title_id BETWEEN 9101 AND 9105');
 	db.close();
 	clearLibrary(testInfo.project.name);
@@ -2964,21 +2964,25 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await searchAnswers(page, films);
 	await page.goto('/search?q=film');
 
-	// Without opening the row, Completed is still one click away.
+	// Completed is one click: no question, a watch today.
 	await addFromCard(page, 'Alone Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
-	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByRole('button', { name: 'Watched with…' })).toBeVisible();
-	await dialog.getByRole('button', { name: 'Mark watched' }).click();
 	await expect(page.getByText('Added Alone Film to Completed')).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	expect(watchesOf(project, USER, 9702)).toBe(1);
 
 	await addFromCard(page, 'With Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
-	await dialog.getByRole('button', { name: 'Watched with…' }).click();
-	await dialog.getByText(name, { exact: true }).click();
-	await dialog.getByRole('button', { name: 'Mark watched' }).click();
 	await expect(page.getByText('Added With Film to Completed')).toBeVisible();
+	// Who it was with is said afterwards, on the diary's entry.
+	const diary = await (await page.request.get('/api/diary?limit=60&offset=0')).json();
+	const entry = diary.entries.find((e: { title: string }) => e.title === 'With Film');
+	const people = await (await page.request.get('/api/people/choosable?for=together')).json();
+	const other = people.people.find((p: { username: string }) => p.username === name);
+	const said = await page.request.put('/api/diary/with', {
+		data: { title_id: entry.id, day: entry.day, film: entry.film, with: [other.id] }
+	});
+	expect(said.ok()).toBe(true);
 	// Nothing written for them.
 	expect(watchesOf(project, name, 9701)).toBe(0);
 
@@ -3038,6 +3042,9 @@ test('privacy keeps a profile from whom its owner chose', async ({
 
 	// Ratings kept back first: the tab goes, the profile stays.
 	await own.getByRole('checkbox', { name: /Show ratings/ }).uncheck();
+	await expect
+		.poll(async () => (await (await them.get('/api/account')).json()).hides)
+		.toContain('ratings');
 	const stranger = await browser.newContext({ baseURL });
 	const visitor = await stranger.newPage();
 	await visitor.goto(`/people/${name}`);
