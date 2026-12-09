@@ -11,6 +11,12 @@ Free, updating itself from each release (`docs/DEPLOY-ORACLE.md`).
 
 Owner steps; nothing in a release does them.
 
+- **Put the status page and the API guide online.** Point
+  `status.couchfrog.com` and `api.couchfrog.com` at the instance, add
+  `STATUS_DOMAIN` and `API_DOMAIN` to `/opt/frog/caddy/.env`, and re-run
+  `install.sh` (`docs/DEPLOY-ORACLE.md` step 11). The API guide's examples
+  assume Frog itself answers on `couchfrog.com`.
+
 - **Give the space back to pictures.** Once the release that packs TMDB's
   cached answers has run a day, stop the instance, `VACUUM`, and raise
   `FROG_IMAGE_CACHE_MB` from 128 to 384 (`docs/DEPLOY-ORACLE.md`). Today the
@@ -34,25 +40,13 @@ all of it is done. The rename itself is on `feat/couchfrog-brand`.
 
 Owner decisions waiting:
 
-- **Pick the wordmark face** on `/dev/brand` (Bricolage Grotesque, Fredoka,
-  Outfit or Sora; one or two colours), set `"wordmark"` and
-  `"wordmarkTone"` in `brand.json`, run `npm run icons`, then delete
-  `frontend/src/routes/dev/brand` and the candidates' `@import`s in
-  `app.css` that lost.
 - Short films are hidden unless 200 or more people voted on them
   (`backend/quality.json`). Say if search should have a "Show shorts"
   filter instead.
-- **Cast without a portrait**: today's borrowed poster, or the backdrop crop
-  with initials (`Monogram.svelte`), side by side on `/dev/brand`. The
-  title page still uses the poster until one is picked.
 - A show whose new season is airing reads its first year in Trending
   (Signal, 2016): show the season's year, or "New season", in the search
   rework.
 - The calendar app's name and address.
-- **Pick the shelf** on `/dev/shelves`: Today, Floating ledge, Bookcase
-  niche or Spine-forward. Make it `ShelfRow`'s default `look` (and drop
-  `.bookcase`'s rails if it is the ledge or the niche), then delete
-  `frontend/src/routes/dev/shelves`.
 
 Still to do from the rename:
 
@@ -94,9 +88,6 @@ Owner steps before launch, from that part:
   `FROG_CONTACT` for the Privacy and Terms pages
   (`deploy/instance.env.example`). Without mail, a new account counts as
   confirmed at once.
-- **TMDB's logo** beside its notice in the footer: their terms ask for it,
-  and the repository has no copy. Download it from TMDB's brand page into
-  `frontend/static/` and it goes beside the words.
 - **Read Privacy and Terms** as the people responsible for them. They say
   what Frog does today, in plain words; a lawyer's eye is worth having
   before a public launch in the EU.
@@ -117,8 +108,8 @@ status picker and who else has it; colour only as a line and a tinted
 count on the chosen tab; muted status colours on the dark themes. The
 title page already said Start reading for manga and books.
 
-Done on `feat/couchfrog-shelves`: `/dev/shelves` draws your own shelves
-four ways (`ShelfRow`'s `look`); on every shelf a dashed "+" spine in place
+Done on `feat/couchfrog-shelves`: the floating ledge, chosen by the owners,
+under every shelf and the Bookshelf, with no case around them; on every shelf a dashed "+" spine in place
 of the lit end bar, one spine height per kind of title, spine names on a
 band of their own, a hover name that floats above the books, snap
 scrolling on phones and no movement under reduced motion. Shelves and a
@@ -146,6 +137,15 @@ wherever it appears, in `docs/AUDIT-2.0.md`; two unused files removed.
 Nothing else was unused: every route has a caller, every variable is read,
 every dependency is used.
 
+Done on `feat/couchfrog-launch`: `/readyz` beside `/healthz` for the status
+page, and a private calendar feed per account (Settings → Connections).
+TMDB's logo, from their own page and unaltered, in the footer and on
+About → Credits. Already in place and checked: imports from AniList, MyAnimeList,
+Letterboxd and Trakt and the exports, onboarding with a theme, What's new
+and the version in the footer, TMDB's notice and credits for AniList and
+TVmaze, and Playwright tests for the front page, search, a title page,
+adding and the privacy switch.
+
 Left from privacy and security:
 
 - **A title kept private.** A flag on the library entry, left out of
@@ -167,11 +167,23 @@ Left from the search rework:
 
 The rest, in order:
 
-- **Launch.** Cloudflare DNS and redirects from the DuckDNS name, `/v1`
-  API behind `API_URL`, `/health` and `/ready` for the status page,
-  per-user iCal feeds, accessibility and phone passes, Playwright smoke
-  through sign-up, imports from AniList, MyAnimeList, Letterboxd and
-  Trakt, onboarding, What's new for 2.0, TMDB's required notice.
+- **Launch, the owners' part.** Point couchfrog.com at the server through
+  Cloudflare with `www` and the DuckDNS name sending 301s to it, an origin
+  certificate, AniList's callback moved, SPF, DKIM and DMARC once mail
+  goes out; then `APP_URL`, and `API_URL` and `STATUS_URL` as the API
+  guide's and the status page's addresses (above, under On the server),
+  in the instance's env: the footer and Settings link to them once set.
+  Not done here: it is DNS and server work.
+- **`/v1` for api.couchfrog.com.** Versioned routes with token sign-in, an
+  OpenAPI description and CORS for its origin, so moving the API is a
+  matter of `API_URL`. Waits on the coworker's design.
+- **Error monitoring.** A self-hosted GlitchTip or a free tier. The status
+  page has its own checks (`/status.json`); `/readyz` is there for an
+  outside monitor that should page someone.
+- **An `/apps` page** for the calendar app, hidden until it exists, once it
+  has a name.
+- **Lighthouse ≥ 90** on the landing and title pages, measured on the
+  production build behind Caddy.
 
 ## To build
 

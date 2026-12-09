@@ -34,6 +34,7 @@ import type {
 	Account,
 	AdminUser,
 	ApiToken,
+	CalendarFeedStatus,
 	DeviceSession,
 	InstanceInfo,
 	ServerStatus,
@@ -376,6 +377,10 @@ export const api = {
 	createToken: (name: string) =>
 		send<{ token: ApiToken; secret: string }>('POST', '/api/account/tokens', { name }),
 	revokeToken: (id: number) => send<{ ok: true }>('DELETE', `/api/account/tokens/${id}`),
+	calendarFeed: () => get<CalendarFeedStatus>('/api/account/calendar'),
+	/** A new private address; the old one stops working. Shown only now. */
+	renewCalendarFeed: () => send<{ on: true; url: string }>('POST', '/api/account/calendar', {}),
+	removeCalendarFeed: () => send<{ on: false }>('DELETE', '/api/account/calendar'),
 	/** A link that installs the Firefox build from this Frog, good for an hour. */
 	extensionLink: () => get<{ url: string }>('/api/extension/link'),
 	setProfilePublic: (value: boolean) =>

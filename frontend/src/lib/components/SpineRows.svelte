@@ -6,7 +6,7 @@
 	import { titleHref } from '#lib/titles';
 	import type { SharedItem } from '#lib/types';
 	import { statusLabel } from '#lib/types';
-	import Plank from './Plank.svelte';
+	import Ledge from './Ledge.svelte';
 
 	interface Props {
 		items: T[];
@@ -80,7 +80,7 @@
 					<span class="bookend" aria-hidden="true"></span>
 				{/if}
 			</div>
-			<Plank />
+			<Ledge />
 		</div>
 	{/each}
 </div>
@@ -89,6 +89,10 @@
 	.spines {
 		display: grid;
 		min-width: 0;
+	}
+
+	.row + .row {
+		margin-top: 18px;
 	}
 
 	.row {

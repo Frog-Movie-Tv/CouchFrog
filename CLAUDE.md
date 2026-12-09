@@ -68,6 +68,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
                     media, records, sync — docs/ANILIST.md has the map
   src/ratings.rs    scores from other sites, on the title itself
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
+  src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
@@ -89,6 +90,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/follows.rs    who follows whom: whose watching you see
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
+  src/uptime.rs     the status page's checks of each provider and Oracle Cloud
   events/           one pack per event: event.json and its two badge SVGs
   migrations/       timestamped .sql files, embedded at compile time
   tests/            api, anilist, catalog, images, transfer, scoping, migrations;
@@ -107,6 +109,7 @@ frontend/           SvelteKit 3 + Svelte 5 runes, adapter-static SPA, Vite 8
 scripts/dev.ps1, dev.sh   one command: build, seed two demo accounts, run
 scripts/seed-demo.mjs     the two demo accounts, for seeing isolation by eye
 deploy/             compose, Caddyfile, install/update/backup/restore scripts
+deploy/sites/       the status page and the API guide, served by Caddy itself
 ARCHITECTURE.md     layers, modules, data model — read before moving code
 docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep
@@ -318,9 +321,9 @@ part you are about to touch; change it when the code changes.
   brand markers. The logo's letters are outlines taken from the bundled
   font (`scripts/wordmark.mjs`, opentype.js placing glyph by glyph, since
   it trips over some fonts' substitutions), so no logo file needs a font.
-  The wordmark face is `"wordmark"` there; all four candidates are
-  declared in `app.css` and only the chosen one is ever fetched outside
-  `/dev/brand`, the page that compares them in every theme. Addresses are
+  The wordmark face is `"wordmark"` there (Bricolage Grotesque, chosen by
+  the owners over Fredoka, Outfit and Sora), declared in `app.css` in its
+  one weight. Addresses are
   never in code: `APP_URL`, `API_URL`, `STATUS_URL` and `CALENDAR_URL`
   come from the environment (`brand::links`) and reach the app as
   `/api/health`'s `links`, each missing until set.
@@ -613,6 +616,19 @@ part you are about to touch; change it when the code changes.
   instance was done on 2026-10-30: 2 accounts, 193 library entries and 6,909
   watches, the same as production. `docs/DEPLOY-ORACLE.md` steps 7 and 10.
 
+- **Health, and the status page** (`routes/meta.rs`, `uptime.rs`,
+  `deploy/sites/`): `/healthz` is alive with its database; `/readyz` also
+  asks TMDB with the instance's key (`/configuration`, three seconds at
+  most, kept a minute), for an outside monitor; an instance with no TMDB
+  key is ready on its database alone (`"tmdb": null`). Both answer 503 when
+  not. The status page and the API guide are static pages Caddy serves on
+  their own names, so the status page still answers when the app is down;
+  it reads `/status.json`, which the `uptime` job fills. They wear the
+  app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
+  writes their logo, icon and the brand.json name (`data-brand` spans,
+  `application-name`, which their scripts read). `STATUS_URL` and `API_URL`
+  link to them from the footer and Settings → Connections.
+
 - **Server jobs report to Frog through `ops.jsonl`** beside the database.
   `update.sh` and `backup.sh` append one line per outcome through
   `deploy/ops-log.sh` (kinds: backup, update, rollback, restore). `crate::ops`
@@ -721,8 +737,9 @@ part you are about to touch; change it when the code changes.
   42 px, so a series reads thicker than a film without One Piece taking the
   shelf. Its height is one per kind (`spineHeight`), so a shelf reads as a
   set; the name over a book floats in the room above the shelf, never over
-  its neighbours. `ShelfRow`'s `look` builds the shelf four ways while the
-  owners choose on `/dev/shelves`. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
+  its neighbours. Every shelf stands on a floating ledge (`Ledge.svelte`),
+  the Shelves page's and the Bookshelf's alike, with no case around it; an
+  opened shelf keeps a plank deep enough for each title's card. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
   on `<html>`, `data-zoom` for the transition's length): its data comes from
   `lib/bookcase.ts`, read on hover, because a zoom into a spinner shows
   nothing. Only that shelf's books are named for the view transition; naming
@@ -831,10 +848,12 @@ part you are about to touch; change it when the code changes.
   (`PORN_CJK`; `text::fold` strips kana marks, so they are not folded),
   and risqué words on a title under 20 votes. They had come in through
   people's credits, which carry the flag and were not read. A title in the
-  viewer's own library is the one exception. A person, a studio or a
-  person in Stats with no picture borrows the poster of their best-known
-  title (`stand_in`, drawn by `StandIn.svelte` with a word for what they
-  are).
+  viewer's own library is the one exception. A person with no picture,
+  in a cast, search, Stats or on their page, is their initials over a
+  blurred crop of a picture, cropped by name so no two match
+  (`Monogram.svelte`): the title's backdrop in a cast, else their
+  best-known title's poster (`stand_in`). A studio with no logo borrows
+  that poster whole (`StandIn.svelte`, with the word Studio).
 - **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
   go behind More, measured from the bar's own width, so no name is cut off
   at any window size.

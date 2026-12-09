@@ -821,10 +821,8 @@
 			{/if}
 		</Empty>
 	{:else if shelved}
-		<div class="bookcase">
-			<div class="case-inner">
-				<SpineRows {items} size={settings.current.posterSize} menuFor={menuOf} />
-			</div>
+		<div class="case-inner">
+			<SpineRows {items} size={settings.current.posterSize} menuFor={menuOf} />
 		</div>
 	{:else if style === 'poster'}
 		<Grid>
@@ -1463,9 +1461,9 @@
 		padding: 24px 0;
 	}
 
-	/* The bookshelf's titles stand by their spines in a bookcase (`.bookcase`
-	   in app.css), its shelves running rail to rail. Nothing clips it: a
-	   cover comes forward over whatever is near. */
+	/* The bookshelf's titles stand by their spines on floating ledges, as on
+	   the Shelves page. Nothing clips it: a cover comes forward over whatever
+	   is near. */
 	.case-inner {
 		--case-pad: 30px;
 		padding: 0 var(--case-pad) 6px;

@@ -39,6 +39,9 @@ pub struct AppState {
     /// Titles whose adaptations are being looked up, so two visits at once
     /// never ask Wikidata and AniList twice.
     pub looking_up: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
+    /// The status page's picture of the services Frog reads from, kept by
+    /// the worker and read by `/status.json`.
+    pub uptime: Arc<crate::uptime::Board>,
 }
 
 impl AppState {
@@ -69,6 +72,7 @@ impl AppState {
                 .user_agent(crate::brand::USER_AGENT)
                 .build()
                 .unwrap_or_default(),
+            uptime: Arc::new(crate::uptime::Board::default()),
         }
     }
 }

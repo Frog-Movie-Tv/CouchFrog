@@ -799,6 +799,13 @@ export interface Account {
 	banner: boolean;
 }
 
+/** The private calendar feed: whether it is on, made when and last read when. */
+export interface CalendarFeedStatus {
+	on: boolean;
+	created_at?: string;
+	last_read_at?: string | null;
+}
+
 /** Who may see a profile: anyone, anyone signed in, whom it follows, nobody else. */
 export type ProfileVisibility = 'public' | 'members' | 'following' | 'private';
 

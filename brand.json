@@ -20,24 +20,6 @@
       "family": "Bricolage Grotesque",
       "weight": 800,
       "tracking": -0.035
-    },
-    "fredoka": {
-      "package": "@fontsource/fredoka",
-      "family": "Fredoka",
-      "weight": 600,
-      "tracking": -0.01
-    },
-    "outfit": {
-      "package": "@fontsource/outfit",
-      "family": "Outfit",
-      "weight": 700,
-      "tracking": -0.03
-    },
-    "sora": {
-      "package": "@fontsource/sora",
-      "family": "Sora",
-      "weight": 700,
-      "tracking": -0.045
     }
   }
 }

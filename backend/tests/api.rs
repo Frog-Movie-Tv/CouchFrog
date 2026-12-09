@@ -4484,6 +4484,62 @@ async fn your_own_watching_shows_with_your_profile_off() {
 }
 
 #[tokio::test]
+async fn a_calendar_feed_opens_by_its_code_alone_until_it_is_renewed() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    let (code, _) = h.get("/api/account/calendar", None).await;
+    assert_eq!(code, StatusCode::UNAUTHORIZED);
+    let (_, status) = h.get("/api/account/calendar", Some(&owner)).await;
+    assert_eq!(status["on"], json!(false));
+
+    let (code, made, _) = h
+        .post("/api/account/calendar", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let url = made["url"].as_str().expect("an address").to_string();
+    let path = &url[url.find("/api/feed/").expect("the feed's path")..];
+    assert!(path.ends_with(".ics"));
+
+    // A calendar app asks with no session.
+    let req = Request::builder().uri(path).body(Body::empty()).unwrap();
+    let res = h.router().oneshot(req).await.expect("response");
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(res.headers()[header::CONTENT_TYPE]
+        .to_str()
+        .unwrap()
+        .starts_with("text/calendar"));
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    assert!(String::from_utf8_lossy(&body).starts_with("BEGIN:VCALENDAR\r\n"));
+    let (_, status) = h.get("/api/account/calendar", Some(&owner)).await;
+    assert_eq!(status["on"], json!(true));
+    assert!(status["last_read_at"].is_string());
+
+    // A new address shuts the old one; turning it off shuts both.
+    let (_, again, _) = h
+        .post("/api/account/calendar", json!({}), Some(&owner))
+        .await;
+    assert_eq!(h.get(path, None).await.0, StatusCode::NOT_FOUND);
+    let fresh = again["url"].as_str().unwrap().to_string();
+    let fresh = &fresh[fresh.find("/api/feed/").unwrap()..];
+    assert_eq!(h.get(fresh, None).await.0, StatusCode::OK);
+    h.delete("/api/account/calendar", Some(&owner)).await;
+    assert_eq!(h.get(fresh, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        h.get("/api/feed/guess.ics", None).await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn ready_says_whether_the_database_answers() {
+    let h = Harness::new().await;
+    let (code, body) = h.get("/readyz", None).await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    assert_eq!(body["database"], json!(true));
+    assert_eq!(body["ready"], json!(true));
+}
+
+#[tokio::test]
 async fn a_profile_shows_to_whom_its_owner_says() {
     let h = Harness::new().await;
     let (owner, member) = two_accounts(&h).await;

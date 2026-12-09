@@ -9,6 +9,7 @@ pub mod browse;
 pub mod episodes;
 pub mod events;
 pub mod ext;
+pub mod feed;
 pub mod front;
 pub mod home;
 pub mod images;
@@ -154,6 +155,11 @@ pub fn router(state: AppState) -> Router {
             delete(account::end_other_sessions),
         )
         .route("/account/sessions/{id}", delete(account::end_session))
+        .route(
+            "/account/calendar",
+            get(feed::status).post(feed::renew).delete(feed::remove),
+        )
+        .route("/feed/{code}", get(feed::read))
         .route("/account/tokens", get(tokens::list).post(tokens::create))
         .route("/account/tokens/{id}", delete(tokens::revoke))
         .route("/extension/link", get(tokens::addon_link))
@@ -289,6 +295,10 @@ pub fn router(state: AppState) -> Router {
         .nest("/api", api)
         .route("/img/{size}/{*path}", get(images::proxy))
         .route("/healthz", get(meta::healthz))
+        .route("/readyz", get(meta::readyz))
+        // The status page's one source. Public like /healthz: it names the
+        // services Frog reads from and nothing about anyone on it.
+        .route("/status.json", get(meta::status))
         // Outside /api, so the service worker treats it as a page and lets it
         // through; a link from /api/extension/link opens it.
         .route("/extension/frog.xpi", get(tokens::addon_file))

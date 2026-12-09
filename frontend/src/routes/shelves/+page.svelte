@@ -202,7 +202,7 @@
 		{/if}
 
 		<ol
-			class="case bookcase"
+			class="case"
 			class:arranging
 			use:sortable={{
 				onmove: (from, to) => (shelves = moved(shelves, from, to)),
@@ -277,7 +277,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The bookcase (`.bookcase` in app.css); its shelves span it wall to wall. */
+	/* Each shelf floats on its own ledge, with room between them. */
 	.case {
 		--case-pad: 26px;
 		list-style: none;
@@ -289,6 +289,10 @@
 		position: relative;
 		/* A long name must not set the shelf's width. */
 		min-width: 0;
+	}
+
+	.case > li + li {
+		margin-top: 26px;
 	}
 
 	.case > li:first-child {

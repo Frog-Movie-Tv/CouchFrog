@@ -23,6 +23,7 @@ pub mod error;
 pub mod events;
 pub mod extension;
 pub mod fanart;
+pub mod feed;
 pub mod follows;
 pub mod franchise;
 pub mod genres;
@@ -63,6 +64,7 @@ pub mod totp;
 pub mod transfer;
 pub mod tvmaze;
 pub mod two_factor;
+pub mod uptime;
 pub mod wikidata;
 
 pub use state::AppState;

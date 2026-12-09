@@ -14,7 +14,7 @@
 	import Scores from '#lib/components/Scores.svelte';
 	import SeasonList from '#lib/components/SeasonList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StandIn from '#lib/components/StandIn.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
 	import TrackControls from '#lib/components/TrackControls.svelte';
 	import ChapterCount from '#lib/components/ChapterCount.svelte';
 	import { failure, idParam, type Failure } from '#lib/failure';
@@ -1177,10 +1177,14 @@
 								<div class="face">
 									{#if person.profile_path}
 										<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
-									{:else if poster}
-										<StandIn src={poster} badge="Actor" />
 									{:else}
-										<span aria-hidden="true">{person.name.slice(0, 1)}</span>
+										<!-- No portrait: the title's backdrop, cropped by name, under
+										     their initials, so a row of them never repeats one picture. -->
+										<Monogram
+											name={person.name}
+											backdrop={img(item.backdrop_path, 'w300') ?? poster}
+											badge="Actor"
+										/>
 									{/if}
 								</div>
 								<span class="pname">{person.name}</span>

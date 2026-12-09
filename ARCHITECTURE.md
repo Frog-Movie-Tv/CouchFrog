@@ -63,6 +63,26 @@ talk between them. For a tracker this size every job is a `tokio::spawn` and
 a sleep. The worker is its own module (`jobs/`), so it can move out without
 touching the routes if it ever has to.
 
+### The status page and the API guide
+
+Two static sites in `deploy/sites/`, served by Caddy itself on their own
+names (`STATUS_DOMAIN`, `API_DOMAIN`), not by Frog. That is the point of the
+status page: when Frog is down, Caddy still serves it and its request for
+`/status.json` fails, which it shows as Frog being down.
+
+`/status.json` (`routes/meta.rs`) is public like `/healthz` and only reads
+`state.uptime`, which the `uptime` job fills every five minutes
+(`uptime.rs`): one keyless request to TMDB, AniList, TVmaze, Open Library and
+Wikidata each, anything below 500 counting as up, and Oracle's public
+status feed. A day of checks is kept in memory; a restart forgets it. These
+probes are the one place a provider is reached without its client, on
+purpose: they read no data and carry no key.
+
+The API guide's route list (`deploy/sites/api/routes.json`) is written by
+`scripts/api-guide.mjs` from the router and each handler's `///` comment and
+extractors, and `frontend/tests/api-guide.test.mjs` fails when it is out of
+date. `node scripts/preview-sites.mjs` serves both the way Caddy does.
+
 ### Why SQLite and not Postgres
 
 The working set is a few people's watch histories. Postgres would add a
@@ -173,6 +193,19 @@ own tick (`store::add_watch`, then `release::after_watch`), recorded in
 one watch and undo takes back exactly that watch, and the title's place in the
 library with it.
 
+### The calendar feed
+
+`feed` gives an account an address any calendar app can subscribe to
+(`/api/feed/{code}.ics`, made in Settings → Connections): the Calendar's own
+reading (`timeline::calendar`, so `release::FOLLOWED` and films on the
+watchlist) from two weeks back to three months ahead, as iCalendar.
+`feed::render` is pure: an episode with a moment starts then for half an
+hour, one with a day alone fills the day, and each event's UID is the
+title and episode, so a moved episode moves rather than doubling. The code
+is 128 random bits kept as its SHA-256 in `calendar_feed`, one per account;
+a new address replaces the old at once. Asking with a code is counted like
+any visitor (`Viewer`), so guessing runs into the same limit.
+
 ### Sessions and accounts
 
 A session token is 32 random bytes. Only its SHA-256 is stored, so a stolen
@@ -273,6 +306,7 @@ app_user ── session, recovery_code, invite (unused), password_reset, app_set
             recommendation (from one account to another, about a title),
             badge_award ── badge (shared: name, pictures, editor settings, rule)
             api_token ── extension_log (what the extension logged, for undo)
+            calendar_feed (one private feed address, as a hash)
 
 title (shared catalog; id is Frog's own) ──┬── episode ──┬── episode_state  (notes, per account)
   kind (film, show, manga, book), metadata,│             └── watch_event    (the diary, per account)
