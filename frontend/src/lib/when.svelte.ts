@@ -1,5 +1,12 @@
 export type WhenMode = 'today' | 'release' | 'date' | 'unknown';
 
+/**
+ * What marking something watched or completed records: a watch today, which
+ * the diary shows and the title's own page can move to another day. Nothing
+ * asks; only moving a diary entry opens the dialog below.
+ */
+export const NOW: WhenAnswer = { when: 'today' };
+
 export interface WhenAnswer {
 	when: WhenMode;
 	/** yyyy-mm-dd, only for `date`. */

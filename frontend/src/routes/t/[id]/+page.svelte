@@ -633,6 +633,21 @@
 		return n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 	}
 
+	/**
+	 * A start or finish day picked on the page moves that day's watches there
+	 * at once: nothing asks, and the diary follows.
+	 */
+	async function moveDay(edge: 'started' | 'finished', day: string) {
+		if (!item || !day) return;
+		const id = item.id;
+		try {
+			const res = await api.moveDay(id, edge, day);
+			if (detail && detail.item.id === id) detail = { ...detail, history: res.history };
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
 	async function watchedAgain() {
 		if (!item) return;
 		const answer = await whenWatched.ask(item.name, 'Watched again', {
@@ -779,6 +794,21 @@
 		}
 	}
 </script>
+
+{#snippet dayEdit(label: string, edge: 'started' | 'finished', day: string)}
+	<label class="day-edit">
+		<span class="faint">{label}</span>
+		<span class="day">{prettyDate(day)}</span>
+		<input
+			type="date"
+			value={day}
+			max={today}
+			aria-label="{label} {prettyDate(day)}, change the day"
+			onclick={(e) => e.currentTarget.showPicker?.()}
+			onchange={(e) => moveDay(edge, e.currentTarget.value)}
+		/>
+	</label>
+{/snippet}
 
 <svelte:head>
 	<title>{item ? `${item.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}</title>
@@ -945,11 +975,19 @@
 
 					{#if history && (history.started || history.finished || history.rewatches > 0)}
 						<p class="history">
-							{#if history.started}
-								<span><span class="faint">Started</span> {prettyDate(history.started)}</span>
-							{/if}
-							{#if history.finished}
-								<span><span class="faint">Finished</span> {prettyDate(history.finished)}</span>
+							{#if history.started && history.started === history.finished}
+								{@render dayEdit(
+									isReading(item.kind) ? 'Read' : 'Watched',
+									'finished',
+									history.finished
+								)}
+							{:else}
+								{#if history.started}
+									{@render dayEdit('Started', 'started', history.started)}
+								{/if}
+								{#if history.finished}
+									{@render dayEdit('Finished', 'finished', history.finished)}
+								{/if}
 							{/if}
 							{#if history.rewatches > 0}
 								<span class="rewatched">
@@ -1150,7 +1188,6 @@
 					{#key `${item.id}-${seasonsVersion}`}
 						<SeasonList
 							titleId={item.id}
-							showName={item.name}
 							fallbackStill={item.backdrop_path}
 							fallbackPoster={item.poster_path}
 							seasons={detail.seasons}
@@ -2190,6 +2227,34 @@
 		margin-top: 2px;
 		font-size: 0.84rem;
 		color: var(--text);
+	}
+
+	/* A day reads as text; the whole of it opens the date picker. */
+	.day-edit {
+		position: relative;
+		display: inline-flex;
+		gap: 4px;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+
+	.day-edit .day {
+		text-decoration: underline dotted color-mix(in srgb, var(--text) 40%, transparent);
+		text-underline-offset: 3px;
+	}
+
+	.day-edit:hover .day,
+	.day-edit:focus-within .day {
+		color: var(--accent);
+	}
+
+	.day-edit input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
 	}
 
 	.rewatched {

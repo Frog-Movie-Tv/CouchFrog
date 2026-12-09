@@ -493,7 +493,10 @@ pub fn match_tvmaze(eps: &[tvmaze::Episode], wanted: &[Wanted]) -> Vec<Option<Hi
 /// the show's latest episodes on that weekday all aired at, in its channel's
 /// zone, on `day`. Nothing when TVmaze already lists anything on that day or
 /// after it, since then it is saying no episode airs then; nothing when those
-/// episodes disagree, lack a time, or are too few or too old to say.
+/// episodes disagree or lack a time. When they are too few or too old to
+/// say, a running show's weekly slot on TVmaze answers instead, if it names
+/// that weekday: TVmaze stops listing many long runners (soaps, dailies,
+/// Radio Star) but keeps their slot, and without it they were all TBA.
 pub fn usual_slot(listing: &tvmaze::Listing, day: NaiveDate) -> Option<DateTime<Utc>> {
     let zone = listing.zone?;
     let eps = &listing.episodes;
@@ -509,7 +512,14 @@ pub fn usual_slot(listing: &tvmaze::Listing, day: NaiveDate) -> Option<DateTime<
     same.sort_by_key(|(d, _)| std::cmp::Reverse(*d));
     same.truncate(SLOT_SAMPLE);
     if same.len() < SLOT_FEWEST {
-        return None;
+        let slot = listing.schedule.as_ref()?;
+        if !slot.days.contains(&day.weekday()) {
+            return None;
+        }
+        return zone
+            .from_local_datetime(&day.and_time(slot.time))
+            .earliest()
+            .map(|at| at.with_timezone(&Utc));
     }
     // Each as the channel's clock read it, with the days past its own day a
     // late slot runs into.
@@ -1628,7 +1638,36 @@ mod tests {
             zone,
             episodes,
             ended: None,
+            schedule: None,
         }
+    }
+
+    #[test]
+    fn a_long_runner_tvmaze_stopped_listing_takes_its_weekly_slot() {
+        // SOKO Wismar: episodes listed until 2019, Wednesdays at 18:00 on ZDF.
+        let mut zdf = listing(
+            Some(chrono_tz::Europe::Berlin),
+            vec![tm(17, 8, "2019-11-20", Some("2019-11-20T17:00:00Z"))],
+        );
+        zdf.schedule = Some(tvmaze::Schedule {
+            days: vec![chrono::Weekday::Wed],
+            time: chrono::NaiveTime::from_hms_opt(18, 0, 0).unwrap(),
+        });
+        assert_eq!(
+            usual_slot(&zdf, d("2026-12-09")),
+            Some(at("2026-12-09T17:00:00Z"))
+        );
+        // A Thursday is not in the slot.
+        assert_eq!(usual_slot(&zdf, d("2026-12-10")), None);
+        // Recent episodes that disagree still say nothing, slot or not.
+        let mut eps = sundays_in_seoul();
+        eps[2] = tm(2025, 81, "2026-08-02", Some("2026-08-02T10:00:00Z"));
+        let mut seoul = listing(Some(chrono_tz::Asia::Seoul), eps);
+        seoul.schedule = Some(tvmaze::Schedule {
+            days: vec![chrono::Weekday::Sun],
+            time: chrono::NaiveTime::from_hms_opt(18, 10, 0).unwrap(),
+        });
+        assert_eq!(usual_slot(&seoul, d("2026-11-15")), None);
     }
 
     /// Running Man as TVmaze last listed it: Sundays at 18:10 in Seoul.

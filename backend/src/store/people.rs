@@ -55,6 +55,44 @@ pub async fn shown_to(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ShownAcco
         .collect())
 }
 
+/// The most people Activity reads for Everyone, the most recently active first.
+const EVERYONE_MOST: i64 = 200;
+
+/// Everyone a viewer may see, followed or not: switched on, confirmed, profile
+/// open to them, library not kept back, and not themselves. Activity's
+/// Everyone, where strangers' watches show, so a library kept from others
+/// keeps its owner out of it too.
+pub async fn shown_to_everyone(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ShownAccount>> {
+    let sql = format!(
+        "SELECT u.id, u.username, u.display_name,
+                (SELECT i.updated_at FROM user_image i
+                  WHERE i.user_id = u.id AND i.kind = 'avatar')
+           FROM app_user u
+          WHERE u.disabled = 0 AND {} AND u.id <> ?1
+            AND u.email_verified_at IS NOT NULL
+            AND (',' || u.profile_hides || ',') NOT LIKE '%,library,%'
+          ORDER BY (SELECT MAX(w.watched_at) FROM watch_event w WHERE w.user_id = u.id) DESC
+          LIMIT ?2",
+        crate::profiles::SEES
+    );
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(&sql)
+        .bind(viewer)
+        .bind(EVERYONE_MOST)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, username, display_name, picture)| ShownAccount {
+            id,
+            shown: Shown {
+                avatar: picture.map(|at| picture_address(&username, "avatar", &at)),
+                username,
+                display_name,
+            },
+        })
+        .collect())
+}
+
 /// The viewer, named as Activity names everyone else beside them.
 pub async fn myself(pool: &SqlitePool, viewer: i64) -> AppResult<ShownAccount> {
     let (username, display_name, picture): (String, Option<String>, Option<String>) =

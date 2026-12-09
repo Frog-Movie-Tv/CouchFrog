@@ -2996,6 +2996,12 @@ async fn two_accounts(h: &Harness) -> (String, String) {
             .await;
         assert_eq!(code, StatusCode::OK, "{body:?}");
     }
+    // Following tells the followed; the fixture's own follows are setup, not
+    // news, so they leave nothing on either page.
+    sqlx::query("DELETE FROM notification WHERE kind = 'follow'")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
 
     (owner, guest)
 }
@@ -3592,6 +3598,63 @@ async fn sign_ups_from_one_address_are_held_to_five_an_hour() {
     }
     let (code, _, _) = sign_up(&h, "onetoomany", "a-long-enough-pass").await;
     assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// A new follower is told once per pair, on the page and, when chosen, by email.
+#[tokio::test]
+async fn a_new_follower_is_told_once_and_emailed_when_chosen() {
+    let mut h = Harness::new().await;
+    let (_, guest) = two_accounts(&h).await;
+    let (code, _, frank) = sign_up(&h, "frank", "a-third-long-pass").await;
+    assert_eq!(code, StatusCode::OK);
+    let frank = frank.unwrap();
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+
+    // Nothing is emailed until asked for; asking keeps the other kinds.
+    let (_, settings) = h.get("/api/notifications/settings", Some(&guest)).await;
+    assert_eq!(settings["follows"], json!(true));
+    assert_eq!(settings["email"]["follows"], json!(false));
+    assert_eq!(settings["mail"], json!(true));
+    let mut chosen = settings.clone();
+    chosen["email"]["follows"] = json!(true);
+    let (code, saved, _) = h
+        .put("/api/notifications/settings", chosen, Some(&guest))
+        .await;
+    assert_eq!(code, StatusCode::OK, "{saved}");
+    assert_eq!(saved["email"]["follows"], json!(true));
+    assert_eq!(saved["email"]["releases"], json!(false));
+
+    for _ in 0..2 {
+        h.put("/api/profiles/zjef/follow", json!({}), Some(&frank))
+            .await;
+        h.delete("/api/profiles/zjef/follow", Some(&frank)).await;
+    }
+    let (_, feed) = h.get("/api/notifications", Some(&guest)).await;
+    let told: Vec<&Value> = feed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["kind"] == json!("follow") && n["actor"]["username"] == json!("frank"))
+        .collect();
+    assert_eq!(told.len(), 1, "{feed}");
+
+    let mut emailed = Vec::new();
+    for _ in 0..50 {
+        emailed = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.to == "zjef@example.com")
+            .map(|m| m.subject.clone())
+            .collect();
+        if !emailed.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    assert_eq!(emailed, ["frank followed you"]);
 }
 
 /// The code in the newest confirmation email sent to `to`.
@@ -4759,6 +4822,39 @@ async fn hidden_parts_of_a_profile_stay_with_its_owner() {
         .0,
         StatusCode::BAD_REQUEST
     );
+}
+
+/// Activity's Everyone shows an open profile nobody follows; Following does
+/// not, and a library kept back keeps its owner out of Everyone too.
+#[tokio::test]
+async fn activity_reads_everyone_or_only_whom_you_follow() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    let (code, _, _) = h.delete("/api/profiles/zjef/follow", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+
+    let names = |body: &Value| -> Vec<String> {
+        body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["who"]["username"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
+    assert_eq!(names(&everyone), ["zjef"], "{everyone}");
+    let (_, following) = h.get("/api/activity?who=following", Some(&owner)).await;
+    assert!(names(&following).is_empty(), "{following}");
+
+    h.put(
+        "/api/account/profile",
+        json!({ "hides": ["library"] }),
+        Some(&member),
+    )
+    .await;
+    let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
+    assert!(names(&everyone).is_empty(), "{everyone}");
 }
 
 #[tokio::test]

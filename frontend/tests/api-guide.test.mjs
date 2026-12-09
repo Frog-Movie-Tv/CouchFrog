@@ -20,6 +20,12 @@ test('only the extension routes take a token', () => {
 	assert.ok(token.every((r) => r.path.startsWith('/api/ext/')));
 });
 
+test("the guide shows the public API only, never the app's own routes", () => {
+	const routes = build();
+	assert.ok(routes.every((r) => r.access === 'token' || r.access === 'public'));
+	assert.ok(!routes.some((r) => r.path.startsWith('/api/admin')));
+});
+
 test('a route spread over lines, with two methods, is read whole', () => {
 	const source = `
     let api = Router::new()

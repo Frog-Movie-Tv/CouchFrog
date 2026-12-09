@@ -21,6 +21,10 @@ export interface FontChoice {
 
 export const BRAND = brand;
 export const NAME: string = brand.name;
+/** Who makes it: the organisation behind the product. */
+export const ORGANISATION: string = brand.organisation;
+/** The public repository, since the code is open source. */
+export const REPOSITORY: string = brand.repository;
 
 export const FONTS: FontChoice[] = (Object.keys(brand.fonts) as WordmarkFont[]).map((id) => ({
 	id,

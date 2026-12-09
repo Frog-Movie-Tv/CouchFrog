@@ -263,7 +263,10 @@ pub async fn run(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
         let devices = crate::push::devices(&state.pool, user_id).await?;
         for a in due_now {
             if wanted {
-                crate::inbox::record(&state.pool, user_id, &a.event()).await?;
+                let event = a.event();
+                if crate::inbox::record(&state.pool, user_id, &event).await? {
+                    crate::inbox::email(state, user_id, event.kind, &a.payload());
+                }
                 if devices > 0 {
                     let result = crate::push::broadcast(state, user_id, &a.payload()).await?;
                     // Nobody reached, because the network is down or the only

@@ -19,18 +19,11 @@ export const STATUS_LABEL: Record<Status, string> = {
 	dropped: 'Dropped'
 };
 
-/** A manga is read: the same statuses, in a reader's words. */
+/** Manga and books are read: the same statuses, in a reader's words, the
+ * same for both so the Bookshelf reads as one. */
 const READING_LABEL: Partial<Record<Status, string>> = {
 	watching: 'Reading',
 	planned: 'Plan to read'
-};
-
-/** A book's, as a bookshelf says them. */
-const BOOK_LABEL: Partial<Record<Status, string>> = {
-	watching: 'Reading',
-	planned: 'Want to read',
-	completed: 'Read',
-	dropped: 'Did not finish'
 };
 
 /**
@@ -40,8 +33,7 @@ const BOOK_LABEL: Partial<Record<Status, string>> = {
 export function statusLabel(status: Status, kind?: Kind | null): string {
 	const own = settings.current.statusNames?.[status]?.trim();
 	if (own) return own;
-	if (kind === 'book') return BOOK_LABEL[status] || STATUS_LABEL[status];
-	return (kind === 'manga' && READING_LABEL[status]) || STATUS_LABEL[status];
+	return ((kind === 'manga' || kind === 'book') && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
 /**
@@ -1460,7 +1452,8 @@ export type NoticeKind =
 	| 'ops'
 	| 'together'
 	| 'digest'
-	| 'event';
+	| 'event'
+	| 'follow';
 
 /** One line on the Notifications page. */
 export interface Notice {
@@ -1507,7 +1500,7 @@ export interface Recommendation {
 }
 
 /** What each account wants to hear about, push and page alike. */
-export interface NoticeWants {
+export interface NoticeKinds {
 	recommendations: boolean;
 	releases: boolean;
 	badges: boolean;
@@ -1515,4 +1508,12 @@ export interface NoticeWants {
 	together: boolean;
 	digest: boolean;
 	events: boolean;
+	follows: boolean;
+}
+
+/** Which kinds an account hears about, which of them are also emailed, and
+ * whether the server sends email at all. */
+export interface NoticeWants extends NoticeKinds {
+	email: NoticeKinds;
+	mail: boolean;
 }

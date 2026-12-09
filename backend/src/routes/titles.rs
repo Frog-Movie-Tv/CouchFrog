@@ -515,6 +515,35 @@ fn is_appearance(department: Option<&str>, roles: &[String], genres: &[i64]) -> 
 }
 
 #[derive(Deserialize)]
+pub struct DayBody {
+    pub edge: crate::timeline::Edge,
+    /// The new day, yyyy-mm-dd.
+    pub day: String,
+}
+
+/// Move the day a title was started or finished: its page's dates, edited in
+/// place. Answers the history as it is afterwards.
+pub async fn move_day(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<DayBody>,
+) -> AppResult<Json<Value>> {
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    crate::timeline::move_edge(
+        &state.pool,
+        auth.user_id(),
+        title_id,
+        &row.kind,
+        body.edge,
+        &body.day,
+    )
+    .await?;
+    let history = store::history(&state.pool, auth.user_id(), title_id, &row.kind).await?;
+    Ok(Json(json!({ "history": history })))
+}
+
+#[derive(Deserialize)]
 pub struct RewatchBody {
     /// When it was watched again; now when absent.
     pub watched_at: Option<String>,

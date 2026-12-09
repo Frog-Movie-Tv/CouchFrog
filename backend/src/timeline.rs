@@ -471,3 +471,143 @@ pub async fn redate(
 
     Ok(changed.rows_affected() + read)
 }
+
+/// Which of a title's two days is being moved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Edge {
+    Started,
+    Finished,
+}
+
+/// What moving one of a title's days does: the day whose watches go to `to`,
+/// and which of the entry's days are written. A film or a show watched in one
+/// day starts and finishes together, so moving either moves both. A start
+/// after the finish, or a finish before the start, is refused.
+pub fn moving_day(
+    started: Option<&str>,
+    finished: Option<&str>,
+    edge: Edge,
+    to: &str,
+) -> crate::error::AppResult<(Option<String>, bool, bool)> {
+    use crate::error::AppError;
+    let together = started.is_some() && started == finished;
+    if !together {
+        match edge {
+            Edge::Started if finished.is_some_and(|f| to > f) => {
+                return Err(AppError::BadRequest(
+                    "Started can't be after finished.".into(),
+                ))
+            }
+            Edge::Finished if started.is_some_and(|s| to < s) => {
+                return Err(AppError::BadRequest(
+                    "Finished can't be before started.".into(),
+                ))
+            }
+            _ => {}
+        }
+    }
+    let from = match edge {
+        Edge::Started => started,
+        Edge::Finished => finished,
+    };
+    Ok((
+        from.map(str::to_string),
+        together || edge == Edge::Started,
+        together || edge == Edge::Finished,
+    ))
+}
+
+/// Move the day a title was started or finished, as its page's dates do:
+/// that day's watches and reads go to the new day, and the entry keeps the
+/// day as one it knows. Answers how many watches and reads moved.
+pub async fn move_edge(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    kind: &str,
+    edge: Edge,
+    to: &str,
+) -> AppResult<u64> {
+    use crate::bulk::When;
+    use crate::error::AppError;
+    crate::bulk::evening_of(to)?;
+    let Some(history) = crate::store::history(pool, user_id, title_id, kind).await? else {
+        return Err(AppError::BadRequest("Add it to your library first.".into()));
+    };
+    let (from, start, finish) = moving_day(
+        history.started.as_deref(),
+        history.finished.as_deref(),
+        edge,
+        to,
+    )?;
+    let moved = match from {
+        Some(day) if day != to => {
+            redate(pool, user_id, title_id, &day, &When::Date, Some(to)).await?
+        }
+        _ => 0,
+    };
+    sqlx::query(
+        "UPDATE library_entry
+            SET started_at = CASE WHEN ?1 THEN ?3 ELSE started_at END,
+                finished_at = CASE WHEN ?2 THEN ?3 ELSE finished_at END
+          WHERE user_id = ?4 AND title_id = ?5",
+    )
+    .bind(start)
+    .bind(finish)
+    .bind(to)
+    .bind(user_id)
+    .bind(title_id)
+    .execute(pool)
+    .await?;
+    Ok(moved)
+}
+
+#[cfg(test)]
+mod edge_tests {
+    use super::{moving_day, Edge};
+
+    #[test]
+    fn a_film_seen_in_a_day_moves_both_days() {
+        let (from, start, finish) = moving_day(
+            Some("2026-07-29"),
+            Some("2026-07-29"),
+            Edge::Finished,
+            "2026-08-02",
+        )
+        .unwrap();
+        assert_eq!(from.as_deref(), Some("2026-07-29"));
+        assert!(start && finish);
+    }
+
+    #[test]
+    fn a_show_moves_only_the_day_asked_for() {
+        let (from, start, finish) = moving_day(
+            Some("2026-01-03"),
+            Some("2026-02-10"),
+            Edge::Started,
+            "2026-01-01",
+        )
+        .unwrap();
+        assert_eq!(from.as_deref(), Some("2026-01-03"));
+        assert!(start && !finish);
+    }
+
+    #[test]
+    fn the_days_never_cross() {
+        assert!(moving_day(
+            Some("2026-01-03"),
+            Some("2026-02-10"),
+            Edge::Started,
+            "2026-03-01"
+        )
+        .is_err());
+        assert!(moving_day(
+            Some("2026-01-03"),
+            Some("2026-02-10"),
+            Edge::Finished,
+            "2025-12-31"
+        )
+        .is_err());
+    }
+}

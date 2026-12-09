@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { NAME, WORDMARK, pageTitle } from '#lib/brand';
+	import { BRAND, NAME, REPOSITORY, WORDMARK, pageTitle } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot, { type Pose } from '#lib/components/Mascot.svelte';
 	import { offline } from '#lib/offline.svelte';
@@ -16,6 +16,7 @@
 			})
 			.catch(() => {});
 	});
+	const links = $derived(session.status?.links);
 	const codename = $derived(codenames[session.status?.version ?? ''] ?? '');
 
 	const authors = [
@@ -102,9 +103,42 @@
 	</header>
 
 	<p class="lede">
-		A private film and television diary for a few people. Every library is its own, nobody gets in
-		without an invitation, and nothing about it is shared unless you choose to.
+		{BRAND.description} Free, open source, with no ads and no trackers. What you keep is yours, and others
+		see only what you choose to show.
 	</p>
+
+	<section class="block">
+		<h2>Status and developers</h2>
+		<ul class="places">
+			{#if links?.status}
+				<li>
+					<a class="card place" href={links.status} target="_blank" rel="noopener">
+						<span class="place-icon"><Icon name="server" size={20} /></span>
+						<strong>Status</strong>
+						<span class="faint">Whether {NAME} and the services it reads from are up.</span>
+					</a>
+				</li>
+			{/if}
+			{#if links?.api}
+				<li>
+					<a class="card place" href={links.api} target="_blank" rel="noopener">
+						<span class="place-icon"><Icon name="plug" size={20} /></span>
+						<strong>API</strong>
+						<span class="faint"
+							>Read your own library and log what you watch from your scripts.</span
+						>
+					</a>
+				</li>
+			{/if}
+			<li>
+				<a class="card place" href={REPOSITORY} target="_blank" rel="noopener">
+					<span class="place-icon"><Icon name="external" size={20} /></span>
+					<strong>Source code</strong>
+					<span class="faint">{NAME} is open source on GitHub.</span>
+				</a>
+			</li>
+		</ul>
+	</section>
 
 	<section class="block">
 		<h2>This instance</h2>
@@ -237,12 +271,7 @@
 		</p>
 		<div class="actions">
 			<a class="btn" href="/whats-new">What's new</a>
-			<a
-				class="btn ghost"
-				href="https://github.com/Frog-Movie-Tv/Frog"
-				target="_blank"
-				rel="noreferrer noopener"
-			>
+			<a class="btn ghost" href={REPOSITORY} target="_blank" rel="noreferrer noopener">
 				<Icon name="external" size={15} />
 				Source
 			</a>
@@ -299,6 +328,39 @@
 
 	.block h2 {
 		margin-bottom: 14px;
+	}
+
+	.places {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 12px;
+	}
+
+	.place {
+		display: grid;
+		gap: 4px;
+		height: 100%;
+		padding: 16px 18px;
+		font-size: 0.88rem;
+		transition: border-color var(--fast) var(--ease);
+	}
+
+	.place:hover {
+		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+	}
+
+	.place-icon {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		margin-bottom: 6px;
+		border-radius: 12px;
+		background: var(--accent-soft);
+		color: var(--accent);
 	}
 
 	.block p {

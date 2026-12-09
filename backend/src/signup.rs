@@ -275,12 +275,20 @@ pub async fn start(state: &AppState, user_id: i64, email: &str, base: &str) -> A
     .execute(&state.pool)
     .await?;
     let name = crate::brand::NAME;
-    let body = format!(
-        "Confirm this address for your {name} account:\n\n{base}/verify?code={code}\n\n\
-         The link works for two days. If you did not make an account, ignore this \
-         email and nothing happens."
-    );
-    mail.send(email, &format!("Confirm your email for {name}"), body)
+    let letter = crate::mail::Letter {
+        heading: "Confirm your email".into(),
+        paragraphs: vec![format!(
+            "Welcome to {name}. One click and your account is ready: films, shows, \
+             anime, manga and books, all in one place."
+        )],
+        button: Some(("Confirm email".into(), format!("{base}/verify?code={code}"))),
+        footnote: Some(
+            "The link works for two days. If you did not make an account, ignore this \
+             email and nothing happens."
+                .into(),
+        ),
+    };
+    mail.send(email, &format!("Confirm your email for {name}"), &letter)
         .await?;
     Ok(true)
 }

@@ -28,31 +28,50 @@
 		});
 	}
 
+	/** Whose watches the feed shows: everyone you may see, or whom you follow. */
+	const who = $derived<'everyone' | 'following'>(
+		page.url.searchParams.get('who') === 'following' ? 'following' : 'everyone'
+	);
+
+	function showWho(next: 'everyone' | 'following') {
+		void goto(next === 'everyone' ? '/activity' : '/activity?who=following', {
+			replace: true,
+			reset: false
+		});
+	}
+
 	let items = $state<ActivityItem[]>([]);
 	let next = $state<string | null>(null);
 	let loading = $state(true);
 	let more = $state(false);
 
-	let started = false;
+	let read: string | null = null;
 	$effect(() => {
-		// Read once, the first time Everyone is shown.
-		if (view !== 'everyone' || started) return;
-		started = true;
+		// Read once per choice of whose, the first time the feed is shown.
+		if (view !== 'everyone' || read === who) return;
+		const asked = who;
+		read = asked;
+		loading = true;
 		void api
-			.allActivity()
+			.allActivity(null, asked)
 			.then((r) => {
+				if (read !== asked) return;
 				items = r.items;
 				next = r.next;
 			})
 			.catch((e) => toasts.error(e))
-			.finally(() => (loading = false));
+			.finally(() => {
+				if (read === asked) loading = false;
+			});
 	});
 
 	async function loadMore() {
 		if (!next || more) return;
 		more = true;
 		try {
-			const r = await api.allActivity(next);
+			const asked = who;
+			const r = await api.allActivity(next, asked);
+			if (asked !== who) return;
 			const seen = new Set(items.map(key));
 			items = [...items, ...r.items.filter((i) => !seen.has(key(i)))];
 			next = r.next;
@@ -106,7 +125,7 @@
 			<button
 				class:on={view === 'everyone'}
 				aria-pressed={view === 'everyone'}
-				onclick={() => show('everyone')}>Everyone</button
+				onclick={() => show('everyone')}>Feed</button
 			>
 			<button
 				class:on={view === 'diary'}
@@ -116,6 +135,21 @@
 		</div>
 	</div>
 
+	{#if view !== 'diary'}
+		<div class="segmented who" role="group" aria-label="Whose">
+			<button
+				class:on={who === 'everyone'}
+				aria-pressed={who === 'everyone'}
+				onclick={() => showWho('everyone')}>Everyone</button
+			>
+			<button
+				class:on={who === 'following'}
+				aria-pressed={who === 'following'}
+				onclick={() => showWho('following')}>Following</button
+			>
+		</div>
+	{/if}
+
 	{#if view === 'diary'}
 		<DiaryView />
 	{:else if loading}
@@ -124,7 +158,9 @@
 		<Empty
 			art="rest"
 			title="Nothing yet"
-			hint="What you and everyone on {NAME} watch shows here."
+			hint={who === 'following'
+				? 'What you and the people you follow watch shows here.'
+				: `What you and everyone on ${NAME} watch shows here.`}
 		/>
 	{:else}
 		{#each days as group (group.day)}
@@ -145,6 +181,10 @@
 </div>
 
 <style>
+	.who {
+		margin: -6px 0 22px;
+	}
+
 	.day {
 		margin-bottom: 28px;
 		animation: day-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;

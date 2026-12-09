@@ -319,7 +319,7 @@
 	<div class="boot"><Spinner label="Starting {NAME}" /></div>
 {:else}
 	{#if showChrome}
-		<header class="bar" bind:this={barEl}>
+		<header class="bar" class:visitor={!session.authenticated} bind:this={barEl}>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
 				<Logo size={28} word />
 			</a>
@@ -497,6 +497,22 @@
 	.brand {
 		flex: none;
 		display: flex;
+	}
+
+	/* Signed out, the bar spans the page: the logo at the left, signing in at
+	   the right and the open sections between them. */
+	.bar.visitor {
+		width: min(1200px, calc(100% - 28px));
+		padding-left: 22px;
+	}
+
+	.bar.visitor .links {
+		flex: 1;
+		justify-content: center;
+	}
+
+	.bar.visitor .right {
+		margin-left: auto;
 	}
 
 	/* Eight pages and the account button do not fit every laptop. The links
@@ -730,7 +746,8 @@
 
 		/* On a phone the capsule spans the screen: the logo at one end, search
 		   and you at the other. */
-		.bar {
+		.bar,
+		.bar.visitor {
 			inset: 10px 10px auto;
 			width: auto;
 			max-width: none;

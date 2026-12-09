@@ -242,7 +242,7 @@ Options, best first:
 `gh` is not installed and there is no token in the environment, so branch
 protection, required reviews, labels, the Projects board, repository settings
 and GitHub Releases cannot be set from here. Either install the GitHub CLI and
-sign in, or do those parts in the web UI — `docs/CONTRIBUTING.md` will spell
+sign in, or do those parts in the web UI — `docs/DEVELOPMENT.md` will spell
 out each click.
 
 ### 3. Oracle is tighter than the plan assumed

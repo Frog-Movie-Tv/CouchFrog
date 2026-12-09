@@ -309,7 +309,8 @@
 						{/each}
 					</Rail>
 				{:else if row === 'activity'}
-					{#snippet allActivity()}<a class="see-all hit" href="/activity">See all</a>{/snippet}
+					{#snippet allActivity()}<a class="see-all hit" href="/activity?who=following">See all</a
+						>{/snippet}
 					<Rail title="Activity" action={allActivity} width="264px">
 						{#each activity as item (`${item.who.username}:${item.title.id}`)}
 							<ActivityCard {item} />

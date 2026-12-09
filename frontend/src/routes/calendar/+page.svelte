@@ -235,26 +235,6 @@
 									: 'nothing'}"
 								onclick={() => (selected = cell.date)}
 							>
-								<!-- The day wears what is on it: the first title's poster, blurred,
-								     under its colour, and a second title on the other side of a
-								     diagonal. The poster is what tells two shows of one colour apart. -->
-								{#if items.length}
-									<span class="wash" aria-hidden="true">
-										{#each items.slice(0, 2) as { entry }, i (entry.id)}
-											<span
-												class="half"
-												class:split={items.length > 1}
-												class:second={i === 1}
-												class:seen={entry.watched}
-												style:--tone={entry.accent}
-											>
-												{#if entry.poster_path}
-													<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
-												{/if}
-											</span>
-										{/each}
-									</span>
-								{/if}
 								<span class="num">{Number(cell.date.slice(8, 10))}</span>
 
 								<!-- Desktop: who is on. Phone: one coloured dot each. -->
@@ -265,8 +245,17 @@
 												class="mini"
 												class:film={entry.kind === 'movie'}
 												class:seen={entry.watched}
+												class:toned={!!entry.accent}
+												style:--tone={entry.accent}
 											>
 												{#if entry.poster_path}
+													<img
+														class="wash"
+														src={img(entry.poster_path, 'w92')}
+														alt=""
+														loading="lazy"
+														aria-hidden="true"
+													/>
 													<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
 												{/if}
 												<span class="t">{entry.title}{count > 1 ? ` ×${count}` : ''}</span>
@@ -278,7 +267,10 @@
 										{#each items.slice(0, 4) as { entry } (entry.id)}
 											<i
 												class:film={entry.kind === 'movie'}
-												style:--dot={entry.accent ?? 'var(--accent)'}
+												style:background={entry.kind === 'movie'
+													? 'transparent'
+													: (entry.accent ?? 'var(--accent)')}
+												style:border-color={entry.accent ?? 'var(--accent)'}
 											></i>
 										{/each}
 									</span>
@@ -478,65 +470,9 @@
 	}
 
 	.cell.has {
-		position: relative;
-		isolation: isolate;
-		overflow: hidden;
-		color: #fff;
+		color: var(--text);
 		background: var(--bg-elev-2);
-		border-color: rgb(255 255 255 / 0.08);
-		text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
-	}
-
-	.wash {
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		transition: filter var(--fast) var(--ease);
-	}
-
-	.cell.has:hover .wash {
-		filter: brightness(1.18);
-	}
-
-	.half {
-		position: absolute;
-		inset: 0;
-		overflow: hidden;
-		background: color-mix(in srgb, var(--tone, var(--bg-elev-2)) 58%, #000);
-	}
-
-	.half img {
-		position: absolute;
-		inset: -10px;
-		width: calc(100% + 20px);
-		height: calc(100% + 20px);
-		object-fit: cover;
-		filter: blur(9px) saturate(1.35);
-		opacity: 0.6;
-	}
-
-	/* Dark enough at the foot for white names over any poster. */
-	.half::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(
-			180deg,
-			color-mix(in srgb, var(--tone, #000) 30%, rgb(0 0 0 / 0.1)),
-			rgb(0 0 0 / 0.5)
-		);
-	}
-
-	.half.split {
-		clip-path: polygon(0 0, 100% 0, 0 100%);
-	}
-
-	.half.split.second {
-		clip-path: polygon(100% 0, 100% 100%, 0 100%);
-	}
-
-	.half.seen {
-		opacity: 0.55;
+		border-color: var(--line);
 	}
 
 	.cell.today .num {
@@ -581,11 +517,40 @@
 		line-height: 1.2;
 	}
 
-	/* Inside a day the names are plain rows on the day's own colour. */
-	.titles .mini {
-		padding: 1px 0;
-		background: none;
-		font-weight: 600;
+	/* A title's chip wears that title: its poster, blurred, under its own
+	   colour, so a month reads as the shows in it. */
+	.mini.toned,
+	.titles .mini:has(.wash) {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		background: color-mix(in srgb, var(--tone, var(--bg-elev-2)) 62%, #000);
+		color: #fff;
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+	}
+
+	.mini .wash {
+		position: absolute;
+		inset: -6px;
+		z-index: -2;
+		width: calc(100% + 12px);
+		height: calc(100% + 12px);
+		border-radius: 0;
+		object-fit: cover;
+		filter: blur(6px) saturate(1.4);
+		opacity: 0.75;
+	}
+
+	.mini:has(.wash)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--tone, #000) 70%, rgb(0 0 0 / 0.35)),
+			color-mix(in srgb, var(--tone, #000) 25%, rgb(0 0 0 / 0.2))
+		);
 	}
 
 	.mini.film {
@@ -593,8 +558,7 @@
 		outline-offset: -1px;
 	}
 
-	.titles .mini.film {
-		padding: 1px 3px;
+	.mini.film:has(.wash) {
 		outline-color: rgb(255 255 255 / 0.55);
 	}
 
@@ -602,7 +566,7 @@
 		opacity: 0.55;
 	}
 
-	.mini img {
+	.mini img:not(.wash) {
 		width: 14px;
 		height: 21px;
 		border-radius: 2px;
@@ -618,7 +582,7 @@
 
 	.more {
 		font-size: 0.64rem;
-		color: rgb(255 255 255 / 0.8);
+		color: var(--text-faint);
 		padding-left: 2px;
 	}
 
@@ -632,12 +596,7 @@
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
-		border: 1.5px solid var(--dot-on, var(--dot));
-		background: var(--dot-on, var(--dot));
-	}
-
-	.dots i.film {
-		background: transparent;
+		border: 1.5px solid transparent;
 	}
 
 	.legend {
@@ -823,11 +782,6 @@
 
 		.dots {
 			display: flex;
-		}
-
-		/* The day already wears its titles' colours, so a dot only counts. */
-		.cell.has {
-			--dot-on: #fff;
 		}
 
 		.key-chip {

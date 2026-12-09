@@ -5,7 +5,8 @@
 //   node scripts/api-guide.mjs          write the file
 //   node scripts/api-guide.mjs --check  fail when the file is out of date
 //
-// Per route: the methods, the path, who may call it (from the handler's
+// Only the public API is written (`isPublicApi`). Per route: the methods,
+// the path, who may call it (from the handler's
 // extractors: AdminAuth, TokenAuth, Auth or AnyAuth, or none) and the handler's `///`
 // comment, else the `//` comment above the route in the router.
 
@@ -19,6 +20,12 @@ const out = join(repo, 'deploy', 'sites', 'api', 'routes.json');
 
 // Paths the guide leaves out: the app's own files, not an API.
 const SKIP = new Set(['/robots.txt', '/img/{size}/{*path}', '/extension/frog.xpi']);
+
+// The guide is for the public: what a personal token reaches, and the
+// health checks a monitor may ask. The app's own session and administrator
+// routes are not an API anyone else calls, so they are not listed.
+const HEALTH = new Set(['/healthz', '/readyz', '/status.json']);
+const isPublicApi = (route) => route.access === 'token' || HEALTH.has(route.path);
 
 /** Every `.route("path", get(a).post(b))` call, with the comment above it. */
 export function readRouter(source) {
@@ -106,13 +113,14 @@ export function build() {
 		if (SKIP.has(route.path)) continue;
 		for (const h of route.handlers) {
 			const { doc, access } = readHandler(sourceOf(h.module), h.fn);
-			routes.push({
+			const entry = {
 				method: h.method,
 				path: route.path,
 				group: groupOf(route.path),
 				access,
 				about: doc || route.note || ''
-			});
+			};
+			if (isPublicApi(entry)) routes.push(entry);
 		}
 	}
 	return routes;

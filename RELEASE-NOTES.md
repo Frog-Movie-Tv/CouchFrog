@@ -96,11 +96,34 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Activity's days read like the rest of Frog: the day's name with its date
   beside it, on glass only while it rides under the bar.
 
-- Calendar days wear their shows: the whole day takes the poster and colour
-  of what is on, split corner to corner when two share it.
-
 - A calmer event on Home: when it opens, the countdown and how many
   essentials you have seen, with one button to catch up.
+
+- The front page is roomier: the bar spans the page with signing in at its right, and the features stand out.
+
+- Sign in and Sign up have a way back to the front page.
+
+- Completing something no longer asks when: it is watched today and shows in your diary. Change the day right on the title's page by clicking Started, Finished or Watched.
+
+- Emails from CouchFrog wear its look, with the frog and one clear button.
+
+- Privacy and Terms are easier to read: the short version first, then numbered sections, and a way to write to us at the end.
+
+- The footer links to CouchFrog's code on GitHub, and About links to the status page and the API.
+
+- The status page shows each service's uptime over the last day at a glance, and the API guide reads like documentation, covering only what you can call with a personal token.
+
+- Activity shows everyone or only the people you follow.
+
+- Choose which notifications also come by email, kind by kind, in Settings.
+
+- Hear when someone starts following you.
+
+- Chapters are one control on a book or manga page: a step either way, the chapter in the middle, and a book's total set by tapping it.
+
+- Rating is a star until you give a score.
+
+- Books and manga share their words: Reading, Plan to read, Completed, On hold and Dropped.
 
 ### Fixes
 
@@ -124,6 +147,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   in the accent.
 
 - Airing on a phone fits its filters in three rows.
+
+- The logo and icons update as soon as CouchFrog does, instead of an older frog lingering.
+
+- Airing gives a time to many more shows, such as soaps and weekly shows that used to read time TBA.
+
+- On a phone, switching a profile's tabs keeps your place instead of jumping back to the top.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

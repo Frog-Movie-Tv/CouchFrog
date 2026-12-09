@@ -41,9 +41,18 @@ Owner decisions waiting:
 
 Still to do from the rename:
 
-- **Rename the apps on TMDB and AniList** to CouchFrog (owner step: their
-  developer settings), and the AniList redirect address once the domain
-  moves.
+- **Fix the AniList redirect addresses** (owner step, AniList → Settings →
+  Developer). Both clients are on their servers since 2026-12-09, but
+  AniList holds `http://stage.couchfrog/…` and `http://couchfrog/…`, which
+  match nothing: they must read exactly
+  `https://stage.couchfrog.com/api/anilist/callback` (Frog-Stage) and
+  `https://couchfrog.com/api/anilist/callback` (CouchFrog), or connecting
+  AniList fails.
+- **Retake the screenshots** (`npm run screenshots`) once this branch is
+  merged, so the README shows the new name, logo and Glass look.
+- **Look through stage signed in**: Administration, Settings, Notifications
+  and a full library, the parts a visitor cannot reach.
+- **Rename the TMDB app** to CouchFrog (owner step: its developer settings).
 - **The image and container names** (`ghcr.io/frog-movie-tv/frog`, the
   `frog` service) move with the domain cutover, together with
   `install.sh` on the server: renaming the image alone would leave the

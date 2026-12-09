@@ -1,16 +1,10 @@
-# Contributing to Frog
+# Developing CouchFrog
 
-Developer documentation. Nothing here belongs in the README, which is for
-people who want to *use* Frog.
-
-Frog has two owners, [Mihai Constantin](https://github.com/MihCons) and
-[Zjef Schaeken](https://github.com/zschaeken), who work on it in parallel.
-Everything below exists so that two people (and two Claude Code sessions) can
-change the same codebase without standing on each other.
+How the owners work on CouchFrog: branches, commits, releases and
+migrations. Nothing here is needed to use CouchFrog; the README is for that.
+How the code is laid out is in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Get it running
-
-One command, from a clean clone:
 
 ```powershell
 .\scripts\dev.ps1
@@ -21,25 +15,17 @@ One command, from a clean clone:
 ```
 
 It creates `.env` from `.env.example` if you have none, builds the backend and
-the frontend, seeds two demo accounts, and serves on <http://127.0.0.1:8080>.
-
-| | |
-| --- | --- |
-| `mihai` / `demo-password-mihai` | owner |
-| `zjef` / `demo-password-zjef` | admin |
-
-Two accounts rather than one, so isolation between them is visible: sign in as
-each in two browser profiles and you should see two different libraries.
-Everything lives in `data/dev.db`, which is gitignored and disposable — pass
-`-Fresh` / `--fresh` to start it over.
+the frontend, seeds two demo accounts in a throwaway database
+(`data/dev.db`, gitignored), prints how to sign in to them, and serves on
+<http://127.0.0.1:8080>. Pass `-Fresh` / `--fresh` to start over. Two
+accounts rather than one, so isolation between them is visible.
 
 Put your free [TMDB key](https://www.themoviedb.org/settings/api) in `.env` to
-get metadata and artwork. Without one Frog still runs, the seeded libraries are
-just empty.
+get metadata and artwork.
 
-**Docker is how Frog actually runs.** `scripts/dev.ps1`, `scripts/dev.sh`,
-`scripts/run-local.ps1` and the `verify-*.mjs` scripts are development and
-test tooling only. What ships is the image CI builds.
+**Docker is how CouchFrog actually runs.** The scripts above and the
+`verify-*.mjs` scripts are development and test tooling only. What ships is
+the image CI builds.
 
 ## Branches and pull requests
 
@@ -180,7 +166,7 @@ git commit --allow-empty -m "chore: release 0.5.0" -m "Release-As: 0.5.0"
    the version and builds it; the tag existing is not proof the image does:
 
    ```bash
-   docker manifest inspect ghcr.io/frog-movie-tv/frog:<version> > /dev/null      && echo published || echo "not published"
+   docker manifest inspect ghcr.io/frog-movie-tv/frog:<version> > /dev/null && echo published || echo "not published"
    ```
 
 6. **Check it arrived.** Production pulls within fifteen minutes. The About
@@ -267,30 +253,3 @@ binary. Rebuild, or delete the release binary so it falls back to debug.
 - On a server, secrets live in `/opt/frog/.env`, `chmod 600`.
 - Everything configurable is an environment variable, documented in
   `.env.example`. Nothing is configured by editing code.
-
-## Layout
-
-```
-backend/            Rust: axum, sqlx (SQLite), tokio
-  src/routes/       one module per area; thin — parse, call the store, serialise
-  src/store.rs      reads and writes of a user's own data
-  src/auth.rs       sessions, roles, the Auth and AdminAuth extractors
-  src/tmdb/         TMDB client, cache, and the JSON to view mapping
-  src/jobs/         background worker (sessions, cache pruning, refresh, alerts)
-  migrations/       timestamped .sql files, embedded at compile time
-  scripts/          check-migrations.sh
-  tests/            api.rs (HTTP surface, isolation), scoping.rs (the guard)
-frontend/           SvelteKit + Svelte 5 runes, adapter-static SPA, Vite
-  src/lib/          components, stores, import parsers
-  scripts/          icons, changelog, screenshots, audit, verify-*.mjs
-  e2e/              Playwright, desktop and Pixel 7
-scripts/            dev.ps1, dev.sh, seed-demo.mjs, run-local.ps1
-deploy/             compose files, Caddyfile and the server scripts
-docs/               INSTALL, CONTRIBUTING, DEPLOY-ORACLE
-```
-
-## Issues and planning
-
-Bug reports and feature requests have templates. The board is **Backlog → In
-progress → Review → Done**; move your card when you pick something up, so the
-other owner does not start the same thing.

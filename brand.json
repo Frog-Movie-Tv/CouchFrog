@@ -4,7 +4,7 @@
   "organisation": "Frog",
   "tagline": "Every film, show, anime, manga and book you love – on one couch.",
   "description": "Track films, shows, anime, manga and books, and see what your friends are watching.",
-  "repository": "https://github.com/Frog-Movie-Tv/Frog",
+  "repository": "https://github.com/Frog-Movie-Tv/CouchFrog",
   "colours": {
     "pond": "#07120e",
     "frog": "#6cc46b",

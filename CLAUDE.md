@@ -116,7 +116,7 @@ docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep
 docs/CATALOG-IDENTITY.md  Frog's own title ids, provider ids, merges, addresses
 docs/INSTALL.md     install, updating, backups
-docs/CONTRIBUTING.md  how the two of us work on it
+docs/DEVELOPMENT.md   how the two of us work on it: branches, releases, migrations
 docs/DEPLOY-ORACLE.md the live deployment, and the research behind it
 docs/EXTENSION.md   the browser extension: install, tokens, detection, site rules
 RELEASE-NOTES.md        source of truth for release notes (parsed into the app)
@@ -257,7 +257,7 @@ each with its own throwaway database.
 ## Working together
 
 Two owners work on this in parallel, often both with Claude Code.
-`docs/CONTRIBUTING.md` is the full version; the rules that matter here:
+`docs/DEVELOPMENT.md` is the full version; the rules that matter here:
 
 - **Never commit to `main`.** It is protected. Branch `feat/…`, `fix/…`,
   `docs/…`, `chore/…`, open a pull request, get CI green and the other owner's
@@ -358,6 +358,10 @@ part you are about to touch; change it when the code changes.
   the episodes), on TMDB's day, as `air_source` 'slot'. A slot does not own
   the day, so TMDB moving the episode clears it. Nothing when TVmaze already
   lists that day or later (it is saying none airs), or the episodes disagree.
+  With too few recent episodes to say, a running show's weekly slot on
+  TVmaze (`tvmaze::Schedule`, its days and time) answers for the weekdays it
+  names: TVmaze stopped listing soaps and weeklies such as SOKO Wismar and
+  Radio Star years ago but keeps their slot, and they read TBA before 2.0.
   A show TMDB's ids do not find on TVmaze is searched by name and first year,
   and taken only when exactly one show answers; a year either side counts
   only when no show has that year. Once a day the rest get a
@@ -469,7 +473,12 @@ part you are about to touch; change it when the code changes.
   subscribed, and `push_sent` means announced. Each kind can be switched off
   in Settings → Account → Notifications (`inbox::Wants`, `app_setting`
   `notify_kinds`); off covers push and the page, and Recommendations off
-  also takes the account out of everyone's Recommend list. The bell's
+  also takes the account out of everyone's Recommend list. Any kind that is
+  pushed can be emailed as well (`notify_email`, all off until chosen; the
+  push's title, line and address become the letter, `inbox::letter`), only
+  with a mail relay and a confirmed address. A new follower is told once per
+  pair for good (ref_key `follow:{follower}:{followed}`, `follows::tell_followed`),
+  so following again never tells twice. The bell's
   number (`lib/inbox.svelte.ts`) is read on load, on focus and every three
   minutes. A version change is noted once per account at startup
   (`inbox::note_update`).
@@ -655,7 +664,7 @@ part you are about to touch; change it when the code changes.
   **Migrations stay additive**: a failed update rolls back to the previous
   image, which skips migrations it does not know (`set_ignore_missing`) and
   has to run on the newer schema. A destructive change takes two releases;
-  `docs/CONTRIBUTING.md` has the rule. One taken in a single release raises
+  `docs/DEVELOPMENT.md` has the rule. One taken in a single release raises
   `db::SCHEMA_GENERATION` (2 since 1.5.0 dropped `title_airing`), so a failed
   update restores the snapshot instead. If the previous image still fails,
   `update.sh` puts back the plain snapshot it took just before the update.

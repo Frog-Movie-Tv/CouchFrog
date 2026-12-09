@@ -44,7 +44,7 @@ press the reload arrow on Frog's card. The token, settings and site rules
 stay.
 
 The same files are on every
-[release page](https://github.com/Frog-Movie-Tv/Frog/releases), as
+[release page](https://github.com/Frog-Movie-Tv/CouchFrog/releases), as
 `frog-extension-firefox.xpi` and `frog-extension-chrome.zip`.
 
 ## Connect it

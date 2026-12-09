@@ -576,6 +576,13 @@ for (const size of [16, 32, 48, 96, 128]) {
 	written.push(`extension/public/icon/${size}.png`);
 }
 
+// The mark inside the server's emails, sent with each one so it shows
+// without loading anything (backend/src/mail.rs).
+const backendAssets = join(here, '..', '..', 'backend', 'assets');
+mkdirSync(backendAssets, { recursive: true });
+writeFileSync(join(backendAssets, 'mail-mark.png'), renderIcon(classic, 96));
+written.push('backend/assets/mail-mark.png');
+
 function manifest(id) {
 	const prefix = id === 'classic' ? '' : `mascots/${id}-`;
 	const icon = (file) => `/${prefix}${id === 'classic' ? '' : ''}${file}`;
