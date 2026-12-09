@@ -40,6 +40,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Statuses wear a quiet icon of their own instead of a coloured dot, and
+  the colour shows only on the one you chose.
+
 - Search has an Anime tab, and finds anime by their English, romaji or
   Japanese names. A tab with nothing on it says where the results are.
 

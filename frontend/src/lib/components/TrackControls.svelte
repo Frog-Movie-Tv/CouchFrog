@@ -7,7 +7,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Kind, LibraryItem, Status } from '#lib/types';
-	import { isReading, STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
 	import Rating from './Rating.svelte';
 	import Select from './Select.svelte';
 	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
@@ -185,7 +185,11 @@
 		<Select
 			label="Status"
 			value={item.entry?.status ?? 'planned'}
-			options={STATUSES.map((st) => ({ value: st, label: statusLabel(st, kind) }))}
+			options={STATUSES.map((st) => ({
+				value: st,
+				label: statusLabel(st, kind),
+				icon: STATUS_ICON[st]
+			}))}
 			onchange={(v) => setStatus(v as Status)}
 		/>
 

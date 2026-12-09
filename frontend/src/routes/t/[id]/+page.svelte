@@ -39,7 +39,7 @@
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
-	import { isReading, statusLabel } from '#lib/types';
+	import { isReading, STATUS_ICON, statusLabel } from '#lib/types';
 	import type { Adaptations, RelatedItem } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
@@ -1016,7 +1016,7 @@
 											<span class="who">
 												<strong>{o.display_name ?? o.username}</strong>
 												<span class="what">
-													<i class="dot-status" style:background="var(--status-{o.status})"></i>
+													<Icon name={STATUS_ICON[o.status]} size={12} />
 													{statusLabel(o.status)}
 													{#if o.rating !== null}
 														· <Icon name="star" size={11} filled />
@@ -2219,12 +2219,6 @@
 		gap: 5px;
 		font-size: 0.76rem;
 		color: var(--text-dim);
-	}
-
-	.dot-status {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
 	}
 
 	.player {

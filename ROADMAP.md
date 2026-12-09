@@ -107,6 +107,12 @@ the device, forgotten on sign-out) and "Search everything", poster buttons
 on hover only with the hold menu on touch, and an empty tab that points to
 the tab that found something, Anime first from Films or Shows.
 
+Done on `feat/couchfrog-labels`: one monochrome Phosphor icon per status
+(`STATUS_ICON`) on library tabs, cards, the edit bar, the title page's
+status picker and who else has it; colour only as a line and a tinted
+count on the chosen tab; muted status colours on the dark themes. The
+title page already said Start reading for manga and books.
+
 Left from the search rework:
 
 - **Format and country filters.** TMDB's search answers carry no country
@@ -115,9 +121,6 @@ Left from the search rework:
   sort are in the panel and the address already.
 
 The rest, in order:
-- **Status labels.** Monochrome Phosphor icons, colour only on the chosen
-  tab, muted per-theme tokens; "Reading" and "Chapters" for manga and
-  books everywhere.
 - **Shelves.** `/dev/shelves` with three designs (floating ledge, bookcase
   niche, spine-forward) to pick from; a ghost "+ add" spine, even spine
   heights, readable spine text, drag to reorder, snap scrolling on phones.

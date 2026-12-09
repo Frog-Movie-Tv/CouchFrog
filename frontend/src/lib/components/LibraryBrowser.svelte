@@ -64,7 +64,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import type { Kind, SharedItem, Status } from '#lib/types';
-	import { KIND_LABEL, STATUSES, statusLabel } from '#lib/types';
+	import { KIND_LABEL, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
 
 	interface Props {
 		/** Whose library, read only. Left out, it is your own. */
@@ -637,7 +637,7 @@
 			</button>
 			{#each STATUSES as s (s)}
 				<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
-					<i class="sdot" aria-hidden="true"></i>
+					<Icon name={STATUS_ICON[s]} size={15} />
 					{labelOf(s)}
 					{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 				</button>
@@ -728,7 +728,7 @@
 							class:on={status === s}
 							onclick={() => (status = s)}
 						>
-							<i class="sdot" aria-hidden="true"></i>
+							<Icon name={STATUS_ICON[s]} size={15} />
 							{labelOf(s)}
 							{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 						</button>
@@ -1110,17 +1110,28 @@
 		transform-origin: top right;
 	}
 
-	.sdot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--status);
-		flex: none;
+	/* A status says its colour only once it is chosen: a thin line under it
+	   and a tinted count. The rest are outlines in the text's colour. */
+	.chip[data-status] {
+		position: relative;
 	}
 
-	/* On an accent chip (the phone's sheet) the dot keeps a ring to stand on. */
-	.chips .chip.on .sdot {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-ink) 70%, transparent);
+	.chip[data-status].on::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		bottom: 2px;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--status);
+	}
+
+	.chip[data-status].on .n {
+		padding: 0 6px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--status) 22%, transparent);
+		opacity: 1;
 	}
 
 	.head-tools {

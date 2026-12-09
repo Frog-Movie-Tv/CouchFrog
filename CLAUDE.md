@@ -230,6 +230,8 @@ each with its own throwaway database.
 - Ratings are stored 0–100. Score formats are display only.
 - Errors: database and internal faults show a generic message and log the
   detail; anything the user can act on keeps its own message.
+- A status is drawn with its `STATUS_ICON` in the text's colour, never a
+  coloured dot; its `--status-*` colour is for the chosen tab and charts.
 - Icons come from `Icon.svelte` (Phosphor paths, inlined, regular and filled).
   Never use a unicode glyph as an icon; add the Phosphor icon's two paths to
   `ICONS` instead, with its Phosphor name over it.

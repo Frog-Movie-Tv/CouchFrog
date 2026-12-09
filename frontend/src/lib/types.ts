@@ -44,6 +44,21 @@ export function statusLabel(status: Status, kind?: Kind | null): string {
 	return (kind === 'manga' && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
+/**
+ * The icon each status is drawn with: one outline per status in the text's
+ * own colour, so a list of them reads as words, not a row of coloured dots.
+ */
+export const STATUS_ICON: Record<
+	Status,
+	'play-circle' | 'check-circle' | 'bookmark' | 'pause-circle' | 'x-circle'
+> = {
+	watching: 'play-circle',
+	completed: 'check-circle',
+	planned: 'bookmark',
+	paused: 'pause-circle',
+	dropped: 'x-circle'
+};
+
 /** What each kind of title is called, one of them. */
 export const KIND_LABEL: Record<Kind, string> = {
 	movie: 'Film',
