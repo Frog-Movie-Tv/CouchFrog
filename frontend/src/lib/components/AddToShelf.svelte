@@ -30,6 +30,11 @@
 	// page draws around it can clip it, and on a phone it is a sheet.
 	let panel: HTMLDivElement | undefined = $state();
 
+	/** Opens the list from elsewhere: the title page's "…" on a phone. */
+	export function show() {
+		if (!open) void toggleMenu();
+	}
+
 	async function toggleMenu() {
 		open = !open;
 		if (open) {

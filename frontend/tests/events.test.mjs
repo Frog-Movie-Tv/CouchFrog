@@ -8,6 +8,7 @@ import {
 	clockParts,
 	inDays,
 	label,
+	opening,
 	readyLine,
 	shouldPlay
 } from '../src/lib/events.ts';
@@ -45,6 +46,11 @@ test('the label says where and when, then that it is out', () => {
 		'Event · New season 16 December'
 	);
 	assert.equal(label({ opens: 'cinemas', day: '2026-12-16' }, true), 'Out now · In cinemas');
+});
+
+test('the hero says only where and when before zero', () => {
+	assert.equal(opening({ opens: 'cinemas', day: '2026-12-16' }), 'In cinemas 16 December');
+	assert.equal(opening({ opens: 'streaming', day: '2027-01-02' }), 'Streaming 2 January');
 });
 
 test('before zero the line is how far along and the pace', () => {

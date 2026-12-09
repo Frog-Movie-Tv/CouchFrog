@@ -214,9 +214,9 @@
 		border-radius: 8px 8px 2px 2px;
 		background: linear-gradient(
 			90deg,
-			color-mix(in srgb, var(--glow, var(--accent)) 55%, #000),
-			color-mix(in srgb, var(--glow, var(--accent)) 85%, #fff) 45%,
-			var(--glow, var(--accent))
+			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 55%, #000),
+			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 85%, #fff) 45%,
+			var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg)))
 		);
 		box-shadow:
 			inset 0 1px 0 rgb(255 255 255 / 0.35),

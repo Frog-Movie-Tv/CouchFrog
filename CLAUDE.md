@@ -698,6 +698,17 @@ part you are about to touch; change it when the code changes.
   and a person's page drops credits with no picture or votes when they have
   any other (`known` in `routes/titles.rs`). A title in the library always
   comes through, from Frog's own catalogue.
+  **Adult titles go everywhere a list is built** (`sift::adult`, also in
+  `SearchItem::from_value`, `models::related`, person credits and Frog's
+  own catalogue merged into search, `known_titles`): TMDB's `adult` flag,
+  explicit words and phrases, Japanese adult-video words matched as text
+  (`PORN_CJK`; `text::fold` strips kana marks, so they are not folded),
+  and risqué words on a title under 20 votes. They had come in through
+  people's credits, which carry the flag and were not read. A title in the
+  viewer's own library is the one exception. A person, a studio or a
+  person in Stats with no picture borrows the poster of their best-known
+  title (`stand_in`, drawn by `StandIn.svelte` with a word for what they
+  are).
 - **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
   go behind More, measured from the bar's own width, so no name is cut off
   at any window size.
@@ -808,7 +819,18 @@ part you are about to touch; change it when the code changes.
   anime's own `source` says it came from writing (Gachiakuta files its
   manga as ADAPTATION; Cowboy Bebop, an original, must find none). A
   sequel season climbs PARENT and PREQUEL up to four steps to the first. Looked up once a month per
-  title, asked apart from the page so it never waits on Wikidata. "Not an
+  title, asked apart from the page so it never waits on Wikidata. The
+  lookup runs in a task of its own (`AppState.looking_up` keeps one per
+  title); the request waits at most 1.5 s and otherwise answers what is
+  kept with `pending`, and the page asks again at 2, 4, 8 and 16 s. The
+  page's request hangs on the title's id alone, so a tick never resets it.
+  **Related** (`GET /api/t/{id}/related`, `anilist::anilist_for_title`,
+  `media::related`) is the anime's AniList relations (sequel, prequel,
+  parent, side story, spin-off, alternative, recap, compilation; anime
+  only), for any title AniList knows: its own AniList link, else
+  `anime_map` by TMDB id, else by IMDb id, which is how most films are
+  listed there (Redline has no TMDB id in it). When there is any it takes
+  the TMDB collection's place on the page. "Not an
   adaptation" keeps the pair as removed for good, for everyone. Goodreads
   and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
 - **Manga search is ranked here** (`media::rank_manga`): AniList answers by

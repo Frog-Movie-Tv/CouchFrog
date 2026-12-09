@@ -13,6 +13,7 @@
 	import { addMany, chooseStatus } from '#lib/add';
 	import Icon from '#lib/components/Icon.svelte';
 	import PickBar from '#lib/components/PickBar.svelte';
+	import StandIn from '#lib/components/StandIn.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { Kind, SearchItem, StudioDetail } from '#lib/types';
 
@@ -78,6 +79,12 @@
 	const shows = $derived(titles.filter((t) => t.kind === 'tv').length);
 	const shown = $derived(titles.filter((t) => !only || t.kind === only));
 	const logo = $derived(img(studio?.logo_path, 'w300'));
+	// A studio with no logo borrows a still from its best-known title.
+	const borrowed = $derived.by(() => {
+		if (logo) return null;
+		const top = titles.find((t) => t.backdrop_path || t.poster_path);
+		return top ? img(top.backdrop_path ?? top.poster_path, 'w300') : null;
+	});
 
 	// Choosing many: a tap ticks a title instead of opening it. What is
 	// already in your library shows where it is and cannot be ticked.
@@ -164,9 +171,11 @@
 		</Empty>
 	{:else if studio}
 		<header class="head">
-			<div class="mark" class:blank={!logo}>
+			<div class="mark" class:blank={!logo && !borrowed} class:borrowed>
 				{#if logo}
 					<img src={logo} alt="" />
+				{:else if borrowed}
+					<StandIn src={borrowed} />
 				{:else}
 					<Icon name="film" size={34} />
 				{/if}
@@ -262,6 +271,12 @@
 		border-radius: var(--radius);
 		background: #f6f4ec;
 		border: 1px solid var(--line);
+	}
+
+	.mark.borrowed {
+		padding: 0;
+		overflow: hidden;
+		background: var(--bg-elev-2);
 	}
 
 	.mark img {

@@ -36,10 +36,15 @@ export function eventDay(day: string): string {
 
 const OPENS = { cinemas: 'In cinemas', streaming: 'Streaming', season: 'New season' } as const;
 
+/** Where and when it opens: "In cinemas 16 December". */
+export function opening(e: Pick<EventSummary, 'opens' | 'day'>): string {
+	return `${OPENS[e.opens] ?? OPENS.cinemas} ${eventDay(e.day)}`;
+}
+
 /** The small line over the title. */
 export function label(e: Pick<EventSummary, 'opens' | 'day'>, out: boolean): string {
 	const where = OPENS[e.opens] ?? OPENS.cinemas;
-	return out ? `Out now · ${where}` : `Event · ${where} ${eventDay(e.day)}`;
+	return out ? `Out now · ${where}` : `Event · ${opening(e)}`;
 }
 
 export interface Line {

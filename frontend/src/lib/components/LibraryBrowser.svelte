@@ -6,11 +6,21 @@
 	type Answer = LibraryAnswer | SharedLibrary;
 
 	/**
-	 * The last answer, so Back from a title draws the same grid at once and the
-	 * browser has something to put the scroll position on. A fresh reading
-	 * replaces it straight after.
+	 * The last answers, so Back from a title draws the same grid at once and the
+	 * browser has something to put the scroll position on, and switching between
+	 * Library and Bookshelf draws the half chosen, never the one just left. A
+	 * fresh reading replaces each straight after.
 	 */
-	let last: { key: string; answer: Answer } | null = null;
+	// Read once as a page opens, never drawn from: no reactivity wanted.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const kept = new Map<string, Answer>();
+
+	/** Keep an answer, forgetting the oldest past a handful. */
+	function keep(key: string, answer: Answer) {
+		kept.delete(key);
+		kept.set(key, answer);
+		while (kept.size > 6) kept.delete(kept.keys().next().value as string);
+	}
 
 	/** How many of someone else's titles to read at a time. */
 	const PAGE = 60;
@@ -211,13 +221,36 @@
 		};
 	}
 
-	/** Who is asking as well as what: a shared device has more than one library. */
-	const keyOf = (text: string) => `${session.status?.username ?? ''}${owner ?? ''}${text}`;
+	/**
+	 * Who is asking, whose and which half as well as what: a shared device has
+	 * more than one library, and the two halves have the same filters.
+	 */
+	const keyOf = (text: string, half: string = page_) =>
+		`${session.status?.username ?? ''}|${owner ?? ''}|${half}|${text}`;
 
-	const firstKey = keyOf(search());
-	if (last?.key === firstKey) {
-		answer = last.answer;
+	const firstAnswer = kept.get(keyOf(search()));
+	if (firstAnswer) {
+		answer = firstAnswer;
 		loading = false;
+	}
+
+	/** Pointing at the other half reads it, so the switch draws at once. */
+	let readingAhead = false;
+	async function readAhead() {
+		const half = books ? 'library' : 'bookshelf';
+		const key = keyOf('', half);
+		if (readingAhead || kept.has(key)) return;
+		readingAhead = true;
+		try {
+			keep(
+				key,
+				await api.library({ shelf: books ? 'watch' : 'read', sort: 'added', order: 'desc' })
+			);
+		} catch {
+			// The click reads it anyway.
+		} finally {
+			readingAhead = false;
+		}
 	}
 
 	/** A typed name waits for a pause; the rest of the filters apply at once. */
@@ -268,7 +301,7 @@
 				: await api.library(query);
 			if (mine !== token) return;
 			answer = read;
-			last = { key, answer: read };
+			keep(key, read);
 			failed = false;
 			missing = false;
 		} catch (e) {
@@ -298,7 +331,7 @@
 				...read,
 				items: uniqueBy([...before.items, ...read.items], (i) => i.id)
 			};
-			last = { key: keyOf(search()), answer };
+			keep(keyOf(search()), answer);
 		} catch (e) {
 			if (mine === token) toasts.error(e);
 		} finally {
@@ -437,9 +470,21 @@
 				     halves of it, switched here. -->
 				<h1 class="hidden-title">{books ? 'Bookshelf' : 'Library'}</h1>
 				<nav class="halves" aria-label="Library or Bookshelf">
-					<a href="/library" class:on={!books} aria-current={books ? undefined : 'page'}>Library</a>
-					<a href="/bookshelf" class:on={books} aria-current={books ? 'page' : undefined}
-						>Bookshelf</a
+					<a
+						href="/library"
+						class:on={!books}
+						aria-current={books ? undefined : 'page'}
+						onpointerenter={readAhead}
+						onfocus={readAhead}
+						ontouchstart={readAhead}>Library</a
+					>
+					<a
+						href="/bookshelf"
+						class:on={books}
+						aria-current={books ? 'page' : undefined}
+						onpointerenter={readAhead}
+						onfocus={readAhead}
+						ontouchstart={readAhead}>Bookshelf</a
 					>
 				</nav>
 			{:else}

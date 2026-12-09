@@ -572,41 +572,52 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
     let rows = crate::store::known_by_name(&state.pool, user_id, &pattern, &alternative).await?;
     Ok(rows
         .into_iter()
-        .map(
-            |(id, kind, provider, key, name, poster_path, backdrop_path, date, vote, stored)| {
-                let source = provider
-                    .zip(key)
-                    .and_then(|(p, k)| ExternalId::parse(&p, &k));
-                let names: Vec<String> = serde_json::from_str(&stored).unwrap_or_default();
-                SearchItem {
-                    kind,
-                    tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
-                    anilist_id: match source {
-                        Some(ExternalId::AniList(a)) => Some(a),
-                        _ => None,
-                    },
-                    openlibrary_id: match source {
-                        Some(ExternalId::OpenLibrary(w)) => Some(w),
-                        _ => None,
-                    },
-                    authors: Vec::new(),
-                    id: Some(id),
-                    name,
-                    poster_path,
-                    backdrop_path,
-                    year: date
-                        .as_deref()
-                        .and_then(|d| d.get(..4))
-                        .and_then(|y| y.parse().ok()),
-                    overview: None,
-                    vote,
-                    popularity: None,
-                    vote_count: None,
-                    genre_ids: names.iter().flat_map(|n| genre_ids(n)).collect(),
-                    in_library: None,
-                }
-            },
-        )
+        .filter_map(|row| {
+            // The catalogue holds whatever anyone ever opened. Only what is
+            // in the asking account's library skips the search's own rules.
+            if !row.mine
+                && row
+                    .original_name
+                    .as_deref()
+                    .is_some_and(crate::sift::explicit)
+            {
+                return None;
+            }
+            let source = row
+                .provider
+                .zip(row.external_id)
+                .and_then(|(p, k)| ExternalId::parse(&p, &k));
+            let names: Vec<String> = serde_json::from_str(&row.genres_json).unwrap_or_default();
+            let item = SearchItem {
+                kind: row.kind,
+                tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
+                anilist_id: match source {
+                    Some(ExternalId::AniList(a)) => Some(a),
+                    _ => None,
+                },
+                openlibrary_id: match source {
+                    Some(ExternalId::OpenLibrary(w)) => Some(w),
+                    _ => None,
+                },
+                authors: Vec::new(),
+                id: Some(row.id),
+                name: row.name,
+                poster_path: row.poster_path,
+                backdrop_path: row.backdrop_path,
+                year: row
+                    .release_date
+                    .as_deref()
+                    .and_then(|d| d.get(..4))
+                    .and_then(|y| y.parse().ok()),
+                overview: None,
+                vote: row.tmdb_vote,
+                popularity: None,
+                vote_count: None,
+                genre_ids: names.iter().flat_map(|n| genre_ids(n)).collect(),
+                in_library: None,
+            };
+            (row.mine || !crate::sift::adult(&item)).then_some(item)
+        })
         .collect())
 }
 

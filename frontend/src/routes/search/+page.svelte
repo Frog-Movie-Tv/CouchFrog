@@ -16,6 +16,8 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import StandIn from '#lib/components/StandIn.svelte';
+	import { jobWord } from '#lib/format';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
@@ -472,15 +474,7 @@
 			TABS.every((t) => t.id === 'all' || counts[t.id] === 0)
 	);
 	/** What a person does, in a word. */
-	const JOBS: Record<string, string> = {
-		Acting: 'Actor',
-		Directing: 'Director',
-		Writing: 'Writer',
-		Production: 'Producer',
-		Sound: 'Composer',
-		Creator: 'Creator'
-	};
-	const job = (p: PersonResult) => (p.department ? (JOBS[p.department] ?? p.department) : 'Person');
+	const job = (p: PersonResult) => jobWord(p.department);
 
 	function characterHref(c: CharacterResult): string {
 		const t = c.title;
@@ -543,7 +537,13 @@
 	{@const src = img(p.profile_path, 'w185')}
 	<a class="face-card" href="/person/{p.id}">
 		<span class="face">
-			{#if src}<img {src} alt="" loading="lazy" />{:else}<span>{p.name.slice(0, 1)}</span>{/if}
+			{#if src}
+				<img {src} alt="" loading="lazy" />
+			{:else if p.stand_in}
+				<StandIn src={img(p.stand_in, 'w185') ?? ''} badge={job(p)} />
+			{:else}
+				<span>{p.name.slice(0, 1)}</span>
+			{/if}
 		</span>
 		<strong>{p.name}</strong>
 		<span class="faint sub">{job(p)}{p.known_for[0] ? ` · ${p.known_for[0]}` : ''}</span>
@@ -565,8 +565,14 @@
 {#snippet studioCard(s: StudioResult)}
 	{@const src = img(s.logo_path, 'w185')}
 	<a class="studio" href="/studio/{s.id}">
-		<span class="logo" class:blank={!src}>
-			{#if src}<img {src} alt="" loading="lazy" />{:else}<Icon name="film" size={22} />{/if}
+		<span class="logo" class:blank={!src && !s.stand_in} class:borrowed={!src && !!s.stand_in}>
+			{#if src}
+				<img {src} alt="" loading="lazy" />
+			{:else if s.stand_in}
+				<StandIn src={img(s.stand_in, 'w185') ?? ''} badge="Studio" />
+			{:else}
+				<Icon name="film" size={22} />
+			{/if}
 		</span>
 		<strong>{s.name}</strong>
 		<span class="faint sub">Studio{s.country ? ` · ${s.country}` : ''}</span>
@@ -1213,6 +1219,13 @@
 		max-width: 100%;
 		max-height: 100%;
 		object-fit: contain;
+	}
+
+	/* A studio with no logo wears its best-known poster, edge to edge. */
+	.logo.borrowed {
+		padding: 0;
+		overflow: hidden;
+		background: var(--bg-elev-2);
 	}
 
 	.logo.blank {

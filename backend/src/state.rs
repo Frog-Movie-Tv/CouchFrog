@@ -27,6 +27,9 @@ pub struct AppState {
     pub names: Arc<tokio::sync::Mutex<()>>,
     /// For everything that is not TMDB: push services, TVmaze.
     pub http: reqwest::Client,
+    /// Titles whose adaptations are being looked up, so two visits at once
+    /// never ask Wikidata and AniList twice.
+    pub looking_up: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
     /// The status page's picture of the services Frog reads from, kept by
     /// the worker and read by `/status.json`.
     pub uptime: Arc<crate::uptime::Board>,
@@ -49,6 +52,7 @@ impl AppState {
             token_failures: Arc::new(Throttle::for_tokens()),
             addon: Arc::new(crate::addon::Addon::default()),
             names: Arc::new(tokio::sync::Mutex::new(())),
+            looking_up: Arc::default(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
                 .user_agent(concat!("Frog/", env!("CARGO_PKG_VERSION")))

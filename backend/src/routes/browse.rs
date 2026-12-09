@@ -151,13 +151,43 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
         .take(20)
         .enumerate()
         .filter_map(|(i, p)| {
-            let known: Vec<String> = p["known_for"]
+            // Someone TMDB marks adult, or known only for what search would
+            // leave out, is not shown.
+            if p["adult"].as_bool() == Some(true) {
+                return None;
+            }
+            // (name, poster) of each title they are known for that search
+            // would show.
+            let known: Vec<(String, Option<String>)> = p["known_for"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|t| models::str_at(t, "title").or_else(|| models::str_at(t, "name")))
+                .filter_map(|t| {
+                    let name = models::str_at(t, "title").or_else(|| models::str_at(t, "name"))?;
+                    if t["adult"].as_bool() == Some(true) || crate::sift::explicit(&name) {
+                        return None;
+                    }
+                    // A film has a title and a show a name, when TMDB leaves
+                    // out which it is.
+                    let kind = models::str_at(t, "media_type").unwrap_or_else(|| {
+                        if t["title"].is_string() {
+                            "movie"
+                        } else {
+                            "tv"
+                        }
+                        .to_string()
+                    });
+                    let item = SearchItem::from_value(t, Some(&kind));
+                    if item.as_ref().is_some_and(crate::sift::adult) {
+                        return None;
+                    }
+                    Some((name, models::str_at(t, "poster_path")))
+                })
                 .take(3)
                 .collect();
+            // Someone with no photo borrows the poster of what they are known for.
+            let stand_in = known.iter().find_map(|(_, poster)| poster.clone());
+            let known: Vec<String> = known.into_iter().map(|(name, _)| name).collect();
             let name = models::str_at(p, "name")?;
             // Known for nothing: a page with no credits to show.
             if known.is_empty() {
@@ -172,6 +202,7 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
                     "profile_path": models::str_at(p, "profile_path"),
                     "department": models::str_at(p, "known_for_department"),
                     "known_for": known,
+                    "stand_in": stand_in,
                 }),
             ))
         })
@@ -263,27 +294,54 @@ async fn studios(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let checks = found.iter().map(|s| {
         let id = s.value["id"].as_i64().unwrap_or(0);
         let ask = !held.contains(&id);
-        async move { !ask || has_titles(state, id).await }
+        // A studio with no logo is asked about anyway, for a poster to wear.
+        let bare = s.value["logo_path"].is_null();
+        async move {
+            if !ask && !bare {
+                return (true, None);
+            }
+            let (has, poster) = titles_of(state, id).await;
+            (!ask || has, poster)
+        }
     });
-    let keep = futures_util::future::join_all(checks).await;
+    let answers = futures_util::future::join_all(checks).await;
     Ok(found
         .into_iter()
-        .zip(keep)
-        .filter_map(|(s, keep)| keep.then_some(s.value))
+        .zip(answers)
+        .filter_map(|(mut s, (keep, poster))| {
+            if s.value["logo_path"].is_null() {
+                s.value["stand_in"] = json!(poster);
+            }
+            keep.then_some(s.value)
+        })
         .collect())
 }
 
-/// Whether TMDB has any film or show under a company. A failed answer keeps
-/// the company: better a page with less than a search with gaps.
-async fn has_titles(state: &AppState, id: i64) -> bool {
+/// Whether TMDB has any film or show under a company, and the poster of its
+/// most popular one. A failed answer keeps the company: better a page with
+/// less than a search with gaps.
+async fn titles_of(state: &AppState, id: i64) -> (bool, Option<String>) {
+    let mut has = false;
     for kind in ["movie", "tv"] {
         match state.tmdb.by_company(kind, id, 1).await {
-            Ok(r) if r["total_results"].as_i64().unwrap_or(0) > 0 => return true,
+            Ok(r) if r["total_results"].as_i64().unwrap_or(0) > 0 => {
+                has = true;
+                let poster = r["results"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|t| SearchItem::from_value(t, Some(kind)))
+                    .filter(|t| !crate::sift::adult(t))
+                    .find_map(|t| t.poster_path);
+                if poster.is_some() {
+                    return (true, poster);
+                }
+            }
             Ok(_) => {}
-            Err(_) => return true,
+            Err(_) => return (true, None),
         }
     }
-    false
+    (has, None)
 }
 
 /// Characters from two places: the casts of every film and show this Frog

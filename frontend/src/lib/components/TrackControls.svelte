@@ -10,15 +10,41 @@
 	import { isReading, STATUSES, statusLabel } from '#lib/types';
 	import Rating from './Rating.svelte';
 	import Select from './Select.svelte';
+	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
 		item: LibraryItem;
 		onchange: (item: LibraryItem) => void;
 		/** Episodes were ticked as well, so lists of them need reloading. */
 		onepisodes?: (item: LibraryItem) => void;
+		/**
+		 * What else the "…" button offers, built as it opens. Remove from
+		 * library always comes last, apart from the rest.
+		 */
+		more?: () => MenuEntry[];
+		/** Drawn just before the "…": the page's own buttons. */
+		children?: Snippet;
 	}
 
-	let { item, onchange, onepisodes }: Props = $props();
+	let { item, onchange, onepisodes, more, children }: Props = $props();
+
+	/** The rest, behind one button: the page's own choices, then Remove. */
+	function openMore(e: MouseEvent) {
+		const extra = more?.() ?? [];
+		showFrom(
+			e.currentTarget as HTMLElement,
+			{
+				title: item.name,
+				items: () => [
+					...extra,
+					...(extra.length ? (['rule'] as MenuEntry[]) : []),
+					{ label: 'Remove from library', icon: 'trash', danger: true, run: remove }
+				]
+			},
+			e
+		);
+	}
 
 	/** The + adds straight to this status, or asks when null. */
 	const tap = $derived(settings.current.addStatus === 'ask' ? null : settings.current.addStatus);
@@ -177,14 +203,17 @@
 			<Icon name="heart" filled={item.entry?.favourite} size={17} />
 		</button>
 
+		{@render children?.()}
+
 		<button
-			class="btn icon remove"
+			class="btn icon more"
 			disabled={saving}
-			title="Remove from library"
-			aria-label="Remove from library"
-			onclick={remove}
+			title="More"
+			aria-label="More actions"
+			aria-haspopup="menu"
+			onclick={openMore}
 		>
-			<Icon name="trash" size={16} />
+			<Icon name="more" size={18} />
 		</button>
 	{/if}
 </div>

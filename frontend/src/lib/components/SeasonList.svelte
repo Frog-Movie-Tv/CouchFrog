@@ -17,6 +17,25 @@
 	} from '#lib/types';
 	import Rating from './Rating.svelte';
 	import Score from './Score.svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+
+	/** How many episodes an opened season shows before "Show all". */
+	const WINDOW = 12;
+	/** Seasons opened out in full. */
+	const opened = new SvelteSet<number>();
+
+	/**
+	 * The episodes a season shows: twelve, from just before the first one
+	 * not yet watched, so where you are is always in sight. A long season
+	 * drew every card at once (55 for one arc of One Piece).
+	 */
+	function windowOf(season: number, episodes: EpisodeView[]) {
+		const all = uniqueBy(episodes, (e) => e.episode_number);
+		if (opened.has(season) || all.length <= WINDOW + 3) return { shown: all, hidden: 0 };
+		const next = all.findIndex((e) => !e.watched);
+		const start = Math.max(0, Math.min((next < 0 ? 0 : next) - 2, all.length - WINDOW));
+		return { shown: all.slice(start, start + WINDOW), hidden: all.length - WINDOW };
+	}
 
 	interface Props {
 		/** Frog's id for the show. */
@@ -483,7 +502,7 @@
 				</ul>
 			{:else if view === 'list'}
 				<ul class="ep-list">
-					{#each uniqueBy(detail.episodes, (e) => e.episode_number) as ep (ep.episode_number)}
+					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = episodeCode(ep.season_number, ep.episode_number)}
 						<li class="ep-row" class:watched={ep.watched} class:future={unaired(ep)}>
@@ -541,7 +560,7 @@
 				</ul>
 			{:else}
 				<ul class="episodes">
-					{#each uniqueBy(detail.episodes, (e) => e.episode_number) as ep (ep.episode_number)}
+					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = episodeCode(ep.season_number, ep.episode_number)}
 						<li class="episode" class:watched={ep.watched} class:future={unaired(ep)}>
@@ -604,6 +623,14 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if detail}
+				{@const hidden = windowOf(season.season_number, detail.episodes).hidden}
+				{#if hidden > 0}
+					<button class="btn ghost small show-all" onclick={() => opened.add(season.season_number)}>
+						Show all {detail.episodes.length}
+					</button>
+				{/if}
 			{/if}
 		</section>
 	{/if}
@@ -1128,5 +1155,10 @@
 			width: 30px;
 			height: 30px;
 		}
+	}
+
+	.show-all {
+		display: flex;
+		margin: 14px auto 0;
 	}
 </style>

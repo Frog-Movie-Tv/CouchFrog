@@ -322,7 +322,12 @@ export interface TitleDetail {
 export interface Adaptations {
 	based_on: SearchItem[];
 	adapted_as: SearchItem[];
+	/** Still being looked up: ask again shortly. */
+	pending?: boolean;
 }
+
+/** One of an anime's relations on AniList, as `/api/t/{id}/related` gives it. */
+export type RelatedItem = SearchItem & { relation: string };
 
 export interface Bookshelf {
 	count: number;
@@ -375,6 +380,8 @@ export interface PersonDetail {
 	deathday: string | null;
 	place_of_birth: string | null;
 	known_for_department: string | null;
+	/** The poster of their best-known title, when they have no portrait. */
+	stand_in?: string | null;
 	credits: PersonCredit[];
 }
 
@@ -474,6 +481,8 @@ export interface StatsPerson {
 	name: string;
 	/** A headshot, or a logo for studios. */
 	image: string | null;
+	/** Their best-known title's poster here, when there is no image. */
+	stand_in?: string | null;
 	titles: number;
 }
 
@@ -1112,6 +1121,8 @@ export interface Profile {
 	genres: { name: string; titles: number }[];
 	pinned: ProfileCard[];
 	watching: ProfileCard[];
+	/** Manga and books under way; empty where the Bookshelf is hidden. */
+	reading: ProfileCard[];
 	favourites: ProfileCard[];
 	recent: ProfileCard[];
 }
@@ -1136,6 +1147,8 @@ export interface PersonResult {
 	profile_path: string | null;
 	department: string | null;
 	known_for: string[];
+	/** The poster of what they are best known for, when they have no photo. */
+	stand_in?: string | null;
 }
 
 export interface StudioResult {
@@ -1143,6 +1156,8 @@ export interface StudioResult {
 	name: string;
 	logo_path: string | null;
 	country: string | null;
+	/** The poster of its most popular title, when it has no logo. */
+	stand_in?: string | null;
 }
 
 /** A character: from a cast list (TMDB), or from AniList for anime. */

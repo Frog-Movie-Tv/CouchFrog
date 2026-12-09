@@ -9,9 +9,57 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Marsh Frog —
+## Upcoming — Tree Frog —
 
-In progress.
+### Highlights
+
+- **A calmer title page.** Status, rating, favourite and shelves sit together,
+  with everything else, Remove last, behind one "…". On a phone the logo,
+  your progress and every control fit the first screen, the overview opens
+  with More, and where to watch, studios and crew sit together under
+  Details. A long season shows twelve episodes around where you are, then
+  Show all.
+
+- **Related, from AniList.** Anime show their whole franchise in place of
+  the collection: sequels, prequels, side stories and films, each marked
+  with how it relates. Redline included.
+
+### Improvements
+
+- People and studios without a picture of their own show their best-known
+  title, marked Actor, Director, Studio and so on.
+
+- Activity's days read like the rest of Frog: the day's name with its date
+  beside it, on glass only while it rides under the bar.
+
+- Calendar days wear their shows: the whole day takes the poster and colour
+  of what is on, split corner to corner when two share it.
+
+- A calmer event on Home: when it opens, the countdown and how many
+  essentials you have seen, with one button to catch up.
+
+### Fixes
+
+- Switching between Library and Bookshelf shows the right titles straight
+  away.
+
+- Adult titles stay out of search, people's credits and related titles,
+  including ones written in Japanese.
+
+- A profile lists what someone is reading under Reading now, apart from
+  what they are watching. Recently added on Home holds films and shows,
+  like the Library.
+
+- Based on arrives on a title's first visit without a reload, leads with
+  the work it was made from, and no longer blinks when you tick an
+  episode.
+
+- A dismissed update note stays dismissed after a reload.
+
+- The Bookshelf's bookend takes the shelf's colour instead of a bright bar
+  in the accent.
+
+- Airing on a phone fits its filters in three rows.
 
 ### Improvements
 
