@@ -107,6 +107,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Emails from CouchFrog wear its look, with the frog and one clear button.
 
+- Privacy and Terms are easier to read: the short version first, then numbered sections, and a way to write to us at the end.
+
+- The footer links to CouchFrog's code on GitHub, and About links to the status page and the API.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight

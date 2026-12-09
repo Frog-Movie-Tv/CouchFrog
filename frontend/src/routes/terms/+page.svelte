@@ -1,27 +1,40 @@
 <script lang="ts">
-	import { NAME } from '#lib/brand';
+	import { NAME, ORGANISATION } from '#lib/brand';
 	import LegalPage from '#lib/components/LegalPage.svelte';
-	import { session } from '#lib/session.svelte';
-
-	const contact = $derived(session.status?.links?.contact ?? null);
 </script>
 
-<LegalPage title="Terms" updated="9 December 2026">
+<LegalPage
+	title="Terms"
+	updated="9 December 2026"
+	about="these terms"
+	summary={[
+		`${NAME} is free. Making an account means you accept these terms.`,
+		'What you add stays yours.',
+		'Be kind, and leave other people’s data alone.',
+		'Keep an export of anything you would hate to lose.'
+	]}
+>
+	<h2>Who we are</h2>
 	<p>
-		{NAME} is free to use. By making an account you agree to these terms. They are short on purpose.
+		{NAME} is made and run by {ORGANISATION}. These terms are between you and us, and they are short
+		on purpose.
 	</p>
 
 	<h2>Your account</h2>
 	<ul>
-		<li>You need to be at least 16, or the age your country sets for agreeing to this yourself.</li>
+		<li>You must be at least 16, or the age your country sets for agreeing to this yourself.</li>
 		<li>One person per account. Keep your password to yourself.</li>
-		<li>Use an email address that is yours. It is how you get back in.</li>
+		<li>Use an email address that is yours: it is how you get back in.</li>
 	</ul>
 
-	<h2>What you put in</h2>
+	<h2>Your content</h2>
 	<p>
 		What you add is yours. You let {NAME} store it and show it to others as your settings allow, and nothing
-		more. Names, pictures and words on your profile must not be unlawful, hateful, sexual or someone else's.
+		more.
+	</p>
+	<p>
+		Names, pictures and words on your profile must not be unlawful, hateful, sexual, or someone
+		else's.
 	</p>
 
 	<h2>Fair use</h2>
@@ -30,7 +43,7 @@
 		<li>Leave the limits alone: they keep the site free for everyone.</li>
 	</ul>
 	<p>
-		An account that breaks these terms may have its profile cleared, be switched off or be deleted.
+		An account that breaks these terms may have its profile cleared, be suspended or be deleted.
 	</p>
 
 	<h2>Titles and pictures</h2>
@@ -40,20 +53,21 @@
 		by TMDB.
 	</p>
 
+	<h2>Open source</h2>
+	<p>
+		{NAME}'s code is open source under the MIT licence. That covers the code, not this service: your
+		account and your data here are governed by these terms and the Privacy page.
+	</p>
+
 	<h2>No guarantees</h2>
 	<p>
-		{NAME} is run by volunteers and offered as it is. It may change, pause or stop, and nobody can promise
-		it will never lose data, so keep an export of anything you would miss. As far as the law allows, nobody
-		running it is liable for what follows from using it.
+		{NAME} is offered as it is. It may change, pause or stop, and nobody can promise it will never lose
+		data. As far as the law allows, {ORGANISATION} is not liable for what follows from using it.
 	</p>
 
-	<h2>Changes</h2>
+	<h2>Changes to these terms</h2>
 	<p>
-		If these terms change, the date above changes with them and What's new says so. Using {NAME}
+		If these terms change, the date at the top changes with them and What's new says so. Using {NAME}
 		after that means you accept the new ones. You can delete your account whenever you like.
 	</p>
-
-	{#if contact}
-		<p>Questions: <a href="mailto:{contact}">{contact}</a>.</p>
-	{/if}
 </LegalPage>
