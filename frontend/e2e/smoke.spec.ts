@@ -1570,6 +1570,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/account',
 		'/api/account/sessions',
 		'/api/account/tokens',
+		'/api/account/calendar',
 		'/api/extension/link',
 		'/api/ext/me',
 		'/api/admin/users',
@@ -3054,4 +3055,24 @@ test('privacy keeps a profile from whom its owner chose', async ({
 
 	await stranger.close();
 	await context.close();
+});
+
+test('a calendar feed is made in Settings and read without signing in', async ({
+	page,
+	playwright,
+	baseURL
+}) => {
+	await signIn(page);
+	await page.goto('/settings#connections');
+	const feed = page.locator('.feed');
+	await feed.getByRole('button', { name: /Get an address|New address/ }).click();
+	const address = (await page.getByTestId('calendar-address').textContent()) ?? '';
+	expect(address).toMatch(/\/api\/feed\/[0-9a-f]+\.ics$/);
+
+	const app = await playwright.request.newContext({ baseURL });
+	const res = await app.get(new URL(address).pathname);
+	expect(res.status()).toBe(200);
+	expect(res.headers()['content-type']).toContain('text/calendar');
+	expect(await res.text()).toContain('BEGIN:VCALENDAR');
+	await app.dispose();
 });

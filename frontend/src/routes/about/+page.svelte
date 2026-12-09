@@ -157,6 +157,9 @@
 
 	<section class="block" id="credits">
 		<h2>Data</h2>
+		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
+			><img src="/tmdb.svg" alt="TMDB" width="196" height="14" /></a
+		>
 		<p class="muted">
 			Films, shows, artwork and episode listings come from
 			<a href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener">TMDB</a>
@@ -362,6 +365,18 @@
 
 	.tmdb:hover {
 		text-decoration: underline;
+	}
+
+	.tmdb {
+		display: block;
+		width: fit-content;
+		margin: 4px 0 12px;
+	}
+
+	.tmdb img {
+		display: block;
+		height: 14px;
+		width: auto;
 	}
 
 	.credits {

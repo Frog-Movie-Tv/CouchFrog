@@ -23,6 +23,7 @@ pub mod error;
 pub mod events;
 pub mod extension;
 pub mod fanart;
+pub mod feed;
 pub mod follows;
 pub mod franchise;
 pub mod genres;

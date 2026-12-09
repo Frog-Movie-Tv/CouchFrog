@@ -68,6 +68,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
                     media, records, sync — docs/ANILIST.md has the map
   src/ratings.rs    scores from other sites, on the title itself
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
+  src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
@@ -612,6 +613,12 @@ part you are about to touch; change it when the code changes.
   A real restore of the newest copy from that repository into a throwaway
   instance was done on 2026-10-30: 2 accounts, 193 library entries and 6,909
   watches, the same as production. `docs/DEPLOY-ORACLE.md` steps 7 and 10.
+
+- **Health for the status page** (`routes/meta.rs`): `/healthz` is alive
+  with its database, `/readyz` also asks TMDB (`/configuration`, three
+  seconds at most, the answer kept a minute so a status page polling every
+  few seconds costs TMDB one call a minute). An instance with no TMDB key
+  is ready on its database alone (`"tmdb": null`). Both answer 503 when not.
 
 - **Server jobs report to Frog through `ops.jsonl`** beside the database.
   `update.sh` and `backup.sh` append one line per outcome through

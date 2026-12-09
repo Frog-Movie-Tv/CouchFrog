@@ -21,8 +21,11 @@
 		<a href="/whats-new">What's new{version ? ` · ${version}` : ''}</a>
 	</nav>
 	<p class="credits faint">
-		This product uses the TMDB API but is not endorsed or certified by TMDB. Data also from AniList,
-		TVmaze, Open Library and Wikidata. <a href="/about#credits">Credits</a>
+		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
+			><img src="/tmdb.svg" alt="TMDB" width="122" height="9" /></a
+		>
+		This product uses the TMDB API but is not endorsed or certified by TMDB. Data also from AniList, TVmaze,
+		Open Library and Wikidata. <a href="/about#credits">Credits</a>
 	</p>
 </footer>
 
@@ -50,6 +53,19 @@
 
 	nav a:hover {
 		color: var(--text);
+	}
+
+	/* TMDB's own logo, as their terms ask, unaltered and smaller than ours. */
+	.tmdb {
+		display: block;
+		width: fit-content;
+		margin: 2px auto 8px;
+	}
+
+	.tmdb img {
+		display: block;
+		height: 9px;
+		width: auto;
 	}
 
 	.credits {

@@ -40,6 +40,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Your calendar, anywhere: Settings → Connections gives you a private
+  address for Google Calendar, Outlook or Apple Calendar with everything
+  you follow.
+
 - Choose who sees your profile (everyone, members, the people you follow
   or only you) and keep your library, ratings or stats to yourself, in
   Settings → Account → Privacy.

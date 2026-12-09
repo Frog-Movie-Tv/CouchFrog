@@ -173,6 +173,19 @@ own tick (`store::add_watch`, then `release::after_watch`), recorded in
 one watch and undo takes back exactly that watch, and the title's place in the
 library with it.
 
+### The calendar feed
+
+`feed` gives an account an address any calendar app can subscribe to
+(`/api/feed/{code}.ics`, made in Settings → Connections): the Calendar's own
+reading (`timeline::calendar`, so `release::FOLLOWED` and films on the
+watchlist) from two weeks back to three months ahead, as iCalendar.
+`feed::render` is pure: an episode with a moment starts then for half an
+hour, one with a day alone fills the day, and each event's UID is the
+title and episode, so a moved episode moves rather than doubling. The code
+is 128 random bits kept as its SHA-256 in `calendar_feed`, one per account;
+a new address replaces the old at once. Asking with a code is counted like
+any visitor (`Viewer`), so guessing runs into the same limit.
+
 ### Sessions and accounts
 
 A session token is 32 random bytes. Only its SHA-256 is stored, so a stolen
@@ -273,6 +286,7 @@ app_user ── session, recovery_code, invite (unused), password_reset, app_set
             recommendation (from one account to another, about a title),
             badge_award ── badge (shared: name, pictures, editor settings, rule)
             api_token ── extension_log (what the extension logged, for undo)
+            calendar_feed (one private feed address, as a hash)
 
 title (shared catalog; id is Frog's own) ──┬── episode ──┬── episode_state  (notes, per account)
   kind (film, show, manga, book), metadata,│             └── watch_event    (the diary, per account)

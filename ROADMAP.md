@@ -94,9 +94,6 @@ Owner steps before launch, from that part:
   `FROG_CONTACT` for the Privacy and Terms pages
   (`deploy/instance.env.example`). Without mail, a new account counts as
   confirmed at once.
-- **TMDB's logo** beside its notice in the footer: their terms ask for it,
-  and the repository has no copy. Download it from TMDB's brand page into
-  `frontend/static/` and it goes beside the words.
 - **Read Privacy and Terms** as the people responsible for them. They say
   what Frog does today, in plain words; a lawyer's eye is worth having
   before a public launch in the EU.
@@ -146,6 +143,15 @@ wherever it appears, in `docs/AUDIT-2.0.md`; two unused files removed.
 Nothing else was unused: every route has a caller, every variable is read,
 every dependency is used.
 
+Done on `feat/couchfrog-launch`: `/readyz` beside `/healthz` for the status
+page, and a private calendar feed per account (Settings → Connections).
+TMDB's logo, from their own page and unaltered, in the footer and on
+About → Credits. Already in place and checked: imports from AniList, MyAnimeList,
+Letterboxd and Trakt and the exports, onboarding with a theme, What's new
+and the version in the footer, TMDB's notice and credits for AniList and
+TVmaze, and Playwright tests for the front page, search, a title page,
+adding and the privacy switch.
+
 Left from privacy and security:
 
 - **A title kept private.** A flag on the library entry, left out of
@@ -167,11 +173,20 @@ Left from the search rework:
 
 The rest, in order:
 
-- **Launch.** Cloudflare DNS and redirects from the DuckDNS name, `/v1`
-  API behind `API_URL`, `/health` and `/ready` for the status page,
-  per-user iCal feeds, accessibility and phone passes, Playwright smoke
-  through sign-up, imports from AniList, MyAnimeList, Letterboxd and
-  Trakt, onboarding, What's new for 2.0, TMDB's required notice.
+- **Launch, the owners' part.** Point couchfrog.com at the server through
+  Cloudflare with `www` and the DuckDNS name sending 301s to it, an origin
+  certificate, AniList's callback moved, SPF, DKIM and DMARC once mail
+  goes out; then `APP_URL`, `API_URL` and `STATUS_URL` in the instance's
+  env. Not done here: it is DNS and server work.
+- **`/v1` for api.couchfrog.com.** Versioned routes with token sign-in, an
+  OpenAPI description and CORS for its origin, so moving the API is a
+  matter of `API_URL`. Waits on the coworker's design.
+- **Error monitoring and uptime checks.** A self-hosted GlitchTip or a free
+  tier, and the status page polling `/readyz`.
+- **An `/apps` page** for the calendar app, hidden until it exists, once it
+  has a name.
+- **Lighthouse ≥ 90** on the landing and title pages, measured on the
+  production build behind Caddy.
 
 ## To build
 
