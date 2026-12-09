@@ -108,19 +108,37 @@ pub async fn restore(
     ))
 }
 
+/// Which kinds the account wants, which of them are also emailed, and
+/// whether this server sends mail at all.
 pub async fn get_wants(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
-    Ok(Json(json!(
-        inbox::wants(&state.pool, auth.user_id()).await?
-    )))
+    settings(&state, auth.user_id()).await
+}
+
+#[derive(Deserialize)]
+pub struct WantsBody {
+    #[serde(flatten)]
+    wants: Wants,
+    /// Left out by an older page, which leaves the emails as they were.
+    email: Option<Wants>,
 }
 
 pub async fn put_wants(
     auth: Auth,
     State(state): State<AppState>,
-    Json(body): Json<Wants>,
+    Json(body): Json<WantsBody>,
 ) -> AppResult<Json<Value>> {
-    inbox::set_wants(&state.pool, auth.user_id(), &body).await?;
-    Ok(Json(json!(body)))
+    inbox::set_wants(&state.pool, auth.user_id(), &body.wants).await?;
+    if let Some(email) = &body.email {
+        inbox::set_emails(&state.pool, auth.user_id(), email).await?;
+    }
+    settings(&state, auth.user_id()).await
+}
+
+async fn settings(state: &AppState, user_id: i64) -> AppResult<Json<Value>> {
+    let mut out = json!(inbox::wants(&state.pool, user_id).await?);
+    out["email"] = json!(inbox::emails(&state.pool, user_id).await?);
+    out["mail"] = json!(state.mail.is_some());
+    Ok(Json(out))
 }
 
 #[derive(Deserialize)]

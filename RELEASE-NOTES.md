@@ -115,6 +115,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Activity shows everyone or only the people you follow.
 
+- Choose which notifications also come by email, kind by kind, in Settings.
+
+- Hear when someone starts following you.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight

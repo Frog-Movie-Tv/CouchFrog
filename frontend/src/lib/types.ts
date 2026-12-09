@@ -1460,7 +1460,8 @@ export type NoticeKind =
 	| 'ops'
 	| 'together'
 	| 'digest'
-	| 'event';
+	| 'event'
+	| 'follow';
 
 /** One line on the Notifications page. */
 export interface Notice {
@@ -1507,7 +1508,7 @@ export interface Recommendation {
 }
 
 /** What each account wants to hear about, push and page alike. */
-export interface NoticeWants {
+export interface NoticeKinds {
 	recommendations: boolean;
 	releases: boolean;
 	badges: boolean;
@@ -1515,4 +1516,12 @@ export interface NoticeWants {
 	together: boolean;
 	digest: boolean;
 	events: boolean;
+	follows: boolean;
+}
+
+/** Which kinds an account hears about, which of them are also emailed, and
+ * whether the server sends email at all. */
+export interface NoticeWants extends NoticeKinds {
+	email: NoticeKinds;
+	mail: boolean;
 }

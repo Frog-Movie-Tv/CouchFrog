@@ -473,7 +473,12 @@ part you are about to touch; change it when the code changes.
   subscribed, and `push_sent` means announced. Each kind can be switched off
   in Settings → Account → Notifications (`inbox::Wants`, `app_setting`
   `notify_kinds`); off covers push and the page, and Recommendations off
-  also takes the account out of everyone's Recommend list. The bell's
+  also takes the account out of everyone's Recommend list. Any kind that is
+  pushed can be emailed as well (`notify_email`, all off until chosen; the
+  push's title, line and address become the letter, `inbox::letter`), only
+  with a mail relay and a confirmed address. A new follower is told once per
+  pair for good (ref_key `follow:{follower}:{followed}`, `follows::tell_followed`),
+  so following again never tells twice. The bell's
   number (`lib/inbox.svelte.ts`) is read on load, on focus and every three
   minutes. A version change is noted once per account at startup
   (`inbox::note_update`).

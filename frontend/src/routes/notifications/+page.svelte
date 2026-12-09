@@ -314,6 +314,12 @@
 					href: text('slug') ? `/events/${encodeURIComponent(text('slug')!)}` : titleHref,
 					icon: 'ticket'
 				};
+			case 'follow':
+				return {
+					text: `${who} followed you`,
+					href: n.actor ? `/people/${encodeURIComponent(n.actor.username)}` : null,
+					icon: 'user-plus'
+				};
 			case 'digest':
 				return {
 					text: 'Your week',

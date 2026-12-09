@@ -5,7 +5,8 @@
 	import { claimPush } from '#lib/push';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import type { NoticeWants } from '#lib/types';
+	import Icon from './Icon.svelte';
+	import type { NoticeKinds, NoticeWants } from '#lib/types';
 
 	type Step = 'loading' | 'unsupported' | 'insecure' | 'blocked' | 'off' | 'on';
 
@@ -149,7 +150,7 @@
 		.then((w) => (wants = w))
 		.catch(() => {});
 
-	const KINDS: { key: keyof NoticeWants; label: string; hint: string }[] = [
+	const KINDS: { key: keyof NoticeKinds; label: string; hint: string }[] = [
 		{ key: 'releases', label: 'New episodes and films', hint: 'From what you follow' },
 		{
 			key: 'recommendations',
@@ -161,16 +162,28 @@
 			label: 'Watched together',
 			hint: 'Off, nobody can say you watched with them'
 		},
+		{ key: 'follows', label: 'New followers', hint: 'When someone starts following you' },
 		{ key: 'digest', label: 'Your week', hint: 'Monday morning: what you watched, what airs' },
 		{ key: 'badges', label: 'Badges', hint: 'When you earn or are given one' },
 		{ key: 'events', label: 'Events', hint: 'A week before, the day before, and when it is out' },
 		{ key: 'updates', label: `${NAME} updates`, hint: `When ${NAME} gets a new version` }
 	];
 
-	async function setWant(key: keyof NoticeWants, on: boolean) {
+	async function setWant(key: keyof NoticeKinds, on: boolean) {
+		if (!wants) return;
+		await save({ ...wants, [key]: on });
+	}
+
+	/** Email for one kind, beside its switch. */
+	async function setEmail(key: keyof NoticeKinds, on: boolean) {
+		if (!wants) return;
+		await save({ ...wants, email: { ...wants.email, [key]: on } });
+	}
+
+	async function save(next: NoticeWants) {
 		if (!wants) return;
 		const before = wants;
-		wants = { ...wants, [key]: on };
+		wants = next;
 		try {
 			wants = await api.setNoticeWants(wants);
 			reachable.forget();
@@ -203,9 +216,27 @@
 					<strong>{kind.label}</strong>
 					<span class="faint">{kind.hint}</span>
 				</span>
+				{#if wants.mail}
+					<button
+						type="button"
+						class="mail hit"
+						class:on={wants[kind.key] && wants.email[kind.key]}
+						aria-pressed={wants[kind.key] && wants.email[kind.key]}
+						aria-label="Email for {kind.label}"
+						title={wants.email[kind.key] ? 'Emailed too' : 'Email me too'}
+						disabled={!wants[kind.key]}
+						onclick={(e) => {
+							e.preventDefault();
+							void setEmail(kind.key, !wants!.email[kind.key]);
+						}}
+					>
+						<Icon name="envelope" size={17} />
+					</button>
+				{/if}
 				<input
 					type="checkbox"
 					class="toggle-switch"
+					aria-label={kind.label}
 					checked={wants[kind.key]}
 					onchange={(e) => setWant(kind.key, e.currentTarget.checked)}
 				/>
@@ -237,5 +268,42 @@
 
 	.label .faint {
 		font-size: 0.78rem;
+	}
+
+	.label {
+		flex: 1;
+	}
+
+	/* Email beside each kind: quiet until chosen, then in the accent. */
+	.mail {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		flex: none;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		background: none;
+		color: var(--text-faint);
+		cursor: pointer;
+		transition:
+			color var(--fast) var(--ease),
+			background-color var(--fast) var(--ease),
+			border-color var(--fast) var(--ease);
+	}
+
+	.mail:hover:not(:disabled) {
+		color: var(--text);
+	}
+
+	.mail.on {
+		border-color: transparent;
+		background: var(--accent);
+		color: var(--accent-ink);
+	}
+
+	.mail:disabled {
+		opacity: 0.35;
+		cursor: default;
 	}
 </style>

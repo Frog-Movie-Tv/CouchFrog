@@ -3594,6 +3594,63 @@ async fn sign_ups_from_one_address_are_held_to_five_an_hour() {
     assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
 }
 
+/// A new follower is told once per pair, on the page and, when chosen, by email.
+#[tokio::test]
+async fn a_new_follower_is_told_once_and_emailed_when_chosen() {
+    let mut h = Harness::new().await;
+    let (_, guest) = two_accounts(&h).await;
+    let (code, _, frank) = sign_up(&h, "frank", "a-third-long-pass").await;
+    assert_eq!(code, StatusCode::OK);
+    let frank = frank.unwrap();
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+
+    // Nothing is emailed until asked for; asking keeps the other kinds.
+    let (_, settings) = h.get("/api/notifications/settings", Some(&guest)).await;
+    assert_eq!(settings["follows"], json!(true));
+    assert_eq!(settings["email"]["follows"], json!(false));
+    assert_eq!(settings["mail"], json!(true));
+    let mut chosen = settings.clone();
+    chosen["email"]["follows"] = json!(true);
+    let (code, saved, _) = h
+        .put("/api/notifications/settings", chosen, Some(&guest))
+        .await;
+    assert_eq!(code, StatusCode::OK, "{saved}");
+    assert_eq!(saved["email"]["follows"], json!(true));
+    assert_eq!(saved["email"]["releases"], json!(false));
+
+    for _ in 0..2 {
+        h.put("/api/profiles/zjef/follow", json!({}), Some(&frank))
+            .await;
+        h.delete("/api/profiles/zjef/follow", Some(&frank)).await;
+    }
+    let (_, feed) = h.get("/api/notifications", Some(&guest)).await;
+    let told: Vec<&Value> = feed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["kind"] == json!("follow") && n["actor"]["username"] == json!("frank"))
+        .collect();
+    assert_eq!(told.len(), 1, "{feed}");
+
+    let mut emailed = Vec::new();
+    for _ in 0..50 {
+        emailed = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.to == "zjef@example.com")
+            .map(|m| m.subject.clone())
+            .collect();
+        if !emailed.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    assert_eq!(emailed, ["frank followed you"]);
+}
+
 /// The code in the newest confirmation email sent to `to`.
 fn link_code(outbox: &frog::mail::Outbox, to: &str) -> String {
     let sent = outbox.lock().unwrap();

@@ -5,7 +5,9 @@
 //! the same moment a push goes out, so the page works for anyone who never
 //! switched push on and nothing is told twice (`ref_key`). Which kinds an
 //! account wants is one small setting (`app_setting` key `notify_kinds`),
-//! and a kind switched off is neither written here nor pushed.
+//! and a kind switched off is neither written here nor pushed. Any kind
+//! that is pushed can also be emailed (`notify_email`, every kind off until
+//! the account switches one on), when the server has a mail relay.
 
 use crate::clock::Stamp;
 use chrono::{Duration, Utc};
@@ -20,6 +22,8 @@ pub const KEEP_DAYS: i64 = 90;
 
 /// `app_setting` key holding which kinds the account wants.
 const KINDS_KEY: &str = "notify_kinds";
+/// `app_setting` key holding which kinds are also emailed.
+const EMAIL_KEY: &str = "notify_email";
 
 /// A recommendation to you.
 pub const RECOMMENDATION: &str = "recommendation";
@@ -41,6 +45,8 @@ pub const TOGETHER: &str = "together";
 pub const DIGEST: &str = "digest";
 /// A countdown: a week to go, the day before, and out (`crate::events`).
 pub const EVENT: &str = "event";
+/// Someone started following you (`crate::follows`).
+pub const FOLLOW: &str = "follow";
 
 /// The kinds an account can switch off, each covering push and the page.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -57,6 +63,8 @@ pub struct Wants {
     pub digest: bool,
     /// Countdowns to the big ones.
     pub events: bool,
+    /// Someone new following you.
+    pub follows: bool,
 }
 
 impl Default for Wants {
@@ -69,6 +77,7 @@ impl Default for Wants {
             together: true,
             digest: true,
             events: true,
+            follows: true,
         }
     }
 }
@@ -84,21 +93,65 @@ impl Wants {
             TOGETHER => self.together,
             DIGEST => self.digest,
             EVENT => self.events,
+            FOLLOW => self.follows,
             _ => true,
+        }
+    }
+
+    /// Every kind off: what an account emails until it chooses.
+    pub fn none() -> Self {
+        Self {
+            recommendations: false,
+            releases: false,
+            badges: false,
+            updates: false,
+            together: false,
+            digest: false,
+            events: false,
+            follows: false,
+        }
+    }
+
+    /// Whether a kind is emailed. Strict where `allows` is lenient: a kind
+    /// the account cannot choose is never emailed.
+    pub fn emails(&self, kind: &str) -> bool {
+        match kind {
+            RECOMMENDATION => self.recommendations,
+            EPISODE | FILM => self.releases,
+            BADGE => self.badges,
+            UPDATE => self.updates,
+            TOGETHER => self.together,
+            DIGEST => self.digest,
+            EVENT => self.events,
+            FOLLOW => self.follows,
+            _ => false,
         }
     }
 }
 
 /// What the account wants, every kind on until it says otherwise.
 pub async fn wants(pool: &SqlitePool, user_id: i64) -> AppResult<Wants> {
+    read_kinds(pool, user_id, KINDS_KEY, Wants::default()).await
+}
+
+/// Which kinds the account also has emailed, none until it chooses.
+pub async fn emails(pool: &SqlitePool, user_id: i64) -> AppResult<Wants> {
+    read_kinds(pool, user_id, EMAIL_KEY, Wants::none()).await
+}
+
+pub async fn set_emails(pool: &SqlitePool, user_id: i64, emails: &Wants) -> AppResult<()> {
+    write_kinds(pool, user_id, EMAIL_KEY, emails).await
+}
+
+async fn read_kinds(pool: &SqlitePool, user_id: i64, key: &str, base: Wants) -> AppResult<Wants> {
     let raw: Option<(String,)> =
         sqlx::query_as("SELECT value FROM app_setting WHERE user_id = ? AND key = ?")
             .bind(user_id)
-            .bind(KINDS_KEY)
+            .bind(key)
             .fetch_optional(pool)
             .await?;
     // A field missing from an older save keeps its default.
-    let mut out = serde_json::to_value(Wants::default()).unwrap_or(Value::Null);
+    let mut out = serde_json::to_value(base).unwrap_or(Value::Null);
     if let Some(saved) = raw.and_then(|(v,)| serde_json::from_str::<Value>(&v).ok()) {
         if let (Some(base), Some(saved)) = (out.as_object_mut(), saved.as_object()) {
             for (k, v) in saved {
@@ -108,17 +161,21 @@ pub async fn wants(pool: &SqlitePool, user_id: i64) -> AppResult<Wants> {
             }
         }
     }
-    Ok(serde_json::from_value(out).unwrap_or_default())
+    Ok(serde_json::from_value(out).unwrap_or(base))
 }
 
 pub async fn set_wants(pool: &SqlitePool, user_id: i64, wants: &Wants) -> AppResult<()> {
+    write_kinds(pool, user_id, KINDS_KEY, wants).await
+}
+
+async fn write_kinds(pool: &SqlitePool, user_id: i64, key: &str, wants: &Wants) -> AppResult<()> {
     sqlx::query(
         "INSERT INTO app_setting (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (user_id, key) DO UPDATE SET
             value = excluded.value, updated_at = excluded.updated_at",
     )
     .bind(user_id)
-    .bind(KINDS_KEY)
+    .bind(key)
     .bind(serde_json::to_string(wants).unwrap_or_default())
     .bind(Utc::now().stamp())
     .execute(pool)
@@ -173,6 +230,7 @@ pub async fn tell(
 ) -> AppResult<bool> {
     let written = record(&state.pool, user_id, event).await?;
     if let (true, Some(payload)) = (written, push) {
+        email(state, user_id, event.kind, &payload);
         let state = state.clone();
         tokio::spawn(async move {
             if let Err(e) = crate::push::broadcast(&state, user_id, &payload).await {
@@ -181,6 +239,77 @@ pub async fn tell(
         });
     }
     Ok(written)
+}
+
+/// Email what was just pushed, when the account asked for that kind by
+/// email and the server can send mail. Behind the caller, like the push.
+pub fn email(state: &crate::state::AppState, user_id: i64, kind: &str, push: &Value) {
+    let Some(mail) = state.mail.clone() else {
+        return;
+    };
+    let pool = state.pool.clone();
+    let kind = kind.to_string();
+    let push = push.clone();
+    tokio::spawn(async move {
+        let sent = async {
+            if !emails(&pool, user_id).await?.emails(&kind) {
+                return Ok(());
+            }
+            let address: Option<(String,)> = sqlx::query_as(
+                "SELECT email FROM app_user
+                  WHERE id = ? AND disabled = 0 AND email IS NOT NULL
+                    AND email_verified_at IS NOT NULL",
+            )
+            .bind(user_id)
+            .fetch_optional(&pool)
+            .await?;
+            let Some((address,)) = address else {
+                return Ok(());
+            };
+            let (subject, letter) = letter(&push);
+            mail.send(&address, &subject, &letter).await
+        };
+        if let Err(e) = sent.await {
+            tracing::warn!(error = %e, "a notification could not be emailed");
+        }
+    });
+}
+
+/// A pushed notification as an email: its title as the subject and
+/// heading, its line as the text, and a button to where it leads when the
+/// server knows its own address.
+pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
+    let name = crate::brand::NAME;
+    let said = |k: &str| push.get(k).and_then(Value::as_str).unwrap_or_default();
+    let title = match said("title") {
+        "" => name.to_string(),
+        t => t.to_string(),
+    };
+    let body = said("body");
+    let button = crate::brand::links().app.as_deref().map(|app| {
+        let path = match said("url") {
+            "" => "/notifications",
+            p => p,
+        };
+        (
+            format!("Open {name}"),
+            format!("{}{path}", app.trim_end_matches('/')),
+        )
+    });
+    let letter = crate::mail::Letter {
+        heading: title.clone(),
+        paragraphs: if body.is_empty() {
+            Vec::new()
+        } else {
+            vec![body.to_string()]
+        },
+        button,
+        footnote: Some(format!(
+            "You get this email because you asked for it. Choose which emails {name} \
+             sends in Settings, under Notifications."
+        )),
+    };
+    (title, letter)
 }
 
 /// A push's picture, as the service worker fetches it: the wide one, else
@@ -414,5 +543,34 @@ mod tests {
             !quiet.allows(ADDED),
             "a recommender's quiet line goes with it"
         );
+    }
+
+    #[test]
+    fn nothing_is_emailed_until_chosen_and_never_a_kind_nobody_chose() {
+        let none = Wants::none();
+        for kind in [RECOMMENDATION, EPISODE, FILM, BADGE, UPDATE, FOLLOW, DIGEST] {
+            assert!(!none.emails(kind), "{kind}");
+        }
+        let all = Wants::default();
+        assert!(all.emails(FOLLOW));
+        assert!(all.emails(EPISODE));
+        assert!(!all.emails(OPS), "trouble on the server stays a push");
+        assert!(!all.emails(ADDED), "a quiet line is never emailed");
+    }
+
+    #[test]
+    fn a_push_reads_as_an_email() {
+        let (subject, said) = letter(&json!({
+            "title": "Severance",
+            "body": "New episode · S2 E1",
+            "url": "/t/12",
+        }));
+        assert_eq!(subject, "Severance");
+        assert_eq!(said.heading, "Severance");
+        assert_eq!(said.paragraphs, ["New episode · S2 E1"]);
+        assert!(said.text().contains("New episode"));
+        let (subject, said) = letter(&json!({}));
+        assert_eq!(subject, crate::brand::NAME);
+        assert!(said.paragraphs.is_empty());
     }
 }

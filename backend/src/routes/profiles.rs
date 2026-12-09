@@ -57,7 +57,9 @@ pub async fn follow(
     Path(username): Path<String>,
 ) -> AppResult<Json<Value>> {
     let (user_id, ..) = visible(&state, auth.user_id(), &username).await?;
-    crate::follows::follow(&state.pool, auth.user_id(), user_id).await?;
+    if crate::follows::follow(&state.pool, auth.user_id(), user_id).await? {
+        crate::follows::tell_followed(&state, auth.user_id(), user_id).await?;
+    }
     Ok(Json(json!({ "following": true })))
 }
 
