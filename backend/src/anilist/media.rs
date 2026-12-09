@@ -297,6 +297,7 @@ async fn as_item(state: &AppState, media: &Value) -> AppResult<Option<Value>> {
         "id": item_id,
         "media_type": kind,
         "source": source,
+        "anime": media["type"].as_str() == Some("ANIME"),
         "poster_path": image_path(media["coverImage"]["extraLarge"].as_str()),
         "backdrop_path": image_path(media["bannerImage"].as_str()),
         "vote_average": media["averageScore"].as_f64().map(|s| s / 10.0),
@@ -758,10 +759,19 @@ async fn work(state: &AppState, media: &Value) -> AppResult<Option<SearchItem>> 
     Ok(SearchItem::from_value(&item, None))
 }
 
-/// What Search asks AniList for a name: manga and characters together, in
-/// one call. AniList is asked one call at a time, a couple of seconds apart,
-/// so two calls a search kept the second waiting long enough to miss it.
+/// What Search asks AniList for a name: anime, manga and characters
+/// together, in one call. AniList is asked one call at a time, a couple of
+/// seconds apart, so a call each kept the later ones waiting long enough to
+/// miss the search.
 const NAME_SEARCH: &str = "query ($search: String) {
+  anime: Page(perPage: 24) {
+    media(search: $search, type: ANIME, isAdult: false,
+          sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+      id type format title { english romaji native } synonyms
+      coverImage { extraLarge } bannerImage startDate { year month day }
+      averageScore popularity
+    }
+  }
   manga: Page(perPage: 30) {
     media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], isAdult: false,
           sort: [SEARCH_MATCH, POPULARITY_DESC]) {
@@ -780,12 +790,32 @@ const NAME_SEARCH: &str = "query ($search: String) {
   }
 }";
 
-/// Manga and characters by name, in one AniList call, kept a day. The
-/// answer's `manga` goes through `manga_found`; its `characters` are read by
-/// the search route.
+/// Anime, manga and characters by name, in one AniList call, kept a day.
+/// The answer's `anime` goes through `anime_found`, its `manga` through
+/// `manga_found`; its `characters` are read by the search route.
 pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
-    let key = format!("anilist:name-search:1:{}", term.trim().to_lowercase());
+    // 2: anime asked for too.
+    let key = format!("anilist:name-search:2:{}", term.trim().to_lowercase());
     cached(state, &key, NAME_SEARCH, json!({ "search": term.trim() })).await
+}
+
+/// The anime in a `search_by_name` answer, closest name first: English,
+/// romaji or native, so "Shingeki no Kyojin" finds Attack on Titan. Each is
+/// TMDB's title when the anime lists link one, so it meets TMDB's own
+/// answer for the same show as one card.
+pub async fn anime_found(state: &AppState, data: &Value, term: &str) -> AppResult<Vec<SearchItem>> {
+    let found: Vec<Value> = data["anime"]["media"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for media in rank_named(found, &crate::text::words(term)) {
+        let kind = kind_of(&media);
+        if let Some(item) = as_item(state, &media).await? {
+            out.extend(SearchItem::from_value(&item, Some(kind)));
+        }
+    }
+    Ok(out)
 }
 
 /// The manga in a `search_by_name` answer, ranked as `search_manga` ranks.
@@ -795,7 +825,7 @@ pub async fn manga_found(state: &AppState, data: &Value, term: &str) -> AppResul
         .cloned()
         .unwrap_or_default();
     let mut out = Vec::new();
-    for media in rank_manga(found, &crate::text::words(term)) {
+    for media in rank_named(found, &crate::text::words(term)) {
         if let Some(item) = work(state, &media).await? {
             out.push(item);
         }
@@ -807,7 +837,7 @@ pub async fn manga_found(state: &AppState, data: &Value, term: &str) -> AppResul
 /// place Frog finds manga; adult titles stay out, as TMDB's do, and so do
 /// light novels, which AniList files with manga. AniList's own search also
 /// answers by synonym and description, so what it gives is ranked here
-/// (`rank_manga`) and only what a name of it answers is kept.
+/// (`rank_named`) and only what a name of it answers is kept.
 pub async fn search_manga(state: &AppState, term: &str) -> AppResult<Vec<SearchItem>> {
     let query = "query ($search: String) {
   Page(perPage: 30) {
@@ -827,7 +857,7 @@ pub async fn search_manga(state: &AppState, term: &str) -> AppResult<Vec<SearchI
         .cloned()
         .unwrap_or_default();
     let mut out = Vec::new();
-    for media in rank_manga(found, &crate::text::words(term)) {
+    for media in rank_named(found, &crate::text::words(term)) {
         if let Some(item) = work(state, &media).await? {
             out.push(item);
         }
@@ -913,12 +943,12 @@ pub async fn manga_by_mal(state: &AppState, mal_id: i64) -> AppResult<SearchItem
         .ok_or_else(|| AppError::NotFound("AniList has no such manga".into()))
 }
 
-/// AniList's answers to a manga search, closest first, and only those a name
-/// of theirs answers. Its English, romaji and native titles come first; a
+/// AniList's answers to a name search, anime or manga, closest first, and
+/// only those a name of theirs answers. Its English, romaji and native titles come first; a
 /// manga found by a synonym alone comes after all of them. Within the same
 /// closeness, AniList's own order (best match, then most popular) stands. A
 /// synonym only counts when it is exactly what was typed.
-pub fn rank_manga(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
+pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
     use crate::text::{closeness, Closeness};
     if typed.is_empty() {
         return Vec::new();
@@ -1191,13 +1221,13 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let typed = crate::text::words("monster");
-        assert_eq!(ids(rank_manga(found.clone(), &typed)), vec![4, 3, 2]);
+        assert_eq!(ids(rank_named(found.clone(), &typed)), vec![4, 3, 2]);
         // A name searched for a film finds no manga that does not carry it.
         let typed = crate::text::words("interstellar");
-        assert!(rank_manga(found.clone(), &typed).is_empty());
+        assert!(rank_named(found.clone(), &typed).is_empty());
         // A synonym that only starts with it is a loose translation.
         let typed = crate::text::words("the office");
-        assert_eq!(ids(rank_manga(found, &typed)), vec![1]);
+        assert_eq!(ids(rank_named(found, &typed)), vec![1]);
     }
 
     #[test]

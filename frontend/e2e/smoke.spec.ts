@@ -361,7 +361,7 @@ test('the instance asks not to be indexed', async ({ request }) => {
 test('search says plainly when metadata is not connected', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/search');
-	await expect(page.getByPlaceholder('Films, shows, manga, books, people')).toBeVisible();
+	await expect(page.getByPlaceholder('Films, shows, anime, manga, books, people')).toBeVisible();
 	await expect(page.getByText('Search is unavailable until metadata is connected')).toBeVisible();
 });
 
@@ -2344,7 +2344,23 @@ async function searchAnswers(page: Page, titles: [number, 'movie' | 'tv', string
 	);
 }
 
-test('the + asks for a status, and adds nothing when closed', async ({ page }, testInfo) => {
+/**
+ * Add a search result as the device offers it: the + that shows under a
+ * pointer, or on a touch screen a hold on the card and Add to library.
+ */
+async function addFromCard(page: Page, name: string, isMobile: boolean) {
+	if (!isMobile) {
+		await page.getByRole('button', { name: `Add ${name} to your library` }).click();
+		return;
+	}
+	await page.locator('.result a.poster', { hasText: name }).first().dispatchEvent('contextmenu');
+	await page.getByRole('menu', { name }).getByRole('menuitem', { name: 'Add to library' }).click();
+}
+
+test('the + asks for a status, and adds nothing when closed', async ({
+	page,
+	isMobile
+}, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
 	const titles: [number, 'movie' | 'tv', string][] = [
@@ -2357,17 +2373,16 @@ test('the + asks for a status, and adds nothing when closed', async ({ page }, t
 	await searchAnswers(page, titles);
 
 	await page.goto('/search?q=plus');
-	const plus = page.getByRole('button', { name: 'Add Plus Show to your library' });
-	await plus.click();
+	await addFromCard(page, 'Plus Show', isMobile);
 	const menu = page.getByRole('menu');
 	await expect(menu).toBeVisible();
-	// The Watchlist is focused, so Enter alone would take it.
-	await expect(menu.getByRole('menuitem', { name: 'Watchlist' })).toBeFocused();
+	// With a keyboard, the Watchlist is focused, so Enter alone would take it.
+	if (!isMobile) await expect(menu.getByRole('menuitem', { name: 'Watchlist' })).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
 	expect(statusOf(project, 9201)).toBeNull();
 
-	await plus.click();
+	await addFromCard(page, 'Plus Show', isMobile);
 	await page.getByRole('menuitem', { name: 'Watching', exact: true }).click();
 	await expect(page.getByText('Added Plus Show to Watching')).toBeVisible();
 	await expect.poll(() => statusOf(project, 9201)).toBe('watching');
@@ -2380,7 +2395,10 @@ test('the + asks for a status, and adds nothing when closed', async ({ page }, t
 	seedTitles(project, titles);
 });
 
-test('with a status chosen in Settings, the + adds in one tap', async ({ page }, testInfo) => {
+test('with a status chosen in Settings, the + adds in one tap', async ({
+	page,
+	isMobile
+}, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
 	const titles: [number, 'movie' | 'tv', string][] = [[9203, 'tv', 'One Tap Show']];
@@ -2390,7 +2408,7 @@ test('with a status chosen in Settings, the + adds in one tap', async ({ page },
 	await searchAnswers(page, titles);
 
 	await page.goto('/search?q=tap');
-	await page.getByRole('button', { name: 'Add One Tap Show to your library' }).click();
+	await addFromCard(page, 'One Tap Show', isMobile);
 	await expect(page.getByText('Added One Tap Show to Watchlist')).toBeVisible();
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	await expect.poll(() => statusOf(project, 9203)).toBe('planned');
@@ -2928,7 +2946,8 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	page,
 	browser,
 	playwright,
-	baseURL
+	baseURL,
+	isMobile
 }, testInfo) => {
 	await signIn(page);
 	const project = testInfo.project.name;
@@ -2944,7 +2963,7 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await page.goto('/search?q=film');
 
 	// Without opening the row, Completed is still one click away.
-	await page.getByRole('button', { name: 'Add Alone Film to your library' }).click();
+	await addFromCard(page, 'Alone Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('button', { name: 'Watched with…' })).toBeVisible();
@@ -2952,7 +2971,7 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await expect(page.getByText('Added Alone Film to Completed')).toBeVisible();
 	expect(watchesOf(project, USER, 9702)).toBe(1);
 
-	await page.getByRole('button', { name: 'Add With Film to your library' }).click();
+	await addFromCard(page, 'With Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Watched with…' }).click();
 	await dialog.getByText(name, { exact: true }).click();

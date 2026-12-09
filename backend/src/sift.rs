@@ -286,6 +286,7 @@ mod tests {
             vote_count: Some(800),
             genre_ids: vec![80],
             in_library: None,
+            anime: false,
         }
     }
 

@@ -937,9 +937,18 @@ part you are about to touch; change it when the code changes.
   the TMDB collection's place on the page. "Not an
   adaptation" keeps the pair as removed for good, for everyone. Goodreads
   and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
-- **Manga search is ranked here** (`media::rank_manga`): AniList answers by
-  synonym and description too, so only what a title answers is kept,
-  synonyms after titles, light novels left out.
+- **Manga and anime search are ranked here** (`media::rank_named`): AniList
+  answers by synonym and description too, so only what a title answers is
+  kept, synonyms after titles, light novels left out. Search's Anime tab is
+  AniList's anime by English, romaji or native name (`anime_found`, in the
+  same AniList call as manga and characters), then whatever TMDB marks
+  animated with Japanese as its language (`SearchItem.anime`), each once and
+  out of Films and Shows. An anime the anime lists link to TMDB comes back
+  as TMDB's title, so the two answers meet as one card.
+- **Ctrl K remembers** (`lib/recent.ts`): titles opened and words searched
+  for, from the palette or the search page, in `localStorage` under the
+  account's name, so the next person on the browser never sees them, and
+  forgotten on sign-out.
 - **Rate your library is a queue** (`routes/rate`, `lib/rate.ts`). Every key
   and tap acts on the first card the moment it lands; a card on its way out
   is drawn apart (`flying`), so nothing pressed during its animation is lost.

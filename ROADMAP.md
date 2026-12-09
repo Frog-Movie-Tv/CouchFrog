@@ -99,12 +99,22 @@ Owner steps before launch, from that part:
 - **Drop the `invite` table** in a release after 2.0: it is unused, and
   dropping it in the same release would break a rollback.
 
-The rest, in order:
+Done on `feat/couchfrog-search`: an Anime tab (AniList's anime by
+English, romaji or native name, and TMDB's animated Japanese titles, each
+once, out of Films and Shows), the placeholder and the front page's filter
+naming anime, Ctrl K's Recent (titles opened and searches, per account on
+the device, forgotten on sign-out) and "Search everything", poster buttons
+on hover only with the hold menu on touch, and an empty tab that points to
+the tab that found something, Anime first from Films or Shows.
 
-- **Search.** Tabs All · Films · Shows · Anime · Manga · Books · People ·
-  Characters · Studios; filters in the address; romaji and English titles
-  match; Ctrl K with recent searches; poster buttons on hover and
-  long-press only; empty and error states.
+Left from the search rework:
+
+- **Format and country filters.** TMDB's search answers carry no country
+  for films and AniList's format is not kept on a result, so both need the
+  search to read more per title; genre, year, score, library status and
+  sort are in the panel and the address already.
+
+The rest, in order:
 - **Status labels.** Monochrome Phosphor icons, colour only on the chosen
   tab, muted per-theme tokens; "Reading" and "Chapters" for manga and
   books everywhere.

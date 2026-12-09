@@ -22,6 +22,7 @@
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
+	import { rememberSearch, rememberTitle } from '#lib/recent';
 	import type {
 		CharacterResult,
 		MoreResults,
@@ -33,18 +34,20 @@
 	} from '#lib/types';
 	import { isReading, STATUSES, statusLabel } from '#lib/types';
 
-	type Tab = 'all' | 'movies' | 'shows' | 'manga' | 'books' | 'people' | 'characters' | 'studios';
+	type Tab =
+		'all' | 'movies' | 'shows' | 'anime' | 'manga' | 'books' | 'people' | 'characters' | 'studios';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'all', label: 'All' },
 		{ id: 'movies', label: 'Films' },
 		{ id: 'shows', label: 'Shows' },
+		{ id: 'anime', label: 'Anime' },
 		{ id: 'manga', label: 'Manga' },
 		{ id: 'books', label: 'Books' },
 		{ id: 'people', label: 'People' },
 		{ id: 'characters', label: 'Characters' },
 		{ id: 'studios', label: 'Studios' }
 	];
-	const NONE: MoreResults = { people: [], studios: [], characters: [], manga: [] };
+	const NONE: MoreResults = { people: [], studios: [], characters: [], manga: [], anime: [] };
 	const SORTS = [
 		{ value: 'best', label: 'Best match' },
 		{ value: 'popular', label: 'Popular' },
@@ -187,7 +190,8 @@
 						...res,
 						people: uniqueBy(res.people, (p) => p.id),
 						studios: uniqueBy(res.studios, (s) => s.id),
-						manga: uniqueBy(res.manga ?? [], titleKey)
+						manga: uniqueBy(res.manga ?? [], titleKey),
+						anime: uniqueBy(res.anime ?? [], titleKey)
 					};
 					moreReady = true;
 				})
@@ -394,7 +398,7 @@
 				list.map((r) => (sameTitle(r, item) ? { ...r, id: done.id, in_library: done.status } : r));
 			results = mark(results);
 			trending = mark(trending);
-			more = { ...more, manga: mark(more.manga) };
+			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
 			books = mark(books);
 		} finally {
 			adding = null;
@@ -411,9 +415,25 @@
 				);
 			results = mark(results);
 			trending = mark(trending);
-			more = { ...more, manga: mark(more.manga) };
+			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
+			books = mark(books);
 		} catch {
 			// The result keeps its old word for it; the title's page has the truth.
+		}
+	}
+
+	/**
+	 * A result opened from here: its words become a recent search, and a
+	 * title a recent title, for the palette to offer next time.
+	 */
+	function opened(event: MouseEvent) {
+		const link = (event.target as HTMLElement | null)?.closest('a');
+		if (!link || !q) return;
+		const account = session.status?.username;
+		rememberSearch(account, q);
+		const href = link.getAttribute('href');
+		if (link.classList.contains('poster') && href?.startsWith('/t')) {
+			rememberTitle(account, { href, name: link.title });
 		}
 	}
 
@@ -421,13 +441,21 @@
 		titleMenu({ ...item, status: item.in_library }, { onchanged: () => refresh(item) });
 
 	const q = $derived(term.trim());
-	// Two providers' answers can turn out to be one title of Frog's.
-	const films = $derived(uniqueBy(results, titleKey).filter((r) => r.kind === 'movie'));
-	const shows = $derived(uniqueBy(results, titleKey).filter((r) => r.kind === 'tv'));
+	// Two providers' answers can turn out to be one title of Frog's. Anime
+	// is AniList's answer by any of its names first, then what TMDB marked
+	// as anime, each once; films and shows are the rest.
+	const anime = $derived(
+		uniqueBy([...(more.anime ?? []), ...results.filter((r) => r.anime)], titleKey)
+	);
+	const animeKeys = $derived(new Set(anime.map(titleKey)));
+	const notAnime = $derived(uniqueBy(results, titleKey).filter((r) => !animeKeys.has(titleKey(r))));
+	const films = $derived(notAnime.filter((r) => r.kind === 'movie'));
+	const shows = $derived(notAnime.filter((r) => r.kind === 'tv'));
 	const counts = $derived<Record<Tab, number>>({
 		all: 0,
 		movies: films.length,
 		shows: shows.length,
+		anime: anime.length,
 		manga: more.manga.length,
 		books: books.length,
 		people: more.people.length,
@@ -436,21 +464,45 @@
 	});
 	const asking = $derived(!!q || filterCount > 0);
 	/** Manga, people, characters and studios are found by name; filters
-	 *  alone only find films and shows. */
-	const byName = (t: Tab) => !['all', 'movies', 'shows'].includes(t);
+	 *  alone only find films, shows and anime. */
+	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
 	$effect(() => {
 		if (!q && byName(tab)) untrack(() => choose('all'));
 	});
 	/** A tab found by name opens once it has something to show. */
 	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReady);
 	const locked = (t: Tab) => byName(t) && (!q || !ready(t) || counts[t] === 0) && tab !== t;
-	/** Trending, narrowed to films or shows when that tab is open. */
+	/** Trending, narrowed to films, shows or anime when that tab is open. */
 	const trendingShown = $derived(
-		uniqueBy(trending, titleKey).filter(
-			(t) =>
-				tab === 'all' || t.kind === (tab === 'movies' ? 'movie' : tab === 'shows' ? 'tv' : t.kind)
+		uniqueBy(trending, titleKey).filter((t) =>
+			tab === 'movies'
+				? t.kind === 'movie' && !t.anime
+				: tab === 'shows'
+					? t.kind === 'tv' && !t.anime
+					: tab === 'anime'
+						? !!t.anime
+						: true
 		)
 	);
+	/** Where a search that found nothing on this tab did find something:
+	 *  from Films or Shows that is Anime first, which is where a title
+	 *  watched like a show most often turns out to be. */
+	const elsewhere = $derived.by(() => {
+		const found = TABS.filter((t) => t.id !== 'all' && t.id !== tab && counts[t.id] > 0);
+		const watched = (tab === 'movies' || tab === 'shows') && found.find((t) => t.id === 'anime');
+		return watched || found.sort((a, b) => counts[b.id] - counts[a.id])[0];
+	});
+	const NOUN: Record<Tab, string> = {
+		all: 'results',
+		movies: 'films',
+		shows: 'shows',
+		anime: 'anime',
+		manga: 'manga',
+		books: 'books',
+		people: 'people',
+		characters: 'characters',
+		studios: 'studios'
+	};
 
 	/** What each filter menu says it is set to. */
 	const genreValue = $derived(
@@ -609,6 +661,8 @@
 				{#each films.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'shows'}
 				{#each shows.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
+			{:else if id === 'anime'}
+				{#each anime.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'manga'}
 				{#each more.manga.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'books'}
@@ -639,7 +693,7 @@
 			bind:this={input}
 			bind:value={term}
 			class="field-input"
-			placeholder="Films, shows, manga, books, people"
+			placeholder="Films, shows, anime, manga, books, people"
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
@@ -786,7 +840,8 @@
 	</div>
 
 	<div class="body">
-		<div class="results">
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+		<div class="results" onclick={opened}>
 			{#if session.status && !session.status.tmdb_configured}
 				<p class="notice">
 					Search is unavailable until metadata is connected.
@@ -841,6 +896,7 @@
 				{#if personFirst}{@render section('people', 'People')}{/if}
 				{@render section('movies', 'Films')}
 				{@render section('shows', 'Shows')}
+				{@render section('anime', 'Anime')}
 				{@render section('manga', 'Manga')}
 				{@render section('books', 'Books')}
 				{#if booksPending && !counts.books}<p class="faint still">Books still loading…</p>{/if}
@@ -852,8 +908,25 @@
 				{#if tab === 'books' && booksPending}
 					<p class="faint still">Books still loading…</p>
 				{:else if tab === 'books' ? booksReady : moreReady || tab === 'movies' || tab === 'shows'}
-					<Empty art="search" title="Nothing here" hint="Try All, or another name." />
+					{#if elsewhere}
+						<Empty
+							art="search"
+							title="No {NOUN[tab]} found"
+							hint="{counts[elsewhere.id]} in {elsewhere.label}."
+						>
+							<button class="btn primary" onclick={() => choose(elsewhere.id)}>
+								Show {elsewhere.label}
+							</button>
+						</Empty>
+					{:else}
+						<Empty art="search" title="Nothing here" hint="Try All, or another name." />
+					{/if}
 				{/if}
+			{:else if tab === 'anime'}
+				<Grid>
+					{#each anime as item (titleKey(item))}{@render titleCard(item)}{/each}
+				</Grid>
+				{@render showMore()}
 			{:else if tab === 'movies' || tab === 'shows'}
 				<Grid>
 					{#each tab === 'movies' ? films : shows as item (titleKey(item))}
@@ -1110,18 +1183,24 @@
 		position: relative;
 	}
 
-	/* Always visible. A hover-only control is invisible on a laptop until you
-	   go hunting for it, and absent on a touchscreen. */
 	/* Top left: a title not in the library has no status label there, and
-	   the corner opposite says film or show. */
+	   the corner opposite says film or show. Shown on hover or focus, so a
+	   page of posters reads as posters; a touch screen holds the card for the
+	   same actions in its menu. */
 	.quick {
 		position: absolute;
 		top: 7px;
 		left: 7px;
 		display: flex;
 		gap: 5px;
-		opacity: 0.92;
+		opacity: 0;
 		transition: opacity var(--fast) var(--ease);
+	}
+
+	@media (hover: none) {
+		.quick {
+			display: none;
+		}
 	}
 
 	.result:hover .quick,

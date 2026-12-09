@@ -43,6 +43,7 @@
 		{ id: 'all', label: 'All' },
 		{ id: 'movies', label: 'Films' },
 		{ id: 'shows', label: 'Shows' },
+		{ id: 'anime', label: 'Anime' },
 		{ id: 'manga', label: 'Manga' },
 		{ id: 'books', label: 'Books' }
 	] as const;

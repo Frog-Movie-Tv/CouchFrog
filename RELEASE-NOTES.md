@@ -40,6 +40,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Search has an Anime tab, and finds anime by their English, romaji or
+  Japanese names. A tab with nothing on it says where the results are.
+
+- Ctrl K remembers what you searched for and opened lately, and can search
+  everything for what you typed.
+
+- Posters in search show their buttons when you point at them. On a phone,
+  hold a poster for the same choices.
+
 - A title's cast starts with top billing and shows twelve, then Show all.
 
 - Library filters and sorting change at once. Search shows films and shows

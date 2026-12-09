@@ -472,6 +472,9 @@ async fn from_library(
         .map(|r| {
             let (status, source) = known.get(&r.id).cloned().unwrap_or_default();
             SearchItem {
+                // A library row carries no original name, so only an AniList
+                // link says anime here.
+                anime: r.kind != "manga" && matches!(source, Some(ExternalId::AniList(_))),
                 kind: r.kind,
                 tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
                 anilist_id: match source {
@@ -585,7 +588,14 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 .zip(row.external_id)
                 .and_then(|(p, k)| ExternalId::parse(&p, &k));
             let names: Vec<String> = serde_json::from_str(&row.genres_json).unwrap_or_default();
+            let anime = crate::awards::facts::is_anime(
+                &row.kind,
+                &names,
+                row.original_name.as_deref(),
+                matches!(source, Some(ExternalId::AniList(_))),
+            ) && row.kind != "book";
             let item = SearchItem {
+                anime,
                 kind: row.kind,
                 tmdb_id: source.as_ref().and_then(ExternalId::tmdb_id),
                 anilist_id: match source {
@@ -776,6 +786,7 @@ mod tests {
             vote_count: Some(votes),
             genre_ids: vec![35, 16],
             in_library: None,
+            anime: false,
         }
     }
 

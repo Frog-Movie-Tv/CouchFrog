@@ -173,6 +173,8 @@ export interface SearchItem {
 	overview: string | null;
 	vote: number | null;
 	in_library: Status | null;
+	/** An anime, which Search lists under Anime rather than Films or Shows. */
+	anime?: boolean;
 }
 
 /** One row of the front page someone signed out sees. */
@@ -1235,6 +1237,8 @@ export interface MoreResults {
 	characters: CharacterResult[];
 	/** From AniList, the only place Frog finds manga. */
 	manga: SearchItem[];
+	/** AniList's anime by any of their names; TMDB's own come with the titles. */
+	anime?: SearchItem[];
 }
 
 export interface StudioDetail {

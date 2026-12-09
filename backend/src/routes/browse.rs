@@ -55,6 +55,7 @@ pub async fn more(
     let named = named.unwrap_or(Value::Null);
     let characters = characters(&state, term, &named).await;
     let manga = manga(&state, viewer.user_id(), term, &named).await;
+    let anime = anime(&state, viewer.user_id(), term, &named).await;
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
         r.unwrap_or_else(|e| {
             tracing::warn!(error = %e, what, "search source failed");
@@ -66,6 +67,7 @@ pub async fn more(
         "studios": quiet(studios, "studios"),
         "characters": quiet(characters, "characters"),
         "manga": quiet(manga, "manga"),
+        "anime": quiet(anime, "anime"),
     })))
 }
 
@@ -95,6 +97,21 @@ async fn by_name(state: &AppState, term: &str) -> Option<Value> {
             None
         }
     }
+}
+
+/// Anime by name from AniList, by any of its names, marked with what is in
+/// the library already and held to the same listing rules as TMDB's.
+async fn anime(state: &AppState, user_id: i64, term: &str, named: &Value) -> AppResult<Vec<Value>> {
+    if named.is_null() {
+        return Ok(Vec::new());
+    }
+    let mut found = anilist::media::anime_found(state, named, term).await?;
+    crate::routes::search::listed(state, user_id, &mut found, term).await?;
+    crate::quality::one_each(&mut found);
+    Ok(found
+        .into_iter()
+        .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
+        .collect())
 }
 
 /// Manga by name from AniList, marked with what is in the library already.
