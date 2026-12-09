@@ -6,7 +6,6 @@
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
-	import AdminListing from '#lib/components/AdminListing.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -1375,7 +1374,6 @@
 					</Rail>
 				</section>
 			{/if}
-			{#if item?.id}<AdminListing titleId={item.id} />{/if}
 		</div>
 	</article>
 {/if}

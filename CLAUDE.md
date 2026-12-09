@@ -565,10 +565,9 @@ part you are about to touch; change it when the code changes.
   TMDB detail asks for `keywords` for this. A kept title's verdict is
   written whenever its detail is (`catalog`'s three ensure paths), and the
   worker reads older ones again, 25 every two minutes
-  (`backfill_quality_once`). A stored verdict or an administrator's
-  (`quality_override`, Administration → Listing, or Listing at the foot of
-  a title page) beats what a list item says; an unjudged kept title stays
-  listed. Lists go through `routes::search::listed` after
+  (`backfill_quality_once`). A stored verdict beats what a list item
+  says; an unjudged kept title stays listed. There is no override by hand:
+  the rules decide (`quality_override` is retired, read by nothing). Lists go through `routes::search::listed` after
   `annotate_library`, so a title in the viewer's library is never taken
   away; credits and Home call `quality::listable` before stripping
   overviews, which the gate reads. A talk or news show, hidden everywhere,

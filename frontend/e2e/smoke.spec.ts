@@ -1582,8 +1582,6 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/badges/1',
 		'/api/admin/badges/1/original',
 		'/api/admin/badges/1/images/large',
-		'/api/admin/quality',
-		'/api/admin/quality/1',
 		'/api/account/badges',
 		'/api/badges/1/small',
 		'/api/profiles',
@@ -1687,7 +1685,6 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/hidden',
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
-		'/api/admin/quality/1',
 		'/api/account/email',
 		'/api/profiles/someone/follow'
 	]) {

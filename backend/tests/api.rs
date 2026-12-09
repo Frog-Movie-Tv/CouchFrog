@@ -8825,7 +8825,7 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(names(&body), ["Shapes of Water"]);
 
-    // Kept by Frog and judged hidden; an administrator lists it anyway.
+    // Kept by Frog and judged hidden: out of search, unless it is in the library.
     sqlx::query(
         "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (5, 'movie', 11, 'In Shapes')",
     )
@@ -8838,32 +8838,6 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     .execute(&h.state.pool)
     .await
     .unwrap();
-    let (status, body) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": "listable" }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["override"], json!("listable"));
-    assert_eq!(body["reason"], json!("short film"));
-    let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
-    assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
-    let (_, list) = h.get("/api/admin/quality", Some(&cookie)).await;
-    assert_eq!(list["items"][0]["title_id"], json!(5), "{list}");
-
-    // Taken back, it is hidden again, unless it is in the library.
-    let (status, _) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": null }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
     let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
     assert!(!names(&body).contains(&"In Shapes".to_string()), "{body}");
     sqlx::query(
@@ -8875,16 +8849,6 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     .unwrap();
     let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
     assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
-
-    let (status, _) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": "maybe" }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 /// Following is one way and only ever your own: who you follow is whose
