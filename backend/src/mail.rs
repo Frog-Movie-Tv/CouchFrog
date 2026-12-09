@@ -1,4 +1,10 @@
-//! Sending email: only the link that confirms an address, for now.
+//! Sending email: the link that confirms an address, and notifications for
+//! accounts that asked for them by email.
+//!
+//! Every email is a `Letter`: plain text for any reader, and the same words
+//! as HTML in the site's own look, with the frog sent inside the email so it
+//! shows without loading anything from the site (`assets/mail-mark.png`,
+//! drawn by `npm run icons`).
 //!
 //! Over SMTP, so any relay does, free ones included (Oracle Cloud's Email
 //! Delivery is SMTP). `SMTP_URL` names it, with its login, in lettre's form:
@@ -10,7 +16,7 @@
 //! The address carries a password, so it is never printed: not in a log, not
 //! in a config dump, not in an error.
 
-use lettre::message::{header::ContentType, Mailbox};
+use lettre::message::{header::ContentType, Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use std::sync::{Arc, Mutex};
@@ -38,7 +44,115 @@ pub type Outbox = Arc<Mutex<Vec<Sent>>>;
 pub struct Sent {
     pub to: String,
     pub subject: String,
+    /// The plain-text part.
     pub body: String,
+    pub html: String,
+}
+
+/// The frog at the top of every email, attached inline.
+const MARK: &[u8] = include_bytes!("../assets/mail-mark.png");
+
+/// What an email says: a heading, a few short paragraphs, at most one button
+/// and a quiet line at the foot.
+#[derive(Debug, Clone, Default)]
+pub struct Letter {
+    pub heading: String,
+    pub paragraphs: Vec<String>,
+    /// The one thing to do: its label and address.
+    pub button: Option<(String, String)>,
+    pub footnote: Option<String>,
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+impl Letter {
+    /// The words alone, for a reader that shows no HTML.
+    pub fn text(&self) -> String {
+        let mut out = vec![self.heading.clone()];
+        out.extend(self.paragraphs.iter().cloned());
+        if let Some((label, href)) = &self.button {
+            out.push(format!("{label}: {href}"));
+        }
+        if let Some(foot) = &self.footnote {
+            out.push(foot.clone());
+        }
+        out.join("\n\n")
+    }
+
+    /// The same words in the site's look: a dark glass card, the wordmark in
+    /// two colours and one blue button. Tables and inline styles, because
+    /// that is all mail readers agree on.
+    pub fn html(&self) -> String {
+        let (first, second) = crate::brand::NAME.split_at(
+            crate::brand::NAME[1..]
+                .find(|c: char| c.is_uppercase())
+                .map(|i| i + 1)
+                .unwrap_or(crate::brand::NAME.len()),
+        );
+        let paragraphs: String = self
+            .paragraphs
+            .iter()
+            .map(|p| {
+                format!(
+                    r#"<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#c9cedb">{}</p>"#,
+                    escape(p)
+                )
+            })
+            .collect();
+        let button = self
+            .button
+            .as_ref()
+            .map(|(label, href)| {
+                let href = escape(href);
+                format!(
+                    r#"<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px 0 6px"><tr><td style="border-radius:999px;background:#3893fa;box-shadow:0 8px 22px -8px #3893fa"><a href="{href}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">{label}</a></td></tr></table>
+<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#7d8496">Or open this address: <a href="{href}" style="color:#8fb8ff;word-break:break-all">{href}</a></p>"#,
+                    label = escape(label)
+                )
+            })
+            .unwrap_or_default();
+        let foot = self
+            .footnote
+            .as_ref()
+            .map(|f| {
+                format!(
+                    r#"<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#7d8496">{}</p>"#,
+                    escape(f)
+                )
+            })
+            .unwrap_or_default();
+        format!(
+            r#"<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>{title}</title></head>
+<body style="margin:0;padding:0;background:#07090f">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#07090f;background-image:radial-gradient(80% 60% at 0% 0%,#14244a 0%,rgba(7,9,15,0) 60%),radial-gradient(70% 60% at 100% 100%,#0f2a22 0%,rgba(7,9,15,0) 60%)">
+<tr><td align="center" style="padding:36px 16px;font-family:'Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px">
+<tr><td style="padding:0 4px 18px">
+<table role="presentation" cellspacing="0" cellpadding="0"><tr>
+<td style="vertical-align:middle"><img src="cid:mark" width="40" height="40" alt="" style="display:block;border:0"></td>
+<td style="vertical-align:middle;padding-left:10px;font-family:'Bricolage Grotesque','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#f4f6fb">{first}<span style="color:#6cc46b">{second}</span></td>
+</tr></table>
+</td></tr>
+<tr><td style="background:#121620;border:1px solid #262b38;border-radius:20px;padding:30px 28px">
+<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;font-weight:800;color:#f4f6fb">{heading}</h1>
+{paragraphs}{button}{foot}
+</td></tr>
+<tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:#5f6678">{name} · made by {org}</td></tr>
+</table>
+</td></tr></table>
+</body></html>"#,
+            title = escape(&self.heading),
+            heading = escape(&self.heading),
+            name = crate::brand::NAME,
+            org = crate::brand::ORGANISATION,
+        )
+    }
 }
 
 impl std::fmt::Debug for Mail {
@@ -82,18 +196,30 @@ impl Mail {
         (mail, outbox)
     }
 
-    /// One plain-text email. The relay's own words stay in the log, without
-    /// its address; the caller only learns that it did not go.
-    pub async fn send(&self, to: &str, subject: &str, body: String) -> AppResult<()> {
+    /// One email, as plain text and HTML. The relay's own words stay in the
+    /// log, without its address; the caller only learns that it did not go.
+    pub async fn send(&self, to: &str, subject: &str, letter: &Letter) -> AppResult<()> {
         let to_box: Mailbox = to
             .parse()
             .map_err(|_| AppError::BadRequest("That email address does not look right.".into()))?;
+        let body = letter.text();
+        let html = letter.html();
+        let png = ContentType::parse("image/png").expect("a fixed type");
         let message = Message::builder()
             .from(self.from.clone())
             .to(to_box)
             .subject(subject)
-            .header(ContentType::TEXT_PLAIN)
-            .body(body.clone())
+            .multipart(
+                MultiPart::alternative()
+                    .singlepart(SinglePart::plain(body.clone()))
+                    .multipart(
+                        MultiPart::related()
+                            .singlepart(SinglePart::html(html.clone()))
+                            .singlepart(
+                                Attachment::new_inline("mark".to_string()).body(MARK.to_vec(), png),
+                            ),
+                    ),
+            )
             .map_err(|e| AppError::Other(anyhow::anyhow!("email not built: {e}")))?;
         let transport = match &self.transport {
             Transport::Smtp(t) => t,
@@ -102,6 +228,7 @@ impl Mail {
                     to: to.to_string(),
                     subject: subject.to_string(),
                     body,
+                    html,
                 });
                 return Ok(());
             }
@@ -113,5 +240,40 @@ impl Mail {
             tracing::warn!(error = %e, "email not sent");
             AppError::Unavailable("The email could not be sent. Try again in a minute.".into())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Letter;
+
+    fn letter() -> Letter {
+        Letter {
+            heading: "Confirm <your> email".into(),
+            paragraphs: vec!["One click & done.".into()],
+            button: Some((
+                "Confirm email".into(),
+                "https://example.com/verify?code=a&b".into(),
+            )),
+            footnote: Some("Ignore it otherwise.".into()),
+        }
+    }
+
+    #[test]
+    fn the_text_part_carries_every_word_and_the_link() {
+        let text = letter().text();
+        assert!(text.contains("One click & done."));
+        assert!(text.contains("Confirm email: https://example.com/verify?code=a&b"));
+        assert!(text.ends_with("Ignore it otherwise."));
+    }
+
+    #[test]
+    fn the_html_part_is_escaped_and_wears_the_wordmark() {
+        let html = letter().html();
+        assert!(html.contains("Confirm &lt;your&gt; email"));
+        assert!(html.contains("One click &amp; done."));
+        assert!(html.contains(r#"href="https://example.com/verify?code=a&amp;b""#));
+        assert!(html.contains("cid:mark"));
+        assert!(html.contains(r##"<span style="color:#6cc46b">"##));
     }
 }
