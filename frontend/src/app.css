@@ -10,13 +10,8 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/newsreader';
 @import '@fontsource-variable/jetbrains-mono';
-/* The wordmark's candidates, one weight each (brand.json picks one). A
-   @font-face costs a few bytes until a page uses its family, so only the
-   chosen face is ever fetched outside the brand page. */
+/* The wordmark's face, in the one weight it is drawn in (brand.json). */
 @import '@fontsource/bricolage-grotesque/800.css';
-@import '@fontsource/fredoka/600.css';
-@import '@fontsource/outfit/700.css';
-@import '@fontsource/sora/700.css';
 
 /* ---------------------------------------------------------------------------
    Frog design tokens.
@@ -885,10 +880,9 @@ textarea.input {
 	font-size: 1.35rem;
 }
 
-/* A bookcase: the Shelves page, an opened shelf and the Bookshelf. A modern
-   wall unit in the theme's own glass: two slim rails, and matte planks that
-   float between them with their front edge lit by the shelf's colour
-   (`--glow`, else the accent). No box around it: the page is the wall. */
+/* An opened shelf: its titles stand on matte planks with no case around
+   them, the front edge lit by the shelf's colour (`--glow`, else the
+   accent). The page is the wall, as on the Shelves page's floating ledges. */
 .bookcase {
 	--shelf-top: linear-gradient(
 		180deg,
@@ -903,33 +897,6 @@ textarea.input {
 	--shelf-lit: var(--glow, var(--accent));
 	position: relative;
 	padding-top: 6px;
-}
-
-/* The rails the planks rest on, with rounded caps above the first. */
-.bookcase::before,
-.bookcase::after {
-	content: '';
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 8px;
-	border-radius: var(--radius-pill);
-	background: linear-gradient(
-		90deg,
-		color-mix(in srgb, var(--text) 22%, var(--bg)),
-		color-mix(in srgb, var(--text) 42%, var(--bg)) 45%,
-		color-mix(in srgb, var(--text) 18%, var(--bg))
-	);
-	box-shadow: inset 0 1px 0 var(--shine);
-	pointer-events: none;
-}
-
-.bookcase::before {
-	left: 0;
-}
-
-.bookcase::after {
-	right: 0;
 }
 
 /* A heading that stays put while its list scrolls under it (Diary, Activity,

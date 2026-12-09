@@ -34,25 +34,13 @@ all of it is done. The rename itself is on `feat/couchfrog-brand`.
 
 Owner decisions waiting:
 
-- **Pick the wordmark face** on `/dev/brand` (Bricolage Grotesque, Fredoka,
-  Outfit or Sora; one or two colours), set `"wordmark"` and
-  `"wordmarkTone"` in `brand.json`, run `npm run icons`, then delete
-  `frontend/src/routes/dev/brand` and the candidates' `@import`s in
-  `app.css` that lost.
 - Short films are hidden unless 200 or more people voted on them
   (`backend/quality.json`). Say if search should have a "Show shorts"
   filter instead.
-- **Cast without a portrait**: today's borrowed poster, or the backdrop crop
-  with initials (`Monogram.svelte`), side by side on `/dev/brand`. The
-  title page still uses the poster until one is picked.
 - A show whose new season is airing reads its first year in Trending
   (Signal, 2016): show the season's year, or "New season", in the search
   rework.
 - The calendar app's name and address.
-- **Pick the shelf** on `/dev/shelves`: Today, Floating ledge, Bookcase
-  niche or Spine-forward. Make it `ShelfRow`'s default `look` (and drop
-  `.bookcase`'s rails if it is the ledge or the niche), then delete
-  `frontend/src/routes/dev/shelves`.
 
 Still to do from the rename:
 
@@ -114,8 +102,8 @@ status picker and who else has it; colour only as a line and a tinted
 count on the chosen tab; muted status colours on the dark themes. The
 title page already said Start reading for manga and books.
 
-Done on `feat/couchfrog-shelves`: `/dev/shelves` draws your own shelves
-four ways (`ShelfRow`'s `look`); on every shelf a dashed "+" spine in place
+Done on `feat/couchfrog-shelves`: the floating ledge, chosen by the owners,
+under every shelf and the Bookshelf, with no case around them; on every shelf a dashed "+" spine in place
 of the lit end bar, one spine height per kind of title, spine names on a
 band of their own, a hover name that floats above the books, snap
 scrolling on phones and no movement under reduced motion. Shelves and a

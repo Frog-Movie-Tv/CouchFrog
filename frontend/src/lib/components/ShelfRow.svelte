@@ -8,7 +8,7 @@
 	import { morph } from '#lib/morph.svelte';
 	import type { Shelf } from '#lib/types';
 	import Icon from './Icon.svelte';
-	import Plank from './Plank.svelte';
+	import Ledge from './Ledge.svelte';
 
 	interface Props {
 		shelf: Shelf;
@@ -20,16 +20,9 @@
 		index?: number;
 		/** Something to hold it by, at the front of its label. */
 		children?: Snippet;
-		/**
-		 * How the shelf is built: the bookcase plank ('case'), a thin lit
-		 * ledge with its label above ('ledge'), a recessed niche lit from
-		 * above ('niche'), or nearly all spines, the next title face out
-		 * ('spines'). `/dev/shelves` shows them side by side.
-		 */
-		look?: 'case' | 'ledge' | 'niche' | 'spines';
 	}
 
-	let { shelf, link = true, menu, index = 0, children, look = 'case' }: Props = $props();
+	let { shelf, link = true, menu, index = 0, children }: Props = $props();
 
 	const KIND = {
 		watchlist: { icon: 'bookmark', label: 'Watchlist' },
@@ -62,12 +55,7 @@
 				}
 			: stand(books, shelf.count, Math.max(width - 36, 0), FACE, GAP)
 	);
-	/** Spine-forward keeps only the next title face out; the rest turn their backs. */
-	const standing = $derived(
-		look === 'spines'
-			? { ...laid, faces: laid.faces.slice(0, 1), spines: [...laid.faces.slice(1), ...laid.spines] }
-			: laid
-	);
+	const standing = $derived(laid);
 	/** Three of what did not fit, lying flat. */
 	const pile = $derived.by(() => {
 		const after = books.slice(
@@ -178,7 +166,6 @@
 <svelte:element
 	this={link ? 'a' : 'div'}
 	bind:this={root}
-	data-look={look}
 	class="shelfrow"
 	href={link ? `/shelves/${shelf.id}` : undefined}
 	aria-label={link ? shelf.name : undefined}
@@ -190,13 +177,7 @@
 	onclick={open}
 	role={link ? undefined : 'group'}
 >
-	{#if look === 'ledge'}
-		<div class="header">{@render label()}{@render facts()}</div>
-	{/if}
-	{#if look === 'spines' && shelf.kind === 'watchlist' && total > 0}
-		<!-- How far through the shelf, as a ribbon hanging from its top. -->
-		<span class="ribbon" style:--done={watched} aria-hidden="true"></span>
-	{/if}
+	<div class="header">{@render label()}{@render facts()}</div>
 	<div class="bay" bind:clientWidth={width}>
 		<div class="stand" use:tilt>
 			{#each standing.faces as book, k (book.id)}
@@ -258,11 +239,7 @@
 				<span class="ghost" aria-hidden="true"><Icon name="plus" size={14} /></span>
 			{/if}
 		</div>
-		{#if look === 'ledge'}
-			<div class="ledge" style:--done={shelf.kind === 'watchlist' ? watched : 0}></div>
-		{:else}
-			<Plank sheen={shelf.kind === 'smart'}>{@render label()}{@render facts()}</Plank>
-		{/if}
+		<Ledge done={shelf.kind === 'watchlist' ? watched : 0} sheen={shelf.kind === 'smart'} />
 	</div>
 </svelte:element>
 
@@ -612,7 +589,7 @@
 		color: var(--text-dim);
 	}
 
-	/* ---- Floating ledge: a thin lit edge, the label above the books ---- */
+	/* ---- the label above the books ---- */
 	.header {
 		display: flex;
 		align-items: center;
@@ -621,89 +598,16 @@
 		margin-bottom: 14px;
 	}
 
-	[data-look='ledge'] .holder {
+	.header .holder {
 		padding: 0;
 		border: 0;
 		background: none;
 		box-shadow: none;
 	}
 
-	[data-look='ledge'] .open {
+	.header .open {
 		max-width: 80px;
 		opacity: 0.7;
-	}
-
-	.ledge {
-		position: relative;
-		height: 6px;
-		margin: 0 4px;
-		border-radius: 3px;
-		background: linear-gradient(
-			180deg,
-			color-mix(in srgb, var(--text) 30%, var(--bg)),
-			color-mix(in srgb, var(--text) 12%, var(--bg))
-		);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			0 16px 22px -10px rgb(0 0 0 / 0.75);
-	}
-
-	/* How much of the shelf is watched, along its front edge. */
-	.ledge::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: calc(var(--done) * 100%);
-		height: 2px;
-		border-radius: 2px;
-		background: var(--glow, var(--accent));
-	}
-
-	/* ---- Bookcase niche: recessed, lit warm from above, tinted by the covers ---- */
-	[data-look='niche'] .bay {
-		padding: 18px 10px 0;
-		border-radius: 14px 14px 0 0;
-		background:
-			radial-gradient(
-				70% 60% at 50% 0%,
-				color-mix(in srgb, #ffd9a0 18%, transparent),
-				transparent 70%
-			),
-			linear-gradient(
-				180deg,
-				color-mix(in srgb, var(--glow) 14%, var(--bg)),
-				color-mix(in srgb, var(--glow) 6%, var(--bg))
-			);
-		box-shadow:
-			inset 0 14px 24px -12px rgb(0 0 0 / 0.75),
-			inset 10px 0 18px -12px rgb(0 0 0 / 0.7),
-			inset -10px 0 18px -12px rgb(0 0 0 / 0.7);
-	}
-
-	[data-look='niche'] .bay::before {
-		opacity: 0.35;
-	}
-
-	/* ---- Spine-forward: one face out, a spine pulled out turns to face you ---- */
-	[data-look='spines'] .spine {
-		transform-style: preserve-3d;
-	}
-
-	a.shelfrow[data-look='spines'] .spine:hover {
-		transform: translateY(-14px) rotateY(-28deg) scale(1.08);
-	}
-
-	.ribbon {
-		position: absolute;
-		top: 0;
-		left: 30px;
-		z-index: 4;
-		width: 12px;
-		height: calc(18px + var(--done) * 44px);
-		background: var(--glow, var(--accent));
-		clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-		box-shadow: 0 4px 10px rgb(0 0 0 / 0.4);
 	}
 
 	/* ---- the label on the shelf's edge ---- */
@@ -897,8 +801,7 @@
 		.spine,
 		.peek,
 		a.shelfrow:hover .spine,
-		a.shelfrow .spine:hover,
-		a.shelfrow[data-look='spines'] .spine:hover {
+		a.shelfrow .spine:hover {
 			transition: none;
 			transform: none;
 		}

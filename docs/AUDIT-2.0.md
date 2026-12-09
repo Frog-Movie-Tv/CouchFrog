@@ -29,7 +29,7 @@ ROADMAP.md.
 | Environment variables    | Every one in `.env.example` and `deploy/*.env.example` is read                                                                             | —                              |
 | Dependencies             | Every crate is used; the three packages no source names are used through config (Prettier's Svelte plugin, SvelteKit's peer, Node's types) | —                              |
 | TheTVDB                  | The client went in 2026-11; what is left is the community anime id lists' TVDB season and offset, which placing anime still needs          | Kept on purpose                |
-| Feature flags            | No stale ones: `/dev/brand` and `/dev/shelves` wait on the owners' choices                                                                 | Both in ROADMAP.md             |
+| Feature flags            | No stale ones: `/dev/brand` and `/dev/shelves` are gone, both chosen                                                                       | Wordmark and shelf picked      |
 | The audit itself         | A console error now names the page it came from                                                                                            | Changed in `scripts/audit.mjs` |
 
 ## Left

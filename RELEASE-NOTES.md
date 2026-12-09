@@ -55,8 +55,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   poster's colours.
 - Theme previews show each theme as it really looks.
 
-- Shelves end in an empty spine with room for one more, books of a kind
-  stand at one height, and a spine's name reads on any cover.
+- Shelves float on a slim lit ledge, on Shelves and on your Bookshelf
+  alike. Each ends in an empty spine with room for one more, books of a
+  kind stand at one height, and a spine's name reads on any cover.
+
+- Cast and people without a photo show their initials over a soft crop of
+  the title's picture, so a row of them never repeats one poster.
 
 - Statuses wear a quiet icon of their own instead of a coloured dot, and
   the colour shows only on the one you chose.

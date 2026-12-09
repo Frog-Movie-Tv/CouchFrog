@@ -17,6 +17,7 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import Monogram from '#lib/components/Monogram.svelte';
 	import StandIn from '#lib/components/StandIn.svelte';
 	import { jobWord } from '#lib/format';
 	import { session } from '#lib/session.svelte';
@@ -609,10 +610,8 @@
 		<span class="face">
 			{#if src}
 				<img {src} alt="" loading="lazy" />
-			{:else if p.stand_in}
-				<StandIn src={img(p.stand_in, 'w185') ?? ''} badge={job(p)} />
 			{:else}
-				<span>{p.name.slice(0, 1)}</span>
+				<Monogram name={p.name} backdrop={img(p.stand_in, 'w185')} badge={job(p)} />
 			{/if}
 		</span>
 		<strong>{p.name}</strong>

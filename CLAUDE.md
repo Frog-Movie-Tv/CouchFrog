@@ -319,9 +319,9 @@ part you are about to touch; change it when the code changes.
   brand markers. The logo's letters are outlines taken from the bundled
   font (`scripts/wordmark.mjs`, opentype.js placing glyph by glyph, since
   it trips over some fonts' substitutions), so no logo file needs a font.
-  The wordmark face is `"wordmark"` there; all four candidates are
-  declared in `app.css` and only the chosen one is ever fetched outside
-  `/dev/brand`, the page that compares them in every theme. Addresses are
+  The wordmark face is `"wordmark"` there (Bricolage Grotesque, chosen by
+  the owners over Fredoka, Outfit and Sora), declared in `app.css` in its
+  one weight. Addresses are
   never in code: `APP_URL`, `API_URL`, `STATUS_URL` and `CALENDAR_URL`
   come from the environment (`brand::links`) and reach the app as
   `/api/health`'s `links`, each missing until set.
@@ -728,8 +728,9 @@ part you are about to touch; change it when the code changes.
   42 px, so a series reads thicker than a film without One Piece taking the
   shelf. Its height is one per kind (`spineHeight`), so a shelf reads as a
   set; the name over a book floats in the room above the shelf, never over
-  its neighbours. `ShelfRow`'s `look` builds the shelf four ways while the
-  owners choose on `/dev/shelves`. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
+  its neighbours. Every shelf stands on a floating ledge (`Ledge.svelte`),
+  the Shelves page's and the Bookshelf's alike, with no case around it; an
+  opened shelf keeps a plank deep enough for each title's card. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
   on `<html>`, `data-zoom` for the transition's length): its data comes from
   `lib/bookcase.ts`, read on hover, because a zoom into a spinner shows
   nothing. Only that shelf's books are named for the view transition; naming
@@ -838,10 +839,12 @@ part you are about to touch; change it when the code changes.
   (`PORN_CJK`; `text::fold` strips kana marks, so they are not folded),
   and risqué words on a title under 20 votes. They had come in through
   people's credits, which carry the flag and were not read. A title in the
-  viewer's own library is the one exception. A person, a studio or a
-  person in Stats with no picture borrows the poster of their best-known
-  title (`stand_in`, drawn by `StandIn.svelte` with a word for what they
-  are).
+  viewer's own library is the one exception. A person with no picture,
+  in a cast, search, Stats or on their page, is their initials over a
+  blurred crop of a picture, cropped by name so no two match
+  (`Monogram.svelte`): the title's backdrop in a cast, else their
+  best-known title's poster (`stand_in`). A studio with no logo borrows
+  that poster whole (`StandIn.svelte`, with the word Studio).
 - **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
   go behind More, measured from the bar's own width, so no name is cut off
   at any window size.
