@@ -30,18 +30,18 @@ pub fn picture_address(username: &str, kind: &str, updated_at: &str) -> String {
 /// Everyone a viewer may see: switched on, profile on, and not themselves. The
 /// same test `routes::profiles` makes of one account at a time.
 pub async fn shown_to(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ShownAccount>> {
-    let rows: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(
+    let sql = format!(
         "SELECT u.id, u.username, u.display_name,
                 (SELECT i.updated_at FROM user_image i
                   WHERE i.user_id = u.id AND i.kind = 'avatar')
            FROM app_user u
-          WHERE u.disabled = 0 AND u.profile_public = 1 AND u.id <> ?1
+          WHERE u.disabled = 0 AND {} AND u.id <> ?1
             AND u.email_verified_at IS NOT NULL
             AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id)",
-    )
-    .bind(viewer)
-    .fetch_all(pool)
-    .await?;
+        crate::profiles::SEES
+    );
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> =
+        sqlx::query_as(&sql).bind(viewer).fetch_all(pool).await?;
     Ok(rows
         .into_iter()
         .map(|(id, username, display_name, picture)| ShownAccount {

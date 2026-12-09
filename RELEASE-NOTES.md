@@ -40,6 +40,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Choose who sees your profile (everyone, members, the people you follow
+  or only you) and keep your library, ratings or stats to yourself, in
+  Settings → Account → Privacy.
+
 - Three new themes: Pond in CouchFrog's own greens, Ember for late
   nights, and Aurora, whose northern lights drift slowly by. Dark and
   Light make way; whoever used them moves to Glass and Glass Light.

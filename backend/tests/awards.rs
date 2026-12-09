@@ -563,11 +563,13 @@ async fn taste_twin_never_reads_a_profile_that_is_off() {
     let h = Harness::new().await;
     let me = h.user("ana").await;
     let them = h.user("ben").await;
-    sqlx::query("UPDATE app_user SET profile_public = 0 WHERE id = ?")
-        .bind(them)
-        .execute(&h.state.pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE app_user SET profile_public = 0, profile_visibility = 'private' WHERE id = ?",
+    )
+    .bind(them)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
     for i in 0..6 {
         let f = h.title("movie", &format!("Shared {i}"), 100, "[]").await;
         for (who, rating) in [(me, 80.0), (them, 82.0)] {
@@ -585,11 +587,13 @@ async fn taste_twin_never_reads_a_profile_that_is_off() {
     }
     h.run(me).await;
     assert!(!h.held(me).await.contains("taste-twin"));
-    sqlx::query("UPDATE app_user SET profile_public = 1 WHERE id = ?")
-        .bind(them)
-        .execute(&h.state.pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE app_user SET profile_public = 1, profile_visibility = 'public' WHERE id = ?",
+    )
+    .bind(them)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
     h.run(me).await;
     assert!(h.held(me).await.contains("taste-twin"));
 }

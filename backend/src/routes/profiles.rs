@@ -120,6 +120,12 @@ pub async fn ratings(
 ) -> AppResult<Json<Value>> {
     let user_id = visible(&state, viewer.user_id(), &username).await?.0;
     let pool = &state.pool;
+    if profiles::privacy(pool, user_id)
+        .await?
+        .keeps("ratings", user_id, viewer.user_id())
+    {
+        return Err(AppError::NotFound("no such profile".into()));
+    }
     let (rows, seasons) = profiles::rated(pool, user_id).await?;
     // A Bookshelf switched off keeps what is read off the profile, ratings too.
     let reading = crate::bookshelf::shown(pool, user_id).await?;
@@ -170,8 +176,19 @@ pub async fn compare(
         ));
     }
     let pool = &state.pool;
+    // Comparing would show the library, and both ratings side by side.
+    let privacy = profiles::privacy(pool, other).await?;
+    if privacy.keeps("library", other, auth.user_id()) {
+        return Err(AppError::NotFound("no such profile".into()));
+    }
+    let scores = !privacy.keeps("ratings", other, auth.user_id());
     let mine = taste::library_of(pool, auth.user_id()).await?;
-    let theirs = taste::library_of(pool, other).await?;
+    let mut theirs = taste::library_of(pool, other).await?;
+    if !scores {
+        for held in &mut theirs {
+            held.rating = None;
+        }
+    }
     let compared = taste::compare(&mine, &theirs);
 
     let together = crate::together::between(pool, auth.user_id(), other).await?;
@@ -191,7 +208,7 @@ pub async fn compare(
                 "status": h.status, "rating": h.rating })
     };
     Ok(Json(json!({
-        "taste": taste::between(pool, auth.user_id(), other).await?,
+        "taste": if scores { taste::between(pool, auth.user_id(), other).await? } else { None },
         "both": compared.both.iter().map(|(m, t)| json!({
             "title": card(t), "mine": { "status": m.status, "rating": m.rating },
             "theirs": { "status": t.status, "rating": t.rating },
@@ -218,6 +235,8 @@ pub async fn get(
     let (user_id, username, joined, public, display_name, bio, banner_backdrop, pins_json) =
         visible(&state, viewer.user_id(), &username).await?;
     let pool = &state.pool;
+    let privacy = profiles::privacy(pool, user_id).await?;
+    let keeps = |part: &str| privacy.keeps(part, user_id, viewer.user_id());
     let facts = profiles::facts(pool, user_id, &pins_json).await?;
     let f = &facts.figures;
     let (longest, current) = &f.streaks;
@@ -231,7 +250,7 @@ pub async fn get(
 
     // Past `visible`, so a private or switched-off account never gets this far,
     // and never of yourself: you would match perfectly and learn nothing.
-    let taste = if user_id == viewer.user_id() || !viewer.signed_in() {
+    let taste = if user_id == viewer.user_id() || !viewer.signed_in() || keeps("ratings") {
         None
     } else {
         taste::between(pool, viewer.user_id(), user_id).await?
@@ -239,7 +258,9 @@ pub async fn get(
     let (following, follows_you) = crate::follows::between(pool, viewer.user_id(), user_id).await?;
     let (followers, follows) = crate::follows::counts(pool, user_id).await?;
 
-    Ok(Json(json!({
+    // What stays with the owner: a hidden library takes its rows of titles,
+    // hidden ratings every score, hidden stats the figures and genres.
+    let mut out = json!({
         "username": username,
         "display_name": display_name,
         "bio": bio,
@@ -286,7 +307,31 @@ pub async fn get(
         },
         "favourites": cards(facts.favourites),
         "recent": cards(facts.recent),
-    })))
+        "hidden": if user_id == viewer.user_id() { Vec::new() } else { privacy.hides.clone() },
+        "visibility": if user_id == viewer.user_id() { Some(&privacy.visibility) } else { None },
+    });
+    if keeps("library") {
+        for rows in ["watching", "reading", "favourites", "recent"] {
+            out[rows] = json!([]);
+        }
+    }
+    if keeps("stats") {
+        out["stats"] = Value::Null;
+        out["genres"] = json!([]);
+    }
+    if keeps("ratings") {
+        if let Some(stats) = out["stats"].as_object_mut() {
+            stats.insert("mean_rating".into(), Value::Null);
+        }
+        for rows in ["pinned", "watching", "reading", "favourites", "recent"] {
+            if let Some(list) = out[rows].as_array_mut() {
+                for card in list {
+                    card["rating"] = Value::Null;
+                }
+            }
+        }
+    }
+    Ok(Json(out))
 }
 
 /// Someone's whole library, read only, a page at a time: having the profile
@@ -299,6 +344,11 @@ pub async fn library(
     Query(q): Query<ListQuery>,
 ) -> AppResult<Json<Value>> {
     let owner = visible(&state, viewer.user_id(), &username).await?;
+    let privacy = profiles::privacy(&state.pool, owner.0).await?;
+    if privacy.keeps("library", owner.0, viewer.user_id()) {
+        return Err(AppError::NotFound("no such library".into()));
+    }
+    let scores = !privacy.keeps("ratings", owner.0, viewer.user_id());
     // Manga and books only through the bookshelf, which its owner may hide.
     let reading =
         q.shelf.as_deref() == Some("read") || matches!(q.kind.as_deref(), Some("book" | "manga"));
@@ -320,6 +370,14 @@ pub async fn library(
         .await?
         .into_iter()
         .map(SharedItem::from)
+        .map(|mut item| {
+            if !scores {
+                if let Some(entry) = item.entry.as_mut() {
+                    entry.rating = None;
+                }
+            }
+            item
+        })
         .collect();
     let counts = store::library_counts(pool, user_id, &filter).await?;
     let total: i64 = counts

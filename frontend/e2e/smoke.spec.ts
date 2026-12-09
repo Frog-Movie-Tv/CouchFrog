@@ -3015,3 +3015,43 @@ async function signIn(page: import('@playwright/test').Page) {
 		await expect(page).toHaveURL('/');
 	}
 }
+
+test('privacy keeps a profile from whom its owner chose', async ({
+	page,
+	browser,
+	playwright,
+	baseURL
+}) => {
+	await signIn(page);
+	const name = `quiet${Date.now() % 100000}`;
+	const them = await playwright.request.newContext({ baseURL });
+	await signUp(page, them, name);
+	await them.put('/api/settings', { data: { onboarded: true } });
+	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
+	const own = await context.newPage();
+	await own.goto('/settings#account');
+
+	// Ratings kept back first: the tab goes, the profile stays.
+	await own.getByRole('checkbox', { name: /Show ratings/ }).uncheck();
+	const stranger = await browser.newContext({ baseURL });
+	const visitor = await stranger.newPage();
+	await visitor.goto(`/people/${name}`);
+	await expect(visitor.getByRole('navigation', { name: 'Profile' })).toBeVisible();
+	await expect(
+		visitor.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Ratings' })
+	).toHaveCount(0);
+
+	// Members only: a visitor finds no profile, a signed-in member does.
+	await own.getByRole('button', { name: 'Who sees your profile' }).click();
+	await own.getByRole('option', { name: 'Signed-in members' }).click();
+	await expect
+		.poll(async () => (await (await them.get('/api/account')).json()).visibility)
+		.toBe('members');
+	await visitor.reload();
+	await expect(visitor.getByRole('heading', { name: 'No profile here' })).toBeVisible();
+	await page.goto(`/people/${name}`);
+	await expect(page.getByRole('navigation', { name: 'Profile' })).toBeVisible();
+
+	await stranger.close();
+	await context.close();
+});

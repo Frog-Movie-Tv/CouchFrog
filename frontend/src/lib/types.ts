@@ -772,6 +772,10 @@ export interface Account {
 	/** An address waiting for its link to be opened. */
 	pending_email: string | null;
 	profile_public: boolean;
+	/** Who sees the profile. */
+	visibility: ProfileVisibility;
+	/** Parts of the profile kept from everyone else. */
+	hides: ProfileHide[];
 	two_factor: boolean;
 	display_name: string | null;
 	bio: string | null;
@@ -795,9 +799,17 @@ export interface Account {
 	banner: boolean;
 }
 
+/** Who may see a profile: anyone, anyone signed in, whom it follows, nobody else. */
+export type ProfileVisibility = 'public' | 'members' | 'following' | 'private';
+
+/** A part of a profile its owner may keep to themself. */
+export type ProfileHide = 'library' | 'ratings' | 'stats';
+
 /** Profile fields to change; anything left out stays as it is. */
 export interface ProfileEdit {
 	public?: boolean;
+	visibility?: ProfileVisibility;
+	hides?: ProfileHide[];
 	display_name?: string;
 	bio?: string;
 	banner_backdrop?: string;
@@ -1124,6 +1136,8 @@ export interface Profile {
 	joined: string;
 	public: boolean;
 	me: boolean;
+	/** What its owner keeps from you; empty on your own. */
+	hidden?: ProfileHide[];
 	/** Whether you follow them, and they you. */
 	following?: boolean;
 	follows_you?: boolean;
@@ -1148,6 +1162,7 @@ export interface Profile {
 	banner_height: string | null;
 	/** The badges they show, in their order. */
 	badges: HeldBadge[];
+	/** Null when its owner keeps their stats to themself. */
 	stats: {
 		films: number;
 		episodes: number;
@@ -1161,7 +1176,7 @@ export interface Profile {
 		mean_rating: number | null;
 		streak: number;
 		longest_streak: number;
-	};
+	} | null;
 	genres: { name: string; titles: number }[];
 	pinned: ProfileCard[];
 	watching: ProfileCard[];

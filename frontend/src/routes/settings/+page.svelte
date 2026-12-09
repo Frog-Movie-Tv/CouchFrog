@@ -14,6 +14,7 @@
 	import ClearLibrary from '#lib/components/settings/ClearLibrary.svelte';
 	import InstanceInfo from '#lib/components/settings/InstanceInfo.svelte';
 	import BrowserExtension from '#lib/components/settings/BrowserExtension.svelte';
+	import PrivacySettings from '#lib/components/settings/PrivacySettings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 
 	// The page is the frame: which group is open, and the way back from
@@ -87,6 +88,11 @@
 				<section class="block">
 					<div class="section-head"><h2>Account</h2></div>
 					<AccountSettings />
+				</section>
+
+				<section class="block">
+					<div class="section-head"><h2>Privacy</h2></div>
+					<PrivacySettings />
 				</section>
 
 				<section class="block">

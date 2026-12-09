@@ -4484,6 +4484,117 @@ async fn your_own_watching_shows_with_your_profile_off() {
 }
 
 #[tokio::test]
+async fn a_profile_shows_to_whom_its_owner_says() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let (_, _, third) = sign_up(&h, "third", "a-third-long-pass").await;
+    let third = third.expect("signed in");
+    let set = |v: &'static str| {
+        let h = &h;
+        let member = member.clone();
+        async move {
+            h.put(
+                "/api/account/profile",
+                json!({ "visibility": v }),
+                Some(&member),
+            )
+            .await
+            .0
+        }
+    };
+    let sees = |who: Option<String>| {
+        let h = &h;
+        async move { h.get("/api/profiles/zjef", who.as_deref()).await.0 }
+    };
+
+    assert_eq!(sees(None).await, StatusCode::OK, "public to anyone");
+
+    assert_eq!(set("members").await, StatusCode::OK);
+    assert_eq!(sees(None).await, StatusCode::NOT_FOUND, "a visitor");
+    assert_eq!(sees(Some(third.clone())).await, StatusCode::OK);
+
+    // Only the accounts zjef follows: mihai, not third.
+    assert_eq!(set("following").await, StatusCode::OK);
+    assert_eq!(sees(Some(owner.clone())).await, StatusCode::OK);
+    assert_eq!(sees(Some(third.clone())).await, StatusCode::NOT_FOUND);
+    h.delete("/api/profiles/mihai/follow", Some(&member)).await;
+    assert_eq!(sees(Some(owner.clone())).await, StatusCode::NOT_FOUND);
+
+    assert_eq!(set("private").await, StatusCode::OK);
+    assert_eq!(sees(Some(third)).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        sees(Some(member.clone())).await,
+        StatusCode::OK,
+        "always to yourself"
+    );
+    let (_, account) = h.get("/api/account", Some(&member)).await;
+    assert_eq!(account["visibility"], json!("private"));
+    assert_eq!(
+        account["profile_public"],
+        json!(false),
+        "the old switch follows"
+    );
+
+    assert_eq!(set("friends").await, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn hidden_parts_of_a_profile_stay_with_its_owner() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    let (code, account, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "hides": ["stats", "library", "ratings", "stats"] }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(account["hides"], json!(["library", "ratings", "stats"]));
+
+    for part in ["library", "ratings", "bookshelf", "compare"] {
+        let (code, _) = h
+            .get(&format!("/api/profiles/zjef/{part}"), Some(&owner))
+            .await;
+        assert_eq!(code, StatusCode::NOT_FOUND, "{part}");
+    }
+    let (_, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(profile["stats"], Value::Null);
+    assert_eq!(profile["recent"], json!([]));
+    assert_eq!(profile["taste"], Value::Null);
+    assert_eq!(profile["hidden"], json!(["library", "ratings", "stats"]));
+
+    // The owner keeps all of it.
+    let (code, _) = h.get("/api/profiles/zjef/library", Some(&member)).await;
+    assert_eq!(code, StatusCode::OK);
+    let (_, mine) = h.get("/api/profiles/zjef", Some(&member)).await;
+    assert!(mine["stats"].is_object());
+    assert_eq!(mine["hidden"], json!([]));
+
+    // Ratings alone: the library shows, without a score in it.
+    h.put(
+        "/api/account/profile",
+        json!({ "hides": ["ratings"] }),
+        Some(&member),
+    )
+    .await;
+    let (code, library) = h.get("/api/profiles/zjef/library", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(library["items"][0]["entry"]["rating"], Value::Null);
+    assert_eq!(
+        h.put(
+            "/api/account/profile",
+            json!({ "hides": ["diary"] }),
+            Some(&member)
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
 async fn a_private_profile_never_reaches_the_activity_row() {
     let h = Harness::new().await;
     let (owner, member) = two_accounts(&h).await;

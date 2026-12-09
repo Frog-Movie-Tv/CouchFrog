@@ -227,8 +227,18 @@ fn the_activity_row_only_reads_who_may_be_seen() {
         .nth(1)
         .and_then(|rest| rest.split("\n}\n").next())
         .expect("shown_to");
-    for rule in ["u.disabled = 0", "u.profile_public = 1", "u.id <> ?"] {
+    for rule in ["u.disabled = 0", "crate::profiles::SEES", "u.id <> ?"] {
         assert!(shown.contains(rule), "shown_to no longer says {rule}");
+    }
+    // Who may see a profile is one rule, and anything it does not name is no one.
+    let profiles = fs::read_to_string(src.join("profiles.rs")).expect("read source");
+    let sees = profiles
+        .split("pub const SEES: &str = ")
+        .nth(1)
+        .and_then(|rest| rest.split("\";").next())
+        .expect("SEES");
+    for rule in ["u.id = ?1", "WHEN 'public' THEN 1", "ELSE 0 END"] {
+        assert!(sees.contains(rule), "SEES no longer says {rule}");
     }
     let activity = fs::read_to_string(src.join("activity.rs")).expect("read source");
     assert!(activity.contains("store::shown_to(pool, viewer)"));

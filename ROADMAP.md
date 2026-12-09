@@ -130,6 +130,29 @@ reduced motion), Poster light in Settings → Appearance, previews drawn
 in each theme's own tokens, and a contrast test over every theme, which
 nudged Glass's blue.
 
+Done on `feat/couchfrog-privacy`: who sees a profile (everyone, signed-in
+members, people you follow, only you) and Library, Ratings and Stats kept
+to yourself, in Settings → Account → Privacy, through one rule
+(`profiles::SEES`). Checked and already in place: profiles never indexed,
+argon2 passwords, sign-in and sign-up limits, one-hour reset links,
+two-factor, devices and sign out everywhere, export, deletion, privacy and
+terms pages, HSTS, CSP with `frame-ancestors 'none'`, `SameSite=Lax`
+cookies, no cross-origin answers, a non-root container, nightly backups
+off the server. Git history holds no `.env` and no key, and the built app
+carries none.
+
+Left from privacy and security:
+
+- **A title kept private.** A flag on the library entry, left out of
+  Activity, Your people, someone's library and profile rows, "On NAME",
+  together and taste.
+- **What makes activity,** by status (watching, planning, completed,
+  dropped, paused, rewatching) and for ratings and new shelves.
+- **Block, mute and report.** Block also unfollows both ways and hides
+  each from the other everywhere `SEES` is read.
+- **Cloudflare in front** of the server, and HSTS preload once the domain
+  is settled: a step on the server, with Phase 11's DNS.
+
 Left from the search rework:
 
 - **Format and country filters.** TMDB's search answers carry no country
@@ -139,11 +162,6 @@ Left from the search rework:
 
 The rest, in order:
 
-- **Privacy and security.** Profile visibility levels, per-part and
-  per-shelf hiding, private entries, activity toggles per status, block,
-  mute and report, no-index; privacy policy, terms, export, real
-  deletion; password hashing, reset tokens, sessions list, CSRF, CORS,
-  security headers; check git history for keys and rotate any found.
 - **Audit and cleanup.** Every feature checked everywhere it appears
   (Continue reading on profiles, one navigation, wording by media type,
   title page facts, books at the same level as the rest, Characters and

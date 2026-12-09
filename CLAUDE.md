@@ -802,12 +802,20 @@ part you are about to touch; change it when the code changes.
   at a time from `/api/profiles/{name}/library`. Its items are
   `store::SharedItem`, which has no notes field: do not hand that route
   `LibraryItem`.
-- **Every profile is shown.** There is no switch since 1.11.1: new accounts
-  get `profile_public = 1` and a migration set it for everyone. The column
-  and the API's `public` stay (tests hide a profile through it, and the
-  previous image reads it). A profile is edited on itself,
-  `/people/{name}?edit` (`ProfileSettings` inside `ProfileShell`), not in
-  Settings.
+- **Who sees a profile is one rule** (`profiles::SEES`, Settings → Account
+  → Privacy): `profile_visibility` public, members (signed in), following
+  (accounts the owner follows) or private. `visible`, finding people,
+  `store::shown_to` and Recommend all read that fragment, and
+  `tests/scoping.rs` holds them to it. `profile_public` is written as
+  "visibility is public", so the previous image, which reads only that,
+  hides anything less than public; the API's `public` still sets public or
+  private. `profile_hides` keeps library, ratings or stats from everyone
+  but the owner (`Privacy::keeps`): a hidden library takes the Library,
+  Bookshelf and Compare tabs and the profile's rows of titles, hidden
+  ratings every score and the taste match, hidden stats the figures and
+  genres. Profiles are never indexed (`seo::OPEN` has no `/people/`). A
+  profile is edited on itself, `/people/{name}?edit` (`ProfileSettings`
+  inside `ProfileShell`).
 - **Search leaves things out** (`sift.rs`, `sift::keep` on one result and
   the words typed, tested without a provider): anything with no picture,
   pornography by its words, and for a title hardly anyone has rated,

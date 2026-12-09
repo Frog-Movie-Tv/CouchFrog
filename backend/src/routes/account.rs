@@ -33,6 +33,7 @@ pub async fn get(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Va
             json!({ "id": id, "kind": kind, "name": name, "poster_path": poster_path })
         })
         .collect();
+    let privacy = crate::profiles::privacy(&state.pool, auth.user_id()).await?;
     let (email, verified) = crate::signup::email_of(&state.pool, auth.user_id()).await?;
     let pending = crate::signup::pending_email(&state.pool, auth.user_id()).await?;
     Ok(Json(json!({
@@ -45,6 +46,8 @@ pub async fn get(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Va
         "role": row.1,
         "created_at": row.2,
         "profile_public": row.3,
+        "visibility": privacy.visibility,
+        "hides": privacy.hides,
         "two_factor": row.4,
         "display_name": row.5,
         "bio": row.6,
@@ -307,7 +310,12 @@ pub async fn end_other_sessions(
 /// Only the fields sent change. For the text fields an empty string clears.
 #[derive(Deserialize)]
 pub struct ProfileBody {
+    /// The old switch: on is public, off is private.
     pub public: Option<bool>,
+    /// One of `profiles::VISIBILITIES`.
+    pub visibility: Option<String>,
+    /// The parts kept from everyone else, from `profiles::HIDEABLE`.
+    pub hides: Option<Vec<String>>,
     pub display_name: Option<String>,
     pub bio: Option<String>,
     pub banner_backdrop: Option<String>,
@@ -376,7 +384,14 @@ pub async fn set_profile(
     let pool = &state.pool;
     let me = auth.user_id();
     if let Some(public) = body.public {
-        account::set_profile_field(pool, me, ProfileField::Public(public)).await?;
+        let visibility = if public { "public" } else { "private" };
+        crate::profiles::set_visibility(pool, me, visibility).await?;
+    }
+    if let Some(visibility) = &body.visibility {
+        crate::profiles::set_visibility(pool, me, visibility).await?;
+    }
+    if let Some(hides) = &body.hides {
+        crate::profiles::set_hides(pool, me, hides).await?;
     }
     if let Some(name) = &body.display_name {
         let name = text(name, NAME_MAX, "your name")?;

@@ -16,18 +16,99 @@ pub type ListRow = (i64, String, Option<String>, bool, bool, bool, bool);
 /// How many accounts a search of names answers.
 const FOUND_MOST: i64 = 50;
 
+/// Who may see a profile: anyone, anyone signed in, the accounts it follows,
+/// or nobody else.
+pub const VISIBILITIES: [&str; 4] = ["public", "members", "following", "private"];
+
+/// The parts of a profile its owner may keep to themself.
+pub const HIDEABLE: [&str; 3] = ["library", "ratings", "stats"];
+
+/// Whether the viewer `?1` may see account `u`'s profile. One fragment for
+/// every place that answers it: the profile itself, finding people, whose
+/// watching you see and whom you may recommend to.
+pub const SEES: &str = "(u.id = ?1 OR CASE u.profile_visibility
+      WHEN 'public' THEN 1
+      WHEN 'members' THEN ?1 <> 0
+      WHEN 'following' THEN EXISTS (SELECT 1 FROM follow sf
+                                     WHERE sf.user_id = u.id AND sf.follows_id = ?1)
+      ELSE 0 END)";
+
+/// Who sees a profile and which parts stay with its owner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Privacy {
+    pub visibility: String,
+    pub hides: Vec<String>,
+}
+
+impl Privacy {
+    /// Whether this part is kept from `viewer`. Never from the owner.
+    pub fn keeps(&self, part: &str, owner: i64, viewer: i64) -> bool {
+        owner != viewer && self.hides.iter().any(|h| h == part)
+    }
+}
+
+/// The hidden parts as kept: only those on the list, each once, in its order.
+pub fn hides_from(text: &str) -> Vec<String> {
+    HIDEABLE
+        .iter()
+        .filter(|part| text.split(',').any(|h| h.trim() == **part))
+        .map(|part| part.to_string())
+        .collect()
+}
+
+pub async fn privacy(pool: &SqlitePool, user_id: i64) -> AppResult<Privacy> {
+    let (visibility, hides): (String, String) =
+        sqlx::query_as("SELECT profile_visibility, profile_hides FROM app_user WHERE id = ?")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?;
+    Ok(Privacy {
+        visibility,
+        hides: hides_from(&hides),
+    })
+}
+
+/// Who may see the profile. `profile_public` follows, so an older image,
+/// which reads only that, shows nothing that is not fully public.
+pub async fn set_visibility(pool: &SqlitePool, user_id: i64, visibility: &str) -> AppResult<()> {
+    if !VISIBILITIES.contains(&visibility) {
+        return Err(AppError::BadRequest(
+            "visibility must be public, members, following or private".into(),
+        ));
+    }
+    sqlx::query("UPDATE app_user SET profile_visibility = ?, profile_public = ? WHERE id = ?")
+        .bind(visibility)
+        .bind(visibility == "public")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn set_hides(pool: &SqlitePool, user_id: i64, hides: &[String]) -> AppResult<()> {
+    if let Some(odd) = hides.iter().find(|h| !HIDEABLE.contains(&h.as_str())) {
+        return Err(AppError::BadRequest(format!("{odd} cannot be hidden")));
+    }
+    sqlx::query("UPDATE app_user SET profile_hides = ? WHERE id = ?")
+        .bind(hides_from(&hides.join(",")).join(","))
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// The viewer, whom they follow and who follows them; or, with `find`,
 /// confirmed accounts whose name holds it. Sign-up is open, so nobody is
 /// listed to everyone, only found.
 pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec<ListRow>> {
     let find = find.trim().to_lowercase().replace(['\\', '%', '_'], "");
-    Ok(sqlx::query_as(
+    let sql = format!(
         "SELECT u.id, u.username, u.display_name, u.id = ?1,
                 EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar'),
                 EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id),
                 EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
            FROM app_user u
-          WHERE u.disabled = 0 AND (u.profile_public = 1 OR u.id = ?1)
+          WHERE u.disabled = 0 AND {SEES}
             AND CASE WHEN ?2 = ''
                   THEN u.id = ?1
                        OR EXISTS (SELECT 1 FROM follow f
@@ -38,13 +119,14 @@ pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec
                             OR lower(COALESCE(u.display_name, '')) LIKE '%' || ?2 || '%')
                 END
           ORDER BY u.id = ?1 DESC, u.username COLLATE NOCASE
-          LIMIT ?3",
-    )
-    .bind(viewer)
-    .bind(find)
-    .bind(FOUND_MOST)
-    .fetch_all(pool)
-    .await?)
+          LIMIT ?3"
+    );
+    Ok(sqlx::query_as(&sql)
+        .bind(viewer)
+        .bind(find)
+        .bind(FOUND_MOST)
+        .fetch_all(pool)
+        .await?)
 }
 
 /// (id, username, created_at, profile_public, display name, bio, banner backdrop, pins)
@@ -59,24 +141,24 @@ pub type UserRow = (
     String,
 );
 
-/// The account behind a name, when this viewer may see its profile. A private
-/// or switched-off one answers exactly like one that does not exist.
+/// The account behind a name, when this viewer may see its profile. One
+/// they may not see, or a switched-off one, answers exactly like one that
+/// does not exist.
 pub async fn visible(pool: &SqlitePool, viewer: i64, username: &str) -> AppResult<UserRow> {
-    let found: Option<UserRow> = sqlx::query_as(
-        "SELECT id, username, created_at, profile_public, display_name, bio, banner_backdrop,
-                pins_json
-           FROM app_user
-          WHERE username = ? COLLATE NOCASE AND disabled = 0
-            AND (email_verified_at IS NOT NULL OR id = ?)",
-    )
-    .bind(username)
-    .bind(viewer)
-    .fetch_optional(pool)
-    .await?;
-    match found {
-        Some(row) if row.3 || row.0 == viewer => Ok(row),
-        _ => Err(AppError::NotFound("no such profile".into())),
-    }
+    let sql = format!(
+        "SELECT u.id, u.username, u.created_at, u.profile_visibility = 'public', u.display_name,
+                u.bio, u.banner_backdrop, u.pins_json
+           FROM app_user u
+          WHERE u.username = ?2 COLLATE NOCASE AND u.disabled = 0
+            AND (u.email_verified_at IS NOT NULL OR u.id = ?1)
+            AND {SEES}"
+    );
+    let found: Option<UserRow> = sqlx::query_as(&sql)
+        .bind(viewer)
+        .bind(username)
+        .fetch_optional(pool)
+        .await?;
+    found.ok_or_else(|| AppError::NotFound("no such profile".into()))
 }
 
 /// The colours a profile can wear, by name only: their values live in the
@@ -381,7 +463,23 @@ pub async fn picture(
 
 #[cfg(test)]
 mod tests {
-    use super::check_colour;
+    use super::{check_colour, hides_from, Privacy};
+
+    #[test]
+    fn hidden_parts_are_only_those_on_the_list_each_once() {
+        assert_eq!(
+            hides_from("stats,library,stats, ratings,diary"),
+            ["library", "ratings", "stats"]
+        );
+        assert!(hides_from("").is_empty());
+        let p = Privacy {
+            visibility: "public".into(),
+            hides: vec!["library".into()],
+        };
+        assert!(p.keeps("library", 1, 2));
+        assert!(!p.keeps("library", 1, 1), "never from the owner");
+        assert!(!p.keeps("ratings", 1, 2));
+    }
 
     #[test]
     fn only_colours_on_the_list_are_kept() {

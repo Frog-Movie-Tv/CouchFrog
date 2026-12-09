@@ -70,16 +70,18 @@
 	const shownName = $derived(profile.display_name || profile.username);
 	const base = $derived(`/people/${encodeURIComponent(profile.username)}`);
 
+	// A part its owner keeps to themself has no tab.
+	const kept = $derived(new Set(profile.hidden ?? []));
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview', href: base },
-		{ id: 'library', label: 'Library', href: `${base}/library` },
+		...(kept.has('library') ? [] : [{ id: 'library', label: 'Library', href: `${base}/library` }]),
 		// Only for someone with books who shows them.
-		...(profile.bookshelf
+		...(profile.bookshelf && !kept.has('library')
 			? [{ id: 'bookshelf', label: 'Bookshelf', href: `${base}/bookshelf` }]
 			: []),
-		{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` },
+		...(kept.has('ratings') ? [] : [{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` }]),
 		{ id: 'badges', label: 'Badges', href: `${base}/badges` },
-		...(profile.me || !session.authenticated
+		...(profile.me || !session.authenticated || kept.has('library')
 			? []
 			: [{ id: 'compare', label: 'Compare', href: `${base}/compare` }])
 	] as { id: ProfileTab; label: string; href: string }[]);
