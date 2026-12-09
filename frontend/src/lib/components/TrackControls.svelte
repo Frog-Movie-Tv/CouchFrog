@@ -188,7 +188,8 @@
 			options={STATUSES.map((st) => ({
 				value: st,
 				label: statusLabel(st, kind),
-				icon: STATUS_ICON[st]
+				icon: STATUS_ICON[st],
+				tone: `var(--status-${st})`
 			}))}
 			onchange={(v) => setStatus(v as Status)}
 		/>

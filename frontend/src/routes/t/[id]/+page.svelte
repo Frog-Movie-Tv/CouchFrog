@@ -1069,7 +1069,7 @@
 											<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
 											<span class="who">
 												<strong>{o.display_name ?? o.username}</strong>
-												<span class="what">
+												<span class="what" data-status={o.status}>
 													<Icon name={STATUS_ICON[o.status]} size={12} />
 													{statusLabel(o.status)}
 													{#if o.rating !== null}

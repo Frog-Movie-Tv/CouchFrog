@@ -156,6 +156,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - The Delighted and Bow icons lose a stray square on the frog's face.
 
+- Each status's icon wears its own colour: in the Library, on cards, in the status picker and in edit mode.
+
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
 A few improvements and fixes.
