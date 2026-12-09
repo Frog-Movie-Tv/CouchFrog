@@ -45,7 +45,8 @@ running_digest() {
 	docker image inspect --format '{{index .RepoDigests 0}}' "$image" 2>/dev/null || true
 }
 
-BEFORE="$(running_digest)"
+RUNNING="$(running_digest)"
+BEFORE="$RUNNING"
 [ -n "$BEFORE" ] || BEFORE="$(pulled_digest)"
 log "$INSTANCE: running $BEFORE"
 
@@ -56,7 +57,9 @@ if ! docker compose pull --quiet; then
 fi
 
 AFTER="$(pulled_digest)"
-if [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ]; then
+# Up to date only when a container runs it: a first run, or one after the
+# container was removed, still has to start one.
+if [ -n "$RUNNING" ] && [ "$RUNNING" = "$AFTER" ]; then
 	log "already up to date"
 	exit 0
 fi

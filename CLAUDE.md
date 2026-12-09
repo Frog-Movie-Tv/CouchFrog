@@ -4,8 +4,9 @@ Frog is a film, TV, anime, manga and book tracker that anyone can sign up for.
 One Rust binary serves the API and the built SvelteKit app; one SQLite file
 holds everything.
 
-It runs as a public site on an Oracle Cloud free instance, behind Caddy with
-automatic HTTPS, and updates itself by pulling the newest release image.
+It runs as a public site on an Oracle Cloud free instance, behind Caddy and
+Cloudflare, and updates itself by pulling the newest release image. Staging
+runs on a second free instance, behind Cloudflare Access, following `:main`.
 `docs/DEPLOY-ORACLE.md` is the whole story. It still runs on a laptop for
 development, which is what `scripts/dev.ps1` is for.
 
@@ -607,14 +608,17 @@ part you are about to touch; change it when the code changes.
   provider's address opens it and moves there. Seed and verify scripts open
   titles by TMDB address first (`titleApi` in each), and SQL-written fixtures
   add their `title_external` row (`backend/tests/common`'s `title_seed`).
-- **Backups leave the server.** Every nightly and pre-update backup is
+- **Backups leave the server, for thirty days.** Every nightly and pre-update backup is
   age-encrypted and pushed to the private `Frog-Movie-Tv/Frog-Backups` with
   the server's deploy key (`/opt/frog/backup-key`; the organisation allows
   deploy keys since 2026-10-30). The server holds only the public half of the
   age key; the owners keep the private half, and without it no backup opens.
   A real restore of the newest copy from that repository into a throwaway
   instance was done on 2026-10-30: 2 accounts, 193 library entries and 6,909
-  watches, the same as production. `docs/DEPLOY-ORACLE.md` steps 7 and 10.
+  watches, the same as production. The repository is one commit holding the
+  last thirty days, force-pushed each run (`backup.sh`), so a deleted
+  account leaves the backups with its last copy. `docs/DEPLOY-ORACLE.md`
+  steps 7 and 10.
 
 - **Health, and the status page** (`routes/meta.rs`, `uptime.rs`,
   `deploy/sites/`): `/healthz` is alive with its database; `/readyz` also
@@ -1060,5 +1064,3 @@ part you are about to touch; change it when the code changes.
   Frog, and nothing changes it behind their back. Decided 2026-11-06.
 - **Oracle Pay As You Go.** Always Free only, whatever the console suggests
   when A1 capacity runs out.
-- **Staging.** 954 MB will not carry a second instance.
-  `install.sh --with-staging` sets one up if it ever moves to a bigger machine.

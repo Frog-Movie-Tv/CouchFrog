@@ -1,13 +1,59 @@
 {
-	email {$ACME_EMAIL}
-	acme_ca {$ACME_CA}
-	# Frog is the only thing here; no need to advertise the server.
+	# Cloudflare sits in front of every name here and is the only caller this
+	# server answers (see origin_tls). Certificates are Cloudflare's origin
+	# certificate, installed by hand, so Caddy asks no certificate authority
+	# for anything and only keeps its HTTP to HTTPS redirects.
+	auto_https disable_certs
 	servers {
+		# Frog is the only thing here; no need to advertise the server.
 		protocols h1 h2
+		# Every request arrives from Cloudflare. Frog throttles sign-ins and
+		# visitors per address, so it needs the visitor's, which Cloudflare
+		# sends in CF-Connecting-IP and which is believed only from its own
+		# ranges (https://www.cloudflare.com/ips/, checked 2026-12-09).
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
 	}
 }
 
-# Shared by both sites.
+# Cloudflare's origin certificate, and only callers that prove they are
+# Cloudflare (Authenticated Origin Pulls): anyone who finds this server's
+# address and goes around Cloudflare, and around Access on staging, gets no
+# TLS handshake at all. The certificate and its key are files on the server
+# (/opt/frog/caddy/origin), never in the repository; the CA that signs
+# Cloudflare's client certificate is public and ships beside this file.
+(origin_tls) {
+	tls /etc/caddy/origin/cert.pem /etc/caddy/origin/key.pem {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/caddy/origin-pull-ca.pem
+		}
+	}
+}
+
+# Closed for building: FROG_CLOSED=on in /opt/frog/caddy/.env answers every
+# page with a short note and 503, so nobody can sign in or change anything
+# while Frog itself keeps running behind it. Off by default.
+(closed) {
+	@closed expression `"{$FROG_CLOSED:off}" == "on"`
+	handle @closed {
+		header Retry-After 3600
+		@shared path /common.css /icon.svg /logo.svg
+		handle @shared {
+			root * /srv/sites
+			file_server
+		}
+		handle {
+			root * /srv/sites/closed
+			rewrite * /index.html
+			file_server {
+				status 503
+			}
+		}
+	}
+}
+
+# The site itself.
 (common) {
 	encode zstd gzip
 
@@ -18,8 +64,9 @@
 		Referrer-Policy "no-referrer"
 		X-Frame-Options "DENY"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
-		# Frog is somebody's private watch history. Keep it out of search.
-		X-Robots-Tag "noindex, nofollow, noarchive, noimageindex"
+		# Whether search engines may index a page is Frog's call (seo.rs): a
+		# title page yes, anything personal no, everything no without APP_URL.
+		#
 		# Nearly everything is served from this origin. Two things are not, and
 		# both come from the browser rather than the server, so they have to be
 		# named here or they fail as an unexplained network error: the update
@@ -39,22 +86,54 @@
 		-Server
 	}
 
-	# Frog throttles sign-ins per address, and behind a proxy the only way it
-	# can tell callers apart is these headers.
+	# Staging is behind Cloudflare Access and never meant for search engines,
+	# whatever Frog itself says about a page.
+	@staging expression `"{$FROG_INSTANCE:production}" == "staging"`
+	header @staging X-Robots-Tag "noindex, nofollow"
+
+	# Frog throttles sign-ins per address. {client_ip} is the visitor's, read
+	# from Cloudflare's header above, and replaces anything the caller sent.
 	reverse_proxy {args[0]}:8080 {
-		header_up X-Forwarded-For {remote_host}
-		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
 	}
 }
 
-{$PRODUCTION_DOMAIN} {
-	import common frog-production
+# One Frog per machine: production on one, staging on another, each with its
+# own name. FROG_INSTANCE names the container (frog-production, frog-staging).
+{$SITE_DOMAIN} {
+	import origin_tls
+	import closed
+	import common frog-{$FROG_INSTANCE:production}
+	# What was asked for and how it went, for a week, and never who asked:
+	# the privacy page promises a visitor's address is not written down.
 	log {
-		output file /data/production.log {
+		output file /data/{$FROG_INSTANCE:production}.log {
 			roll_size 10MiB
 			roll_keep 3
+			roll_keep_for 168h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers>Cf-Connecting-Ip delete
+				request>headers>X-Forwarded-For delete
+				request>headers>True-Client-Ip delete
+				request>headers>Cf-Ipcountry delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
 		}
 	}
+}
+
+# One address for the site: www goes to the bare name.
+www.{$SITE_DOMAIN} {
+	import origin_tls
+	redir https://{$SITE_DOMAIN}{uri} permanent
 }
 
 # The status page and the API guide: static pages Caddy serves itself, so the
@@ -82,10 +161,11 @@
 }
 
 {$STATUS_DOMAIN} {
+	import origin_tls
 	import pages
 	@frog path /status.json /healthz
 	handle @frog {
-		reverse_proxy frog-production:8080
+		reverse_proxy frog-{$FROG_INSTANCE:production}:8080
 	}
 	handle {
 		root * /srv/sites/status
@@ -94,28 +174,31 @@
 }
 
 {$API_DOMAIN} {
+	import origin_tls
 	import pages
-	# The token routes, tried from the guide. Sign-in throttling needs the
-	# caller's address, as on the main site.
-	@frog path /api/* /healthz /status.json
+	@reads path /healthz /status.json
+	handle @reads {
+		reverse_proxy frog-{$FROG_INSTANCE:production}:8080
+	}
+	# The token routes, tried from the guide, unless the site is closed.
+	# Sign-in throttling needs the caller's address, as on the main site.
+	@closed {
+		path /api/*
+		expression `"{$FROG_CLOSED:off}" == "on"`
+	}
+	handle @closed {
+		header Retry-After 3600
+		respond "Closed while the new version is built." 503
+	}
+	@frog path /api/*
 	handle @frog {
-		reverse_proxy frog-production:8080 {
-			header_up X-Forwarded-For {remote_host}
-			header_up X-Real-IP {remote_host}
+		reverse_proxy frog-{$FROG_INSTANCE:production}:8080 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
 		}
 	}
 	handle {
 		root * /srv/sites/api
 		file_server
-	}
-}
-
-{$STAGING_DOMAIN} {
-	import common frog-staging
-	log {
-		output file /data/staging.log {
-			roll_size 10MiB
-			roll_keep 3
-		}
 	}
 }

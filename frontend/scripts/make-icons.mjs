@@ -633,14 +633,14 @@ writeAppHtml();
 writeSites();
 
 /**
- * The brand.json name in the status page and the API guide: the
+ * The brand.json name in the status page, the API guide and the closed page: the
  * `application-name` their scripts read, each title's last part, the logo's
  * alt text and every `<span data-brand>`.
  */
 function writeSites() {
 	const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 	const name = esc(BRAND.name);
-	for (const page of ['status', 'api']) {
+	for (const page of ['status', 'api', 'closed']) {
 		const file = join(here, '..', '..', 'deploy', 'sites', page, 'index.html');
 		const html = readFileSync(file, 'utf8');
 		const next = html

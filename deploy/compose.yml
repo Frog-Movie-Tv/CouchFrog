@@ -1,11 +1,9 @@
-# One Frog instance. Used twice on the same machine, as two compose projects
-# with their own directory, .env and volume:
+# One Frog instance, one per machine: /opt/frog/production on production
+# (COMPOSE_PROJECT_NAME=frog-production, IMAGE_TAG=latest) and /opt/frog/staging
+# on staging (frog-staging, IMAGE_TAG=main), each with its own .env and volume.
 #
-#   /opt/frog/production   COMPOSE_PROJECT_NAME=frog-production, IMAGE_TAG=latest
-#   /opt/frog/staging      COMPOSE_PROJECT_NAME=frog-staging,    IMAGE_TAG=main
-#
-# Nothing here publishes a port. Caddy reaches both over the shared frog-edge
-# network and is the only thing the internet can talk to.
+# Nothing here publishes a port. Caddy reaches it over the frog-edge network
+# and is the only thing the internet can talk to.
 
 services:
   frog:

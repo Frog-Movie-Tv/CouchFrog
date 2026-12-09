@@ -1,6 +1,6 @@
-# The only thing listening on the internet. Terminates TLS with certificates
-# Let's Encrypt issues automatically, and passes everything through to the two
-# Frog containers on the shared frog-edge network.
+# The only thing listening on the internet, and only for Cloudflare. Serves
+# Cloudflare's origin certificate and passes everything through to this
+# machine's Frog container on the shared frog-edge network.
 
 services:
   caddy:
@@ -13,19 +13,21 @@ services:
       - '443:443'
 
     environment:
-      PRODUCTION_DOMAIN: ${PRODUCTION_DOMAIN:?set PRODUCTION_DOMAIN}
-      STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+      # Which Frog this machine runs: production or staging.
+      FROG_INSTANCE: ${FROG_INSTANCE:-production}
       # The status page and the API guide. Left out, they answer only on
-      # these local names, which never get a certificate from outside.
+      # these local names.
       STATUS_DOMAIN: ${STATUS_DOMAIN:-status.localhost}
       API_DOMAIN: ${API_DOMAIN:-api.localhost}
-      # Swap for the staging directory while testing, so a few bad attempts
-      # cannot use up the real rate limit for a week.
-      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      # on: every page answers with the closed note and nothing reaches Frog.
+      FROG_CLOSED: ${FROG_CLOSED:-off}
 
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./origin-pull-ca.pem:/etc/caddy/origin-pull-ca.pem:ro
+      # Cloudflare's origin certificate and key: cert.pem and key.pem.
+      - ./origin:/etc/caddy/origin:ro
       - ./sites:/srv/sites:ro
       - caddy-data:/data
       - caddy-config:/config
