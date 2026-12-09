@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AuthForm, { type FormMode } from '#lib/components/AuthForm.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import { session } from '#lib/session.svelte';
 
@@ -36,6 +37,9 @@
 </svelte:head>
 
 <div class="screen">
+	{#if !setup}
+		<a class="home btn" href="/"><Icon name="chevron-left" size={16} /> Home</a>
+	{/if}
 	<div class="card panel">
 		<div class="head">
 			<a class="mark" href="/" aria-label="{NAME}, front page"><Mascot pose="wave" size={112} /></a>
@@ -67,6 +71,18 @@
 		padding: 24px;
 		position: relative;
 		overflow: hidden;
+	}
+
+	/* A way back to the front page for anyone who came here to look around. */
+	.home {
+		position: absolute;
+		top: max(16px, env(safe-area-inset-top));
+		left: 16px;
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding-left: 12px;
 	}
 
 	.panel {

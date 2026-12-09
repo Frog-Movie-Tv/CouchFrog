@@ -102,6 +102,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A calmer event on Home: when it opens, the countdown and how many
   essentials you have seen, with one button to catch up.
 
+- The front page is roomier: the bar spans the page with signing in at its right, and the features stand out.
+
+- Sign in and Sign up have a way back to the front page.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight
@@ -124,6 +128,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   in the accent.
 
 - Airing on a phone fits its filters in three rows.
+
+- The logo and icons update as soon as CouchFrog does, instead of an older frog lingering.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

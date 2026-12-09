@@ -327,18 +327,29 @@ async fn no_such_api() -> crate::error::AppError {
 
 /// The built app's scripts and styles carry a hash of their contents in
 /// their names (`/_app/immutable/…`), so a browser may keep them for good:
-/// a new release asks for new names.
+/// a new release asks for new names. Every other file of the app (the
+/// mascots, logos, icons, manifests) keeps its name across releases, so it
+/// is asked about again each time: without a header a browser or Cloudflare
+/// guesses a lifetime from its age and goes on showing an old logo.
 async fn cache_hashed(
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    let hashed = req.uri().path().starts_with("/_app/immutable/");
+    let path = req.uri().path();
+    let hashed = path.starts_with("/_app/immutable/");
+    let static_file = !path.starts_with("/api/") && !path.starts_with("/img/");
     let mut res = next.run(req).await;
-    if hashed && res.status().is_success() {
+    if !res.status().is_success() || res.headers().contains_key(header::CACHE_CONTROL) {
+        return res;
+    }
+    if hashed {
         res.headers_mut().insert(
             header::CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=31536000, immutable"),
         );
+    } else if static_file {
+        res.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     }
     res
 }

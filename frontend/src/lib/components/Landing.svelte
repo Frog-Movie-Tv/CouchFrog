@@ -79,16 +79,12 @@
 		<Logo size={64} word />
 		<h1>{BRAND.tagline}</h1>
 		<p class="pitch">{BRAND.description}</p>
-		<div class="actions">
-			<a class="btn primary" href="/signup">Sign up</a>
-			<a class="btn" href="/login">Log in</a>
-		</div>
 	</section>
 
 	<ul class="features">
 		{#each FEATURES as f (f.title)}
-			<li class="card">
-				<span class="icon"><Icon name={f.icon} size={22} /></span>
+			<li class="card feature">
+				<span class="icon"><Icon name={f.icon} size={24} /></span>
 				<strong>{f.title}</strong>
 				<p>{f.text}</p>
 			</li>
@@ -158,11 +154,13 @@
 		margin: 0 auto;
 	}
 
+	/* The bar floats over the top of the page, so the hero starts well below
+	   it: the bar's logo and the hero's never read as a pair. */
 	.hero {
 		display: grid;
 		justify-items: center;
 		gap: 14px;
-		padding: 40px 0 8px;
+		padding: 88px 0 8px;
 		text-align: center;
 	}
 
@@ -184,43 +182,79 @@
 		text-wrap: balance;
 	}
 
-	.actions {
-		display: flex;
-		gap: 10px;
-		margin-top: 8px;
-	}
-
 	.features {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 14px;
+		/* Four across, two by two, or one above another: never three and one. */
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 16px;
 	}
 
-	.features li {
+	@media (max-width: 1100px) {
+		.features {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 560px) {
+		.features {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	/* The four features lift off the page: a lit edge, the accent glowing in
+	   one corner and a little rise under the pointer. */
+	.feature {
+		position: relative;
 		display: grid;
 		align-content: start;
-		gap: 6px;
-		padding: 20px;
+		gap: 8px;
+		padding: 24px;
+		overflow: hidden;
+		border-color: var(--line-strong);
+		background:
+			radial-gradient(120% 90% at 0% 0%, var(--accent-soft), transparent 60%), var(--bg-elev);
+		box-shadow:
+			inset 0 1px 0 var(--shine),
+			var(--shadow-2);
+		transition:
+			transform var(--fast) var(--ease),
+			border-color var(--fast) var(--ease);
+	}
+
+	.feature:hover {
+		transform: translateY(-3px);
+		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+	}
+
+	.feature strong {
+		font-size: 1.08rem;
 	}
 
 	.features .icon {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
-		margin-bottom: 6px;
-		border-radius: 12px;
-		background: var(--accent-soft, var(--bg-elev-2));
-		color: var(--accent);
+		width: 46px;
+		height: 46px;
+		margin-bottom: 8px;
+		border-radius: 14px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		box-shadow: 0 8px 20px -8px var(--accent);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.feature:hover {
+			transform: none;
+		}
 	}
 
 	.features p {
 		margin: 0;
 		color: var(--text-dim);
-		font-size: 0.9rem;
+		font-size: 0.92rem;
 		line-height: 1.45;
 	}
 
@@ -277,7 +311,7 @@
 
 	@media (max-width: 760px) {
 		.hero {
-			padding-top: 16px;
+			padding-top: 64px;
 		}
 
 		.find .segmented {
