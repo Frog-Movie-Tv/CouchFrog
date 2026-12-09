@@ -143,8 +143,11 @@
 		{#if format === 'star5' && value !== null}
 			<span class="meter"><Stars value={shown ?? 0} size={14} /></span>
 			<span class="sr">{label}</span>
+		{:else if value === null}
+			<!-- Unrated is the star alone, everywhere: its name is in the label. -->
+			<Icon name="star" size={compact ? 14 : 16} />
 		{:else}
-			{#if !compact}<Icon name="star" size={15} filled={value !== null} />{/if}
+			{#if !compact}<Icon name="star" size={15} filled />{/if}
 			<span class="value">{label}</span>
 		{/if}
 	</button>
@@ -222,7 +225,7 @@
 		display: inline-flex;
 	}
 
-	/* One small control that says what it is when empty, instead of a dash. */
+	/* One small control: a star when empty, the score once rated. */
 	.chip {
 		display: inline-flex;
 		align-items: center;
@@ -264,6 +267,17 @@
 		padding: 4px 10px;
 		min-width: 50px;
 		font-size: 0.76rem;
+	}
+
+	/* Unrated: the star alone, in a circle. */
+	.chip:not(.rated) {
+		min-width: 0;
+		padding: 8px;
+		aspect-ratio: 1;
+	}
+
+	.compact .chip:not(.rated) {
+		padding: 5px;
 	}
 
 	.value {

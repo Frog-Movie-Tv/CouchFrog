@@ -119,6 +119,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Hear when someone starts following you.
 
+- Chapters are one control on a book or manga page: a step either way, the chapter in the middle, and a book's total set by tapping it.
+
+- Rating is a star until you give a score.
+
+- Books and manga share their words: Reading, Plan to read, Completed, On hold and Dropped.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight

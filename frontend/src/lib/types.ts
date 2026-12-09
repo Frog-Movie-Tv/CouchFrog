@@ -19,18 +19,11 @@ export const STATUS_LABEL: Record<Status, string> = {
 	dropped: 'Dropped'
 };
 
-/** A manga is read: the same statuses, in a reader's words. */
+/** Manga and books are read: the same statuses, in a reader's words, the
+ * same for both so the Bookshelf reads as one. */
 const READING_LABEL: Partial<Record<Status, string>> = {
 	watching: 'Reading',
 	planned: 'Plan to read'
-};
-
-/** A book's, as a bookshelf says them. */
-const BOOK_LABEL: Partial<Record<Status, string>> = {
-	watching: 'Reading',
-	planned: 'Want to read',
-	completed: 'Read',
-	dropped: 'Did not finish'
 };
 
 /**
@@ -40,8 +33,7 @@ const BOOK_LABEL: Partial<Record<Status, string>> = {
 export function statusLabel(status: Status, kind?: Kind | null): string {
 	const own = settings.current.statusNames?.[status]?.trim();
 	if (own) return own;
-	if (kind === 'book') return BOOK_LABEL[status] || STATUS_LABEL[status];
-	return (kind === 'manga' && READING_LABEL[status]) || STATUS_LABEL[status];
+	return ((kind === 'manga' || kind === 'book') && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
 /**

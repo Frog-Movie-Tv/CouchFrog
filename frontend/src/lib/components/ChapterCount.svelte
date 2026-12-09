@@ -75,17 +75,19 @@
 	{#if total}
 		<span class="bar" aria-hidden="true"><i style:width="{filled}%"></i></span>
 	{/if}
-	<div class="row">
+	<!-- One control: a step either way, the chapter typed in the middle, and
+	     for a book the total beside it, set by tapping it. -->
+	<div class="stepper" role="group" aria-label="Chapters read">
 		<button
-			class="btn icon step"
+			class="step"
 			aria-label="One chapter fewer"
 			disabled={count <= 0}
 			onclick={() => set(count - 1)}
 		>
 			<Icon name="minus" size={16} />
 		</button>
-		<label class="count">
-			<span class="faint">Chapter</span>
+		<span class="count">
+			<span class="faint">Ch.</span>
 			<input
 				type="number"
 				inputmode="numeric"
@@ -115,19 +117,20 @@
 						if (e.key === 'Escape') editingTotal = false;
 					}}
 				/>
+			{:else if book}
+				<button
+					class="total"
+					title={total
+						? 'Change how many chapters the book has'
+						: 'Set how many chapters the book has'}
+					onclick={() => (editingTotal = true)}
+				>
+					of {total ?? '?'}
+				</button>
 			{:else if total}<span class="faint">of {total}</span>{/if}
-		</label>
-		{#if book && !editingTotal}
-			<button
-				class="btn ghost small"
-				title="How many chapters the book has"
-				onclick={() => (editingTotal = true)}
-			>
-				{total ? 'Edit' : 'Set chapters'}
-			</button>
-		{/if}
+		</span>
 		<button
-			class="btn icon step"
+			class="step"
 			aria-label="One more chapter"
 			disabled={total !== null && count >= total}
 			onclick={() => set(count + 1)}
@@ -160,26 +163,53 @@
 		transition: width 260ms var(--ease);
 	}
 
-	.row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
+	.stepper {
+		display: inline-flex;
+		align-items: stretch;
+		align-self: flex-start;
+		height: 40px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-pill);
+		background: var(--bg-elev);
+		overflow: hidden;
+	}
+
+	.step {
+		display: grid;
+		place-items: center;
+		width: 42px;
+		border: none;
+		background: none;
+		color: var(--text);
+		cursor: pointer;
+		transition: background-color var(--fast) var(--ease);
+	}
+
+	.step:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--text) 8%, transparent);
+	}
+
+	.step:disabled {
+		color: var(--text-faint);
+		cursor: default;
 	}
 
 	.count {
 		display: inline-flex;
-		align-items: baseline;
-		gap: 6px;
+		align-items: center;
+		gap: 4px;
+		padding-inline: 10px;
+		border-inline: 1px solid var(--line);
 		font-size: 0.9rem;
 		font-variant-numeric: tabular-nums;
 	}
 
 	.count input {
-		width: 4.5em;
-		padding: 4px 6px;
-		border: 1px solid var(--line);
+		width: 3.4em;
+		padding: 3px 2px;
+		border: none;
 		border-radius: var(--radius-sm);
-		background: var(--bg-elev);
+		background: none;
 		color: var(--text);
 		font: inherit;
 		font-weight: 700;
@@ -188,10 +218,29 @@
 		appearance: textfield;
 	}
 
+	.count input:focus-visible {
+		outline: 2px solid var(--accent);
+	}
+
 	.count input::-webkit-inner-spin-button,
 	.count input::-webkit-outer-spin-button {
 		-webkit-appearance: none;
 		margin: 0;
+	}
+
+	/* A book's total, which its readers set: reads as words, opens on a tap. */
+	.total {
+		padding: 3px 4px;
+		border: none;
+		border-bottom: 1px dotted var(--text-faint);
+		background: none;
+		color: var(--text-dim);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.total:hover {
+		color: var(--text);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
