@@ -27,6 +27,15 @@ class SignInGate {
 		for (const w of this.waiting.splice(0)) w.resolve();
 	}
 
+	/**
+	 * Signed up, but the account owes a confirmed email before it may change
+	 * anything: the sheet closes and what was waiting stays waiting, until
+	 * the link is opened (`ConfirmEmail.svelte` calls `done`) or they sign out.
+	 */
+	hold() {
+		this.open = false;
+	}
+
 	cancel() {
 		this.open = false;
 		for (const w of this.waiting.splice(0)) w.reject(new Error('Sign in to do that.'));

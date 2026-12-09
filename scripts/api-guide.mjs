@@ -6,7 +6,7 @@
 //   node scripts/api-guide.mjs --check  fail when the file is out of date
 //
 // Per route: the methods, the path, who may call it (from the handler's
-// extractors: AdminAuth, TokenAuth, Auth or none) and the handler's `///`
+// extractors: AdminAuth, TokenAuth, Auth or AnyAuth, or none) and the handler's `///`
 // comment, else the `//` comment above the route in the router.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -78,7 +78,7 @@ export function readHandler(source, fn) {
 	let access = 'public';
 	if (/\bAdminAuth\b/.test(signature)) access = 'admin';
 	else if (/\bTokenAuth\b/.test(signature)) access = 'token';
-	else if (/\bAuth\b/.test(signature)) access = 'session';
+	else if (/\b(Any)?Auth\b/.test(signature)) access = 'session';
 	return { doc: doc.join(' '), access };
 }
 

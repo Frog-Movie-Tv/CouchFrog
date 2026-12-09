@@ -415,21 +415,54 @@ impl FromRequestParts<AppState> for Auth {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let Some(token) = token_from_headers(&parts.headers) else {
-            // A browser extension's token is good for /api/ext only. Saying so,
-            // rather than "sign in", is what tells its owner why it stopped.
-            if bearer_token(&parts.headers).is_some() {
-                return Err(AppError::Forbidden(
-                    "This token only reaches the browser extension's endpoints.".into(),
-                ));
-            }
-            return Err(AppError::Unauthorised);
-        };
-        let identity = session_user(&state.pool, &token)
-            .await
-            .ok_or(AppError::Unauthorised)?;
-        Ok(Auth { identity, token })
+        let auth = signed_in(parts, state).await?;
+        refuse_held(parts, state, auth.user_id()).await?;
+        Ok(auth)
     }
+}
+
+/// Any signed-in account, also one held for its email (`signup::hold`):
+/// for giving or confirming the address, which is how the hold ends.
+pub struct AnyAuth(pub Auth);
+
+impl FromRequestParts<AppState> for AnyAuth {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(AnyAuth(signed_in(parts, state).await?))
+    }
+}
+
+/// An account that owes a confirmed email may read but not change anything.
+/// Reads cost nothing to check; a change asks the database once more.
+async fn refuse_held(parts: &Parts, state: &AppState, user_id: i64) -> AppResult<()> {
+    if parts.method.is_safe() || crate::signup::hold(state, user_id).await?.is_none() {
+        return Ok(());
+    }
+    Err(AppError::Forbidden(
+        "Confirm your email to carry on.".into(),
+    ))
+}
+
+/// The session's account, or 401.
+async fn signed_in(parts: &Parts, state: &AppState) -> AppResult<Auth> {
+    let Some(token) = token_from_headers(&parts.headers) else {
+        // A browser extension's token is good for /api/ext only. Saying so,
+        // rather than "sign in", is what tells its owner why it stopped.
+        if bearer_token(&parts.headers).is_some() {
+            return Err(AppError::Forbidden(
+                "This token only reaches the browser extension's endpoints.".into(),
+            ));
+        }
+        return Err(AppError::Unauthorised);
+    };
+    let identity = session_user(&state.pool, &token)
+        .await
+        .ok_or(AppError::Unauthorised)?;
+    Ok(Auth { identity, token })
 }
 
 /// Whoever is asking, signed in or not, for the pages anyone may read:
@@ -467,6 +500,7 @@ impl FromRequestParts<AppState> for Viewer {
     ) -> Result<Self, Self::Rejection> {
         if let Some(token) = token_from_headers(&parts.headers) {
             if let Some(identity) = session_user(&state.pool, &token).await {
+                refuse_held(parts, state, identity.user_id).await?;
                 return Ok(Viewer(Some(Auth { identity, token })));
             }
         }

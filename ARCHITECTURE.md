@@ -221,7 +221,12 @@ Cloudflare Turnstile when its keys are set, reserved names and throwaway
 domains refused. With a mail relay (`mail`, `SMTP_URL`) the address is
 confirmed by a link (`signup`, `email_verification`), and until then the
 account is out of everyone else's sight. A confirmed address signs in as
-well as the name does.
+well as the name does. With a relay every account owes a confirmed address
+(`signup::hold`): one without, from before sign-up opened or made at setup,
+or still waiting on its link, may read but not change anything. `Auth` and
+`Viewer` refuse its writes; `AnyAuth`, for giving an address or sending its
+link again, does not, and the app shows a sheet it cannot close
+(`ConfirmEmail.svelte`). Without a relay nothing is held.
 
 Reading what exists needs no account. Those routes take `Viewer` (an account
 or nobody), which holds a visitor to 120 requests a minute per address, and

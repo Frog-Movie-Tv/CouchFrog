@@ -453,6 +453,9 @@ class SettingsStore {
 				this.failing = false;
 				return;
 			}
+			// Held until the email is confirmed: kept, and saved as the hold
+			// lifts (`ConfirmEmail.svelte`).
+			if (res.status === 403) return;
 			refused = true;
 		} catch {
 			// Offline: the local copy holds, and goes with the next change.

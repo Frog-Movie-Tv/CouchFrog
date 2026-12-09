@@ -8,6 +8,11 @@
 //! confirmed by a link; until it is, nobody else sees the account
 //! (`store::shown_to` and the pickers read only confirmed accounts).
 //!
+//! Every account has a confirmed address on a server that sends mail. One
+//! without (from before sign-up opened, or made at setup) or still waiting
+//! on its link is held (`hold`): it may read, give or confirm an address and
+//! sign out, and `Auth` refuses anything else it asks to change.
+//!
 //! A link is 128 random bits, kept as its SHA-256 like sessions and reset
 //! links, works once and lasts two days. Without a mail relay (`mail.rs`) no
 //! link can be sent, so the address counts as confirmed at once.
@@ -353,6 +358,44 @@ pub async fn pending_email(pool: &SqlitePool, user_id: i64) -> AppResult<Option<
     Ok(row.map(|(e,)| e))
 }
 
+/// What an account still owes before it may change anything: an address
+/// (`Add`), or opening the link sent to one (`Confirm`, naming it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hold {
+    Add,
+    Confirm(String),
+}
+
+/// The rule on plain values. Without a relay nothing is owed: no link could
+/// go, so an owner made at setup keeps working on a laptop. A confirmed
+/// address owes nothing, even with a new one waiting, since the old one holds
+/// until then. Accounts from before sign-up opened count as confirmed with no
+/// address at all, so the address itself is checked, not only the mark.
+pub fn owed(
+    relay: bool,
+    email: Option<String>,
+    verified: bool,
+    waiting: Option<String>,
+) -> Option<Hold> {
+    if !relay || (email.is_some() && verified) {
+        return None;
+    }
+    Some(waiting.or(email).map_or(Hold::Add, Hold::Confirm))
+}
+
+/// What this account owes (`owed`), read from the database.
+pub async fn hold(state: &AppState, user_id: i64) -> AppResult<Option<Hold>> {
+    if state.mail.is_none() {
+        return Ok(None);
+    }
+    let (email, verified) = email_of(&state.pool, user_id).await?;
+    if email.is_some() && verified {
+        return Ok(None);
+    }
+    let waiting = pending_email(&state.pool, user_id).await?;
+    Ok(owed(true, email, verified, waiting))
+}
+
 /// A new account's address, kept before it is confirmed so nobody else can
 /// sign up with it meanwhile.
 pub async fn keep_unconfirmed(pool: &SqlitePool, user_id: i64, email: &str) -> AppResult<()> {
@@ -405,6 +448,33 @@ mod tests {
         ] {
             assert!(check_email(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_account_owes_a_confirmed_address_only_where_mail_goes() {
+        let a = || Some("a@example.com".to_string());
+        let b = || Some("b@example.com".to_string());
+        // From before sign-up: marked confirmed, no address.
+        assert_eq!(owed(true, None, true, None), Some(Hold::Add));
+        assert_eq!(
+            owed(true, None, true, a()),
+            Some(Hold::Confirm("a@example.com".into()))
+        );
+        // Just signed up, link on its way or expired.
+        assert_eq!(
+            owed(true, a(), false, a()),
+            Some(Hold::Confirm("a@example.com".into()))
+        );
+        assert_eq!(
+            owed(true, a(), false, None),
+            Some(Hold::Confirm("a@example.com".into()))
+        );
+        // Confirmed, whatever else waits.
+        assert_eq!(owed(true, a(), true, None), None);
+        assert_eq!(owed(true, a(), true, b()), None);
+        // No relay, nothing owed.
+        assert_eq!(owed(false, None, true, None), None);
+        assert_eq!(owed(false, a(), false, None), None);
     }
 
     #[test]

@@ -72,11 +72,23 @@ pub async fn status(
         Some(i) => Some(crate::signup::email_of(&state.pool, i.user_id).await?.1),
         None => None,
     };
+    // What the account owes before it may change anything: `{"email": null}`
+    // for an address, `{"email": "…"}` for opening the link sent to it.
+    let hold = match &identity {
+        Some(i) => crate::signup::hold(&state, i.user_id)
+            .await?
+            .map(|h| match h {
+                crate::signup::Hold::Add => json!({ "email": null }),
+                crate::signup::Hold::Confirm(email) => json!({ "email": email }),
+            }),
+        None => None,
+    };
 
     Ok(Json(json!({
         "needs_setup": needs_setup(&state).await?,
         "authenticated": identity.is_some(),
         "verified": verified,
+        "hold": hold,
         // Public by design: the browser draws the check with it.
         "turnstile": state.config.turnstile.as_ref().map(|t| t.site_key.clone()),
         "links": crate::brand::links(),
