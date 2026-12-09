@@ -25,8 +25,17 @@ const themes = [...settings.matchAll(/id: '([\w-]+)',[^}]*?tone: '(light|dark)'/
 			id === 'glass'
 				? css.slice(css.indexOf(':root {'))
 				: css.slice(css.indexOf(`:root[data-theme='${id}']`));
-		const bg = block.match(/--bg: (#[0-9a-f]{6})/i)?.[1];
-		return { id, tone, bg };
+		const token = (name) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'i'))?.[1];
+		return {
+			id,
+			tone,
+			bg: token('bg'),
+			text: token('text'),
+			dim: token('text-dim'),
+			faint: token('text-faint'),
+			accent: token('accent'),
+			ink: token('accent-ink')
+		};
 	}
 );
 
@@ -44,8 +53,26 @@ function contrast(a, b) {
 }
 
 test('every theme was found, with its background', () => {
-	assert.equal(themes.length, 4);
+	assert.equal(themes.length, 5);
 	for (const t of themes) assert.match(t.bg ?? '', /^#/, t.id);
+});
+
+test('every theme reads: its text on its page, and the ink on its accent, at AA', () => {
+	const weak = [];
+	for (const t of themes) {
+		for (const [what, colour] of [
+			['text', t.text],
+			['dim text', t.dim],
+			['faint text', t.faint]
+		]) {
+			const ratio = contrast(colour, t.bg);
+			if (ratio < 4.5) weak.push(`${t.id} ${what}: ${ratio.toFixed(2)}`);
+		}
+		// Bold button labels: AA for large text, as the accents have kept.
+		const ink = contrast(t.ink, t.accent);
+		if (ink < 3) weak.push(`${t.id} ink on accent: ${ink.toFixed(2)}`);
+	}
+	assert.deepEqual(weak, []);
 });
 
 test('ten colours, three shades, two tones', () => {

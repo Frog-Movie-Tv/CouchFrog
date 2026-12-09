@@ -24,12 +24,14 @@ test('every glow but the theme’s own and none has a swatch', () => {
 });
 
 test('a retired theme moves to its nearest, and AMOLED stays dark', () => {
-	assert.deepEqual(moveTheme({ theme: 'pond' }), { theme: 'glass' });
+	assert.deepEqual(moveTheme({ theme: 'dark' }), { theme: 'glass' });
+	assert.deepEqual(moveTheme({ theme: 'light' }), { theme: 'glass-light' });
 	assert.deepEqual(moveTheme({ theme: 'pond-light' }), { theme: 'glass-light' });
-	assert.deepEqual(moveTheme({ theme: 'amoled' }), { theme: 'dark', glow: 'off' });
+	assert.deepEqual(moveTheme({ theme: 'amoled' }), { theme: 'glass', glow: 'off' });
 	// A glow already chosen is kept.
-	assert.deepEqual(moveTheme({ theme: 'amoled', glow: 'red' }), { theme: 'dark', glow: 'red' });
-	const kept = { theme: 'light', glow: 'gold' };
+	assert.deepEqual(moveTheme({ theme: 'amoled', glow: 'red' }), { theme: 'glass', glow: 'red' });
+	// Pond is a theme of its own again, and stays.
+	const kept = { theme: 'pond', glow: 'gold' };
 	assert.equal(moveTheme(kept), kept);
 	assert.deepEqual(moveTheme({}), {});
 });

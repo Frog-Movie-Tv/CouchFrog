@@ -163,6 +163,23 @@
 	const item = $derived(detail?.item);
 	const accent = $derived(settings.current.followPoster && item ? item.accent : null);
 
+	// Poster light: the page's glows in the poster's own colours while this
+	// title is open. Set on the body, where the page's light layer reads it,
+	// so leaving the page puts the theme's back as it was.
+	$effect(() => {
+		const palette = settings.current.posterBackdrop && item ? item.accent : null;
+		if (!palette) return;
+		const body = document.body.style;
+		body.setProperty(
+			'--room',
+			`radial-gradient(60vmax 50vmax at 12% -8%, color-mix(in srgb, ${palette.accent} 42%, transparent), transparent 62%),
+			 radial-gradient(52vmax 46vmax at 96% 8%, color-mix(in srgb, ${palette.tint} 34%, transparent), transparent 60%),
+			 radial-gradient(70vmax 56vmax at 70% 108%, color-mix(in srgb, ${palette.shade} 40%, transparent), transparent 62%),
+			 var(--bg)`
+		);
+		return () => body.removeProperty('--room');
+	});
+
 	/** Text on the poster's colour: dark on a light one, white on a dark one. */
 	function inkFor(hex: string): string {
 		const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);

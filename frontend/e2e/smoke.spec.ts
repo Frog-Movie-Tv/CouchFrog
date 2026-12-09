@@ -383,12 +383,12 @@ test('settings shows the instance facts and switches theme', async ({ page }) =>
 	// Glass is the default.
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
 
-	await page.getByRole('button', { name: 'Dark', exact: true }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.getByRole('button', { name: 'Pond', exact: true }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'pond');
 
 	// The choice must survive a reload, or it is not a setting.
 	await page.reload();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'pond');
 
 	await page.getByRole('button', { name: 'Glass Light', exact: true }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass-light');
@@ -458,8 +458,8 @@ test('settings saved with a custom theme still load, and drop it on the next sav
 		data: { ...saved, theme: 'pond', customTheme: custom, savedThemes: [custom] }
 	});
 	await page.goto('/settings#appearance');
-	// The theme it was built on, none of its colours. Pond is Glass now.
-	await expect(page.getByRole('button', { name: 'Glass', exact: true })).toHaveAttribute(
+	// The theme it was built on, none of its colours.
+	await expect(page.getByRole('button', { name: 'Pond', exact: true })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
@@ -469,13 +469,13 @@ test('settings saved with a custom theme still load, and drop it on the next sav
 	expect(inline).toBe('');
 	await expect(page.getByText('Colour editor')).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Dark', exact: true }).click();
+	await page.getByRole('button', { name: 'Glass', exact: true }).click();
 	await expect
 		.poll(async () => Object.keys(await (await page.request.get('/api/settings')).json()))
 		.not.toContain('customTheme');
 	const after = await (await page.request.get('/api/settings')).json();
 	expect(after.savedThemes).toBeUndefined();
-	expect(after.theme).toBe('dark');
+	expect(after.theme).toBe('glass');
 	await page.request.put('/api/settings', { data: saved });
 });
 
@@ -1432,8 +1432,8 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 test('the next account on this device starts from its own preferences', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/settings#appearance');
-	await page.getByRole('button', { name: /^Light$/ }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+	await page.getByRole('button', { name: /^Glass Light$/ }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass-light');
 
 	await page.getByRole('button', { name: /^Account:/ }).click();
 	await page.getByRole('menuitem', { name: 'Switch account' }).click();
@@ -1460,7 +1460,7 @@ test('the next account on this device starts from its own preferences', async ({
 	await page.request.post('/api/auth/logout', { data: {} });
 	await signIn(page);
 	const mine = await (await page.request.get('/api/settings')).json();
-	expect(mine.theme).toBe('light');
+	expect(mine.theme).toBe('glass-light');
 	await page.request.put('/api/settings', { data: { ...mine, theme: 'glass' } });
 });
 

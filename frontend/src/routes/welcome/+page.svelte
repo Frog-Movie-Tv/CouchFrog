@@ -48,7 +48,7 @@
 						aria-pressed={s.theme === t.id}
 						onclick={() => settings.set('theme', t.id as ThemeName)}
 					>
-						<ThemePreview swatches={t.swatches} />
+						<ThemePreview theme={t.id} />
 						<strong>{t.label}</strong>
 						<span class="faint">{t.hint}</span>
 					</button>

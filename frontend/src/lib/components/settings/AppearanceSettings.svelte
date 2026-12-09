@@ -41,7 +41,7 @@
 				aria-pressed={s.theme === t.id}
 				onclick={() => settings.set('theme', t.id as ThemeName)}
 			>
-				<ThemePreview swatches={t.swatches} on={s.theme === t.id} />
+				<ThemePreview theme={t.id} on={s.theme === t.id} />
 				<strong>{t.label}</strong>
 				<span class="faint hint">{t.hint}</span>
 			</button>
@@ -156,6 +156,18 @@
 				class="toggle-switch"
 				checked={s.followPoster}
 				onchange={(e) => settings.set('followPoster', e.currentTarget.checked)}
+			/>
+		</label>
+		<label class="row">
+			<span class="label">
+				<strong>Poster light</strong>
+				<span class="faint">The light behind a title's page takes its poster's colours</span>
+			</span>
+			<input
+				type="checkbox"
+				class="toggle-switch"
+				checked={s.posterBackdrop ?? false}
+				onchange={(e) => settings.set('posterBackdrop', e.currentTarget.checked)}
 			/>
 		</label>
 	</div>

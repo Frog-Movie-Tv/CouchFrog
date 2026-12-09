@@ -40,6 +40,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Three new themes: Pond in CouchFrog's own greens, Ember for late
+  nights, and Aurora, whose northern lights drift slowly by. Dark and
+  Light make way; whoever used them moves to Glass and Glass Light.
+- Poster light, in Settings → Appearance, lets a title's page glow in its
+  poster's colours.
+- Theme previews show each theme as it really looks.
+
 - Shelves end in an empty spine with room for one more, books of a kind
   stand at one height, and a spine's name reads on any cover.
 

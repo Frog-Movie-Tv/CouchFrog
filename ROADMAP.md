@@ -124,6 +124,12 @@ band of their own, a hover name that floats above the books, snap
 scrolling on phones and no movement under reduced motion. Shelves and a
 hand-picked shelf's titles already drag into order.
 
+Done on `feat/couchfrog-themes`: Dark and Light gone (moved to Glass and
+Glass Light), Pond, Ember and Aurora (whose light drifts, still under
+reduced motion), Poster light in Settings → Appearance, previews drawn
+in each theme's own tokens, and a contrast test over every theme, which
+nudged Glass's blue.
+
 Left from the search rework:
 
 - **Format and country filters.** TMDB's search answers carry no country
@@ -133,9 +139,6 @@ Left from the search rework:
 
 The rest, in order:
 
-- **Themes.** Drop Light and Dark (moving their users to Glass Light and
-  Glass), add Pond, Ember and Aurora, and an adaptive backdrop from the
-  poster; previews as a real mini-UI; every theme AA.
 - **Privacy and security.** Profile visibility levels, per-part and
   per-shelf hiding, private entries, activity toggles per status, block,
   mute and report, no-index; privacy policy, terms, export, real

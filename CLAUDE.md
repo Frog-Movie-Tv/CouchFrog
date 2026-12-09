@@ -736,9 +736,18 @@ part you are about to touch; change it when the code changes.
 - **Administration shows initials on purpose.** A picture is served only to those
   who can see the profile (`visible` in `routes/profiles.rs`), so drawing one
   there would show it for an account whose profile is hidden.
-- **The Dark themes' accent stays at 4.37:1 on its buttons.** White and that
-  theme's background are about 20:1 apart, so no single accent reaches 4.5
-  against both, and it is also a text colour. Bold button text keeps it.
+- **Every theme is checked for contrast** (`tests/profile-colours.test.mjs`,
+  read from `app.css`): text, dim and faint text at 4.5:1 on the page, and
+  the accent's ink at 3:1, the bar for bold button labels, since an accent
+  bright enough to read as text on a dark page cannot also hold 4.5 under
+  white. Glass's blue went from #3d9bff to #3893fa for it.
+- **Themes are tokens only, five of them** (Glass, Glass Light, Pond, Ember,
+  Aurora). Each block also answers to `data-theme-preview`, which is how
+  `ThemePreview` draws a theme as itself inside another. Aurora's light
+  drifts (`body::before`), still under reduced motion. Dark and Light went
+  in 1.12: `moveTheme` sends them to Glass and Glass Light. Poster light
+  (Settings → Appearance) sets `--room` on the body from a title's palette
+  while its page is open.
 - **The library filter matches `title.search_name`**, the name and original
   name with case and accents folded out (`text::fold`), against the typed
   term folded the same way. SQL cannot fold accents, so `upsert_title`
