@@ -117,11 +117,17 @@ else
 	commit="$(git -c user.name='frog-backup' -c user.email='backup@frog.invalid' \
 		commit-tree "$tree" -m "backup: $INSTANCE $STAMP ($LABEL)")"
 	git reset -q --soft "$commit"
-	git reflog expire --expire=now --all
-	git gc -q --prune=now 2> /dev/null || true
-	if git push -q --force origin HEAD 2> "$TMP/push.err"; then
+	# Every copy is encrypted and none shares anything with another, so git
+	# is told not to look for deltas: on a micro instance that search took
+	# longer than the backup itself.
+	if git -c core.bigFileThreshold=1m -c pack.window=0 \
+		push -q --force origin HEAD 2> "$TMP/push.err"; then
 		log "pushed to the backup repository"
 		PUSHED=pushed
+		# And none here either, once the push has moved origin's ref off the
+		# old history.
+		git reflog expire --expire=now --all
+		git -c core.bigFileThreshold=1m -c pack.window=0 gc -q --prune=now 2> /dev/null || true
 	else
 		log "WARNING: could not push the backup; the local copy is kept"
 		sed 's/^/    /' "$TMP/push.err"
