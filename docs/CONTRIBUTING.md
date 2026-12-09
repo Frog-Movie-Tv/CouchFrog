@@ -126,9 +126,10 @@ people editing a changelog is a merge conflict every time.
 - **After 1.0, `fix` bumps the patch and `feat` the minor.** Both ship the same
   way. Every minor and major has a name of its own; `npm test` fails when two
   share one.
-- **Production follows the latest release tag, and there is no staging.**
-  Merging a pull request builds the `:main` image, which nothing live runs;
-  merging the release pull request puts it in front of people.
+- **Production follows the latest release tag; staging follows `main`.**
+  Merging a pull request builds the `:main` image, which staging runs within
+  a quarter of an hour; merging the release pull request puts it in front of
+  people.
 
 ### Cutting a big release
 
