@@ -12,7 +12,7 @@
 use crate::timing::Timed;
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc, Weekday};
 use chrono_tz::Tz;
 use serde::Deserialize;
 use serde_json::Value;
@@ -60,6 +60,32 @@ pub struct Listing {
     pub episodes: Vec<Episode>,
     /// The day the show ended, when TVmaze says it has.
     pub ended: Option<NaiveDate>,
+    /// The weekly slot TVmaze keeps on a running show, when it gives both
+    /// days and a time.
+    pub schedule: Option<Schedule>,
+}
+
+/// A show's weekly slot, on its channel's clock: "Wednesdays at 18:00".
+#[derive(Debug, Clone, PartialEq)]
+pub struct Schedule {
+    pub days: Vec<Weekday>,
+    pub time: NaiveTime,
+}
+
+/// The slot of a show TVmaze calls running. TVmaze keeps it up to date for
+/// long runners whose episodes it stopped listing years ago (a soap on TF1,
+/// a weekly on MBC); an ended show's slot says nothing about today.
+fn weekly_slot(show: &Value) -> Option<Schedule> {
+    if show["status"].as_str() != Some("Running") {
+        return None;
+    }
+    let time = schedule_time(show)?;
+    let days: Vec<Weekday> = show["schedule"]["days"]
+        .as_array()?
+        .iter()
+        .filter_map(|d| d.as_str()?.parse::<Weekday>().ok())
+        .collect();
+    (!days.is_empty()).then_some(Schedule { days, time })
 }
 
 #[derive(Deserialize)]
@@ -132,6 +158,7 @@ pub fn parse_listing(body: &[u8]) -> AppResult<Listing> {
         zone,
         episodes,
         ended,
+        schedule: weekly_slot(&show),
     })
 }
 
@@ -470,5 +497,27 @@ mod tests {
         );
         let running = br#"{ "id": 1, "status": "Running", "ended": null }"#;
         assert_eq!(parse_listing(running).unwrap().ended, None);
+    }
+
+    #[test]
+    fn a_running_show_keeps_its_weekly_slot_and_an_ended_one_does_not() {
+        let running = br#"{ "id": 16900, "status": "Running",
+            "schedule": { "time": "18:00", "days": ["Wednesday"] } }"#;
+        assert_eq!(
+            parse_listing(running).unwrap().schedule,
+            Some(Schedule {
+                days: vec![Weekday::Wed],
+                time: NaiveTime::from_hms_opt(18, 0, 0).unwrap(),
+            })
+        );
+        let ended = br#"{ "id": 1, "status": "Ended",
+            "schedule": { "time": "18:00", "days": ["Wednesday"] } }"#;
+        assert_eq!(parse_listing(ended).unwrap().schedule, None);
+        let no_time = br#"{ "id": 2193, "status": "Running",
+            "schedule": { "time": "", "days": ["Monday"] } }"#;
+        assert_eq!(parse_listing(no_time).unwrap().schedule, None);
+        let no_days = br#"{ "id": 3, "status": "Running",
+            "schedule": { "time": "21:00", "days": [] } }"#;
+        assert_eq!(parse_listing(no_days).unwrap().schedule, None);
     }
 }
