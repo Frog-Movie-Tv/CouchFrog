@@ -2996,6 +2996,12 @@ async fn two_accounts(h: &Harness) -> (String, String) {
             .await;
         assert_eq!(code, StatusCode::OK, "{body:?}");
     }
+    // Following tells the followed; the fixture's own follows are setup, not
+    // news, so they leave nothing on either page.
+    sqlx::query("DELETE FROM notification WHERE kind = 'follow'")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
 
     (owner, guest)
 }
