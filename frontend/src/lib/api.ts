@@ -696,6 +696,10 @@ export const api = {
 		}
 	) => send<{ item: LibraryItem }>('PUT', `/api/t/${titleId}/library`, patch),
 
+	/** Move the day a title was started or finished; answers its history. */
+	moveDay: (titleId: number, edge: 'started' | 'finished', day: string) =>
+		send<{ history: TitleHistory }>('PUT', `/api/t/${titleId}/history`, { edge, day }),
+
 	untrack: (titleId: number) => send<{ ok: true }>('DELETE', `/api/t/${titleId}/library`),
 
 	/** Watched it again: another watch of a film, another time through a show. */

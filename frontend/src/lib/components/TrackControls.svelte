@@ -99,8 +99,8 @@
 
 	/**
 	 * Completed means seen: a show marked finished with episodes still open
-	 * would count for nothing in the diary, stats or watch time. Ask when, as
-	 * ticking them by hand would, and tick every aired one. Adding a show with
+	 * would count for nothing in the diary, stats or watch time. Tick every
+	 * aired one, today, as the diary then shows. Adding a show with
 	 * Completed as the default status goes the same way.
 	 */
 	async function setStatus(status: Status) {
@@ -114,7 +114,7 @@
 		if (status !== 'completed' || kind !== 'tv' || open <= 0) return;
 		saving = true;
 		try {
-			const updated = await completeShow(saved.id, saved.name);
+			const updated = await completeShow(saved.id);
 			if (updated) (onepisodes ?? onchange)(updated);
 		} finally {
 			saving = false;

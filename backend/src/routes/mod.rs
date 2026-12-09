@@ -260,6 +260,7 @@ pub fn router(state: AppState) -> Router {
                 .delete(titles::unlink_adaptation),
         )
         .route("/t/{id}/rewatch", post(titles::rewatch))
+        .route("/t/{id}/history", put(titles::move_day))
         .route("/t/{id}/seasons/{season}", get(titles::season))
         .route("/t/{id}/seasons/{season}/rating", put(titles::rate_season))
         .route(

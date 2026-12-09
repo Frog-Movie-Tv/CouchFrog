@@ -103,6 +103,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Sign in and Sign up have a way back to the front page.
 
+- Completing something no longer asks when: it is watched today and shows in your diary. Change the day right on the title's page by clicking Started, Finished or Watched.
+
+- Emails from CouchFrog wear its look, with the frog and one clear button.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight

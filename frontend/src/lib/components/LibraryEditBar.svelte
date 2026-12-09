@@ -4,9 +4,9 @@
 	import NewShelf from '#lib/components/NewShelf.svelte';
 	import { plural } from '#lib/format';
 	import { toasts } from '#lib/toast.svelte';
-	import { whenWatched, type WhenAnswer } from '#lib/when.svelte';
+	import { NOW, whenWatched } from '#lib/when.svelte';
 	import type { EntryRecord, SharedItem, Shelf, Status } from '#lib/types';
-	import { isReading, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
+	import { STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
 
 	interface Props {
 		/** The titles ticked, among those on screen. */
@@ -79,26 +79,12 @@
 		return skipped ? `${done}. ${skipped} not out yet.` : done;
 	}
 
-	/** Asked once, and the answer goes for all of them. */
-	function askWhen(): Promise<WhenAnswer | null> {
-		const shows = chosen.some((i) => i.kind === 'tv');
-		// Manga alone have no release dates to offer.
-		const reading = chosen.every((i) => isReading(i.kind));
-		return whenWatched.ask(
-			naming,
-			reading ? 'Every chapter' : shows ? 'Every aired episode' : 'Marked as watched',
-			{ film: !shows && !reading, reading }
-		);
-	}
-
 	async function markWatched() {
-		const answer = await askWhen();
-		if (!answer) return;
 		await act(async () => {
 			const { marked, skipped, before } = await api.bulk({
 				action: 'watched',
 				title_ids: ids,
-				...answer
+				...NOW
 			});
 			undoable(saidOfMarking(marked, skipped), before, 'unmark');
 		});
@@ -107,14 +93,12 @@
 	async function setStatus(status: Status) {
 		// Completed means seen, as it does on a title's own page.
 		if (status === 'completed') {
-			const answer = await askWhen();
-			if (!answer) return;
 			await act(async () => {
 				const { marked, skipped, before } = await api.bulk({
 					action: 'status',
 					status,
 					title_ids: ids,
-					...answer
+					...NOW
 				});
 				undoable(saidOfMarking(marked, skipped), before, 'unmark');
 			});

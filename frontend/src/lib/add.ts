@@ -5,8 +5,8 @@ import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import { toasts } from './toast.svelte';
 import { bookshelf } from './bookshelf.svelte';
-import { isReading, statusLabel, type Kind, type Status } from './types';
-import { whenWatched } from './when.svelte';
+import { statusLabel, type Kind, type Status } from './types';
+import { NOW } from './when.svelte';
 
 /*
  * Putting a title into the library, wherever its + is: Search, a title's
@@ -120,21 +120,14 @@ export async function addAs(
 		if (status === 'completed' && t.kind === 'tv') {
 			// A show asks its own question, specials and all, once it is in.
 			await api.bulk({ action: 'add', status: 'planned', title_ids: [id] });
-			const done = await completeShow(id, t.name);
+			const done = await completeShow(id);
 			if (!done) {
 				await api.bulk({ action: 'remove', title_ids: [id] });
 				return null;
 			}
 			await api.track(id, { status: 'completed' });
 		} else if (status === 'completed') {
-			const reading = isReading(t.kind);
-			const answer = await whenWatched.ask(
-				t.name,
-				reading ? 'Every chapter' : 'Marked as watched',
-				{ film: t.kind === 'movie', reading }
-			);
-			if (!answer) return null;
-			await api.bulk({ action: 'add', status, title_ids: [id], ...answer });
+			await api.bulk({ action: 'add', status, title_ids: [id], ...NOW });
 		} else {
 			await api.bulk({ action: 'add', status, title_ids: [id] });
 		}
@@ -169,16 +162,7 @@ const AT_ONCE = 100;
  * asks when once, for all of them, and Undo takes every one back out.
  */
 export async function addMany(titles: Pickable[], status: Status, changed?: () => unknown) {
-	let answer: Awaited<ReturnType<typeof whenWatched.ask>> | undefined;
-	if (status === 'completed') {
-		const shows = titles.some((t) => t.kind === 'tv');
-		answer = await whenWatched.ask(
-			titles.length === 1 ? titles[0].name : `${titles.length} titles`,
-			shows ? 'Every aired episode' : 'Marked as watched',
-			{ film: !shows }
-		);
-		if (!answer) return null;
-	}
+	const answer = status === 'completed' ? NOW : undefined;
 	const added: number[] = [];
 	let skipped = 0;
 	let notOut = 0;
@@ -230,10 +214,8 @@ export async function seenIt(
 	changed?: () => unknown
 ): Promise<boolean> {
 	if (!inLibrary) return !!(await addAs(t, 'completed', changed));
-	const answer = await whenWatched.ask(t.name, 'Marked as watched', { film: t.kind === 'movie' });
-	if (!answer) return false;
 	try {
-		const { before } = await api.bulk({ action: 'watched', title_ids: [t.id], ...answer });
+		const { before } = await api.bulk({ action: 'watched', title_ids: [t.id], ...NOW });
 		toasts.undoable(`Marked ${t.name} watched`, async () => {
 			await api.bulk({ action: 'unmark', entries: before });
 			await changed?.();

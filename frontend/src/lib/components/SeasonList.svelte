@@ -7,7 +7,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
-	import { whenWatched, type WhenAnswer } from '#lib/when.svelte';
+	import { NOW } from '#lib/when.svelte';
 	import type {
 		EpisodeView,
 		LibraryItem,
@@ -43,8 +43,6 @@
 		seasons: SeasonSummary[];
 		/** Which season to open on first paint, usually the one you are on. */
 		initialSeason?: number | null;
-		/** Shown in the "When did you watch this?" prompt. */
-		showName?: string;
 		/** The show's backdrop, for episodes TMDB has no still of. */
 		fallbackStill?: string | null;
 		/** Its poster, for a show with no backdrop either. */
@@ -58,7 +56,6 @@
 		titleId,
 		seasons,
 		initialSeason = null,
-		showName = 'This show',
 		fallbackStill = null,
 		fallbackPoster = null,
 		ratings = [],
@@ -243,15 +240,9 @@
 	}
 
 	async function toggleSeason(season: number, watched: boolean) {
-		// Marking a season is a claim about the past, so ask when. Clearing it
-		// needs no date.
-		let when: WhenAnswer | undefined;
-		if (watched) {
-			const name = seasons.find((s) => s.season_number === season)?.name ?? `Season ${season}`;
-			const answer = await whenWatched.ask(showName, name);
-			if (!answer) return;
-			when = answer;
-		}
+		// A season marked is watched today, as the diary then shows; clearing
+		// it needs no date.
+		const when = watched ? NOW : undefined;
 
 		const cleared = watched ? [] : (loaded[season]?.episodes.filter((e) => e.watched) ?? []);
 		busy = `season-${season}`;

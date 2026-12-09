@@ -19,7 +19,7 @@ import {
 	type Shelf,
 	type Status
 } from './types';
-import { whenWatched } from './when.svelte';
+import { NOW } from './when.svelte';
 
 /*
  * What a right-click offers, on a title and on a shelf.
@@ -193,7 +193,7 @@ function nextEntry(
 	};
 }
 
-/** Into your library, as Search's + does: Completed asks when. */
+/** Into your library, as Search's + does. */
 async function add(t: MenuTitle, status: Status, changed: () => unknown) {
 	await addAs(t, status, changed);
 }
@@ -204,18 +204,11 @@ async function setStatus(t: MenuTitle, status: Status, changed: () => unknown) {
 	const ids = [t.id];
 	try {
 		if (status === 'completed') {
-			const reading = isReading(t.kind);
-			const answer = await whenWatched.ask(
-				t.name,
-				reading ? 'Every chapter' : t.kind === 'tv' ? 'Every aired episode' : 'Marked as watched',
-				{ film: t.kind === 'movie', reading }
-			);
-			if (!answer) return;
 			const { marked, skipped, before } = await api.bulk({
 				action: 'status',
 				status,
 				title_ids: ids,
-				...answer
+				...NOW
 			});
 			const said = skipped
 				? `Marked ${t.name} watched. ${skipped} not out yet.`

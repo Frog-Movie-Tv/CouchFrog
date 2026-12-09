@@ -1674,6 +1674,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 	for (const path of [
 		'/api/t/1/seasons/1/rating',
 		'/api/t/1/library',
+		'/api/t/1/history',
 		'/api/t/1/episodes/1/1/state',
 		'/api/t/1/chapters',
 		'/api/bookshelf',
