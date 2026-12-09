@@ -1,5 +1,5 @@
-// The API guide: the full route list from routes.json (written by
-// scripts/api-guide.mjs) and the Try it form. Requests go to this page's own
+// The API guide's Try it form, over the public routes in routes.json
+// (written by scripts/api-guide.mjs). Requests go to this page's own
 // origin, where Caddy passes /api to Frog, so no other origin is involved.
 
 const $ = (id) => document.getElementById(id);
@@ -17,62 +17,11 @@ const EXAMPLES = {
   "POST /api/ext/undo": { log_id: 5521 },
 };
 
-const GROUP_NAMES = {
-  ext: "Personal token",
-  server: "Server",
-  auth: "Signing in",
-  t: "Titles",
-};
-
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-function routeRow(route) {
-  const row = el("div", "route");
-  row.dataset.search =
-    `${route.method} ${route.path} ${route.about}`.toLowerCase();
-  const head = el("div", "route-head");
-  head.append(
-    el("span", `method ${route.method.toLowerCase()}`, route.method),
-    el("code", "path", route.path),
-    el("span", `access ${route.access}`, route.access),
-  );
-  row.append(head);
-  if (route.about) row.append(el("p", "about", route.about));
-  return row;
-}
-
-function drawReference(routes) {
-  const groups = new Map();
-  for (const route of routes) {
-    if (!groups.has(route.group)) groups.set(route.group, []);
-    groups.get(route.group).push(route);
-  }
-  // Token routes first: they are the ones anyone outside the app uses.
-  const order = [...groups.keys()].sort((a, b) =>
-    a === "ext" ? -1 : b === "ext" ? 1 : a.localeCompare(b),
-  );
-  const parts = order.map((name) => {
-    const section = el("section", "group");
-    section.append(el("h3", "", GROUP_NAMES[name] ?? name));
-    for (const route of groups.get(name)) section.append(routeRow(route));
-    return section;
-  });
-  $("routes").replaceChildren(...parts);
-}
-
-function filter(term) {
-  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const row of document.querySelectorAll(".route")) {
-    row.hidden = !words.every((w) => row.dataset.search.includes(w));
-  }
-  for (const group of document.querySelectorAll(".group")) {
-    group.hidden = !group.querySelector(".route:not([hidden])");
-  }
 }
 
 // Paths with a {placeholder} need a value from the person, so leave them out.
@@ -161,14 +110,11 @@ async function start() {
     }
   }
 
-  $("filter").addEventListener("input", (e) => filter(e.target.value));
   try {
     const response = await fetch("/routes.json");
-    const routes = await response.json();
-    drawReference(routes);
-    setUpTry(routes);
+    setUpTry(await response.json());
   } catch {
-    $("routes").textContent = "The route list could not be loaded.";
+    $("try-status").textContent = "The routes could not be loaded.";
   }
 }
 

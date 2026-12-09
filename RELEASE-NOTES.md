@@ -111,6 +111,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - The footer links to CouchFrog's code on GitHub, and About links to the status page and the API.
 
+- The status page shows each service's uptime over the last day at a glance, and the API guide reads like documentation, covering only what you can call with a personal token.
+
 ### Fixes
 
 - Switching between Library and Bookshelf shows the right titles straight

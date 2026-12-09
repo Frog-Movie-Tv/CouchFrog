@@ -29,25 +29,21 @@
         </div>
       </section>
 
-      <h2><span data-brand>CouchFrog</span></h2>
-      <ul class="rows" id="frog"></ul>
+      <section class="uptime">
+        <div class="uptime-head">
+          <h2>Uptime</h2>
+          <span class="faint">Last 24 hours</span>
+        </div>
+        <ul class="rows" id="rows"></ul>
+        <div class="legend faint" aria-hidden="true">
+          <span><i class="up"></i>Up</span>
+          <span><i class="slow"></i>Slow or partial</span>
+          <span><i class="down"></i>Down</span>
+          <span><i></i>No data</span>
+        </div>
+      </section>
 
-      <h2>Services <span data-brand>CouchFrog</span> reads from</h2>
-      <p class="faint">
-        Each one is asked every few minutes. A bar is one check over the last
-        day.
-      </p>
-      <ul class="rows" id="services"></ul>
-
-      <h2>Hosting</h2>
-      <ul class="rows" id="hosting"></ul>
-
-      <footer>
-        Updates on its own every minute. Oracle Cloud's own page:
-        <a href="https://ocistatus.oraclecloud.com/" rel="noreferrer"
-          >ocistatus.oraclecloud.com</a
-        >
-      </footer>
+      <footer class="faint" id="foot">Refreshes every minute.</footer>
     </main>
   </body>
 </html>
