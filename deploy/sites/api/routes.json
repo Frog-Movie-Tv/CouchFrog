@@ -501,7 +501,7 @@
 		"path": "/api/account/email",
 		"group": "account",
 		"access": "session",
-		"about": "A new address for the account. It takes effect once its link is opened; until then the old one stays, and so does being confirmed."
+		"about": "A new address for the account. It takes effect once its link is opened; until then the old one stays, and so does being confirmed. Open to an account held for its email, since this is how it gives one."
 	},
 	{
 		"method": "POST",

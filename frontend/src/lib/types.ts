@@ -427,6 +427,12 @@ export interface AuthStatus {
 	turnstile: string | null;
 	/** Whether the signed-in account's email is confirmed; null signed out. */
 	verified: boolean | null;
+	/**
+	 * Set while the account owes a confirmed email and may change nothing:
+	 * `email` is the address waiting on its link, null when none was given.
+	 * Only on a server that sends mail.
+	 */
+	hold?: { email: string | null } | null;
 	/** Addresses set on the server; each null until it is. */
 	links?: {
 		app: string | null;
@@ -978,7 +984,7 @@ export interface AdminUser {
 	titles: number;
 	last_sign_in: string | null;
 	email: string | null;
-	/** Whether their email is confirmed; accounts from before email count. */
+	/** Whether their email is confirmed; accounts from before email count, with none. */
 	verified: boolean;
 }
 

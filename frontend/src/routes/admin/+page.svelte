@@ -349,7 +349,9 @@
 											]}</span
 										>
 										{#if user.disabled}<span class="role off-label">Switched off</span>{/if}
-										{#if !user.verified}<span class="role off-label">Email not confirmed</span>{/if}
+										{#if !user.email}<span class="role off-label">No email</span>
+										{:else if !user.verified}<span class="role off-label">Email not confirmed</span
+											>{/if}
 									</span>
 									{#if user.email}<span class="faint email">{user.email}</span>{/if}
 									<span class="faint">

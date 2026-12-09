@@ -389,9 +389,9 @@
 	{/if}
 
 	<main class:with-chrome={showChrome}>
-		{#if showChrome}<ConfirmEmail />{/if}
 		{@render children()}
 	</main>
+	{#if showChrome}<ConfirmEmail />{/if}
 
 	{#if showChrome && session.authenticated}
 		<nav class="tabs" aria-label="Sections">

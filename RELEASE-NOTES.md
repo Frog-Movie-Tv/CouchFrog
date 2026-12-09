@@ -40,6 +40,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Every account has an email now. If yours has none, CouchFrog asks for it
+  the next time you open it: it gets you back in if you forget your
+  password. Open the link it sends to carry on.
+
 - A status page shows at a glance whether CouchFrog and the services it
   reads from are up, with the last day of checks.
 

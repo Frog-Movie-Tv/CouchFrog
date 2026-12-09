@@ -6,6 +6,7 @@
 	 */
 	import { NAME } from '#lib/brand';
 	import { backCloses } from '#lib/layers.svelte';
+	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { signIn } from '#lib/sign-in.svelte';
 	import AuthForm, { type FormMode } from './AuthForm.svelte';
@@ -20,7 +21,8 @@
 	async function done(_: FormMode) {
 		// Their settings first, so whatever goes ahead uses their choices.
 		await settings.load().catch(() => {});
-		signIn.done();
+		if (session.status?.hold) signIn.hold();
+		else signIn.done();
 	}
 
 	function key(event: KeyboardEvent) {

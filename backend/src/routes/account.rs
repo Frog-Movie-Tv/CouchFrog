@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::account::{self, ProfileField};
-use crate::auth::{self, Auth, Role};
+use crate::auth::{self, AnyAuth, Auth, Role};
 use crate::error::{AppError, AppResult};
 use crate::profiles;
 use crate::reset;
@@ -133,9 +133,10 @@ pub struct EmailBody {
 }
 
 /// A new address for the account. It takes effect once its link is opened;
-/// until then the old one stays, and so does being confirmed.
+/// until then the old one stays, and so does being confirmed. Open to an
+/// account held for its email, since this is how it gives one.
 pub async fn set_email(
-    auth: Auth,
+    AnyAuth(auth): AnyAuth,
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(body): Json<EmailBody>,
@@ -158,7 +159,7 @@ pub async fn set_email(
 
 /// The confirmation link again, for an address still waiting on it.
 pub async fn resend_email(
-    auth: Auth,
+    AnyAuth(auth): AnyAuth,
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
 ) -> AppResult<Json<Value>> {

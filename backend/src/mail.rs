@@ -13,12 +13,32 @@
 use lettre::message::{header::ContentType, Mailbox};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
+use std::sync::{Arc, Mutex};
+
 use crate::error::{AppError, AppResult};
 
 #[derive(Clone)]
 pub struct Mail {
-    transport: AsyncSmtpTransport<Tokio1Executor>,
+    transport: Transport,
     from: Mailbox,
+}
+
+#[derive(Clone)]
+enum Transport {
+    Smtp(AsyncSmtpTransport<Tokio1Executor>),
+    /// Kept instead of sent, for tests, which read the link back out of it.
+    Outbox(Outbox),
+}
+
+/// Every email a test relay was given, oldest first.
+pub type Outbox = Arc<Mutex<Vec<Sent>>>;
+
+/// One email as it would have gone out.
+#[derive(Debug, Clone)]
+pub struct Sent {
+    pub to: String,
+    pub subject: String,
+    pub body: String,
 }
 
 impl std::fmt::Debug for Mail {
@@ -45,24 +65,49 @@ impl Mail {
             .trim()
             .parse()
             .map_err(|_| anyhow::anyhow!("MAIL_FROM is not an address"))?;
-        Ok(Some(Self { transport, from }))
+        Ok(Some(Self {
+            transport: Transport::Smtp(transport),
+            from,
+        }))
+    }
+
+    /// A relay that sends nothing and keeps every email, so a test can run
+    /// the server as it runs with mail and open the links itself.
+    pub fn outbox() -> (Self, Outbox) {
+        let outbox = Outbox::default();
+        let mail = Self {
+            transport: Transport::Outbox(outbox.clone()),
+            from: "noreply@example.com".parse().expect("a fixed address"),
+        };
+        (mail, outbox)
     }
 
     /// One plain-text email. The relay's own words stay in the log, without
     /// its address; the caller only learns that it did not go.
     pub async fn send(&self, to: &str, subject: &str, body: String) -> AppResult<()> {
-        let to: Mailbox = to
+        let to_box: Mailbox = to
             .parse()
             .map_err(|_| AppError::BadRequest("That email address does not look right.".into()))?;
         let message = Message::builder()
             .from(self.from.clone())
-            .to(to)
+            .to(to_box)
             .subject(subject)
             .header(ContentType::TEXT_PLAIN)
-            .body(body)
+            .body(body.clone())
             .map_err(|e| AppError::Other(anyhow::anyhow!("email not built: {e}")))?;
+        let transport = match &self.transport {
+            Transport::Smtp(t) => t,
+            Transport::Outbox(outbox) => {
+                outbox.lock().expect("outbox lock").push(Sent {
+                    to: to.to_string(),
+                    subject: subject.to_string(),
+                    body,
+                });
+                return Ok(());
+            }
+        };
         let started = std::time::Instant::now();
-        let sent = self.transport.send(message).await;
+        let sent = transport.send(message).await;
         tracing::debug!(ms = started.elapsed().as_millis() as u64, "smtp");
         sent.map(|_| ()).map_err(|e| {
             tracing::warn!(error = %e, "email not sent");

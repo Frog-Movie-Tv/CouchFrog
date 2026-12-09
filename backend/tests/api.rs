@@ -3594,6 +3594,117 @@ async fn sign_ups_from_one_address_are_held_to_five_an_hour() {
     assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
 }
 
+/// The code in the newest confirmation email sent to `to`.
+fn link_code(outbox: &frog::mail::Outbox, to: &str) -> String {
+    let sent = outbox.lock().unwrap();
+    let mail = sent
+        .iter()
+        .rev()
+        .find(|m| m.to == to)
+        .unwrap_or_else(|| panic!("no email to {to}"));
+    let at = mail.body.find("code=").expect("a link") + "code=".len();
+    mail.body[at..]
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn an_account_without_a_confirmed_email_reads_but_changes_nothing_until_it_has_one() {
+    let mut h = Harness::new().await;
+    // Made with no relay: the owner at setup has no address at all, as the
+    // accounts from before sign-up opened, and the guest's counts as confirmed.
+    let (owner, guest) = two_accounts(&h).await;
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+
+    let follow = |cookie: String| async move {
+        h.put("/api/profiles/zjef/follow", json!({}), Some(&cookie))
+            .await
+            .0
+    };
+
+    // The owner is asked for an address, may read, and may not change anything.
+    let (_, status) = h.get("/api/auth/status", Some(&owner)).await;
+    assert_eq!(status["hold"], json!({ "email": null }));
+    assert_eq!(h.get("/api/account", Some(&owner)).await.0, StatusCode::OK);
+    assert_eq!(follow(owner.clone()).await, StatusCode::FORBIDDEN);
+    // The guest has one and goes on as before.
+    let (_, status) = h.get("/api/auth/status", Some(&guest)).await;
+    assert_eq!(status["hold"], Value::Null);
+    let (code, _, _) = h
+        .put("/api/profiles/mihai/follow", json!({}), Some(&guest))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+
+    // An address another account has is refused, however it is written.
+    let (code, body, _) = h
+        .put(
+            "/api/account/email",
+            json!({ "email": "ZJEF@example.com", "password": "a-long-enough-pass" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::CONFLICT, "{body}");
+    // So is one given without the account's password.
+    let (code, _, _) = h
+        .put(
+            "/api/account/email",
+            json!({ "email": "mihai@example.com", "password": "wrong-password" }),
+            Some(&owner),
+        )
+        .await;
+    assert_ne!(code, StatusCode::OK);
+
+    // Its own goes out by link, and the hold lasts until the link is opened.
+    let (code, body, _) = h
+        .put(
+            "/api/account/email",
+            json!({ "email": "mihai@example.com", "password": "a-long-enough-pass" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["verify"], json!(true));
+    let (_, status) = h.get("/api/auth/status", Some(&owner)).await;
+    assert_eq!(status["hold"], json!({ "email": "mihai@example.com" }));
+    assert_eq!(follow(owner.clone()).await, StatusCode::FORBIDDEN);
+    let (code, _, _) = h
+        .post("/api/account/email/resend", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+
+    let code = link_code(&outbox, "mihai@example.com");
+    let (status, body, _) = h
+        .post("/api/auth/verify", json!({ "code": code }), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (_, status) = h.get("/api/auth/status", Some(&owner)).await;
+    assert_eq!(status["hold"], Value::Null);
+    assert_eq!(follow(owner.clone()).await, StatusCode::OK);
+    assert_eq!(
+        sign_in(h, "mihai@example.com", "a-long-enough-pass")
+            .await
+            .0,
+        StatusCode::OK
+    );
+
+    // A new sign-up is held the same way until it opens its link.
+    let (code, body, fresh) = sign_up(h, "newcomer", "a-long-enough-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["verify"], json!(true));
+    let fresh = fresh.unwrap();
+    let (_, status) = h.get("/api/auth/status", Some(&fresh)).await;
+    assert_eq!(status["hold"], json!({ "email": "newcomer@example.com" }));
+    assert_eq!(follow(fresh.clone()).await, StatusCode::FORBIDDEN);
+    let code = link_code(&outbox, "newcomer@example.com");
+    h.post("/api/auth/verify", json!({ "code": code }), None)
+        .await;
+    assert_eq!(follow(fresh).await, StatusCode::OK);
+}
+
 #[tokio::test]
 async fn a_disabled_account_cannot_sign_in_or_keep_using_its_session() {
     let h = Harness::new().await;
