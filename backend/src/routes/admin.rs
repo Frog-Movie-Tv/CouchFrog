@@ -14,15 +14,22 @@ use crate::error::{AppError, AppResult};
 use crate::reset;
 use crate::state::AppState;
 
+#[derive(Deserialize)]
+pub struct FindUsers {
+    #[serde(default)]
+    pub q: String,
+}
+
 pub async fn users(
     AdminAuth(_): AdminAuth,
     State(state): State<AppState>,
+    Query(find): Query<FindUsers>,
 ) -> AppResult<Json<Value>> {
-    let rows = admin::users(&state.pool).await?;
+    let rows = admin::users(&state.pool, &find.q).await?;
     let users: Vec<Value> = rows
         .into_iter()
         .map(
-            |(id, username, role, disabled, created_at, titles, last_sign_in)| {
+            |(id, username, role, disabled, created_at, titles, last_sign_in, email, verified)| {
                 json!({
                     "id": id,
                     "username": username,
@@ -31,11 +38,38 @@ pub async fn users(
                     "created_at": created_at,
                     "titles": titles,
                     "last_sign_in": last_sign_in,
+                    "email": email,
+                    "verified": verified,
                 })
             },
         )
         .collect();
     Ok(Json(json!({ "users": users })))
+}
+
+/// Take down someone's display name, bio and pictures: what an open site's
+/// administrator needs when a profile says something it should not. The
+/// same rules as any change to an account.
+pub async fn clear_profile(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let Some((target_role, _)) = admin::standing(&state.pool, id).await? else {
+        return Err(AppError::NotFound("no such account".into()));
+    };
+    if id != me.user_id() && target_role >= me.role() && me.role() < Role::Owner {
+        return Err(AppError::Forbidden(
+            "Only the owner can change an administrator.".into(),
+        ));
+    }
+    admin::clear_profile(&state.pool, id).await?;
+    tracing::info!(
+        cleared = id,
+        by = me.user_id(),
+        "profile cleared by an administrator"
+    );
+    Ok(Json(json!({ "ok": true })))
 }
 
 #[derive(Deserialize)]

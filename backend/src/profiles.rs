@@ -10,20 +10,39 @@ use sqlx::SqlitePool;
 
 use crate::error::{AppError, AppResult};
 
-/// (id, username, display name, me, has a picture)
-pub type ListRow = (i64, String, Option<String>, bool, bool);
+/// (id, username, display name, me, has a picture, you follow them, they follow you)
+pub type ListRow = (i64, String, Option<String>, bool, bool, bool, bool);
 
-/// Accounts whose profile is on, plus the viewer's own.
-pub async fn listed(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ListRow>> {
+/// How many accounts a search of names answers.
+const FOUND_MOST: i64 = 50;
+
+/// The viewer, whom they follow and who follows them; or, with `find`,
+/// confirmed accounts whose name holds it. Sign-up is open, so nobody is
+/// listed to everyone, only found.
+pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec<ListRow>> {
+    let find = find.trim().to_lowercase().replace(['\\', '%', '_'], "");
     Ok(sqlx::query_as(
-        "SELECT u.id, u.username, u.display_name, u.id = ?,
-                EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar')
+        "SELECT u.id, u.username, u.display_name, u.id = ?1,
+                EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar'),
+                EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id),
+                EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
            FROM app_user u
-          WHERE u.disabled = 0 AND (u.profile_public = 1 OR u.id = ?)
-          ORDER BY u.username COLLATE NOCASE",
+          WHERE u.disabled = 0 AND (u.profile_public = 1 OR u.id = ?1)
+            AND CASE WHEN ?2 = ''
+                  THEN u.id = ?1
+                       OR EXISTS (SELECT 1 FROM follow f
+                                   WHERE (f.user_id = ?1 AND f.follows_id = u.id)
+                                      OR (f.user_id = u.id AND f.follows_id = ?1))
+                  ELSE u.email_verified_at IS NOT NULL
+                       AND (lower(u.username) LIKE '%' || ?2 || '%'
+                            OR lower(COALESCE(u.display_name, '')) LIKE '%' || ?2 || '%')
+                END
+          ORDER BY u.id = ?1 DESC, u.username COLLATE NOCASE
+          LIMIT ?3",
     )
     .bind(viewer)
-    .bind(viewer)
+    .bind(find)
+    .bind(FOUND_MOST)
     .fetch_all(pool)
     .await?)
 }
@@ -46,9 +65,12 @@ pub async fn visible(pool: &SqlitePool, viewer: i64, username: &str) -> AppResul
     let found: Option<UserRow> = sqlx::query_as(
         "SELECT id, username, created_at, profile_public, display_name, bio, banner_backdrop,
                 pins_json
-           FROM app_user WHERE username = ? COLLATE NOCASE AND disabled = 0",
+           FROM app_user
+          WHERE username = ? COLLATE NOCASE AND disabled = 0
+            AND (email_verified_at IS NOT NULL OR id = ?)",
     )
     .bind(username)
+    .bind(viewer)
     .fetch_optional(pool)
     .await?;
     match found {

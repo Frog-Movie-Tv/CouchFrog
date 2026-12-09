@@ -35,7 +35,9 @@ pub async fn shown_to(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ShownAcco
                 (SELECT i.updated_at FROM user_image i
                   WHERE i.user_id = u.id AND i.kind = 'avatar')
            FROM app_user u
-          WHERE u.disabled = 0 AND u.profile_public = 1 AND u.id <> ?",
+          WHERE u.disabled = 0 AND u.profile_public = 1 AND u.id <> ?1
+            AND u.email_verified_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id)",
     )
     .bind(viewer)
     .fetch_all(pool)

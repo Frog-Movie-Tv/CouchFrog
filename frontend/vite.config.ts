@@ -18,7 +18,8 @@ export default defineConfig({
 			csp: {
 				mode: 'hash',
 				directives: {
-					'script-src': ['self']
+					// Turnstile, the check at sign-up and sign-in, is Cloudflare's script.
+					'script-src': ['self', 'https://challenges.cloudflare.com']
 				}
 			}
 		})

@@ -9,6 +9,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
 	import { session } from '#lib/session.svelte';
+	import { toasts } from '#lib/toast.svelte';
 	import type { PersonResult, PersonSummary } from '#lib/types';
 
 	let profiles = $state<PersonSummary[]>([]);
@@ -17,6 +18,9 @@
 	let term = $state('');
 	let crew = $state<PersonResult[]>([]);
 	let looked = $state('');
+	/** Accounts found by name, from everyone here; null until asked. */
+	let found = $state<PersonSummary[] | null>(null);
+	let pending = $state('');
 
 	$effect(() => {
 		if (session.authenticated) loadProfiles();
@@ -34,14 +38,25 @@
 			.finally(() => (loading = false));
 	}
 
-	// Film and TV people come from a search; members are already here.
+	// Film and TV people and accounts come from a search; who you follow is
+	// already here.
 	$effect(() => {
 		const q = term.trim();
 		if (q.length < 2) {
 			crew = [];
+			found = null;
 			looked = '';
 			return;
 		}
+		const members = new AbortController();
+		void api
+			.profiles(q, members.signal)
+			.then((r) => {
+				if (term.trim() === q) found = r.profiles.filter((p) => !p.me);
+			})
+			.catch((e) => {
+				if (!isAbort(e)) found = [];
+			});
 		// This search reaches AniList too, so it asks once typing pauses, and a
 		// newer key calls off the one before.
 		const ask = new AbortController();
@@ -61,21 +76,33 @@
 		return () => {
 			clearTimeout(timer);
 			ask.abort();
+			members.abort();
 		};
 	});
 
-	const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 	const q = $derived(term.trim());
 	const others = $derived(profiles.filter((p) => !p.me));
-	const members = $derived(
-		q
-			? others.filter(
-					(m) =>
-						plain(m.username).includes(plain(q)) || plain(m.display_name ?? '').includes(plain(q))
-				)
-			: others
-	);
-	const nobody = $derived(!!q && looked === q && !members.length && !crew.length);
+	const members = $derived(q.length >= 2 ? (found ?? []) : others);
+
+	async function toggleFollow(person: PersonSummary) {
+		pending = person.username;
+		const on = !person.following;
+		try {
+			await (on ? api.follow(person.username) : api.unfollow(person.username));
+			for (const list of [profiles, found ?? []]) {
+				const hit = list.find((p) => p.username === person.username);
+				if (hit) hit.following = on;
+			}
+			if (on && !profiles.some((p) => p.username === person.username)) {
+				profiles = [...profiles, { ...person, following: true }];
+			}
+		} catch (e) {
+			toasts.error(e);
+		} finally {
+			pending = '';
+		}
+	}
+	const nobody = $derived(!!q && looked === q && found !== null && !members.length && !crew.length);
 </script>
 
 <svelte:head>
@@ -97,9 +124,20 @@
 					<strong>{person.display_name ?? person.username}</strong>
 					<Badges badges={person.badges ?? []} size={18} still />
 				</span>
-				<span class="faint">@{person.username}</span>
+				<span class="faint"
+					>@{person.username}{#if person.follows_you}
+						· Follows you{/if}</span
+				>
 			</span>
 		</a>
+		<button
+			class="btn follow"
+			class:primary={!person.following}
+			disabled={pending === person.username}
+			aria-label="{person.following ? 'Unfollow' : 'Follow'} {person.display_name ??
+				person.username}"
+			onclick={() => toggleFollow(person)}>{person.following ? 'Following' : 'Follow'}</button
+		>
 	</li>
 {/snippet}
 
@@ -133,15 +171,9 @@
 		{:else if !q && others.length === 0}
 			<Empty
 				art="rest"
-				title="Nobody is sharing yet"
-				hint="When someone shows their profile, they appear here."
-			>
-				<a
-					class="btn primary"
-					href="/people/{encodeURIComponent(session.status?.username ?? '')}?edit"
-					>Share my profile</a
-				>
-			</Empty>
+				title="Find your people"
+				hint="Search for someone by name and follow them. What they watch shows up in Activity."
+			/>
 		{:else if nobody}
 			<Empty
 				art="search"
@@ -255,6 +287,24 @@
 
 	.person:hover {
 		background: var(--bg-hover);
+	}
+
+	.people li {
+		display: flex;
+		align-items: center;
+	}
+
+	.people li .person {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.follow {
+		flex: none;
+		min-height: 32px;
+		margin-right: 14px;
+		padding: 0 14px;
+		font-size: 0.82rem;
 	}
 
 	.face {

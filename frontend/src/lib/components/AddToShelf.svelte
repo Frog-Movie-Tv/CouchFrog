@@ -5,6 +5,8 @@
 	import Icon from './Icon.svelte';
 	import NewShelf from './NewShelf.svelte';
 	import { api } from '#lib/api';
+	import { session } from '#lib/session.svelte';
+	import { signIn } from '#lib/sign-in.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Shelf } from '#lib/types';
 
@@ -39,6 +41,8 @@
 		open = !open;
 		if (open) {
 			try {
+				// Shelves are someone's own: a visitor signs in, then sees theirs.
+				if (!session.authenticated) await signIn.ask();
 				shelves = (await api.titleShelves(titleId)).shelves;
 			} catch (e) {
 				toasts.error(e);

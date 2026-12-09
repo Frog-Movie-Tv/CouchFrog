@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tokio::time::timeout;
 
 use crate::anilist;
-use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::catalog::ExternalId;
 use crate::error::{AppError, AppResult};
 use crate::routes::search::annotate_library;
@@ -37,7 +37,7 @@ const MANGA_FOR_BOOKS: Duration = Duration::from_millis(1500);
 /// People, characters, studios and manga for one search, each list on its own
 /// so a slow or failing source leaves the others standing.
 pub async fn more(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
@@ -54,7 +54,7 @@ pub async fn more(
     );
     let named = named.unwrap_or(Value::Null);
     let characters = characters(&state, term, &named).await;
-    let manga = manga(&state, auth.user_id(), term, &named).await;
+    let manga = manga(&state, viewer.user_id(), term, &named).await;
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
         r.unwrap_or_else(|e| {
             tracing::warn!(error = %e, what, "search source failed");
@@ -114,7 +114,7 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
 /// already. Its own request: Open Library is slower than TMDB, and the rest
 /// of a search does not wait for it.
 pub async fn books(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
@@ -139,7 +139,7 @@ pub async fn books(
             .unwrap_or_default(),
         _ => Vec::new(),
     };
-    crate::routes::search::listed(&state, auth.user_id(), &mut found, term).await?;
+    crate::routes::search::listed(&state, viewer.user_id(), &mut found, term).await?;
     crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))
 }
@@ -564,7 +564,7 @@ pub struct PageQuery {
 /// A studio, and what it made, films and shows together, most popular first,
 /// a page at a time: everything it made, not only the first page.
 pub async fn studio(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Query(q): Query<PageQuery>,
@@ -573,7 +573,7 @@ pub async fn studio(
     // A studio AniList knows: the same page, from AniList.
     if id < 0 {
         let (mut header, mut items, more) = anilist::media::studio(&state, -id, page).await?;
-        annotate_library(&state, auth.user_id(), &mut items).await?;
+        annotate_library(&state, viewer.user_id(), &mut items).await?;
         if let Some(name) = header["name"].as_str().map(str::to_string) {
             header["logo_path"] = json!(studios::logo(&state, &name).await);
         }
@@ -605,7 +605,7 @@ pub async fn studio(
             .unwrap_or(0.0)
             .total_cmp(&a.popularity.unwrap_or(0.0))
     });
-    crate::routes::search::listed(&state, auth.user_id(), &mut items, "").await?;
+    crate::routes::search::listed(&state, viewer.user_id(), &mut items, "").await?;
     for item in &mut items {
         item.overview = None;
     }

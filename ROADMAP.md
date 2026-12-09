@@ -55,16 +55,10 @@ Still to do from the rename:
 - **Rename the apps on TMDB and AniList** to CouchFrog (owner step: their
   developer settings), and the AniList redirect address once the domain
   moves.
-- **A share card per title** (poster, name, logo) with an absolute
-  `og:image`: `app.html` names `/og.png` relative, which some sites
-  ignore. Both need the server to write each page's head from `APP_URL`,
-  which is the search-engine work below.
 - **The image and container names** (`ghcr.io/frog-movie-tv/frog`, the
   `frog` service) move with the domain cutover, together with
   `install.sh` on the server: renaming the image alone would leave the
   server pulling a name nothing publishes to.
-- README's "Nothing is public" and "Invitation only" in CLAUDE.md stop
-  being true with open sign-up; rewrite both with it.
 
 Done on `feat/couchfrog-quality`: the quality gate on every list, its
 administrator override, the backfill, manga volumes out of Books, one card
@@ -79,16 +73,34 @@ they were, measured: images are already TMDB's w342, lazy and boxed, and
 cached reads are fast enough that an in-memory cache would only spend the
 1 GB server's memory.
 
+Done on `feat/couchfrog-public`: the front page (hero, four features,
+search with a kind filter, five live rows, footer), titles, people,
+studios, search, Airing and profiles open to visitors with a limit per
+address, and every action behind a sign-in sheet that then finishes it;
+open sign-up with Turnstile, reserved names, throwaway domains, a
+confirmation link and a limit per address; follows in place of everyone
+seeing everyone; Privacy and Terms; each page's head, the sitemap and
+robots.txt written by the server; administrators find accounts by name or
+email and clear a profile.
+
+Owner steps before launch, from that part:
+
+- **Mail and Turnstile.** Set `SMTP_URL` and `MAIL_FROM` (any free SMTP
+  service), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`, `APP_URL`, and
+  `FROG_CONTACT` for the Privacy and Terms pages
+  (`deploy/instance.env.example`). Without mail, a new account counts as
+  confirmed at once.
+- **TMDB's logo** beside its notice in the footer: their terms ask for it,
+  and the repository has no copy. Download it from TMDB's brand page into
+  `frontend/static/` and it goes beside the words.
+- **Read Privacy and Terms** as the people responsible for them. They say
+  what Frog does today, in plain words; a lawyer's eye is worth having
+  before a public launch in the EU.
+- **Drop the `invite` table** in a release after 2.0: it is unused, and
+  dropping it in the same release would break a rollback.
+
 The rest, in order:
 
-- **Front page and browsing signed out.** Hero, four feature blocks, live
-  rows through the filter, footer with attribution; search, titles,
-  people, Airing and public profiles open to everyone, actions behind a
-  sign-in that finishes what was clicked. Open sign-up replaces invite
-  links (removed, old links send to sign-up) with Turnstile, rate limits,
-  email verification, a disposable-email list and reserved names; admin
-  can find, suspend and delete accounts. Server-written titles and meta,
-  sitemap, robots, canonical addresses, structured data.
 - **Search.** Tabs All · Films · Shows · Anime · Manga · Books · People ·
   Characters · Studios; filters in the address; romaji and English titles
   match; Ctrl K with recent searches; poster buttons on hover and

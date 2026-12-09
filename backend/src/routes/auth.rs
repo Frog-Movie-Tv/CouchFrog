@@ -24,14 +24,22 @@ pub struct Credentials {
     /// The six digits from an authenticator app, or a recovery code.
     #[serde(default)]
     pub code: Option<String>,
+    /// Cloudflare Turnstile's answer, when the server asks for one.
+    #[serde(default)]
+    pub turnstile: Option<String>,
 }
 
-/// Joining with an invite: the same fields, plus the code from the link.
+/// Signing up: the same fields, plus an email.
 #[derive(Deserialize)]
 pub struct Registration {
     #[serde(flatten)]
     pub credentials: Credentials,
-    pub invite: String,
+    pub email: String,
+}
+
+#[derive(Deserialize)]
+pub struct Confirmation {
+    pub code: String,
 }
 
 /// True while the instance has no accounts at all, which is the only time the
@@ -60,9 +68,18 @@ pub async fn status(
         None => None,
     };
 
+    let verified = match &identity {
+        Some(i) => Some(crate::signup::email_of(&state.pool, i.user_id).await?.1),
+        None => None,
+    };
+
     Ok(Json(json!({
         "needs_setup": needs_setup(&state).await?,
         "authenticated": identity.is_some(),
+        "verified": verified,
+        // Public by design: the browser draws the check with it.
+        "turnstile": state.config.turnstile.as_ref().map(|t| t.site_key.clone()),
+        "links": crate::brand::links(),
         "avatar": avatar,
         "username": identity.as_ref().map(|i| i.username.clone()),
         "role": identity.as_ref().map(|i| i.role),
@@ -74,7 +91,7 @@ pub async fn status(
 }
 
 /// First-run account creation, which makes the owner. Closed for good the
-/// moment any account exists; everyone after the owner arrives by invitation.
+/// moment any account exists; everyone after the owner signs up.
 pub async fn setup(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -92,36 +109,82 @@ pub async fn setup(
     issue(state, jar, headers, user_id, true).await
 }
 
-/// Join with an invite link. There is no open sign-up: without a live invite
-/// this is indistinguishable from a wrong password.
-pub async fn register(
+/// Anyone may make an account: a name, an email and a password. What keeps
+/// that from being abused is in `signup.rs`: reserved names, addresses that
+/// delete themselves, Turnstile, and five sign-ups an hour from one address.
+/// The account is signed in at once; until its email is confirmed nobody
+/// else sees it.
+pub async fn signup(
     State(state): State<AppState>,
     jar: CookieJar,
     headers: HeaderMap,
+    ClientAddr(peer): ClientAddr,
     Json(body): Json<Registration>,
 ) -> AppResult<impl IntoResponse> {
+    if needs_setup(&state).await? {
+        return Err(AppError::Conflict(
+            "This instance needs its owner first.".into(),
+        ));
+    }
+    let client = session::client_key(&headers, peer);
     validate(&body.credentials)?;
+    if crate::signup::reserved(&body.credentials.username) {
+        return Err(AppError::BadRequest(
+            "That username is kept for the site itself. Pick another.".into(),
+        ));
+    }
+    let email = crate::signup::check_email(&body.email)?;
+    crate::signup::human(&state, body.credentials.turnstile.as_deref(), &client).await?;
+    state
+        .sign_ups
+        .admit(&throttle::sign_up_keys(&client))
+        .map_err(session::too_many_tries)?;
+    if crate::signup::email_taken(&state.pool, &email, None).await? {
+        return Err(AppError::Conflict(
+            "That email already has an account. Sign in instead.".into(),
+        ));
+    }
 
-    let role = crate::invites::claim(&state.pool, &body.invite).await?;
-    let user_id = match create_account(
+    let user_id = create_account(
         &state,
         &body.credentials.username,
         &body.credentials.password,
-        role,
+        Role::User,
     )
-    .await
-    {
-        Ok(id) => id,
+    .await?;
+    crate::signup::keep_unconfirmed(&state.pool, user_id, &email).await?;
+    // The account exists either way; a relay having a bad minute only means
+    // the link is asked for again from Settings.
+    let base = crate::seo::origin(&headers);
+    let verify = match crate::signup::start(&state, user_id, &email, &base).await {
+        Ok(sent) => sent,
         Err(e) => {
-            // The invite is only spent once an account actually exists, so a
-            // clash over the username does not burn the link.
-            crate::invites::release(&state.pool, &body.invite).await;
-            return Err(e);
+            tracing::warn!(error = %e, "the confirmation email did not go");
+            true
         }
     };
-    crate::invites::mark_used(&state.pool, &body.invite, user_id).await?;
+    let (jar, _) = issue(state, jar, headers, user_id, body.credentials.remember).await?;
+    Ok((jar, Json(json!({ "ok": true, "verify": verify }))))
+}
 
-    issue(state, jar, headers, user_id, body.credentials.remember).await
+/// The link from a confirmation email. Public, since it may be opened on
+/// another device; the code alone says whose address it is, and tries are
+/// throttled by address like a reset link's.
+pub async fn verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ClientAddr(peer): ClientAddr,
+    Json(body): Json<Confirmation>,
+) -> AppResult<Json<serde_json::Value>> {
+    let client = session::client_key(&headers, peer);
+    let keys = throttle::reset_keys(&client);
+    state
+        .reset_failures
+        .admit(&keys)
+        .map_err(session::too_many_tries)?;
+    let email = crate::signup::confirm(&state.pool, &body.code).await?;
+    state.reset_failures.release(&keys);
+    Ok(Json(json!({ "ok": true, "email": email })))
 }
 
 pub async fn login(
@@ -137,6 +200,7 @@ pub async fn login(
     }
 
     let client = session::client_key(&headers, peer);
+    crate::signup::human(&state, body.turnstile.as_deref(), &client).await?;
     let keys = throttle::sign_in_keys(&body.username, &client);
 
     state

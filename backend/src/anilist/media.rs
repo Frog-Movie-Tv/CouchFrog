@@ -15,7 +15,7 @@
 //! thumbnails AniList links to), which the image route fetches and keeps.
 
 use crate::clock::Stamp;
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::{DateTime, Datelike, FixedOffset, Utc};
 use serde_json::{json, Value};
 
 use super::client::Api;
@@ -831,6 +831,68 @@ pub async fn search_manga(state: &AppState, term: &str) -> AppResult<Vec<SearchI
         if let Some(item) = work(state, &media).await? {
             out.push(item);
         }
+    }
+    Ok(out)
+}
+
+/// What AniList's front page would lead with: this season's anime, or the
+/// manga the most people follow. Kept a day like any AniList answer.
+pub async fn popular(state: &AppState, anime: bool) -> AppResult<Vec<SearchItem>> {
+    let fields = "id type format title { english romaji native } synonyms
+      coverImage { extraLarge } bannerImage startDate { year month day }
+      averageScore popularity";
+    let (key, query, vars) = if anime {
+        let now = Utc::now();
+        let season = match now.month() {
+            12 | 1 | 2 => "WINTER",
+            3..=5 => "SPRING",
+            6..=8 => "SUMMER",
+            _ => "FALL",
+        };
+        // December belongs to the winter of the year that follows.
+        let year = now.year() + i32::from(now.month() == 12);
+        (
+            format!("anilist:season:1:{season}:{year}"),
+            format!(
+                "query ($season: MediaSeason, $year: Int) {{
+  Page(perPage: 24) {{
+    media(type: ANIME, season: $season, seasonYear: $year, isAdult: false,
+          format_in: [TV, TV_SHORT, ONA], sort: POPULARITY_DESC) {{ {fields} }}
+  }}
+}}"
+            ),
+            json!({ "season": season, "year": year }),
+        )
+    } else {
+        (
+            "anilist:popular-manga:1".to_string(),
+            format!(
+                "query {{
+  Page(perPage: 24) {{
+    media(type: MANGA, format_in: [MANGA, ONE_SHOT], isAdult: false,
+          sort: POPULARITY_DESC) {{ {fields} }}
+  }}
+}}"
+            ),
+            json!({}),
+        )
+    };
+    let data = cached(state, &key, &query, vars).await?;
+    let found: Vec<Value> = data["Page"]["media"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for media in found {
+        let item = if anime {
+            let kind = kind_of(&media);
+            as_item(state, &media)
+                .await?
+                .and_then(|v| SearchItem::from_value(&v, Some(kind)))
+        } else {
+            work(state, &media).await?
+        };
+        out.extend(item);
     }
     Ok(out)
 }

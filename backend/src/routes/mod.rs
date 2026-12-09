@@ -9,9 +9,9 @@ pub mod browse;
 pub mod episodes;
 pub mod events;
 pub mod ext;
+pub mod front;
 pub mod home;
 pub mod images;
-pub mod invites;
 pub mod library;
 pub mod meta;
 pub mod notifications;
@@ -33,7 +33,7 @@ use axum::http::{header, HeaderValue};
 use axum::routing::{delete, get, post, put};
 use axum::Router;
 use tower_http::compression::CompressionLayer;
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 
@@ -46,7 +46,8 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/status", get(auth::status))
         .route("/auth/setup", post(auth::setup))
         .route("/auth/login", post(auth::login))
-        .route("/auth/register", post(auth::register))
+        .route("/auth/signup", post(auth::signup))
+        .route("/auth/verify", post(auth::verify))
         .route("/auth/reset", post(auth::reset_password))
         .route("/auth/logout", post(auth::logout))
         .route("/auth/two-factor", get(two_factor::status))
@@ -57,7 +58,10 @@ pub fn router(state: AppState) -> Router {
             "/auth/two-factor/recovery-codes",
             post(two_factor::new_recovery_codes),
         )
-        // Everything below needs a session.
+        // The front page's rows. It and the pages after it (search, titles,
+        // people, studios, Airing) take `Viewer`: anyone may read them.
+        .route("/front", get(front::rows))
+        // Everything else needs a session.
         .route("/search", get(search::search))
         .route("/search/genres", get(search::genres))
         .route("/search/backdrops/{kind}/{tmdb_id}", get(search::backdrops))
@@ -128,6 +132,8 @@ pub fn router(state: AppState) -> Router {
         .route("/settings", put(settings::put))
         .route("/account", get(account::get).delete(account::delete))
         .route("/account/password", put(account::change_password))
+        .route("/account/email", put(account::set_email))
+        .route("/account/email/resend", post(account::resend_email))
         .route("/account/username", put(account::change_username))
         .route("/account/profile", put(account::set_profile))
         .route(
@@ -157,6 +163,10 @@ pub fn router(state: AppState) -> Router {
             put(admin::update_user).delete(admin::delete_user),
         )
         .route("/admin/users/{id}/reset", post(admin::reset_link))
+        .route(
+            "/admin/users/{id}/clear-profile",
+            post(admin::clear_profile),
+        )
         .route(
             "/admin/badges",
             get(badges::list)
@@ -212,6 +222,10 @@ pub fn router(state: AppState) -> Router {
         .route("/profiles/{username}/bookshelf", get(profiles::bookshelf))
         .route("/profiles/{username}/ratings", get(profiles::ratings))
         .route("/profiles/{username}/compare", get(profiles::compare))
+        .route(
+            "/profiles/{username}/follow",
+            put(profiles::follow).delete(profiles::unfollow),
+        )
         .route("/profiles/{username}/images/{kind}", get(profiles::image))
         .route(
             "/profiles/{username}/badges/{id}/{size}",
@@ -219,8 +233,6 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/profiles/{username}/badges", get(badges::everything))
         .route("/badges/{id}/{size}", get(badges::automatic_picture))
-        .route("/invites", get(invites::list).post(invites::create))
-        .route("/invites/{id}", delete(invites::revoke))
         .route("/export/library.json", get(transfer::export_json))
         .route("/export/library.csv", get(transfer::export_csv))
         .route("/import/match", post(transfer::match_titles))
@@ -281,13 +293,9 @@ pub fn router(state: AppState) -> Router {
         // through; a link from /api/extension/link opens it.
         .route("/extension/frog.xpi", get(tokens::addon_file))
         .route("/robots.txt", get(robots))
+        .route("/sitemap.xml", get(sitemap))
         .fallback_service(spa(&state))
-        // This is one person's private watch history. Even behind Tailscale,
-        // say so to anything that crawls.
-        .layer(SetResponseHeaderLayer::overriding(
-            header::HeaderName::from_static("x-robots-tag"),
-            HeaderValue::from_static("noindex, nofollow, noarchive, noimageindex"),
-        ))
+        .layer(axum::middleware::from_fn(robots_tag))
         .layer(SetResponseHeaderLayer::overriding(
             header::REFERRER_POLICY,
             HeaderValue::from_static("no-referrer"),
@@ -325,21 +333,84 @@ async fn cache_hashed(
     res
 }
 
-async fn robots() -> ([(header::HeaderName, HeaderValue); 1], &'static str) {
+async fn robots() -> ([(header::HeaderName, HeaderValue); 1], String) {
     (
         [(
             header::CONTENT_TYPE,
             HeaderValue::from_static("text/plain; charset=utf-8"),
         )],
-        "User-agent: *
-Disallow: /
-",
+        crate::seo::robots(crate::brand::links().app.as_deref()),
     )
 }
 
-/// Serve the built SvelteKit app, falling back to index.html so client-side
-/// routes survive a hard refresh.
-fn spa(state: &AppState) -> ServeDir<ServeFile> {
+/// Every listed title, for search engines; nothing without a public address.
+async fn sitemap(
+    axum::extract::State(state): axum::extract::State<AppState>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let Some(app) = crate::brand::links().app.clone() else {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
+    };
+    match crate::seo::sitemap(&state.pool, &app).await {
+        Ok(xml) => (
+            [(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/xml; charset=utf-8"),
+            )],
+            xml,
+        )
+            .into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// Without a public address nothing here is for crawlers, as it always was.
+/// With one, the API and the picture proxy stay out of indexes and each page
+/// says in its head whether it may be listed (`seo.rs`).
+async fn robots_tag(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let path = req.uri().path().to_string();
+    let mut res = next.run(req).await;
+    if crate::brand::links().app.is_none() || path.starts_with("/api/") || path.starts_with("/img/")
+    {
+        res.headers_mut().insert(
+            header::HeaderName::from_static("x-robots-tag"),
+            HeaderValue::from_static("noindex, nofollow, noarchive, noimageindex"),
+        );
+    }
+    res
+}
+
+/// Serve the built SvelteKit app. Anything that is not a file is a page the
+/// app draws, so it gets `index.html` with that page's head written in
+/// (`seo.rs`), which is what a crawler or a link preview reads.
+fn spa(state: &AppState) -> ServeDir<axum::routing::MethodRouter> {
     let dir = &state.config.static_dir;
-    ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")))
+    ServeDir::new(dir).fallback(get(page).with_state(state.clone()))
+}
+
+async fn page(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    uri: axum::http::Uri,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let index = state.config.static_dir.join("index.html");
+    let Ok(html) = tokio::fs::read_to_string(&index).await else {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
+    };
+    let app = crate::brand::links().app.as_deref();
+    let html = match crate::seo::head_for(&state.pool, uri.path(), app).await {
+        Ok(head) => crate::seo::inject(&html, &crate::seo::render(&head)),
+        Err(e) => {
+            tracing::warn!(error = %e, "page head not written");
+            html
+        }
+    };
+    (
+        [(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))],
+        axum::response::Html(html),
+    )
+        .into_response()
 }

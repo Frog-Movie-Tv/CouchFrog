@@ -37,15 +37,14 @@ import type {
 	DeviceSession,
 	InstanceInfo,
 	ServerStatus,
-	Invite,
 	PersonSummary,
 	Profile,
 	ProfileEdit,
-	NewInvite,
 	ResetLink,
 	MatchResult,
 	Kind,
 	FeaturedTitle,
+	FrontRow,
 	Length,
 	LibraryItem,
 	SharedLibrary,
@@ -73,6 +72,7 @@ import type {
 	WaitingBadge
 } from './types';
 import { NAME } from '#lib/brand';
+import { signIn } from './sign-in.svelte';
 
 export class ApiError extends Error {
 	constructor(
@@ -108,6 +108,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		throw new ApiError(`Cannot reach ${NAME}. Are you on the right network?`, 0);
 	}
 
+	// Something done while signed out (or after the session ran out): sign in
+	// where you are, then the same request goes again, once.
+	if (res.status === 401 && wantsSignIn(path, init)) {
+		await signIn.ask();
+		return request<T>(path, { ...init, retried: true } as RequestInit);
+	}
+
 	if (res.status === 204) return undefined as T;
 
 	const text = await res.text();
@@ -123,6 +130,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	}
 
 	return body as T;
+}
+
+/** An action, not a reading, and not signing in itself; asked once per request. */
+function wantsSignIn(path: string, init?: RequestInit) {
+	const method = (init?.method ?? 'GET').toUpperCase();
+	return (
+		method !== 'GET' &&
+		!path.startsWith('/api/auth/') &&
+		!(init as { retried?: boolean } | undefined)?.retried
+	);
 }
 
 function safeParse(text: string): unknown {
@@ -288,8 +305,34 @@ export const api = {
 	status: () => get<AuthStatus>('/api/auth/status'),
 	setup: (username: string, password: string) =>
 		send<{ ok: true }>('POST', '/api/auth/setup', { username, password }),
-	login: (username: string, password: string, remember: boolean, code?: string) =>
-		send<{ ok: true }>('POST', '/api/auth/login', { username, password, remember, code }),
+	login: (
+		username: string,
+		password: string,
+		remember: boolean,
+		code?: string,
+		turnstile?: string
+	) =>
+		send<{ ok: true }>('POST', '/api/auth/login', {
+			username,
+			password,
+			remember,
+			code,
+			turnstile
+		}),
+	/** A new account, signed in at once; its email is confirmed by a link. */
+	signUp: (body: {
+		username: string;
+		email: string;
+		password: string;
+		remember: boolean;
+		turnstile?: string;
+	}) => send<{ ok: true; verify: boolean }>('POST', '/api/auth/signup', body),
+	/** The code from the link in the confirmation email. */
+	verifyEmail: (code: string) =>
+		send<{ ok: true; email: string }>('POST', '/api/auth/verify', { code }),
+	resendVerification: () => send<{ ok: true }>('POST', '/api/account/email/resend', {}),
+	setEmail: (email: string, password: string) =>
+		send<{ ok: true; verify: boolean }>('PUT', '/api/account/email', { email, password }),
 	twoFactor: () => get<{ enabled: boolean; recovery_codes_left: number }>('/api/auth/two-factor'),
 	startTwoFactor: () =>
 		send<{ secret: string; uri: string; qr_svg: string }>('POST', '/api/auth/two-factor/start', {}),
@@ -309,10 +352,6 @@ export const api = {
 			password,
 			confirm
 		}),
-
-	/** Joining with an invite link. There is no open sign-up. */
-	register: (username: string, password: string, invite: string, remember = true) =>
-		send<{ ok: true }>('POST', '/api/auth/register', { username, password, invite, remember }),
 
 	/** A new password from a reset link. Signs nobody in. */
 	resetPassword: (code: string, password: string) =>
@@ -353,7 +392,10 @@ export const api = {
 		send<{ ok: true }>('DELETE', `/api/account/images/${kind}`),
 	deleteAccount: (password: string) => send<{ ok: true }>('DELETE', '/api/account', { password }),
 
-	adminUsers: () => get<{ users: AdminUser[] }>('/api/admin/users'),
+	adminUsers: (q = '') =>
+		get<{ users: AdminUser[] }>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+	clearProfile: (id: number) =>
+		send<{ ok: true }>('POST', `/api/admin/users/${id}/clear-profile`, {}),
 	updateUser: (id: number, patch: { role?: 'owner' | 'admin' | 'user'; disabled?: boolean }) =>
 		send<{ id: number; role: AdminUser['role']; disabled: boolean }>(
 			'PUT',
@@ -403,7 +445,16 @@ export const api = {
 	anilistChoose: (mediaId: number, choice: AniListChoice) =>
 		send<{ ok: true }>('PUT', `/api/anilist/entries/${mediaId}`, choice),
 
-	profiles: () => get<{ profiles: PersonSummary[] }>('/api/profiles'),
+	/** You, who you follow and who follows you; or, with words, anyone by that name. */
+	profiles: (q = '', signal?: AbortSignal) =>
+		get<{ profiles: PersonSummary[] }>(
+			q ? `/api/profiles?q=${encodeURIComponent(q)}` : '/api/profiles',
+			signal
+		),
+	follow: (username: string) =>
+		send<{ following: boolean }>('PUT', `/api/profiles/${encodeURIComponent(username)}/follow`, {}),
+	unfollow: (username: string) =>
+		send<{ following: boolean }>('DELETE', `/api/profiles/${encodeURIComponent(username)}/follow`),
 	profile: (username: string) => get<Profile>(`/api/profiles/${encodeURIComponent(username)}`),
 	profileRatings: (username: string) =>
 		get<{ ratings: RatedTitle[] }>(`/api/profiles/${encodeURIComponent(username)}/ratings`),
@@ -416,11 +467,7 @@ export const api = {
 			`/api/profiles/${encodeURIComponent(username)}/library${qs(query as Record<string, unknown>)}`
 		),
 
-	invites: () => get<{ invites: Invite[] }>('/api/invites'),
 	createResetLink: (id: number) => send<ResetLink>('POST', `/api/admin/users/${id}/reset`, {}),
-	createInvite: (role: Invite['role'], days?: number) =>
-		send<NewInvite>('POST', '/api/invites', { role, days }),
-	revokeInvite: (id: string) => send<{ ok: true }>('DELETE', `/api/invites/${id}`),
 
 	search: (q: string, page = 1, filters: SearchFilters = {}, signal?: AbortSignal) =>
 		get<SearchAnswer>(
@@ -460,6 +507,8 @@ export const api = {
 	because: () => get<{ rows: BecauseRow[] }>('/api/home/because'),
 	/** Trending this week and not in your library, for the hero. */
 	featured: () => get<{ items: FeaturedTitle[] }>('/api/home/featured'),
+	/** The front page's rows, for anyone: what is trending and popular. */
+	front: () => get<{ rows: FrontRow[] }>('/api/front'),
 	/** More like a title, a page at a time: what "View more" lists. */
 	moreLike: (titleId: number, page: number) =>
 		get<{ seed: { id: number; name: string }; items: SearchItem[]; next_page: number | null }>(

@@ -1,6 +1,6 @@
 # Frog — notes for Claude
 
-Frog is a self-hosted film and TV tracker for a handful of invited people.
+Frog is a film, TV, anime, manga and book tracker that anyone can sign up for.
 One Rust binary serves the API and the built SvelteKit app; one SQLite file
 holds everything.
 
@@ -28,9 +28,11 @@ when it ships. How things work lives here, under **How things work**.
   reaches the Airing page or an episode.
 - **AniList is read only.** Frog never writes to it. `Api::graphql` refuses
   anything that is not a query; keep it that way.
-- **Invitation only.** Several accounts, no open sign-up: an administrator
-  makes a single-use link and that is the only way in. Nothing is visible to
-  anyone without an account.
+- **Open to read, private to keep.** Anyone may read what exists (titles,
+  people, studios, search, Airing, public profiles) without an account, and
+  anyone may sign up with an email address. What someone keeps (library,
+  diary, notes, shelves, settings) is theirs alone and needs a session; a
+  visitor's click on any of it signs them in and then finishes the click.
 - **Every personal row names its owner.** Library, ratings, episodes, diary,
   shelves, settings, sessions, two-factor and notifications all carry a
   `user_id` (so do the extension's tokens and logs); only titles, episodes,
@@ -81,7 +83,11 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/events/       countdowns: the pure rules (mod), packs, records, the worker (sync), views
   src/announce.rs   notifications: what is due for whom, and what it says
   src/tmdb/         TMDB client, cache, and the JSON → view mapping
-  src/auth.rs       sessions, roles, the Auth and AdminAuth extractors
+  src/auth.rs       sessions, roles, the Auth, AdminAuth, Viewer and Glance extractors
+  src/signup.rs     open sign-up: reserved names, throwaway addresses, Turnstile, confirming
+  src/mail.rs       the one SMTP sender, for confirmation links
+  src/follows.rs    who follows whom: whose watching you see
+  src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   events/           one pack per event: event.json and its two badge SVGs
   migrations/       timestamped .sql files, embedded at compile time
@@ -562,6 +568,34 @@ part you are about to touch; change it when the code changes.
 - **What is followed** is one SQL fragment, `release::FOLLOWED`, shared by the
   calendar, Airing this week and notifications.
 
+- **Visitors and open sign-up** (`auth::Viewer`, `signup.rs`, `follows.rs`,
+  `seo.rs`, `routes/front.rs`, `lib/sign-in.svelte.ts`). A route that shows
+  what exists takes `Viewer`, which is an account or nobody (`NOBODY`, id
+  0, which owns no row); signed out it counts the address against 120
+  requests a minute (`throttle`), and pictures count apart (`Glance`, 600),
+  since a front page is a hundred posters. Anything personal keeps `Auth`.
+  In the app, `lib/open-pages.ts` names the pages a visitor may open, and a
+  write answered 401 opens the sign-in sheet (`SignInSheet`) and then sends
+  the same request again, so Add, Rate or Follow is done once they are in;
+  a read that needs an account first (your shelves) asks for the sheet
+  itself. Sign-up takes a name, an email and a password, five an hour per
+  address, with Cloudflare Turnstile when `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET` are set (it lets people through when Cloudflare cannot
+  be reached). Reserved names (admin, api, couchfrog…) and throwaway
+  domains are refused. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  link that lasts an hour (`email_verification`, by its hash) and stays
+  out of everyone's sight until it is opened (`profiles::visible`,
+  `store::shown_to`, `recommend`); without them an account counts as
+  confirmed at once. Accounts made any other way (setup, tests) are
+  confirmed from the start. Following is one way: whose watching you see
+  on Home and Activity is whom you follow (`store::shown_to`); a
+  recommendation or "watched with" needs both ways. The migration that
+  opened sign-up made everyone already here follow everyone else. Invite
+  links are gone; `/join?code=…` lands on sign-up, and the `invite` table
+  stays until a later release drops it. Each page is served with a head of
+  its own (`seo::head_for`: a title's name, picture and JSON-LD), written
+  between the `<!-- brand -->` markers of `index.html`; with no `APP_URL`
+  every response says noindex and robots.txt refuses everything.
 - **Titles are Frog's** (`backend/src/catalog.rs`,
   `docs/CATALOG-IDENTITY.md`). `title.id` is the identity; provider ids are
   rows in `title_external`. `/t/{id}` is a title's page and API; a
@@ -623,7 +657,7 @@ part you are about to touch; change it when the code changes.
   `verify-long-names` (real titles, ordinary and very long names, phones),
   `verify-pictures` (uploads in Chromium, as Safari with no WebP writer, and in WebKit; needs `npx playwright install webkit`),
   `verify-trailer` (the trailer behind a title, frame by frame against
-  YouTube's own player; `--webkit` for Safari's engine), `verify-accounts` (invites,
+  YouTube's own player; `--webkit` for Safari's engine), `verify-accounts` (sign-up,
   isolation, devices, switching off), `verify-pull` (pull to refresh with
   real touch input), `verify-premiere` (an event's premiere frame by frame;
   `--slug=`, `--webkit`), plus `npm run pwa-check` and

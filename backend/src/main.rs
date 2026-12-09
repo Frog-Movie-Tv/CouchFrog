@@ -51,7 +51,13 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let bind = config.bind;
-    let state = AppState::new(pool, config);
+    let mut state = AppState::new(pool, config);
+    state.mail = frog::mail::Mail::from_env()?.map(std::sync::Arc::new);
+    if state.mail.is_none() {
+        tracing::warn!(
+            "no SMTP_URL and MAIL_FROM: new accounts count as confirmed without an email"
+        );
+    }
 
     auth::prepare_decoy();
     routes::auth::bootstrap_from_env(&state).await?;

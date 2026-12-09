@@ -156,7 +156,12 @@ async fn tick(state: &AppState) -> anyhow::Result<()> {
     state.login_failures.sweep();
     state.reset_failures.sweep();
     state.token_failures.sweep();
+    state.sign_ups.sweep();
+    state.visitors.sweep();
+    state.pictures.sweep();
+    state.emails.sweep();
     crate::reset::purge_expired(&state.pool).await?;
+    crate::signup::purge_expired(&state.pool).await?;
 
     crate::inbox::trim(&state.pool).await?;
 

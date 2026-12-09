@@ -6,7 +6,8 @@
 //!
 //! Addresses are never written in the code. They are the instance's own,
 //! read from its environment once: `APP_URL`, and `API_URL`, `STATUS_URL`
-//! and `CALENDAR_URL` for the parts that live on other hosts. Any of them may
+//! and `CALENDAR_URL` for the parts that live on other hosts, and
+//! `FROG_CONTACT` for who to write to. Any of them may
 //! be empty, and whatever points at an empty one stays hidden.
 
 use std::sync::OnceLock;
@@ -32,6 +33,9 @@ pub struct Links {
     pub api: Option<String>,
     pub status: Option<String>,
     pub calendar: Option<String>,
+    /// Who to write to about the site (`FROG_CONTACT`, the address Open
+    /// Library is already given), for the Privacy and Terms pages.
+    pub contact: Option<String>,
 }
 
 impl Links {
@@ -46,6 +50,9 @@ impl Links {
             api: read("API_URL"),
             status: read("STATUS_URL"),
             calendar: read("CALENDAR_URL"),
+            contact: get("FROG_CONTACT")
+                .map(|v| v.trim().to_string())
+                .filter(|v| v.contains('@') && !v.contains(char::is_whitespace)),
         }
     }
 }
@@ -72,6 +79,10 @@ mod tests {
         assert_eq!(links.api, None);
         assert_eq!(links.status, None);
         assert_eq!(links.calendar, None);
+        assert_eq!(links.contact, None);
+        let links =
+            Links::from_lookup(|key| (key == "FROG_CONTACT").then(|| " hi@example.test ".into()));
+        assert_eq!(links.contact.as_deref(), Some("hi@example.test"));
     }
 
     #[test]

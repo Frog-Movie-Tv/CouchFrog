@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// Tables that gained a `user_id` in migration 0008, and personal tables
 /// added since.
-const PERSONAL: [&str; 27] = [
+const PERSONAL: [&str; 29] = [
     "password_reset",
     "season_rating",
     "title_merge",
@@ -44,6 +44,8 @@ const PERSONAL: [&str; 27] = [
     "watching_with",
     "event_hidden",
     "event_seen",
+    "email_verification",
+    "follow",
 ];
 
 /// Fragments that are pasted into a statement and carry the account
@@ -59,7 +61,7 @@ const SCOPED_FRAGMENTS: [&str; 7] = [
 ];
 
 /// Statements that are global on purpose, each with its reason.
-const ALLOWED: [(&str, &str); 14] = [
+const ALLOWED: [(&str, &str); 15] = [
     (
         "SELECT t.id, x.external_id, t.kind FROM title t JOIN title_external x",
         "decides which shared AniList copies are TMDB's titles at start; reads          title_merge only to leave alone a copy somebody took apart again",
@@ -75,6 +77,10 @@ const ALLOWED: [(&str, &str); 14] = [
     (
         "DELETE FROM password_reset WHERE expires_at",
         "housekeeping: links past their expiry go at once, whoever they were for",
+    ),
+    (
+        "DELETE FROM email_verification WHERE expires_at",
+        "the worker drops every confirmation link past its hour, whoever it was for",
     ),
     (
         "SELECT t.id FROM title t LEFT JOIN title_logo_check",

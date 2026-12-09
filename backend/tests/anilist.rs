@@ -305,6 +305,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -654,21 +655,12 @@ async fn another_account_cannot_see_or_change_your_anilist() {
     .await
     .unwrap();
 
-    // An invited second account.
-    let (_, invite, _, _) = h
-        .call(
-            "POST",
-            "/api/invites",
-            Some(json!({ "role": "user" })),
-            Some(&owner),
-        )
-        .await;
-    let code = invite["code"].as_str().unwrap().to_string();
+    // A second account, signed up.
     let (_, _, other, _) = h
         .call(
             "POST",
-            "/api/auth/register",
-            Some(json!({ "invite": code, "username": "mihai", "password": "another-long-pass" })),
+            "/api/auth/signup",
+            Some(json!({ "email": "mihai@example.com", "username": "mihai", "password": "another-long-pass" })),
             None,
         )
         .await;

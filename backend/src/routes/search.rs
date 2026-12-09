@@ -5,7 +5,7 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::auth::Auth;
+use crate::auth::Viewer;
 use crate::catalog::ExternalId;
 use crate::error::{AppError, AppResult};
 use crate::shelves::{self, Rules};
@@ -53,7 +53,7 @@ fn genre_ids(name: &str) -> Vec<i64> {
 }
 
 /// The genres to offer: the one vocabulary every title is stored in.
-pub async fn genres(_: Auth) -> Json<Value> {
+pub async fn genres(_: Viewer) -> Json<Value> {
     let names: Vec<&str> = GENRES.iter().map(|g| g.0).collect();
     Json(json!({ "genres": names }))
 }
@@ -279,7 +279,7 @@ impl Filters {
 const FILTERED_PAGES: u32 = 3;
 
 pub async fn search(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<SearchQuery>,
 ) -> AppResult<Json<Value>> {
@@ -291,7 +291,7 @@ pub async fn search(
         ));
     }
     if filters.library_only() {
-        let items = from_library(&state, auth.user_id(), term, &filters).await?;
+        let items = from_library(&state, viewer.user_id(), term, &filters).await?;
         return Ok(Json(
             json!({ "page": 1, "next_page": null, "results": items }),
         ));
@@ -304,11 +304,11 @@ pub async fn search(
         named(&state, term, &filters, page).await?
     };
     if page == 1 && !term.is_empty() {
-        let known = known_titles(&state, auth.user_id(), term).await?;
+        let known = known_titles(&state, viewer.user_id(), term).await?;
         let known = known.into_iter().filter(|i| filters.matches(i)).collect();
         items = merge_known(items, known, term);
     }
-    listed(&state, auth.user_id(), &mut items, term).await?;
+    listed(&state, viewer.user_id(), &mut items, term).await?;
     crate::quality::one_each(&mut items);
     items.retain(|i| filters.matches_status(i));
     if page == 1 && filters.library_and_beyond() {
@@ -322,7 +322,7 @@ pub async fn search(
             sort: filters.sort.clone(),
             ..filters.clone()
         };
-        let mut owned = from_library(&state, auth.user_id(), term, &mine).await?;
+        let mut owned = from_library(&state, viewer.user_id(), term, &mine).await?;
         items.retain(|i| i.id.is_none() || !owned.iter().any(|o| o.id == i.id));
         owned.append(&mut items);
         items = owned;
@@ -527,7 +527,7 @@ fn next_page(raw: &Value, page: u32) -> Option<u32> {
 /// What Search shows before anything is typed: this week's trending titles,
 /// or the best rated of all time, films and shows together, page by page.
 pub async fn trending(
-    auth: Auth,
+    viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<DiscoverQuery>,
 ) -> AppResult<Json<Value>> {
@@ -547,7 +547,7 @@ pub async fn trending(
         (collect(&raw, None), next_page(&raw, page))
     };
     let mut items = models::unique_items(items);
-    listed(&state, auth.user_id(), &mut items, "").await?;
+    listed(&state, viewer.user_id(), &mut items, "").await?;
     crate::quality::one_each(&mut items);
     Ok(Json(
         serde_json::json!({ "results": items, "next_page": next }),
@@ -682,7 +682,7 @@ fn score(item: &SearchItem, typed: &[String]) -> f64 {
     close + 100.0 * confidence + popularity * confidence + art
 }
 
-fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
+pub fn collect(raw: &Value, force_kind: Option<&str>) -> Vec<SearchItem> {
     raw.get("results")
         .and_then(Value::as_array)
         .map(|a| {
@@ -740,7 +740,7 @@ const BACKDROPS_MOST: usize = 24;
 /// Any film's or show's wide pictures, to choose a profile banner from. Read
 /// through the TMDB client's cache, like a title page.
 pub async fn backdrops(
-    _auth: Auth,
+    _viewer: Viewer,
     State(state): State<AppState>,
     Path((kind, tmdb_id)): Path<(String, i64)>,
 ) -> AppResult<Json<Value>> {

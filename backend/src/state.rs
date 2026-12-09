@@ -18,6 +18,15 @@ pub struct AppState {
     pub reset_failures: Arc<Throttle>,
     /// Wrong browser extension tokens, one key per caller address.
     pub token_failures: Arc<Throttle>,
+    /// New accounts, one key per caller address.
+    pub sign_ups: Arc<Throttle>,
+    /// Requests from people who are not signed in, one key per address.
+    pub visitors: Arc<Throttle>,
+    pub pictures: Arc<Throttle>,
+    /// Confirmation emails asked for, one key per account.
+    pub emails: Arc<Throttle>,
+    /// The mail relay, when the server has one (`mail.rs`). Set by `main`.
+    pub mail: Option<Arc<crate::mail::Mail>>,
     /// The browser extension's Firefox build, and the links Settings gives out to it.
     pub addon: Arc<crate::addon::Addon>,
     /// Held while a name is checked and written. The column is only unique as
@@ -47,6 +56,11 @@ impl AppState {
             login_failures: Arc::new(Throttle::for_sign_in()),
             reset_failures: Arc::new(Throttle::for_resets()),
             token_failures: Arc::new(Throttle::for_tokens()),
+            sign_ups: Arc::new(Throttle::for_sign_ups()),
+            visitors: Arc::new(Throttle::for_visitors()),
+            pictures: Arc::new(Throttle::for_pictures()),
+            emails: Arc::new(Throttle::for_emails()),
+            mail: None,
             addon: Arc::new(crate::addon::Addon::default()),
             names: Arc::new(tokio::sync::Mutex::new(())),
             looking_up: Arc::default(),

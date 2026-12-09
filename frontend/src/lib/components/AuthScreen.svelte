@@ -1,0 +1,110 @@
+<script lang="ts">
+	import { BRAND, NAME, pageTitle } from '#lib/brand';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import AuthForm, { type FormMode } from '#lib/components/AuthForm.svelte';
+	import Mascot from '#lib/components/Mascot.svelte';
+	import { session } from '#lib/session.svelte';
+
+	/** Sign-in and sign-up share this screen; /signup opens it on the second. */
+	let { up = false }: { up?: boolean } = $props();
+
+	const setup = $derived(session.needsSetup);
+	const mode = $derived<FormMode>(setup ? 'setup' : up ? 'up' : 'in');
+	const next = $derived.by(() => {
+		const asked = page.url.searchParams.get('next') ?? '/';
+		return asked.startsWith('/') && !asked.startsWith('//') ? asked : '/';
+	});
+	const keep = $derived(next === '/' ? '' : `?next=${encodeURIComponent(next)}`);
+
+	// An account that was just created has nothing in it, so it goes straight
+	// to the welcome. Waiting for Home to load and decide shows an empty page
+	// first, which is the one thing the welcome exists to avoid. The route
+	// guard may get there first.
+	function done(how: FormMode) {
+		const to = how === 'in' ? next : `/welcome${keep}`;
+		void goto(to, { replaceState: true }).catch(() => {});
+	}
+
+	function swap(to: 'in' | 'up') {
+		void goto(`${to === 'up' ? '/signup' : '/login'}${keep}`, { replaceState: true });
+	}
+</script>
+
+<svelte:head>
+	<title>{pageTitle(setup ? 'Set up' : up ? 'Sign up' : 'Sign in')}</title>
+</svelte:head>
+
+<div class="screen">
+	<div class="card panel">
+		<div class="head">
+			<a class="mark" href="/" aria-label="{NAME}, front page"><Mascot pose="wave" size={112} /></a>
+			<h1 class="wordmark">{setup ? `Set up ${NAME}` : up ? `Join ${NAME}` : NAME}</h1>
+			<p class="muted">
+				{setup
+					? 'Choose the account you will sign in with.'
+					: up
+						? 'Track every film, show, anime, manga and book in one place.'
+						: BRAND.tagline}
+			</p>
+		</div>
+
+		{#if session.offline}
+			<p class="notice">Cannot reach the server.</p>
+		{/if}
+
+		{#key mode}
+			<AuthForm {mode} onDone={done} onSwitch={setup ? undefined : swap} />
+		{/key}
+	</div>
+</div>
+
+<style>
+	.screen {
+		min-height: 100dvh;
+		display: grid;
+		place-items: center;
+		padding: 24px;
+		position: relative;
+		overflow: hidden;
+	}
+
+	.panel {
+		position: relative;
+		width: min(100%, 390px);
+		padding: 30px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.head {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-bottom: 4px;
+	}
+
+	/* Pip says hello, sat a little into the card's top edge. */
+	.mark {
+		display: block;
+		margin: -18px 0 0;
+		filter: drop-shadow(0 10px 20px color-mix(in srgb, var(--accent) 30%, transparent));
+	}
+
+	h1 {
+		font-size: 1.6rem;
+	}
+
+	.head p {
+		font-size: 0.86rem;
+	}
+
+	.notice {
+		padding: 10px 13px;
+		border-radius: var(--radius-sm);
+		background: var(--bg-elev-2);
+		border: 1px solid var(--line-strong);
+		font-size: 0.84rem;
+	}
+</style>

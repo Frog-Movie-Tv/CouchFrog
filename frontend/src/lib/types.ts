@@ -175,6 +175,13 @@ export interface SearchItem {
 	in_library: Status | null;
 }
 
+/** One row of the front page someone signed out sees. */
+export interface FrontRow {
+	id: string;
+	name: string;
+	items: SearchItem[];
+}
+
 /** One "Because you watched" row on Home. */
 export interface BecauseRow {
 	seed: { id: number; name: string };
@@ -399,6 +406,18 @@ export interface AuthStatus {
 	tmdb_configured: boolean;
 	region: string;
 	version: string;
+	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
+	turnstile: string | null;
+	/** Whether the signed-in account's email is confirmed; null signed out. */
+	verified: boolean | null;
+	/** Addresses set on the server; each null until it is. */
+	links?: {
+		app: string | null;
+		api: string | null;
+		status: string | null;
+		calendar: string | null;
+		contact: string | null;
+	};
 }
 
 export interface Stats {
@@ -723,25 +742,18 @@ export interface ImportSummary {
 	failed: { tmdb_id: number | null; anilist_id?: number; error: string }[];
 }
 
-/** An invite link, as the admin page lists them. Never the code itself. */
-export interface Invite {
-	id: string;
-	role: 'admin' | 'user';
-	created_by: string | null;
-	created_at: string;
-	expires_at: string;
-	used_at: string | null;
-	used_by: string | null;
-	state: 'open' | 'used' | 'expired';
-}
-
-/** Shown once, when the link is made. */
 /** You, as Settings → Account shows it. */
 export interface Account {
 	id: number;
 	username: string;
 	role: 'owner' | 'admin' | 'user';
 	created_at: string;
+	/** Where confirmation and reset emails go; none for an account from before sign-up opened. */
+	email: string | null;
+	/** Whether that address has been confirmed. */
+	verified: boolean;
+	/** An address waiting for its link to be opened. */
+	pending_email: string | null;
 	profile_public: boolean;
 	two_factor: boolean;
 	display_name: string | null;
@@ -788,6 +800,10 @@ export interface PersonSummary {
 	display_name: string | null;
 	me: boolean;
 	avatar: boolean;
+	/** Whether you follow them. */
+	following?: boolean;
+	/** Whether they follow you. */
+	follows_you?: boolean;
 	/** The badges they show, in their order. */
 	badges: HeldBadge[];
 }
@@ -925,6 +941,9 @@ export interface AdminUser {
 	created_at: string;
 	titles: number;
 	last_sign_in: string | null;
+	email: string | null;
+	/** Whether their email is confirmed; accounts from before email count. */
+	verified: boolean;
 }
 
 export interface InstanceInfo {
@@ -1088,6 +1107,12 @@ export interface Profile {
 	joined: string;
 	public: boolean;
 	me: boolean;
+	/** Whether you follow them, and they you. */
+	following?: boolean;
+	follows_you?: boolean;
+	/** How many follow them, and how many they follow. */
+	followers?: number;
+	follows?: number;
 	/** They have books, and show their bookshelf. */
 	bookshelf?: boolean;
 	/** Absent on your own profile, and until five rated titles are shared. */
@@ -1132,13 +1157,6 @@ export interface Profile {
 export interface ResetLink {
 	code: string;
 	path: string;
-	expires_at: string;
-}
-
-export interface NewInvite {
-	code: string;
-	path: string;
-	role: 'admin' | 'user';
 	expires_at: string;
 }
 

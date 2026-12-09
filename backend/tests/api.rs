@@ -54,6 +54,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -212,7 +213,11 @@ async fn an_unknown_api_address_is_a_json_404_and_hashed_files_are_kept() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(kept.as_deref(), Some("public, max-age=31536000, immutable"));
     let (_, page) = cache(&h, "/library").await;
-    assert_eq!(page, None, "the page itself is asked for again");
+    assert_eq!(
+        page.as_deref(),
+        Some("no-cache"),
+        "the page itself is asked for again"
+    );
 }
 
 #[tokio::test]
@@ -478,12 +483,23 @@ async fn private_routes_are_closed_without_a_session() {
     for path in [
         "/api/library",
         "/api/library/stats",
-        "/api/search?q=heat",
-        "/api/titles/movie/550",
-        "/img/w342/abc.jpg",
+        "/api/home",
+        "/api/notifications",
+        "/api/account",
     ] {
         let (status, _) = h.get(path, None).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} should need auth");
+    }
+    // What exists is open to anyone: search, titles, pictures, Airing.
+    for path in [
+        "/api/search?q=heat",
+        "/api/titles/movie/550",
+        "/img/w342/abc.jpg",
+        "/api/airing",
+        "/api/front",
+    ] {
+        let (status, _) = h.get(path, None).await;
+        assert_ne!(status, StatusCode::UNAUTHORIZED, "{path} is open");
     }
 }
 
@@ -2953,8 +2969,9 @@ async fn home_continues_from_where_you_are() {
 // is the only thing an actual attacker can reach.
 // ---------------------------------------------------------------------------
 
-/// Two accounts: the owner from first-run, and a second one that joined with
-/// an invite the owner made. Returns a cookie for each.
+/// Two accounts: the owner from first-run, and a second one that signed up.
+/// They follow each other, as everyone did before sign-up opened. Returns a
+/// cookie for each.
 async fn two_accounts(h: &Harness) -> (String, String) {
     let (code, _, owner) = h
         .post(
@@ -2966,28 +2983,49 @@ async fn two_accounts(h: &Harness) -> (String, String) {
     assert_eq!(code, StatusCode::OK);
     let owner = owner.expect("setup signs the owner in");
 
-    let (code, invite, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
-    assert_eq!(code, StatusCode::OK, "{invite:?}");
-    let code_text = invite["code"].as_str().expect("an invite code").to_string();
+    let (code, body, guest) = sign_up(h, "zjef", "another-long-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    let guest = guest.expect("signing up signs you in");
+    for (who, whom) in [(&owner, "zjef"), (&guest, "mihai")] {
+        let (code, body, _) = h
+            .put(
+                &format!("/api/profiles/{whom}/follow"),
+                json!({}),
+                Some(who),
+            )
+            .await;
+        assert_eq!(code, StatusCode::OK, "{body:?}");
+    }
 
-    let (code, body, guest) = h
-        .post(
-            "/api/auth/register",
-            json!({
-                "username": "zjef",
-                "password": "another-long-pass",
-                "remember": true,
-                "invite": code_text,
-            }),
-            None,
+    (owner, guest)
+}
+
+/// A new account, signed up with an address of its own name.
+async fn sign_up(h: &Harness, name: &str, password: &str) -> (StatusCode, Value, Option<String>) {
+    h.post(
+        "/api/auth/signup",
+        json!({
+            "username": name,
+            "email": format!("{}@example.com", name.to_lowercase().replace(' ', "")),
+            "password": password,
+            "remember": true,
+        }),
+        None,
+    )
+    .await
+}
+
+/// Make an account an administrator, as the owner does in Administration.
+async fn promote(h: &Harness, owner: &str, name: &str) {
+    let id = user_id(h, name).await;
+    let (code, body, _) = h
+        .put(
+            &format!("/api/admin/users/{id}"),
+            json!({ "role": "admin" }),
+            Some(owner),
         )
         .await;
     assert_eq!(code, StatusCode::OK, "{body:?}");
-    let guest = guest.expect("joining signs you in");
-
-    (owner, guest)
 }
 
 /// A film, a show with one aired episode, and the owner's own history of both.
@@ -3287,22 +3325,25 @@ async fn only_administrators_reach_the_admin_routes() {
     let h = Harness::new().await;
     let (owner, guest) = two_accounts(&h).await;
 
-    let (code, _) = h.get("/api/invites", Some(&owner)).await;
+    let (code, _) = h.get("/api/admin/users", Some(&owner)).await;
     assert_eq!(code, StatusCode::OK);
 
-    let (code, body) = h.get("/api/invites", Some(&guest)).await;
+    let (code, body) = h.get("/api/admin/users", Some(&guest)).await;
     assert_eq!(code, StatusCode::FORBIDDEN, "{body:?}");
 
+    let id = user_id(&h, "mihai").await;
     let (code, _, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&guest))
+        .post(
+            &format!("/api/admin/users/{id}/clear-profile"),
+            json!({}),
+            Some(&guest),
+        )
         .await;
     assert_eq!(code, StatusCode::FORBIDDEN);
 
-    // Only the owner hands out administrator accounts.
-    let (code, _, _) = h
-        .post("/api/invites", json!({ "role": "admin" }), Some(&owner))
-        .await;
-    assert_eq!(code, StatusCode::OK);
+    // Invite links are gone for good.
+    let (code, _) = h.get("/api/invites", Some(&owner)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
 }
 
 // ---------------------------------------------------------------------------
@@ -3470,34 +3511,64 @@ async fn administrators_are_told_about_each_failure_once() {
 }
 
 #[tokio::test]
-async fn an_invite_works_once_and_there_is_no_open_sign_up() {
+async fn anyone_signs_up_with_a_name_and_an_address_of_their_own() {
     let h = Harness::new().await;
     let (owner, _) = two_accounts(&h).await;
 
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
-    let code_text = invite["code"].as_str().unwrap().to_string();
-
-    let join = |name: &str, code: String| {
+    let join = |name: &str, email: &str| {
         let body = json!({
             "username": name,
+            "email": email,
             "password": "yet-another-long-pass",
-            "invite": code,
         });
-        h.post("/api/auth/register", body, None)
+        h.post("/api/auth/signup", body, None)
     };
 
-    let (code, body, _) = join("first", code_text.clone()).await;
+    let (code, body, cookie) = join("first", "first@example.com").await;
     assert_eq!(code, StatusCode::OK, "{body:?}");
+    let first = cookie.expect("signing up signs you in");
+    // No mail relay here, so the address counts as confirmed at once.
+    assert_eq!(body["verify"], json!(false));
+    let (_, status) = h.get("/api/auth/status", Some(&first)).await;
+    assert_eq!(status["verified"], json!(true));
+    assert_eq!(status["role"], json!("user"));
 
-    // The same link a second time is refused.
-    let (code, body, _) = join("second", code_text).await;
-    assert_eq!(code, StatusCode::FORBIDDEN, "{body:?}");
+    // The same address again, however it is written, is refused.
+    let (code, body, _) = join("second", "FIRST@Example.com").await;
+    assert_eq!(code, StatusCode::CONFLICT, "{body:?}");
+    // So are names kept for the site, and addresses that delete themselves.
+    let (code, _, _) = join("admin", "a@example.com").await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = join("Couch_Frog", "b@example.com").await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = join("third", "c@mailinator.com").await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = join("fourth", "not an address").await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
 
-    // And a made-up code is no way in.
-    let (code, _, _) = join("third", "not-a-real-invite".into()).await;
-    assert_eq!(code, StatusCode::FORBIDDEN);
+    // A confirmed address signs in as well as the name does.
+    assert_eq!(
+        sign_in(&h, "first@example.com", "yet-another-long-pass")
+            .await
+            .0,
+        StatusCode::OK
+    );
+
+    // A new account follows nobody, and nobody sees it until they follow.
+    let (_, people) = h.get("/api/profiles", Some(&first)).await;
+    let names: Vec<&str> = people["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["username"].as_str())
+        .collect();
+    assert_eq!(names, vec!["first"]);
+    let (_, found) = h.get("/api/profiles?q=mih", Some(&first)).await;
+    assert_eq!(found["profiles"][0]["username"], json!("mihai"));
+    let (_, choosable) = h
+        .get("/api/people/choosable?kind=recommend", Some(&owner))
+        .await;
+    assert!(!choosable.to_string().contains("\"first\""), "{choosable}");
 
     // Setup stays closed now that the instance has accounts.
     let (code, _, _) = h
@@ -3508,6 +3579,19 @@ async fn an_invite_works_once_and_there_is_no_open_sign_up() {
         )
         .await;
     assert_eq!(code, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn sign_ups_from_one_address_are_held_to_five_an_hour() {
+    let h = Harness::new().await;
+    two_accounts(&h).await;
+    // two_accounts made one already.
+    for n in 0..4 {
+        let (code, body, _) = sign_up(&h, &format!("many{n}"), "a-long-enough-pass").await;
+        assert_eq!(code, StatusCode::OK, "{body:?}");
+    }
+    let (code, _, _) = sign_up(&h, "onetoomany", "a-long-enough-pass").await;
+    assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]
@@ -3690,38 +3774,12 @@ async fn setup_holds_a_new_name_to_the_limit_in_characters() {
 }
 
 #[tokio::test]
-async fn joining_holds_a_new_name_to_the_limit_and_keeps_the_invite() {
+async fn signing_up_holds_a_new_name_to_the_limit() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
-    let code = invite["code"].as_str().unwrap();
-
-    let (status, body, _) = h
-        .post(
-            "/api/auth/register",
-            json!({
-                "username": "x".repeat(21),
-                "password": "a-long-enough-pass",
-                "invite": code,
-            }),
-            None,
-        )
-        .await;
+    two_accounts(&h).await;
+    let (status, body, _) = sign_up(&h, &"x".repeat(21), "a-long-enough-pass").await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body:?}");
-
-    let (status, body, _) = h
-        .post(
-            "/api/auth/register",
-            json!({
-                "username": "x".repeat(20),
-                "password": "a-long-enough-pass",
-                "invite": code,
-            }),
-            None,
-        )
-        .await;
+    let (status, body, _) = sign_up(&h, &"x".repeat(20), "a-long-enough-pass").await;
     assert_eq!(status, StatusCode::OK, "{body:?}");
 }
 
@@ -3774,25 +3832,12 @@ async fn user_id(h: &Harness, username: &str) -> i64 {
     id
 }
 
-/// A third account, an administrator, invited by the owner.
+/// A third account, made an administrator by the owner.
 async fn an_admin(h: &Harness, owner: &str) -> String {
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "admin" }), Some(owner))
-        .await;
-    let (code, body, cookie) = h
-        .post(
-            "/api/auth/register",
-            json!({
-                "username": "boss",
-                "password": "a-third-long-pass",
-                "remember": true,
-                "invite": invite["code"],
-            }),
-            None,
-        )
-        .await;
+    let (code, body, cookie) = sign_up(h, "boss", "a-third-long-pass").await;
     assert_eq!(code, StatusCode::OK, "{body:?}");
-    cookie.expect("joining signs you in")
+    promote(h, owner, "boss").await;
+    cookie.expect("signing up signs you in")
 }
 
 async fn reset_link(h: &Harness, cookie: &str, id: i64) -> (StatusCode, Value) {
@@ -3836,15 +3881,8 @@ async fn a_reset_link_follows_the_rules_of_changing_an_account() {
     );
     assert_eq!(reset_link(&h, &owner, 9999).await.0, StatusCode::NOT_FOUND);
 
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "admin" }), Some(&owner))
-        .await;
-    h.post(
-        "/api/auth/register",
-        json!({ "username": "second", "password": "a-fourth-long-pass", "invite": invite["code"] }),
-        None,
-    )
-    .await;
+    sign_up(&h, "second", "a-fourth-long-pass").await;
+    promote(&h, &owner, "second").await;
     let second = user_id(&h, "second").await;
     assert_eq!(
         reset_link(&h, &admin, second).await.0,
@@ -4183,7 +4221,7 @@ async fn the_owner_can_make_their_own_link_from_the_server() {
 #[tokio::test]
 async fn renaming_asks_for_the_password_and_follows_the_rules_of_a_new_name() {
     let h = Harness::new().await;
-    let (owner, member) = two_accounts(&h).await;
+    let (_owner, member) = two_accounts(&h).await;
     let rename = |username: &str, password: &str| {
         h.put(
             "/api/account/username",
@@ -4224,16 +4262,7 @@ async fn renaming_asks_for_the_password_and_follows_the_rules_of_a_new_name() {
     assert_eq!(status_now["username"], json!("Émile"), "the session stays");
 
     // Case beyond ASCII is the same name too.
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
-    let (status, _, _) = h
-        .post(
-            "/api/auth/register",
-            json!({ "username": "émile", "password": "a-third-long-pass", "invite": invite["code"] }),
-            None,
-        )
-        .await;
+    let (status, _, _) = sign_up(&h, "émile", "a-third-long-pass").await;
     assert_eq!(status, StatusCode::CONFLICT);
 
     assert_eq!(
@@ -4556,7 +4585,7 @@ async fn a_large_import_lists_its_titles_a_card_each() {
 #[tokio::test]
 async fn names_differing_only_in_case_cannot_both_join_at_once() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
+    let (_owner, _) = two_accounts(&h).await;
     for round in 0..4 {
         let mut joins = Vec::new();
         for spelling in [
@@ -4564,19 +4593,22 @@ async fn names_differing_only_in_case_cannot_both_join_at_once() {
             format!("same{round}"),
             format!("SAME{round}"),
         ] {
-            let (_, invite, _) = h
-                .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-                .await;
             let router = h.router();
+            // Each from an address of its own: the sign-up limit is not
+            // what this is about.
             let req = Request::builder()
-                .uri("/api/auth/register")
+                .uri("/api/auth/signup")
                 .method("POST")
                 .header(header::CONTENT_TYPE, "application/json")
+                .header(
+                    "x-forwarded-for",
+                    format!("10.0.{round}.{}", spelling.len() + joins.len()),
+                )
                 .body(Body::from(
                     json!({
                         "username": spelling,
+                        "email": format!("{spelling}-{}@example.com", joins.len()),
                         "password": "a-long-enough-pass",
-                        "invite": invite["code"],
                     })
                     .to_string(),
                 ))
@@ -5079,16 +5111,7 @@ async fn administrators_manage_accounts_within_their_rank() {
 
     // A third account, joined as a user: the new administrator may disable it,
     // which signs it out at once, but may not promote it.
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
-    let (_, _, third) = h
-        .post(
-            "/api/auth/register",
-            json!({ "username": "third", "password": "third-long-pass", "invite": invite["code"] }),
-            None,
-        )
-        .await;
+    let (_, _, third) = sign_up(&h, "third", "third-long-pass").await;
     let third = third.unwrap();
     let (_, body) = h.get("/api/admin/users", Some(&guest)).await;
     let third_id = body["users"]
@@ -5191,11 +5214,12 @@ async fn a_profile_is_only_seen_when_its_owner_turns_it_on() {
     assert_eq!(body["username"], json!("mihai"));
     assert!(body["stats"]["films"].as_i64().unwrap() >= 1, "{body}");
 
-    // Never visible without an account on this instance.
-    assert_eq!(
-        h.get("/api/profiles/mihai", None).await.0,
-        StatusCode::UNAUTHORIZED
-    );
+    // A shown profile is open to visitors too, who follow nobody.
+    let (code, body) = h.get("/api/profiles/mihai", None).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["me"], json!(false));
+    assert_eq!(body["following"], json!(false));
+    assert_eq!(body["taste"], json!(null));
 }
 
 /// AniList sync merges: new titles are added, a status only moves forward,
@@ -5344,17 +5368,9 @@ async fn administrators_delete_accounts_within_their_rank() {
         Some(&owner),
     )
     .await;
-    let (_, invite, _) = h
-        .post("/api/invites", json!({ "role": "admin" }), Some(&owner))
-        .await;
-    let (_, _, third) = h
-        .post(
-            "/api/auth/register",
-            json!({ "username": "third", "password": "third-long-pass", "invite": invite["code"] }),
-            None,
-        )
-        .await;
+    let (_, _, third) = sign_up(&h, "third", "third-long-pass").await;
     assert!(third.is_some());
+    promote(&h, &owner, "third").await;
     let (_, body) = h.get("/api/admin/users", Some(&owner)).await;
     let third_id = body["users"]
         .as_array()
@@ -5493,7 +5509,11 @@ async fn profiles_carry_a_name_an_about_pins_and_pictures() {
     )
     .await;
     assert_eq!(h.get(&avatar, Some(&guest)).await.0, StatusCode::OK);
-    assert_eq!(h.get(&avatar, None).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        h.get(&avatar, None).await.0,
+        StatusCode::OK,
+        "a shown profile's picture is public"
+    );
 }
 
 #[tokio::test]
@@ -5708,9 +5728,9 @@ async fn search_finds_people_studios_and_characters() {
         "a character is pictured by their title, not by the actor's face"
     );
 
-    // Signed out: nothing.
+    // Signed out, search still answers: what exists is public.
     let (status, _) = h.get("/api/search/more?q=pond", None).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(status, StatusCode::OK);
 }
 
 /// Marking a whole show leaves specials alone unless they are named: a
@@ -6550,8 +6570,9 @@ async fn a_shared_library_goes_by_the_same_rule_as_the_profile() {
     let (code, _) = h.get("/api/profiles/mihai/library", Some(&owner)).await;
     assert_eq!(code, StatusCode::OK);
 
+    // A visitor is told no more than another account is.
     let (code, _) = h.get("/api/profiles/mihai/library", None).await;
-    assert_eq!(code, StatusCode::UNAUTHORIZED);
+    assert_eq!(code, StatusCode::NOT_FOUND);
 
     // Switched on: nothing else to turn on.
     h.put(
@@ -7108,12 +7129,12 @@ async fn the_airing_page_places_each_episode_on_the_viewers_day() {
     assert_eq!(theirs.total, 0);
 }
 
-/// The page's week answers behind the auth wall and says when nothing is built yet.
+/// The page's week answers anyone and says when nothing is built yet.
 #[tokio::test]
 async fn the_airing_week_says_when_it_is_not_ready() {
     let h = Harness::new().await;
     let (status, _) = h.get("/api/airing", None).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(status, StatusCode::OK);
     let (_, _, cookie) = h
         .post(
             "/api/auth/setup",
@@ -8490,4 +8511,142 @@ async fn search_leaves_out_what_is_not_worth_listing() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+/// Following is one way and only ever your own: who you follow is whose
+/// watching you see, and recommending needs both ways.
+#[tokio::test]
+async fn following_is_one_way_and_recommending_needs_both() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    let (_, _, newcomer) = sign_up(&h, "newcomer", "a-long-enough-pass").await;
+    let newcomer = newcomer.unwrap();
+
+    let (code, _, _) = h
+        .put("/api/profiles/newcomer/follow", json!({}), Some(&newcomer))
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "not yourself");
+    let (code, _, _) = h
+        .put(
+            "/api/profiles/nobody-here/follow",
+            json!({}),
+            Some(&newcomer),
+        )
+        .await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+
+    let (code, _, _) = h
+        .put("/api/profiles/mihai/follow", json!({}), Some(&newcomer))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (_, profile) = h.get("/api/profiles/mihai", Some(&newcomer)).await;
+    assert_eq!(profile["following"], json!(true), "{profile}");
+    assert_eq!(profile["follows_you"], json!(false), "{profile}");
+    let (_, theirs) = h.get("/api/profiles/newcomer", Some(&owner)).await;
+    assert_eq!(theirs["follows_you"], json!(true), "{theirs}");
+
+    // One way is not enough to send a recommendation.
+    let (_, people) = h
+        .get("/api/people/choosable?kind=recommend", Some(&owner))
+        .await;
+    assert!(!people.to_string().contains("newcomer"), "{people}");
+    h.put("/api/profiles/newcomer/follow", json!({}), Some(&owner))
+        .await;
+    let (_, people) = h
+        .get("/api/people/choosable?kind=recommend", Some(&owner))
+        .await;
+    assert!(people.to_string().contains("newcomer"), "{people}");
+
+    // Twice is still once, and unfollowing is undone the same way.
+    let (code, _, _) = h
+        .put("/api/profiles/mihai/follow", json!({}), Some(&newcomer))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, _, _) = h
+        .delete("/api/profiles/mihai/follow", Some(&newcomer))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (_, profile) = h.get("/api/profiles/mihai", Some(&newcomer)).await;
+    assert_eq!(profile["following"], json!(false), "{profile}");
+    let (code, _, _) = h.delete("/api/profiles/mihai/follow", None).await;
+    assert_eq!(code, StatusCode::UNAUTHORIZED);
+}
+
+/// Someone signed out reads what exists, at a pace a person browses.
+#[tokio::test]
+async fn a_visitor_is_held_to_a_browsing_pace_and_an_account_is_not() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    let mut refused = None;
+    for n in 0..200 {
+        let (status, _) = h.get("/api/airing", None).await;
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            refused = Some(n);
+            break;
+        }
+    }
+    assert_eq!(refused, Some(120), "the 121st request in a minute waits");
+    let (status, _) = h.get("/api/airing", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK, "a session is never counted");
+    // Pictures are counted apart, so the page's posters still load.
+    let (status, _) = h.get("/img/w342/abc.jpg", None).await;
+    assert_ne!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Each page is served with its own head, which is what a link preview and
+/// a search engine read; without a public address nothing asks to be listed.
+#[tokio::test]
+async fn each_page_is_served_with_a_head_of_its_own() {
+    let h = Harness::new().await;
+    let built = h._dir.path().join("static");
+    std::fs::create_dir_all(&built).unwrap();
+    std::fs::write(
+        built.join("index.html"),
+        "<!doctype html><head><!-- brand: x -->\n<title>old</title>\n<!-- /brand --></head>",
+    )
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, release_date, overview) VALUES
+            (1, 'movie', 11, 'Pond & Lily', '2001-01-01', 'A frog finds a lily pad.')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let router = h.router();
+    let page = |path: &'static str| {
+        let router = router.clone();
+        async move {
+            let req = Request::builder().uri(path).body(Body::empty()).unwrap();
+            let res = router.oneshot(req).await.unwrap();
+            let robots = res
+                .headers()
+                .get("x-robots-tag")
+                .map(|v| v.to_str().unwrap().to_string());
+            let body = res.into_body().collect().await.unwrap().to_bytes();
+            (String::from_utf8(body.to_vec()).unwrap(), robots)
+        }
+    };
+
+    let (html, robots) = page("/t/1").await;
+    assert!(html.contains("<title>Pond &amp; Lily (2001)"), "{html}");
+    assert!(html.contains("A frog finds a lily pad."), "{html}");
+    assert!(html.contains("application/ld+json"), "{html}");
+    assert!(!html.contains("<title>old</title>"), "{html}");
+    assert!(robots.unwrap().contains("noindex"), "no public address set");
+
+    let (html, _) = page("/library").await;
+    assert!(
+        html.contains("noindex"),
+        "a personal page is never listed: {html}"
+    );
+
+    let (status, _) = h.get("/sitemap.xml", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "no address, no sitemap");
+    let req = Request::builder()
+        .uri("/robots.txt")
+        .body(Body::empty())
+        .unwrap();
+    let res = h.router().oneshot(req).await.unwrap();
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
 }

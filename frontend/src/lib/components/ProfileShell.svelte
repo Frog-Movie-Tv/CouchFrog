@@ -39,8 +39,10 @@
 	let loading = $state(true);
 	let failed = $state<Failure | null>(null);
 
+	// Read again on signing in or out: whether you follow them changes.
 	$effect(() => {
-		if (session.authenticated && username) load(username);
+		void session.authenticated;
+		if (username) load(username);
 	});
 
 	let token = 0;

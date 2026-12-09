@@ -44,6 +44,7 @@ impl Harness {
             fanart: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
+            turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),
             mdblist: None,
         };
@@ -129,24 +130,32 @@ async fn two_accounts(h: &Harness) -> (String, String) {
         .await;
     assert_eq!(code, StatusCode::OK);
     let owner = owner.unwrap();
-    let (_, invite) = h
-        .post("/api/invites", json!({ "role": "user" }), Some(&owner))
-        .await;
     let (code, body, member, _) = h
         .send(
             "POST",
-            "/api/auth/register",
+            "/api/auth/signup",
             Some(json!({
                 "username": "zjef",
+                "email": "zjef@example.com",
                 "password": "another-long-pass",
                 "remember": true,
-                "invite": invite["code"],
             })),
             None,
         )
         .await;
     assert_eq!(code, StatusCode::OK, "{body:?}");
-    (owner, member.unwrap())
+    let member = member.unwrap();
+    // They follow each other, as everyone did before sign-up opened.
+    for (who, whom) in [(&owner, "zjef"), (&member, "mihai")] {
+        h.send(
+            "PUT",
+            &format!("/api/profiles/{whom}/follow"),
+            Some(json!({})),
+            Some(who),
+        )
+        .await;
+    }
+    (owner, member)
 }
 
 async fn id_of(h: &Harness, username: &str) -> i64 {

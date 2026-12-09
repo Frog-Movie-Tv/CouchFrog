@@ -313,14 +313,14 @@ pub async fn mine(auth: Auth, State(state): State<AppState>) -> AppResult<Json<V
 /// badge Frog gives on its own that is still to come, with how far along the
 /// holder is when the viewer is the holder.
 pub async fn everything(
-    auth: Auth,
+    viewer: crate::auth::Viewer,
     State(state): State<AppState>,
     Path(username): Path<String>,
 ) -> AppResult<Json<Value>> {
     let pool = &state.pool;
-    let row = crate::profiles::visible(pool, auth.user_id(), &username).await?;
+    let row = crate::profiles::visible(pool, viewer.user_id(), &username).await?;
     let (user_id, username) = (row.0, row.1);
-    let own = user_id == auth.user_id();
+    let own = user_id == viewer.user_id();
     let held = badges::held(pool, user_id, true).await?;
     let holding: std::collections::HashSet<i64> = held.iter().map(|b| b.id).collect();
     // Every badge held, whoever looks: `shown` is only what sits beside the name.

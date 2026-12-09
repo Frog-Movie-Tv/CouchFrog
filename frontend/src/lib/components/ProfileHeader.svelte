@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
-	import { img } from '#lib/api';
+	import { api, img } from '#lib/api';
+	import { session } from '#lib/session.svelte';
+	import { toasts } from '#lib/toast.svelte';
 	import Avatar from './Avatar.svelte';
 	import Badges from './Badges.svelte';
 	import Icon from './Icon.svelte';
@@ -35,6 +37,32 @@
 			: (profile.banner_top_position ?? profile.banner_position)) ?? undefined
 	);
 	let opened = $state(false);
+
+	let busy = $state(false);
+	/** What a click here changed, for this profile only: the page's copy is the shell's. */
+	let changed = $state<{ username: string; following: boolean; followers: number } | null>(null);
+	const mine = $derived(changed?.username === profile.username ? changed : null);
+	const following = $derived(mine?.following ?? profile.following ?? false);
+	const followers = $derived(mine?.followers ?? profile.followers);
+
+	// Asking to follow while signed out signs in first and then follows
+	// (`api.ts`), so the button reads the answer rather than guessing.
+	async function toggleFollow() {
+		busy = true;
+		try {
+			const r = await (following ? api.unfollow(profile.username) : api.follow(profile.username));
+			const before = followers ?? 0;
+			changed = {
+				username: profile.username,
+				following: r.following,
+				followers: r.following === following ? before : Math.max(0, before + (r.following ? 1 : -1))
+			};
+		} catch (e) {
+			toasts.error(e);
+		} finally {
+			busy = false;
+		}
+	}
 	backCloses(
 		() => opened,
 		() => (opened = false)
@@ -51,7 +79,9 @@
 			: []),
 		{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` },
 		{ id: 'badges', label: 'Badges', href: `${base}/badges` },
-		...(profile.me ? [] : [{ id: 'compare', label: 'Compare', href: `${base}/compare` }])
+		...(profile.me || !session.authenticated
+			? []
+			: [{ id: 'compare', label: 'Compare', href: `${base}/compare` }])
 	] as { id: ProfileTab; label: string; href: string }[]);
 </script>
 
@@ -89,7 +119,14 @@
 				<p class="faint handle">
 					<span class="at" title="@{profile.username}">@{profile.username}</span>
 					<span>· joined {prettyDate(profile.joined)}</span>
+					{#if profile.follows_you}<span>· Follows you</span>{/if}
 				</p>
+				{#if followers !== undefined}
+					<p class="faint counts">
+						<span><strong>{followers}</strong> {followers === 1 ? 'follower' : 'followers'}</span>
+						<span><strong>{profile.follows ?? 0}</strong> following</span>
+					</p>
+				{/if}
 				{#if profile.taste}
 					<p class="taste" title={`From the ${profile.taste.shared} titles you have both rated`}>
 						<strong>{profile.taste.percent}%</strong> taste match
@@ -100,6 +137,11 @@
 				<a class="btn ghost edit" href="{base}?edit">
 					<Icon name="pencil" size={15} /> Edit profile
 				</a>
+			{:else}
+				<button class="btn edit" class:primary={!following} disabled={busy} onclick={toggleFollow}>
+					{#if !following}<Icon name="user-plus" size={15} />{/if}
+					{following ? 'Following' : 'Follow'}
+				</button>
 			{/if}
 		</div>
 
@@ -335,6 +377,17 @@
 	.edit {
 		flex: none;
 		margin-bottom: 8px;
+	}
+
+	.counts {
+		display: flex;
+		gap: 14px;
+		margin: 2px 0 0;
+		font-size: 0.86rem;
+	}
+
+	.counts strong {
+		color: var(--text);
 	}
 
 	.bio,

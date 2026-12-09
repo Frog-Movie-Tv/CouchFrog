@@ -404,11 +404,14 @@ await page.screenshot({ path: join(out, '3d-mascots.png') });
 await page.getByRole('button', { name: 'Classic', exact: true }).click();
 
 console.log('\n== Deleting an account ==');
-const invite = await call('POST', '/api/invites', { role: 'user' });
-await fetch(`${BASE}/api/auth/register`, {
+await fetch(`${BASE}/api/auth/signup`, {
 	method: 'POST',
 	headers: { 'content-type': 'application/json' },
-	body: JSON.stringify({ username: 'passing', password: 'passing-password', invite: invite.code })
+	body: JSON.stringify({
+		username: 'passing',
+		email: 'passing@example.test',
+		password: 'passing-password'
+	})
 });
 await page.goto(`${BASE}/admin`);
 await page.getByRole('button', { name: 'Delete passing' }).click();

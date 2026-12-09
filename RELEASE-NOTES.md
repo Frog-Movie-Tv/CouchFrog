@@ -13,6 +13,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Highlights
 
+- **Open to everyone.** Anyone can look around: titles, people, search and
+  what is airing, no account needed. Signing up takes a name, an email and
+  a password, and anything you click before then is done as soon as you
+  are in. Follow people to see what they watch.
+
 - **Meet CouchFrog.** A new name and a new wordmark, with a sharper frog
   for the icon, the tab and the toolbar. Links you share now show a card
   of their own.

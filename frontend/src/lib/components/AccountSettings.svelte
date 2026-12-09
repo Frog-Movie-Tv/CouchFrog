@@ -21,6 +21,10 @@
 	let fresh = $state('');
 	let busy = $state(false);
 
+	let mailing = $state(false);
+	let newEmail = $state('');
+	let emailPassword = $state('');
+
 	let leaving = $state(false);
 	let leavePassword = $state('');
 
@@ -67,6 +71,40 @@
 			await session.refresh();
 			account = await api.account();
 			toasts.push('Username changed');
+		} catch (e) {
+			toasts.error(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	function startEmail() {
+		newEmail = account?.pending_email ?? account?.email ?? '';
+		mailing = true;
+	}
+
+	async function changeEmail(event: SubmitEvent) {
+		event.preventDefault();
+		busy = true;
+		try {
+			const { verify } = await api.setEmail(newEmail.trim(), emailPassword);
+			emailPassword = '';
+			mailing = false;
+			account = await api.account();
+			await session.refresh();
+			toasts.push(verify ? `Check ${newEmail.trim()} for a link to confirm it` : 'Email saved');
+		} catch (e) {
+			toasts.error(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function resend() {
+		busy = true;
+		try {
+			await api.resendVerification();
+			toasts.push('Sent. The link works for an hour.');
 		} catch (e) {
 			toasts.error(e);
 		} finally {
@@ -224,6 +262,62 @@
 					<button type="button" class="btn ghost" onclick={() => (renaming = false)}>Cancel</button>
 					<button class="btn primary" disabled={busy || !newName.trim() || !renamePassword}
 						>Save username</button
+					>
+				</div>
+			</form>
+		{/if}
+	</div>
+
+	<div class="row column">
+		<div class="top">
+			<span class="tile" aria-hidden="true"><Icon name="envelope" size={18} /></span>
+			<span class="label">
+				<strong>Email</strong>
+				<span class="faint">
+					{#if account?.pending_email}
+						Waiting for you to confirm {account.pending_email}.
+					{:else if account?.email}
+						{account.email}{account.verified ? '' : ' · not confirmed yet'}
+					{:else}
+						For confirming changes and getting back in if you forget your password.
+					{/if}
+				</span>
+			</span>
+			{#if !mailing}
+				{#if account?.pending_email || (account?.email && !account.verified)}
+					<button class="btn ghost" disabled={busy} onclick={resend}>Send again</button>
+				{/if}
+				<button class="btn" onclick={startEmail}>{account?.email ? 'Change' : 'Add'}</button>
+			{/if}
+		</div>
+		{#if mailing}
+			<form class="password" onsubmit={changeEmail}>
+				<label class="field">
+					<span>Email</span>
+					<input
+						class="input"
+						type="email"
+						autocomplete="email"
+						autocapitalize="none"
+						spellcheck="false"
+						bind:value={newEmail}
+						required
+					/>
+				</label>
+				<label class="field">
+					<span>Current password</span>
+					<input
+						class="input"
+						type="password"
+						autocomplete="current-password"
+						bind:value={emailPassword}
+						required
+					/>
+				</label>
+				<div class="actions">
+					<button type="button" class="btn ghost" onclick={() => (mailing = false)}>Cancel</button>
+					<button class="btn primary" disabled={busy || !newEmail.trim() || !emailPassword}
+						>Save email</button
 					>
 				</div>
 			</form>

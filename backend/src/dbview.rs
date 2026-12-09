@@ -40,6 +40,7 @@ pub const HIDDEN: &[(&str, &str, Hide)] = &[
     ("api_token", "token_hash", Hide::Secret),
     ("invite", "code_hash", Hide::Secret),
     ("password_reset", "code_hash", Hide::Secret),
+    ("email_verification", "code_hash", Hide::Secret),
     ("recovery_code", "code_hash", Hide::Secret),
     ("anilist_link", "token", Hide::Secret),
     // The OAuth state is what proves a returning AniList sign-in is ours.

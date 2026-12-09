@@ -432,6 +432,94 @@ impl FromRequestParts<AppState> for Auth {
     }
 }
 
+/// Whoever is asking, signed in or not, for the pages anyone may read:
+/// search, titles, people, studios, Airing. Signed out it is nobody
+/// (`NOBODY`, an id no account has), so every personal read answers nothing
+/// and nothing personal can be written. A visitor is held to
+/// `Throttle::for_visitors` by address, because what they read costs TMDB
+/// and AniList calls every account shares.
+pub struct Viewer(pub Option<Auth>);
+
+/// The id a visitor reads as: AUTOINCREMENT starts at 1, so no account has it.
+pub const NOBODY: i64 = 0;
+
+impl Viewer {
+    pub fn user_id(&self) -> i64 {
+        self.0.as_ref().map_or(NOBODY, Auth::user_id)
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// For the parts of a public page that need an account.
+    pub fn require(self) -> AppResult<Auth> {
+        self.0.ok_or(AppError::Unauthorised)
+    }
+}
+
+impl FromRequestParts<AppState> for Viewer {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if let Some(token) = token_from_headers(&parts.headers) {
+            if let Some(identity) = session_user(&state.pool, &token).await {
+                return Ok(Viewer(Some(Auth { identity, token })));
+            }
+        }
+        let peer = parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0);
+        let client = client_key(&parts.headers, peer);
+        state
+            .visitors
+            .admit(&crate::throttle::visitor_keys(&client))
+            .map_err(|wait| {
+                AppError::TooManyRequests(format!(
+                    "Slow down a little. Try again in {wait} seconds, or sign in."
+                ))
+            })?;
+        Ok(Viewer(None))
+    }
+}
+
+/// Anyone may look at a picture: a session passes, a visitor is counted
+/// against the picture limit, which is wider than the page one.
+pub struct Glance;
+
+impl FromRequestParts<AppState> for Glance {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if let Some(token) = token_from_headers(&parts.headers) {
+            if session_user(&state.pool, &token).await.is_some() {
+                return Ok(Glance);
+            }
+        }
+        let peer = parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0);
+        let client = client_key(&parts.headers, peer);
+        state
+            .pictures
+            .admit(&crate::throttle::picture_keys(&client))
+            .map_err(|wait| {
+                AppError::TooManyRequests(format!(
+                    "Slow down a little. Try again in {wait} seconds."
+                ))
+            })?;
+        Ok(Glance)
+    }
+}
+
 /// Same as `Auth`, but refuses anyone below administrator. Using it in the
 /// route table means an admin-only endpoint cannot forget the check.
 pub struct AdminAuth(pub Auth);
@@ -470,30 +558,41 @@ pub async fn avatar_changed_at(pool: &SqlitePool, user_id: i64) -> AppResult<Opt
 /// (id, username, password hash, totp secret, disabled)
 pub type LoginRow = (i64, String, String, Option<String>, i64);
 
-/// The account a name signs in to. NOCASE so signing in is not a spelling
-/// test, and one row per username.
+/// The account a name or a confirmed email signs in to. NOCASE so signing
+/// in is not a spelling test, and one row per username. An address only
+/// counts once confirmed, so nobody signs in with someone else's by
+/// claiming it first.
 pub async fn sign_in_row(pool: &SqlitePool, username: &str) -> AppResult<Option<LoginRow>> {
     Ok(sqlx::query_as(
         "SELECT id, username, password_hash, totp_secret, disabled
-           FROM app_user WHERE username = ? COLLATE NOCASE",
+           FROM app_user
+          WHERE username = ?1 COLLATE NOCASE
+             OR (instr(?1, '@') > 0 AND lower(email) = lower(?1)
+                 AND email_verified_at IS NOT NULL)
+          ORDER BY username = ?1 COLLATE NOCASE DESC
+          LIMIT 1",
     )
     .bind(username.trim())
     .fetch_optional(pool)
     .await?)
 }
 
-/// A new account with a hashed password. Returns its id. Its profile is
-/// shown to the others here from the start, as a profile on a small invited
-/// instance is meant to be. Nothing hides it: there is no switch for it.
+/// A new account with a hashed password. Returns its id. Its profile can be
+/// opened by anyone signed in; who sees its watching is who follows it. It
+/// counts as confirmed, as the owner made at setup does; sign-up takes that
+/// back until its email is (`signup::keep_unconfirmed`).
 pub async fn insert_user(pool: &SqlitePool, name: &str, hash: &str, role: Role) -> AppResult<i64> {
+    let now = Utc::now().stamp();
     let row: (i64,) = sqlx::query_as(
-        "INSERT INTO app_user (username, password_hash, role, created_at, profile_public)
-         VALUES (?, ?, ?, ?, 1) RETURNING id",
+        "INSERT INTO app_user (username, password_hash, role, created_at, profile_public,
+                               email_verified_at)
+         VALUES (?, ?, ?, ?, 1, ?) RETURNING id",
     )
     .bind(name)
     .bind(hash)
     .bind(role.as_db())
-    .bind(Utc::now().stamp())
+    .bind(&now)
+    .bind(&now)
     .fetch_one(pool)
     .await?;
     Ok(row.0)

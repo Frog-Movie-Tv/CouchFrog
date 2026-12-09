@@ -501,6 +501,28 @@ impl Tmdb {
         .await
     }
 
+    /// This week's trending films or shows alone, for the front page's rows.
+    pub async fn trending_of(&self, kind: &str) -> AppResult<Value> {
+        self.get(
+            &format!("/trending/{kind}/week"),
+            &[],
+            Duration::hours(ttl::TRENDING_HOURS),
+        )
+        .await
+    }
+
+    /// The films or shows the most people have rated, ever: the front
+    /// page's all-time popular, which "top rated" is not (it favours small
+    /// titles a few people love).
+    pub async fn most_voted(&self, kind: &str) -> AppResult<Value> {
+        self.get(
+            &format!("/discover/{kind}"),
+            &[("sort_by", "vote_count.desc".into())],
+            Duration::hours(24),
+        )
+        .await
+    }
+
     /// TMDB's best rated films or shows of all time, by its own voters.
     pub async fn top_rated(&self, kind: &str, page: u32) -> AppResult<Value> {
         self.get(

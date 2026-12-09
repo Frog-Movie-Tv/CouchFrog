@@ -5,12 +5,12 @@ use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 
-use crate::auth::Auth;
+use crate::auth::Glance;
 use crate::error::AppResult;
 use crate::state::AppState;
 
 pub async fn proxy(
-    _: Auth,
+    _: Glance,
     State(state): State<AppState>,
     Path((size, path)): Path<(String, String)>,
 ) -> AppResult<impl IntoResponse> {
@@ -25,7 +25,7 @@ pub async fn proxy(
     // TMDB image paths are content-addressed, so these never change.
     headers.insert(
         header::CACHE_CONTROL,
-        HeaderValue::from_static("private, max-age=31536000, immutable"),
+        HeaderValue::from_static("public, max-age=31536000, immutable"),
     );
 
     Ok((StatusCode::OK, headers, bytes))

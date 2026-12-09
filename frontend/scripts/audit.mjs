@@ -179,6 +179,8 @@ const ROUTES = [
 	'/settings',
 	'/import',
 	'/about',
+	'/privacy',
+	'/terms',
 	'/whats-new',
 	'/reset',
 	'/admin',
@@ -190,6 +192,23 @@ const ROUTES = [
 	'/title/tv/95396',
 	'/title/movie/157336',
 	'/person/73457'
+];
+
+/** What someone without an account may open, each without being sent to sign in. */
+const VISITOR_ROUTES = [
+	'/',
+	'/search?q=interstellar',
+	'/calendar',
+	'/title/movie/157336',
+	'/person/73457',
+	'/people/audit',
+	'/people/audit/library',
+	'/privacy',
+	'/terms',
+	'/about',
+	'/whats-new',
+	'/signup',
+	'/login'
 ];
 
 /**
@@ -287,6 +306,44 @@ for (const viewport of [
 		}
 		await page.waitForTimeout(3000);
 	}
+
+	// Signed out: the front page and everything a visitor may open, with
+	// the same policy, and nothing they open asking for an account.
+	const visitor = await browser.newContext({
+		viewport: { width: viewport.width, height: viewport.height },
+		colorScheme: 'dark',
+		serviceWorkers: 'block'
+	});
+	const visitorBlocked = await enforceDeployedCsp(visitor, BASE);
+	const outside = await visitor.newPage();
+	outside.on('console', (msg) => {
+		if (msg.type() === 'error')
+			problems.push(`[${viewport.name}, signed out] console: ${msg.text()}`);
+	});
+	outside.on('pageerror', (err) =>
+		problems.push(`[${viewport.name}, signed out] uncaught: ${err.message}`)
+	);
+	outside.on('response', (res) => {
+		if (res.status() >= 400) {
+			problems.push(
+				`[${viewport.name}, signed out] HTTP ${res.status()} ${new URL(res.url()).pathname}`
+			);
+		}
+	});
+	for (const route of VISITOR_ROUTES) {
+		await outside
+			.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: 20000 })
+			.catch((e) => {
+				problems.push(`[${viewport.name}, signed out] ${route} failed to load: ${e.message}`);
+			});
+		await outside.waitForTimeout(1400);
+		const at = new URL(outside.url()).pathname;
+		if (at === '/login' && route !== '/login') {
+			problems.push(`[${viewport.name}, signed out] ${route} sent a visitor to sign in`);
+		}
+	}
+	for (const b of visitorBlocked) problems.push(`[${viewport.name}, signed out] CSP blocked ${b}`);
+	await visitor.close();
 
 	// Can a service worker actually register here, under the same policy?
 	const { ctx: workerContext, blocked: workerBlocked } = await signedIn({});

@@ -34,6 +34,9 @@ pub enum AppError {
     /// Open Library or Wikidata, where books and their adaptations come from.
     #[error("book source request failed: {0}")]
     Books(String),
+    /// Something outside Frog that the person can wait out: the mail relay.
+    #[error("{0}")]
+    Unavailable(String),
     #[error(transparent)]
     Db(#[from] sqlx::Error),
     #[error(transparent)]
@@ -53,7 +56,9 @@ impl AppError {
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
-            AppError::TmdbUnconfigured => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::TmdbUnconfigured | AppError::Unavailable(_) => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             AppError::Tmdb(_) | AppError::AniList(_) | AppError::Books(_) => {
                 StatusCode::BAD_GATEWAY
             }

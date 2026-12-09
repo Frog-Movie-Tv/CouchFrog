@@ -41,6 +41,28 @@ const RESET_WINDOW: Duration = Duration::from_secs(10 * 60);
 const TOKEN_ATTEMPTS: usize = 20;
 const TOKEN_WINDOW: Duration = Duration::from_secs(10 * 60);
 
+/// New accounts from one address in an hour. A household signing up
+/// together fits; a script making accounts does not.
+const SIGN_UP_ATTEMPTS: usize = 5;
+const SIGN_UP_WINDOW: Duration = Duration::from_secs(60 * 60);
+
+/// Requests a minute from one address with no account. Reading pages signed
+/// out costs TMDB and AniList calls that every account shares, so a visitor
+/// gets what browsing needs (a title page is a handful) and a scraper does
+/// not. Fewer keys are held than for sign-in: each holds up to this many
+/// moments.
+const VISITOR_REQUESTS: usize = 120;
+const VISITOR_WINDOW: Duration = Duration::from_secs(60);
+const VISITOR_KEYS: usize = 2_000;
+
+/// Pictures a visitor may ask for in a minute. A front page is about a
+/// hundred posters, so they are counted apart from pages.
+const PICTURE_REQUESTS: usize = 600;
+
+/// Confirmation emails one account may ask for in an hour.
+const EMAIL_SENDS: usize = 4;
+const EMAIL_WINDOW: Duration = Duration::from_secs(60 * 60);
+
 fn key(kind: &str, value: &str) -> Key {
     Sha256::new()
         .chain_update(kind)
@@ -71,6 +93,26 @@ pub fn token_keys(client: &str) -> [Key; 1] {
     [key("token", client)]
 }
 
+/// Who to throttle at sign-up: the address, as there is no account yet.
+pub fn sign_up_keys(client: &str) -> [Key; 1] {
+    [key("sign-up", client)]
+}
+
+/// Who to throttle when nobody is signed in.
+pub fn visitor_keys(client: &str) -> [Key; 1] {
+    [key("visitor", client)]
+}
+
+/// Who to throttle asking for pictures when nobody is signed in.
+pub fn picture_keys(client: &str) -> [Key; 1] {
+    [key("picture", client)]
+}
+
+/// Who to throttle asking for confirmation emails: the account.
+pub fn email_keys(user_id: i64) -> [Key; 1] {
+    [key("email", &user_id.to_string())]
+}
+
 pub struct Throttle {
     limit: usize,
     window: Duration,
@@ -93,6 +135,22 @@ impl Throttle {
 
     pub fn for_tokens() -> Self {
         Self::new(TOKEN_ATTEMPTS, TOKEN_WINDOW)
+    }
+
+    pub fn for_sign_ups() -> Self {
+        Self::new(SIGN_UP_ATTEMPTS, SIGN_UP_WINDOW)
+    }
+
+    pub fn for_visitors() -> Self {
+        Self::with_cap(VISITOR_REQUESTS, VISITOR_WINDOW, VISITOR_KEYS)
+    }
+
+    pub fn for_pictures() -> Self {
+        Self::with_cap(PICTURE_REQUESTS, VISITOR_WINDOW, VISITOR_KEYS)
+    }
+
+    pub fn for_emails() -> Self {
+        Self::new(EMAIL_SENDS, EMAIL_WINDOW)
     }
 
     fn with_cap(limit: usize, window: Duration, cap: usize) -> Self {

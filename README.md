@@ -207,10 +207,11 @@ CouchFrog assumes everyone on it wants to be left alone, including from each oth
 - **Your library is yours.** Ratings, episodes, diary, shelves and settings
   belong to your account. Nobody else on CouchFrog can see them, and that
   is enforced on every request, not just hidden in the interface.
-- **Invitation only.** There is no sign-up page. An administrator makes a link
-  that works once and expires; without one there is no way in.
-- **Nothing is public.** Every page needs an account. CouchFrog asks search engines
-  not to index it and serves a `robots.txt` that refuses everything.
+- **Look around first.** Titles, people, search and what is airing are open
+  to anyone. Your library, diary, notes and settings need an account, and
+  signing up takes a name, an email address and a password.
+- **Nothing tracks you.** No ads, no analytics, no third-party cookies, so
+  there is no cookie banner.
 - **Sharing is something you switch on.** A profile lets others _on CouchFrog_
   see your library, but not your notes. It starts off, and it is never visible
   outside.
@@ -263,10 +264,10 @@ on.
 
 <br>
 
-Only if you let them, and only people who already have an account on the same
-CouchFrog. Turn on your profile and they can see your picture, your badges, your whole library
-and ratings, your pinned titles and your totals, but not your notes. It starts switched off, and nothing is ever
-visible to anyone without an account.
+Your profile shows your picture, your badges, your library and ratings, your
+pinned titles and your totals, but never your notes. Follow someone and what
+they watch shows up on your Home and in Activity; following is one way, and
+recommending a title needs both.
 
 </details>
 

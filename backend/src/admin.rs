@@ -6,21 +6,61 @@ use sqlx::SqlitePool;
 use crate::auth::Role;
 use crate::error::AppResult;
 
-/// (id, username, role, disabled, created_at, titles tracked, last sign-in)
-pub type UserRow = (i64, String, String, bool, String, i64, Option<String>);
+/// (id, username, role, disabled, created_at, titles tracked, last sign-in,
+/// email, confirmed)
+pub type UserRow = (
+    i64,
+    String,
+    String,
+    bool,
+    String,
+    i64,
+    Option<String>,
+    Option<String>,
+    bool,
+);
 
-/// Every account, the owner first, then administrators, then by name.
-pub async fn users(pool: &SqlitePool) -> AppResult<Vec<UserRow>> {
+/// How many accounts one listing shows: sign-up is open, so the list is
+/// found by name rather than read whole.
+const USERS_SHOWN: i64 = 200;
+
+/// Accounts whose name or email holds `find`, or every account when it is
+/// empty: the owner first, then administrators, then by name.
+pub async fn users(pool: &SqlitePool, find: &str) -> AppResult<Vec<UserRow>> {
+    let pattern = format!(
+        "%{}%",
+        find.trim().to_lowercase().replace(['\\', '%', '_'], "")
+    );
     Ok(sqlx::query_as(
         "SELECT u.id, u.username, u.role, u.disabled, u.created_at,
                 (SELECT COUNT(*) FROM library_entry l WHERE l.user_id = u.id),
-                u.last_sign_in_at
+                u.last_sign_in_at, u.email, u.email_verified_at IS NOT NULL
            FROM app_user u
+          WHERE lower(u.username) LIKE ?1 OR lower(COALESCE(u.email, '')) LIKE ?1
           ORDER BY CASE u.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
-                   u.username COLLATE NOCASE",
+                   u.username COLLATE NOCASE
+          LIMIT ?2",
     )
+    .bind(pattern)
+    .bind(USERS_SHOWN)
     .fetch_all(pool)
     .await?)
+}
+
+/// Take down what someone wrote or put on their profile: the name shown,
+/// the bio and both pictures. What they track is theirs and stays.
+pub async fn clear_profile(pool: &SqlitePool, user_id: i64) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE app_user SET display_name = NULL, bio = NULL WHERE id = ?")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM user_image WHERE user_id = ?")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 /// An account's role and whether it is switched off, when it exists.

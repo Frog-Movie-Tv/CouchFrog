@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { enforceDeployedCsp } from '../scripts/caddy-csp.mjs';
@@ -1264,11 +1264,8 @@ test("someone's whole library opens from their profile, without their notes", as
 }, testInfo) => {
 	await signIn(page);
 	const name = `friend${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const friend = await playwright.request.newContext({ baseURL });
-	await friend.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, friend, name);
 	await friend.put('/api/account/profile', { data: { public: true } });
 
 	const secret = 'Only for me to read';
@@ -1438,20 +1435,22 @@ test('the next account on this device starts from its own preferences', async ({
 	await page.getByRole('button', { name: /^Light$/ }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-	const made = await page.request.post('/api/invites', { data: { role: 'user' } });
-	const invite = await made.json();
-
 	await page.getByRole('button', { name: /^Account:/ }).click();
 	await page.getByRole('menuitem', { name: 'Switch account' }).click();
 	await expect(page).toHaveURL(/\/login/);
 
-	// Joining is the other way a second account arrives on a device.
+	// Signing up is the other way a second account arrives on a device. An
+	// old invite link lands there too.
 	const name = `guest${Date.now() % 100000}`;
-	await page.goto(invite.path);
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.251.${Date.now() % 250}.1` });
+	await page.goto('/join?code=some-old-code');
+	await expect(page).toHaveURL(/\/signup/);
 	await page.getByLabel('Username').fill(name);
+	await page.getByLabel('Email').fill(`${name}@example.test`);
 	await page.getByLabel('Password').fill('another-long-pass');
-	await page.getByRole('button', { name: 'Create my account' }).click();
+	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible();
+	await page.setExtraHTTPHeaders({});
 
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
 	const theirs = await (await page.request.get('/api/settings')).json();
@@ -1544,17 +1543,14 @@ test('the app is installable: manifest and icons are served', async ({ request }
 	}
 });
 
-test('images and the API stay behind the auth wall', async ({ request }) => {
+test('what is personal stays behind the auth wall', async ({ request }) => {
 	for (const path of [
 		'/api/library',
 		'/api/library/stats',
 		'/api/home',
 		'/api/settings',
 		'/api/calendar',
-		'/api/airing',
 		'/api/account/merges',
-		'/api/t/1/more',
-		'/api/airing/day?date=2026-11-14',
 		'/api/diary',
 		'/api/export/library.json',
 		'/api/auth/two-factor',
@@ -1562,19 +1558,10 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/stats/manga',
 		'/api/stats/books',
 		'/api/bookshelf',
-		'/api/search/books?q=frog',
-		'/api/titles/openlibrary/1',
-		'/api/t/1/adaptations',
-		'/api/t/1/related',
-		'/api/profiles/someone/bookshelf',
 		'/api/stats?year=2025',
 		'/api/push',
 		'/api/shelves',
 		'/api/shelves/1',
-		'/api/titles/movie/1',
-		'/api/titles/anilist/1',
-		'/api/t/1',
-		'/api/t/1/seasons/1',
 		'/api/t/1/shelves',
 		'/api/home/because',
 		'/api/home/featured',
@@ -1597,35 +1584,54 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/admin/quality',
 		'/api/admin/quality/1',
 		'/api/account/badges',
-		'/api/profiles/someone/badges/1/small',
-		'/api/profiles/someone/badges',
 		'/api/badges/1/small',
 		'/api/profiles',
-		'/api/profiles/someone',
-		'/api/profiles/someone/library',
-		'/api/profiles/someone/ratings',
 		'/api/profiles/someone/compare',
-		'/api/profiles/someone/images/avatar',
-		'/api/discover/trending?list=top',
 		'/api/anilist',
 		'/api/anilist/entries',
-		'/api/invites',
-		'/api/search/more?q=frog',
-		'/api/search/genres',
-		'/api/search/backdrops/movie/550',
-		'/api/t/1/scores',
-		'/api/studios/1',
 		'/api/notifications',
 		'/api/notifications/unread',
 		'/api/notifications/settings',
 		'/api/people/choosable',
 		'/api/events',
 		'/api/events/avengers-doomsday',
-		'/api/admin/events',
-		'/img/w342/nope.jpg'
+		'/api/admin/events'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), `${path} should be 401`).toBe(401);
+	}
+	// What exists is public: titles, people, studios, search, Airing, profiles
+	// and pictures answer a visitor, whatever else they say.
+	for (const path of [
+		'/api/airing',
+		'/api/t/1/more',
+		'/api/airing/day?date=2026-11-14',
+		'/api/search/books?q=frog',
+		'/api/titles/openlibrary/1',
+		'/api/t/1/adaptations',
+		'/api/t/1/related',
+		'/api/profiles/someone/bookshelf',
+		'/api/titles/movie/1',
+		'/api/titles/anilist/1',
+		'/api/t/1',
+		'/api/t/1/seasons/1',
+		'/api/profiles/someone/badges/1/small',
+		'/api/profiles/someone/badges',
+		'/api/profiles/someone',
+		'/api/profiles/someone/library',
+		'/api/profiles/someone/ratings',
+		'/api/profiles/someone/images/avatar',
+		'/api/discover/trending?list=top',
+		'/api/search/more?q=frog',
+		'/api/search/genres',
+		'/api/search/backdrops/movie/550',
+		'/api/t/1/scores',
+		'/api/studios/1',
+		'/img/w342/nope.jpg',
+		'/api/front'
+	]) {
+		const res = await request.get(path);
+		expect(res.status(), `${path} is open to visitors`).not.toBe(401);
 	}
 	for (const path of [
 		'/api/library/bulk',
@@ -1640,7 +1646,6 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/push/unsubscribe',
 		'/api/shelves',
 		'/api/shelves/1/items',
-		'/api/invites',
 		'/api/anilist/connect',
 		'/api/anilist/sync',
 		'/api/t/1/episodes/watch',
@@ -1658,7 +1663,9 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/notifications/restore',
 		'/api/t/1/recommend',
 		'/api/recommendations/1/answer',
-		'/api/events/avengers-doomsday/seen'
+		'/api/events/avengers-doomsday/seen',
+		'/api/account/email/resend',
+		'/api/admin/users/1/clear-profile'
 	]) {
 		const res = await request.post(path, { data: {} });
 		expect(res.status(), `POST ${path} should be 401`).toBe(401);
@@ -1678,7 +1685,9 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/hidden',
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
-		'/api/admin/quality/1'
+		'/api/admin/quality/1',
+		'/api/account/email',
+		'/api/profiles/someone/follow'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);
@@ -1700,7 +1709,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		'/api/account/tokens/1',
 		'/api/notifications',
 		'/api/notifications/1',
-		'/api/events/avengers-doomsday/hidden'
+		'/api/events/avengers-doomsday/hidden',
+		'/api/profiles/someone/follow'
 	]) {
 		const res = await request.delete(path, { data: {} });
 		expect(res.status(), `DELETE ${path} should be 401`).toBe(401);
@@ -1711,12 +1721,15 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 		expect((await request.get(path)).status(), `${path} should be 404`).toBe(404);
 	}
 
-	// Joining is open by design, so it cannot be behind the wall. Without a
-	// live invite it still refuses, which is what keeps sign-up closed.
-	const join = await request.post('/api/auth/register', {
-		data: { username: 'nobody', password: 'a-long-enough-pass', invite: 'made-up' }
+	// Signing up is open by design, so it cannot be behind the wall, but it
+	// still asks for an address of your own.
+	const join = await request.post('/api/auth/signup', {
+		headers: { 'x-forwarded-for': '10.250.0.1' },
+		data: { username: 'nobody', password: 'a-long-enough-pass', email: 'nobody@mailinator.com' }
 	});
-	expect(join.status(), 'registering without a real invite is refused').toBe(403);
+	expect(join.status(), 'a throwaway address is refused').toBe(400);
+	// Invite links are gone; an old one lands on sign-up.
+	expect((await request.get('/api/invites')).status()).toBe(404);
 
 	// The same for a reset link: the person using one cannot sign in, so the
 	// route stays open and a code is what it asks for.
@@ -1729,11 +1742,8 @@ test('images and the API stay behind the auth wall', async ({ request }) => {
 test('a reset link sets a new password, once', async ({ page, browser, playwright, baseURL }) => {
 	await signIn(page);
 	const name = `forgot${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, them, name);
 
 	await page.goto('/admin');
 	await page.getByRole('button', { name: `Options for ${name}` }).click();
@@ -1778,16 +1788,8 @@ test('renaming yourself shows at once, everywhere', async ({
 }) => {
 	await signIn(page);
 	const stamp = Date.now() % 100000;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: {
-			username: `before${stamp}`,
-			password: 'another-long-pass',
-			invite: invite.code,
-			remember: true
-		}
-	});
+	await signUp(page, them, `before${stamp}`);
 	await them.put('/api/settings', { data: { onboarded: true } });
 	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
 	const tab = await context.newPage();
@@ -1952,11 +1954,8 @@ test('Home shows what your people watched, and a profile how alike you rate', as
 }, testInfo) => {
 	await signIn(page);
 	const name = `pal${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const friend = await playwright.request.newContext({ baseURL });
-	await friend.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, friend, name);
 	await friend.put('/api/account/profile', { data: { public: true, display_name: 'Mira' } });
 
 	const db = new DatabaseSync(join('.e2e-data', testInfo.project.name, 'e2e.db'));
@@ -2054,17 +2053,9 @@ async function longAccount(
 	for (const name of [LONG.username, LONG.friend]) {
 		db.prepare('DELETE FROM app_user WHERE username = ?').run(name);
 	}
-	const member = async (role: string, temporary: string, name: string) => {
-		const made = await (await owner.request.post('/api/invites', { data: { role } })).json();
+	const member = async (role: 'user' | 'admin', temporary: string, name: string) => {
 		const context = await playwright.request.newContext({ baseURL });
-		await context.post('/api/auth/register', {
-			data: {
-				username: temporary,
-				password: 'another-long-pass',
-				invite: made.code,
-				remember: true
-			}
-		});
+		await signUp(owner, context, temporary, role);
 		await context.put('/api/account/profile', {
 			data: { public: true, display_name: LONG.display, bio: 'B'.repeat(600) }
 		});
@@ -2429,6 +2420,37 @@ test('an old default status carries over only when it was not the Watchlist', as
 	await page.request.put('/api/settings', { data: saved });
 });
 
+/**
+ * A new account, signed up as anyone does, from an address of its own (one
+ * address may sign up five times an hour), following and followed by the
+ * owner as every account did before sign-up opened.
+ */
+async function signUp(
+	owner: Page,
+	them: APIRequestContext,
+	username: string,
+	role: 'user' | 'admin' = 'user'
+) {
+	const octet = () => Math.floor(Math.random() * 250) + 1;
+	const res = await them.post('/api/auth/signup', {
+		headers: { 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` },
+		data: {
+			username,
+			email: `${username}@example.test`,
+			password: 'another-long-pass',
+			remember: true
+		}
+	});
+	expect(res.status(), await res.text()).toBe(200);
+	if (role !== 'user') {
+		const { users } = await (await owner.request.get('/api/admin/users')).json();
+		const id = users.find((u: { username: string }) => u.username === username).id;
+		await owner.request.put(`/api/admin/users/${id}`, { data: { role } });
+	}
+	await owner.request.put(`/api/profiles/${encodeURIComponent(username)}/follow`, { data: {} });
+	await them.put(`/api/profiles/${encodeURIComponent(USER)}/follow`, { data: {} });
+}
+
 /** Another account on this Frog, signed in, with its profile on and the welcome read. */
 async function anotherAccount(
 	page: Page,
@@ -2437,11 +2459,8 @@ async function anotherAccount(
 	prefix: string
 ) {
 	const name = `${prefix}${Date.now() % 100000}`;
-	const invite = await (await page.request.post('/api/invites', { data: { role: 'user' } })).json();
 	const them = await playwright.request.newContext({ baseURL });
-	await them.post('/api/auth/register', {
-		data: { username: name, password: 'another-long-pass', invite: invite.code, remember: true }
-	});
+	await signUp(page, them, name);
 	await them.put('/api/account/profile', { data: { public: true } });
 	const settings = await (await them.get('/api/settings')).json();
 	await them.put('/api/settings', { data: { ...settings, onboarded: true } });

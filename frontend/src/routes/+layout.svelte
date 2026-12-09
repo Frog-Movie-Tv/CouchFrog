@@ -13,6 +13,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
+	import ConfirmEmail from '#lib/components/ConfirmEmail.svelte';
 	import WhenWatched from '#lib/components/WhenWatched.svelte';
 	import PeoplePicker from '#lib/components/PeoplePicker.svelte';
 	import { showCutOffText } from '#lib/cutoff';
@@ -22,6 +23,9 @@
 	import { reachable } from '#lib/people.svelte';
 	import { offline } from '#lib/offline.svelte';
 	import { keepSubscribed } from '#lib/push';
+	import SignInSheet from '#lib/components/SignInSheet.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import { isOpen } from '#lib/open-pages';
 	import { isIPad, paletteKey } from '#lib/platform';
 	import { api } from '#lib/api';
 	import { session } from '#lib/session.svelte';
@@ -33,10 +37,12 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	// Reachable signed out: signing in, and joining with an invite link.
-	const PUBLIC = ['/login', '/join', '/reset'];
-	/** A reset link may be for someone else, so being signed in does not skip it. */
-	const isReset = (path: string) => path.startsWith('/reset');
+	// Their own screens, without the bar: signing in or up, and the links that
+	// come by email or from an administrator.
+	const AUTH = ['/login', '/signup', '/join', '/reset', '/verify'];
+	const isAuthScreen = (path: string) => AUTH.some((p) => path.startsWith(p));
+	/** A reset or confirmation link may be for someone else, so being signed in does not skip it. */
+	const isReset = (path: string) => path.startsWith('/reset') || path.startsWith('/verify');
 
 	let checked = $state(false);
 	const shortcut = paletteKey(navigator.platform);
@@ -91,13 +97,18 @@
 	$effect(() => {
 		if (!session.ready) return;
 		const path = page.url.pathname;
-		const isPublic = PUBLIC.some((p) => path.startsWith(p));
+		const auth = isAuthScreen(path);
 
 		// Signing in navigates on its own as well; whichever navigation loses
-		// is aborted, which is expected and not an error.
-		if (!session.authenticated && !isPublic) {
-			goto(`/login?next=${encodeURIComponent(path)}`, { replaceState: true }).catch(() => {});
-		} else if (session.authenticated && isPublic && !isReset(path)) {
+		// is aborted, which is expected and not an error. A new instance has
+		// no front page to show: it needs its owner first.
+		if (session.needsSetup && !path.startsWith('/login')) {
+			goto('/login', { replaceState: true }).catch(() => {});
+		} else if (!session.authenticated && !auth && !isOpen(path)) {
+			goto(`/login?next=${encodeURIComponent(path + page.url.search)}`, {
+				replaceState: true
+			}).catch(() => {});
+		} else if (session.authenticated && auth && !isReset(path)) {
 			const next = page.url.searchParams.get('next') ?? '';
 			// Only a path on this site; never somewhere a link chose for you.
 			const local = next.startsWith('/') && !next.startsWith('//') ? next : '';
@@ -167,8 +178,16 @@
 		return [...known, ...NAV_PAGES.filter((p) => !order.includes(p.href))];
 	});
 
+	/** Signed out, the bar offers what can be read without an account. */
+	const GUEST: Page[] = [
+		{ href: '/search', label: 'Search', icon: 'search', fixed: true },
+		{ href: '/calendar', label: 'Airing', icon: 'calendar', fixed: true }
+	];
+
 	const nav = $derived(
-		ordered.filter((p) => p.fixed || !settings.current.navHidden.includes(p.href))
+		session.authenticated
+			? ordered.filter((p) => p.fixed || !settings.current.navHidden.includes(p.href))
+			: GUEST
 	);
 
 	/* The sections that fit across the bar; the rest go under its More, so a
@@ -279,8 +298,13 @@
 	function closeMore(event: KeyboardEvent) {
 		if (event.key === 'Escape' && moreOpen) moreOpen = false;
 	}
-	const showChrome = $derived(
-		session.authenticated && !current.startsWith('/login') && !isReset(current)
+	const showChrome = $derived(!isAuthScreen(current));
+	// The rating deck fills the screen; a footer under it would let the deck
+	// scroll away beneath the bar mid-swipe.
+	const showFooter = $derived(showChrome && current !== '/rate');
+	/** Where signing in from the bar comes back to. */
+	const back = $derived(
+		current === '/' ? '' : `?next=${encodeURIComponent(current + page.url.search)}`
 	);
 
 	const version = $derived(session.status?.version ?? '');
@@ -330,40 +354,46 @@
 			</nav>
 
 			<div class="right">
-				{#if session.status && !session.status.tmdb_configured}
-					<a class="pill warn" href="/about">Metadata not connected</a>
-				{/if}
-				<button
-					class="find"
-					onclick={() => palette?.show()}
-					aria-label="Search and commands"
-					title="Search and commands ({shortcut})"
-				>
-					<Icon name="search" size={19} />
-					<kbd>{shortcut}</kbd>
-				</button>
-				<a
-					class="find bell"
-					class:active={isActive('/notifications')}
-					href="/notifications"
-					aria-label={inbox.unread ? `Notifications, ${inbox.unread} new` : 'Notifications'}
-					title="Notifications"
-				>
-					<Icon name="bell" size={19} />
-					{#if inbox.unread}
-						<span class="count" aria-hidden="true">{inbox.unread > 9 ? '9+' : inbox.unread}</span>
+				{#if !session.authenticated}
+					<a class="btn ghost guest" href="/login{back}">Sign in</a>
+					<a class="btn primary guest" href="/signup{back}">Sign up</a>
+				{:else}
+					{#if session.status && !session.status.tmdb_configured}
+						<a class="pill warn" href="/about">Metadata not connected</a>
 					{/if}
-				</a>
-				<AccountMenu />
+					<button
+						class="find"
+						onclick={() => palette?.show()}
+						aria-label="Search and commands"
+						title="Search and commands ({shortcut})"
+					>
+						<Icon name="search" size={19} />
+						<kbd>{shortcut}</kbd>
+					</button>
+					<a
+						class="find bell"
+						class:active={isActive('/notifications')}
+						href="/notifications"
+						aria-label={inbox.unread ? `Notifications, ${inbox.unread} new` : 'Notifications'}
+						title="Notifications"
+					>
+						<Icon name="bell" size={19} />
+						{#if inbox.unread}
+							<span class="count" aria-hidden="true">{inbox.unread > 9 ? '9+' : inbox.unread}</span>
+						{/if}
+					</a>
+					<AccountMenu />
+				{/if}
 			</div>
 		</header>
 	{/if}
 
 	<main class:with-chrome={showChrome}>
+		{#if showChrome}<ConfirmEmail />{/if}
 		{@render children()}
 	</main>
 
-	{#if showChrome}
+	{#if showChrome && session.authenticated}
 		<nav class="tabs" aria-label="Sections">
 			{#each tabs as link (link.href)}
 				<a href={link.href} class:active={isActive(link.href)}>
@@ -406,23 +436,23 @@
 				{/each}
 			</div>
 		{/if}
-
-		<footer class="attribution">
-			<p class="faint">
-				Data from TMDB, TVmaze and AniList. <a href="/about#credits">Credits</a>
-			</p>
-		</footer>
+	{/if}
+	{#if showFooter}
+		<SiteFooter />
 	{/if}
 {/if}
+
+<SignInSheet />
 
 {#if session.authenticated}
 	<PullToRefresh />
 	<CommandPalette bind:this={palette} />
 	<UpdateBanner />
-	<WhenWatched />
 	<PeoplePicker />
-	<ContextMenu />
 {/if}
+<!-- A visitor's + and its "when" question too: signing in comes after the choice. -->
+<WhenWatched />
+<ContextMenu />
 
 <Toasts />
 
@@ -661,6 +691,13 @@
 		display: none;
 	}
 
+	.guest {
+		flex: none;
+		height: 38px;
+		padding: 0 16px;
+		border-radius: var(--radius-pill);
+	}
+
 	/* The footer: a small matte capsule, centred under the page. */
 	/* The page fills the window, so on a short page the credits sit at the
 	   foot of the column rather than halfway up the screen. */
@@ -672,27 +709,6 @@
 
 	main.with-chrome {
 		flex: 1 0 auto;
-	}
-
-	.attribution {
-		padding: 32px var(--page-pad) 36px;
-	}
-
-	.attribution p {
-		width: fit-content;
-		max-width: min(64ch, 100%);
-		margin: 0 auto;
-		padding: 10px 20px;
-		border: 1px solid var(--line);
-		border-radius: 18px;
-		background: var(--bg-elev);
-		font-size: 0.7rem;
-		line-height: 1.5;
-		text-align: center;
-	}
-
-	.attribution a {
-		text-decoration: underline;
 	}
 
 	@media (max-width: 1100px) {
@@ -835,10 +851,6 @@
 		.dot.inline {
 			position: static;
 			margin-left: auto;
-		}
-
-		.attribution {
-			padding-bottom: calc(104px + env(safe-area-inset-bottom));
 		}
 	}
 </style>

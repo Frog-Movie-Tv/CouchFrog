@@ -51,6 +51,11 @@ pub async fn people(
                      OR (r.from_user_id = u.id AND r.to_user_id = ?1))
            FROM app_user u
           WHERE u.disabled = 0 AND u.profile_public = 1 AND u.id != ?1
+            AND u.email_verified_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM app_user me
+                         WHERE me.id = ?1 AND me.email_verified_at IS NOT NULL)
+            AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id)
+            AND EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
           ORDER BY 6 IS NULL, 6 DESC, u.username COLLATE NOCASE",
     )
     .bind(viewer)

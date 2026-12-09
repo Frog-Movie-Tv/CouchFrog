@@ -49,6 +49,10 @@ base64 = "0.22"
 unicode-normalization = "0.1"
 # Draws the automatic badges from their SVGs (no text, so no fonts).
 resvg = { version = "0.45", default-features = false }
+# Confirmation emails over SMTP, on the rustls already in the tree. Any free
+# SMTP relay works (Oracle Cloud's Email Delivery is one); without one, no
+# email is sent and new accounts count as confirmed.
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

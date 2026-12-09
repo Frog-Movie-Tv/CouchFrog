@@ -38,7 +38,9 @@
 	// a link and a reload keep it.
 	const VIEWS = ['month', 'agenda', 'airing'] as const;
 	type View = (typeof VIEWS)[number];
+	// Someone signed out has no shows of their own: Airing is the calendar.
 	const view = $derived.by((): View => {
+		if (!session.authenticated) return 'airing';
 		const asked = page.url.searchParams.get('view');
 		return VIEWS.find((v) => v === asked) ?? 'month';
 	});
@@ -164,24 +166,24 @@
 
 <div class="page">
 	<div class="page-head">
-		<h1>Calendar</h1>
-		<div class="segmented" role="group" aria-label="View">
-			<button
-				class:on={view === 'month'}
-				aria-pressed={view === 'month'}
-				onclick={() => show('month')}>Month</button
-			>
-			<button
-				class:on={view === 'agenda'}
-				aria-pressed={view === 'agenda'}
-				onclick={() => show('agenda')}>Agenda</button
-			>
-			<button
-				class:on={view === 'airing'}
-				aria-pressed={view === 'airing'}
-				onclick={() => show('airing')}>Airing</button
-			>
-		</div>
+		<h1>{session.authenticated ? 'Calendar' : 'Airing'}</h1>
+		{#if session.authenticated}<div class="segmented" role="group" aria-label="View">
+				<button
+					class:on={view === 'month'}
+					aria-pressed={view === 'month'}
+					onclick={() => show('month')}>Month</button
+				>
+				<button
+					class:on={view === 'agenda'}
+					aria-pressed={view === 'agenda'}
+					onclick={() => show('agenda')}>Agenda</button
+				>
+				<button
+					class:on={view === 'airing'}
+					aria-pressed={view === 'airing'}
+					onclick={() => show('airing')}>Airing</button
+				>
+			</div>{/if}
 	</div>
 
 	{#if view === 'airing'}

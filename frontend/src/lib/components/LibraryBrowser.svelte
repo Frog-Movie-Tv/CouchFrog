@@ -272,7 +272,8 @@
 	let opening = true;
 
 	$effect(() => {
-		if (!session.authenticated) return;
+		// Someone else's library is open to anyone their profile is.
+		if (!session.authenticated && !owner) return;
 		const query = currentQuery();
 		const wanted = search();
 		const timer = setTimeout(
