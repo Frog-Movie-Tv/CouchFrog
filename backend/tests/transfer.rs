@@ -189,7 +189,7 @@ impl Harness {
     where
         T: for<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> + Send + Unpin,
     {
-        sqlx::query_as(sql)
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .fetch_one(&self.state.pool)
             .await
             .unwrap()

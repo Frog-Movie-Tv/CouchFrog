@@ -59,7 +59,7 @@ pub async fn people(
           ORDER BY 6 IS NULL, 6 DESC, u.username COLLATE NOCASE",
         crate::profiles::SEES
     );
-    let rows: Vec<PersonRow> = sqlx::query_as(&sql)
+    let rows: Vec<PersonRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(viewer)
         .bind(title_id)
         .fetch_all(pool)

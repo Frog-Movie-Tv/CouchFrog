@@ -74,7 +74,7 @@ impl Scope {
         T: for<'r> FromRow<'r, SqliteRow> + Send + Unpin,
     {
         let sql = self.sql(body);
-        let mut q = sqlx::query_as::<_, T>(&sql);
+        let mut q = sqlx::query_as::<_, T>(sqlx::AssertSqlSafe(sql));
         if let Some(y) = &self.year {
             q = q.bind(y.clone());
         }
@@ -86,7 +86,7 @@ impl Scope {
         T: for<'r> FromRow<'r, SqliteRow> + Send + Unpin,
     {
         let sql = self.sql(body);
-        let mut q = sqlx::query_as::<_, T>(&sql);
+        let mut q = sqlx::query_as::<_, T>(sqlx::AssertSqlSafe(sql));
         if let Some(y) = &self.year {
             q = q.bind(y.clone());
         }
@@ -622,7 +622,7 @@ async fn reading(
         .collect();
 
     let (manga, chapters, completed, days, mean_rating, rated): MangaTotalsRow =
-        sqlx::query_as(&format!(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT (SELECT COUNT(*) FROM ({titles})),
                     CASE WHEN ?2 = '' THEN
                          (SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
@@ -642,7 +642,7 @@ async fn reading(
                     (SELECT COUNT(*) FROM library_entry l
                       WHERE l.user_id = ?1 AND l.rating IS NOT NULL
                         AND l.title_id IN ({titles}))"
-        ))
+        )))
         .bind(me)
         .bind(&year)
         .fetch_one(pool)
@@ -650,12 +650,12 @@ async fn reading(
 
     // Chapters read by month in a year, by year over all time.
     let unit_len = if q.year.is_some() { 7 } else { 4 };
-    let read: Vec<(String, i64)> = sqlx::query_as(&format!(
+    let read: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY unit ORDER BY unit"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
@@ -674,28 +674,28 @@ async fn reading(
             .collect(),
     };
 
-    let by_status: Vec<(String, i64)> = sqlx::query_as(&format!(
+    let by_status: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT l.status, COUNT(*) FROM library_entry l
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})
           GROUP BY l.status"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
     .await?;
 
-    let genres: Vec<(String, i64)> = sqlx::query_as(&format!(
+    let genres: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT g.value, COUNT(*) FROM title t, json_each(t.genres_json) g
           WHERE t.id IN ({titles})
           GROUP BY g.value ORDER BY 2 DESC, 1 LIMIT 12"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
     .await?;
 
     // Whoever wrote or drew them: a manga's creators.
-    let authors: Vec<PersonRow> = sqlx::query_as(&format!(
+    let authors: Vec<PersonRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
                 (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
                   WHERE q.tmdb_id = p.tmdb_id AND q.role = 'creator'
@@ -706,18 +706,18 @@ async fn reading(
           GROUP BY p.tmdb_id
           ORDER BY n DESC, MIN(p.ord), MAX(p.name)
           LIMIT 10"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
     .await?;
 
-    let buckets: Vec<(i64, i64)> = sqlx::query_as(&format!(
+    let buckets: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT MIN(MAX(CAST(ROUND(l.rating / 10.0) AS INTEGER), 1), 10) - 1 AS bucket, COUNT(*)
            FROM library_entry l
           WHERE l.user_id = ?1 AND l.rating IS NOT NULL AND l.title_id IN ({titles})
           GROUP BY bucket"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
@@ -730,13 +730,13 @@ async fn reading(
     }
 
     // Best first, then what was read furthest.
-    let top: Vec<MangaTopRow> = sqlx::query_as(&format!(
+    let top: Vec<MangaTopRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.name, t.poster_path, COALESCE(l.progress, 0), l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})
           ORDER BY l.rating IS NULL, l.rating DESC, COALESCE(l.progress, 0) DESC
           LIMIT 12"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
@@ -744,22 +744,22 @@ async fn reading(
 
     // One row per manga with its reads by month or year, so the page can
     // narrow every chart to the bar someone picks (`lib/stats-filter.ts`).
-    let fact_rows: Vec<MangaFactRow> = sqlx::query_as(&format!(
+    let fact_rows: Vec<MangaFactRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.name, t.poster_path, t.genres_json, l.status, l.rating,
                 COALESCE(l.progress, 0)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
     .await?;
-    let reads: Vec<(i64, String, i64)> = sqlx::query_as(&format!(
+    let reads: Vec<(i64, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT r.title_id, substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY r.title_id, unit"
-    ))
+    )))
     .bind(me)
     .bind(&year)
     .fetch_all(pool)
@@ -896,18 +896,18 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
         let me = user_id;
         let year = q.year.map(|y| y.to_string()).unwrap_or_default();
         let unit = unit.unwrap_or_default();
-        let (days,): (i64,) = sqlx::query_as(&format!(
+        let (days,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT COUNT(DISTINCT substr(r.read_at, 1, 10)) FROM chapter_read r
               WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
                 AND (?3 = '' OR substr(r.read_at, 1, length(?3)) = ?3)
                 AND r.title_id IN ({titles})"
-        ))
+        )))
         .bind(me)
         .bind(&year)
         .bind(&unit)
         .fetch_one(pool)
         .await?;
-        let authors: Vec<PersonRow> = sqlx::query_as(&format!(
+        let authors: Vec<PersonRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
                     (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
                       WHERE q.tmdb_id = p.tmdb_id AND q.role = 'creator' AND t.poster_path IS NOT NULL
@@ -921,7 +921,7 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
               GROUP BY p.tmdb_id
               ORDER BY n DESC, MIN(p.ord), MAX(p.name)
               LIMIT 10"
-        ))
+        )))
         .bind(me)
         .fetch_all(pool)
         .await?;

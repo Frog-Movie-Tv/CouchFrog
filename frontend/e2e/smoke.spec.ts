@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { enforceDeployedCsp } from '../scripts/caddy-csp.mjs';
@@ -550,6 +551,30 @@ test('Back from a title opened by a click lands on the same search', async ({ pa
 	await expect(page).toHaveURL(/\/search\?q=heat$/);
 	await expect(page.getByLabel('Search', { exact: true })).toHaveValue('heat');
 });
+
+/** A reset link for an account, stored as the server stores the one Forgot password emails. */
+function emailedResetLink(project: string, username: string): string {
+	const db = new DatabaseSync(join('.e2e-data', project, 'e2e.db'));
+	db.exec('PRAGMA busy_timeout = 5000');
+	const { id } = db.prepare('SELECT id FROM app_user WHERE username = ?').get(username) as {
+		id: number;
+	};
+	const code = randomBytes(16).toString('hex');
+	const stamp = (d: Date) => d.toISOString().slice(0, 19) + 'Z';
+	const now = new Date();
+	db.prepare(
+		`INSERT INTO password_reset (code_hash, user_id, created_by, created_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?)`
+	).run(
+		createHash('sha256').update(code).digest('hex'),
+		id,
+		id,
+		stamp(now),
+		stamp(new Date(now.getTime() + 3_600_000))
+	);
+	db.close();
+	return `/reset?code=${code}`;
+}
 
 /** A small library written straight into this run's database: there is no TMDB key here. */
 function seedLibrary(project: string) {
@@ -1605,7 +1630,12 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/people/choosable',
 		'/api/events',
 		'/api/events/avengers-doomsday',
-		'/api/admin/events'
+		'/api/admin/events',
+		'/api/account/privacy',
+		'/api/admin/reports',
+		'/v1/me',
+		'/v1/library',
+		'/v1/t/1'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), `${path} should be 401`).toBe(401);
@@ -1649,6 +1679,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/auth/two-factor/confirm',
 		'/api/auth/two-factor/disable',
 		'/api/auth/two-factor/recovery-codes',
+		'/api/profiles/someone/report',
 		'/api/diary/redate',
 		'/api/import/match',
 		'/api/import/apply',
@@ -1697,13 +1728,15 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
 		'/api/account/email',
-		'/api/profiles/someone/follow'
+		'/api/profiles/someone/follow',
+		'/api/profiles/someone/block',
+		'/api/profiles/someone/mute',
+		'/api/account/privacy/shares',
+		'/api/admin/reports/1'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);
 	}
-	const reset = await request.post('/api/admin/users/1/reset', { data: {} });
-	expect(reset.status(), 'POST a reset link should be 401').toBe(401);
 	const rename = await request.put('/api/account/username', {
 		data: { username: 'nobody', password: 'a-long-enough-pass' }
 	});
@@ -1720,7 +1753,9 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/notifications',
 		'/api/notifications/1',
 		'/api/events/avengers-doomsday/hidden',
-		'/api/profiles/someone/follow'
+		'/api/profiles/someone/follow',
+		'/api/profiles/someone/block',
+		'/api/profiles/someone/mute'
 	]) {
 		const res = await request.delete(path, { data: {} });
 		expect(res.status(), `DELETE ${path} should be 401`).toBe(401);
@@ -1749,17 +1784,24 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 	expect(madeUp.status(), 'resetting without a real link is refused').toBe(403);
 });
 
-test('a reset link sets a new password, once', async ({ page, browser, playwright, baseURL }) => {
+test('a reset link sets a new password, once', async ({
+	page,
+	browser,
+	playwright,
+	baseURL
+}, testInfo) => {
 	await signIn(page);
 	const name = `forgot${Date.now() % 100000}`;
 	const them = await playwright.request.newContext({ baseURL });
 	await signUp(page, them, name);
 
+	// Forgot password emails the link, and there is no mail relay here: the
+	// link is written as the server writes the one it emails.
+	const link = emailedResetLink(testInfo.project.name, name);
 	await page.goto('/admin');
 	await page.getByRole('button', { name: `Options for ${name}` }).click();
-	await page.getByRole('menuitem', { name: 'Reset link' }).click();
-	const link = await page.locator('.fresh.reset code').textContent();
-	expect(link).toContain('/reset?code=');
+	await expect(page.getByRole('menuitem', { name: 'Reset link' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
 
 	const stranger = await browser.newContext({ baseURL });
 	const seen = await enforceDeployedCsp(stranger, baseURL ?? '');

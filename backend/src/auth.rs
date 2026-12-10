@@ -450,7 +450,7 @@ async fn refuse_held(parts: &Parts, state: &AppState, user_id: i64) -> AppResult
 /// The session's account, or 401.
 async fn signed_in(parts: &Parts, state: &AppState) -> AppResult<Auth> {
     let Some(token) = token_from_headers(&parts.headers) else {
-        // A browser extension's token is good for /api/ext only. Saying so,
+        // A personal token is good for /api/ext and /v1 only. Saying so,
         // rather than "sign in", is what tells its owner why it stopped.
         if bearer_token(&parts.headers).is_some() {
             return Err(AppError::Forbidden(

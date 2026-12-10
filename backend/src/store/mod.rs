@@ -35,6 +35,9 @@ pub struct LibraryEntry {
     pub updated_at: String,
     /// New-episode notifications for this show.
     pub notify: bool,
+    /// Kept out of everything anyone else sees (`crate::privacy`).
+    #[sqlx(default)]
+    pub private: bool,
 }
 
 /// A title as the grid and the rows draw it: metadata, my state, my progress.
@@ -178,6 +181,8 @@ pub struct LibraryPatch {
     #[serde(default, deserialize_with = "sent")]
     pub notes: Option<Option<String>>,
     pub notify: Option<bool>,
+    /// Keep the title out of everything anyone else sees.
+    pub private: Option<bool>,
 }
 
 /// A title of a library, as much as a bulk action needs of it.
@@ -198,7 +203,7 @@ pub async fn get_entry(
 ) -> AppResult<Option<LibraryEntry>> {
     let row = sqlx::query_as::<_, LibraryEntry>(
         "SELECT status, rating, favourite, notes, started_at, finished_at,
-                rewatch_count, added_at, updated_at, notify
+                rewatch_count, added_at, updated_at, notify, private
            FROM library_entry WHERE user_id = ? AND title_id = ?",
     )
     .bind(user_id)
@@ -255,6 +260,10 @@ pub async fn apply_patch(
         .notify
         .or_else(|| existing.as_ref().map(|e| e.notify))
         .unwrap_or(true);
+    let private = patch
+        .private
+        .or_else(|| existing.as_ref().map(|e| e.private))
+        .unwrap_or(false);
 
     // Dates follow the status automatically; nobody wants to fill those in.
     let started_at = existing
@@ -271,10 +280,12 @@ pub async fn apply_patch(
 
     sqlx::query(
         "INSERT INTO library_entry (user_id, title_id, status, rating, favourite, notes, started_at,
-                                    finished_at, rewatch_count, added_at, updated_at, notify)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT rewatch_count FROM library_entry WHERE user_id = ? AND title_id = ?), 0), ?, ?, ?)
+                                    finished_at, rewatch_count, added_at, updated_at, notify,
+                                    private)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT rewatch_count FROM library_entry WHERE user_id = ? AND title_id = ?), 0), ?, ?, ?, ?)
          ON CONFLICT (user_id, title_id) DO UPDATE SET
             notify = excluded.notify,
+            private = excluded.private,
             status = excluded.status,
             rating = excluded.rating,
             favourite = excluded.favourite,
@@ -296,6 +307,7 @@ pub async fn apply_patch(
     .bind(existing.as_ref().map(|e| e.added_at.clone()).unwrap_or_else(|| now.clone()))
     .bind(&now)
     .bind(notify)
+    .bind(private)
     .execute(pool)
     .await?;
 
@@ -973,11 +985,16 @@ pub struct LibraryFilter {
     pub favourite: bool,
     /// Only what was watched more than once.
     pub rewatched: bool,
+    /// Read by someone else: the owner's private titles stay out.
+    pub shared: bool,
 }
 
 impl LibraryFilter {
     /// Everything but the status, which `library_counts` must not narrow by.
     fn push_without_status(&self, q: &mut QueryBuilder<Sqlite>) {
+        if self.shared {
+            q.push(" AND l.private = 0");
+        }
         // Books are on the bookshelf, and in the library only when asked for.
         if let Some(shelf) = self.shelf {
             q.push(" AND t.kind IN ").push(shelf.kinds());
@@ -1160,7 +1177,7 @@ impl ItemFacts {
 
         let entries: HashMap<i64, LibraryEntry> = sqlx::query_as::<_, EntryOfTitle>(
             "SELECT title_id, status, rating, favourite, notes, started_at, finished_at,
-                    rewatch_count, added_at, updated_at, notify
+                    rewatch_count, added_at, updated_at, notify, private
                FROM library_entry WHERE user_id = ?",
         )
         .bind(user_id)
@@ -1372,6 +1389,7 @@ mod order_tests {
             added_at: String::new(),
             updated_at: String::new(),
             notify: true,
+            private: false,
         }
     }
 

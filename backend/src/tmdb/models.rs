@@ -96,6 +96,14 @@ pub struct SearchItem {
     /// these a tab of their own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anime: bool,
+    /// Where it comes from, as ISO 3166 codes: TMDB's `origin_country` for
+    /// a show, AniList's `countryOfOrigin`; a film's only when Search asks
+    /// its detail for a country filter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub countries: Vec<String>,
+    /// AniList's format (TV, MOVIE, OVA, ONA, SPECIAL, MANGA, ONE_SHOT).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 impl SearchItem {
@@ -165,6 +173,16 @@ impl SearchItem {
             genre_ids,
             in_library: None,
             anime,
+            countries: v
+                .get("origin_country")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|c| c.as_str().map(str::to_ascii_uppercase))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            format: str_at(v, "format"),
         })
     }
 

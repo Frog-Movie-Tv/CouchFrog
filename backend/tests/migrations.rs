@@ -14,7 +14,7 @@ use sqlx::SqlitePool;
 const FIRST_NEW: i64 = 202610291700;
 
 async fn count(pool: &SqlitePool, sql: &str) -> i64 {
-    sqlx::query_as::<_, (i64,)>(sql)
+    sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql))
         .fetch_one(pool)
         .await
         .unwrap()
@@ -51,6 +51,7 @@ async fn an_older_database_migrates_without_losing_anything() {
             ignore_missing: false,
             locking: true,
             no_tx: false,
+            ..Migrator::DEFAULT
         };
         old.run(&pool).await.unwrap();
 

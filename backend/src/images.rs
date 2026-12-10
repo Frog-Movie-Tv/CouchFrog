@@ -338,7 +338,7 @@ pub async fn evict(pool: &SqlitePool, budget: i64, now: DateTime<Utc>) -> AppRes
     for batch in plan.chunks(200) {
         let marks = vec!["?"; batch.len()].join(",");
         let sql = format!("DELETE FROM image_cache WHERE path IN ({marks})");
-        let mut q = sqlx::query(&sql);
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         for key in batch {
             q = q.bind(key);
         }

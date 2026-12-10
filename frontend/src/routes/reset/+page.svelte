@@ -75,9 +75,7 @@
 			</button>
 		{:else}
 			<p class="notice">
-				{session.status?.mail
-					? 'Open the link from your email, or ask for a new one with Forgot password when you sign in.'
-					: 'Ask an administrator for a reset link.'}
+				Open the link from your email, or ask for a new one with Forgot password when you sign in.
 			</p>
 			<a class="btn wide" href="/login">Sign in</a>
 		{/if}

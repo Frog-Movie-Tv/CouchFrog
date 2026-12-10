@@ -2,6 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
+	import AdminReports from '#lib/components/AdminReports.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
@@ -9,14 +10,11 @@
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { relativeDate, fileSize } from '#lib/format';
-	import type { AdminUser, InstanceInfo, ResetLink, ServerEvent, ServerStatus } from '#lib/types';
+	import type { AdminUser, InstanceInfo, ServerEvent, ServerStatus } from '#lib/types';
 
 	let denied = $state(false);
 	/** Who to find: a name or an email, matched on the server. */
 	let find = $state('');
-
-	/** The same: a reset link is shown once, with who it is for. */
-	let reset = $state<{ username: string; link: ResetLink } | null>(null);
 
 	const owner = $derived(session.status?.role === 'owner');
 
@@ -93,11 +91,6 @@
 		return owner || user.role === 'user';
 	}
 
-	/** A change to an account withdraws its link, so stop offering it. */
-	function dropReset(user: AdminUser) {
-		if (reset?.username === user.username) reset = null;
-	}
-
 	/** An owner sets anyone's role but their own, another owner's included. */
 	function roleSettable(user: AdminUser): boolean {
 		return owner && user.username !== session.status?.username;
@@ -107,7 +100,6 @@
 		try {
 			const r = await api.updateUser(user.id, { role });
 			user.role = r.role;
-			dropReset(user);
 			toasts.push(
 				role === 'owner'
 					? `${user.username} is an owner`
@@ -124,7 +116,6 @@
 		try {
 			const r = await api.updateUser(user.id, { disabled });
 			user.disabled = r.disabled;
-			dropReset(user);
 			if (disabled) {
 				toasts.undoable(`${user.username} is switched off`, async () => {
 					const back = await api.updateUser(user.id, { disabled: false });
@@ -152,7 +143,6 @@
 			return;
 		}
 		users = users.filter((u) => u.id !== user.id);
-		dropReset(user);
 		const timer = setTimeout(async () => {
 			try {
 				await api.deleteUser(user.id);
@@ -173,27 +163,6 @@
 	$effect(() => {
 		void loadPeople();
 	});
-
-	function linkFor(invite: { path: string }): string {
-		return `${location.origin}${invite.path}`;
-	}
-
-	async function makeReset(user: AdminUser) {
-		try {
-			reset = { username: user.username, link: await api.createResetLink(user.id) };
-		} catch (e) {
-			toasts.error(e);
-		}
-	}
-
-	async function copy(text: string) {
-		try {
-			await navigator.clipboard.writeText(text);
-			toasts.push('Link copied');
-		} catch {
-			toasts.push('Could not copy. Select the link and copy it by hand', 'error');
-		}
-	}
 
 	/** Everything that can be done to one account, behind its one button. */
 	function personMenu(user: AdminUser, ev: MouseEvent) {
@@ -223,9 +192,6 @@
 					}
 					if (manageable(user)) {
 						items.push('rule');
-						if (!user.disabled) {
-							items.push({ label: 'Reset link', icon: 'link', run: () => makeReset(user) });
-						}
 						items.push({
 							label: 'Clear profile',
 							icon: 'user',
@@ -372,23 +338,13 @@
 						</li>
 					{/each}
 				</ul>
-
-				{#if reset}
-					<div class="fresh card reset">
-						<p>
-							<strong>Copy this now.</strong> Give it to {reset.username}. It sets a new password
-							once, works for a day, and is shown only here.
-						</p>
-						<code>{linkFor(reset.link)}</code>
-						<button class="btn" onclick={() => reset && copy(linkFor(reset.link))}>
-							<Icon name="copy" size={15} />
-							Copy link
-						</button>
-					</div>
-				{/if}
 			</section>
 
 			<div class="col">
+				<section class="block" id="reports">
+					<h2>Reports</h2>
+					<AdminReports />
+				</section>
 				<section class="block" id="events">
 					<h2>Events</h2>
 					<AdminEvents />
@@ -686,33 +642,6 @@
 	.block > p {
 		margin: 0;
 		font-size: 0.9rem;
-	}
-
-	.fresh {
-		display: grid;
-		gap: 10px;
-		padding: 16px;
-	}
-
-	.fresh.reset {
-		margin-top: 12px;
-	}
-
-	.fresh p {
-		margin: 0;
-		font-size: 0.9rem;
-	}
-
-	.fresh code {
-		word-break: break-all;
-		font-size: 0.85rem;
-		padding: 10px;
-		border-radius: var(--radius-sm);
-		background: var(--bg-elev-2);
-	}
-
-	.fresh .btn {
-		justify-self: start;
 	}
 
 	.facts {

@@ -1,7 +1,8 @@
-//! Personal tokens, for the browser extension.
+//! Personal tokens, for the browser extension and people's own programs.
 //!
 //! A token is made in Settings → Connections, shown once, and stored as its
-//! SHA-256 like a session. It is good for `/api/ext` and nothing else: only
+//! SHA-256 like a session. It is good for `/api/ext` and `/v1` and nothing
+//! else: only
 //! `TokenAuth` reads one, and `Auth` refuses a request that carries one
 //! instead of a session, so a token can never change settings, the account,
 //! two-factor, invites or anything an administrator does.
@@ -138,7 +139,7 @@ pub async fn identify(pool: &SqlitePool, raw: &str) -> AppResult<Option<(i64, Id
     )))
 }
 
-/// The extractor for `/api/ext`: `Authorization: Bearer <token>`, nothing
+/// The extractor for `/api/ext` and `/v1`: `Authorization: Bearer <token>`, nothing
 /// else. A session cookie does not get in here, and a token gets in nowhere
 /// else. Wrong tokens are counted per caller address.
 pub struct TokenAuth {

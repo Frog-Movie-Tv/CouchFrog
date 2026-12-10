@@ -47,6 +47,8 @@ pub const DIGEST: &str = "digest";
 pub const EVENT: &str = "event";
 /// Someone started following you (`crate::follows`).
 pub const FOLLOW: &str = "follow";
+/// An account was reported (`crate::privacy`). Administrators only.
+pub const REPORT: &str = "report";
 
 /// The kinds an account can switch off, each covering push and the page.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]

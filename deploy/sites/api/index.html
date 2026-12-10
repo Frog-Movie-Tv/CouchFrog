@@ -72,9 +72,10 @@ Content-Type: application/json</code></pre>
             </li>
           </ol>
           <div class="callout">
-            A token can log and undo watches and read what you are watching,
-            nothing more. Keep it secret, and revoke it in the same place when a
-            device no longer needs it.
+            A token can log and undo watches and read your library, nothing
+            more. Keep it secret, and revoke it in the same place when a device
+            no longer needs it. Any site may call the API from a browser: no
+            cookies are sent or read, only the token.
           </div>
         </section>
 
@@ -133,14 +134,14 @@ Content-Type: application/json</code></pre>
 
           <article class="endpoint card" id="me">
             <h3>
-              <span class="method get">GET</span> <code>/api/ext/me</code>
+              <span class="method get">GET</span> <code>/v1/me</code>
             </h3>
             <p>
               Who the token belongs to, and what is next in each show you are
               watching.
             </p>
             <p class="label">Request</p>
-            <pre><code>curl https://couchfrog.com/api/ext/me \
+            <pre><code>curl https://couchfrog.com/v1/me \
   -H "Authorization: Bearer $FROG_TOKEN"</code></pre>
             <p class="label">Response</p>
             <pre><code>{
@@ -167,7 +168,7 @@ Content-Type: application/json</code></pre>
           <article class="endpoint card" id="resolve">
             <h3>
               <span class="method post">POST</span>
-              <code>/api/ext/resolve</code>
+              <code>/v1/resolve</code>
             </h3>
             <p>
               Find a film or episode from what you know about it. Every field is
@@ -239,7 +240,7 @@ Content-Type: application/json</code></pre>
               </tbody>
             </table>
             <p class="label">Request</p>
-            <pre><code>curl https://couchfrog.com/api/ext/resolve \
+            <pre><code>curl https://couchfrog.com/v1/resolve \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title": "Breaking Bad", "season": 1, "episode": 3}'</code></pre>
@@ -270,7 +271,7 @@ Content-Type: application/json</code></pre>
 
           <article class="endpoint card" id="log">
             <h3>
-              <span class="method post">POST</span> <code>/api/ext/log</code>
+              <span class="method post">POST</span> <code>/v1/log</code>
             </h3>
             <p>
               Mark a film or episode watched, as a tick on its page would. Send
@@ -323,7 +324,7 @@ Content-Type: application/json</code></pre>
               </tbody>
             </table>
             <p class="label">Request</p>
-            <pre><code>curl https://couchfrog.com/api/ext/log \
+            <pre><code>curl https://couchfrog.com/v1/log \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title_id": 87, "season": 1, "episode": 3}'</code></pre>
@@ -348,20 +349,73 @@ Content-Type: application/json</code></pre>
 
           <article class="endpoint card" id="undo">
             <h3>
-              <span class="method post">POST</span> <code>/api/ext/undo</code>
+              <span class="method post">POST</span> <code>/v1/undo</code>
             </h3>
             <p>
               Take back a watch this token logged, by the <code>log_id</code> it
               answered.
             </p>
             <p class="label">Request</p>
-            <pre><code>curl https://couchfrog.com/api/ext/undo \
+            <pre><code>curl https://couchfrog.com/v1/undo \
   -H "Authorization: Bearer $FROG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"log_id": 5521}'</code></pre>
             <p class="label">Response</p>
             <pre><code>{ "ok": true, "title_id": 87 }</code></pre>
           </article>
+
+          <article class="endpoint card" id="library">
+            <h3>
+              <span class="method get">GET</span> <code>/v1/library</code>
+            </h3>
+            <p>
+              Your library, 100 titles at a time. Narrow it with
+              <code>status</code>, <code>kind</code>, <code>genre</code> or
+              <code>q</code>; sort it with <code>sort</code> (<code>added</code>,
+              <code>updated</code>, <code>name</code>, <code>rating</code>,
+              <code>release</code>, <code>last_watched</code>) and
+              <code>order</code>. <code>shelf=read</code> gives manga and books.
+              Ask for the next page with <code>offset</code>.
+            </p>
+            <p class="label">Request</p>
+            <pre><code>curl "https://couchfrog.com/v1/library?status=watching&amp;sort=updated"   -H "Authorization: Bearer $FROG_TOKEN"</code></pre>
+            <p class="label">Response</p>
+            <pre><code>{
+  "items": [
+    {
+      "id": 412,
+      "kind": "tv",
+      "name": "Severance",
+      "genres": ["Drama", "Mystery"],
+      "entry": { "status": "watching", "rating": 90, "favourite": false, … },
+      "watched_episodes": 13,
+      "total_episodes": 19,
+      "last_watched_at": "2026-12-08T20:00:00Z",
+      …
+    }
+  ],
+  "total": 1,
+  "next_offset": null
+}</code></pre>
+          </article>
+
+          <article class="endpoint card" id="title">
+            <h3>
+              <span class="method get">GET</span> <code>/v1/t/{id}</code>
+            </h3>
+            <p>
+              One title as its page shows it: names, seasons, cast, where to
+              watch, and where you are in it.
+            </p>
+            <p class="label">Request</p>
+            <pre><code>curl https://couchfrog.com/v1/t/87   -H "Authorization: Bearer $FROG_TOKEN"</code></pre>
+          </article>
+
+          <p>
+            The whole API is described as OpenAPI 3.1 at
+            <a href="/v1/openapi.json"><code>/v1/openapi.json</code></a>, for
+            client generators and API tools.
+          </p>
         </section>
 
         <section id="health">

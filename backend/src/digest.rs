@@ -162,7 +162,7 @@ pub async fn gather(
     people.sort_by_key(|(name, w)| (-(w.episodes + w.films), name.clone()));
 
     // Episodes of what is followed airing this week, the first by day.
-    let ahead: Vec<(String,)> = sqlx::query_as(&format!(
+    let ahead: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.name
            FROM episode e
            JOIN title t ON t.id = e.title_id
@@ -171,7 +171,7 @@ pub async fn gather(
             AND e.air_date >= ?2 AND e.air_date < ?3
           ORDER BY e.air_date, COALESCE(e.air_at, ''), t.name",
         followed = crate::release::FOLLOWED
-    ))
+    )))
     .bind(user_id)
     .bind(monday.to_string())
     .bind((monday + Duration::days(7)).to_string())

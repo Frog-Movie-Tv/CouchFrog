@@ -85,6 +85,8 @@ export interface LibraryEntry {
 	updated_at: string;
 	/** New-episode notifications for this show. */
 	notify: boolean;
+	/** Kept out of everything anyone else sees. */
+	private?: boolean;
 }
 
 /** A title plus my state: what the grid, the rows and the hero all draw. */
@@ -182,6 +184,10 @@ export interface SearchItem {
 	in_library: Status | null;
 	/** An anime, which Search lists under Anime rather than Films or Shows. */
 	anime?: boolean;
+	/** Where it comes from, as ISO 3166 codes, when the provider said. */
+	countries?: string[];
+	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT. */
+	format?: string;
 }
 
 /** One row of the front page someone signed out sees. */
@@ -417,7 +423,7 @@ export interface AuthStatus {
 	version: string;
 	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
 	turnstile: string | null;
-	/** Whether a forgotten password can be emailed; otherwise an administrator makes the link. */
+	/** Whether Forgot password can email a link, the only way a password is reset. */
 	mail?: boolean;
 	/** Whether the signed-in account's email is confirmed; null signed out. */
 	verified: boolean | null;
@@ -1148,6 +1154,8 @@ export interface Profile {
 	/** Whether you follow them, and they you. */
 	following?: boolean;
 	follows_you?: boolean;
+	/** Whether you muted them. */
+	muted?: boolean;
 	/** How many follow them, and how many they follow. */
 	followers?: number;
 	follows?: number;
@@ -1193,12 +1201,6 @@ export interface Profile {
 	recent: ProfileCard[];
 }
 
-export interface ResetLink {
-	code: string;
-	path: string;
-	expires_at: string;
-}
-
 /** Someone on TMDB, from a search. */
 export interface PersonResult {
 	id: number;
@@ -1231,6 +1233,8 @@ export interface SearchFilters {
 	/** Library statuses; `none` is not in the library. */
 	statuses?: (Status | 'none')[];
 	sort?: 'popular' | 'rating' | 'newest' | 'oldest' | null;
+	/** Where it comes from: one ISO 3166 code. */
+	country?: string | null;
 }
 
 export interface SearchAnswer {
@@ -1455,7 +1459,8 @@ export type NoticeKind =
 	| 'together'
 	| 'digest'
 	| 'event'
-	| 'follow';
+	| 'follow'
+	| 'report';
 
 /** One line on the Notifications page. */
 export interface Notice {

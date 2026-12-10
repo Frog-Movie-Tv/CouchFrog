@@ -41,7 +41,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Improvements
 
 - Forgot your password? Sign-in sends a link to your email that sets a new
-  one. You can also show the password as you type it, and sign in with
+  one, and only you can ask for it. You can also show the password as you type it, and sign in with
   your username or your email.
 
 - Links to a title show its name, picture and description, and search
@@ -176,6 +176,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Activity's Following shows only the people you follow.
 
 - Airing opens faster.
+
+- Keep any title to yourself from its … menu: it stays out of Activity, your profile and taste matches.
+
+- Choose whether your films, shows and reading appear in Activity, in Settings → Account → Privacy.
+
+- Mute, block or report someone from the … beside Follow on their profile.
+
+- Search filters by country, and Anime and Manga by format. Each kind of result offers only the filters that fit it.
+
+- Anime and manga only AniList lists count towards World Tour and Subtitles On.
+
+- The API has a versioned home at `/v1`: read your library and any title with a personal token, from any site, with an OpenAPI description.
 
 - A mistyped address says there is nothing there, instead of asking you to
   sign in.

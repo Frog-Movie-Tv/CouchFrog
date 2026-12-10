@@ -53,7 +53,7 @@ when it ships. How things work lives here, under **How things work**.
 ## Layout
 
 ```
-backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
+backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/routes/       HTTP only, one module per area: parse, name the account, call, shape
   src/catalog.rs    Frog's titles and their TMDB/AniList/IMDb ids (title_external), episodes
   src/store/        one account's library: entries, progress, up next (mod), who may be
@@ -89,6 +89,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/signup.rs     open sign-up: reserved names, throwaway addresses, Turnstile, confirming
   src/mail.rs       the one SMTP sender, for confirmation links
   src/follows.rs    who follows whom: whose watching you see
+  src/privacy.rs    private titles, what makes activity, block, mute, report
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   src/uptime.rs     the status page's checks of each provider and Oracle Cloud
@@ -201,6 +202,9 @@ each with its own throwaway database.
 - **Clippy runs with `-D warnings` in CI.** `type_complexity` fires on big
   `query_as` tuples — add a `type FooRow = (…);` alias with a comment naming the
   columns.
+- **sqlx 0.9 takes only `&'static str` as SQL.** SQL put together at run
+  time goes in `sqlx::AssertSqlSafe(…)`, and only once every piece of it is
+  Frog's own (column lists, `SEES`, `?` marks) with every value bound.
 - **SQLite aggregates.** `SUM()` over INTEGER columns returns INTEGER, so
   `CAST(… AS REAL)` before decoding as `f64`. `MAX()`/`MIN()` always return one
   row that may hold NULL — decode with `fetch_one` into `(Option<T>,)`, never
@@ -442,8 +446,10 @@ part you are about to touch; change it when the code changes.
   to the holder only. `badge_award.shown` means beside the name and nothing
   else: a badge switched off there still shows on the Badges tab to anyone
   who may see the profile. World Tour and Subtitles On read the title's
-  `countries_json` and `original_language`, TMDB's, written on every read
-  and filled for older titles by the worker (`backfill_origins_once`).
+  `countries_json` and `original_language`, TMDB's, or for an AniList-only
+  title its `countryOfOrigin` and the language that country speaks
+  (`media::language_of`), written on every read and filled for older
+  titles by the worker (`backfill_origins_once`).
   Back From the Dead and Watchlist Zero read `status_change`, which
   triggers write for every entry change since 1.9.1, so neither looks
   further back; both need watches recorded as they happened near the
@@ -599,8 +605,9 @@ part you are about to touch; change it when the code changes.
   be reached). Reserved names (admin, api, couchfrog…) and throwaway
   domains are refused. Forgot password (`/api/auth/forgot`, `reset::mailed`)
   emails a link that lasts an hour to a confirmed address, by username or
-  email, answering alike whether or not the account exists; without a mail
-  relay an administrator makes the link. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  email, answering alike whether or not the account exists. It is the only
+  way: no administrator makes one, and without a mail relay only the owner
+  has `frog owner-reset-link` on the server. With `SMTP_URL` and `MAIL_FROM` a new account gets a
   link that lasts two days (`email_verification`, by its hash) and stays
   out of everyone's sight until it is opened (`profiles::visible`,
   `store::shown_to`, `recommend`); without them an account counts as
@@ -852,6 +859,18 @@ part you are about to touch; change it when the code changes.
   genres. Profiles are never indexed (`seo::OPEN` has no `/people/`). A
   profile is edited on itself, `/people/{name}?edit` (`ProfileSettings`
   inside `ProfileShell`).
+- **What an account holds back** (`privacy.rs`). A title marked private
+  (`library_entry.private`, the … menu's Keep private) is left out of
+  Activity, the profile's lists, the library others page through
+  (`LibraryFilter.shared`), the taste match, Compare and "watched with"
+  (`together::after` tells nobody); its owner sees it everywhere.
+  `activity_shares` (films, shows, reading) narrows what others see in
+  Activity, read in `activity::watches` with the viewer. A block is either
+  way and sits inside `profiles::SEES`, so every reader of who-sees-whom
+  follows it, and it ends both follows; unblocking finds the account by
+  name alone (`privacy::account_id`). A mute only takes someone out of the
+  muter's Activity and Home. A report notifies every administrator (kind
+  `report`) and lists in Administration → Reports.
 - **Search leaves things out** (`sift.rs`, `sift::keep` on one result and
   the words typed, tested without a provider): anything with no picture,
   pornography by its words, and for a title hardly anyone has rated,
@@ -1045,7 +1064,10 @@ part you are about to touch; change it when the code changes.
   it agrees with the page, or a site rule says so. A confirmed or corrected
   match teaches a rule for that domain (`lib/rules.ts`); no domain is written
   in the code. Only resolve's fields leave the browser, never an address.
-  The token reaches `/api/ext` and nothing else (`tokens::TokenAuth`, and
+  The token reaches `/api/ext` and `/v1` (the documented API,
+  `routes/v1.rs`, which adds the library and a title's page, its OpenAPI
+  written by `scripts/api-guide.mjs`, CORS open since it takes no cookie)
+  and nothing else (`tokens::TokenAuth`, and
   `Auth` answers a bearer token with 403); a log is the title page's tick
   (`release::after_watch`), idempotent per token for six hours
   (`extension_log`), and never a rewatch: a film or episode already watched

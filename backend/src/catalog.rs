@@ -341,9 +341,9 @@ pub fn parse_genres(raw: &str) -> Vec<String> {
 }
 
 pub async fn get_title(pool: &SqlitePool, id: i64) -> AppResult<TitleRow> {
-    sqlx::query_as::<_, TitleRow>(&format!(
+    sqlx::query_as::<_, TitleRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {TITLE_COLUMNS} FROM title t WHERE t.id = ?"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?
@@ -865,6 +865,19 @@ pub async fn ensure_local_title(pool: &SqlitePool, t: &LocalTitle<'_>) -> AppRes
         .execute(pool)
         .await?;
     Ok(title_id)
+}
+
+/// The origin countries kept on a title, empty when it was never asked.
+pub async fn countries(pool: &SqlitePool, title_id: i64) -> AppResult<Vec<String>> {
+    let kept: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT countries_json FROM title WHERE id = ?")
+            .bind(title_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(kept
+        .and_then(|(json,)| json)
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default())
 }
 
 /// A title's origin countries and original language from a TMDB detail:

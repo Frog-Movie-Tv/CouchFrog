@@ -302,6 +302,8 @@ async fn as_item(state: &AppState, media: &Value) -> AppResult<Option<Value>> {
         "backdrop_path": image_path(media["bannerImage"].as_str()),
         "vote_average": media["averageScore"].as_f64().map(|s| s / 10.0),
         "popularity": media["popularity"].as_f64(),
+        "format": media["format"].as_str(),
+        "origin_country": media["countryOfOrigin"].as_str().map(|c| vec![c]),
     });
     if kind == "movie" {
         item["title"] = json!(name);
@@ -671,6 +673,8 @@ pub async fn as_tmdb(state: &AppState, kind: &str, media: &Value) -> AppResult<V
         "watch/providers": { "results": { state.tmdb.region(): { "flatrate": streaming } } },
         "recommendations": { "results": recommendations },
         "related": { "results": related },
+        "origin_country": media["countryOfOrigin"].as_str().map(|c| vec![c]),
+        "original_language": language_of(media["countryOfOrigin"].as_str()),
     });
     if kind == "movie" {
         raw["title"] = json!(name);
@@ -759,6 +763,18 @@ async fn work(state: &AppState, media: &Value) -> AppResult<Option<SearchItem>> 
     Ok(SearchItem::from_value(&item, None))
 }
 
+/// The language a work from AniList was first made in, by its country:
+/// AniList keeps no language, and lists only these four countries. Read by
+/// World Tour and Subtitles On, as TMDB's `original_language` is.
+fn language_of(country: Option<&str>) -> Option<&'static str> {
+    match country? {
+        "JP" => Some("ja"),
+        "KR" => Some("ko"),
+        "CN" | "TW" => Some("zh"),
+        _ => None,
+    }
+}
+
 /// What Search asks AniList for a name: anime, manga and characters
 /// together, in one call. AniList is asked one call at a time, a couple of
 /// seconds apart, so a call each kept the later ones waiting long enough to
@@ -767,7 +783,7 @@ const NAME_SEARCH: &str = "query ($search: String) {
   anime: Page(perPage: 24) {
     media(search: $search, type: ANIME, isAdult: false,
           sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-      id type format title { english romaji native } synonyms
+      id type format countryOfOrigin title { english romaji native } synonyms
       coverImage { extraLarge } bannerImage startDate { year month day }
       averageScore popularity
     }
@@ -775,7 +791,7 @@ const NAME_SEARCH: &str = "query ($search: String) {
   manga: Page(perPage: 30) {
     media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], isAdult: false,
           sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-      id type format title { english romaji native } synonyms
+      id type format countryOfOrigin title { english romaji native } synonyms
       coverImage { extraLarge } bannerImage startDate { year month day }
       averageScore popularity
     }
@@ -795,7 +811,8 @@ const NAME_SEARCH: &str = "query ($search: String) {
 /// `manga_found`; its `characters` are read by the search route.
 pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
     // 2: anime asked for too.
-    let key = format!("anilist:name-search:2:{}", term.trim().to_lowercase());
+    // 3: format and country kept for Search's filters.
+    let key = format!("anilist:name-search:3:{}", term.trim().to_lowercase());
     cached(state, &key, NAME_SEARCH, json!({ "search": term.trim() })).await
 }
 
@@ -843,14 +860,15 @@ pub async fn search_manga(state: &AppState, term: &str) -> AppResult<Vec<SearchI
   Page(perPage: 30) {
     media(search: $search, type: MANGA, format_in: [MANGA, ONE_SHOT], isAdult: false,
           sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-      id type format title { english romaji native } synonyms
+      id type format countryOfOrigin title { english romaji native } synonyms
       coverImage { extraLarge } bannerImage startDate { year month day }
       averageScore popularity
     }
   }
 }";
     // 2: novels left out, and every name read for ranking.
-    let key = format!("anilist:manga-search:2:{}", term.trim().to_lowercase());
+    // 3: format and country kept for Search's filters.
+    let key = format!("anilist:manga-search:3:{}", term.trim().to_lowercase());
     let data = cached(state, &key, query, json!({ "search": term.trim() })).await?;
     let found: Vec<Value> = data["Page"]["media"]
         .as_array()
@@ -1127,6 +1145,15 @@ pub async fn studio(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_anilist_country_gives_its_language() {
+        assert_eq!(language_of(Some("JP")), Some("ja"));
+        assert_eq!(language_of(Some("KR")), Some("ko"));
+        assert_eq!(language_of(Some("TW")), Some("zh"));
+        assert_eq!(language_of(Some("FR")), None);
+        assert_eq!(language_of(None), None);
+    }
 
     #[test]
     fn synopses_lose_their_markup_and_source_line() {
