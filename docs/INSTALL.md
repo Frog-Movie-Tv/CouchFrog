@@ -158,8 +158,8 @@ again by themselves.
 
 ## Forgotten passwords
 
-With mail set up, **Forgot password** on the sign-in page sends a link. An
-administrator can also make one in Administration, beside the account.
+An administrator opens Administration, presses **Reset link** beside the
+account and sends that link to its owner. It works once, for a day.
 
 The owner can always make their own from a shell on the machine:
 
