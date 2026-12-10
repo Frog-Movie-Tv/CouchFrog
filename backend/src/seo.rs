@@ -35,6 +35,49 @@ const OPEN: &[&str] = &[
     "/whats-new",
 ];
 
+/// The first part of every address the app draws a page for, as in
+/// `frontend/src/routes`. Anything else is answered 404, with the app's own
+/// not-found page, so a mistyped address is never indexed as a page.
+const PAGES_DRAWN: &[&str] = &[
+    "about",
+    "activity",
+    "admin",
+    "airing",
+    "badges",
+    "bookshelf",
+    "calendar",
+    "diary",
+    "events",
+    "import",
+    "join",
+    "library",
+    "login",
+    "notifications",
+    "people",
+    "person",
+    "privacy",
+    "rate",
+    "reset",
+    "search",
+    "settings",
+    "shelves",
+    "signup",
+    "stats",
+    "studio",
+    "t",
+    "terms",
+    "title",
+    "verify",
+    "welcome",
+    "whats-new",
+];
+
+/// Whether the app has a page at this address, by its first part.
+pub fn drawn(path: &str) -> bool {
+    let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
+    first.is_empty() || PAGES_DRAWN.contains(&first)
+}
+
 /// Pages the sitemap names beside the titles.
 const PAGES: &[&str] = &["/", "/search", "/calendar", "/about", "/privacy", "/terms"];
 
@@ -79,6 +122,8 @@ pub struct Head {
     pub kind: &'static str,
     pub data: Option<Value>,
     pub index: bool,
+    /// False when there is no such page or title: answered 404.
+    pub found: bool,
 }
 
 /// (kind, name, overview, poster, backdrop, release day, quality tier)
@@ -105,16 +150,45 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         kind: "website",
         data: None,
         index: app.is_some() && is_open(path),
+        found: drawn(path),
     };
-    if !is_open(path) {
+    if !is_open(path) || !head.found {
         head.canonical = None;
+        head.index = false;
     }
 
-    let title_id = path
+    let mut title_id = path
         .strip_prefix("/t/")
         .and_then(|rest| rest.split('/').next())
-        .and_then(|id| id.parse::<i64>().ok());
-    if let Some(id) = title_id {
+        .map(|id| id.parse::<i64>().ok());
+    // A provider's address (`/title/movie/603`) opens Frog's own page, so it
+    // reads as that page, and names it as the one to index.
+    if let Some(rest) = path.strip_prefix("/title/") {
+        let mut parts = rest.split('/');
+        if let (Some(kind), Some(tmdb)) = (parts.next(), parts.next()) {
+            let kind = if kind == "movie" { "movie" } else { "tv" };
+            let found: Option<(i64,)> = sqlx::query_as(
+                "SELECT t.id FROM title_external x JOIN title t ON t.id = x.title_id
+                  WHERE x.provider = 'tmdb' AND x.external_id = ? AND t.kind = ?
+                    AND t.merged_into IS NULL",
+            )
+            .bind(tmdb)
+            .bind(kind)
+            .fetch_optional(pool)
+            .await?;
+            match found {
+                Some((id,)) => title_id = Some(Some(id)),
+                // Not kept here yet: the page fetches it, but has nothing to say now.
+                None => head.index = false,
+            }
+        }
+    }
+    if let Some(None) = title_id {
+        head.found = false;
+        head.index = false;
+        head.canonical = None;
+    }
+    if let Some(Some(id)) = title_id {
         let row: Option<TitleHead> = sqlx::query_as(
             "SELECT kind, name, overview, poster_path, backdrop_path, release_date, quality_tier
                FROM title WHERE id = ? AND merged_into IS NULL",
@@ -156,6 +230,7 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
                 data["datePublished"] = json!(day);
             }
             if let Some(app) = app {
+                head.canonical = Some(format!("{app}/t/{id}"));
                 data["url"] = json!(format!("{app}/t/{id}"));
                 if let Some(p) = poster.filter(|p| p.starts_with('/')) {
                     data["image"] = json!(format!("{app}/img/w500{p}"));
@@ -164,6 +239,24 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
             head.data = Some(data);
         } else {
             head.index = false;
+            head.canonical = None;
+            head.found = false;
+        }
+    } else if path == "/" {
+        head.title = format!("{name} · {}", crate::brand::TAGLINE);
+        if let Some(app) = app {
+            head.data = Some(json!({
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                "name": name,
+                "url": app,
+                "description": head.description,
+                "potentialAction": {
+                    "@type": "SearchAction",
+                    "target": format!("{app}/search?q={{search_term_string}}"),
+                    "query-input": "required name=search_term_string",
+                },
+            }));
         }
     } else if let Some(page) = PAGE_NAMES.iter().find(|(p, _)| *p == path) {
         head.title = format!("{} · {name}", page.1);
@@ -309,6 +402,30 @@ mod tests {
         }
         for closed in ["/library", "/settings", "/people/mihai", "/stats", "/tea"] {
             assert!(!is_open(closed), "{closed}");
+        }
+    }
+
+    /// Every page the app draws has its first part listed, so none of them
+    /// is ever answered 404.
+    #[test]
+    fn drawn_pages_match_the_frontend() {
+        let routes =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/src/routes");
+        let Ok(dirs) = std::fs::read_dir(&routes) else {
+            return;
+        };
+        for dir in dirs.flatten().filter(|d| d.path().is_dir()) {
+            let name = dir.file_name().to_string_lossy().to_string();
+            assert!(
+                PAGES_DRAWN.contains(&name.as_str()),
+                "{name} is missing from PAGES_DRAWN"
+            );
+        }
+        for page in ["/", "/t/12", "/title/movie/603", "/people/mihai/badges"] {
+            assert!(drawn(page), "{page}");
+        }
+        for nothing in ["/tea", "/wp-admin", "/.env", "/t-shirts"] {
+            assert!(!drawn(nothing), "{nothing}");
         }
     }
 

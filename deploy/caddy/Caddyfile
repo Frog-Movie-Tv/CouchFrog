@@ -87,9 +87,10 @@
 	}
 
 	# Staging is behind Cloudflare Access and never meant for search engines,
-	# whatever Frog itself says about a page.
+	# whatever Frog itself says about a page. Set after Frog answers (">"),
+	# replacing its own, so the header says it once.
 	@staging expression `"{$FROG_INSTANCE:production}" == "staging"`
-	header @staging X-Robots-Tag "noindex, nofollow"
+	header @staging >X-Robots-Tag "noindex, nofollow, noarchive, noimageindex"
 
 	# Frog throttles sign-ins per address. {client_ip} is the visitor's, read
 	# from Cloudflare's header above, and replaces anything the caller sent.

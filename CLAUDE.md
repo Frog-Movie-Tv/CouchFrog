@@ -603,8 +603,11 @@ part you are about to touch; change it when the code changes.
   address, with Cloudflare Turnstile when `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET` are set (it lets people through when Cloudflare cannot
   be reached). Reserved names (admin, api, couchfrog…) and throwaway
-  domains are refused. With `SMTP_URL` and `MAIL_FROM` a new account gets a
-  link that lasts an hour (`email_verification`, by its hash) and stays
+  domains are refused. Forgot password (`/api/auth/forgot`, `reset::mailed`)
+  emails a link that lasts an hour to a confirmed address, by username or
+  email, answering alike whether or not the account exists; without a mail
+  relay an administrator makes the link. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  link that lasts two days (`email_verification`, by its hash) and stays
   out of everyone's sight until it is opened (`profiles::visible`,
   `store::shown_to`, `recommend`); without them an account counts as
   confirmed at once. Accounts made any other way (setup, tests) are

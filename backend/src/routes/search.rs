@@ -304,12 +304,27 @@ impl Filters {
 /// when there is no name, so a name and filters are matched here.
 const FILTERED_PAGES: u32 = 3;
 
+/// The most a search may say. Titles run long, but nothing anyone types is
+/// longer, and the providers answer a longer one with an error.
+pub const TERM_MAX: usize = 200;
+
+/// The words searched for, trimmed, or a 400 when they run past `TERM_MAX`.
+pub fn checked_term(q: &str) -> AppResult<&str> {
+    let term = q.trim();
+    if term.chars().count() > TERM_MAX {
+        return Err(AppError::BadRequest(format!(
+            "Search for at most {TERM_MAX} characters."
+        )));
+    }
+    Ok(term)
+}
+
 pub async fn search(
     viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<SearchQuery>,
 ) -> AppResult<Json<Value>> {
-    let term = q.q.trim();
+    let term = checked_term(&q.q)?;
     let filters = Filters::from_query(&q)?;
     if term.is_empty() && filters.is_empty() {
         return Err(AppError::BadRequest(

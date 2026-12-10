@@ -236,10 +236,11 @@ async fn collection_parts(state: &AppState, user_id: i64, collection_id: i64) ->
     let name = models::str_at(&raw, "name").unwrap_or_default();
     let owned = state.clone();
     let look = tokio::spawn(async move { crate::franchise::shows_of(&owned, &name).await });
-    let shows = match tokio::time::timeout(FRANCHISE_WAIT, look).await {
+    let mut shows = match tokio::time::timeout(FRANCHISE_WAIT, look).await {
         Ok(Ok(shows)) => shows,
         _ => Vec::new(),
     };
+    shows.retain(|show| crate::franchise::fits(show, &parts));
     let mut parts = models::unique_items(parts.into_iter().chain(shows).collect());
     parts.sort_by_key(|p| p.year.unwrap_or(9999));
     crate::routes::search::annotate_library(state, user_id, &mut parts).await?;

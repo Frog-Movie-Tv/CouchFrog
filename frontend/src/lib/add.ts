@@ -5,7 +5,8 @@ import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import { toasts } from './toast.svelte';
 import { bookshelf } from './bookshelf.svelte';
-import { statusLabel, type Kind, type Status } from './types';
+import { localDay } from './day';
+import { STATUS_ICON, statusLabel, type Kind, type Status } from './types';
 import { NOW } from './when.svelte';
 
 /*
@@ -36,14 +37,26 @@ function likely(): Status {
 	return oneTap() ?? 'planned';
 }
 
-/** One status picker's rows: the statuses in a title's own words. */
+/** Not out yet: its first day is still to come, where you are. */
+export function notOut(releaseDate: string | null | undefined): boolean {
+	return !!releaseDate && releaseDate.slice(0, 10) > localDay();
+}
+
+/** The statuses a title can have now: only the Watchlist before it is out. */
+export function statusesFor(out: boolean, current?: Status | null): Status[] {
+	return out ? ADD_ORDER : ADD_ORDER.filter((s) => s === 'planned' || s === current);
+}
+
+/** One status picker's rows: the statuses in a title's own words, each with its icon. */
 export function statusEntries(
 	kind: Kind,
 	pick: (s: Status) => void,
-	opts: { current?: Status | null; focus?: Status | null; keys?: boolean } = {}
+	opts: { current?: Status | null; focus?: Status | null; keys?: boolean; out?: boolean } = {}
 ): MenuEntry[] {
-	return ADD_ORDER.map((s, i) => ({
+	return statusesFor(opts.out ?? true, opts.current).map((s, i) => ({
 		label: statusLabel(s, kind),
+		icon: STATUS_ICON[s],
+		tone: `var(--status-${s})`,
 		checked: opts.current === undefined ? undefined : s === opts.current,
 		focus: s === (opts.focus ?? opts.current),
 		key: opts.keys ? String(i + 1) : undefined,
@@ -58,7 +71,13 @@ export function statusEntries(
 export function chooseStatus(
 	t: { name: string; kind: Kind },
 	from: HTMLElement | { x: number; y: number },
-	opts: { event?: MouseEvent | PointerEvent; current?: Status | null; title?: string } = {}
+	opts: {
+		event?: MouseEvent | PointerEvent;
+		current?: Status | null;
+		title?: string;
+		/** False for a title not out yet: only the Watchlist is offered. */
+		out?: boolean;
+	} = {}
 ): Promise<Status | null> {
 	return new Promise((resolve) => {
 		let settled = false;
@@ -72,7 +91,8 @@ export function chooseStatus(
 			items: () =>
 				statusEntries(t.kind, settle, {
 					current: opts.current,
-					focus: opts.current ?? likely()
+					focus: opts.out === false ? 'planned' : (opts.current ?? likely()),
+					out: opts.out
 				}),
 			onclose: () => settle(null)
 		};

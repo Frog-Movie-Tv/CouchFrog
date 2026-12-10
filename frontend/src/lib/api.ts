@@ -368,6 +368,9 @@ export const api = {
 		}),
 
 	/** A new password from a reset link. Signs nobody in. */
+	/** Ask for a reset link by email, by username or confirmed address. */
+	forgotPassword: (who: string, turnstile?: string) =>
+		send<{ ok: true }>('POST', '/api/auth/forgot', { who, turnstile }),
 	resetPassword: (code: string, password: string) =>
 		send<{ ok: true }>('POST', '/api/auth/reset', { code, password }),
 

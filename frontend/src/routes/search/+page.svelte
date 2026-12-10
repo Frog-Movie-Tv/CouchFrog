@@ -375,7 +375,17 @@
 		}
 	}
 
+	/** A tab that needs a name, pressed before one is typed: the box asks for it. */
+	let askingFor = $state<string | null>(null);
+	let waitingTab = $state<Tab | null>(null);
+
 	function choose(t: Tab) {
+		if (!q && byName(t)) {
+			askingFor = TABS.find((x) => x.id === t)?.label.toLowerCase() ?? null;
+			waitingTab = t;
+			input?.focus();
+			return;
+		}
 		tab = t;
 		remember();
 		window.scrollTo({ top: 0 });
@@ -586,6 +596,16 @@
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
 	$effect(() => {
 		if (!q && byName(tab)) untrack(() => choose('all'));
+	});
+	// The tab pressed before a name was typed opens once it has something.
+	$effect(() => {
+		const waiting = waitingTab;
+		if (!q || !waiting || !ready(waiting)) return;
+		untrack(() => {
+			waitingTab = null;
+			askingFor = null;
+			if (counts[waiting]) choose(waiting);
+		});
 	});
 	/** A tab found by name opens once it has something to show. */
 	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReady);
@@ -811,7 +831,10 @@
 			bind:this={input}
 			bind:value={term}
 			class="field-input"
-			placeholder="Films, shows, anime, manga, books, people"
+			placeholder={askingFor
+				? `Type a name to find ${askingFor}`
+				: 'Films, shows, anime, manga, books, people'}
+			maxlength="200"
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
@@ -1004,8 +1027,7 @@
 				role="tab"
 				aria-selected={tab === t.id}
 				class:on={tab === t.id}
-				disabled={locked(t.id)}
-				title={!q && byName(t.id) ? 'Type a name to find these' : undefined}
+				disabled={!!q && locked(t.id)}
 				onclick={() => choose(t.id)}
 			>
 				{t.label}

@@ -659,18 +659,56 @@ pub fn series_of_volume(name: &str) -> Option<String> {
     (!series.is_empty()).then_some(series)
 }
 
+/// A name as words of letters and digits only, so "Frieren: Beyond Journey's
+/// End" and "Frieren - Beyond Journey’s End" are one name.
+fn plain(name: &str) -> String {
+    text::fold(name)
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// "Frieren 12": a name ending in a bare number, split there. Only a volume
+/// when something else says so (see `books_without_manga`), since "Fahrenheit
+/// 451" ends in a number too.
+fn bare_volume(name: &str) -> Option<String> {
+    let words = plain(name);
+    let (base, last) = words.rsplit_once(' ')?;
+    (last.chars().all(|c| c.is_ascii_digit()) && !base.is_empty()).then(|| base.to_string())
+}
+
 /// Books that are a manga's volumes, or the manga itself, belong to AniList's
 /// manga, not to Books; the rest keep one card per series, the first volume
-/// standing for it.
+/// standing for it. A name ending in a bare number counts as a volume when
+/// another result shares its name or a manga has it.
 pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
-    let manga_names: Vec<String> = manga.iter().map(|m| text::fold(&m.name)).collect();
+    let manga_names: Vec<String> = manga.iter().map(|m| plain(&m.name)).collect();
+    let bases: Vec<Option<String>> = books.iter().map(|b| bare_volume(&b.name)).collect();
+    let shared = |base: &str| {
+        manga_names.iter().any(|m| m == base)
+            || bases.iter().flatten().filter(|b| *b == base).count() > 1
+    };
+    let series: Vec<Option<String>> = books
+        .iter()
+        .zip(&bases)
+        .map(|(b, bare)| {
+            series_of_volume(&b.name)
+                .map(|s| plain(&s))
+                .or_else(|| bare.clone().filter(|base| shared(base)))
+        })
+        .collect();
     let mut seen: Vec<String> = Vec::new();
+    let mut at = 0;
     books.retain(|b| {
+        let series = series[at].clone();
+        at += 1;
         if b.in_library.is_some() {
             return true;
         }
-        let series = series_of_volume(&b.name);
-        let whole = series.clone().unwrap_or_else(|| text::fold(&b.name));
+        let whole = series.clone().unwrap_or_else(|| plain(&b.name));
         if manga_names.contains(&whole) {
             return false;
         }
@@ -994,5 +1032,24 @@ mod tests {
         books_without_manga(&mut books, &manga);
         let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, vec!["Vagabond, Vol. 1", "Dune"]);
+
+        // Volumes with a bare number, and the manga's own name however it is
+        // punctuated, go to Manga; a book that only ends in a number stays.
+        let mut books = vec![
+            book("Frieren: Beyond Journey's End 12"),
+            book("Frieren: Beyond Journey's End 1"),
+            book("Frieren - Beyond Journey’s End"),
+            book("Monster 3"),
+            book("Monster 4"),
+            book("Fahrenheit 451"),
+        ];
+        let manga = vec![SearchItem {
+            kind: "manga".into(),
+            name: "Frieren: Beyond Journey’s End".into(),
+            ..SearchItem::default()
+        }];
+        books_without_manga(&mut books, &manga);
+        let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, vec!["Monster 3", "Fahrenheit 451"]);
     }
 }
