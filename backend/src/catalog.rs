@@ -341,9 +341,9 @@ pub fn parse_genres(raw: &str) -> Vec<String> {
 }
 
 pub async fn get_title(pool: &SqlitePool, id: i64) -> AppResult<TitleRow> {
-    sqlx::query_as::<_, TitleRow>(&format!(
+    sqlx::query_as::<_, TitleRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {TITLE_COLUMNS} FROM title t WHERE t.id = ?"
-    ))
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?

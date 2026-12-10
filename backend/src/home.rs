@@ -216,9 +216,9 @@ async fn recommended(
 ) -> AppResult<Vec<Value>> {
     let mut out = Vec::new();
     for w in crate::recommend::waiting(pool, me, HERO_RECOMMENDATIONS).await? {
-        let row: Option<TitleRow> = sqlx::query_as(&format!(
+        let row: Option<TitleRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {TITLE_COLUMNS} FROM title t WHERE t.id = ?"
-        ))
+        )))
         .bind(w.title_id)
         .fetch_optional(pool)
         .await?;
@@ -245,7 +245,7 @@ async fn airing_this_week(
 ) -> AppResult<Vec<Airing>> {
     // A day either side of the window: a timed episode's moment can fall on
     // the day before the day it is filed under (an anime's day in Japan).
-    let found: Vec<AiringRow> = sqlx::query_as(&format!(
+    let found: Vec<AiringRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.title_id, e.season_number, e.episode_number, e.name, e.air_date, e.air_at
            FROM episode e
            JOIN library_entry l ON l.title_id = e.title_id AND l.user_id = ?
@@ -256,7 +256,7 @@ async fn airing_this_week(
             AND e.air_date <= date('now', '+8 day')
           ORDER BY COALESCE(e.air_at, e.air_date), e.season_number, e.episode_number
           LIMIT 80"
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;
@@ -541,7 +541,7 @@ pub async fn featured(state: &AppState, me: i64) -> AppResult<Value> {
 /// Every row query here is scoped to one account, and each uses `?1` for it so
 /// a single bind covers however many times the account appears in the SQL.
 async fn rows(pool: &SqlitePool, sql: &str, user_id: i64) -> AppResult<Vec<TitleRow>> {
-    Ok(sqlx::query_as::<_, TitleRow>(sql)
+    Ok(sqlx::query_as::<_, TitleRow>(sqlx::AssertSqlSafe(sql))
         .bind(user_id)
         .fetch_all(pool)
         .await?)

@@ -53,7 +53,7 @@ when it ships. How things work lives here, under **How things work**.
 ## Layout
 
 ```
-backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
+backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/routes/       HTTP only, one module per area: parse, name the account, call, shape
   src/catalog.rs    Frog's titles and their TMDB/AniList/IMDb ids (title_external), episodes
   src/store/        one account's library: entries, progress, up next (mod), who may be
@@ -202,6 +202,9 @@ each with its own throwaway database.
 - **Clippy runs with `-D warnings` in CI.** `type_complexity` fires on big
   `query_as` tuples — add a `type FooRow = (…);` alias with a comment naming the
   columns.
+- **sqlx 0.9 takes only `&'static str` as SQL.** SQL put together at run
+  time goes in `sqlx::AssertSqlSafe(…)`, and only once every piece of it is
+  Frog's own (column lists, `SEES`, `?` marks) with every value bound.
 - **SQLite aggregates.** `SUM()` over INTEGER columns returns INTEGER, so
   `CAST(… AS REAL)` before decoding as `f64`. `MAX()`/`MIN()` always return one
   row that may hold NULL — decode with `fetch_one` into `(Option<T>,)`, never

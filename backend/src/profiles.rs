@@ -128,7 +128,7 @@ pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec
           ORDER BY u.id = ?1 DESC, 6 DESC, 7 DESC, u.username COLLATE NOCASE
           LIMIT ?3"
     );
-    Ok(sqlx::query_as(&sql)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(viewer)
         .bind(find)
         .bind(most)
@@ -160,7 +160,7 @@ pub async fn visible(pool: &SqlitePool, viewer: i64, username: &str) -> AppResul
             AND (u.email_verified_at IS NOT NULL OR u.id = ?1)
             AND {SEES}"
     );
-    let found: Option<UserRow> = sqlx::query_as(&sql)
+    let found: Option<UserRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(viewer)
         .bind(username)
         .fetch_optional(pool)
@@ -305,11 +305,11 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
               ORDER BY l.updated_at DESC LIMIT 18"
         )
     };
-    let watching: Vec<CardRow> = sqlx::query_as(&under_way("('movie', 'tv')"))
+    let watching: Vec<CardRow> = sqlx::query_as(sqlx::AssertSqlSafe(under_way("('movie', 'tv')")))
         .bind(user_id)
         .fetch_all(pool)
         .await?;
-    let reading: Vec<CardRow> = sqlx::query_as(&under_way("('manga', 'book')"))
+    let reading: Vec<CardRow> = sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book')")))
         .bind(user_id)
         .fetch_all(pool)
         .await?;
@@ -442,7 +442,8 @@ pub async fn titles_by_id(
     for chunk in ids.chunks(400) {
         let marks = vec!["?"; chunk.len()].join(", ");
         let sql = format!("SELECT id, kind, name, poster_path FROM title WHERE id IN ({marks})");
-        let mut q = sqlx::query_as::<_, (i64, String, String, Option<String>)>(&sql);
+        let mut q =
+            sqlx::query_as::<_, (i64, String, String, Option<String>)>(sqlx::AssertSqlSafe(sql));
         for id in chunk {
             q = q.bind(id);
         }

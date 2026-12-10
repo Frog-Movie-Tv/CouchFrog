@@ -1240,10 +1240,11 @@ async fn a_sequel_with_another_title_lands_on_its_season() {
     let count = |table: &'static str| {
         let pool = h.state.pool.clone();
         async move {
-            let (n,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM {table}"))
-                .fetch_one(&pool)
-                .await
-                .unwrap();
+            let (n,): (i64,) =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
             n
         }
     };
@@ -1701,7 +1702,7 @@ async fn in_library(h: &Harness, cookie: &str, tmdb_id: i64) -> Option<Value> {
 }
 
 async fn count(h: &Harness, sql: &str) -> i64 {
-    sqlx::query_as::<_, (i64,)>(sql)
+    sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql))
         .fetch_one(&h.state.pool)
         .await
         .unwrap()

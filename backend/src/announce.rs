@@ -103,7 +103,7 @@ pub async fn due(
     let yesterday = today - chrono::Duration::days(1);
     let since = stamp(now - chrono::Duration::hours(LATE_HOURS));
 
-    let rows: Vec<EpisodeRow> = sqlx::query_as(&format!(
+    let rows: Vec<EpisodeRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, t.id, t.name, t.backdrop_path, e.still_path, t.poster_path,
                 e.season_number, e.episode_number, e.name
            FROM episode e
@@ -124,7 +124,7 @@ pub async fn due(
                    WHERE w.user_id = ?1 AND w.episode_id = e.id)
           ORDER BY t.name, e.season_number, e.episode_number",
         followed = crate::release::FOLLOWED
-    ))
+    )))
     .bind(user_id)
     .bind(stamp(now))
     .bind(&since)

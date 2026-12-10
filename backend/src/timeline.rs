@@ -64,7 +64,7 @@ pub async fn calendar(
     from: &str,
     to: &str,
 ) -> AppResult<Vec<CalendarEntry>> {
-    let episodes: Vec<CalendarRow> = sqlx::query_as(&format!(
+    let episodes: Vec<CalendarRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.kind, t.id, t.name, t.poster_path, t.accent_json,
                 e.air_date, e.season_number, e.episode_number, e.name,
                 (SELECT COUNT(*) FROM watch_event w
@@ -80,7 +80,7 @@ pub async fn calendar(
             AND e.air_date >= date(?, '-1 day') AND e.air_date <= date(?, '+1 day')
           ORDER BY e.air_date, t.name, e.season_number, e.episode_number
           LIMIT 600"
-    ))
+    )))
     .bind(user_id)
     .bind(user_id)
     .bind(from)
@@ -151,7 +151,7 @@ pub async fn calendar(
     // AniList knows premiere dates TMDB has not listed yet: a season that is
     // not on TMDB at all, or not yet with dates. Only whole dates, and only
     // when no episode of the same show is already on that day.
-    let premieres: Vec<PremiereRow> = sqlx::query_as(&format!(
+    let premieres: Vec<PremiereRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.name, a.name, t.poster_path, t.accent_json, a.start_date,
                 a.season, a.episode_offset
            FROM anilist_entry a
@@ -162,7 +162,7 @@ pub async fn calendar(
             AND a.media_status = 'NOT_YET_RELEASED'
             AND a.start_date IS NOT NULL
             AND a.start_date >= ? AND a.start_date <= ?"
-    ))
+    )))
     .bind(user_id)
     .bind(from)
     .bind(to)
@@ -391,16 +391,18 @@ pub async fn redate(
 
     let changed = match when {
         When::Unknown => {
-            sqlx::query(&format!("UPDATE watch_event SET undated = 1 {scope}"))
-                .bind(title_id)
-                .bind(day)
-                .bind(user_id)
-                .execute(pool)
-                .await?
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE watch_event SET undated = 1 {scope}"
+            )))
+            .bind(title_id)
+            .bind(day)
+            .bind(user_id)
+            .execute(pool)
+            .await?
         }
         When::Release => {
             // Episodes take their air date; a film takes its release date.
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "UPDATE watch_event
                     SET watched_at = COALESCE(
                             (SELECT e.air_date || 'T20:00:00Z' FROM episode e
@@ -414,7 +416,7 @@ pub async fn redate(
                               WHERE t.id = watch_event.title_id AND watch_event.episode_id IS NULL)
                         ) IS NULL THEN 1 ELSE 0 END
                   {scope}"
-            ))
+            )))
             .bind(title_id)
             .bind(day)
             .bind(user_id)
@@ -423,22 +425,26 @@ pub async fn redate(
         }
         When::Date => {
             let stamp = evening_of(date.unwrap_or(""))?;
-            sqlx::query(&format!("UPDATE watch_event SET watched_at = ?4 {scope}"))
-                .bind(title_id)
-                .bind(day)
-                .bind(user_id)
-                .bind(stamp)
-                .execute(pool)
-                .await?
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE watch_event SET watched_at = ?4 {scope}"
+            )))
+            .bind(title_id)
+            .bind(day)
+            .bind(user_id)
+            .bind(stamp)
+            .execute(pool)
+            .await?
         }
         When::Today => {
-            sqlx::query(&format!("UPDATE watch_event SET watched_at = ?4 {scope}"))
-                .bind(title_id)
-                .bind(day)
-                .bind(user_id)
-                .bind(chrono::Utc::now().stamp())
-                .execute(pool)
-                .await?
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE watch_event SET watched_at = ?4 {scope}"
+            )))
+            .bind(title_id)
+            .bind(day)
+            .bind(user_id)
+            .bind(chrono::Utc::now().stamp())
+            .execute(pool)
+            .await?
         }
     };
 
@@ -460,7 +466,10 @@ pub async fn redate(
     };
     let read = match sql {
         Some(sql) => {
-            let mut q = sqlx::query(&sql).bind(user_id).bind(title_id).bind(day);
+            let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(user_id)
+                .bind(title_id)
+                .bind(day);
             if let Some(stamp) = stamp {
                 q = q.bind(stamp);
             }

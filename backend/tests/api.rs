@@ -2718,10 +2718,10 @@ async fn migrations_differing_only_in_line_endings_are_accepted() {
     let first = migrator.iter().next().unwrap();
 
     // Record migration 1 as if it had been applied from the other ending.
-    let other = if first.sql.contains("\r\n") {
-        first.sql.replace("\r\n", "\n")
+    let other = if first.sql.as_str().contains("\r\n") {
+        first.sql.as_str().replace("\r\n", "\n")
     } else {
-        first.sql.replace('\n', "\r\n")
+        first.sql.as_str().replace('\n', "\r\n")
     };
     let foreign = Sha384::digest(other.as_bytes()).to_vec();
     sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
@@ -5775,12 +5775,13 @@ async fn administrators_delete_accounts_within_their_rank() {
         "signed out at once"
     );
     for table in ["shelf", "app_setting", "session"] {
-        let (left,): (i64,) =
-            sqlx::query_as(&format!("SELECT COUNT(*) FROM {table} WHERE user_id = ?"))
-                .bind(guest_id)
-                .fetch_one(&h.state.pool)
-                .await
-                .unwrap();
+        let (left,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM {table} WHERE user_id = ?"
+        )))
+        .bind(guest_id)
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
         assert_eq!(left, 0, "{table} rows went with the account");
     }
     let (code, _, _) = h

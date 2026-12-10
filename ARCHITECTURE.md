@@ -94,7 +94,7 @@ is one file.
 
 ## Backend
 
-`backend/`, Rust 2021, axum 0.8 + sqlx 0.8 + tokio.
+`backend/`, Rust 2021, axum 0.8 + sqlx 0.9 + tokio.
 
 The layers, from the outside in. A layer may use the ones below it, never
 the ones above.

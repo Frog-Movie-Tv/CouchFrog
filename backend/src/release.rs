@@ -82,7 +82,7 @@ pub async fn episodes(pool: &SqlitePool, user_id: i64, title_id: i64) -> AppResu
           WHERE e.title_id = ?2 AND e.season_number > 0
           ORDER BY e.season_number, e.episode_number"
     );
-    let rows: Vec<EpisodeRow> = sqlx::query_as(&sql)
+    let rows: Vec<EpisodeRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(user_id)
         .bind(title_id)
         .fetch_all(pool)

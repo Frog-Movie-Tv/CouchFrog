@@ -18,12 +18,14 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
-- **Upgrade sqlx to 0.9**, which clears RUSTSEC-2026-0459.
 - **Drop retired tables and columns** in the release after 2.0: `invite`,
   `episode_state.rating`, `airing_state.shows`.
 
 ## Known issues
 
+- **chrono and chrono-tz are marked unmaintained** (RUSTSEC-2026-0543,
+  RUSTSEC-2026-0555). No fixed release exists; moving off them is its own
+  piece of work, wherever dates and zones are read.
 - **The database file does not shrink.** SQLite reuses freed pages; a
   `VACUUM` with the instance stopped gives the space back.
 - **One AniList test is flaky.** `a_tmdb_outage_is_retried_not_left_for_the_person`

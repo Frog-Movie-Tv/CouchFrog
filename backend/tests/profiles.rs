@@ -108,7 +108,7 @@ impl Harness {
     }
 
     async fn count(&self, sql: &str) -> i64 {
-        sqlx::query_as::<_, (i64,)>(sql)
+        sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql))
             .fetch_one(&self.state.pool)
             .await
             .unwrap()
