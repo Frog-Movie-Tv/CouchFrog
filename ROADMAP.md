@@ -13,15 +13,13 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   production; sign-up works without them, unprotected.
 - **The calendar app's name and address**, when the owners have them, and
   an `/apps` page for it.
-- **Status page and API guide.** Re-run `deploy/install.sh` on production
-  after 2.0 so Caddy serves the new `deploy/sites`, and set `STATUS_URL` and
-  `API_URL` on staging and production so the footer and Settings link them.
+- **Status page and API guide on production.** Re-run `deploy/install.sh`
+  there after 2.0 so Caddy serves the new `deploy/sites`, and set
+  `STATUS_URL=https://status.couchfrog.com` and
+  `API_URL=https://api.couchfrog.com` in its `.env` so the footer and Settings
+  link them. Staging has both since 2026-12-10.
 - **Check the legal pages' facts:** the controller's names, Resend as
   production's mail relay, and the Oracle Cloud region Privacy names.
-- **Retake the README screenshots** under the CouchFrog name, and smaller:
-  the current set still shows Frog and weighs about 50 MB.
-- **Branch protection for administrators** (`enforce_admins`), so an owner
-  cannot push past a red check by accident.
 - **HSTS preload**, once couchfrog.com has served HTTPS only for a while.
 
 ## To build

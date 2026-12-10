@@ -15,7 +15,7 @@ miss an episode. Free, open source, with no ads and no trackers.
 
 <br>
 
-<img src="docs/screenshots/home-desktop-glass.png" alt="CouchFrog's home screen: a full-width still with its logo, the next episode named, and a row of shows to continue" width="920">
+<img src="docs/screenshots/home-desktop-glass.jpg" alt="CouchFrog's home screen: the week's most popular title full width, with its logo, and your shelves under it" width="920">
 
 </div>
 
@@ -35,32 +35,32 @@ miss an episode. Free, open source, with no ads and no trackers.
 <table>
 <tr>
 <td width="50%">
-<img src="docs/screenshots/title-desktop-glass.png" alt="A show page tinted with colours from its poster">
+<img src="docs/screenshots/title-desktop-glass.jpg" alt="A show page tinted with colours from its poster">
 <p align="center"><b>Every title</b><br><sub>Scores, trailers, where to watch and every episode</sub></p>
 </td>
 <td width="50%">
-<img src="docs/screenshots/library-desktop-glass.png" alt="A wall of posters with status filters">
+<img src="docs/screenshots/library-desktop-glass.jpg" alt="A wall of posters with status filters">
 <p align="center"><b>Your library</b><br><sub>Filtered and sorted however you like</sub></p>
 </td>
 </tr>
 <tr>
 <td>
-<img src="docs/screenshots/calendar-desktop-glass.png" alt="The calendar of upcoming episodes">
+<img src="docs/screenshots/calendar-desktop-glass.jpg" alt="The calendar of upcoming episodes">
 <p align="center"><b>What airs next</b><br><sub>Your month, and everything on this week</sub></p>
 </td>
 <td>
-<img src="docs/screenshots/stats-desktop-glass.png" alt="Time watched, streaks and genres">
+<img src="docs/screenshots/stats-desktop-glass.jpg" alt="Time watched, streaks and genres">
 <p align="center"><b>Your numbers</b><br><sub>Hours, streaks, genres and favourites</sub></p>
 </td>
 </tr>
 </table>
 
 <div align="center">
-<img src="docs/screenshots/home-phone-glass.png" alt="Home on a phone" width="220">
+<img src="docs/screenshots/home-phone-glass.jpg" alt="Home on a phone" width="220">
 &nbsp;
-<img src="docs/screenshots/title-phone-glass.png" alt="A title page on a phone" width="220">
+<img src="docs/screenshots/title-phone-glass.jpg" alt="A title page on a phone" width="220">
 &nbsp;
-<img src="docs/screenshots/library-phone-glass.png" alt="The library on a phone" width="220">
+<img src="docs/screenshots/library-phone-glass.jpg" alt="The library on a phone" width="220">
 </div>
 
 ## Private by default

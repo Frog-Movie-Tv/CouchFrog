@@ -22,11 +22,13 @@ const repo = resolve(here, '..', '..');
 // `--out=<dir>` writes somewhere else, to compare a run with the committed
 // pictures; `--scale=<n>` sets the pixel density. 1.5 is sharp wherever the
 // README shows them (desktop shots at 920 px, phone shots at 230, on screens
-// up to twice as dense) and about half the bytes of 2.
+// up to twice as dense) and about half the bytes of 2. They are JPEGs: as PNGs
+// a desktop shot weighed 3 MB and the set about 50 MB in every clone.
 const option = (name) =>
 	process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
 const shots = option('out') ? resolve(option('out')) : join(repo, 'docs', 'screenshots');
 const SCALE = Number(option('scale') ?? 1.5);
+const QUALITY = 82;
 if (!(SCALE >= 1 && SCALE <= 3)) {
 	console.error('--scale is between 1 and 3.');
 	process.exit(1);
@@ -284,8 +286,13 @@ async function shoot(browser, { name, path, viewport, theme, full = false, wait 
 	await page.waitForTimeout(wait);
 	await page.evaluate(() => window.scrollTo(0, 0));
 
-	await page.screenshot({ path: join(shots, `${name}.png`), fullPage: full });
-	console.log(`  ${name}.png`);
+	await page.screenshot({
+		path: join(shots, `${name}.jpg`),
+		type: 'jpeg',
+		quality: QUALITY,
+		fullPage: full
+	});
+	console.log(`  ${name}.jpg`);
 	await context.close();
 }
 
@@ -296,6 +303,10 @@ try {
 
 	console.log('seeding a demo library…');
 	await seed();
+	// An event takes Home's hero for weeks and is gone a week after it opens,
+	// which would date the README; the everyday Home is what it shows.
+	const { events = [] } = await (await call('GET', '/api/events')).json();
+	for (const e of events) await call('PUT', `/api/events/${e.slug}/hidden`);
 
 	console.log('taking screenshots…');
 	const browser = await chromium.launch();
@@ -361,11 +372,19 @@ try {
 		theme: 'glass'
 	});
 	await shoot(browser, {
-		name: 'home-desktop-dark',
+		name: 'home-desktop-pond',
 		path: '/',
 		viewport: DESKTOP,
 		theme: 'pond'
 	});
+	// Older release notes show these three in Pond.
+	for (const [name, path] of [
+		['search-desktop-pond', '/search?q=nolan'],
+		['settings-desktop-pond', '/settings'],
+		['profile-desktop-pond', `/people/${USER}`]
+	]) {
+		await shoot(browser, { name, path, viewport: DESKTOP, theme: 'pond' });
+	}
 	await shoot(browser, {
 		name: 'library-desktop-light',
 		path: '/library',
