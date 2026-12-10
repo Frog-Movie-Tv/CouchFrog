@@ -176,21 +176,21 @@ www.{$SITE_DOMAIN} {
 {$API_DOMAIN} {
 	import origin_tls
 	import pages
-	@reads path /healthz /status.json
+	@reads path /healthz /status.json /v1/openapi.json
 	handle @reads {
 		reverse_proxy frog-{$FROG_INSTANCE:production}:8080
 	}
 	# The token routes, tried from the guide, unless the site is closed.
 	# Sign-in throttling needs the caller's address, as on the main site.
 	@closed {
-		path /api/*
+		path /api/* /v1/*
 		expression `"{$FROG_CLOSED:off}" == "on"`
 	}
 	handle @closed {
 		header Retry-After 3600
 		respond "Closed while the new version is built." 503
 	}
-	@frog path /api/*
+	@frog path /api/* /v1/*
 	handle @frog {
 		reverse_proxy frog-{$FROG_INSTANCE:production}:8080 {
 			header_up X-Forwarded-For {client_ip}

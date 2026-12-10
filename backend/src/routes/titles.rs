@@ -99,6 +99,11 @@ pub async fn scores(
     Ok(Json(crate::ratings::for_page(&state, title_id).await?))
 }
 
+/// A title's page for one account, as `detail_by_id` answers it.
+pub async fn detail_for(state: &AppState, user_id: i64, title_id: i64) -> AppResult<Json<Value>> {
+    detail_of(state, user_id, title_id, None).await
+}
+
 async fn detail_of(
     state: &AppState,
     user_id: i64,

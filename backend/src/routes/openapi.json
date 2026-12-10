@@ -1,0 +1,445 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "CouchFrog API",
+		"version": "1",
+		"description": "Log what you watch and read your library from your own scripts and players, with a personal token from Settings → Connections."
+	},
+	"servers": [
+		{
+			"url": "/"
+		}
+	],
+	"components": {
+		"securitySchemes": {
+			"token": {
+				"type": "http",
+				"scheme": "bearer",
+				"description": "A personal token, frog_…"
+			}
+		}
+	},
+	"paths": {
+		"/v1/me": {
+			"get": {
+				"summary": "Who the token belongs to, and what is next in each show being watched.",
+				"description": "Who the token belongs to, and what is next in each show being watched.",
+				"operationId": "getV1Me",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/resolve": {
+			"post": {
+				"summary": "Find the film or episode a page or player is showing, from whatever ids and names it gives, with how sure the match is.",
+				"description": "Find the film or episode a page or player is showing, from whatever ids and names it gives, with how sure the match is.",
+				"operationId": "postV1Resolve",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object"
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/log": {
+			"post": {
+				"summary": "Mark a film or episode watched, as its page's tick would.",
+				"description": "Mark a film or episode watched, as its page's tick would. Never a rewatch, and the same watch twice within hours writes once.",
+				"operationId": "postV1Log",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object"
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/undo": {
+			"post": {
+				"summary": "Take back a watch this token logged.",
+				"description": "Take back a watch this token logged.",
+				"operationId": "postV1Undo",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object"
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/library": {
+			"get": {
+				"summary": "The token owner's library, a page at a time (`limit`, at most 500, and `offset`), narrowed and sorted as the Library page is: `status`, `shelf` (watch or read), `kind`, `genre`, `q`, `favourite`, `sort`, `order`.",
+				"description": "The token owner's library, a page at a time (`limit`, at most 500, and `offset`), narrowed and sorted as the Library page is: `status`, `shelf` (watch or read), `kind`, `genre`, `q`, `favourite`, `sort`, `order`.",
+				"operationId": "getV1Library",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"description": "watching, completed, planned, paused or dropped",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "shelf",
+						"in": "query",
+						"required": false,
+						"description": "watch (films and shows) or read (manga and books)",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "kind",
+						"in": "query",
+						"required": false,
+						"description": "movie, tv, manga or book",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "genre",
+						"in": "query",
+						"required": false,
+						"description": "one genre, by name",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"description": "part of a name",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "favourite",
+						"in": "query",
+						"required": false,
+						"description": "true for favourites only",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "sort",
+						"in": "query",
+						"required": false,
+						"description": "added, updated, name, rating, release or last_watched",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "order",
+						"in": "query",
+						"required": false,
+						"description": "asc or desc",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "how many, 1 to 500; 100 when left out",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"required": false,
+						"description": "how many to skip, from next_offset",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/t/{id}": {
+			"get": {
+				"summary": "One title, as its page shows it, with where the token owner is in it.",
+				"description": "One title, as its page shows it, with where the token owner is in it.",
+				"operationId": "getV1TId",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or one that was revoked"
+					},
+					"404": {
+						"description": "No such title"
+					},
+					"429": {
+						"description": "Too many wrong tokens from one address"
+					}
+				},
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "integer"
+						}
+					}
+				],
+				"security": [
+					{
+						"token": []
+					}
+				]
+			}
+		},
+		"/v1/openapi.json": {
+			"get": {
+				"summary": "This API's OpenAPI 3.1 description.",
+				"description": "This API's OpenAPI 3.1 description. No token needed.",
+				"operationId": "getV1OpenapiJson",
+				"tags": [
+					"v1"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/healthz": {
+			"get": {
+				"summary": "Liveness for the container healthcheck and for the deploy script, which rolls back when this does not come back 200.",
+				"description": "Liveness for the container healthcheck and for the deploy script, which rolls back when this does not come back 200. Deliberately outside `/api` and outside the auth wall: a load balancer cannot sign in, and it tells an unauthenticated caller nothing but the version.",
+				"operationId": "getHealthz",
+				"tags": [
+					"server"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/readyz": {
+			"get": {
+				"summary": "Ready to serve: the database answers and so does TMDB, with this instance's own key, which every page of titles needs.",
+				"description": "Ready to serve: the database answers and so does TMDB, with this instance's own key, which every page of titles needs. For an outside monitor; the status page reads `/status.json`. TMDB is asked at most once a minute however often it is polled.",
+				"operationId": "getReadyz",
+				"tags": [
+					"server"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/status.json": {
+			"get": {
+				"summary": "Frog itself, the services it reads from, and Oracle Cloud, for the status page.",
+				"description": "Frog itself, the services it reads from, and Oracle Cloud, for the status page. Only reads what the worker found (`crate::uptime`).",
+				"operationId": "getStatusJson",
+				"tags": [
+					"server"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,31 +1,52 @@
 [
 	{
 		"method": "GET",
-		"path": "/api/ext/me",
-		"group": "ext",
+		"path": "/v1/me",
+		"group": "v1",
 		"access": "token",
 		"about": "Who the token belongs to, and what is next in each show being watched."
 	},
 	{
 		"method": "POST",
-		"path": "/api/ext/resolve",
-		"group": "ext",
+		"path": "/v1/resolve",
+		"group": "v1",
 		"access": "token",
 		"about": "Find the film or episode a page or player is showing, from whatever ids and names it gives, with how sure the match is."
 	},
 	{
 		"method": "POST",
-		"path": "/api/ext/log",
-		"group": "ext",
+		"path": "/v1/log",
+		"group": "v1",
 		"access": "token",
 		"about": "Mark a film or episode watched, as its page's tick would. Never a rewatch, and the same watch twice within hours writes once."
 	},
 	{
 		"method": "POST",
-		"path": "/api/ext/undo",
-		"group": "ext",
+		"path": "/v1/undo",
+		"group": "v1",
 		"access": "token",
 		"about": "Take back a watch this token logged."
+	},
+	{
+		"method": "GET",
+		"path": "/v1/library",
+		"group": "v1",
+		"access": "token",
+		"about": "The token owner's library, a page at a time (`limit`, at most 500, and `offset`), narrowed and sorted as the Library page is: `status`, `shelf` (watch or read), `kind`, `genre`, `q`, `favourite`, `sort`, `order`."
+	},
+	{
+		"method": "GET",
+		"path": "/v1/t/{id}",
+		"group": "v1",
+		"access": "token",
+		"about": "One title, as its page shows it, with where the token owner is in it."
+	},
+	{
+		"method": "GET",
+		"path": "/v1/openapi.json",
+		"group": "v1",
+		"access": "public",
+		"about": "This API's OpenAPI 3.1 description. No token needed."
 	},
 	{
 		"method": "GET",

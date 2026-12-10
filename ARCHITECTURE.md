@@ -179,9 +179,17 @@ The browser extension signs in with a token made in Settings → Connections
 (`tokens`): 256 random bits with a `frog_` prefix, shown once, stored as its
 SHA-256 in `api_token` with when it was last used. `TokenAuth` is the only
 extractor that reads `Authorization: Bearer`, and only the four `/api/ext`
-routes take it; `Auth` answers a bearer token with 403, so a token can never
-reach settings, the account, two-factor or administration. Wrong
+routes and `/v1` take it; `Auth` answers a bearer token with 403, so a token
+can never reach settings, the account, two-factor or administration. Wrong
 tokens count against the caller's address (`AppState::token_failures`).
+
+`/v1` (`routes/v1.rs`) is the API for people's own programs, the one the API
+guide documents: the extension's four handlers again, the library a page at
+a time and a title's page, with CORS open to any origin since a token sends
+no cookie. `scripts/api-guide.mjs` writes the guide's `routes.json` and
+`routes/openapi.json`, served at `/v1/openapi.json`, from the router itself;
+`tests/api-guide.test.mjs` fails when either is stale. `/api/ext` stays for
+the extension.
 
 `extension` resolves what a page shows into one of Frog's titles, with a
 confidence: exact from Frog's id (a learned site rule), TMDB's or IMDb's;

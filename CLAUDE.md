@@ -443,8 +443,10 @@ part you are about to touch; change it when the code changes.
   to the holder only. `badge_award.shown` means beside the name and nothing
   else: a badge switched off there still shows on the Badges tab to anyone
   who may see the profile. World Tour and Subtitles On read the title's
-  `countries_json` and `original_language`, TMDB's, written on every read
-  and filled for older titles by the worker (`backfill_origins_once`).
+  `countries_json` and `original_language`, TMDB's, or for an AniList-only
+  title its `countryOfOrigin` and the language that country speaks
+  (`media::language_of`), written on every read and filled for older
+  titles by the worker (`backfill_origins_once`).
   Back From the Dead and Watchlist Zero read `status_change`, which
   triggers write for every entry change since 1.9.1, so neither looks
   further back; both need watches recorded as they happened near the
@@ -1055,7 +1057,10 @@ part you are about to touch; change it when the code changes.
   it agrees with the page, or a site rule says so. A confirmed or corrected
   match teaches a rule for that domain (`lib/rules.ts`); no domain is written
   in the code. Only resolve's fields leave the browser, never an address.
-  The token reaches `/api/ext` and nothing else (`tokens::TokenAuth`, and
+  The token reaches `/api/ext` and `/v1` (the documented API,
+  `routes/v1.rs`, which adds the library and a title's page, its OpenAPI
+  written by `scripts/api-guide.mjs`, CORS open since it takes no cookie)
+  and nothing else (`tokens::TokenAuth`, and
   `Auth` answers a bearer token with 403); a log is the title page's tick
   (`release::after_watch`), idempotent per token for six hours
   (`extension_log`), and never a rewatch: a film or episode already watched

@@ -1,6 +1,6 @@
 // The API guide's Try it form, over the public routes in routes.json
 // (written by scripts/api-guide.mjs). Requests go to this page's own
-// origin, where Caddy passes /api to Frog, so no other origin is involved.
+// origin, where Caddy passes /v1 to Frog, so no other origin is involved.
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,9 +12,9 @@ const NAME =
 const TRYABLE = new Set(["token", "public"]);
 
 const EXAMPLES = {
-  "POST /api/ext/resolve": { title: "Breaking Bad", season: 1, episode: 3 },
-  "POST /api/ext/log": { title_id: 87, season: 1, episode: 3 },
-  "POST /api/ext/undo": { log_id: 5521 },
+  "POST /v1/resolve": { title: "Breaking Bad", season: 1, episode: 3 },
+  "POST /v1/log": { title_id: 87, season: 1, episode: 3 },
+  "POST /v1/undo": { log_id: 5521 },
 };
 
 function el(tag, className, text) {

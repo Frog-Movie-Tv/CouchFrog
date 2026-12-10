@@ -170,6 +170,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Mute, block or report someone from the … beside Follow on their profile.
 
+- Search filters by country, and Anime and Manga by format.
+
+- Anime and manga only AniList lists count towards World Tour and Subtitles On.
+
+- The API has a versioned home at `/v1`: read your library and any title with a personal token, from any site, with an OpenAPI description.
+
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
 A few improvements and fixes.

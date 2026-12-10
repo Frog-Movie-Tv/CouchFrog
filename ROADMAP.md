@@ -16,15 +16,8 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## To build
 
-- **Privacy:** a title kept private (out of Activity, profiles, "together"
-  and taste); choosing what makes activity; block, mute and report.
-- **Search:** format and country filters.
-- **`/v1` for api.couchfrog.com:** versioned routes with token sign-in, an
-  OpenAPI description and CORS.
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
-- **Origins for AniList-only titles** from AniList's `countryOfOrigin`, for
-  World Tour and Subtitles On.
 - **Upgrade sqlx to 0.9**, which clears RUSTSEC-2026-0459.
 - **Drop retired tables and columns** in the release after 2.0: `invite`,
   `episode_state.rating`, `airing_state.shows`.

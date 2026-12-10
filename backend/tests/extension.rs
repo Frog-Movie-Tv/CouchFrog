@@ -868,3 +868,111 @@ async fn what_was_already_watched_is_left_alone() {
         0
     );
 }
+
+#[tokio::test]
+async fn v1_is_the_token_api_open_to_any_origin() {
+    let h = Harness::new().await;
+    h.catalogue().await;
+    let cookie = h.owner().await;
+    let (_, token) = h.token(&cookie, "Script").await;
+
+    // The watch routes are the extension's own, under /v1.
+    let (status, me) = h.call("GET", "/v1/me", Who::Token(&token), None).await;
+    assert_eq!(status, StatusCode::OK, "{me}");
+    assert_eq!(me["username"], json!("mihai"));
+    let (status, logged) = h
+        .call(
+            "POST",
+            "/v1/log",
+            Who::Token(&token),
+            Some(json!({ "title_id": 3 })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{logged}");
+    let (status, logged) = h
+        .call(
+            "POST",
+            "/v1/log",
+            Who::Token(&token),
+            Some(json!({ "title_id": 1, "season": 1, "episode": 1 })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{logged}");
+
+    // The library, a page at a time.
+    let (status, page) = h
+        .call(
+            "GET",
+            "/v1/library?limit=1&sort=name&order=asc",
+            Who::Token(&token),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["total"], json!(2));
+    assert_eq!(page["next_offset"], json!(1));
+    assert_eq!(page["items"][0]["name"], json!("Heat"));
+    let (_, rest) = h
+        .call(
+            "GET",
+            "/v1/library?limit=1&offset=1&sort=name&order=asc",
+            Who::Token(&token),
+            None,
+        )
+        .await;
+    assert_eq!(rest["items"][0]["name"], json!("Severance"));
+    assert_eq!(rest["next_offset"], Value::Null);
+    let (_, watching) = h
+        .call(
+            "GET",
+            "/v1/library?status=watching",
+            Who::Token(&token),
+            None,
+        )
+        .await;
+    assert_eq!(watching["total"], json!(1), "{watching}");
+
+    // A token and nothing else: not a session, not nobody.
+    for (path, who) in [
+        ("/v1/library", Who::Session(&cookie)),
+        ("/v1/library", Who::Nobody),
+        ("/v1/me", Who::Nobody),
+        ("/v1/t/3", Who::Nobody),
+        ("/v1/t/3", Who::Session(&cookie)),
+    ] {
+        let (status, _) = h.call("GET", path, who, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+    }
+    let (status, _) = h.call("GET", "/v1/nothing", Who::Token(&token), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Its description is open, and the router's own.
+    let (status, spec) = h.call("GET", "/v1/openapi.json", Who::Nobody, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(spec["openapi"], json!("3.1.0"));
+    assert!(spec["paths"]["/v1/library"]["get"].is_object(), "{spec}");
+
+    // A browser on another site may ask, without cookies.
+    let res = frog::routes::router(h.state.clone())
+        .oneshot(
+            Request::builder()
+                .method("OPTIONS")
+                .uri("/v1/library")
+                .header(header::ORIGIN, "https://example.org")
+                .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(res.status().is_success(), "{}", res.status());
+    assert_eq!(res.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+    assert!(res
+        .headers()
+        .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+        .is_none());
+    // The app's own API stays same-origin.
+    let (_, headers, _) = h.raw("/api/health", None).await;
+    assert!(headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
+}

@@ -1596,7 +1596,10 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday',
 		'/api/admin/events',
 		'/api/account/privacy',
-		'/api/admin/reports'
+		'/api/admin/reports',
+		'/v1/me',
+		'/v1/library',
+		'/v1/t/1'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), `${path} should be 401`).toBe(401);
