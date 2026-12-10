@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { browser } from '$app/env';
 	import { addAs, seenIt } from '#lib/add';
 	import { api, img } from '#lib/api';
-	import { afterLine, isOut, label, opening, readyLine } from '#lib/events';
+	import { chosen, isOut, label, opening, shouldCelebrate } from '#lib/events';
 	import { year, runtime } from '#lib/format';
 	import { showFrom } from '#lib/menu.svelte';
+	import { session } from '#lib/session.svelte';
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import type { EventSummary } from '#lib/types';
+	import Confetti from './Confetti.svelte';
 	import Countdown from './Countdown.svelte';
 	import Icon from './Icon.svelte';
 
@@ -17,26 +20,23 @@
 		onhide: (slug: string) => void;
 		/** Something changed that Home should read again. */
 		onchanged: () => void;
-		/** The countdown reached zero with the page open. */
-		onzero?: (e: EventSummary) => void;
-		/** The words' own block, which the premiere glides onto. */
-		body?: HTMLElement | null;
-		/** Held back while the premiere plays over it. */
-		waiting?: boolean;
 	}
 
-	let {
-		events,
-		onhide,
-		onchanged,
-		onzero,
-		body = $bindable(null),
-		waiting = false
-	}: Props = $props();
+	let { events, onhide, onchanged }: Props = $props();
 
-	let index = $state(0);
-	const at = $derived(Math.min(index, Math.max(0, events.length - 1)));
-	const e = $derived(events[at] as EventSummary | undefined);
+	// With more than one on, each person picks the one Home shows, and this
+	// browser remembers it for their account.
+	const choiceKey = $derived(`frog.event.${session.status?.username ?? ''}`);
+	let choice = $state<string | null>(null);
+	$effect(() => {
+		if (browser) choice = localStorage.getItem(choiceKey);
+	});
+	function choose(slug: string) {
+		choice = slug;
+		if (browser) localStorage.setItem(choiceKey, slug);
+	}
+
+	const e = $derived(chosen(events, choice));
 	const t = $derived(e?.title ?? null);
 
 	// Out or not is the browser's clock, so the hero turns at zero without
@@ -47,9 +47,6 @@
 		return () => clearInterval(every);
 	});
 	const out = $derived(!!e && isOut(e, now));
-	const r = $derived(e?.readiness ?? null);
-	const line = $derived(r ? (out ? afterLine(r) : readyLine(r)) : null);
-	const share = $derived(r && r.essentials ? r.essentials_seen / r.essentials : 0);
 	const accent = $derived(e?.accent.accent ?? 'var(--accent)');
 
 	const backdrop = $derived(t?.backdrop_path ?? null);
@@ -59,13 +56,19 @@
 			: undefined
 	);
 
-	// Two events on one day take turns, as the usual hero's slides do.
-	const SLIDE_MS = 10_000;
-	let hovered = $state(false);
+	// --- confetti, once per account, at zero or on the first open after ---
+	let party = $state<string | null>(null);
+	/** Played here already, whatever the server's copy says until it is read again. */
+	const played: string[] = [];
+	function celebrate(ev: EventSummary) {
+		if (party || played.includes(ev.slug)) return;
+		if (!shouldCelebrate(ev, Date.now())) return;
+		played.push(ev.slug);
+		party = ev.slug;
+		void api.eventSeen(ev.slug).catch(() => undefined);
+	}
 	$effect(() => {
-		if (events.length < 2 || hovered) return;
-		const turn = setTimeout(() => (index = (at + 1) % events.length), SLIDE_MS);
-		return () => clearTimeout(turn);
+		if (e && out) celebrate(e);
 	});
 
 	let busy = $state(false);
@@ -119,21 +122,16 @@
 		);
 	}
 
-	/** Seen already, by the film's own record. */
+	/** Seen already, by the title's own record. */
 	const watched = $derived(!!t && t.kind === 'movie' && t.entry?.status === 'completed');
 </script>
 
 {#if e && t}
 	<header
 		class="hero"
-		class:waiting
 		style:--event-accent={accent}
 		role="region"
 		aria-label={events.length > 1 ? 'Events' : `Countdown to ${t.name}`}
-		onpointerenter={(ev) => {
-			if (ev.pointerType === 'mouse') hovered = true;
-		}}
-		onpointerleave={() => (hovered = false)}
 	>
 		{#key e.slug}
 			<div class="backdrop">
@@ -146,7 +144,7 @@
 
 		<div class="stage">
 			{#key e.slug}
-				<div class="hero-body" bind:this={body}>
+				<div class="hero-body">
 					<!-- Home already says what this is: before zero, only when. -->
 					<span class="hero-label" class:out>{out ? label(e, true) : opening(e)}</span>
 
@@ -159,33 +157,12 @@
 					</a>
 
 					{#if !out}
-						<Countdown zero={e.zero} onzero={() => onzero?.(e)} />
+						<Countdown zero={e.zero} onzero={() => (now = Date.now())} />
 					{:else}
 						<p class="facts">
 							{#if year(t.release_date)}<span>{year(t.release_date)}</span>{/if}
 							{#if t.kind === 'movie' && t.runtime}<span>{runtime(t.runtime)}</span>{/if}
 							{#if t.genres.length}<span>{t.genres.slice(0, 3).join(' · ')}</span>{/if}
-						</p>
-					{/if}
-
-					{#if r && line}
-						<p class="ready">
-							<svg class="ring" viewBox="0 0 36 36" aria-hidden="true">
-								<circle cx="18" cy="18" r="15" class="track" />
-								<circle
-									cx="18"
-									cy="18"
-									r="15"
-									class="done"
-									pathLength="100"
-									stroke-dasharray="{Math.round(share * 100)} 100"
-								/>
-							</svg>
-							<!-- Before zero the countdown says the rest; the pace is on the
-							     event's page. After it, this is the line the premiere ends on. -->
-							<span
-								><strong>{line.strong}</strong>{#if out}&nbsp;{line.rest}{/if}</span
-							>
 						</p>
 					{/if}
 
@@ -202,21 +179,15 @@
 									{t.kind === 'movie' ? 'View film' : 'Watch now'}
 								</a>
 							{/if}
-							{#if r && !r.ready && r.next}
-								<a class="btn on-picture" href="/t/{r.next.title_id}">
-									Catch up · {r.next.name}{r.next.code ? ` ${r.next.code}` : ''}
-								</a>
-							{/if}
-						{:else if r && r.next}
-							<a class="btn primary" href="/t/{r.next.title_id}">
-								<Icon name="play" size={14} filled />
-								Catch up · {r.next.name}{r.next.code ? ` ${r.next.code}` : ''}
-							</a>
-						{:else if !e.catch_up && !t.entry}
+						{:else if !t.entry}
 							<button class="btn primary" disabled={busy} onclick={watchlist}>
 								<Icon name="plus" size={16} />
 								Add to watchlist
 							</button>
+						{:else}
+							<a class="btn primary" href={titleHref(t)}>
+								{t.kind === 'movie' ? 'View film' : 'View show'}
+							</a>
 						{/if}
 						<button
 							class="btn on-picture more"
@@ -232,19 +203,22 @@
 		</div>
 
 		{#if events.length > 1}
-			<div class="dots" role="group" aria-label="Choose an event">
-				{#each events as ev, i (ev.slug)}
+			<div class="choices" role="group" aria-label="Show on Home">
+				{#each events as ev (ev.slug)}
 					<button
-						class="dot"
-						class:on={i === at}
-						aria-label="{i + 1} of {events.length}: {ev.title.name}"
-						aria-current={i === at ? 'true' : undefined}
-						onclick={() => (index = i)}
+						class="choice"
+						class:on={ev.slug === e.slug}
+						aria-pressed={ev.slug === e.slug}
+						onclick={() => choose(ev.slug)}
 					>
-						<span class="mark"></span>
+						{ev.name}
 					</button>
 				{/each}
 			</div>
+		{/if}
+
+		{#if party === e.slug}
+			<Confetti {accent} ondone={() => (party = null)} />
 		{/if}
 	</header>
 {/if}
@@ -258,11 +232,6 @@
 		align-items: flex-end;
 		padding: calc(var(--header-h) + 48px) var(--page-pad) 72px;
 		overflow: hidden;
-	}
-
-	/* The premiere draws this hero itself, then hands over to it. */
-	.hero.waiting .hero-body {
-		visibility: hidden;
 	}
 
 	.backdrop {
@@ -380,44 +349,6 @@
 		color: var(--text);
 	}
 
-	.ready {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		max-width: 60ch;
-		font-size: 0.92rem;
-		color: var(--text-dim);
-		text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
-	}
-
-	.ready strong {
-		font-weight: 700;
-		color: var(--text);
-		margin-right: 4px;
-	}
-
-	.ring {
-		flex: none;
-		width: 22px;
-		height: 22px;
-		transform: rotate(-90deg);
-	}
-
-	.ring circle {
-		fill: none;
-		stroke-width: 4;
-	}
-
-	.ring .track {
-		stroke: color-mix(in srgb, var(--text) 20%, transparent);
-	}
-
-	.ring .done {
-		stroke: var(--event-accent);
-		stroke-linecap: round;
-		transition: stroke-dasharray 600ms var(--ease);
-	}
-
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -450,36 +381,37 @@
 		justify-content: center;
 	}
 
-	.dots {
+	/* The events on Home, by name: the one chosen stays. */
+	.choices {
 		position: absolute;
 		z-index: 2;
 		bottom: 24px;
 		right: max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
 		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 
-	.dot {
-		display: grid;
-		place-items: center;
-		height: 28px;
-		padding: 0 4px;
-		border: 0;
-		background: none;
-		cursor: pointer;
-	}
-
-	.mark {
-		display: block;
-		width: 8px;
-		height: 8px;
+	.choice {
+		min-height: 32px;
+		padding: 0 14px;
 		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--text) 36%, transparent);
-		transition: width 300ms var(--ease);
+		border: 1px solid var(--line-strong);
+		background: color-mix(in srgb, var(--bg) 46%, transparent);
+		backdrop-filter: var(--frost);
+		color: var(--text-dim);
+		font-size: 0.82rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
 	}
 
-	.dot.on .mark {
-		width: 32px;
+	.choice.on {
 		background: var(--text);
+		border-color: var(--text);
+		color: var(--bg);
 	}
 
 	@keyframes words-in {
@@ -506,9 +438,9 @@
 			max-height: 120px;
 		}
 
-		.dots {
-			left: 0;
-			right: 0;
+		.choices {
+			left: var(--page-pad);
+			right: var(--page-pad);
 			bottom: 14px;
 			justify-content: center;
 		}

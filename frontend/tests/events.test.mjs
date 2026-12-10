@@ -1,30 +1,16 @@
-// The words and numbers of an event: the countdown, the lines, whether the
-// premiere plays. Run with `npm test`.
+// The words and numbers of an event: the countdown, the lines, which one Home
+// shows and whether the confetti plays. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-	afterLine,
-	caption,
+	chosen,
 	clockParts,
 	inDays,
 	label,
+	listLine,
 	opening,
-	readyLine,
-	shouldPlay
+	shouldCelebrate
 } from '../src/lib/events.ts';
-
-const readiness = (fields) => ({
-	essentials_seen: 7,
-	essentials: 12,
-	optional_seen: 1,
-	optional: 6,
-	minutes_left: 875,
-	per_day: 28,
-	next: { title_id: 4, name: 'Loki', code: 'S2E3' },
-	ready: false,
-	ready_by_zero: false,
-	...fields
-});
 
 test('the clock counts down and never below zero', () => {
 	assert.deepEqual(clockParts(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000 + 999), {
@@ -53,67 +39,49 @@ test('the hero says only where and when before zero', () => {
 	assert.equal(opening({ opens: 'streaming', day: '2027-01-02' }), 'Streaming 2 January');
 });
 
-test('before zero the line is how far along and the pace', () => {
-	assert.deepEqual(readyLine(readiness()), {
-		strong: '7 of 12 essentials',
-		rest: '14h 35m to go · about 28 minutes a day'
-	});
-	assert.deepEqual(readyLine(readiness({ essentials_seen: 12, ready: true })), {
-		strong: "You're ready",
-		rest: 'All 12 essentials seen'
-	});
-});
-
-test('after zero the line says whether you made it', () => {
-	assert.equal(
-		afterLine(readiness({ ready: true, ready_by_zero: true })).strong,
-		'You were ready.'
-	);
-	assert.equal(
-		afterLine(readiness({ ready: true, ready_by_zero: true })).rest,
-		'12 of 12 before opening night.'
-	);
-	assert.deepEqual(afterLine(readiness({ essentials_seen: 8 })), {
-		strong: '4 essentials left.',
-		rest: "There's still time."
-	});
-	assert.equal(afterLine(readiness({ essentials_seen: 12, ready: true })).strong, 'All caught up.');
-});
-
-test('the premiere plays once, after zero, before the event is over', () => {
-	const now = Date.parse('2026-12-16T09:00:00Z');
-	const e = {
-		zero: '2026-12-15T23:00:00Z',
-		ends_at: '2026-12-29T23:00:00Z',
+test('the confetti plays once, after zero, before the event is over', () => {
+	const zero = Date.parse('2026-12-16T00:00:00Z');
+	const e = (fields) => ({
+		zero: '2026-12-16T00:00:00Z',
+		ends_at: '2026-12-23T00:00:00Z',
 		seen: false,
-		hidden: false
-	};
-	assert.equal(shouldPlay(e, now), true);
-	assert.equal(shouldPlay({ ...e, seen: true }, now), false);
-	assert.equal(shouldPlay({ ...e, hidden: true }, now), false);
-	assert.equal(shouldPlay(e, Date.parse('2026-12-15T22:59:59Z')), false, 'not before zero');
-	assert.equal(shouldPlay(e, Date.parse('2026-12-30T00:00:00Z')), false, 'never once it is past');
+		hidden: false,
+		...fields
+	});
+	assert.equal(shouldCelebrate(e({}), zero - 1), false, 'not before zero');
+	assert.equal(shouldCelebrate(e({}), zero), true);
+	assert.equal(shouldCelebrate(e({ seen: true }), zero + 1000), false, 'once');
+	assert.equal(shouldCelebrate(e({ hidden: true }), zero + 1000), false, 'not when hidden');
+	assert.equal(shouldCelebrate(e({}), Date.parse('2026-12-23T00:00:00Z')), false, 'not once over');
+});
+
+test('Home shows the event chosen, else the nearest', () => {
+	const events = [{ slug: 'doomsday' }, { slug: 'severance' }];
+	assert.equal(chosen(events, null)?.slug, 'doomsday');
+	assert.equal(chosen(events, 'severance')?.slug, 'severance');
+	assert.equal(chosen(events, 'gone')?.slug, 'doomsday', 'a choice no longer on Home');
+	assert.equal(chosen([], 'severance'), undefined);
 });
 
 test('days are counted the way people say them', () => {
-	const now = Date.parse('2026-12-10T12:00:00Z');
-	assert.equal(inDays('2026-12-10T23:00:00Z', now), 'Tomorrow');
-	assert.equal(inDays('2026-12-13T23:00:00Z', now), 'In 4 days');
-	assert.equal(inDays('2026-12-10T11:00:00Z', now), 'Today');
+	const zero = '2026-12-16T00:00:00Z';
+	const at = (iso) => Date.parse(iso);
+	assert.equal(inDays(zero, at('2026-12-16T00:00:00Z')), 'Today');
+	assert.equal(inDays(zero, at('2026-12-15T08:00:00Z')), 'Tomorrow');
+	assert.equal(inDays(zero, at('2026-12-13T00:00:00Z')), 'In 3 days');
 });
 
-test('a card on the Before row says what is left of it', () => {
-	const entry = (standing, fields = {}) => ({
-		item: { kind: 'tv', runtime: null },
-		essential: true,
-		standing: { seen: false, watched: 0, total: 6, minutes_left: 270, next: null, ...standing },
+test('the Events list says when, and then since when', () => {
+	const e = (fields) => ({
+		opens: 'cinemas',
+		day: '2026-12-16',
+		zero: '2026-12-16T00:00:00Z',
+		shows_from: '2026-11-01T00:00:00Z',
 		...fields
 	});
-	assert.equal(caption(entry({ seen: true })), 'Seen');
-	assert.equal(
-		caption(entry({ watched: 2, next: 'S1E3', minutes_left: 180 })),
-		'Next S1E3 · 3h left'
-	);
-	assert.equal(caption(entry({}, { essential: false })), 'Optional');
-	assert.equal(caption(entry({})), '4h 30m');
+	const now = Date.parse('2026-12-13T00:00:00Z');
+	assert.equal(listLine(e({ phase: 'live' }), now), 'In 3 days · In cinemas 16 December');
+	assert.equal(listLine(e({ phase: 'premiered' }), now), 'Out since 16 December');
+	assert.equal(listLine(e({ phase: 'past' }), now), 'Opened 16 December');
+	assert.match(listLine(e({ phase: 'scheduled' }), now), /^Shows on Home from 1 November$/);
 });

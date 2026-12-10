@@ -82,7 +82,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
   src/timing.rs     Server-Timing: each request's time and its providers' calls
-  src/events/       countdowns: the pure rules (mod), packs, records, the worker (sync), views
+  src/events/       countdowns: the rules (mod), make, records, badge, the worker (sync), views
   src/announce.rs   notifications: what is due for whom, and what it says
   src/tmdb/         TMDB client, cache, and the JSON → view mapping
   src/auth.rs       sessions, roles, the Auth, AdminAuth, Viewer and Glance extractors
@@ -93,7 +93,6 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   src/uptime.rs     the status page's checks of each provider and Oracle Cloud
-  events/           one pack per event: event.json and its two badge SVGs
   migrations/       timestamped .sql files, embedded at compile time
   tests/            api, anilist, catalog, images, transfer, scoping, migrations;
                     common/ has the fixtures (title_seed, title_id)
@@ -503,37 +502,36 @@ part you are about to touch; change it when the code changes.
   an undo puts a watch back as a new row; `WatchRecord.with` carries the
   names through undo. Off in Settings (`Wants::together`) takes an account
   out of everyone's picker.
-- **Events** (`backend/src/events/`, `backend/events/{slug}/`,
-  `frontend/src/lib/premieres/`, `/event` skill). A countdown to a big
-  release with what to watch first. Every event is a pack Claude makes with
-  `/event`: `event.json` (the title, the list in watch order with essentials
-  and notes, `catch_up`, the accent, the two badges' words) and the two badge
-  SVGs drawn by `npm run badges`, compiled in through `pack!` in
-  `events/pack.rs`, plus a premiere of its own in `premieres/{slug}.ts`.
-  Administration → Events only switches one off for everyone, pins its
-  moment and previews the premiere. Zero is midnight on the release day
+- **Events** (`backend/src/events/`, `EventHero.svelte`,
+  `AdminEvents.svelte`). A countdown on Home to one title's release. An
+  administrator makes one in Administration → Events by picking a film or
+  a show (`make::make`): the day comes from the title (`make::opening`:
+  TMDB's release dates for `FROG_REGION` through `airing::film_opens`, a
+  show's next season, else the title's own date), and a short name, a day
+  and a season can be given instead. Every event looks like Doomsday's:
+  the title's backdrop and logo, the countdown, its accent (the backdrop's
+  colour, or `event.accent`). There is no watch-first list any more
+  (decided 2026-12-10, too much work per event); `event_title` is read by
+  nothing and goes in a later release. Zero is midnight on the release day
   where each person is (01:00 where a zone skips midnight), unless a moment
-  is pinned; the day follows TMDB's for `FROG_REGION` (`airing::film_opens`),
-  checked every six hours, so Belgium's 16 December wins over the US 18th.
-  It is on Home from `shows_from_days` before (45) to `ends_after_days`
-  after (14): `EventHero` takes the featured carousel's place whatever the
-  hero setting, with a Before row under it, and two on one day share it as
-  slides. Hide from Home is per account and also quiets that event's
-  notifications (a week to go, the day before, out: ref_key
-  `event:{slug}:{milestone}:{user}`, each sent only in its first hours so a
-  late start never sends an old one). Readiness counts a film seen with any
-  watch, a show by its released regular episodes in the pack's seasons;
-  "before zero" reads `COALESCE(logged_at, watched_at)`. The premiere plays
-  in the open tab at zero or on the first open after it, once per account
-  (`event_seen`, written as it starts), never when hidden, past, or when its
-  pictures miss 3 s. Ready for {name} is a total given at zero to whoever
-  saw every essential before it; Opening Night is a moment (`eligible`) from
-  a watch of the title in the three days from zero, so a bulk mark never
-  earns it. Both are catalogue badges in the Events group, drawn from the
-  pack's own SVGs (`events::pack::art`), not `art.json`. `verify-premiere`
-  (port 8081, real TMDB pictures) checks every beat, skip, a hidden tab,
-  reduced motion and frame times: on 2026-11-17 in Chrome both desktop and
-  an emulated Pixel 7 held 17.1 ms at the 95th percentile, the 60 Hz frame.
+  is pinned; the day is checked every six hours. It is on Home from 45
+  days before to 7 after (`SHOWS_FROM_DAYS`, `ENDS_AFTER_DAYS`), taking the
+  featured carousel's place whatever the hero setting; with more than one
+  on, named buttons under the hero choose which, remembered per account in
+  the browser (`frog.event.{username}`). At zero, or on the first Home
+  open after it, a small burst of confetti plays over the hero
+  (`Confetti.svelte`), once per account (`event_seen`), never under
+  reduced motion. A week after the last zone opens (`events::over`) the
+  worker deletes the event; its badge stays. Hide from Home is per account
+  and also quiets its notifications (a week to go, the day before, out:
+  ref_key `event:{slug}:{milestone}:{user}`, each sent only in its first
+  hours). Each event gets one badge when it is made (`events::badge`):
+  Opening Night: {name}, the title's poster in a gold ring, drawn with
+  tiny-skia and kept in the `badge` row (rule `event.{slug}.opening`), since
+  the event it came from goes. It is a moment (`eligible`) from a watch of
+  the title, or an episode of its season, in the three days from zero, so a
+  bulk mark never earns it. Doomsday was carried over by the migration that
+  made events rows (`tmdb_ref`, which the worker makes Frog's).
 
 - **Airing** (`airing.rs`, `routes/airing.rs`, the Calendar's Airing view). Once a day the
   worker reads TMDB's `/discover/movie` for films released in `FROG_REGION`
@@ -703,8 +701,7 @@ part you are about to touch; change it when the code changes.
   `verify-trailer` (the trailer behind a title, frame by frame against
   YouTube's own player; `--webkit` for Safari's engine), `verify-accounts` (sign-up,
   isolation, devices, switching off), `verify-pull` (pull to refresh with
-  real touch input), `verify-premiere` (an event's premiere frame by frame;
-  `--slug=`, `--webkit`), plus `npm run pwa-check` and
+  real touch input), plus `npm run pwa-check` and
   `npm run audit`. The ones that reach TMDB need a valid key; with a bad one
   every TMDB page answers 502.
 - **Web Push in tests:** headless Chrome throws away displayed notifications,

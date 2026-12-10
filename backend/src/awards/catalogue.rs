@@ -160,35 +160,27 @@ pub fn all() -> &'static [Entry] {
                 step: None,
             });
         }
-        // Each event's two, drawn with the event (`crate::events::pack`).
-        for p in crate::events::pack::all() {
-            if let Some(w) = &p.badges.ready {
-                out.push(Entry {
-                    key: crate::events::pack::ready_key(&p.slug),
-                    name: w.name.clone(),
-                    about: w.about.clone(),
-                    kind: Kind::Total,
-                    group: "events".into(),
-                    difficulty: 3,
-                    step: None,
-                });
-            }
-            out.push(Entry {
-                key: crate::events::pack::opening_key(&p.slug),
-                name: p.badges.opening.name.clone(),
-                about: p.badges.opening.about.clone(),
-                kind: Kind::Moment,
-                group: "events".into(),
-                difficulty: 2,
-                step: None,
-            });
-        }
         out
     })
 }
 
+/// A catalogue badge, or an event's: those are made with each event
+/// (`crate::events::badge`) and all sit alike, a moment in the Events group.
 pub fn get(key: &str) -> Option<&'static Entry> {
-    all().iter().find(|e| e.key == key)
+    all().iter().find(|e| e.key == key).or_else(|| {
+        crate::events::is_badge_key(key).then(|| {
+            static EVENT: OnceLock<Entry> = OnceLock::new();
+            EVENT.get_or_init(|| Entry {
+                key: "event".into(),
+                name: String::new(),
+                about: String::new(),
+                kind: Kind::Moment,
+                group: "events".into(),
+                difficulty: 2,
+                step: None,
+            })
+        })
+    })
 }
 
 /// A ladder's steps, lowest first.
@@ -205,7 +197,6 @@ pub fn art(key: &str) -> Option<&'static str> {
         .get_or_init(|| serde_json::from_str(ART).expect("badges/art.json"))
         .get(key)
         .map(String::as_str)
-        .or_else(|| crate::events::pack::art(key))
 }
 
 /// What a badge row was last brought up to: its words and its picture. A

@@ -181,7 +181,7 @@ pub fn film_release(
 
 /// A film's release here, whenever it is: the region's first cinema or
 /// digital release, else the primary release day, counted as in cinemas.
-/// An event's countdown follows it (`crate::events::sync`).
+/// An event's countdown follows it (`crate::events::make`).
 pub fn film_opens(detail: &Value, region: &str) -> Option<(NaiveDate, i64)> {
     let here = detail["release_dates"]["results"]
         .as_array()

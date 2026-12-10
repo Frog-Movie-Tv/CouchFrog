@@ -318,8 +318,8 @@ async fn give_badges(state: &AppState) -> Next {
     Some(BADGES_TICK)
 }
 
-/// Events: packs into the database, the day each opens, and the three
-/// notifications as zero comes (`crate::events::sync`).
+/// Events: the day each opens, its badge, the three notifications as zero
+/// comes, and taking it away a week after (`crate::events::sync`).
 const EVENTS_TICK: Duration = Duration::from_secs(60);
 
 async fn events(state: &AppState) -> Next {
