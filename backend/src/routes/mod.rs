@@ -175,7 +175,6 @@ pub fn router(state: AppState) -> Router {
             "/admin/users/{id}",
             put(admin::update_user).delete(admin::delete_user),
         )
-        .route("/admin/users/{id}/reset", post(admin::reset_link))
         .route(
             "/admin/users/{id}/clear-profile",
             post(admin::clear_profile),

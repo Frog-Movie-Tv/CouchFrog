@@ -1,10 +1,11 @@
-//! Password reset links. Someone who forgot a password asks for one by email
-//! (`mailed`), or an administrator makes one and hands it over. Either way it
-//! works once, it expires, and only the SHA-256 of its code is stored.
+//! Password reset links. Someone who forgot a password asks for one with
+//! Forgot password and it is emailed to their confirmed address (`mailed`);
+//! nobody else can make one for them. The owner's own way back in, when even
+//! that fails, is `frog owner-reset-link` from a shell on the server. Either
+//! way a link works once, expires, and only the SHA-256 of its code is stored.
 //!
 //! A link changes the password and signs out every device. It leaves two-factor
-//! as it is: a second factor exists to survive a lost password, and a link
-//! handed around on a chat app is not a reason to drop it.
+//! as it is: a second factor exists to survive a lost password.
 
 use crate::clock::Stamp;
 use chrono::{DateTime, Duration, Utc};
@@ -13,17 +14,18 @@ use sqlx::SqlitePool;
 use crate::auth::{self, Role};
 use crate::error::AppResult;
 
-/// Long enough to pass a link on and have it read, short enough that one left
-/// in a chat does not stay a way in.
+/// The owner's link from the server's shell: long enough to copy it to a
+/// browser at leisure, short enough that one left in a terminal does not stay
+/// a way in.
 const LIFETIME_HOURS: i64 = 24;
 
 /// A link sent by email is opened from the inbox in minutes; an hour covers a
 /// slow relay and a coffee, and a forwarded or leaked mail soon stops working.
 pub const MAILED_HOURS: i64 = 1;
 
-/// Make a link for one account, replacing any it already has. The code comes
-/// back once and is never retrievable again.
-pub async fn issue(
+/// Make a day-long link for one account, replacing any it already has. The
+/// code comes back once and is never retrievable again.
+async fn issue(
     pool: &SqlitePool,
     user_id: i64,
     created_by: i64,
@@ -75,7 +77,7 @@ pub async fn mailable(pool: &SqlitePool, who: &str) -> AppResult<Option<(i64, St
 }
 
 /// A link the account asked for itself, to be emailed: it lasts an hour and
-/// replaces any it had, an administrator's included.
+/// replaces any it had.
 pub async fn issue_mailed(pool: &SqlitePool, user_id: i64) -> AppResult<String> {
     Ok(issue_for(pool, user_id, user_id, MAILED_HOURS).await?.0)
 }

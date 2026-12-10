@@ -162,10 +162,9 @@ With a mail relay set (`SMTP_URL` and `MAIL_FROM`), **Forgot password** on
 the sign-in page emails a link to the account's confirmed address. It works
 once, for an hour.
 
-An administrator can also make one: open Administration, press **Reset link**
-beside the account and send that link to its owner. It works once, for a day.
-
-The owner can always make their own from a shell on the machine:
+Nobody else can make one for an account: without a mail relay, passwords
+cannot be reset. The owner alone can always make their own from a shell on
+the machine:
 
 ```bash
 docker exec frog frog owner-reset-link

@@ -41,7 +41,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Improvements
 
 - Forgot your password? Sign-in sends a link to your email that sets a new
-  one. You can also show the password as you type it, and sign in with
+  one, and only you can ask for it. You can also show the password as you type it, and sign in with
   your username or your email.
 
 - Links to a title show its name, picture and description, and search

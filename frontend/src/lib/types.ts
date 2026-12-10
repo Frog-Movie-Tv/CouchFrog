@@ -423,7 +423,7 @@ export interface AuthStatus {
 	version: string;
 	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
 	turnstile: string | null;
-	/** Whether a forgotten password can be emailed; otherwise an administrator makes the link. */
+	/** Whether Forgot password can email a link, the only way a password is reset. */
 	mail?: boolean;
 	/** Whether the signed-in account's email is confirmed; null signed out. */
 	verified: boolean | null;
@@ -1199,12 +1199,6 @@ export interface Profile {
 	reading: ProfileCard[];
 	favourites: ProfileCard[];
 	recent: ProfileCard[];
-}
-
-export interface ResetLink {
-	code: string;
-	path: string;
-	expires_at: string;
 }
 
 /** Someone on TMDB, from a search. */

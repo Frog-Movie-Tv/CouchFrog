@@ -41,7 +41,6 @@ import type {
 	PersonSummary,
 	Profile,
 	ProfileEdit,
-	ResetLink,
 	MatchResult,
 	Kind,
 	FeaturedTitle,
@@ -503,8 +502,6 @@ export const api = {
 		get<SharedLibrary>(
 			`/api/profiles/${encodeURIComponent(username)}/library${qs(query as Record<string, unknown>)}`
 		),
-
-	createResetLink: (id: number) => send<ResetLink>('POST', `/api/admin/users/${id}/reset`, {}),
 
 	search: (q: string, page = 1, filters: SearchFilters = {}, signal?: AbortSignal) =>
 		get<SearchAnswer>(

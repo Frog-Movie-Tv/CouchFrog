@@ -219,7 +219,7 @@
 				If an account matches, a link to reset its password is on its way. It works for an hour.
 			</p>
 		{:else if !session.status?.mail}
-			<p class="notice">Ask an administrator here for a link to reset your password.</p>
+			<p class="notice">Passwords are reset by email, which is not set up here.</p>
 		{:else}
 			<small class="faint hint">We'll email a link to the address on your account.</small>
 		{/if}
