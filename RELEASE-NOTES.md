@@ -170,7 +170,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Mute, block or report someone from the … beside Follow on their profile.
 
-- Search filters by country, and Anime and Manga by format.
+- Search filters by country, and Anime and Manga by format. Each kind of result offers only the filters that fit it.
 
 - Anime and manga only AniList lists count towards World Tour and Subtitles On.
 

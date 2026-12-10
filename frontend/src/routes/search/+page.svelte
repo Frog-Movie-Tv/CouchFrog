@@ -515,16 +515,56 @@
 	// Two providers' answers can turn out to be one title of Frog's. Anime
 	// is AniList's answer by any of its names first, then what TMDB marked
 	// as anime, each once; films and shows are the rest.
-	/** What AniList found is narrowed here: its answers come without filters. */
-	const fits = (item: SearchItem, on: 'anime' | 'manga') =>
-		(!country || (item.countries ?? []).includes(country)) &&
-		(formatTab !== on || formatOf(item) === format);
+	/** The filters each tab can honour; the rest are not offered there. People,
+	 *  characters and studios have none, books no score or country. */
+	type FilterId = 'genre' | 'year' | 'rated' | 'country' | 'format' | 'library' | 'sort';
+	const TITLES: FilterId[] = ['genre', 'year', 'rated', 'country', 'library', 'sort'];
+	const FILTERS_FOR: Record<Tab, FilterId[]> = {
+		all: TITLES,
+		movies: TITLES,
+		shows: TITLES,
+		anime: ['year', 'rated', 'country', 'format', 'library'],
+		manga: ['year', 'rated', 'country', 'format', 'library'],
+		books: ['year', 'library'],
+		people: [],
+		characters: [],
+		studios: []
+	};
+	const offered = $derived(new Set(FILTERS_FOR[tab]));
+	/** How many of the filters this tab offers are set. */
+	const shownCount = $derived(
+		(offered.has('genre') && genres.length ? 1 : 0) +
+			(offered.has('year') && (fromYear || toYear) ? 1 : 0) +
+			(offered.has('rated') && minScore !== '0' ? 1 : 0) +
+			(offered.has('country') && country ? 1 : 0) +
+			(offered.has('format') && formatTab === tab ? 1 : 0) +
+			(offered.has('library') && statuses.length ? 1 : 0) +
+			(offered.has('sort') && sort !== 'best' ? 1 : 0)
+	);
+	/** What AniList and Open Library found is narrowed here, by the filters
+	 *  their own tab offers: their answers come without filters. */
+	const fits = (item: SearchItem, on: 'anime' | 'manga' | 'books') => {
+		const has = new Set(FILTERS_FOR[on]);
+		const min = Number(minScore);
+		return (
+			(!has.has('year') ||
+				((!fromYear || (item.year ?? 0) >= fromYear) &&
+					(!toYear || (!!item.year && item.year <= toYear)))) &&
+			(!has.has('rated') || !min || (item.vote ?? 0) * 10 >= min) &&
+			(!has.has('country') || !country || (item.countries ?? []).includes(country)) &&
+			(!has.has('format') || formatTab !== on || formatOf(item) === format) &&
+			(!has.has('library') ||
+				!statuses.length ||
+				(item.in_library ? statuses.includes(item.in_library) : statuses.includes('none')))
+		);
+	};
 	const anime = $derived(
 		uniqueBy([...(more.anime ?? []), ...results.filter((r) => r.anime)], titleKey).filter((i) =>
 			fits(i, 'anime')
 		)
 	);
 	const manga = $derived(more.manga.filter((i) => fits(i, 'manga')));
+	const booksShown = $derived(books.filter((i) => fits(i, 'books')));
 	const animeKeys = $derived(new Set(anime.map(titleKey)));
 	const notAnime = $derived(uniqueBy(results, titleKey).filter((r) => !animeKeys.has(titleKey(r))));
 	const films = $derived(notAnime.filter((r) => r.kind === 'movie'));
@@ -535,7 +575,7 @@
 		shows: shows.length,
 		anime: anime.length,
 		manga: manga.length,
-		books: books.length,
+		books: booksShown.length,
 		people: more.people.length,
 		characters: more.characters.length,
 		studios: more.studios.length
@@ -744,7 +784,7 @@
 			{:else if id === 'manga'}
 				{#each manga.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'books'}
-				{#each books.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
+				{#each booksShown.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
 			{:else if id === 'people'}
 				{#each more.people.slice(0, 12) as p (p.id)}{@render personCard(p)}{/each}
 			{:else if id === 'characters'}
@@ -788,93 +828,107 @@
 				<Icon name="x" size={17} />
 			</button>
 		{/if}
-		<button
-			class="filter-toggle"
-			class:on={panelOpen || filterCount > 0}
-			aria-expanded={panelOpen}
-			aria-controls="search-filters"
-			onclick={() => (panelOpen = !panelOpen)}
-		>
-			<Icon name="filter" size={16} />
-			<span>Filters</span>
-			{#if filterCount || format}<span class="badge">{filterCount + (format ? 1 : 0)}</span>{/if}
-		</button>
+		{#if offered.size}
+			<button
+				class="filter-toggle"
+				class:on={panelOpen || shownCount > 0}
+				aria-expanded={panelOpen}
+				aria-controls="search-filters"
+				onclick={() => (panelOpen = !panelOpen)}
+			>
+				<Icon name="filter" size={16} />
+				<span>Filters</span>
+				{#if shownCount}<span class="badge">{shownCount}</span>{/if}
+			</button>
+		{/if}
 	</div>
 
-	{#if panelOpen}
+	{#if panelOpen && offered.size}
 		<div class="filterbar" id="search-filters" aria-label="Filters">
-			<FilterMenu label="Genre" value={genreValue} wide>
-				<div class="choices">
-					{#each allGenres as g (g)}
-						<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
-							{g}
-						</button>
-					{/each}
-				</div>
-			</FilterMenu>
+			{#if offered.has('genre')}
+				<FilterMenu label="Genre" value={genreValue} wide>
+					<div class="choices">
+						{#each allGenres as g (g)}
+							<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
+								{g}
+							</button>
+						{/each}
+					</div>
+				</FilterMenu>
+			{/if}
 
-			<FilterMenu label="Year" value={yearValue}>
-				<div class="years">
-					<label class="field">
-						<span>From</span>
-						<input
-							class="input"
-							inputmode="numeric"
-							placeholder="Any"
-							value={fromYear ?? ''}
-							oninput={(e) => (fromYear = yearInput(e.currentTarget.value, fromYear))}
-						/>
-					</label>
-					<label class="field">
-						<span>To</span>
-						<input
-							class="input"
-							inputmode="numeric"
-							placeholder="Any"
-							value={toYear ?? ''}
-							oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
-						/>
-					</label>
-				</div>
-			</FilterMenu>
+			{#if offered.has('year')}
+				<FilterMenu label="Year" value={yearValue}>
+					<div class="years">
+						<label class="field">
+							<span>From</span>
+							<input
+								class="input"
+								inputmode="numeric"
+								placeholder="Any"
+								value={fromYear ?? ''}
+								oninput={(e) => (fromYear = yearInput(e.currentTarget.value, fromYear))}
+							/>
+						</label>
+						<label class="field">
+							<span>To</span>
+							<input
+								class="input"
+								inputmode="numeric"
+								placeholder="Any"
+								value={toYear ?? ''}
+								oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
+							/>
+						</label>
+					</div>
+				</FilterMenu>
+			{/if}
 
-			<FilterMenu label="Rated" value={scoreValue}>
-				<div class="list" role="radiogroup" aria-label="Rated at least">
-					{#each SCORES as o (o.value)}
-						<button
-							class="opt"
-							role="radio"
-							aria-checked={minScore === o.value}
-							onclick={() => (minScore = o.value)}
-						>
-							<span class="tick"
-								>{#if minScore === o.value}<Icon name="check" size={15} />{/if}</span
+			{#if offered.has('rated')}
+				<FilterMenu label="Rated" value={scoreValue}>
+					<div class="list" role="radiogroup" aria-label="Rated at least">
+						{#each SCORES as o (o.value)}
+							<button
+								class="opt"
+								role="radio"
+								aria-checked={minScore === o.value}
+								onclick={() => (minScore = o.value)}
 							>
-							{o.value === '0' ? 'Any score' : `${o.label} on TMDB`}
-						</button>
-					{/each}
-				</div>
-			</FilterMenu>
+								<span class="tick"
+									>{#if minScore === o.value}<Icon name="check" size={15} />{/if}</span
+								>
+								{o.value === '0'
+									? 'Any score'
+									: tab === 'anime' || tab === 'manga'
+										? `${o.label} and up`
+										: `${o.label} on TMDB`}
+							</button>
+						{/each}
+					</div>
+				</FilterMenu>
+			{/if}
 
-			<FilterMenu label="Country" value={countryValue}>
-				<div class="list countries" role="radiogroup" aria-label="Made in">
-					{#each [{ code: '', label: 'Anywhere' }, ...COUNTRIES] as c (c.code)}
-						<button
-							class="opt"
-							role="radio"
-							aria-checked={country === c.code}
-							onclick={() => (country = c.code)}
-						>
-							<span class="tick"
-								>{#if country === c.code}<Icon name="check" size={15} />{/if}</span
+			{#if offered.has('country')}
+				<FilterMenu label="Country" value={countryValue}>
+					<div class="list countries" role="radiogroup" aria-label="Made in">
+						{#each [{ code: '', label: 'Anywhere' }, ...COUNTRIES] as c (c.code)}
+							<button
+								class="opt"
+								role="radio"
+								aria-checked={country === c.code}
+								onclick={() => (country = c.code)}
 							>
-							{c.label}
-						</button>
-					{/each}
-				</div>
-			</FilterMenu>
+								<span class="tick"
+									>{#if country === c.code}<Icon name="check" size={15} />{/if}</span
+								>
+								{c.label}
+							</button>
+						{/each}
+					</div>
+				</FilterMenu>
+			{/if}
 
-			{#if tab === 'anime' || tab === 'manga'}
+			{#if offered.has('format')}
 				<FilterMenu label="Format" value={formatValue}>
 					<div class="list" role="radiogroup" aria-label="Format">
 						{#each [{ value: '', label: 'Any format', tab }, ...FORMATS.filter((f) => f.tab === tab)] as f (f.value)}
@@ -897,41 +951,45 @@
 				</FilterMenu>
 			{/if}
 
-			<FilterMenu label="In my library" value={statusValue}>
-				<div class="list">
-					{#each WHERE as w (w.id)}
-						<button
-							class="opt"
-							role="menuitemcheckbox"
-							aria-checked={statuses.includes(w.id)}
-							onclick={() => toggleStatus(w.id)}
-						>
-							<span class="tick box" class:on={statuses.includes(w.id)}
-								>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
+			{#if offered.has('library')}
+				<FilterMenu label="In my library" value={statusValue}>
+					<div class="list">
+						{#each WHERE as w (w.id)}
+							<button
+								class="opt"
+								role="menuitemcheckbox"
+								aria-checked={statuses.includes(w.id)}
+								onclick={() => toggleStatus(w.id)}
 							>
-							{w.label}
-						</button>
-					{/each}
-				</div>
-			</FilterMenu>
+								<span class="tick box" class:on={statuses.includes(w.id)}
+									>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
+								>
+								{w.label}
+							</button>
+						{/each}
+					</div>
+				</FilterMenu>
+			{/if}
 
-			<FilterMenu label="Sort" value={sortValue}>
-				<div class="list" role="radiogroup" aria-label="Sort by">
-					{#each SORTS as o (o.value)}
-						<button
-							class="opt"
-							role="radio"
-							aria-checked={sort === o.value}
-							onclick={() => (sort = o.value)}
-						>
-							<span class="tick"
-								>{#if sort === o.value}<Icon name="check" size={15} />{/if}</span
+			{#if offered.has('sort')}
+				<FilterMenu label="Sort" value={sortValue}>
+					<div class="list" role="radiogroup" aria-label="Sort by">
+						{#each SORTS as o (o.value)}
+							<button
+								class="opt"
+								role="radio"
+								aria-checked={sort === o.value}
+								onclick={() => (sort = o.value)}
 							>
-							{o.label}
-						</button>
-					{/each}
-				</div>
-			</FilterMenu>
+								<span class="tick"
+									>{#if sort === o.value}<Icon name="check" size={15} />{/if}</span
+								>
+								{o.label}
+							</button>
+						{/each}
+					</div>
+				</FilterMenu>
+			{/if}
 
 			{#if filterCount || format}
 				<button class="link clear-all" onclick={clearFilters}>Clear filters</button>
@@ -1059,7 +1117,7 @@
 				</Grid>
 			{:else if tab === 'books'}
 				<Grid>
-					{#each books as item (titleKey(item))}{@render titleCard(item)}{/each}
+					{#each booksShown as item (titleKey(item))}{@render titleCard(item)}{/each}
 				</Grid>
 			{:else}
 				<div class="cards">
