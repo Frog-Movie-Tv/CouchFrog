@@ -24,7 +24,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { titleHref, titleKey } from '#lib/titles';
-	import type { MenuEntry, MenuSource } from '#lib/menu.svelte';
+	import { showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
@@ -127,10 +127,35 @@
 		}
 	}
 
-	function updateItem(item: LibraryItem) {
-		if (detail) {
-			cheerIfFinished(detail.item, item);
-			detail = { ...detail, item };
+	function updateItem(item: LibraryItem, fresh = true) {
+		if (!detail) return;
+		const before = detail.item.entry;
+		const watchedBefore = detail.item.watched_episodes;
+		cheerIfFinished(detail.item, item);
+		detail = { ...detail, item };
+		// Started, finished and rewatched follow the status and the watches,
+		// so the line under the title is read again when either moves.
+		const after = item.entry;
+		const moved =
+			before?.status !== after?.status ||
+			before?.started_at !== after?.started_at ||
+			before?.finished_at !== after?.finished_at ||
+			before?.rewatch_count !== after?.rewatch_count ||
+			watchedBefore !== item.watched_episodes;
+		if (fresh && moved) void refreshHistory();
+	}
+
+	/** Only the history line, read again behind what is drawn. */
+	async function refreshHistory() {
+		const mine = token;
+		const id = titleId;
+		if (id === null) return;
+		try {
+			const fresh = await api.title(id);
+			if (mine !== token || fresh.item.id !== detail?.item.id) return;
+			detail = { ...detail, history: fresh.history };
+		} catch {
+			// It is right on the next open.
 		}
 	}
 
@@ -145,7 +170,8 @@
 	}
 
 	async function refreshAfterEpisodes(item: LibraryItem) {
-		updateItem(item);
+		// The whole page is read again below, history included.
+		updateItem(item, false);
 		// Pull "up next" and the progress again, cheaply, after a tick change.
 		// Only for this page: another title may have opened in the meantime.
 		const mine = token;
@@ -409,6 +435,9 @@
 		if (entry.status === 'completed' && !isReading(t.kind)) {
 			out.push({ label: 'Watched it again', icon: 'repeat', run: watchedAgain });
 		}
+		if ((history?.rewatches ?? 0) > 0) {
+			out.push({ label: 'Take back a rewatch', icon: 'undo', run: takeBackRewatch });
+		}
 		if (
 			(t.kind === 'tv' || comingFilm) &&
 			['watching', 'planned', 'paused'].includes(entry.status)
@@ -500,10 +529,13 @@
 	 * clock, before the picture lifts. YouTube says "playing" before it has
 	 * drawn a frame, while it is still seeking to the start with its play
 	 * button up, and says it too when the browser then refuses to autoplay;
-	 * only its time moving shows the video is really on screen. The title it
-	 * draws along the top for a moment is cut off by the player's size.
+	 * only its time moving shows the video is really on screen. And its newer
+	 * player, controls off or not, draws a pause button in the middle and its
+	 * title along the top for the first few seconds of playing, and again
+	 * after every seek (measured on 2026-12-11: from about one second to
+	 * about five). Six seconds of play is past all of it.
 	 */
-	const AMBIENT_SETTLE = 1;
+	const AMBIENT_SETTLE = 6;
 	/** How long after the page has drawn the trailer starts loading. */
 	const AMBIENT_AFTER = 800;
 	/**
@@ -512,6 +544,9 @@
 	 * whole seconds, so a narrower margin can fall between two reports.
 	 */
 	const AMBIENT_LOOP = 3;
+	/** More than this between two reports of the time, about half a second
+	 *  apart while playing, is a seek rather than playing. */
+	const AMBIENT_JUMP = 2;
 	let looping = false;
 	/** YouTube's state for the trailer behind the page, -1 to 5. */
 	let ambientNow = -1;
@@ -594,6 +629,13 @@
 			if (ambientNow !== 1 || before === null || at < before) movingFrom = null;
 			return;
 		}
+		// A jump ahead is a seek too (the player catching up after buffering),
+		// and YouTube shows its controls after one: covered, and settled again.
+		if (at - before > AMBIENT_JUMP) {
+			ambientCover();
+			movingFrom = at;
+			return;
+		}
 		movingFrom ??= before;
 		if (at - movingFrom >= AMBIENT_SETTLE && !document.hidden) ambientPlaying = true;
 	}
@@ -670,6 +712,37 @@
 		} catch (e) {
 			toasts.error(e);
 		}
+	}
+
+	/** The last time through goes: Undo puts its watches back as they were. */
+	async function takeBackRewatch() {
+		if (!item) return;
+		const id = item.id;
+		try {
+			const res = await api.takeBackRewatch(id);
+			if (detail && detail.item.id === id) detail = { ...detail, history: res.history };
+			toasts.undoable('Rewatch taken back', async () => {
+				const back = await api.restoreRewatch(id, res.taken);
+				if (detail && detail.item.id === id) detail = { ...detail, history: back.history };
+			});
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
+	/** The rewatch count opens what can be done with it. */
+	function rewatchMenu(e: MouseEvent) {
+		const button = e.currentTarget as HTMLElement;
+		showFrom(
+			button,
+			{
+				items: () => [
+					{ label: 'Watched it again', icon: 'repeat', run: watchedAgain },
+					{ label: 'Take back a rewatch', icon: 'undo', run: takeBackRewatch }
+				]
+			},
+			e
+		);
 	}
 
 	/*
@@ -992,10 +1065,10 @@
 								{/if}
 							{/if}
 							{#if history.rewatches > 0}
-								<span class="rewatched">
+								<button type="button" class="rewatched" aria-haspopup="menu" onclick={rewatchMenu}>
 									<Icon name="repeat" size={13} />
 									Rewatched {times(history.rewatches)}
-								</span>
+								</button>
 							{/if}
 						</p>
 					{/if}
@@ -2268,12 +2341,24 @@
 		cursor: pointer;
 	}
 
+	/* The count opens Watched it again and Take back a rewatch. */
 	.rewatched {
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
 		color: var(--accent);
 		font-weight: 600;
+		cursor: pointer;
+		border-radius: 6px;
+	}
+
+	.rewatched:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	.others ul {

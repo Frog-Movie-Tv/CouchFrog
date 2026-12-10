@@ -441,6 +441,13 @@ pub async fn history(
     .bind(title_id)
     .fetch_one(pool)
     .await?;
+    let passes = passes(pool, user_id, title_id, kind).await?;
+    Ok(Some(history_of(&entry, &first, &last, passes)))
+}
+
+/// How many times an account has seen all of a title: a film's watches, a
+/// show's least-seen released regular episode.
+async fn passes(pool: &SqlitePool, user_id: i64, title_id: i64, kind: &str) -> AppResult<i64> {
     let passes: (Option<i64>,) = if kind == "movie" {
         sqlx::query_as(
             "SELECT COUNT(*) FROM watch_event
@@ -464,12 +471,172 @@ pub async fn history(
         .fetch_one(pool)
         .await?
     };
-    Ok(Some(history_of(
-        &entry,
-        &first,
-        &last,
-        passes.0.unwrap_or(0),
-    )))
+    Ok(passes.0.unwrap_or(0))
+}
+
+/// One watch a taken-back rewatch removed: the film's (no episode) or an
+/// episode's, as it was.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct TakenWatch {
+    pub episode_id: Option<i64>,
+    #[serde(flatten)]
+    pub watch: KeptWatch,
+}
+
+/// What taking back a rewatch changed, for its undo.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct TakenRewatch {
+    pub rewatch_count: i64,
+    pub watches: Vec<TakenWatch>,
+}
+
+/// Take back the last time through. The count shown is the larger of the
+/// entry's own count and the watches (`history_of`), so the watches go only
+/// when they are what makes it: the newest watch of a film, or of every
+/// released episode of a show seen that many times. Nothing to take back
+/// answers `None`.
+pub async fn take_back_rewatch(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    kind: &str,
+) -> AppResult<Option<TakenRewatch>> {
+    let Some(entry) = get_entry(pool, user_id, title_id).await? else {
+        return Ok(None);
+    };
+    let passes = passes(pool, user_id, title_id, kind).await?;
+    let shown = entry.rewatch_count.max(passes - 1);
+    if shown <= 0 {
+        return Ok(None);
+    }
+    let mut watches = Vec::new();
+    if passes - 1 >= shown {
+        // (id, episode, watched_at, undated, is_rewatch, source, logged_at, logged_how)
+        type NewestRow = (
+            i64,
+            Option<i64>,
+            String,
+            bool,
+            bool,
+            String,
+            Option<String>,
+            Option<String>,
+        );
+        let newest: Vec<NewestRow> = if kind == "movie" {
+            sqlx::query_as(
+                "SELECT id, episode_id, watched_at, undated, is_rewatch, source,
+                        logged_at, logged_how
+                   FROM watch_event
+                  WHERE user_id = ? AND title_id = ? AND episode_id IS NULL
+                  ORDER BY watched_at DESC, id DESC LIMIT 1",
+            )
+            .bind(user_id)
+            .bind(title_id)
+            .fetch_all(pool)
+            .await?
+        } else {
+            // Each released episode seen as often as the whole show: its
+            // newest watch is this time through.
+            sqlx::query_as(concat!(
+                "SELECT w.id, w.episode_id, w.watched_at, w.undated, w.is_rewatch, w.source,
+                        w.logged_at, w.logged_how
+                   FROM episode e
+                   JOIN watch_event w ON w.id = (
+                        SELECT w2.id FROM watch_event w2
+                         WHERE w2.user_id = ?1 AND w2.episode_id = e.id
+                         ORDER BY w2.watched_at DESC, w2.id DESC LIMIT 1)
+                  WHERE e.title_id = ?2 AND e.season_number > 0 AND ",
+                crate::released!(),
+                " AND (SELECT COUNT(*) FROM watch_event w3
+                         WHERE w3.user_id = ?1 AND w3.episode_id = e.id) >= ?3"
+            ))
+            .bind(user_id)
+            .bind(title_id)
+            .bind(passes)
+            .fetch_all(pool)
+            .await?
+        };
+        for (id, episode_id, watched_at, undated, is_rewatch, source, logged_at, logged_how) in
+            newest
+        {
+            sqlx::query("DELETE FROM watch_event WHERE id = ? AND user_id = ?")
+                .bind(id)
+                .bind(user_id)
+                .execute(pool)
+                .await?;
+            watches.push(TakenWatch {
+                episode_id,
+                watch: KeptWatch {
+                    watched_at,
+                    undated,
+                    is_rewatch,
+                    source,
+                    logged_at,
+                    logged_how,
+                },
+            });
+        }
+    }
+    sqlx::query(
+        "UPDATE library_entry SET rewatch_count = MIN(rewatch_count, ?), updated_at = ?
+          WHERE user_id = ? AND title_id = ?",
+    )
+    .bind(shown - 1)
+    .bind(Utc::now().stamp())
+    .bind(user_id)
+    .bind(title_id)
+    .execute(pool)
+    .await?;
+    Ok(Some(TakenRewatch {
+        rewatch_count: entry.rewatch_count,
+        watches,
+    }))
+}
+
+/// Undo a taken-back rewatch: its watches back, and the count as it was.
+pub async fn restore_rewatch(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    taken: &TakenRewatch,
+) -> AppResult<()> {
+    for t in &taken.watches {
+        let w = &t.watch;
+        let (logged_at, logged_how) =
+            crate::awards::eligible::carried(w.logged_at.as_deref(), w.logged_how.as_deref());
+        // Only an episode of this title; a film's watch has none.
+        sqlx::query(
+            "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, is_rewatch,
+                                      source, undated, logged_at, logged_how)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+              WHERE (?3 IS NULL OR EXISTS (SELECT 1 FROM episode WHERE id = ?3 AND title_id = ?2))
+                AND NOT EXISTS (SELECT 1 FROM watch_event
+                                 WHERE user_id = ?1 AND title_id = ?2
+                                   AND episode_id IS ?3 AND watched_at = ?4)",
+        )
+        .bind(user_id)
+        .bind(title_id)
+        .bind(t.episode_id)
+        .bind(&w.watched_at)
+        .bind(w.is_rewatch)
+        .bind(&w.source)
+        .bind(w.undated)
+        .bind(logged_at)
+        .bind(logged_how)
+        .execute(pool)
+        .await?;
+    }
+    sqlx::query(
+        "UPDATE library_entry SET rewatch_count = ?, updated_at = ?
+          WHERE user_id = ? AND title_id = ?",
+    )
+    .bind(taken.rewatch_count.max(0))
+    .bind(Utc::now().stamp())
+    .bind(user_id)
+    .bind(title_id)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Start and finish days another place knows (AniList, an import), and how
