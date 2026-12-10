@@ -44,37 +44,36 @@ pub fn sync_minutes() -> i64 {
 /// The longest a failing account waits before it is tried again.
 const MAX_BACKOFF_MINUTES: i64 = 60;
 
-/// Accounts with a sync running, so two never overlap.
-static RUNNING: std::sync::Mutex<Option<HashSet<i64>>> = std::sync::Mutex::new(None);
-
-pub fn is_syncing(user_id: i64) -> bool {
-    RUNNING
+/// Whether this instance has a sync running for the account
+/// (`AppState::anilist_syncing`).
+pub fn is_syncing(state: &AppState, user_id: i64) -> bool {
+    state
+        .anilist_syncing
         .lock()
-        .map(|g| g.as_ref().is_some_and(|s| s.contains(&user_id)))
+        .map(|s| s.contains(&user_id))
         .unwrap_or(false)
 }
 
-struct RunningGuard(i64);
+type Running = std::sync::Arc<std::sync::Mutex<HashSet<i64>>>;
+
+struct RunningGuard(Running, i64);
 
 impl RunningGuard {
-    fn claim(user_id: i64) -> Option<Self> {
-        let mut guard = RUNNING.lock().ok()?;
-        let set = guard.get_or_insert_with(HashSet::new);
-        // Built only once the lock is let go: dropping a guard takes the lock.
-        if !set.insert(user_id) {
+    fn claim(state: &AppState, user_id: i64) -> Option<Self> {
+        let running = state.anilist_syncing.clone();
+        // The lock is let go before the guard is built: dropping a guard
+        // takes it.
+        if !running.lock().ok()?.insert(user_id) {
             return None;
         }
-        drop(guard);
-        Some(Self(user_id))
+        Some(Self(running, user_id))
     }
 }
 
 impl Drop for RunningGuard {
     fn drop(&mut self) {
-        if let Ok(mut guard) = RUNNING.lock() {
-            if let Some(set) = guard.as_mut() {
-                set.remove(&self.0);
-            }
+        if let Ok(mut set) = self.0.lock() {
+            set.remove(&self.1);
         }
     }
 }
@@ -151,7 +150,7 @@ pub async fn diagnose(state: &AppState, remotes: &[Remote]) -> AppResult<Vec<Val
 
 /// Sync one account, start to finish. Records the outcome on the link.
 pub async fn sync_user(state: &AppState, user_id: i64) -> AppResult<Summary> {
-    let Some(_running) = RunningGuard::claim(user_id) else {
+    let Some(_running) = RunningGuard::claim(state, user_id) else {
         return Ok(Summary::default());
     };
     let result = sync_inner(state, user_id).await;

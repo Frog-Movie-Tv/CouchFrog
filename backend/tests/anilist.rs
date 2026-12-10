@@ -376,7 +376,7 @@ impl Harness {
     async fn sync(&self, user_id: i64) -> frog::anilist::Summary {
         let _turn = SYNCS.lock().await;
         // A sync started by the sign-in may still be running.
-        while frog::anilist::is_syncing(user_id) {
+        while frog::anilist::is_syncing(&self.state, user_id) {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         frog::anilist::sync_user(&self.state, user_id)
@@ -728,7 +728,7 @@ async fn a_tmdb_outage_is_retried_not_left_for_the_person() {
     // Nothing from TMDB is cached and there is no key: TMDB is unreachable.
     {
         let _turn = SYNCS.lock().await;
-        while frog::anilist::is_syncing(1) {
+        while frog::anilist::is_syncing(&h.state, 1) {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         assert!(frog::anilist::sync_user(&h.state, 1).await.is_err());

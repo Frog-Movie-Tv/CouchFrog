@@ -43,7 +43,7 @@ pub async fn status(auth: Auth, State(state): State<AppState>) -> AppResult<Json
         "name": link.name,
         "expires_at": link.expires_at,
         "synced_at": link.synced_at,
-        "syncing": anilist::is_syncing(auth.user_id()),
+        "syncing": anilist::is_syncing(&state, auth.user_id()),
         "error": link.last_error,
         "summary": link.last_summary.and_then(|s| serde_json::from_str::<Value>(&s).ok()),
         "unsure": link.unsure,
