@@ -195,7 +195,10 @@ each with its own throwaway database.
 - **A shallow navigation does not move `page.url`.** The address goes to
   `page.shallow.url`, there and on Back, so a page that keeps its state in the
   address reads it through `lib/address.ts`. Test Back from a clicked link:
-  a `page.goto` reloads the app and never meets this.
+  a `page.goto` reloads the app and never meets this. Write a page's own
+  filters with `keepInAddress`, never `goto(…, { shallow: true })`: that goto
+  is a navigation, and a title clicked while it settles was overwritten by
+  it, so Back left the title on screen under the list's address.
 - **TypeScript is pinned to ^6** because svelte-check rejects 7.
 - **axum 0.8 path params are `{name}`**, not `:name`.
 - **Clippy runs with `-D warnings` in CI.** `type_complexity` fires on big

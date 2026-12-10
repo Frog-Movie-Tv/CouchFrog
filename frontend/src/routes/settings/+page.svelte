@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { NAME, pageTitle } from '#lib/brand';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { keepInAddress } from '#lib/address';
 	import Notifications from '#lib/components/Notifications.svelte';
 	import AccountSettings from '#lib/components/AccountSettings.svelte';
 	import AniListConnect from '#lib/components/AniListConnect.svelte';
@@ -63,7 +63,7 @@
 		else if (outcome === 'signed-out')
 			toasts.push(`Sign in to ${NAME}, then connect AniList`, 'error');
 		else toasts.push('AniList did not finish connecting. Try again', 'error');
-		void goto('/settings#connections', { replace: true, shallow: true, state: {} });
+		keepInAddress('/settings#connections', {});
 	});
 </script>
 

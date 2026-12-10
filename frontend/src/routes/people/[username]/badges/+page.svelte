@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { address } from '#lib/address';
+	import { address, keepInAddress } from '#lib/address';
 	import { api } from '#lib/api';
 	import {
 		DIFFICULTY,
@@ -72,11 +71,10 @@
 		const timer = setTimeout(
 			() => {
 				if (wanted !== untrack(() => address().search)) {
-					void goto(`${untrack(() => address().pathname)}${wanted}`, {
-						shallow: true,
-						replace: true,
-						state: untrack(() => page.state)
-					});
+					keepInAddress(
+						`${untrack(() => address().pathname)}${wanted}`,
+						untrack(() => page.state)
+					);
 				}
 			},
 			query ? 300 : 0

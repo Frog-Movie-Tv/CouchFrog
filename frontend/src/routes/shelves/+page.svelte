@@ -4,7 +4,7 @@
 	import { flip } from 'svelte/animate';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { address } from '#lib/address';
+	import { address, keepInAddress } from '#lib/address';
 	import { api } from '#lib/api';
 	import { keepShelves, lastShelves } from '#lib/bookcase';
 	import { shown, type ShelfFilter } from '#lib/books';
@@ -53,7 +53,7 @@
 			else params.set(key, value);
 		}
 		const search = params.size ? `?${params}` : '';
-		void goto(`/shelves${search}`, { shallow: true, replace: true, state: page.state });
+		keepInAddress(`/shelves${search}`);
 	}
 
 	const counts = $derived.by(() => {

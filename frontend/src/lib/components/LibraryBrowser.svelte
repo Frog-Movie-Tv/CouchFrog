@@ -40,9 +40,9 @@
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import { untrack } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { navigating, page } from '$app/state';
-	import { address } from '#lib/address';
+	import { afterNavigate } from '$app/navigation';
+	import { navigating } from '$app/state';
+	import { address, keepInAddress } from '#lib/address';
 	import { titleHref } from '#lib/titles';
 	import { withLine } from '#lib/together';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -291,7 +291,7 @@
 				const staying =
 					path(here.pathname) === path(home) && (!going || path(going) === path(home));
 				if (staying && wanted !== here.search) {
-					void goto(`${home}${wanted}`, { shallow: true, replace: true, state: page.state });
+					keepInAddress(`${home}${wanted}`);
 				}
 				void load(query, keyOf(wanted), opening);
 				opening = false;
