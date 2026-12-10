@@ -210,7 +210,11 @@ pub fn router(state: AppState) -> Router {
             put(events::hide).delete(events::show),
         )
         .route("/events/{slug}/seen", post(events::seen))
-        .route("/admin/events", get(events::admin_list))
+        .route(
+            "/admin/events",
+            get(events::admin_list).post(events::create),
+        )
+        .route("/admin/events/{slug}", delete(events::remove))
         .route("/admin/events/{slug}/state", put(events::set_state))
         .route("/admin/events/{slug}/pin", put(events::set_pin))
         .route("/admin/instance", get(admin::instance))

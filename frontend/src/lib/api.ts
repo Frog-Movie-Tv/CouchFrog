@@ -558,7 +558,7 @@ export const api = {
 		send<{ hidden: boolean }>('PUT', `/api/events/${encodeURIComponent(slug)}/hidden`, {}),
 	showEvent: (slug: string) =>
 		send<{ hidden: boolean }>('DELETE', `/api/events/${encodeURIComponent(slug)}/hidden`),
-	/** The premiere started here; `first` is false when another device played it. */
+	/** The confetti played here; `first` is false when another device played it. */
 	eventSeen: (slug: string) =>
 		send<{ first: boolean }>('POST', `/api/events/${encodeURIComponent(slug)}/seen`, {}),
 	adminEvents: () => get<{ events: EventSummary[] }>('/api/admin/events'),
@@ -566,6 +566,18 @@ export const api = {
 		send<{ on: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/state`, { on }),
 	pinEvent: (slug: string, at: string | null) =>
 		send<{ pinned: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/pin`, { at }),
+	/** An event from a title: Frog's own id, or a search result's provider id. */
+	makeEvent: (body: {
+		title_id?: number;
+		kind?: string;
+		tmdb_id?: number | null;
+		anilist_id?: number | null;
+		name?: string;
+		day?: string;
+		season?: number;
+	}) => send<{ slug: string }>('POST', '/api/admin/events', body),
+	removeEvent: (slug: string) =>
+		send<{ removed: boolean }>('DELETE', `/api/admin/events/${encodeURIComponent(slug)}`),
 	/** Everyone's activity, all of it, a page before `before` at a time. */
 	allActivity: (before?: string | null, who: 'everyone' | 'following' = 'everyone') =>
 		get<{ items: ActivityItem[]; next: string | null }>(

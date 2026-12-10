@@ -1,30 +1,27 @@
-//! Events: a pack becomes Frog's, Home shows it to whoever has not hidden it,
-//! the premiere is marked once, an administrator's Off hides it from
-//! everyone, and its two badges mean what they say. The moment it opens is
-//! pinned relative to now in each test, so none of them depends on the day
-//! they run.
+//! Events: an administrator makes one from a title, Home shows it to
+//! whoever has not hidden it, the confetti is marked once, Off hides it from
+//! everyone, Opening Night means what it says, and a week after release the
+//! event goes while its badge stays. The moment it opens is pinned relative
+//! to now in each test, so none of them depends on the day they run.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{Duration, Utc};
 use frog::clock::Stamp;
 use std::collections::HashSet;
 
 use frog::awards;
 use frog::config::Config;
-use frog::events::{pack, records, sync, view};
+use frog::events::{self, make, records, sync, view};
 use frog::state::AppState;
 use frog::store::ItemFacts;
 
 mod common;
 
-const SLUG: &str = "avengers-doomsday";
-
 struct Harness {
     state: AppState,
     _dir: tempfile::TempDir,
     event: i64,
+    slug: String,
     target: i64,
-    /// Every title the pack names, with its episodes when it is a show.
-    titles: Vec<(i64, bool, Vec<i64>)>,
 }
 
 impl Harness {
@@ -61,45 +58,24 @@ impl Harness {
         common::add_title_seed(&state).await;
         awards::give::seed(&state.pool).await.expect("seed");
 
-        // What the pack names, written as TMDB would have given it.
-        let p = pack::get(SLUG).expect("the Doomsday pack");
-        let target = seed(&state, &p.target.kind, p.target.tmdb, "Avengers: Doomsday").await;
-        let mut titles = Vec::new();
-        for (_, e) in p.entries() {
-            let id = seed(&state, &e.kind, e.tmdb, &format!("Entry {}", e.tmdb)).await;
-            let mut eps = Vec::new();
-            if e.kind == "tv" {
-                let [from, to] = e.seasons.unwrap_or([1, 1]);
-                for season in from..=to {
-                    for n in 1..=3 {
-                        let (ep,): (i64,) = sqlx::query_as(
-                            "INSERT INTO episode (title_id, season_number, episode_number,
-                                                  air_date, runtime)
-                             VALUES (?, ?, ?, '2021-01-01', 45) RETURNING id",
-                        )
-                        .bind(id)
-                        .bind(season)
-                        .bind(n)
-                        .fetch_one(&state.pool)
-                        .await
-                        .unwrap();
-                        eps.push(ep);
-                    }
-                }
-            }
-            titles.push((id, e.essential, eps));
-        }
-        sync::fill(&state, p).await.expect("fill");
-        let row = records::by_slug(&state.pool, SLUG)
-            .await
-            .unwrap()
-            .expect("the event's row");
+        let target = seed(&state, "movie", 555_001, "Avengers: Doomsday").await;
+        let row = make::make(
+            &state,
+            make::Ask {
+                title_id: target,
+                name: Some("Doomsday".into()),
+                day: Some((Utc::now() + Duration::days(10)).date_naive()),
+                season: None,
+            },
+        )
+        .await
+        .expect("made");
         Self {
             state,
             _dir: dir,
             event: row.id,
+            slug: row.slug,
             target,
-            titles,
         }
     }
 
@@ -119,64 +95,36 @@ impl Harness {
         id
     }
 
-    async fn opens(&self, at: DateTime<Utc>) {
+    async fn opens(&self, at: chrono::DateTime<Utc>) {
         records::set_pinned(&self.state.pool, self.event, Some(at))
             .await
             .unwrap();
     }
 
-    /// A watch of a film or an episode, recorded `how` as it was watched.
-    async fn watch(
-        &self,
-        user: i64,
-        title: i64,
-        episode: Option<i64>,
-        at: DateTime<Utc>,
-        how: &str,
-    ) {
+    /// A watch of the film, recorded `how` as it was watched.
+    async fn watch(&self, user: i64, at: chrono::DateTime<Utc>, how: &str) {
         sqlx::query(
             "INSERT OR IGNORE INTO library_entry (user_id, title_id, status, added_at, updated_at)
              VALUES (?, ?, 'completed', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
         )
         .bind(user)
-        .bind(title)
+        .bind(self.target)
         .execute(&self.state.pool)
         .await
         .unwrap();
         sqlx::query(
             "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, source,
                                       logged_at, logged_how)
-             VALUES (?, ?, ?, ?, 'manual', ?, ?)",
+             VALUES (?, ?, NULL, ?, 'manual', ?, ?)",
         )
         .bind(user)
-        .bind(title)
-        .bind(episode)
+        .bind(self.target)
         .bind(at.stamp())
         .bind(at.stamp())
         .bind(how)
         .execute(&self.state.pool)
         .await
         .unwrap();
-    }
-
-    /// Every essential, the last one at `by`, the ones before at a pace
-    /// someone could watch.
-    async fn every_essential(&self, user: i64, by: DateTime<Utc>) {
-        let mut at = by;
-        for (id, essential, eps) in self.titles.iter().rev() {
-            if !essential {
-                continue;
-            }
-            if eps.is_empty() {
-                self.watch(user, *id, None, at, "tick").await;
-                at -= Duration::hours(3);
-            }
-            for ep in eps.iter().rev() {
-                self.watch(user, *id, Some(*ep), at, "tick").await;
-                at -= Duration::hours(1);
-            }
-            at -= Duration::hours(20);
-        }
     }
 
     async fn home(&self, user: i64) -> Vec<serde_json::Value> {
@@ -231,27 +179,63 @@ async fn seed(state: &AppState, kind: &str, tmdb: i64, name: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn home_counts_essentials_in_watch_order() {
+async fn an_event_is_made_from_a_title_with_its_badge() {
+    let h = Harness::new().await;
+    assert_eq!(h.slug, "doomsday");
+    let row = records::by_slug(&h.state.pool, &h.slug)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.opens(), "cinemas");
+    assert_eq!(row.title_id, Some(h.target));
+
+    let (name, about, large, small): (String, String, i64, i64) = sqlx::query_as(
+        "SELECT name, description, length(large), length(small) FROM badge WHERE rule = ?",
+    )
+    .bind(events::badge_key(&h.slug))
+    .fetch_one(&h.state.pool)
+    .await
+    .expect("its badge");
+    assert_eq!(name, "Opening Night: Doomsday");
+    assert_eq!(
+        about,
+        "Saw Avengers: Doomsday in cinemas in its first three days."
+    );
+    assert!(large > 0 && small > 0, "drawn and kept");
+
+    // One event a title.
+    let again = make::make(
+        &h.state,
+        make::Ask {
+            title_id: h.target,
+            name: None,
+            day: Some((Utc::now() + Duration::days(3)).date_naive()),
+            season: None,
+        },
+    )
+    .await;
+    assert!(again.is_err());
+}
+
+#[tokio::test]
+async fn home_shows_it_until_a_week_after() {
     let h = Harness::new().await;
     let me = h.user("ana").await;
     h.opens(Utc::now() + Duration::days(10)).await;
-    let first = h.titles.iter().find(|t| t.1 && t.2.is_empty()).unwrap().0;
-    h.watch(me, first, None, Utc::now() - Duration::days(1), "tick")
-        .await;
-
     let home = h.home(me).await;
     assert_eq!(home.len(), 1, "one event on Home");
-    let e = &home[0];
-    assert_eq!(e["phase"], "live");
-    let essentials = h.titles.iter().filter(|t| t.1).count() as i64;
-    assert_eq!(e["readiness"]["essentials"], essentials);
-    assert_eq!(e["readiness"]["essentials_seen"], 1);
-    assert!(e["readiness"]["per_day"].as_i64().unwrap() > 0);
-    assert_eq!(e["before"].as_array().unwrap().len(), h.titles.len());
-    assert_eq!(
-        e["before"][0]["item"]["id"], h.titles[0].0,
-        "in the pack's order"
+    assert_eq!(home[0]["phase"], "live");
+    assert_eq!(home[0]["name"], "Doomsday");
+    assert!(
+        home[0].get("readiness").is_none(),
+        "no list to be ready for"
     );
+
+    h.opens(Utc::now() - Duration::days(6)).await;
+    assert_eq!(h.home(me).await[0]["phase"], "premiered");
+    h.opens(Utc::now() - Duration::days(7) - Duration::hours(1))
+        .await;
+    assert!(h.home(me).await.is_empty());
 }
 
 #[tokio::test]
@@ -268,8 +252,10 @@ async fn hiding_takes_it_off_home_and_quiets_its_reminders() {
 
     assert!(h.home(hider).await.is_empty());
     let list = view::list(&h.state.pool, hider, false).await.unwrap();
-    let listed = &list["events"][0];
-    assert_eq!(listed["hidden"], true, "still on Events, marked hidden");
+    assert_eq!(
+        list["events"][0]["hidden"], true,
+        "still on Events, marked hidden"
+    );
 
     sync::tell(&h.state, Utc::now()).await.unwrap();
     sync::tell(&h.state, Utc::now()).await.unwrap();
@@ -278,7 +264,6 @@ async fn hiding_takes_it_off_home_and_quiets_its_reminders() {
     assert!(told[0].contains("A week to Doomsday"), "{told:?}");
     assert!(h.notices(hider).await.is_empty());
 
-    // Shown again, Home has it back.
     records::set_hidden(&h.state.pool, hider, h.event, false)
         .await
         .unwrap();
@@ -286,7 +271,7 @@ async fn hiding_takes_it_off_home_and_quiets_its_reminders() {
 }
 
 #[tokio::test]
-async fn the_premiere_is_marked_seen_once() {
+async fn the_confetti_is_marked_seen_once() {
     let h = Harness::new().await;
     let me = h.user("ana").await;
     assert!(records::mark_seen(&h.state.pool, me, h.event)
@@ -312,42 +297,49 @@ async fn off_hides_it_from_everyone_but_administrators() {
     assert!(mine["events"].as_array().unwrap().is_empty());
     let admin = view::list(&h.state.pool, me, true).await.unwrap();
     assert_eq!(admin["events"][0]["on"], false);
+    assert_eq!(
+        admin["events"][0]["badge"]["name"],
+        "Opening Night: Doomsday"
+    );
 }
 
 #[tokio::test]
-async fn ready_is_given_at_zero_and_opening_night_only_for_a_watch_logged_then() {
+async fn opening_night_only_for_a_watch_logged_then_and_it_outlives_the_event() {
     let h = Harness::new().await;
     let zero = Utc::now() - Duration::days(2);
     h.opens(zero).await;
 
-    // Every essential before it opened.
-    let ready = h.user("ana").await;
-    h.every_essential(ready, zero - Duration::hours(2)).await;
     // The film itself, the evening it opened, ticked as it ended.
     let opening = h.user("ben").await;
-    h.watch(opening, h.target, None, zero + Duration::hours(3), "tick")
-        .await;
+    h.watch(opening, zero + Duration::hours(3), "tick").await;
     // The same evening, but marked with many others at once.
     let bulk = h.user("cy").await;
-    h.watch(bulk, h.target, None, zero + Duration::hours(3), "bulk")
-        .await;
-    // Every essential, but the last after it opened.
-    let late = h.user("dee").await;
-    h.every_essential(late, zero + Duration::hours(5)).await;
+    h.watch(bulk, zero + Duration::hours(3), "bulk").await;
 
-    for u in [ready, opening, bulk, late] {
+    for u in [opening, bulk] {
         awards::run(&h.state, u, true).await.expect("run");
     }
-    let ready_key = pack::ready_key(SLUG);
-    let opening_key = pack::opening_key(SLUG);
-    assert!(h.held(ready).await.contains(&ready_key));
+    let key = events::badge_key(&h.slug);
+    assert!(h.held(opening).await.contains(&key));
     assert!(
-        !h.held(late).await.contains(&ready_key),
-        "seen in time, each one"
-    );
-    assert!(h.held(opening).await.contains(&opening_key));
-    assert!(
-        !h.held(bulk).await.contains(&opening_key),
+        !h.held(bulk).await.contains(&key),
         "a bulk mark is no evening out"
     );
+
+    // A week on, the worker takes the event away; the badge, long past its
+    // first day, stays.
+    sqlx::query("UPDATE badge_award SET awarded_at = ? WHERE user_id = ?")
+        .bind((Utc::now() - Duration::days(4)).stamp())
+        .bind(opening)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    h.opens(Utc::now() - Duration::days(8)).await;
+    sync::tick(&h.state).await.unwrap();
+    assert!(records::by_slug(&h.state.pool, &h.slug)
+        .await
+        .unwrap()
+        .is_none());
+    awards::run(&h.state, opening, true).await.expect("run");
+    assert!(h.held(opening).await.contains(&key), "kept for good");
 }

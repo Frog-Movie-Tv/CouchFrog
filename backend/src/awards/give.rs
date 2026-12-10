@@ -225,10 +225,18 @@ pub async fn settle(
         out.given.push(e.key.clone());
     }
     if !given.is_empty() {
-        let told: Vec<(String, String)> = given
-            .iter()
-            .filter_map(|e| catalogue::get(&e.key).map(|c| (c.name.clone(), c.about.clone())))
-            .collect();
+        // The badge's own words: an event's are only in its row.
+        let mut told: Vec<(String, String)> = Vec::new();
+        for e in &given {
+            let row: Option<(String, Option<String>)> =
+                sqlx::query_as("SELECT name, description FROM badge WHERE id = ?")
+                    .bind(id_of[&e.key])
+                    .fetch_optional(pool)
+                    .await?;
+            if let Some((name, about)) = row {
+                told.push((name, about.unwrap_or_default()));
+            }
+        }
         let first = given.first().and_then(|e| id_of.get(&e.key)).copied();
         tell(state, user_id, run, &told, first).await?;
     }

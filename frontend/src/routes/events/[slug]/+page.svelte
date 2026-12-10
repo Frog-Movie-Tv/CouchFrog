@@ -2,33 +2,19 @@
 	import { pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addFrom } from '#lib/add';
-	import { address } from '#lib/address';
 	import { api, img } from '#lib/api';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Countdown from '#lib/components/Countdown.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
-	import Premiere from '#lib/components/Premiere.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import {
-		afterLine,
-		eventDay,
-		isOut,
-		itemFacts,
-		itemState,
-		label,
-		readyLine,
-		shouldPlay
-	} from '#lib/events';
+	import { eventDay, isOut, label } from '#lib/events';
 	import { failure, type Failure } from '#lib/failure';
-	import { runtime } from '#lib/format';
 	import { showFrom } from '#lib/menu.svelte';
 	import { personName } from '#lib/people.svelte';
-	import { session } from '#lib/session.svelte';
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
-	import type { EventListItem, EventPage, TitleDetail } from '#lib/types';
+	import type { EventPage, TitleDetail } from '#lib/types';
 	import { statusLabel } from '#lib/types';
 
 	const slug = $derived(page.params.slug ?? '');
@@ -50,9 +36,9 @@
 		if (slug) void load();
 	});
 
-	// Without a catch-up list the page is about the title itself.
+	// The page is about the title itself: what it is and who is in it.
 	$effect(() => {
-		if (!e || e.catch_up || detail?.item.id === e.title.id) return;
+		if (!e || detail?.item.id === e.title.id) return;
 		void api
 			.title(e.title.id)
 			.then((d) => (detail = d))
@@ -65,56 +51,7 @@
 		return () => clearInterval(every);
 	});
 	const out = $derived(!!e && isOut(e, now));
-	const r = $derived(e?.readiness ?? null);
-	const line = $derived(r ? (out ? afterLine(r) : readyLine(r)) : null);
 	const past = $derived(e?.phase === 'past');
-
-	// --- the premiere, on the first open after zero -------------------------
-	let premiere = $state(false);
-	let preview = $state(false);
-	let head = $state<HTMLElement | null>(null);
-	let tried = false;
-	$effect(() => {
-		if (!e || tried) return;
-		tried = true;
-		if (shouldPlay(e, Date.now())) premiere = true;
-	});
-
-	// --- filters, in the address --------------------------------------------
-	const SHOWS = ['all', 'essentials', 'left'] as const;
-	type Show = (typeof SHOWS)[number];
-	const show = $derived.by((): Show => {
-		const asked = address().searchParams.get('show');
-		return SHOWS.find((s) => s === asked) ?? 'all';
-	});
-
-	function choose(next: Show) {
-		// The list's filter is the only thing this page keeps in its address.
-		const here = address();
-		void goto(next === 'all' ? here.pathname : `${here.pathname}?show=${next}`, {
-			shallow: true,
-			replace: true,
-			state: page.state
-		});
-	}
-
-	const keep = (li: EventListItem) =>
-		show === 'all' || (show === 'essentials' ? li.essential : !li.standing.seen);
-
-	/** Numbered in watch order across the groups, whatever is filtered out. */
-	const groups = $derived.by(() => {
-		if (!e) return [];
-		let n = 0;
-		return e.groups
-			.map((g) => ({
-				name: g.name,
-				titles: g.titles.map((li) => ({ li, n: ++n })).filter(({ li }) => keep(li))
-			}))
-			.filter((g) => g.titles.length);
-	});
-
-	// --- acting ----------------------------------------------------------------
-	let busy = $state(false);
 
 	async function hide() {
 		if (!e) return;
@@ -141,15 +78,6 @@
 		}
 	}
 
-	async function add(li: EventListItem, ev: MouseEvent) {
-		busy = true;
-		try {
-			await addFrom(li.item, ev.currentTarget as HTMLElement, ev, load);
-		} finally {
-			busy = false;
-		}
-	}
-
 	function more(ev: MouseEvent) {
 		if (!e) return;
 		const here = e;
@@ -162,26 +90,13 @@
 						label: here.title.kind === 'movie' ? 'Open the film' : 'Open the show',
 						icon: here.title.kind === 'movie' ? 'film' : 'tv',
 						run: () => void goto(`/t/${here.title.id}`)
-					},
-					...(session.status?.is_admin
-						? [
-								{
-									label: 'Preview premiere',
-									icon: 'play' as const,
-									run: () => {
-										preview = true;
-										premiere = true;
-									}
-								}
-							]
-						: [])
+					}
 				]
 			},
 			ev
 		);
 	}
 
-	const figure = (a: number, b: number) => `${a} of ${b}`;
 	const backdrop = $derived(e?.title.backdrop_path ?? null);
 	const accent = $derived(e?.accent.accent ?? 'var(--accent)');
 	const trailer = $derived(detail?.trailers.find((t) => t.site === 'YouTube') ?? null);
@@ -204,9 +119,9 @@
 				{/if}
 			</div>
 			<div class="veil"></div>
-			<div class="head-body" class:waiting={premiere && !preview} bind:this={head}>
+			<div class="head-body">
 				<span class="label">
-					{past ? `Premiered ${eventDay(e.day)}` : label(e, out)}
+					{past ? `Opened ${eventDay(e.day)}` : label(e, out)}
 				</span>
 				<a class="name-link" href={titleHref(e.title)}>
 					{#if e.title.logo_path}
@@ -218,16 +133,10 @@
 				{#if !out}
 					<Countdown zero={e.zero} compact onzero={() => (now = Date.now())} />
 				{/if}
-				{#if line && !past}
-					<p class="ready"><strong>{line.strong}</strong> {line.rest}</p>
-				{/if}
 				<div class="actions">
-					{#if r && r.next && !past}
-						<a class="btn primary" href="/t/{r.next.title_id}">
-							<Icon name="play" size={14} filled />
-							Catch up · {r.next.name}{r.next.code ? ` ${r.next.code}` : ''}
-						</a>
-					{/if}
+					<a class="btn primary" href={titleHref(e.title)}>
+						{e.title.kind === 'movie' ? 'View film' : 'View show'}
+					</a>
 					{#if !past}
 						{#if e.hidden}
 							<button class="btn on-picture" onclick={unhide}>
@@ -252,113 +161,7 @@
 		</header>
 
 		<div class="page body">
-			{#if e.catch_up && r}
-				<div class="figures">
-					<div class="figure">
-						<span>Essentials</span>
-						<strong>{figure(r.essentials_seen, r.essentials)}</strong>
-					</div>
-					{#if r.optional}
-						<div class="figure">
-							<span>Optional</span>
-							<strong>{figure(r.optional_seen, r.optional)}</strong>
-						</div>
-					{/if}
-					<div class="figure">
-						<span>Left to watch</span>
-						<strong>{runtime(r.minutes_left) || 'Nothing'}</strong>
-					</div>
-					{#if !out && r.per_day}
-						<div class="figure">
-							<span>A day to make it</span>
-							<strong>{runtime(r.per_day)}</strong>
-						</div>
-					{/if}
-				</div>
-
-				<div class="section-head list-head">
-					<h2>In watch order</h2>
-					<div class="segmented" role="group" aria-label="Show">
-						<button
-							class:on={show === 'all'}
-							aria-pressed={show === 'all'}
-							onclick={() => choose('all')}>Everything</button
-						>
-						<button
-							class:on={show === 'essentials'}
-							aria-pressed={show === 'essentials'}
-							onclick={() => choose('essentials')}>Essentials</button
-						>
-						<button
-							class:on={show === 'left'}
-							aria-pressed={show === 'left'}
-							onclick={() => choose('left')}>Still to watch</button
-						>
-					</div>
-				</div>
-
-				{#if !groups.length}
-					<p class="all-seen">
-						<Icon name="check" size={16} /> Every one of these is seen.
-					</p>
-				{/if}
-				{#each groups as g (g.name)}
-					<section class="group">
-						<h3>{g.name}</h3>
-						<ol>
-							{#each g.titles as { li, n } (`${n}:${li.item.id}`)}
-								{@const state = itemState(li)}
-								<li class:seen={state === 'seen'}>
-									<span class="n">{n}</span>
-									<a class="poster" href={titleHref(li.item)} tabindex="-1" aria-hidden="true">
-										{#if li.item.poster_path}
-											<img src={img(li.item.poster_path, 'w154')} alt="" loading="lazy" />
-										{/if}
-									</a>
-									<span class="words">
-										<a class="name" href={titleHref(li.item)}>{li.item.name}</a>
-										<span class="facts">{itemFacts(li)}</span>
-										{#if li.note}<span class="note">{li.note}</span>{/if}
-									</span>
-									<span class="pill kind" class:optional={!li.essential}
-										>{li.essential ? 'Essential' : 'Optional'}</span
-									>
-									<span class="state">
-										{#if state === 'seen'}
-											<span class="seen-mark"><Icon name="check" size={14} /> Seen</span>
-										{:else if state === 'progress'}
-											<span
-												class="progress"
-												aria-label="{li.standing.watched} of {li.standing.total}"
-											>
-												<span
-													style:width="{Math.round(
-														(li.standing.watched / Math.max(1, li.standing.total)) * 100
-													)}%"
-												></span>
-											</span>
-											<span class="small">{li.standing.watched} of {li.standing.total}</span>
-										{:else if state === 'library'}
-											<span class="small">In library</span>
-										{:else}
-											<button
-												class="btn add"
-												disabled={busy}
-												aria-haspopup="menu"
-												aria-label="Add {li.item.name}"
-												onclick={(ev) => add(li, ev)}
-											>
-												<Icon name="plus" size={15} />
-												Add
-											</button>
-										{/if}
-									</span>
-								</li>
-							{/each}
-						</ol>
-					</section>
-				{/each}
-			{:else if detail}
+			{#if detail}
 				{#if detail.item.overview}
 					<section class="about">
 						<h2>About</h2>
@@ -401,30 +204,15 @@
 
 			{#if e.people.length}
 				<section class="people">
-					<h2>{e.catch_up ? "Who's ready" : "On everyone's watchlist"}</h2>
+					<h2>In everyone's library</h2>
 					<ul>
 						{#each e.people as p (p.who.username)}
 							<li>
 								<Avatar src={p.who.avatar} name={personName(p.who)} size={34} />
 								<span class="who">{p.me ? 'You' : personName(p.who)}</span>
-								{#if e.catch_up}
-									{#if p.ready}
-										<span class="pill ready-chip">Ready</span>
-									{:else}
-										<span class="bar">
-											<span
-												style:width="{Math.round(
-													((p.essentials_seen ?? 0) / Math.max(1, p.essentials ?? 1)) * 100
-												)}%"
-											></span>
-										</span>
-										<span class="small">{p.essentials_seen} of {p.essentials}</span>
-									{/if}
-								{:else}
-									<span class="small"
-										>{p.status ? statusLabel(p.status, e.title.kind) : 'Not yet'}</span
-									>
-								{/if}
+								<span class="small"
+									>{p.status ? statusLabel(p.status, e.title.kind) : 'Not yet'}</span
+								>
 							</li>
 						{/each}
 					</ul>
@@ -450,20 +238,6 @@
 			{/if}
 		</div>
 	</div>
-
-	{#if premiere}
-		<Premiere
-			event={e}
-			{preview}
-			target={head}
-			ondone={() => {
-				const was = preview;
-				premiere = false;
-				preview = false;
-				if (!was) void load();
-			}}
-		/>
-	{/if}
 {/if}
 
 <style>
@@ -511,10 +285,6 @@
 		min-width: 0;
 	}
 
-	.head-body.waiting {
-		visibility: hidden;
-	}
-
 	.label {
 		font-size: 0.82rem;
 		font-weight: 800;
@@ -541,14 +311,6 @@
 	h1 {
 		font-size: clamp(2.4rem, 6vw, 4.6rem);
 		letter-spacing: -0.045em;
-	}
-
-	.ready {
-		color: var(--text);
-	}
-
-	.ready strong {
-		margin-right: 4px;
 	}
 
 	.actions {
@@ -587,103 +349,10 @@
 		padding-top: 8px;
 	}
 
-	.figures {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 10px;
-		margin-bottom: 32px;
-	}
-
-	.figure {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 14px 16px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--bg-elev);
-	}
-
-	.figure span {
-		font-size: 0.78rem;
-		color: var(--text-dim);
-	}
-
-	.figure strong {
-		font-size: 1.4rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.list-head {
-		flex-wrap: wrap;
-		margin-bottom: 8px;
-	}
-
-	.all-seen {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--text-dim);
-		margin: 16px 0 32px;
-	}
-
-	.group {
-		margin: 18px 0 28px;
-	}
-
-	h3 {
-		font-size: 0.82rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--text-dim);
-		margin-bottom: 8px;
-	}
-
-	ol,
 	ul {
 		list-style: none;
 		padding: 0;
 		margin: 0;
-	}
-
-	ol li {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 10px 0;
-		border-bottom: 1px solid var(--line);
-		min-width: 0;
-	}
-
-	ol li.seen .poster,
-	ol li.seen .words {
-		opacity: 0.55;
-	}
-
-	.n {
-		flex: none;
-		width: 22px;
-		text-align: right;
-		font-weight: 800;
-		font-variant-numeric: tabular-nums;
-		color: var(--text-dim);
-	}
-
-	.poster {
-		flex: none;
-		width: 46px;
-		aspect-ratio: 2 / 3;
-		border-radius: var(--radius-sm);
-		overflow: hidden;
-		background: var(--bg-elev-2);
-	}
-
-	.poster img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 
 	.words {
@@ -694,78 +363,9 @@
 		gap: 3px;
 	}
 
-	.name {
-		font-weight: 700;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.name:hover {
-		text-decoration: underline;
-	}
-
-	.facts,
 	.small {
 		font-size: 0.8rem;
 		color: var(--text-dim);
-	}
-
-	.note {
-		font-size: 0.82rem;
-		font-style: italic;
-		color: var(--text-dim);
-	}
-
-	.pill.kind {
-		flex: none;
-	}
-
-	.pill.kind:not(.optional) {
-		color: var(--event-accent);
-	}
-
-	.pill.optional {
-		border-style: dashed;
-	}
-
-	.state {
-		flex: none;
-		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 8px;
-		min-width: 110px;
-	}
-
-	.seen-mark {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		font-size: 0.84rem;
-		font-weight: 700;
-		color: var(--accent);
-	}
-
-	.progress,
-	.bar {
-		display: block;
-		width: 64px;
-		height: 5px;
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-		overflow: hidden;
-	}
-
-	.progress span,
-	.bar span {
-		display: block;
-		height: 100%;
-		background: var(--accent);
-	}
-
-	.btn.add {
-		min-height: 34px;
-		padding: 0 12px;
 	}
 
 	section.about,
@@ -877,24 +477,6 @@
 
 		.logo {
 			max-height: 110px;
-		}
-
-		ol li {
-			flex-wrap: wrap;
-			gap: 10px;
-		}
-
-		.pill.kind {
-			display: none;
-		}
-
-		.state {
-			min-width: 0;
-			margin-left: 36px;
-		}
-
-		.words {
-			flex-basis: calc(100% - 100px);
 		}
 	}
 </style>
