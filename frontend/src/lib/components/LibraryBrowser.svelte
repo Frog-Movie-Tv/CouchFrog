@@ -142,6 +142,9 @@
 		status !== 'all' || kindChosen || genre !== '' || name !== '' || favourite || rewatched
 	);
 
+	/** Nothing in it yet, and nothing filtered: no filters to offer over an empty page. */
+	const bare = $derived(!loading && !failed && !missing && !items.length && !filtered);
+
 	/** How many filters are on, for the mobile button's badge. */
 	const activeCount = $derived(
 		[status !== 'all', kindChosen, genre !== '', name !== '', favourite, rewatched].filter(Boolean)
@@ -629,86 +632,88 @@
 	{/snippet}
 
 	<!-- Desktop: one bar. Mobile: one button into a sheet. -->
-	<div class="toolbar">
-		<div class="segmented status-filter" role="group" aria-label="Status filter">
-			<button class="chip" class:on={status === 'all'} onclick={() => (status = 'all')}>
-				All
-				{#if everyStatus}<span class="n">{everyStatus}</span>{/if}
-			</button>
-			{#each STATUSES as s (s)}
-				<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
-					<Icon name={STATUS_ICON[s]} size={15} />
-					{labelOf(s)}
-					{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
+	{#if !bare}
+		<div class="toolbar">
+			<div class="segmented status-filter" role="group" aria-label="Status filter">
+				<button class="chip" class:on={status === 'all'} onclick={() => (status = 'all')}>
+					All
+					{#if everyStatus}<span class="n">{everyStatus}</span>{/if}
 				</button>
-			{/each}
-		</div>
-
-		<div class="tools">
-			<label class="find">
-				<Icon name="search" size={15} />
-				<input
-					class="input"
-					placeholder="Filter by name"
-					aria-label="Filter by name"
-					bind:value={term}
-					enterkeyhint="search"
-					onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-				/>
-			</label>
-
-			<Select label="Sort by" value={sort} options={sortOptions} onchange={chooseSort} />
-
-			<button
-				class="btn ghost icon-only"
-				aria-label="Reverse order"
-				title="Reverse order"
-				onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}
-			>
-				<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
-			</button>
-
-			<div class="pop-wrap" bind:this={popWrap}>
-				<button
-					class="btn ghost"
-					class:lit={moreCount > 0}
-					aria-haspopup="dialog"
-					aria-expanded={sheetOpen}
-					onclick={() => (sheetOpen = !sheetOpen)}
-				>
-					<Icon name="filter" size={16} />
-					Filters
-					{#if moreCount}<span class="count">{moreCount}</span>{/if}
-				</button>
-				{#if sheetOpen}
-					<div class="pop" role="dialog" aria-label="Filters">
-						{@render filterFields()}
-						<div class="sheet-row">
-							<button class="btn ghost" onclick={reset}>Clear all</button>
-							<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
-								Show {plural(total, 'title')}
-							</button>
-						</div>
-					</div>
-				{/if}
+				{#each STATUSES as s (s)}
+					<button class="chip" data-status={s} class:on={status === s} onclick={() => (status = s)}>
+						<Icon name={STATUS_ICON[s]} size={15} />
+						{labelOf(s)}
+						{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
+					</button>
+				{/each}
 			</div>
 
+			<div class="tools">
+				<label class="find">
+					<Icon name="search" size={15} />
+					<input
+						class="input"
+						placeholder="Filter by name"
+						aria-label="Filter by name"
+						bind:value={term}
+						enterkeyhint="search"
+						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					/>
+				</label>
+
+				<Select label="Sort by" value={sort} options={sortOptions} onchange={chooseSort} />
+
+				<button
+					class="btn ghost icon-only"
+					aria-label="Reverse order"
+					title="Reverse order"
+					onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}
+				>
+					<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
+				</button>
+
+				<div class="pop-wrap" bind:this={popWrap}>
+					<button
+						class="btn ghost"
+						class:lit={moreCount > 0}
+						aria-haspopup="dialog"
+						aria-expanded={sheetOpen}
+						onclick={() => (sheetOpen = !sheetOpen)}
+					>
+						<Icon name="filter" size={16} />
+						Filters
+						{#if moreCount}<span class="count">{moreCount}</span>{/if}
+					</button>
+					{#if sheetOpen}
+						<div class="pop" role="dialog" aria-label="Filters">
+							{@render filterFields()}
+							<div class="sheet-row">
+								<button class="btn ghost" onclick={reset}>Clear all</button>
+								<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
+									Show {plural(total, 'title')}
+								</button>
+							</div>
+						</div>
+					{/if}
+				</div>
+
+				{#if filtered}
+					<button class="btn ghost" onclick={reset}>Clear</button>
+				{/if}
+			</div>
+		</div>
+
+		<div class="mobile-bar">
+			<button class="btn" onclick={() => (sheetOpen = true)}>
+				<Icon name="filter" size={16} />
+				Filters
+				{#if activeCount}<span class="count">{activeCount}</span>{/if}
+			</button>
 			{#if filtered}
 				<button class="btn ghost" onclick={reset}>Clear</button>
 			{/if}
 		</div>
-	</div>
-
-	<div class="mobile-bar">
-		<button class="btn" onclick={() => (sheetOpen = true)}>
-			<Icon name="filter" size={16} />
-			Filters
-			{#if activeCount}<span class="count">{activeCount}</span>{/if}
-		</button>
-		{#if filtered}
-			<button class="btn ghost" onclick={reset}>Clear</button>
-		{/if}
-	</div>
+	{/if}
 
 	{#if sheetOpen}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

@@ -140,54 +140,60 @@
 		</ul>
 	</section>
 
-	<section class="block">
-		<h2>This instance</h2>
-		<dl class="facts card">
-			<div>
-				<dt>Signed in as</dt>
-				<dd>{session.status?.username ?? '—'}</dd>
-			</div>
-			<div>
-				<dt>Version</dt>
-				<dd>{session.status?.version ?? '—'}</dd>
-			</div>
-			<div>
-				<dt>Region</dt>
-				<dd>{session.status?.region ?? '—'}</dd>
-			</div>
-			<div>
-				<dt>Metadata</dt>
-				<dd class={session.status?.tmdb_configured ? 'ok' : 'bad'}>
-					{session.status?.tmdb_configured ? 'Connected' : 'Not configured'}
-				</dd>
-			</div>
-			<div>
-				<dt>Offline mode</dt>
-				<dd class={offline.ready ? 'ok' : 'warn'}>
-					{offline.state.status === 'ready'
-						? 'Active'
-						: offline.state.status === 'pending'
-							? 'Starting'
-							: 'Unavailable'}
-				</dd>
-			</div>
-		</dl>
+	<!-- What a visitor would read as jargon is for the people signed in, and
+	     what only matters to running the site is for administrators. -->
+	{#if session.authenticated}
+		<section class="block">
+			<h2>This app</h2>
+			<dl class="facts card">
+				<div>
+					<dt>Signed in as</dt>
+					<dd>{session.status?.username ?? '—'}</dd>
+				</div>
+				<div>
+					<dt>Version</dt>
+					<dd>{session.status?.version ?? '—'}</dd>
+				</div>
+				{#if session.status?.is_admin}
+					<div>
+						<dt>Region</dt>
+						<dd>{session.status?.region ?? '—'}</dd>
+					</div>
+					<div>
+						<dt>Metadata</dt>
+						<dd class={session.status?.tmdb_configured ? 'ok' : 'bad'}>
+							{session.status?.tmdb_configured ? 'Connected' : 'Not configured'}
+						</dd>
+					</div>
+				{/if}
+				<div>
+					<dt>Offline mode</dt>
+					<dd class={offline.ready ? 'ok' : 'warn'}>
+						{offline.state.status === 'ready'
+							? 'Active'
+							: offline.state.status === 'pending'
+								? 'Starting'
+								: 'Unavailable'}
+					</dd>
+				</div>
+			</dl>
 
-		{#if offline.state.status === 'unavailable'}
-			<p class="notice">
-				<Icon name="info" size={16} />
-				<span>
-					{offline.state.reason}
-					{#if offline.state.detail}
-						<details class="faint">
-							<summary>Details</summary>
-							{offline.state.detail}
-						</details>
-					{/if}
-				</span>
-			</p>
-		{/if}
-	</section>
+			{#if offline.state.status === 'unavailable'}
+				<p class="notice">
+					<Icon name="info" size={16} />
+					<span>
+						{offline.state.reason}
+						{#if offline.state.detail}
+							<details class="faint">
+								<summary>Details</summary>
+								{offline.state.detail}
+							</details>
+						{/if}
+					</span>
+				</p>
+			{/if}
+		</section>
+	{/if}
 
 	<section class="block" id="credits">
 		<h2>Data</h2>
@@ -208,6 +214,14 @@
 				rel="noreferrer noopener">CC BY-SA</a
 			>, and from
 			<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a> for anime.
+		</p>
+		<p class="muted">
+			Books come from
+			<a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener">Open Library</a>,
+			and what a film or show was based on from
+			<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
+			Manga and anime relations come from
+			<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>.
 		</p>
 		<p class="muted">
 			Scores from other sites come from

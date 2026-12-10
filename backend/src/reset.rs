@@ -1,6 +1,6 @@
-//! Password reset links. Nobody can sign back in after forgetting a password,
-//! so an administrator makes a link, the same way an invitation works: it works
-//! once, it expires, and only the SHA-256 of its code is stored.
+//! Password reset links. Someone who forgot a password asks for one by email
+//! (`mailed`), or an administrator makes one and hands it over. Either way it
+//! works once, it expires, and only the SHA-256 of its code is stored.
 //!
 //! A link changes the password and signs out every device. It leaves two-factor
 //! as it is: a second factor exists to survive a lost password, and a link
@@ -17,6 +17,10 @@ use crate::error::AppResult;
 /// in a chat does not stay a way in.
 const LIFETIME_HOURS: i64 = 24;
 
+/// A link sent by email is opened from the inbox in minutes; an hour covers a
+/// slow relay and a coffee, and a forwarded or leaked mail soon stops working.
+pub const MAILED_HOURS: i64 = 1;
+
 /// Make a link for one account, replacing any it already has. The code comes
 /// back once and is never retrievable again.
 pub async fn issue(
@@ -24,9 +28,18 @@ pub async fn issue(
     user_id: i64,
     created_by: i64,
 ) -> AppResult<(String, DateTime<Utc>)> {
+    issue_for(pool, user_id, created_by, LIFETIME_HOURS).await
+}
+
+async fn issue_for(
+    pool: &SqlitePool,
+    user_id: i64,
+    created_by: i64,
+    hours: i64,
+) -> AppResult<(String, DateTime<Utc>)> {
     let code = auth::new_code();
     let now = Utc::now();
-    let expires = now + Duration::hours(LIFETIME_HOURS);
+    let expires = now + Duration::hours(hours);
 
     withdraw(pool, user_id).await?;
     sqlx::query(
@@ -41,6 +54,50 @@ pub async fn issue(
     .execute(pool)
     .await?;
     Ok((code, expires))
+}
+
+/// The account a forgotten-password request names, by its username or its
+/// confirmed address, with the address to send the link to. Only a confirmed
+/// address can receive one, so typing someone else's name sends nothing to
+/// anyone but them; a switched-off account gets nothing.
+pub async fn mailable(pool: &SqlitePool, who: &str) -> AppResult<Option<(i64, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT id, email FROM app_user
+          WHERE disabled = 0 AND email IS NOT NULL AND email_verified_at IS NOT NULL
+            AND (username = ?1 COLLATE NOCASE
+                 OR (instr(?1, '@') > 0 AND lower(email) = lower(?1)))
+          ORDER BY username = ?1 COLLATE NOCASE DESC
+          LIMIT 1",
+    )
+    .bind(who.trim())
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// A link the account asked for itself, to be emailed: it lasts an hour and
+/// replaces any it had, an administrator's included.
+pub async fn issue_mailed(pool: &SqlitePool, user_id: i64) -> AppResult<String> {
+    Ok(issue_for(pool, user_id, user_id, MAILED_HOURS).await?.0)
+}
+
+pub fn subject() -> String {
+    format!("Reset your {} password", crate::brand::NAME)
+}
+
+/// The email that carries a link asked for with Forgot password.
+pub fn letter(base: &str, code: &str) -> crate::mail::Letter {
+    crate::mail::Letter {
+        heading: "Reset your password".into(),
+        paragraphs: vec![
+            "Someone asked to reset the password for your account. Pick a new one              with the button below; every device will be signed out."
+                .into(),
+        ],
+        button: Some(("Reset password".into(), format!("{base}/reset?code={code}"))),
+        footnote: Some(
+            "The link works once, for an hour. If you did not ask, ignore this email:              your password stays as it is."
+                .into(),
+        ),
+    }
 }
 
 /// A link for the owner, for the one case no administrator can help with. Only

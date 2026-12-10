@@ -146,7 +146,7 @@
 			<div class="actions">
 				<button class="btn ghost" onclick={signOut}>Sign out</button>
 				<button class="btn ghost" onclick={() => ((changing = true), (email = waiting ?? ''))}
-					>Use another</button
+					>Change email</button
 				>
 				<button class="btn" disabled={busy || sent} onclick={resend}>Send again</button>
 			</div>
