@@ -184,6 +184,10 @@ export interface SearchItem {
 	in_library: Status | null;
 	/** An anime, which Search lists under Anime rather than Films or Shows. */
 	anime?: boolean;
+	/** Where it comes from, as ISO 3166 codes, when the provider said. */
+	countries?: string[];
+	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT. */
+	format?: string;
 }
 
 /** One row of the front page someone signed out sees. */
@@ -1233,6 +1237,8 @@ export interface SearchFilters {
 	/** Library statuses; `none` is not in the library. */
 	statuses?: (Status | 'none')[];
 	sort?: 'popular' | 'rating' | 'newest' | 'oldest' | null;
+	/** Where it comes from: one ISO 3166 code. */
+	country?: string | null;
 }
 
 export interface SearchAnswer {

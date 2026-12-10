@@ -499,9 +499,11 @@ pub async fn backfill_origins_once(state: &AppState) -> usize {
     let rows: Vec<(i64,)> = sqlx::query_as(
         "SELECT t.id
            FROM title t
-           JOIN title_external x ON x.title_id = t.id AND x.provider = 'tmdb' AND x.is_primary = 1
+           JOIN title_external x ON x.title_id = t.id AND x.provider IN ('tmdb', 'anilist')
+                                AND x.is_primary = 1
           WHERE t.original_language IS NULL AND t.merged_into IS NULL
             AND EXISTS (SELECT 1 FROM library_entry l WHERE l.title_id = t.id)
+          ORDER BY x.provider = 'anilist'
           LIMIT ?",
     )
     .bind(CREDITS_BATCH)

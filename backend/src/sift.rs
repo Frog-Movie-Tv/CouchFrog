@@ -287,6 +287,8 @@ mod tests {
             genre_ids: vec![80],
             in_library: None,
             anime: false,
+            countries: Vec::new(),
+            format: None,
         }
     }
 

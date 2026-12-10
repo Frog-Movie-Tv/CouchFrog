@@ -514,7 +514,8 @@ export const api = {
 				to_year: filters.to_year,
 				min_score: filters.min_score,
 				statuses: filters.statuses?.join(','),
-				sort: filters.sort
+				sort: filters.sort,
+				country: filters.country
 			})}`,
 			signal
 		),
