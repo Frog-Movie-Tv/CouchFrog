@@ -113,27 +113,20 @@
 		}
 	}
 
-	function report(button: HTMLElement, e: MouseEvent) {
+	/** The reasons to report someone, as the menu's second level. */
+	function reasons() {
 		const username = profile.username;
-		showFrom(
-			button,
-			{
-				title: `Report ${shownName}`,
-				items: () =>
-					REASONS.map(({ reason, label }) => ({
-						label,
-						run: async () => {
-							try {
-								await api.report(username, reason);
-								toasts.push('Thanks. The administrators will take a look.');
-							} catch (err) {
-								toasts.error(err);
-							}
-						}
-					}))
-			},
-			e
-		);
+		return REASONS.map(({ reason, label }) => ({
+			label,
+			run: async () => {
+				try {
+					await api.report(username, reason);
+					toasts.push('Thanks. The administrators will take a look.');
+				} catch (err) {
+					toasts.error(err);
+				}
+			}
+		}));
 	}
 
 	function openMore(e: MouseEvent) {
@@ -146,7 +139,7 @@
 					muted
 						? { label: 'Unmute', icon: 'bell', run: () => setMuted(false) }
 						: { label: 'Mute', icon: 'bell-off', run: () => setMuted(true) },
-					{ label: 'Report…', icon: 'shield', run: () => report(button, e) },
+					{ label: 'Report', icon: 'shield', children: reasons },
 					'rule',
 					{ label: 'Block', icon: 'x-circle', danger: true, run: block }
 				]
