@@ -30,7 +30,7 @@ pub struct FindPeople {
     pub q: String,
 }
 
-/// You, whom you follow and who follows you; or anyone by name.
+/// You and everyone whose profile you may see; or anyone by name.
 pub async fn list(
     auth: Auth,
     State(state): State<AppState>,

@@ -13,6 +13,8 @@ import type { IconName } from './components/Icon.svelte';
 export interface MenuItem {
 	label: string;
 	icon?: IconName;
+	/** The icon's colour, for a status: `var(--status-…)`. */
+	tone?: string;
 	/** Drawn in the warning colour: removing, deleting. */
 	danger?: boolean;
 	/** Ticked, for a choice that is on now. */

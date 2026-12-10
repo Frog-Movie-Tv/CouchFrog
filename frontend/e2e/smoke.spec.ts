@@ -152,13 +152,24 @@ test('an unknown address says so and leads home', async ({ page }) => {
 	await expect(page).toHaveURL(/\/$/);
 });
 
+test('a visitor at an unknown address is told so, with a 404, not asked to sign in', async ({
+	page
+}) => {
+	const answer = await page.goto('/no-such-page');
+	expect(answer?.status()).toBe(404);
+	await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+	await expect(page).not.toHaveURL(/\/login/);
+	expect((await page.request.get('/t/999999999')).status()).toBe(404);
+	expect((await page.request.get('/')).status()).toBe(200);
+});
+
 test('a bad title or shelf address reads like Frog, not like the server', async ({ page }) => {
 	await signIn(page);
 
 	for (const [path, heading] of [
 		['/title/book/1', "That isn't a film or a show"],
 		['/title/movie/abc', "This title isn't on TMDB"],
-		['/t/abc', "This title isn't on TMDB"],
+		['/t/abc', "This title isn't here"],
 		['/shelves/99999', 'No shelf here']
 	] as const) {
 		await page.goto(path);
@@ -1582,8 +1593,6 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/badges/1',
 		'/api/admin/badges/1/original',
 		'/api/admin/badges/1/images/large',
-		'/api/admin/quality',
-		'/api/admin/quality/1',
 		'/api/account/badges',
 		'/api/badges/1/small',
 		'/api/profiles',
@@ -1687,7 +1696,6 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/hidden',
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
-		'/api/admin/quality/1',
 		'/api/account/email',
 		'/api/profiles/someone/follow'
 	]) {

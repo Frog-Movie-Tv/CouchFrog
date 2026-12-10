@@ -960,7 +960,7 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
             .filter(|c| *c != Closeness::Loose)
             .min()
     };
-    let mut ranked: Vec<(u8, usize, Value)> = found
+    let mut ranked: Vec<((u8, bool), usize, Value)> = found
         .into_iter()
         .enumerate()
         .filter_map(|(i, media)| {
@@ -983,7 +983,14 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
                 (None, Some(Closeness::Exact)) => 3,
                 _ => return None,
             };
-            Some((rank, i, media))
+            // A special, a short or a music video answers a name as well as
+            // the series it belongs to, and AniList's best match often puts
+            // it first; the series leads, the extras follow.
+            let extra = matches!(
+                media["format"].as_str(),
+                Some("SPECIAL" | "TV_SHORT" | "MUSIC" | "OVA")
+            );
+            Some(((rank, extra), i, media))
         })
         .collect();
     ranked.sort_by_key(|(rank, i, _)| (*rank, *i));
@@ -1228,6 +1235,15 @@ mod tests {
         // A synonym that only starts with it is a loose translation.
         let typed = crate::text::words("the office");
         assert_eq!(ids(rank_named(found, &typed)), vec![1]);
+
+        // The series before its specials, whatever AniList's order.
+        let special = |id: i64, english: &str, format: &str| json!({ "id": id, "format": format, "title": { "english": english, "romaji": english } });
+        let found = vec![
+            special(7, "Frieren: Magic Part 3", "SPECIAL"),
+            special(8, "Frieren: Beyond Journey's End", "TV"),
+        ];
+        let typed = crate::text::words("frieren");
+        assert_eq!(ids(rank_named(found, &typed)), vec![8, 7]);
     }
 
     #[test]

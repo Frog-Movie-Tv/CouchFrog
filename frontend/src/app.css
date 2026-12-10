@@ -1129,3 +1129,8 @@ html[data-zoom] ::view-transition-group(root) {
 [data-status='dropped'] {
 	--status: var(--status-dropped);
 }
+
+/* A status's icon wears its colour; the words beside it stay the text's. */
+[data-status] > .icon {
+	color: var(--status);
+}

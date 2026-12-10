@@ -74,7 +74,11 @@
 				{busy ? 'Saving…' : 'Save password'}
 			</button>
 		{:else}
-			<p class="notice">Ask an administrator for a reset link.</p>
+			<p class="notice">
+				{session.status?.mail
+					? 'Open the link from your email, or ask for a new one with Forgot password when you sign in.'
+					: 'Ask an administrator for a reset link.'}
+			</p>
 			<a class="btn wide" href="/login">Sign in</a>
 		{/if}
 	</form>

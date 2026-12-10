@@ -5,7 +5,7 @@
 
 <LegalPage
 	title="Terms"
-	updated="9 December 2026"
+	updated="10 December 2026"
 	about="these terms"
 	summary={[
 		`${NAME} is free. Making an account means you accept these terms.`,
@@ -16,15 +16,18 @@
 >
 	<h2>Who we are</h2>
 	<p>
-		{NAME} is made and run by {ORGANISATION}. These terms are between you and us, and they are short
-		on purpose.
+		{NAME} is made and run by {ORGANISATION}: Mihai Constantin and Zjef Schaeken, in Belgium. These
+		terms are between you and us, and they are short on purpose.
 	</p>
 
 	<h2>Your account</h2>
 	<ul>
 		<li>You must be at least 16, or the age your country sets for agreeing to this yourself.</li>
 		<li>One person per account. Keep your password to yourself.</li>
-		<li>Use an email address that is yours: it is how you get back in.</li>
+		<li>
+			Use an email address that is yours: Forgot password sends its link there, and it is how you
+			get back in.
+		</li>
 	</ul>
 
 	<h2>Your content</h2>
@@ -44,6 +47,10 @@
 	</ul>
 	<p>
 		An account that breaks these terms may have its profile cleared, be suspended or be deleted.
+	</p>
+	<p>
+		Seen a profile that breaks them? Write to the address below with its name, and we will look at
+		it.
 	</p>
 
 	<h2>Titles and pictures</h2>
@@ -65,6 +72,11 @@
 		data. As far as the law allows, {ORGANISATION} is not liable for what follows from using it.
 	</p>
 
+	<h2>The law</h2>
+	<p>
+		These terms are governed by Belgian law, and the courts of Belgium decide any dispute. If you
+		live elsewhere in the EU, you keep every protection the law where you live gives you.
+	</p>
 	<h2>Changes to these terms</h2>
 	<p>
 		If these terms change, the date at the top changes with them and What's new says so. Using {NAME}

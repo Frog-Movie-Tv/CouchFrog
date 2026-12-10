@@ -417,6 +417,8 @@ export interface AuthStatus {
 	version: string;
 	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
 	turnstile: string | null;
+	/** Whether a forgotten password can be emailed; otherwise an administrator makes the link. */
+	mail?: boolean;
 	/** Whether the signed-in account's email is confirmed; null signed out. */
 	verified: boolean | null;
 	/**

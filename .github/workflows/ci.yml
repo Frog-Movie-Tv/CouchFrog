@@ -14,9 +14,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
-  # Named, not taken from the repository: the repository is CouchFrog now, but
-  # the image staging, production and the release workflow use is still frog.
-  IMAGE: ghcr.io/frog-movie-tv/frog
+  # Named here and in release-please.yml, not taken from the repository, so a
+  # rename of either never moves the image the servers pull.
+  IMAGE: ghcr.io/frog-movie-tv/couchfrog
 
 jobs:
   backend:

@@ -1,4 +1,4 @@
-# Deploying Frog on Oracle Cloud
+# Deploying CouchFrog on Oracle Cloud
 
 Developer and operator documentation. Nothing here is user-facing.
 
@@ -207,49 +207,15 @@ Conventional Commits, as a release PR.
 Sources: [googleapis/release-please](https://github.com/googleapis/release-please) ·
 [npm registry, release-please](https://registry.npmjs.org/release-please/latest)
 
-## What the research changes
+## What was decided
 
-Three things do not fit the plan as written. They need a decision before the
-deploy code is worth writing.
-
-### 1. The repository is private, so "multi-arch on free runners" does not work
-
-`Frog-Movie-Tv/Frog` is private. That collides with the zero-cost rule in two
-places:
-
-- Native arm64 runners are **public-repository only**, so an `arm64` image has
-  to be built under QEMU emulation instead — several times slower.
-- Every one of those minutes comes out of the **2,000 per month**. CI on every
-  push and pull request, plus end-to-end tests, plus an emulated multi-arch
-  image build on every merge to main, will not comfortably fit. Running out
-  mid-month is fixable only by paying, which the brief rules out.
-
-Options, best first:
-
-1. **Make the repository public.** Frog is already MIT licensed and presented
-   as open source, so this costs nothing in secrecy. It buys unlimited standard
-   runner minutes, native arm64 runners and genuinely free CI. `.env` is
-   already gitignored; the history needs a check for anything secret first.
-2. **Stay private and trim CI.** Build arm64 under QEMU on tags only, never on
-   pull requests, and keep per-PR CI to the cheap checks. Workable, but the
-   minute budget stays a live concern.
-3. **Stay private and build arm64 on the Oracle VM.** It is an ARM machine
-   already. Free, but the production image would no longer be the one CI built
-   and tested, which Part 3 explicitly requires.
-
-### 2. Nothing here can configure GitHub itself
-
-`gh` is not installed and there is no token in the environment, so branch
-protection, required reviews, labels, the Projects board, repository settings
-and GitHub Releases cannot be set from here. Either install the GitHub CLI and
-sign in, or do those parts in the web UI — `docs/DEVELOPMENT.md` will spell
-out each click.
-
-### 3. Oracle is tighter than the plan assumed
-
-2 OCPU / 12 GB rather than 4 / 24. Production and staging still fit, but the
-margin for anything else on the box is small, and the keepalive should hold
-memory rather than burn CPU (see above).
+- **The repository is public** (`Frog-Movie-Tv/CouchFrog`, MIT), so CI and
+  the native arm64 runners cost nothing, and the image needs no sign-in to
+  pull.
+- **Two E2.1.Micro instances**, production and staging, since A1 capacity
+  never appeared in Amsterdam.
+- **One image, `ghcr.io/frog-movie-tv/couchfrog`**: `:main` for every merge,
+  `:<version>` and `:latest` for every release.
 
 ## The runbook
 
@@ -441,9 +407,6 @@ after; they are encrypted, and only the owners hold the key.
 ### 8. Start it
 
 ```bash
-# A private image needs a token with read:packages. A public one does not.
-# sudo docker login ghcr.io -u <your github user>
-
 cd /opt/frog/caddy && sudo docker compose up -d
 sudo /opt/frog/deploy/update.sh production      # staging on the other machine
 sudo systemctl start frog-update@production.timer frog-backup@production.timer
