@@ -2,9 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { sameTitle, titleHref, titleKey } from '#lib/titles';
 	import { untrack } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
-	import { address } from '#lib/address';
+	import { address, keepInAddress } from '#lib/address';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, frogId, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
@@ -371,7 +369,7 @@
 			set('list', list === 'top' ? 'top' : null);
 		});
 		if (url.search !== untrack(() => address().search)) {
-			void goto(url, { shallow: true, replace: true, state: page.state });
+			keepInAddress(url);
 		}
 	}
 

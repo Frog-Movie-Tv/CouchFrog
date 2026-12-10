@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { address } from '#lib/address';
+	import { address, keepInAddress } from '#lib/address';
 	import { api, frogId, img, SEARCH_PAUSE } from '#lib/api';
 	import { lastShelf, readShelf } from '#lib/bookcase';
 	import { sortItems, type ItemSort } from '#lib/books';
@@ -96,7 +96,7 @@
 		if (flip && !oldest) params.set('oldest', '1');
 		else params.delete('oldest');
 		const search = params.size ? `?${params}` : '';
-		void goto(`/shelves/${id}${search}`, { shallow: true, replace: true, state: page.state });
+		keepInAddress(`/shelves/${id}${search}`);
 	}
 
 	let phone = $state(false);

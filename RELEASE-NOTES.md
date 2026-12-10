@@ -142,6 +142,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixes
 
+- Back from a title you opened right after changing a filter brings the
+  list back, on Library, Search and Shelves.
+
+- The links at the foot of every page sit in two even rows on a phone.
+
 - Switching between Library and Bookshelf shows the right titles straight
   away.
 
