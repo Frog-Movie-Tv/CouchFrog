@@ -510,7 +510,7 @@ pub async fn take_back_rewatch(
         return Ok(None);
     }
     let mut watches = Vec::new();
-    if passes - 1 >= shown {
+    if passes > shown {
         // (id, episode, watched_at, undated, is_rewatch, source, logged_at, logged_how)
         type NewestRow = (
             i64,
