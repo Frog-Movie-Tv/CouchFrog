@@ -127,9 +127,8 @@
 		navigation.complete.catch(() => {
 			if (page.url.pathname === location.pathname) return;
 			void goto(location.pathname + location.search + location.hash, {
-				replaceState: true,
-				noScroll: true,
-				keepFocus: true
+				replace: true,
+				reset: false
 			}).catch(() => {});
 		});
 
