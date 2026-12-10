@@ -114,6 +114,10 @@ pub async fn after(
         None => None,
     };
     for &title_id in title_ids {
+        // A title kept private names nobody and tells nobody.
+        if crate::privacy::is_private(&state.pool, user_id, title_id).await? {
+            continue;
+        }
         let people = match &explicit {
             Some(w) => w.clone(),
             None => default_for(&state.pool, user_id, title_id).await?,

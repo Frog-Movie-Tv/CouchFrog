@@ -179,6 +179,37 @@ export function img(path: string | null | undefined, size = 'w342'): string | nu
 }
 
 /** One reading of the library: the titles, and what its filters have to offer. */
+/** What makes activity for others. */
+export interface Shares {
+	films: boolean;
+	shows: boolean;
+	reading: boolean;
+}
+
+export interface KeptPerson {
+	username: string;
+	display_name: string | null;
+	avatar: string | null;
+}
+
+export interface PrivacyKept {
+	shares: Shares;
+	blocked: KeptPerson[];
+	muted: KeptPerson[];
+}
+
+export type ReportReason = 'spam' | 'abuse' | 'impersonation' | 'other';
+
+export interface Report {
+	id: number;
+	from: string;
+	about: string;
+	reason: ReportReason;
+	note: string | null;
+	at: string;
+	handled_at: string | null;
+}
+
 export interface LibraryAnswer {
 	items: LibraryItem[];
 	/** What each status would show with the other filters as they are. */
@@ -434,6 +465,26 @@ export const api = {
 			q ? `/api/profiles?q=${encodeURIComponent(q)}` : '/api/profiles',
 			signal
 		),
+	block: (username: string) =>
+		send<{ blocked: true }>('PUT', `/api/profiles/${encodeURIComponent(username)}/block`, {}),
+	unblock: (username: string) =>
+		send<{ blocked: false }>('DELETE', `/api/profiles/${encodeURIComponent(username)}/block`),
+	mute: (username: string) =>
+		send<{ muted: true }>('PUT', `/api/profiles/${encodeURIComponent(username)}/mute`, {}),
+	unmute: (username: string) =>
+		send<{ muted: false }>('DELETE', `/api/profiles/${encodeURIComponent(username)}/mute`),
+	report: (username: string, reason: ReportReason, note?: string) =>
+		send<{ reported: true }>('POST', `/api/profiles/${encodeURIComponent(username)}/report`, {
+			reason,
+			note
+		}),
+	/** Which kinds make activity, and whom this account blocked or muted. */
+	privacy: () => get<PrivacyKept>('/api/account/privacy'),
+	setShares: (shares: Shares) =>
+		send<{ shares: Shares }>('PUT', '/api/account/privacy/shares', shares),
+	reports: () => get<{ reports: Report[] }>('/api/admin/reports'),
+	setReport: (id: number, handled: boolean) =>
+		send<{ handled: boolean }>('PUT', `/api/admin/reports/${id}`, { handled }),
 	follow: (username: string) =>
 		send<{ following: boolean }>('PUT', `/api/profiles/${encodeURIComponent(username)}/follow`, {}),
 	unfollow: (username: string) =>
@@ -669,6 +720,8 @@ export const api = {
 			favourite?: boolean;
 			notes?: string | null;
 			notify?: boolean;
+			/** Kept out of everything anyone else sees. */
+			private?: boolean;
 			/** Chapters read, for a manga. */
 			progress?: number;
 		}

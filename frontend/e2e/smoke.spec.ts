@@ -1594,7 +1594,9 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/people/choosable',
 		'/api/events',
 		'/api/events/avengers-doomsday',
-		'/api/admin/events'
+		'/api/admin/events',
+		'/api/account/privacy',
+		'/api/admin/reports'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), `${path} should be 401`).toBe(401);
@@ -1638,6 +1640,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/auth/two-factor/confirm',
 		'/api/auth/two-factor/disable',
 		'/api/auth/two-factor/recovery-codes',
+		'/api/profiles/someone/report',
 		'/api/diary/redate',
 		'/api/import/match',
 		'/api/import/apply',
@@ -1686,7 +1689,11 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
 		'/api/account/email',
-		'/api/profiles/someone/follow'
+		'/api/profiles/someone/follow',
+		'/api/profiles/someone/block',
+		'/api/profiles/someone/mute',
+		'/api/account/privacy/shares',
+		'/api/admin/reports/1'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);
@@ -1709,7 +1716,9 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/notifications',
 		'/api/notifications/1',
 		'/api/events/avengers-doomsday/hidden',
-		'/api/profiles/someone/follow'
+		'/api/profiles/someone/follow',
+		'/api/profiles/someone/block',
+		'/api/profiles/someone/mute'
 	]) {
 		const res = await request.delete(path, { data: {} });
 		expect(res.status(), `DELETE ${path} should be 401`).toBe(401);

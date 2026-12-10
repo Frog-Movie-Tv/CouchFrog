@@ -137,6 +137,8 @@ pub fn router(state: AppState) -> Router {
         .route("/account/email/resend", post(account::resend_email))
         .route("/account/username", put(account::change_username))
         .route("/account/profile", put(account::set_profile))
+        .route("/account/privacy", get(account::privacy))
+        .route("/account/privacy/shares", put(account::set_shares))
         .route(
             "/account/images/{kind}",
             put(account::set_image)
@@ -163,6 +165,8 @@ pub fn router(state: AppState) -> Router {
         .route("/account/tokens", get(tokens::list).post(tokens::create))
         .route("/account/tokens/{id}", delete(tokens::revoke))
         .route("/extension/link", get(tokens::addon_link))
+        .route("/admin/reports", get(admin::reports))
+        .route("/admin/reports/{id}", put(admin::set_report))
         .route("/admin/users", get(admin::users))
         .route(
             "/admin/users/{id}",
@@ -227,6 +231,15 @@ pub fn router(state: AppState) -> Router {
             "/profiles/{username}/follow",
             put(profiles::follow).delete(profiles::unfollow),
         )
+        .route(
+            "/profiles/{username}/block",
+            put(profiles::block).delete(profiles::unblock),
+        )
+        .route(
+            "/profiles/{username}/mute",
+            put(profiles::mute).delete(profiles::unmute),
+        )
+        .route("/profiles/{username}/report", post(profiles::report))
         .route("/profiles/{username}/images/{kind}", get(profiles::image))
         .route(
             "/profiles/{username}/badges/{id}/{size}",

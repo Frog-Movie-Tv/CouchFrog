@@ -39,6 +39,13 @@
 				items: () => [
 					...extra,
 					...(extra.length ? (['rule'] as MenuEntry[]) : []),
+					item.entry?.private
+						? { label: 'Show to others', icon: 'eye', run: () => void save({ private: false }) }
+						: {
+								label: 'Keep private',
+								icon: 'eye-off',
+								run: () => void save({ private: true })
+							},
 					{ label: 'Remove from library', icon: 'trash', danger: true, run: remove }
 				]
 			},
@@ -71,6 +78,7 @@
 		favourite?: boolean;
 		notes?: string | null;
 		progress?: number;
+		private?: boolean;
 	}): Promise<LibraryItem | null> {
 		saving = true;
 		if ('rating' in patch) pending = { rating: patch.rating ?? null };

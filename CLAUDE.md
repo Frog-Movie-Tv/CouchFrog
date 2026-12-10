@@ -89,6 +89,7 @@ backend/            Rust: axum 0.8, sqlx 0.8 (SQLite), tokio
   src/signup.rs     open sign-up: reserved names, throwaway addresses, Turnstile, confirming
   src/mail.rs       the one SMTP sender, for confirmation links
   src/follows.rs    who follows whom: whose watching you see
+  src/privacy.rs    private titles, what makes activity, block, mute, report
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   src/uptime.rs     the status page's checks of each provider and Oracle Cloud
@@ -849,6 +850,18 @@ part you are about to touch; change it when the code changes.
   genres. Profiles are never indexed (`seo::OPEN` has no `/people/`). A
   profile is edited on itself, `/people/{name}?edit` (`ProfileSettings`
   inside `ProfileShell`).
+- **What an account holds back** (`privacy.rs`). A title marked private
+  (`library_entry.private`, the … menu's Keep private) is left out of
+  Activity, the profile's lists, the library others page through
+  (`LibraryFilter.shared`), the taste match, Compare and "watched with"
+  (`together::after` tells nobody); its owner sees it everywhere.
+  `activity_shares` (films, shows, reading) narrows what others see in
+  Activity, read in `activity::watches` with the viewer. A block is either
+  way and sits inside `profiles::SEES`, so every reader of who-sees-whom
+  follows it, and it ends both follows; unblocking finds the account by
+  name alone (`privacy::account_id`). A mute only takes someone out of the
+  muter's Activity and Home. A report notifies every administrator (kind
+  `report`) and lists in Administration → Reports.
 - **Search leaves things out** (`sift.rs`, `sift::keep` on one result and
   the words typed, tested without a provider): anything with no picture,
   pornography by its words, and for a title hardly anyone has rated,

@@ -17,6 +17,10 @@ pub struct EntryRecord {
     pub added_at: String,
     pub updated_at: String,
     pub notify: bool,
+    /// Kept private; older undo payloads and backups have no such field.
+    #[sqlx(default)]
+    #[serde(default)]
+    pub private: bool,
     pub progress: Option<i64>,
     /// Its watches, which leave with it and come back with undo.
     #[sqlx(skip)]
@@ -91,7 +95,7 @@ pub async fn entry_records(
     for ids in title_ids.chunks(IDS_AT_ONCE) {
         let mut q: QueryBuilder<Sqlite> = QueryBuilder::new(
             "SELECT title_id, status, rating, favourite, notes, started_at, finished_at,
-                    rewatch_count, added_at, updated_at, notify, progress
+                    rewatch_count, added_at, updated_at, notify, private, progress
                FROM library_entry WHERE user_id = ",
         );
         q.push_bind(user_id).push(" AND title_id IN (");
@@ -311,15 +315,15 @@ pub async fn restore_entries(
         restored += sqlx::query(
             "INSERT INTO library_entry (user_id, title_id, status, rating, favourite, notes,
                                         started_at, finished_at, rewatch_count, added_at,
-                                        updated_at, notify, progress)
-             SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM title WHERE id = ?
+                                        updated_at, notify, private, progress)
+             SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM title WHERE id = ?
              ON CONFLICT (user_id, title_id) DO UPDATE SET
                 status = excluded.status, rating = excluded.rating,
                 favourite = excluded.favourite, notes = excluded.notes,
                 started_at = excluded.started_at, finished_at = excluded.finished_at,
                 rewatch_count = excluded.rewatch_count, added_at = excluded.added_at,
                 updated_at = excluded.updated_at, notify = excluded.notify,
-                progress = excluded.progress",
+                private = excluded.private, progress = excluded.progress",
         )
         .bind(user_id)
         .bind(&e.status)
@@ -332,6 +336,7 @@ pub async fn restore_entries(
         .bind(&e.added_at)
         .bind(&e.updated_at)
         .bind(e.notify)
+        .bind(e.private)
         .bind(e.progress)
         .bind(e.title_id)
         .execute(&mut *tx)

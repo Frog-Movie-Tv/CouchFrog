@@ -2,6 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
+	import AdminReports from '#lib/components/AdminReports.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
@@ -389,6 +390,10 @@
 			</section>
 
 			<div class="col">
+				<section class="block" id="reports">
+					<h2>Reports</h2>
+					<AdminReports />
+				</section>
 				<section class="block" id="events">
 					<h2>Events</h2>
 					<AdminEvents />

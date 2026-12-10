@@ -232,6 +232,13 @@ Reading what exists needs no account. Those routes take `Viewer` (an account
 or nobody), which holds a visitor to 120 requests a minute per address, and
 pictures take `Glance`, which counts them apart. Whose watching you see is
 whom you follow (`follows`, `follow`); recommending needs both ways.
+`privacy` keeps the rest of what an account holds back: a library entry
+marked `private` leaves Activity, the profile, the taste match and
+"watched with"; `activity_shares` names which kinds make activity; `block`
+hides two accounts from each other (inside `profiles::SEES`, so every
+reader follows it) and `mute` quiets one in the muter's Activity. A
+`report` goes to every administrator as a notification and to
+Administration → Reports.
 `seo` writes each page's head into `index.html` (title, description,
 picture, JSON-LD for a title) and answers `robots.txt` and `/sitemap.xml`
 when `APP_URL` is set.
@@ -306,6 +313,7 @@ flash and no client-side work.
 ```
 app_user ── session, recovery_code, invite (unused), password_reset, app_setting,
             email_verification, follow (one way, to another account),
+            block, mute (each to another account), report (about another),
             user_image, push_subscription, push_sent, push_sent_title,
             notification (the Notifications page, per account),
             recommendation (from one account to another, about a title),

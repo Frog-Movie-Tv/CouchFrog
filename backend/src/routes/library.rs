@@ -84,6 +84,7 @@ impl ListQuery {
             term: self.q.clone(),
             favourite: self.favourite == Some(true),
             rewatched: self.rewatched == Some(true),
+            shared: false,
         })
     }
 }

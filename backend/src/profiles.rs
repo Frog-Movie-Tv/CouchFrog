@@ -28,13 +28,17 @@ pub const HIDEABLE: [&str; 3] = ["library", "ratings", "stats"];
 
 /// Whether the viewer `?1` may see account `u`'s profile. One fragment for
 /// every place that answers it: the profile itself, finding people, whose
-/// watching you see and whom you may recommend to.
-pub const SEES: &str = "(u.id = ?1 OR CASE u.profile_visibility
+/// watching you see and whom you may recommend to. A block either way
+/// (`crate::privacy`) hides each from the other.
+pub const SEES: &str = "(u.id = ?1 OR (CASE u.profile_visibility
       WHEN 'public' THEN 1
       WHEN 'members' THEN ?1 <> 0
       WHEN 'following' THEN EXISTS (SELECT 1 FROM follow sf
                                      WHERE sf.user_id = u.id AND sf.follows_id = ?1)
-      ELSE 0 END)";
+      ELSE 0 END
+      AND NOT EXISTS (SELECT 1 FROM block sb
+                       WHERE (sb.user_id = u.id AND sb.blocked_id = ?1)
+                          OR (sb.user_id = ?1 AND sb.blocked_id = u.id))))";
 
 /// Who sees a profile and which parts stay with its owner.
 #[derive(Debug, Clone, PartialEq, Eq)]

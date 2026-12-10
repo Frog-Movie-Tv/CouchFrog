@@ -320,6 +320,12 @@
 					href: n.actor ? `/people/${encodeURIComponent(n.actor.username)}` : null,
 					icon: 'user-plus'
 				};
+			case 'report':
+				return {
+					text: `${text('username') ?? who} was reported`,
+					href: '/admin#reports',
+					icon: 'shield'
+				};
 			case 'digest':
 				return {
 					text: 'Your week',

@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
-	import { api, img } from '#lib/api';
+	import { goto } from '$app/navigation';
+	import { api, img, type ReportReason } from '#lib/api';
+	import { showFrom } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import Avatar from './Avatar.svelte';
@@ -72,6 +74,87 @@
 			busy = false;
 		}
 	}
+	/** Muted here, for this profile only, like `changed`. */
+	let muteChanged = $state<{ username: string; muted: boolean } | null>(null);
+	const muted = $derived(
+		muteChanged?.username === profile.username ? muteChanged.muted : (profile.muted ?? false)
+	);
+
+	const REASONS: { reason: ReportReason; label: string }[] = [
+		{ reason: 'spam', label: 'Spam' },
+		{ reason: 'abuse', label: 'Abuse or harassment' },
+		{ reason: 'impersonation', label: 'Pretending to be someone' },
+		{ reason: 'other', label: 'Something else' }
+	];
+
+	async function setMuted(on: boolean) {
+		const username = profile.username;
+		try {
+			await (on ? api.mute(username) : api.unmute(username));
+			muteChanged = { username, muted: on };
+			if (on) toasts.undoable(`Muted ${shownName}`, () => setMuted(false));
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
+	async function block() {
+		const username = profile.username;
+		const name = shownName;
+		try {
+			await api.block(username);
+			await goto('/people');
+			toasts.undoable(`Blocked ${name}`, async () => {
+				await api.unblock(username);
+				await goto(`/people/${encodeURIComponent(username)}`);
+			});
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
+	function report(button: HTMLElement, e: MouseEvent) {
+		const username = profile.username;
+		showFrom(
+			button,
+			{
+				title: `Report ${shownName}`,
+				items: () =>
+					REASONS.map(({ reason, label }) => ({
+						label,
+						run: async () => {
+							try {
+								await api.report(username, reason);
+								toasts.push('Thanks. The administrators will take a look.');
+							} catch (err) {
+								toasts.error(err);
+							}
+						}
+					}))
+			},
+			e
+		);
+	}
+
+	function openMore(e: MouseEvent) {
+		const button = e.currentTarget as HTMLElement;
+		showFrom(
+			button,
+			{
+				title: shownName,
+				items: () => [
+					muted
+						? { label: 'Unmute', icon: 'bell', run: () => setMuted(false) }
+						: { label: 'Mute', icon: 'bell-off', run: () => setMuted(true) },
+					{ label: 'Report…', icon: 'shield', run: () => report(button, e) },
+					'rule',
+					{ label: 'Block', icon: 'x-circle', danger: true, run: block }
+				]
+			},
+			e
+		);
+	}
+
 	backCloses(
 		() => opened,
 		() => (opened = false)
@@ -149,10 +232,22 @@
 					<Icon name="pencil" size={15} /> Edit profile
 				</a>
 			{:else}
-				<button class="btn edit" class:primary={!following} disabled={busy} onclick={toggleFollow}>
-					{#if !following}<Icon name="user-plus" size={15} />{/if}
-					{following ? 'Following' : 'Follow'}
-				</button>
+				<div class="actions edit">
+					<button class="btn" class:primary={!following} disabled={busy} onclick={toggleFollow}>
+						{#if !following}<Icon name="user-plus" size={15} />{/if}
+						{following ? 'Following' : 'Follow'}
+					</button>
+					{#if session.authenticated}
+						<button
+							class="btn icon"
+							aria-label="More for {shownName}"
+							aria-haspopup="menu"
+							onclick={openMore}
+						>
+							<Icon name="more" size={18} />
+						</button>
+					{/if}
+				</div>
 			{/if}
 		</div>
 
@@ -393,6 +488,10 @@
 	.edit {
 		flex: none;
 		margin-bottom: 8px;
+	}
+	.actions {
+		display: flex;
+		gap: 8px;
 	}
 
 	.counts {

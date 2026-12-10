@@ -85,6 +85,8 @@ export interface LibraryEntry {
 	updated_at: string;
 	/** New-episode notifications for this show. */
 	notify: boolean;
+	/** Kept out of everything anyone else sees. */
+	private?: boolean;
 }
 
 /** A title plus my state: what the grid, the rows and the hero all draw. */
@@ -1146,6 +1148,8 @@ export interface Profile {
 	/** Whether you follow them, and they you. */
 	following?: boolean;
 	follows_you?: boolean;
+	/** Whether you muted them. */
+	muted?: boolean;
 	/** How many follow them, and how many they follow. */
 	followers?: number;
 	follows?: number;
@@ -1453,7 +1457,8 @@ export type NoticeKind =
 	| 'together'
 	| 'digest'
 	| 'event'
-	| 'follow';
+	| 'follow'
+	| 'report';
 
 /** One line on the Notifications page. */
 export interface Notice {

@@ -584,6 +584,27 @@ pub async fn undo_merge(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// What this account keeps from others beyond its profile: which kinds of
+/// watching make activity, and whom it blocked or muted.
+pub async fn privacy(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
+    let pool = &state.pool;
+    let me = auth.user_id();
+    Ok(Json(json!({
+        "shares": crate::privacy::shares(pool, me).await?,
+        "blocked": crate::privacy::kept_away(pool, me, true).await?,
+        "muted": crate::privacy::kept_away(pool, me, false).await?,
+    })))
+}
+
+pub async fn set_shares(
+    auth: Auth,
+    State(state): State<AppState>,
+    Json(shares): Json<crate::privacy::Shares>,
+) -> AppResult<Json<Value>> {
+    crate::privacy::set_shares(&state.pool, auth.user_id(), shares).await?;
+    Ok(Json(json!({ "shares": shares })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::describe_agent;

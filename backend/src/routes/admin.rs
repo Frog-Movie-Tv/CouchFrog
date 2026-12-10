@@ -337,3 +337,35 @@ pub async fn db_table(
     .ok_or_else(|| AppError::NotFound("No such table.".into()))?;
     Ok(Json(json!(page)))
 }
+
+/// Every report about an account, open ones first.
+pub async fn reports(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+) -> AppResult<Json<Value>> {
+    let rows = crate::privacy::reports(&state.pool).await?;
+    let reports: Vec<Value> = rows
+        .into_iter()
+        .map(|(id, from, about, reason, note, at, handled)| {
+            json!({ "id": id, "from": from, "about": about, "reason": reason,
+                    "note": note, "at": at, "handled_at": handled })
+        })
+        .collect();
+    Ok(Json(json!({ "reports": reports })))
+}
+
+#[derive(Deserialize)]
+pub struct HandledBody {
+    handled: bool,
+}
+
+/// Mark a report dealt with, or open it again.
+pub async fn set_report(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<HandledBody>,
+) -> AppResult<Json<Value>> {
+    crate::privacy::set_handled(&state.pool, id, body.handled).await?;
+    Ok(Json(json!({ "handled": body.handled })))
+}

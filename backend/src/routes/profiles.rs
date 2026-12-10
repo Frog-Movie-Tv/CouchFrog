@@ -50,6 +50,74 @@ pub async fn list(
     Ok(Json(json!({ "profiles": out })))
 }
 
+/// Block someone: neither of you sees the other, and neither follows the
+/// other. Found by name alone, so a blocked account can be unblocked.
+pub async fn block(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let other = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::privacy::block(&state.pool, auth.user_id(), other).await?;
+    Ok(Json(json!({ "blocked": true })))
+}
+
+pub async fn unblock(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let other = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::privacy::unblock(&state.pool, auth.user_id(), other).await?;
+    Ok(Json(json!({ "blocked": false })))
+}
+
+/// Mute someone: their watching leaves your Activity and Home.
+pub async fn mute(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let other = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::privacy::mute(&state.pool, auth.user_id(), other).await?;
+    Ok(Json(json!({ "muted": true })))
+}
+
+pub async fn unmute(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let other = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::privacy::unmute(&state.pool, auth.user_id(), other).await?;
+    Ok(Json(json!({ "muted": false })))
+}
+
+#[derive(serde::Deserialize)]
+pub struct ReportBody {
+    reason: String,
+    note: Option<String>,
+}
+
+/// Report someone to the administrators.
+pub async fn report(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+    Json(body): Json<ReportBody>,
+) -> AppResult<Json<Value>> {
+    let other = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::privacy::report(
+        &state,
+        auth.user_id(),
+        other,
+        &body.reason,
+        body.note.as_deref(),
+    )
+    .await?;
+    Ok(Json(json!({ "reported": true })))
+}
+
 /// Follow someone: their watching joins your Activity and Your people.
 pub async fn follow(
     auth: Auth,
@@ -128,7 +196,11 @@ pub async fn ratings(
     {
         return Err(AppError::NotFound("no such profile".into()));
     }
-    let (rows, seasons) = profiles::rated(pool, user_id).await?;
+    let (mut rows, seasons) = profiles::rated(pool, user_id).await?;
+    if user_id != viewer.user_id() {
+        let private = crate::privacy::private_titles(pool, user_id).await?;
+        rows.retain(|row| !private.contains(&row.1));
+    }
     // A Bookshelf switched off keeps what is read off the profile, ratings too.
     let reading = crate::bookshelf::shown(pool, user_id).await?;
     let mut list: Vec<Value> = rows
@@ -317,6 +389,15 @@ pub async fn get(
             out[rows] = json!([]);
         }
     }
+    if user_id != viewer.user_id() {
+        let private = crate::privacy::private_titles(pool, user_id).await?;
+        for rows in ["pinned", "watching", "reading", "favourites", "recent"] {
+            if let Some(list) = out[rows].as_array_mut() {
+                list.retain(|card| card["id"].as_i64().is_none_or(|id| !private.contains(&id)));
+            }
+        }
+        out["muted"] = json!(crate::privacy::is_muted(pool, viewer.user_id(), user_id).await?);
+    }
     if keeps("stats") {
         out["stats"] = Value::Null;
         out["genres"] = json!([]);
@@ -359,7 +440,8 @@ pub async fn library(
     }
     let (user_id, username, display_name) = (owner.0, owner.1, owner.4);
     let pool = &state.pool;
-    let filter = q.filter()?;
+    let mut filter = q.filter()?;
+    filter.shared = user_id != viewer.user_id();
     let page = Page {
         sort: q.sort.as_deref(),
         order: q.order.as_deref(),

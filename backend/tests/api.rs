@@ -8994,3 +8994,140 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     let body = res.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
 }
+
+/// A title kept private leaves Activity, the profile and the taste match for
+/// everyone else, and stays whole for its owner. The kinds an account keeps
+/// out of activity leave it for others only.
+#[tokio::test]
+async fn a_private_title_and_unshared_kinds_stay_with_their_owner() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let zjef = someone_to_see(&h, &member).await;
+    track(&h, zjef, 9302, Some(60.0)).await;
+    watch(&h, zjef, 9302, false).await;
+
+    let names = |items: &[Value]| -> Vec<String> {
+        items
+            .iter()
+            .map(|i| i["title"]["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let mut seen = names(&activity(&h, &owner).await);
+    seen.sort();
+    assert_eq!(seen, ["Film 9301", "Film 9302"]);
+
+    let (code, body, _) = h
+        .put(
+            "/api/t/9302/library",
+            json!({ "private": true }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(names(&activity(&h, &owner).await), ["Film 9301"]);
+    let (_, library) = h.get("/api/profiles/zjef/library", Some(&owner)).await;
+    assert!(!library.to_string().contains("Film 9302"), "{library}");
+    let (_, ratings) = h.get("/api/profiles/zjef/ratings", Some(&owner)).await;
+    assert!(!ratings.to_string().contains("Film 9302"), "{ratings}");
+    // Its owner still has it all.
+    let (_, mine) = h.get("/api/activity", Some(&member)).await;
+    assert!(mine.to_string().contains("Film 9302"), "{mine}");
+    let (_, own) = h.get("/api/profiles/zjef/library", Some(&member)).await;
+    assert!(own.to_string().contains("Film 9302"), "{own}");
+
+    // Films kept out of activity: the other film goes too, for others only.
+    let (code, _, _) = h
+        .put(
+            "/api/account/privacy/shares",
+            json!({ "films": false, "shows": true, "reading": true }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (_, privacy) = h.get("/api/account/privacy", Some(&member)).await;
+    assert_eq!(privacy["shares"]["films"], json!(false), "{privacy}");
+    let (_, mine) = h.get("/api/activity", Some(&member)).await;
+    assert!(mine.to_string().contains("Film 9301"), "{mine}");
+}
+
+/// Blocking hides each account from the other and ends both follows; muting
+/// only quiets Activity; a report reaches every administrator.
+#[tokio::test]
+async fn block_mute_and_report() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    h.put("/api/profiles/zjef/follow", json!({}), Some(&owner))
+        .await;
+    assert_eq!(activity(&h, &owner).await.len(), 1);
+
+    // Muted: gone from Activity, still a profile to open.
+    let (code, _, _) = h
+        .put("/api/profiles/zjef/mute", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (code, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(profile["muted"], json!(true), "{profile}");
+    h.delete("/api/profiles/zjef/mute", Some(&owner)).await;
+    assert_eq!(activity(&h, &owner).await.len(), 1);
+
+    // Blocked: neither sees the other, and the follow is gone.
+    let (code, _, _) = h
+        .put("/api/profiles/zjef/block", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, _) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+    let (code, _) = h.get("/api/profiles/mihai", Some(&member)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (_, people) = h.get("/api/profiles", Some(&member)).await;
+    assert!(!people.to_string().contains("\"mihai\""), "{people}");
+    let (_, privacy) = h.get("/api/account/privacy", Some(&owner)).await;
+    assert_eq!(
+        privacy["blocked"][0]["username"],
+        json!("zjef"),
+        "{privacy}"
+    );
+    h.delete("/api/profiles/zjef/block", Some(&owner)).await;
+    let (code, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(profile["following"], json!(false), "{profile}");
+
+    // A report: a reason is needed, and the owner hears of it.
+    let (code, _, _) = h
+        .post(
+            "/api/profiles/mihai/report",
+            json!({ "reason": "because" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = h
+        .post(
+            "/api/profiles/mihai/report",
+            json!({ "reason": "spam", "note": "links everywhere" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (_, feed) = h.get("/api/notifications", Some(&owner)).await;
+    assert!(feed.to_string().contains("\"report\""), "{feed}");
+    let (code, reports) = h.get("/api/admin/reports", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(reports["reports"][0]["about"], json!("mihai"), "{reports}");
+    let (code, _) = h.get("/api/admin/reports", Some(&member)).await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let id = reports["reports"][0]["id"].as_i64().unwrap();
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/reports/{id}"),
+            json!({ "handled": true }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+}

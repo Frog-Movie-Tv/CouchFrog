@@ -378,6 +378,7 @@ fn patch_for(merge_into: Option<&LibraryEntry>, status: String, item: &ApplyItem
             favourite: Some(have.favourite || item.favourite),
             notes: None,
             notify: None,
+            private: None,
         },
         None => LibraryPatch {
             status: Some(status),
@@ -385,6 +386,7 @@ fn patch_for(merge_into: Option<&LibraryEntry>, status: String, item: &ApplyItem
             favourite: Some(item.favourite),
             notes: None,
             notify: None,
+            private: None,
         },
     }
 }
@@ -615,6 +617,7 @@ mod tests {
             added_at: String::new(),
             updated_at: String::new(),
             notify: true,
+            private: false,
         }
     }
 

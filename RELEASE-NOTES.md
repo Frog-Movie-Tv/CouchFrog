@@ -164,6 +164,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Airing opens faster.
 
+- Keep any title to yourself from its … menu: it stays out of Activity, your profile and taste matches.
+
+- Choose whether your films, shows and reading appear in Activity, in Settings → Account → Privacy.
+
+- Mute, block or report someone from the … beside Follow on their profile.
+
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
 A few improvements and fixes.
