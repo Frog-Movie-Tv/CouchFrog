@@ -567,7 +567,7 @@ A few improvements and fixes.
 
 Profiles of your own, and Frog in your browser.
 
-![Your profile, with a banner standing beside it](docs/screenshots/profile-desktop-pond.png)
+![Your profile, with a banner standing beside it](docs/screenshots/profile-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1058,7 +1058,7 @@ really watched.
 Frog 1.0. A calmer home, a search you can steer, and title pages that put the
 show first.
 
-![Home in the Pond theme](docs/screenshots/home-desktop-pond.png)
+![Home in the Pond theme](docs/screenshots/home-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1114,7 +1114,7 @@ The notes for Toad, in order, and its name on About.
 A search that finds what you meant, scores from every site on one page, and your
 Netflix history on the days you watched it.
 
-![Search in the Pond theme](docs/screenshots/search-desktop-pond.png)
+![Search in the Pond theme](docs/screenshots/search-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1184,7 +1184,7 @@ Netflix history on the days you watched it.
 One search for everything, AniList that looks after itself, and trailers that
 play.
 
-![Search in the Pond theme](docs/screenshots/search-desktop-pond.png)
+![Search in the Pond theme](docs/screenshots/search-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1250,7 +1250,7 @@ play.
 AniList and Frog keep each other up to date, profiles become your own, and
 Settings is easier to find your way around.
 
-![Settings in the Pond theme](docs/screenshots/settings-desktop-pond.png)
+![Settings in the Pond theme](docs/screenshots/settings-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1276,7 +1276,7 @@ Settings is easier to find your way around.
 Frog is for more than one person now. Everyone gets their own library, and
 nobody else can see it.
 
-![Home in the Pond theme](docs/screenshots/home-desktop-pond.png)
+![Home in the Pond theme](docs/screenshots/home-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1361,7 +1361,7 @@ when you want one.
 
 Frog holds more than one person now, and everybody's library is their own.
 
-![Home in the Pond theme](docs/screenshots/home-desktop-pond.png)
+![Home in the Pond theme](docs/screenshots/home-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1387,7 +1387,7 @@ Frog holds more than one person now, and everybody's library is their own.
 Your year in numbers, shelves of your own, and a nudge when a new episode is
 out.
 
-![Home in the Pond theme](docs/screenshots/home-desktop-pond.png)
+![Home in the Pond theme](docs/screenshots/home-desktop-pond.jpg)
 
 ### Highlights
 
@@ -1449,7 +1449,7 @@ out.
 Import your library from elsewhere, plan the week ahead, and read back
 everything you have watched.
 
-![Home in the Pond theme](docs/screenshots/home-desktop-pond.png)
+![Home in the Pond theme](docs/screenshots/home-desktop-pond.jpg)
 
 ### Highlights
 
