@@ -13,15 +13,24 @@
 </script>
 
 <footer class="site-footer">
+	<!-- Two groups, the site's own pages and the places beside it, so a
+	     phone shows two even rows instead of one row wrapping wherever it
+	     runs out of room. -->
 	<nav aria-label="About {NAME}">
-		<a href="/about">About</a>
-		<a href="/privacy">Privacy</a>
-		<a href="/terms">Terms</a>
-		{#if links?.status}<a href={links.status} rel="noopener">Status</a>{/if}
-		{#if links?.api}<a href={links.api} rel="noopener">API</a>{/if}
-		{#if links?.calendar}<a href={links.calendar} rel="noopener">Calendar app</a>{/if}
-		<a href={REPOSITORY} target="_blank" rel="noopener">GitHub</a>
-		<a href="/whats-new">What's new{version ? ` · ${version}` : ''}</a>
+		<span class="group">
+			<a href="/about">About</a>
+			<a href="/privacy">Privacy</a>
+			<a href="/terms">Terms</a>
+			<a href="/whats-new"
+				>What's new{#if version}&nbsp;<span class="version faint">{version}</span>{/if}</a
+			>
+		</span>
+		<span class="group">
+			{#if links?.status}<a href={links.status} rel="noopener">Status</a>{/if}
+			{#if links?.api}<a href={links.api} rel="noopener">API</a>{/if}
+			{#if links?.calendar}<a href={links.calendar} rel="noopener">Calendar app</a>{/if}
+			<a href={REPOSITORY} target="_blank" rel="noopener">GitHub</a>
+		</span>
 	</nav>
 	<p class="credits faint">
 		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
@@ -41,13 +50,24 @@
 		text-align: center;
 	}
 
-	nav {
+	nav,
+	.group {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 4px 18px;
+		gap: 6px 18px;
+	}
+
+	nav {
 		font-size: 0.82rem;
 		font-weight: 600;
+		/* Frog's own short words: never broken letter by letter. */
+		overflow-wrap: normal;
+	}
+
+	.version {
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 
 	nav a {
@@ -90,6 +110,12 @@
 	@media (max-width: 760px) {
 		.site-footer {
 			padding-bottom: calc(104px + env(safe-area-inset-bottom));
+		}
+
+		/* One group a row. */
+		nav {
+			flex-direction: column;
+			align-items: center;
 		}
 	}
 </style>
