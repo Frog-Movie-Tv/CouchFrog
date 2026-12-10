@@ -40,6 +40,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- **A calendar of our own.** Picking a day, when you watched something, when
+  it started or finished, or when an event opens, uses a calendar that matches
+  the rest of the app. On a phone it opens from the bottom of the screen.
+
 - Forgot your password? Sign-in sends a link to your email that sets a new
   one, and only you can ask for it. You can also show the password as you type it, and sign in with
   your username or your email.
