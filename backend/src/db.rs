@@ -38,6 +38,12 @@ pub async fn connect(database_url: &str) -> anyhow::Result<SqlitePool> {
 
     fill_search_names(&pool).await?;
     unify_genres(&pool).await?;
+    // Statistics for the query planner, as SQLite advises for a database
+    // that stays open: worked out where missing or stale, capped so a
+    // large database still starts at once. A server had none at all.
+    sqlx::query("PRAGMA optimize = 0x10002")
+        .execute(&pool)
+        .await?;
     Ok(pool)
 }
 

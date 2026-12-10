@@ -159,7 +159,7 @@
 			art="rest"
 			title="Nothing yet"
 			hint={who === 'following'
-				? 'What you and the people you follow watch shows here.'
+				? 'What the people you follow watch shows here.'
 				: `What you and everyone on ${NAME} watch shows here.`}
 		/>
 	{:else}

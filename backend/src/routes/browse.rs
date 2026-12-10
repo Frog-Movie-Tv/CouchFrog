@@ -41,7 +41,7 @@ pub async fn more(
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
-    let term = q.q.trim();
+    let term = crate::routes::search::checked_term(&q.q)?;
     if term.is_empty() {
         return Err(AppError::BadRequest(
             "give me something to search for".into(),
@@ -135,7 +135,7 @@ pub async fn books(
     State(state): State<AppState>,
     Query(q): Query<MoreQuery>,
 ) -> AppResult<Json<Value>> {
-    let term = q.q.trim();
+    let term = crate::routes::search::checked_term(&q.q)?;
     if term.chars().count() < 2 {
         return Ok(Json(json!({ "books": [] })));
     }

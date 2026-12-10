@@ -98,6 +98,12 @@ pub fn sign_up_keys(client: &str) -> [Key; 1] {
     [key("sign-up", client)]
 }
 
+/// Who to throttle asking for a forgotten-password email: the address, as the
+/// account is not known until the lookup. Counted with sign-ups' limit.
+pub fn forgot_keys(client: &str) -> [Key; 1] {
+    [key("forgot", client)]
+}
+
 /// Who to throttle when nobody is signed in.
 pub fn visitor_keys(client: &str) -> [Key; 1] {
     [key("visitor", client)]

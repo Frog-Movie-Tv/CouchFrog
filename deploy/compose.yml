@@ -7,7 +7,7 @@
 
 services:
   frog:
-    image: ghcr.io/frog-movie-tv/frog:${IMAGE_TAG:?set IMAGE_TAG}
+    image: ghcr.io/frog-movie-tv/couchfrog:${IMAGE_TAG:?set IMAGE_TAG}
     container_name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}
     restart: unless-stopped
 
