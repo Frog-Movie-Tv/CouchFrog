@@ -58,6 +58,27 @@ pub async fn shows_of(state: &AppState, collection_name: &str) -> Vec<SearchItem
         .collect()
 }
 
+/// TMDB's genre for animation, the same id for films and shows.
+const ANIMATION: i64 = 16;
+
+/// Whether a show found by name really is the films' franchise. A name is
+/// shared too easily: "The Avengers" is also a 1961 British spy series and two
+/// cartoons. So a show may start at most ten years before the first film, and
+/// is a cartoon only when one of the films is.
+pub fn fits(show: &SearchItem, films: &[SearchItem]) -> bool {
+    if films.is_empty() {
+        return true;
+    }
+    let first = films.iter().filter_map(|f| f.year).min();
+    if let (Some(first), Some(year)) = (first, show.year) {
+        if year < first - 10 {
+            return false;
+        }
+    }
+    let cartoon = |i: &SearchItem| i.genre_ids.contains(&ANIMATION);
+    !cartoon(show) || films.iter().any(cartoon)
+}
+
 /// The film collection a show is the beginning of, when TMDB has one by its
 /// name.
 pub async fn collection_of_show(state: &AppState, show_name: &str) -> Option<i64> {
@@ -102,5 +123,24 @@ mod tests {
         assert!(!belongs("Demon Slayer", &f));
         // Two letters match too much to mean anything.
         assert!(!belongs("It", &franchise_of("It Collection")));
+    }
+
+    #[test]
+    fn a_show_of_the_same_name_must_fit_the_films() {
+        let item = |year: i32, animated: bool| SearchItem {
+            year: Some(year),
+            genre_ids: if animated { vec![16] } else { vec![28] },
+            ..SearchItem::default()
+        };
+        let avengers = vec![item(2012, false), item(2015, false), item(2026, false)];
+        assert!(!fits(&item(1961, false), &avengers), "a 1961 spy series");
+        assert!(!fits(&item(2010, true), &avengers), "a cartoon");
+        assert!(fits(&item(2021, false), &avengers));
+        // Demon Slayer: the show came first, and the films are animated too.
+        let slayer = vec![item(2020, true), item(2025, true)];
+        assert!(fits(&item(2019, true), &slayer));
+        // Star Wars: one animated film lets the cartoons in.
+        let stars = vec![item(1977, false), item(2008, true), item(2019, false)];
+        assert!(fits(&item(2008, true), &stars));
     }
 }

@@ -361,8 +361,8 @@ async fn people(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<store::ShownAcc
     Ok(people)
 }
 
-/// Whose watches Activity's page reads: the people the viewer follows, or
-/// everyone they may see.
+/// Whose watches Activity's page reads: only the people the viewer follows,
+/// or everyone they may see, themselves included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Who {
@@ -377,7 +377,7 @@ async fn people_for(
     who: Who,
 ) -> AppResult<Vec<store::ShownAccount>> {
     match who {
-        Who::Following => people(pool, viewer).await,
+        Who::Following => store::shown_to(pool, viewer).await,
         Who::Everyone => {
             let mut people = vec![store::myself(pool, viewer).await?];
             people.extend(store::shown_to_everyone(pool, viewer).await?);

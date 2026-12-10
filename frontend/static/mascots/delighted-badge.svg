@@ -8,7 +8,6 @@
   <ellipse cx="51.5" cy="40" rx="5" ry="3.3" fill="#f4738f" opacity="0.82"/>
   <polyline points="13,22.5 13.86,21.44 14.71,20.54 15.57,19.81 16.43,19.23 17.29,18.83 18.14,18.58 19,18.5 19.86,18.58 20.71,18.83 21.57,19.23 22.43,19.81 23.29,20.54 24.14,21.44 25,22.5" fill="none" stroke="#11231a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
   <polyline points="39,22.5 39.86,21.44 40.71,20.54 41.57,19.81 42.43,19.23 43.29,18.83 44.14,18.58 45,18.5 45.86,18.58 46.71,18.83 47.57,19.23 48.43,19.81 49.29,20.54 50.14,21.44 51,22.5" fill="none" stroke="#11231a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <ellipse cx="32" cy="42.5" rx="7.5" ry="6.5" fill="#2c6b40"/>
-  <rect x="24.5" y="35.6" width="15" height="6.9" rx="0" fill="#72c476"/>
+  <path d="M24.5 42.5C24.5 46.09 27.86 49 32 49C36.14 49 39.5 46.09 39.5 42.5Z" fill="#2c6b40"/>
   <ellipse cx="32" cy="46.4" rx="3.8" ry="2.2" fill="#f4738f"/>
 </svg>

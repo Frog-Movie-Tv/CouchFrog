@@ -9,6 +9,8 @@
 		hint?: string;
 		/** Drawn before the label, in the trigger and the list. */
 		icon?: IconName;
+		/** The icon's colour, when it has one of its own (a status). */
+		tone?: string;
 	}
 
 	interface Props {
@@ -119,7 +121,9 @@
 		onclick={toggle}
 		onkeydown={onKey}
 	>
-		{#if current?.icon}<Icon name={current.icon} size={16} />{/if}
+		{#if current?.icon}<span class="tone" style:color={current.tone}
+				><Icon name={current.icon} size={16} /></span
+			>{/if}
 		<span class="current">{current?.label ?? ''}</span>
 		<Icon name="chevron-down" size={15} />
 	</button>
@@ -154,7 +158,9 @@
 							<span class="tick">
 								{#if option.value === value}<Icon name="check" size={14} />{/if}
 							</span>
-							{#if option.icon}<Icon name={option.icon} size={16} />{/if}
+							{#if option.icon}<span class="tone" style:color={option.tone}
+									><Icon name={option.icon} size={16} /></span
+								>{/if}
 							<span class="text">
 								{option.label}
 								{#if option.hint}<small>{option.hint}</small>{/if}
@@ -168,6 +174,11 @@
 </div>
 
 <style>
+	.tone {
+		display: inline-flex;
+		flex: none;
+	}
+
 	/* Only a wrapper to move: the menu inside places itself. */
 	.layer {
 		display: contents;

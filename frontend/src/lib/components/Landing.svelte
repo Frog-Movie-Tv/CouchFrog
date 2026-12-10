@@ -78,7 +78,10 @@
 	<section class="hero">
 		<Logo size={64} word />
 		<h1>{BRAND.tagline}</h1>
-		<p class="pitch">{BRAND.description}</p>
+		<p class="pitch">
+			Tick off episodes, never miss a premiere, and see what your friends are watching. Free, with
+			no ads.
+		</p>
 	</section>
 
 	<ul class="features">
