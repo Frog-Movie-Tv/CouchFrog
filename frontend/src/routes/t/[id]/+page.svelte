@@ -6,7 +6,6 @@
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
-	import AdminListing from '#lib/components/AdminListing.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -74,8 +73,8 @@
 	let token = 0;
 
 	const NOT_ON_TMDB = {
-		title: "This title isn't on TMDB",
-		hint: 'The link may be wrong, or TMDB has removed it.'
+		title: "This title isn't here",
+		hint: 'The link may be wrong, or the title has been removed.'
 	};
 
 	async function load(id: number | null) {
@@ -875,7 +874,10 @@
 
 				<div class="hero-text">
 					{#if item.logo_path}
-						<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
+						<!-- The logo is the name: the heading holds it, so the page still has one. -->
+						<h1 class="logo-heading">
+							<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
+						</h1>
 					{:else}
 						<h1>{item.name}</h1>
 					{/if}
@@ -1070,7 +1072,7 @@
 											<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
 											<span class="who">
 												<strong>{o.display_name ?? o.username}</strong>
-												<span class="what">
+												<span class="what" data-status={o.status}>
 													<Icon name={STATUS_ICON[o.status]} size={12} />
 													{statusLabel(o.status)}
 													{#if o.rating !== null}
@@ -1375,7 +1377,6 @@
 					</Rail>
 				</section>
 			{/if}
-			{#if item?.id}<AdminListing titleId={item.id} />{/if}
 		</div>
 	</article>
 {/if}
@@ -1631,6 +1632,16 @@
 	.hero h1 {
 		font-size: clamp(2.8rem, 6vw, 5rem);
 		letter-spacing: -0.045em;
+	}
+
+	/* Only the logo inside: no line box of its own to add space. */
+	.hero h1.logo-heading {
+		margin: 0;
+		line-height: 0;
+	}
+
+	.logo-heading .logo {
+		display: block;
 	}
 
 	/* Beside a poster rather than over a picture: a size down. */

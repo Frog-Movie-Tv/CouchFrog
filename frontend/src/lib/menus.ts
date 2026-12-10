@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { addAs, oneTap, statusEntries } from './add';
+import { addAs, notOut, oneTap, statusEntries, statusesFor } from './add';
 import { api, frogId } from './api';
 import { reachable } from './people.svelte';
 import { recommendTitle } from './recommend';
@@ -12,7 +12,6 @@ import { signIn } from './sign-in.svelte';
 import { toasts } from './toast.svelte';
 import {
 	isReading,
-	STATUSES,
 	statusLabel,
 	type Kind,
 	type NextEpisode,
@@ -38,6 +37,15 @@ export interface MenuTitle extends TitleRef {
 	/** Where it stands in your library; null when it is not there. */
 	status: Status | null;
 	favourite?: boolean;
+	/** When it comes out, as far as the card knows: a day, else a year. */
+	release_date?: string | null;
+	year?: number | null;
+}
+
+/** Out yet: by its day, else by a year still to come; with neither, it is. */
+function isOut(t: MenuTitle): boolean {
+	if (t.release_date) return !notOut(t.release_date);
+	return !(t.year && t.year > new Date().getFullYear());
 }
 
 export interface TitleMenuContext {
@@ -65,7 +73,15 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 	const next = nextEntry(t, ctx.progress, changed);
 	if (next) entries.push(next);
 
-	if (!held) {
+	const out = isOut(t);
+	if (!held && !out) {
+		// Not out yet: the Watchlist is the one place it can go.
+		entries.push({
+			label: `Add to ${statusLabel('planned', t.kind)}`,
+			icon: 'plus',
+			run: () => add(t, 'planned', changed)
+		});
+	} else if (!held) {
 		// One tap when Settings names a status; otherwise the statuses, as Move to has them.
 		const tap = oneTap();
 		entries.push(
@@ -88,7 +104,7 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 			label: 'Move to',
 			icon: 'move',
 			children: () =>
-				STATUSES.map((s) => ({
+				statusesFor(out, t.status).map((s) => ({
 					label: statusLabel(s, t.kind),
 					checked: s === t.status,
 					run: () => setStatus(t, s, changed)

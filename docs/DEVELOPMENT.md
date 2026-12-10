@@ -166,7 +166,7 @@ git commit --allow-empty -m "chore: release 0.5.0" -m "Release-As: 0.5.0"
    the version and builds it; the tag existing is not proof the image does:
 
    ```bash
-   docker manifest inspect ghcr.io/frog-movie-tv/frog:<version> > /dev/null && echo published || echo "not published"
+   docker manifest inspect ghcr.io/frog-movie-tv/couchfrog:<version> > /dev/null && echo published || echo "not published"
    ```
 
 6. **Check it arrived.** Production pulls within fifteen minutes. The About

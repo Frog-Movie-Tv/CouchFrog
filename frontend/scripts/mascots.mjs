@@ -16,28 +16,10 @@ const BRAND_NAME = JSON.parse(
 	readFileSync(new URL('../../brand.json', import.meta.url), 'utf8')
 ).name;
 
-/** Two colours mixed, `t` of the way from `a` to `b`. */
-function mix(a, b, t) {
-	const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
-	const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
-	return (
-		'#' +
-		pa
-			.map((v, i) =>
-				Math.round(v + (pb[i] - v) * t)
-					.toString(16)
-					.padStart(2, '0')
-			)
-			.join('')
-	);
-}
-
 // The skin is lit from above: light at the top of the eyes, deeper at the
-// chin. Both ends are here so shapes that patch the skin can match it.
+// chin.
 const SKIN_TOP = '#97e382';
 const SKIN_BOTTOM = '#3c9655';
-/** The skin's colour at height `y` on the 64 grid (8 is the top, 58 the chin). */
-const skinAt = (y) => mix(SKIN_TOP, SKIN_BOTTOM, Math.min(1, Math.max(0, (y - 8) / 50)));
 
 export const POND = {
 	skin: '#6cc46b',
@@ -61,10 +43,6 @@ export const POND = {
 	bow: '#ff8fb1',
 	bowKnot: '#e5577f',
 	leaf: '#9be27a',
-	// The skin as it looks where a shape patches it: the muzzle at the
-	// grin's height, and the dip between the eyes.
-	bellyOnSkin: mix(skinAt(39), '#8ad88a', 0.45),
-	skinHigh: skinAt(16),
 	stem: '#3f8f52'
 };
 
@@ -314,8 +292,7 @@ export const VARIANTS = {
 			...base(c),
 			...openEyes(c),
 			smile(c),
-			// The bow sits in the dip between the eyes, so fill the dip first.
-			{ type: 'rect', x: 27, y: 12, w: 10, h: 9, r: 2, fill: c.skinHigh },
+			// The bow sits in the dip between the eyes and covers it.
 			{ type: 'ellipse', cx: 25.5, cy: 11.5, rx: 6.5, ry: 4.8, fill: c.bow },
 			{ type: 'ellipse', cx: 38.5, cy: 11.5, rx: 6.5, ry: 4.8, fill: c.bow },
 			{ type: 'circle', cx: 32, cy: 13, r: 4.2, fill: c.bowKnot }
@@ -340,9 +317,19 @@ export const VARIANTS = {
 				width: 3.2,
 				color: c.pupil
 			},
-			// A wide grin: an oval with its top half cut flat by the belly.
-			{ type: 'ellipse', cx: 32, cy: 42.5, rx: 7.5, ry: 6.5, fill: c.mouth },
-			{ type: 'rect', x: 24.5, y: 35.6, w: 15, h: 6.9, r: 0, fill: c.bellyOnSkin },
+			// A wide grin: the lower half of an oval, flat along the top. Drawn
+			// as one shape: a patch to cut a whole oval flat showed as a
+			// square on the shaded skin.
+			{
+				type: 'path',
+				d: [
+					['M', 24.5, 42.5],
+					['C', 24.5, 46.09, 27.86, 49, 32, 49],
+					['C', 36.14, 49, 39.5, 46.09, 39.5, 42.5],
+					['Z']
+				],
+				fill: c.mouth
+			},
 			{ type: 'ellipse', cx: 32, cy: 46.4, rx: 3.8, ry: 2.2, fill: c.blush }
 		]
 	},

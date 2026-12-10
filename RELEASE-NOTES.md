@@ -40,6 +40,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- Forgot your password? Sign-in sends a link to your email that sets a new
+  one. You can also show the password as you type it, and sign in with
+  your username or your email.
+
+- Links to a title show its name, picture and description, and search
+  engines find every title on its own page.
+
+- On a phone, the tab bar is there before you sign in too: Home, Search,
+  Airing and About.
+
+- Privacy and Terms say who runs CouchFrog, which services handle your
+  data and why, and which law applies.
+
 - Every account has an email now. If yours has none, CouchFrog asks for it
   the next time you open it: it gets you back in if you forget your
   password. Open the link it sends to carry on.
@@ -153,6 +166,38 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Airing gives a time to many more shows, such as soaps and weekly shows that used to read time TBA.
 
 - On a phone, switching a profile's tabs keeps your place instead of jumping back to the top.
+
+- The Delighted and Bow icons lose a stray square on the frog's face.
+
+- Each status's icon wears its own colour: in the Library, on cards, in the status picker and in edit mode.
+
+- People lists everyone whose profile you can see, the people you follow first, so nobody has to be searched for.
+
+- Activity's Following shows only the people you follow.
+
+- Airing opens faster.
+
+- A mistyped address says there is nothing there, instead of asking you to
+  sign in.
+
+- Books shows one card for a series of volumes, and leaves a manga to Manga
+  however its name is written.
+
+- A film or show that is not out yet goes on your Watchlist, without
+  offering Watching or Completed.
+
+- A film's collection no longer lists unrelated shows that share its name.
+
+- Anime search puts a series before its specials.
+
+- Search's Manga, Books, People, Characters and Studios ask for a name
+  instead of looking switched off.
+
+- An empty library shows how to fill it, without filters for nothing.
+
+- A profile without a banner starts higher up the page.
+
+- The API answers every error as JSON, in plain words.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

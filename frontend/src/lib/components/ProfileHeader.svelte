@@ -271,6 +271,12 @@
 		display: block;
 	}
 
+	/* No picture: a band of light, not a picture's worth of empty space. */
+	.banner.plain,
+	.tall .banner.plain {
+		height: calc(var(--header-h) + clamp(96px, 12vw, 150px));
+	}
+
 	.banner.plain {
 		background:
 			radial-gradient(circle at 20% 20%, var(--accent-soft), transparent 55%),

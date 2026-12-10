@@ -234,8 +234,9 @@ each with its own throwaway database.
 - Ratings are stored 0–100. Score formats are display only.
 - Errors: database and internal faults show a generic message and log the
   detail; anything the user can act on keeps its own message.
-- A status is drawn with its `STATUS_ICON` in the text's colour, never a
-  coloured dot; its `--status-*` colour is for the chosen tab and charts.
+- A status is drawn with its `STATUS_ICON` in its `--status-*` colour
+  (`[data-status] > .icon` in `app.css`; `tone` on a `Select` option), the
+  words beside it in the text's colour. Never a coloured dot.
 - Icons come from `Icon.svelte` (Phosphor paths, inlined, regular and filled).
   Never use a unicode glyph as an icon; add the Phosphor icon's two paths to
   `ICONS` instead, with its Phosphor name over it.
@@ -565,10 +566,9 @@ part you are about to touch; change it when the code changes.
   TMDB detail asks for `keywords` for this. A kept title's verdict is
   written whenever its detail is (`catalog`'s three ensure paths), and the
   worker reads older ones again, 25 every two minutes
-  (`backfill_quality_once`). A stored verdict or an administrator's
-  (`quality_override`, Administration → Listing, or Listing at the foot of
-  a title page) beats what a list item says; an unjudged kept title stays
-  listed. Lists go through `routes::search::listed` after
+  (`backfill_quality_once`). A stored verdict beats what a list item
+  says; an unjudged kept title stays listed. There is no override by hand:
+  the rules decide (`quality_override` is retired, read by nothing). Lists go through `routes::search::listed` after
   `annotate_library`, so a title in the viewer's library is never taken
   away; credits and Home call `quality::listable` before stripping
   overviews, which the gate reads. A talk or news show, hidden everywhere,
@@ -597,13 +597,19 @@ part you are about to touch; change it when the code changes.
   address, with Cloudflare Turnstile when `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET` are set (it lets people through when Cloudflare cannot
   be reached). Reserved names (admin, api, couchfrog…) and throwaway
-  domains are refused. With `SMTP_URL` and `MAIL_FROM` a new account gets a
-  link that lasts an hour (`email_verification`, by its hash) and stays
+  domains are refused. Forgot password (`/api/auth/forgot`, `reset::mailed`)
+  emails a link that lasts an hour to a confirmed address, by username or
+  email, answering alike whether or not the account exists; without a mail
+  relay an administrator makes the link. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  link that lasts two days (`email_verification`, by its hash) and stays
   out of everyone's sight until it is opened (`profiles::visible`,
   `store::shown_to`, `recommend`); without them an account counts as
   confirmed at once. Accounts made any other way (setup, tests) are
   confirmed from the start. Following is one way: whose watching you see
-  on Home and Activity is whom you follow (`store::shown_to`); a
+  on Home and Activity's Following is whom you follow
+  (`store::shown_to`), never yourself; Activity's Everyone is you and every
+  open profile. People lists every confirmed account the viewer may see
+  (`profiles::listed`), whom they follow first. A
   recommendation or "watched with" needs both ways. The migration that
   opened sign-up made everyone already here follow everyone else. Invite
   links are gone; `/join?code=…` lands on sign-up, and the `invite` table

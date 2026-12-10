@@ -100,12 +100,20 @@ pub async fn week(
         q.q.as_deref(),
     );
 
-    let mut days = Vec::with_capacity(7);
+    // The seven days are read side by side: each is some thirty small
+    // queries, and one after another they were most of the page's time.
+    let mut wanted = Vec::with_capacity(7);
     let mut day = from;
-    while day <= last && days.len() < 7 {
-        days.push(airing::day(&state.pool, viewer.user_id(), zone, day, &filters, 0, PAGE).await?);
+    while day <= last && wanted.len() < 7 {
+        wanted.push(day);
         day += Duration::days(1);
     }
+    let days = futures_util::future::try_join_all(
+        wanted
+            .into_iter()
+            .map(|day| airing::day(&state.pool, viewer.user_id(), zone, day, &filters, 0, PAGE)),
+    )
+    .await?;
     let (listed_at, shows) = airing::status(&state.pool).await?;
     Ok(Json(json!({
         "zone": zone.name(),
