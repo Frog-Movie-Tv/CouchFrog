@@ -46,8 +46,8 @@
 			</h2>
 			<p class="muted">
 				{signIn.mode === 'up'
-					? 'Make an account and it is done.'
-					: 'Sign in and it is done. Nothing you picked is lost.'}
+					? 'Make an account to finish what you started.'
+					: 'Sign in to finish what you started.'}
 			</p>
 		</div>
 		{#key signIn.mode}

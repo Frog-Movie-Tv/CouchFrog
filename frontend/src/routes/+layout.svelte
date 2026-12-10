@@ -104,7 +104,8 @@
 		// no front page to show: it needs its owner first.
 		if (session.needsSetup && !path.startsWith('/login')) {
 			goto('/login', { replaceState: true }).catch(() => {});
-		} else if (!session.authenticated && !auth && !isOpen(path)) {
+		} else if (!session.authenticated && !auth && !isOpen(path) && page.route.id) {
+			// No route means no page: the not-found page shows, not sign-in.
 			goto(`/login?next=${encodeURIComponent(path + page.url.search)}`, {
 				replaceState: true
 			}).catch(() => {});
@@ -182,6 +183,13 @@
 	const GUEST: Page[] = [
 		{ href: '/search', label: 'Search', icon: 'search', fixed: true },
 		{ href: '/calendar', label: 'Airing', icon: 'calendar', fixed: true }
+	];
+
+	/** A visitor's tab bar on a phone: what they may open, nothing of their own. */
+	const GUEST_TABS: Page[] = [
+		{ href: '/', label: 'Home', icon: 'home', fixed: true },
+		...GUEST,
+		{ href: '/about', label: 'About', icon: 'info', fixed: true }
 	];
 
 	const nav = $derived(
@@ -319,6 +327,7 @@
 	<div class="boot"><Spinner label="Starting {NAME}" /></div>
 {:else}
 	{#if showChrome}
+		<a class="skip btn primary" href="#main">Skip to content</a>
 		<header class="bar" class:visitor={!session.authenticated} bind:this={barEl}>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
 				<Logo size={28} word />
@@ -388,12 +397,21 @@
 		</header>
 	{/if}
 
-	<main class:with-chrome={showChrome}>
+	<main id="main" tabindex="-1" class:with-chrome={showChrome}>
 		{@render children()}
 	</main>
 	{#if showChrome}<ConfirmEmail />{/if}
 
-	{#if showChrome && session.authenticated}
+	{#if showChrome && !session.authenticated}
+		<nav class="tabs" aria-label="Sections">
+			{#each GUEST_TABS as link (link.href)}
+				<a href={link.href} class:active={isActive(link.href)}>
+					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
+					<small>{link.label}</small>
+				</a>
+			{/each}
+		</nav>
+	{:else if showChrome}
 		<nav class="tabs" aria-label="Sections">
 			{#each tabs as link (link.href)}
 				<a href={link.href} class:active={isActive(link.href)}>
@@ -457,6 +475,23 @@
 <Toasts />
 
 <style>
+	/* For the keyboard: hidden until Tab reaches it, first on every page. */
+	.skip {
+		position: fixed;
+		top: 12px;
+		left: 12px;
+		z-index: 200;
+		translate: 0 -200%;
+	}
+
+	.skip:focus-visible {
+		translate: 0 0;
+	}
+
+	main:focus {
+		outline: none;
+	}
+
 	.boot {
 		min-height: 100dvh;
 		display: grid;

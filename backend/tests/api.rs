@@ -3560,7 +3560,8 @@ async fn anyone_signs_up_with_a_name_and_an_address_of_their_own() {
         StatusCode::OK
     );
 
-    // A new account follows nobody, and nobody sees it until they follow.
+    // A new account follows nobody, and People lists it first, then every
+    // profile it may see, without a search.
     let (_, people) = h.get("/api/profiles", Some(&first)).await;
     let names: Vec<&str> = people["profiles"]
         .as_array()
@@ -3568,7 +3569,8 @@ async fn anyone_signs_up_with_a_name_and_an_address_of_their_own() {
         .iter()
         .filter_map(|p| p["username"].as_str())
         .collect();
-    assert_eq!(names, vec!["first"]);
+    assert_eq!(names.first(), Some(&"first"), "{people}");
+    assert!(names.contains(&"mihai"), "{people}");
     let (_, found) = h.get("/api/profiles?q=mih", Some(&first)).await;
     assert_eq!(found["profiles"][0]["username"], json!("mihai"));
     let (_, choosable) = h
@@ -4131,6 +4133,90 @@ async fn a_reset_link_changes_the_password_once_and_signs_out_every_device() {
     // The owner was not touched.
     let (status, _) = h.get("/api/account", Some(&owner)).await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// Forgot password emails a link to a confirmed address, by name or address,
+/// answers the same for an account that does not exist, and the link sets a
+/// new password once.
+#[tokio::test]
+async fn a_forgotten_password_is_reset_from_an_emailed_link() {
+    let mut h = Harness::new().await;
+    let (_, _) = two_accounts(&h).await;
+
+    // No relay: nothing can be sent, and the app is told to point elsewhere.
+    let (code, body, _) = h
+        .post("/api/auth/forgot", json!({ "who": "zjef" }), None)
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["mail"], json!(false));
+
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["mail"], json!(true));
+
+    // Someone nobody has: the same answer, and nothing sent.
+    let (code, nobody, _) = h
+        .post(
+            "/api/auth/forgot",
+            json!({ "who": "nobody@example.com" }),
+            None,
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, real, _) = h
+        .post(
+            "/api/auth/forgot",
+            json!({ "who": "ZJEF@example.com" }),
+            None,
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(nobody, real, "the answer says nothing about who exists");
+
+    let mut sent = 0;
+    for _ in 0..50 {
+        sent = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.to == "zjef@example.com")
+            .count();
+        if sent > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    assert_eq!(sent, 1);
+    assert!(outbox
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|m| m.to != "nobody@example.com"));
+    let code = link_code(&outbox, "zjef@example.com");
+
+    let (status, body, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": code, "password": "a-forgotten-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body:?}");
+    assert_eq!(
+        sign_in(h, "zjef", "a-forgotten-pass").await.0,
+        StatusCode::OK
+    );
+    let (status, _, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": code, "password": "yet-another-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "a link works once");
 }
 
 #[tokio::test]
@@ -4824,8 +4910,9 @@ async fn hidden_parts_of_a_profile_stay_with_its_owner() {
     );
 }
 
-/// Activity's Everyone shows an open profile nobody follows; Following does
-/// not, and a library kept back keeps its owner out of Everyone too.
+/// Activity's Everyone shows an open profile nobody follows, and the viewer's
+/// own watches; Following shows only whom they follow, and a library kept
+/// back keeps its owner out of Everyone too.
 #[tokio::test]
 async fn activity_reads_everyone_or_only_whom_you_follow() {
     let h = Harness::new().await;
@@ -4844,6 +4931,9 @@ async fn activity_reads_everyone_or_only_whom_you_follow() {
     };
     let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
     assert_eq!(names(&everyone), ["zjef"], "{everyone}");
+    let mine = user_id(&h, "mihai").await;
+    track(&h, mine, 9302, None).await;
+    watch(&h, mine, 9302, false).await;
     let (_, following) = h.get("/api/activity?who=following", Some(&owner)).await;
     assert!(names(&following).is_empty(), "{following}");
 
@@ -4854,7 +4944,7 @@ async fn activity_reads_everyone_or_only_whom_you_follow() {
     )
     .await;
     let (_, everyone) = h.get("/api/activity", Some(&owner)).await;
-    assert!(names(&everyone).is_empty(), "{everyone}");
+    assert_eq!(names(&everyone), ["mihai"], "{everyone}");
 }
 
 #[tokio::test]
@@ -8825,7 +8915,7 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(names(&body), ["Shapes of Water"]);
 
-    // Kept by Frog and judged hidden; an administrator lists it anyway.
+    // Kept by Frog and judged hidden: out of search, unless it is in the library.
     sqlx::query(
         "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (5, 'movie', 11, 'In Shapes')",
     )
@@ -8838,32 +8928,6 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     .execute(&h.state.pool)
     .await
     .unwrap();
-    let (status, body) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": "listable" }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["override"], json!("listable"));
-    assert_eq!(body["reason"], json!("short film"));
-    let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
-    assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
-    let (_, list) = h.get("/api/admin/quality", Some(&cookie)).await;
-    assert_eq!(list["items"][0]["title_id"], json!(5), "{list}");
-
-    // Taken back, it is hidden again, unless it is in the library.
-    let (status, _) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": null }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
     let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
     assert!(!names(&body).contains(&"In Shapes".to_string()), "{body}");
     sqlx::query(
@@ -8875,16 +8939,6 @@ async fn search_leaves_out_what_is_not_worth_listing() {
     .unwrap();
     let (_, body) = h.get("/api/search?q=shapes", Some(&cookie)).await;
     assert!(names(&body).contains(&"In Shapes".to_string()), "{body}");
-
-    let (status, _) = h
-        .send(
-            "PUT",
-            "/api/admin/quality/5",
-            json!({ "tier": "maybe" }),
-            &cookie,
-        )
-        .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 /// Following is one way and only ever your own: who you follow is whose
@@ -9023,4 +9077,32 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     let res = h.router().oneshot(req).await.unwrap();
     let body = res.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
+}
+
+/// Whatever is wrong with a request, the API answers the guide's
+/// `{ "error": … }`, never axum's plain text naming Rust types.
+#[tokio::test]
+async fn every_api_error_is_json_in_plain_words() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+
+    let (code, body, _) = h
+        .post(
+            "/api/library/bulk",
+            json!({ "action": "nonsense" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    let words = body["error"].as_str().unwrap();
+    assert!(words.starts_with("The body does not fit"), "{words}");
+
+    let (code, body) = h.get("/api/t/abc", Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert!(!body["error"].as_str().unwrap().contains("i64"));
+
+    let long = "a".repeat(201);
+    let (code, body) = h.get(&format!("/api/search?q={long}"), Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"], json!("Search for at most 200 characters."));
 }

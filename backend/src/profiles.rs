@@ -16,6 +16,9 @@ pub type ListRow = (i64, String, Option<String>, bool, bool, bool, bool);
 /// How many accounts a search of names answers.
 const FOUND_MOST: i64 = 50;
 
+/// How many accounts People lists before anything is typed.
+const LISTED_MOST: i64 = 300;
+
 /// Who may see a profile: anyone, anyone signed in, the accounts it follows,
 /// or nobody else.
 pub const VISIBILITIES: [&str; 4] = ["public", "members", "following", "private"];
@@ -97,11 +100,16 @@ pub async fn set_hides(pool: &SqlitePool, user_id: i64, hides: &[String]) -> App
     Ok(())
 }
 
-/// The viewer, whom they follow and who follows them; or, with `find`,
-/// confirmed accounts whose name holds it. Sign-up is open, so nobody is
-/// listed to everyone, only found.
+/// The viewer, then every confirmed account whose profile they may see:
+/// whom they follow first, then who follows them, then everyone else by
+/// name. With `find`, only those whose name holds it.
 pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec<ListRow>> {
     let find = find.trim().to_lowercase().replace(['\\', '%', '_'], "");
+    let most = if find.is_empty() {
+        LISTED_MOST
+    } else {
+        FOUND_MOST
+    };
     let sql = format!(
         "SELECT u.id, u.username, u.display_name, u.id = ?1,
                 EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar'),
@@ -109,22 +117,17 @@ pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec
                 EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
            FROM app_user u
           WHERE u.disabled = 0 AND {SEES}
-            AND CASE WHEN ?2 = ''
-                  THEN u.id = ?1
-                       OR EXISTS (SELECT 1 FROM follow f
-                                   WHERE (f.user_id = ?1 AND f.follows_id = u.id)
-                                      OR (f.user_id = u.id AND f.follows_id = ?1))
-                  ELSE u.email_verified_at IS NOT NULL
-                       AND (lower(u.username) LIKE '%' || ?2 || '%'
-                            OR lower(COALESCE(u.display_name, '')) LIKE '%' || ?2 || '%')
-                END
-          ORDER BY u.id = ?1 DESC, u.username COLLATE NOCASE
+            AND (u.id = ?1 OR u.email_verified_at IS NOT NULL)
+            AND (?2 = ''
+                 OR lower(u.username) LIKE '%' || ?2 || '%'
+                 OR lower(COALESCE(u.display_name, '')) LIKE '%' || ?2 || '%')
+          ORDER BY u.id = ?1 DESC, 6 DESC, 7 DESC, u.username COLLATE NOCASE
           LIMIT ?3"
     );
     Ok(sqlx::query_as(&sql)
         .bind(viewer)
         .bind(find)
-        .bind(FOUND_MOST)
+        .bind(most)
         .fetch_all(pool)
         .await?)
 }

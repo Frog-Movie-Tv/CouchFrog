@@ -7,9 +7,9 @@
 //!
 //! A title Frog keeps has its verdict stored (`title.quality_tier`), worked
 //! out from the provider's whole detail when it is written; a list item
-//! nobody has opened is judged from what the list says about it. An
-//! administrator's word (`quality_override`) beats both, and a title in the
-//! viewer's own library is always shown to them.
+//! nobody has opened is judged from what the list says about it. A title in
+//! the viewer's own library is always shown to them. (`quality_override`
+//! is a retired table, read by nothing since 2.0.)
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -28,8 +28,8 @@ pub enum Tier {
     Listable,
     /// Left out of lists; its page still opens for a link.
     Hidden,
-    /// Adult or a bare video: never listed, whatever an override of the
-    /// rules below would say about it.
+    /// Adult or a bare video: never listed, whatever the rules below would
+    /// say about it.
     Blocked,
 }
 
@@ -497,10 +497,9 @@ pub async fn record(pool: &SqlitePool, title_id: i64, facts: &Facts) -> AppResul
     Ok(verdict)
 }
 
-/// What Frog already knows about listed items it keeps: an administrator's
-/// word (`true`), else the stored verdict, else none while the worker has
-/// yet to judge it.
-type Known = Option<(Tier, bool)>;
+/// What Frog already knows about listed items it keeps: the stored verdict,
+/// or none while the worker has yet to judge it.
+type Known = Option<Tier>;
 
 /// `provider`/`external_id` pairs of the items, as `title_external` keys them.
 fn keys(items: &[SearchItem]) -> Vec<(String, String)> {
@@ -513,7 +512,7 @@ fn keys(items: &[SearchItem]) -> Vec<(String, String)> {
         .collect()
 }
 
-type KnownRow = (String, String, Option<String>, Option<String>);
+type KnownRow = (String, String, Option<String>);
 
 async fn known(pool: &SqlitePool, items: &[SearchItem]) -> AppResult<HashMap<String, Known>> {
     let pairs = keys(items);
@@ -521,27 +520,25 @@ async fn known(pool: &SqlitePool, items: &[SearchItem]) -> AppResult<HashMap<Str
         return Ok(HashMap::new());
     }
     let list = serde_json::to_string(&pairs).unwrap_or_else(|_| "[]".into());
-    // provider, external id, the override's tier, the stored one
+    // provider, external id, the stored verdict
     let rows: Vec<KnownRow> = sqlx::query_as(
-        "SELECT e.provider, e.external_id, o.tier, t.quality_tier
+        "SELECT e.provider, e.external_id, t.quality_tier
            FROM json_each(?) j
            JOIN title_external e ON e.provider = json_extract(j.value, '$[0]')
                                 AND e.external_id = json_extract(j.value, '$[1]')
            JOIN title t ON t.id = COALESCE((SELECT m.merged_into FROM title m WHERE m.id = e.title_id),
-                                           e.title_id)
-           LEFT JOIN quality_override o ON o.title_id = t.id",
+                                           e.title_id)",
     )
     .bind(list)
     .fetch_all(pool)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(provider, key, set, stored)| {
-            let known = match set.as_deref().and_then(Tier::parse) {
-                Some(tier) => Some((tier, true)),
-                None => stored.as_deref().and_then(Tier::parse).map(|t| (t, false)),
-            };
-            (format!("{provider}:{key}"), known)
+        .map(|(provider, key, stored)| {
+            (
+                format!("{provider}:{key}"),
+                stored.as_deref().and_then(Tier::parse),
+            )
         })
         .collect())
 }
@@ -550,7 +547,7 @@ async fn known(pool: &SqlitePool, items: &[SearchItem]) -> AppResult<HashMap<Str
 /// explicit words, no uploads) and the gate's. Run after `annotate_library`,
 /// so a title in the viewer's library is never taken away from them, and
 /// before anything strips an item's overview, which both read. A verdict
-/// Frog stored from the whole detail, or an administrator's, beats both.
+/// Frog stored from the whole detail beats both.
 pub async fn listable(pool: &SqlitePool, items: &[SearchItem], term: &str) -> AppResult<Vec<bool>> {
     let known = known(pool, items).await?;
     let typed = text::words(term);
@@ -570,12 +567,10 @@ pub async fn listable(pool: &SqlitePool, items: &[SearchItem], term: &str) -> Ap
                     && judge(&Facts::from_item(item, &typed), rules).tier == Tier::Listable
             };
             match kept {
-                // An administrator's word.
-                Some(Some((t, true))) => *t == Tier::Listable,
                 // Judged from the whole detail: that beats what a list says,
                 // except that a hidden title still answers its exact name.
-                Some(Some((Tier::Listable, false))) => true,
-                Some(Some((Tier::Hidden, false))) if exact(item) => from_list(),
+                Some(Some(Tier::Listable)) => true,
+                Some(Some(Tier::Hidden)) if exact(item) => from_list(),
                 Some(Some(_)) => false,
                 // Kept, and waiting for the worker to judge it: as before.
                 Some(None) => true,
@@ -590,108 +585,6 @@ pub async fn screen(pool: &SqlitePool, items: &mut Vec<SearchItem>, term: &str) 
     let keep = listable(pool, items, term).await?;
     let mut flags = keep.into_iter();
     items.retain(|_| flags.next().unwrap_or(true));
-    Ok(())
-}
-
-/// One administrator's word, as Administration lists it.
-#[derive(Debug, serde::Serialize)]
-pub struct Override {
-    pub title_id: i64,
-    pub kind: String,
-    pub name: String,
-    pub poster_path: Option<String>,
-    /// What the administrator set.
-    pub tier: String,
-    /// What the rules say, and why.
-    pub judged: Option<String>,
-    pub reason: Option<String>,
-    pub set_at: String,
-}
-
-type OverrideRow = (
-    i64,
-    String,
-    String,
-    Option<String>,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-);
-
-/// Every override, newest first.
-pub async fn overrides(pool: &SqlitePool) -> AppResult<Vec<Override>> {
-    // title id, kind, name, poster, the override, the rules' tier and reason, when
-    let rows: Vec<OverrideRow> = sqlx::query_as(
-        "SELECT t.id, t.kind, t.name, t.poster_path, o.tier, t.quality_tier, t.quality_reason,
-                o.set_at
-           FROM quality_override o JOIN title t ON t.id = o.title_id
-          ORDER BY o.set_at DESC",
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(
-            |(title_id, kind, name, poster_path, tier, judged, reason, set_at)| Override {
-                title_id,
-                kind,
-                name,
-                poster_path,
-                tier,
-                judged,
-                reason,
-                set_at,
-            },
-        )
-        .collect())
-}
-
-/// Where one title stands: the rules' verdict and why, and the override.
-pub async fn standing(
-    pool: &SqlitePool,
-    title_id: i64,
-) -> AppResult<(Option<String>, Option<String>, Option<String>)> {
-    let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT t.quality_tier, t.quality_reason, o.tier
-           FROM title t LEFT JOIN quality_override o ON o.title_id = t.id
-          WHERE t.id = ?",
-    )
-    .bind(title_id)
-    .fetch_optional(pool)
-    .await?;
-    row.ok_or_else(|| crate::error::AppError::NotFound("no such title".into()))
-}
-
-/// Set an administrator's word on a title, or take it back with `None`.
-pub async fn set_override(
-    pool: &SqlitePool,
-    title_id: i64,
-    tier: Option<Tier>,
-    by: i64,
-) -> AppResult<()> {
-    standing(pool, title_id).await?;
-    match tier {
-        Some(tier) => {
-            sqlx::query(
-                "INSERT INTO quality_override (title_id, tier, set_by, set_at) VALUES (?, ?, ?, ?)
-                 ON CONFLICT (title_id) DO UPDATE SET
-                    tier = excluded.tier, set_by = excluded.set_by, set_at = excluded.set_at",
-            )
-            .bind(title_id)
-            .bind(tier.as_str())
-            .bind(by)
-            .bind(crate::clock::Stamp::stamp(&Utc::now()))
-            .execute(pool)
-            .await?;
-        }
-        None => {
-            sqlx::query("DELETE FROM quality_override WHERE title_id = ?")
-                .bind(title_id)
-                .execute(pool)
-                .await?;
-        }
-    }
     Ok(())
 }
 
@@ -766,18 +659,56 @@ pub fn series_of_volume(name: &str) -> Option<String> {
     (!series.is_empty()).then_some(series)
 }
 
+/// A name as words of letters and digits only, so "Frieren: Beyond Journey's
+/// End" and "Frieren - Beyond Journey’s End" are one name.
+fn plain(name: &str) -> String {
+    text::fold(name)
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// "Frieren 12": a name ending in a bare number, split there. Only a volume
+/// when something else says so (see `books_without_manga`), since "Fahrenheit
+/// 451" ends in a number too.
+fn bare_volume(name: &str) -> Option<String> {
+    let words = plain(name);
+    let (base, last) = words.rsplit_once(' ')?;
+    (last.chars().all(|c| c.is_ascii_digit()) && !base.is_empty()).then(|| base.to_string())
+}
+
 /// Books that are a manga's volumes, or the manga itself, belong to AniList's
 /// manga, not to Books; the rest keep one card per series, the first volume
-/// standing for it.
+/// standing for it. A name ending in a bare number counts as a volume when
+/// another result shares its name or a manga has it.
 pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
-    let manga_names: Vec<String> = manga.iter().map(|m| text::fold(&m.name)).collect();
+    let manga_names: Vec<String> = manga.iter().map(|m| plain(&m.name)).collect();
+    let bases: Vec<Option<String>> = books.iter().map(|b| bare_volume(&b.name)).collect();
+    let shared = |base: &str| {
+        manga_names.iter().any(|m| m == base)
+            || bases.iter().flatten().filter(|b| *b == base).count() > 1
+    };
+    let series: Vec<Option<String>> = books
+        .iter()
+        .zip(&bases)
+        .map(|(b, bare)| {
+            series_of_volume(&b.name)
+                .map(|s| plain(&s))
+                .or_else(|| bare.clone().filter(|base| shared(base)))
+        })
+        .collect();
     let mut seen: Vec<String> = Vec::new();
+    let mut at = 0;
     books.retain(|b| {
+        let series = series[at].clone();
+        at += 1;
         if b.in_library.is_some() {
             return true;
         }
-        let series = series_of_volume(&b.name);
-        let whole = series.clone().unwrap_or_else(|| text::fold(&b.name));
+        let whole = series.clone().unwrap_or_else(|| plain(&b.name));
         if manga_names.contains(&whole) {
             return false;
         }
@@ -1101,5 +1032,24 @@ mod tests {
         books_without_manga(&mut books, &manga);
         let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, vec!["Vagabond, Vol. 1", "Dune"]);
+
+        // Volumes with a bare number, and the manga's own name however it is
+        // punctuated, go to Manga; a book that only ends in a number stays.
+        let mut books = vec![
+            book("Frieren: Beyond Journey's End 12"),
+            book("Frieren: Beyond Journey's End 1"),
+            book("Frieren - Beyond Journey’s End"),
+            book("Monster 3"),
+            book("Monster 4"),
+            book("Fahrenheit 451"),
+        ];
+        let manga = vec![SearchItem {
+            kind: "manga".into(),
+            name: "Frieren: Beyond Journey’s End".into(),
+            ..SearchItem::default()
+        }];
+        books_without_manga(&mut books, &manga);
+        let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, vec!["Monster 3", "Fahrenheit 451"]);
     }
 }
