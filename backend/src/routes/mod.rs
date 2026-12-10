@@ -50,6 +50,7 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/signup", post(auth::signup))
         .route("/auth/verify", post(auth::verify))
         .route("/auth/reset", post(auth::reset_password))
+        .route("/auth/forgot", post(auth::forgot_password))
         .route("/auth/logout", post(auth::logout))
         .route("/auth/two-factor", get(two_factor::status))
         .route("/auth/two-factor/start", post(two_factor::start))
@@ -285,7 +286,8 @@ pub fn router(state: AppState) -> Router {
         .route("/ext/undo", post(ext::undo))
         // An address under /api that is no route: a JSON 404, not the app's
         // page with a 200 that a caller would try to read as an answer.
-        .fallback(no_such_api);
+        .fallback(no_such_api)
+        .layer(axum::middleware::from_fn(json_errors));
 
     Router::new()
         .nest("/api", api)
@@ -319,6 +321,81 @@ pub fn router(state: AppState) -> Router {
 
 async fn no_such_api() -> crate::error::AppError {
     crate::error::AppError::NotFound("no such address".into())
+}
+
+/// What axum answers itself, before a handler runs (a body that does not
+/// parse, an id that is not a number, a missing content type), is plain text
+/// naming Rust's types. Every API answer is `{ "error": … }` instead, in
+/// words a caller can act on, and a body or address that does not fit is a
+/// 400, as the API guide says.
+async fn json_errors(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let res = next.run(req).await;
+    let status = res.status();
+    let is_json = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if !status.is_client_error() || is_json {
+        return res;
+    }
+    let (_, body) = res.into_parts();
+    let text = axum::body::to_bytes(body, 4096)
+        .await
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    let (status, message) = rejection(status, &text);
+    (status, axum::Json(serde_json::json!({ "error": message }))).into_response()
+}
+
+/// A rejection's status and words, from axum's own.
+fn rejection(status: axum::http::StatusCode, text: &str) -> (axum::http::StatusCode, String) {
+    use axum::http::StatusCode;
+    let detail = |prefix: &str| {
+        text.split_once(prefix)
+            .map(|(_, rest)| rest.trim().to_string())
+            .filter(|rest| !rest.is_empty())
+    };
+    match status {
+        StatusCode::UNPROCESSABLE_ENTITY | StatusCode::BAD_REQUEST
+            if text.contains("JSON") || text.contains("deserialize") =>
+        {
+            let why = detail("target type:").or_else(|| detail("JSON:"));
+            let message = match why {
+                Some(why) => format!("The body does not fit: {why}"),
+                None => "The body is not JSON this route understands.".into(),
+            };
+            (StatusCode::BAD_REQUEST, message)
+        }
+        StatusCode::BAD_REQUEST if text.starts_with("Invalid URL") => (
+            StatusCode::BAD_REQUEST,
+            "The address does not fit: an id there is not a number.".into(),
+        ),
+        StatusCode::BAD_REQUEST if text.contains("query string") => (
+            StatusCode::BAD_REQUEST,
+            "The address's query does not fit this route.".into(),
+        ),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => (
+            status,
+            "Send the body as JSON, with Content-Type: application/json.".into(),
+        ),
+        StatusCode::PAYLOAD_TOO_LARGE => (status, "That is too large to send here.".into()),
+        StatusCode::METHOD_NOT_ALLOWED => {
+            (status, "This address does not take that method.".into())
+        }
+        _ if text.trim().is_empty() => (
+            status,
+            status
+                .canonical_reason()
+                .unwrap_or("Not allowed")
+                .to_string(),
+        ),
+        _ => (status, text.trim().to_string()),
+    }
 }
 
 /// The built app's scripts and styles carry a hash of their contents in
@@ -405,7 +482,10 @@ async fn robots_tag(
 /// (`seo.rs`), which is what a crawler or a link preview reads.
 fn spa(state: &AppState) -> ServeDir<axum::routing::MethodRouter> {
     let dir = &state.config.static_dir;
-    ServeDir::new(dir).fallback(get(page).with_state(state.clone()))
+    // The front page too: served as a file it would miss its head.
+    ServeDir::new(dir)
+        .append_index_html_on_directories(false)
+        .fallback(get(page).with_state(state.clone()))
 }
 
 async fn page(
@@ -418,16 +498,55 @@ async fn page(
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
     let app = crate::brand::links().app.as_deref();
+    // No such page or title: the app still draws its not-found page, but the
+    // answer says 404, so nothing indexes it as a page.
+    let mut status = axum::http::StatusCode::OK;
     let html = match crate::seo::head_for(&state.pool, uri.path(), app).await {
-        Ok(head) => crate::seo::inject(&html, &crate::seo::render(&head)),
+        Ok(head) => {
+            if !head.found {
+                status = axum::http::StatusCode::NOT_FOUND;
+            }
+            crate::seo::inject(&html, &crate::seo::render(&head))
+        }
         Err(e) => {
             tracing::warn!(error = %e, "page head not written");
             html
         }
     };
     (
+        status,
         [(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))],
         axum::response::Html(html),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rejection;
+    use axum::http::StatusCode;
+
+    #[test]
+    fn axum_rejections_read_as_the_guide_says() {
+        let (status, words) = rejection(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Failed to deserialize the JSON body into the target type: action: unknown variant `x`",
+        );
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(words, "The body does not fit: action: unknown variant `x`");
+        let (status, words) = rejection(
+            StatusCode::BAD_REQUEST,
+            "Invalid URL: Cannot parse `abc` to a `i64`",
+        );
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(!words.contains("i64"));
+        assert_eq!(
+            rejection(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "Expected request with `Content-Type: application/json`"
+            )
+            .0,
+            StatusCode::UNSUPPORTED_MEDIA_TYPE
+        );
+    }
 }

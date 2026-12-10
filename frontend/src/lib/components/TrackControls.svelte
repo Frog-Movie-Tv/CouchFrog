@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { InOrder } from '#lib/in-order';
-	import { addAs, chooseStatus } from '#lib/add';
+	import { addAs, chooseStatus, notOut, statusesFor } from '#lib/add';
 	import Icon from './Icon.svelte';
 	import { api } from '#lib/api';
 	import { completeShow } from '#lib/complete';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Kind, LibraryItem, Status } from '#lib/types';
-	import { isReading, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
+	import { isReading, STATUS_ICON, statusLabel } from '#lib/types';
 	import Rating from './Rating.svelte';
 	import Select from './Select.svelte';
 	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
@@ -51,6 +51,8 @@
 
 	let saving = $state(false);
 	const kind = $derived(item.kind as Kind);
+	/** Out already: before then it can only wait on the Watchlist. */
+	const out = $derived(!notOut(item.release_date));
 	const tracked = $derived(item.entry !== null);
 
 	/*
@@ -124,7 +126,9 @@
 	/** Into the library: asks for the status unless Settings names one. */
 	async function add(e: MouseEvent) {
 		const from = e.currentTarget as HTMLElement;
-		const status = tap ?? (await chooseStatus({ name: item.name, kind }, from, { event: e }));
+		const status = !out
+			? 'planned'
+			: (tap ?? (await chooseStatus({ name: item.name, kind }, from, { event: e })));
 		if (!status) return;
 		saving = true;
 		try {
@@ -171,21 +175,23 @@
 		<button
 			class="btn primary"
 			disabled={saving}
-			aria-haspopup={tap ? undefined : 'menu'}
+			aria-haspopup={tap || !out ? undefined : 'menu'}
 			onclick={add}
 		>
 			<Icon name="plus" size={16} />
-			Add to library
-			{#if !tap}<Icon name="chevron-down" size={14} />{/if}
+			{out ? 'Add to library' : 'Add to Watchlist'}
+			{#if !tap && out}<Icon name="chevron-down" size={14} />{/if}
 		</button>
-		<button class="btn" disabled={saving} onclick={() => save({ status: 'watching' })}>
-			{isReading(kind) ? 'Start reading' : 'Start watching'}
-		</button>
+		{#if out}
+			<button class="btn" disabled={saving} onclick={() => save({ status: 'watching' })}>
+				{isReading(kind) ? 'Start reading' : 'Start watching'}
+			</button>
+		{/if}
 	{:else}
 		<Select
 			label="Status"
 			value={item.entry?.status ?? 'planned'}
-			options={STATUSES.map((st) => ({
+			options={statusesFor(out, item.entry?.status).map((st) => ({
 				value: st,
 				label: statusLabel(st, kind),
 				icon: STATUS_ICON[st],

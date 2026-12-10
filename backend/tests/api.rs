@@ -4135,6 +4135,90 @@ async fn a_reset_link_changes_the_password_once_and_signs_out_every_device() {
     assert_eq!(status, StatusCode::OK);
 }
 
+/// Forgot password emails a link to a confirmed address, by name or address,
+/// answers the same for an account that does not exist, and the link sets a
+/// new password once.
+#[tokio::test]
+async fn a_forgotten_password_is_reset_from_an_emailed_link() {
+    let mut h = Harness::new().await;
+    let (_, _) = two_accounts(&h).await;
+
+    // No relay: nothing can be sent, and the app is told to point elsewhere.
+    let (code, body, _) = h
+        .post("/api/auth/forgot", json!({ "who": "zjef" }), None)
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["mail"], json!(false));
+
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["mail"], json!(true));
+
+    // Someone nobody has: the same answer, and nothing sent.
+    let (code, nobody, _) = h
+        .post(
+            "/api/auth/forgot",
+            json!({ "who": "nobody@example.com" }),
+            None,
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, real, _) = h
+        .post(
+            "/api/auth/forgot",
+            json!({ "who": "ZJEF@example.com" }),
+            None,
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(nobody, real, "the answer says nothing about who exists");
+
+    let mut sent = 0;
+    for _ in 0..50 {
+        sent = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.to == "zjef@example.com")
+            .count();
+        if sent > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    assert_eq!(sent, 1);
+    assert!(outbox
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|m| m.to != "nobody@example.com"));
+    let code = link_code(&outbox, "zjef@example.com");
+
+    let (status, body, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": code, "password": "a-forgotten-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body:?}");
+    assert_eq!(
+        sign_in(h, "zjef", "a-forgotten-pass").await.0,
+        StatusCode::OK
+    );
+    let (status, _, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": code, "password": "yet-another-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "a link works once");
+}
+
 #[tokio::test]
 async fn a_bad_reset_code_gets_one_answer_however_it_is_bad() {
     let h = Harness::new().await;
@@ -8993,4 +9077,32 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     let res = h.router().oneshot(req).await.unwrap();
     let body = res.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
+}
+
+/// Whatever is wrong with a request, the API answers the guide's
+/// `{ "error": … }`, never axum's plain text naming Rust types.
+#[tokio::test]
+async fn every_api_error_is_json_in_plain_words() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+
+    let (code, body, _) = h
+        .post(
+            "/api/library/bulk",
+            json!({ "action": "nonsense" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    let words = body["error"].as_str().unwrap();
+    assert!(words.starts_with("The body does not fit"), "{words}");
+
+    let (code, body) = h.get("/api/t/abc", Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert!(!body["error"].as_str().unwrap().contains("i64"));
+
+    let long = "a".repeat(201);
+    let (code, body) = h.get(&format!("/api/search?q={long}"), Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"], json!("Search for at most 200 characters."));
 }

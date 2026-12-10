@@ -5,7 +5,7 @@
 
 <LegalPage
 	title="Privacy"
-	updated="9 December 2026"
+	updated="10 December 2026"
 	about="your privacy"
 	summary={[
 		'No ads, no analytics, no trackers, and so no cookie banner.',
@@ -16,8 +16,8 @@
 >
 	<h2>Who we are</h2>
 	<p>
-		{NAME} is made and run by {ORGANISATION}, a small independent team. We are responsible for the
-		data described here.
+		{NAME} is made and run by {ORGANISATION}: Mihai Constantin and Zjef Schaeken, in Belgium. We are
+		the controller of the data described here, and the address below reaches us both.
 	</p>
 
 	<h2>What we keep</h2>
@@ -37,6 +37,10 @@
 			<strong>Network addresses, briefly:</strong> to slow down anyone trying too many passwords or sign-ups.
 			They are held in memory and never written down.
 		</li>
+		<li>
+			<strong>Server logs:</strong> which pages were asked for and how each answer went, for a week, without
+			your address, so faults can be found.
+		</li>
 	</ul>
 
 	<h2>Why we keep it</h2>
@@ -45,6 +49,20 @@
 		send the notifications and emails you ask for. We do not profile you, and we do not use your data
 		for advertising.
 	</p>
+	<ul>
+		<li>
+			<strong>To give you the service you signed up for</strong> (GDPR article 6(1)(b)): your account,
+			library, profile and the emails that keep your account working.
+		</li>
+		<li>
+			<strong>Because you chose it</strong> (article 6(1)(a)): push and email notifications, trailers
+			and a connected AniList account. Switch any of them off in Settings and it stops.
+		</li>
+		<li>
+			<strong>To keep {NAME} safe and running</strong> (article 6(1)(f)): limits on tries, server logs
+			and backups.
+		</li>
+	</ul>
 
 	<h2>Cookies and storage</h2>
 	<p>
@@ -75,14 +93,30 @@
 		<li><strong>Push notifications</strong> travel through your browser's own push service.</li>
 	</ul>
 	<p>
-		Emails are delivered by an email service. If you connect AniList, {NAME} reads your list with the
-		access you grant and never writes to it.
+		If you connect AniList, {NAME} reads your list with the access you grant and never writes to it.
+	</p>
+	<p>These companies handle data for us, only to run {NAME}:</p>
+	<ul>
+		<li>
+			<strong>Cloudflare</strong> carries every request to {NAME} and protects it from attacks, so it
+			sees your network address and what you ask for.
+		</li>
+		<li><strong>Oracle Cloud</strong> runs the server that stores everything.</li>
+		<li><strong>Resend</strong> delivers our emails, so it sees your address and what we send.</li>
+		<li>
+			<strong>GitHub</strong> keeps our nightly backups, encrypted with a key only we hold, so it cannot
+			read them.
+		</li>
+	</ul>
+	<p>
+		Some of them are in the United States. Where data leaves the EU, it goes under the European
+		Commission's standard contractual clauses or the EU–US Data Privacy Framework.
 	</p>
 
 	<h2>How long we keep it</h2>
 	<ul>
 		<li>Your account and library: until you delete them.</li>
-		<li>Confirmation links: two days.</li>
+		<li>Confirmation links: two days. Password reset links: an hour.</li>
 		<li>
 			Backups: encrypted every night and kept for thirty days, so the site can be restored after a
 			failure. Only the people who run {NAME} hold the key.
@@ -100,8 +134,12 @@
 		</li>
 		<li><strong>Change</strong> your name, email and what others may see whenever you like.</li>
 		<li>
-			<strong>Ask</strong> what we keep about you, have it corrected, or object to how it is used. If
-			you are in the EU, you may also complain to your data protection authority.
+			<strong>Ask</strong> what we keep about you, have it corrected or limited, or object to how it is
+			used. Write to the address below; we answer within a month.
+		</li>
+		<li>
+			<strong>Complain</strong> to a data protection authority: in Belgium the Data Protection Authority
+			(dataprotectionauthority.be), or the one where you live.
 		</li>
 	</ul>
 

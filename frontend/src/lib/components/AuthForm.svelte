@@ -9,6 +9,7 @@
 	import { nameLimit } from '#lib/names';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
+	import Icon from './Icon.svelte';
 	import Turnstile from './Turnstile.svelte';
 
 	export type FormMode = 'in' | 'up' | 'setup';
@@ -35,14 +36,44 @@
 	let error = $state<string | null>(null);
 	let check = $state('');
 	let turnstile = $state<Turnstile>();
+	let reveal = $state(false);
+	/** Forgot password: asking for a link, then told it is on its way. */
+	let forgetting = $state(false);
+	let asked = $state(false);
 
 	const sitekey = $derived(mode === 'setup' ? null : (session.status?.turnstile ?? null));
 	const choosing = $derived(mode !== 'in');
+
+	async function askForLink() {
+		if (!session.status?.mail) return;
+		busy = true;
+		error = null;
+		try {
+			await api.forgotPassword(username, check || undefined);
+			asked = true;
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Something went wrong';
+			turnstile?.reset();
+		} finally {
+			busy = false;
+		}
+	}
+
+	function forget(on: boolean) {
+		forgetting = on;
+		asked = false;
+		error = null;
+		turnstile?.reset();
+	}
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (sitekey && !check) {
 			error = 'One moment: the check above is still running.';
+			return;
+		}
+		if (forgetting) {
+			await askForLink();
 			return;
 		}
 		busy = true;
@@ -59,11 +90,9 @@
 					remember,
 					turnstile: check || undefined
 				});
-				toasts.push(
-					made.verify
-						? `Welcome to ${NAME}. Check ${email} for a link to confirm it.`
-						: `Welcome to ${NAME}.`
-				);
+				// When a link went out, the box that asks for it says so; one
+				// message, not two.
+				if (!made.verify) toasts.push(`Welcome to ${NAME}.`);
 			} else {
 				await api.login(
 					username,
@@ -114,18 +143,20 @@
 	{/if}
 
 	<div class="credentials" hidden={askCode}>
-		<label class="field">
-			<span>Username</span>
-			<input
-				class="input"
-				bind:value={username}
-				autocomplete="username"
-				required
-				autocapitalize="off"
-				spellcheck="false"
-				maxlength={choosing ? nameLimit(username) : undefined}
-			/>
-		</label>
+		{#if !forgetting || (session.status?.mail && !asked)}
+			<label class="field">
+				<span>{mode === 'in' ? 'Username or email' : 'Username'}</span>
+				<input
+					class="input"
+					bind:value={username}
+					autocomplete="username"
+					required
+					autocapitalize="off"
+					spellcheck="false"
+					maxlength={choosing ? nameLimit(username) : undefined}
+				/>
+			</label>
+		{/if}
 
 		{#if mode === 'up'}
 			<label class="field">
@@ -143,24 +174,54 @@
 			</label>
 		{/if}
 
-		<label class="field">
-			<span>Password</span>
-			<input
-				class="input"
-				type="password"
-				bind:value={password}
-				autocomplete={choosing ? 'new-password' : 'current-password'}
-				required
-				minlength={choosing ? 8 : undefined}
-			/>
-			{#if choosing}<small class="faint">At least 8 characters.</small>{/if}
-		</label>
+		{#if !forgetting}
+			<div class="field">
+				<span class="label-row">
+					<label for="auth-password">Password</label>
+					{#if mode === 'in'}
+						<button type="button" class="link quiet" onclick={() => forget(true)}
+							>Forgot password?</button
+						>
+					{/if}
+				</span>
+				<div class="secret">
+					<input
+						id="auth-password"
+						class="input"
+						type={reveal ? 'text' : 'password'}
+						bind:value={password}
+						autocomplete={choosing ? 'new-password' : 'current-password'}
+						required
+						minlength={choosing ? 8 : undefined}
+					/>
+					<button
+						type="button"
+						class="reveal"
+						aria-pressed={reveal}
+						onclick={() => (reveal = !reveal)}
+					>
+						<Icon name={reveal ? 'eye-off' : 'eye'} size={17} />
+						<!-- Named by its text, so a field found by its label is the field alone. -->
+						<span class="unseen">{reveal ? 'Hide password' : 'Show password'}</span>
+					</button>
+				</div>
+				{#if choosing}<small class="faint">At least 8 characters.</small>{/if}
+			</div>
 
-		{#if mode !== 'setup'}
-			<label class="remember">
-				<input type="checkbox" bind:checked={remember} />
-				<span>Keep me signed in</span>
-			</label>
+			{#if mode !== 'setup'}
+				<label class="remember">
+					<input type="checkbox" bind:checked={remember} />
+					<span>Keep me signed in</span>
+				</label>
+			{/if}
+		{:else if asked}
+			<p class="notice" role="status">
+				If an account matches, a link to reset its password is on its way. It works for an hour.
+			</p>
+		{:else if !session.status?.mail}
+			<p class="notice">Ask an administrator here for a link to reset your password.</p>
+		{:else}
+			<small class="faint hint">We'll email a link to the address on your account.</small>
 		{/if}
 	</div>
 
@@ -172,17 +233,25 @@
 		<p class="notice error" role="alert">{error}</p>
 	{/if}
 
-	<button class="btn primary wide" type="submit" disabled={busy}>
-		{busy
-			? 'Working…'
-			: mode === 'setup' || mode === 'up'
-				? 'Create account'
-				: askCode
-					? 'Verify'
-					: 'Sign in'}
-	</button>
+	{#if !forgetting || (!asked && session.status?.mail)}
+		<button class="btn primary wide" type="submit" disabled={busy}>
+			{busy
+				? 'Working…'
+				: forgetting
+					? 'Email me a link'
+					: mode === 'setup' || mode === 'up'
+						? 'Create account'
+						: askCode
+							? 'Verify'
+							: 'Sign in'}
+		</button>
+	{/if}
 
-	{#if askCode}
+	{#if forgetting}
+		<button class="btn ghost wide" type="button" onclick={() => forget(false)}
+			>Back to sign in</button
+		>
+	{:else if askCode}
 		<button
 			class="btn ghost wide"
 			type="button"
@@ -198,7 +267,7 @@
 		</p>
 	{/if}
 
-	{#if onSwitch && !askCode}
+	{#if onSwitch && !askCode && !forgetting}
 		<p class="switch muted">
 			{#if mode === 'in'}
 				New here? <button type="button" class="link" onclick={() => onSwitch('up')}
@@ -253,6 +322,63 @@
 		letter-spacing: 0.12em;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.label-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.label-row .quiet {
+		font-size: 0.8rem;
+		font-weight: 500;
+	}
+
+	.secret {
+		position: relative;
+		display: block;
+	}
+
+	.secret .input {
+		width: 100%;
+		padding-right: 44px;
+	}
+
+	.reveal {
+		position: absolute;
+		top: 50%;
+		right: 6px;
+		transform: translateY(-50%);
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--text-faint);
+		cursor: pointer;
+	}
+
+	.reveal:hover,
+	.reveal:focus-visible {
+		color: var(--text);
+	}
+
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.hint {
+		margin: -6px 0 0;
+		font-size: 0.8rem;
 	}
 
 	.remember {

@@ -91,6 +91,8 @@ pub async fn status(
         "hold": hold,
         // Public by design: the browser draws the check with it.
         "turnstile": state.config.turnstile.as_ref().map(|t| t.site_key.clone()),
+        // Whether a forgotten password can be mailed, or needs an administrator.
+        "mail": state.mail.is_some(),
         "links": crate::brand::links(),
         "avatar": avatar,
         "username": identity.as_ref().map(|i| i.username.clone()),
@@ -256,6 +258,59 @@ pub async fn login(
 
     state.login_failures.clear(&keys);
     issue(state, jar, headers, user_id, body.remember).await
+}
+
+#[derive(Deserialize)]
+pub struct Forgotten {
+    /// A username or a confirmed email address.
+    pub who: String,
+    #[serde(default)]
+    pub turnstile: Option<String>,
+}
+
+/// Ask for a reset link by email. The answer is the same whether or not the
+/// account exists, and the email goes out after the answer, so neither the
+/// words nor the time say who has an account here. Five asks an hour from one
+/// address, and four emails an hour to one account.
+pub async fn forgot_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ClientAddr(peer): ClientAddr,
+    Json(body): Json<Forgotten>,
+) -> AppResult<Json<serde_json::Value>> {
+    let Some(mail) = state.mail.clone() else {
+        return Err(AppError::BadRequest(
+            "Email is not set up here. Ask an administrator for a reset link.".into(),
+        ));
+    };
+    if body.who.trim().is_empty() || session::sign_in_name_too_long(&body.who) {
+        return Err(AppError::BadRequest("Enter your username or email.".into()));
+    }
+    let client = session::client_key(&headers, peer);
+    crate::signup::human(&state, body.turnstile.as_deref(), &client).await?;
+    state
+        .sign_ups
+        .admit(&throttle::forgot_keys(&client))
+        .map_err(session::too_many_tries)?;
+
+    if let Some((user_id, email)) = reset::mailable(&state.pool, &body.who).await? {
+        if state.emails.admit(&throttle::email_keys(user_id)).is_ok() {
+            let base = crate::seo::origin(&headers);
+            let pool = state.pool.clone();
+            tokio::spawn(async move {
+                let sent = async {
+                    let code = reset::issue_mailed(&pool, user_id).await?;
+                    mail.send(&email, &reset::subject(), &reset::letter(&base, &code))
+                        .await
+                };
+                match sent.await {
+                    Ok(()) => tracing::info!(account = user_id, "reset link emailed"),
+                    Err(e) => tracing::warn!(error = %e, "the reset email did not go"),
+                }
+            });
+        }
+    }
+    Ok(Json(json!({ "ok": true })))
 }
 
 #[derive(Deserialize)]

@@ -73,8 +73,8 @@
 	let token = 0;
 
 	const NOT_ON_TMDB = {
-		title: "This title isn't on TMDB",
-		hint: 'The link may be wrong, or TMDB has removed it.'
+		title: "This title isn't here",
+		hint: 'The link may be wrong, or the title has been removed.'
 	};
 
 	async function load(id: number | null) {
@@ -874,7 +874,10 @@
 
 				<div class="hero-text">
 					{#if item.logo_path}
-						<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
+						<!-- The logo is the name: the heading holds it, so the page still has one. -->
+						<h1 class="logo-heading">
+							<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
+						</h1>
 					{:else}
 						<h1>{item.name}</h1>
 					{/if}
@@ -1629,6 +1632,16 @@
 	.hero h1 {
 		font-size: clamp(2.8rem, 6vw, 5rem);
 		letter-spacing: -0.045em;
+	}
+
+	/* Only the logo inside: no line box of its own to add space. */
+	.hero h1.logo-heading {
+		margin: 0;
+		line-height: 0;
+	}
+
+	.logo-heading .logo {
+		display: block;
 	}
 
 	/* Beside a poster rather than over a picture: a size down. */
