@@ -40,7 +40,7 @@ pub(super) async fn run_ids(
               LIMIT ?",
             release::RELEASED
         );
-        return Ok(sqlx::query_as(&sql)
+        return Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(title_id)
             .bind(offset)
             .bind(episodes.unwrap_or(1).max(1))
@@ -54,8 +54,10 @@ pub(super) async fn run_ids(
           ORDER BY e.season_number, e.episode_number",
         release::RELEASED
     );
-    let rows: Vec<(i64, i64, i64, bool)> =
-        sqlx::query_as(&sql).bind(title_id).fetch_all(pool).await?;
+    let rows: Vec<(i64, i64, i64, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(title_id)
+        .fetch_all(pool)
+        .await?;
     let others = records::others_in(pool, user_id, title_id, media_id, true).await?;
     let order: Vec<(i64, i64)> = rows.iter().map(|r| (r.1, r.2)).collect();
     let mut spans = vec![(season, offset, episodes)];
@@ -72,7 +74,7 @@ async fn watched_among(pool: &SqlitePool, user_id: i64, ids: &[i64]) -> AppResul
             "SELECT COUNT(DISTINCT episode_id) FROM watch_event
               WHERE user_id = ? AND episode_id IN ({marks})"
         );
-        let mut q = sqlx::query_as::<_, (i64,)>(&sql).bind(user_id);
+        let mut q = sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql)).bind(user_id);
         for id in chunk {
             q = q.bind(id);
         }

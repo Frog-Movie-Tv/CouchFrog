@@ -270,14 +270,18 @@ type WatchRow = (
 );
 
 /// One person's dated watches and reads, newest first: from `from` (when
-/// given) up to but not including `to`, at most `limit`.
+/// given) up to but not including `to`, at most `limit`. Seen by someone
+/// else, their private titles and the kinds they keep out of activity
+/// (`crate::privacy`) are left out.
 async fn watches(
     pool: &SqlitePool,
     user_id: i64,
+    viewer: i64,
     from: Option<&str>,
     to: &str,
     limit: i64,
 ) -> AppResult<Vec<Watch>> {
+    let shares = crate::privacy::shares(pool, user_id).await?;
     let rows: Vec<WatchRow> = sqlx::query_as(
         "SELECT w.title_id, t.name, t.kind, t.poster_path, w.watched_at AS at, w.is_rewatch,
                 e.season_number, e.episode_number,
@@ -292,6 +296,8 @@ async fn watches(
            LEFT JOIN episode e ON e.id = w.episode_id
           WHERE w.user_id = ?1 AND w.undated = 0
             AND (?2 IS NULL OR w.watched_at >= ?2) AND w.watched_at < ?3
+            AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
+                                   WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
          SELECT r.title_id, t.name, t.kind, t.poster_path, r.read_at AS at, 0,
                 NULL, r.chapter, COALESCE(r.chapter = t.episode_count, 0),
@@ -300,6 +306,8 @@ async fn watches(
            JOIN title t ON t.id = r.title_id
            JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = r.user_id
           WHERE r.user_id = ?1 AND (?2 IS NULL OR r.read_at >= ?2) AND r.read_at < ?3
+            AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
+                                   WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
          SELECT s.title_id, t.name, t.kind, t.poster_path, s.at, 0,
                 NULL, NULL, 0, l.status = 'completed', s.to_status
@@ -308,6 +316,8 @@ async fn watches(
            JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
           WHERE s.user_id = ?1 AND s.to_status IN ('planned', 'watching', 'completed')
             AND (?2 IS NULL OR s.at >= ?2) AND s.at < ?3
+            AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
+                                   WHEN 'tv' THEN ?8 ELSE ?9 END))
             AND (SELECT COUNT(*) FROM status_change d
                   WHERE d.user_id = ?1 AND d.at >= substr(s.at, 1, 10)
                     AND d.at < substr(s.at, 1, 10) || 'T24') <= ?5
@@ -319,6 +329,10 @@ async fn watches(
     .bind(to)
     .bind(limit)
     .bind(BUSY_DAY)
+    .bind(viewer)
+    .bind(shares.films)
+    .bind(shares.shows)
+    .bind(shares.reading)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -358,6 +372,17 @@ async fn watches(
 async fn people(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<store::ShownAccount>> {
     let mut people = vec![store::myself(pool, viewer).await?];
     people.extend(store::shown_to(pool, viewer).await?);
+    unmuted(pool, viewer, people).await
+}
+
+/// Leave out whoever the viewer muted.
+async fn unmuted(
+    pool: &SqlitePool,
+    viewer: i64,
+    mut people: Vec<store::ShownAccount>,
+) -> AppResult<Vec<store::ShownAccount>> {
+    let muted = crate::privacy::muted_ids(pool, viewer).await?;
+    people.retain(|p| !muted.contains(&p.id));
     Ok(people)
 }
 
@@ -377,11 +402,11 @@ async fn people_for(
     who: Who,
 ) -> AppResult<Vec<store::ShownAccount>> {
     match who {
-        Who::Following => store::shown_to(pool, viewer).await,
+        Who::Following => unmuted(pool, viewer, store::shown_to(pool, viewer).await?).await,
         Who::Everyone => {
             let mut people = vec![store::myself(pool, viewer).await?];
             people.extend(store::shown_to_everyone(pool, viewer).await?);
-            Ok(people)
+            unmuted(pool, viewer, people).await
         }
     }
 }
@@ -396,7 +421,7 @@ pub async fn feed(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<Card>> {
     let mut cards = Vec::new();
     let people = people(pool, viewer).await?;
     for person in &people {
-        let watches = watches(pool, person.id, Some(&from), &to, i64::MAX).await?;
+        let watches = watches(pool, person.id, viewer, Some(&from), &to, i64::MAX).await?;
         let mut shown = HashSet::new();
         cards.extend(
             summarise(&watches, zone)
@@ -442,7 +467,7 @@ pub async fn everything(
     for person in &people {
         let mut want = PAGE_WATCHES;
         loop {
-            let watches = watches(pool, person.id, None, &to, want).await?;
+            let watches = watches(pool, person.id, viewer, None, &to, want).await?;
             let cut = watches.len() as i64 == want;
             let oldest = watches.last().map(|w| day_of(&w.watched_at, zone));
             let mut found: Vec<Summary> = by_day(&watches, zone)

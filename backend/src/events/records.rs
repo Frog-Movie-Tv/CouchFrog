@@ -45,20 +45,20 @@ const EVENT_COLUMNS: &str =
     "id, slug, title_id, release_day, released_checked_at, state, pinned_at";
 
 pub async fn all(pool: &SqlitePool) -> AppResult<Vec<EventRow>> {
-    Ok(
-        sqlx::query_as(&format!("SELECT {EVENT_COLUMNS} FROM event ORDER BY id"))
-            .fetch_all(pool)
-            .await?,
-    )
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {EVENT_COLUMNS} FROM event ORDER BY id"
+    )))
+    .fetch_all(pool)
+    .await?)
 }
 
 pub async fn by_slug(pool: &SqlitePool, slug: &str) -> AppResult<Option<EventRow>> {
-    Ok(
-        sqlx::query_as(&format!("SELECT {EVENT_COLUMNS} FROM event WHERE slug = ?"))
-            .bind(slug)
-            .fetch_optional(pool)
-            .await?,
-    )
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {EVENT_COLUMNS} FROM event WHERE slug = ?"
+    )))
+    .bind(slug)
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// The row for a pack, made when it is new. The administrator's switch and

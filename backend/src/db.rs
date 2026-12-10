@@ -152,9 +152,11 @@ async fn mark_generation(pool: &SqlitePool) -> anyhow::Result<()> {
         .fetch_one(pool)
         .await?;
     if current < SCHEMA_GENERATION {
-        sqlx::query(&format!("PRAGMA user_version = {SCHEMA_GENERATION}"))
-            .execute(pool)
-            .await?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "PRAGMA user_version = {SCHEMA_GENERATION}"
+        )))
+        .execute(pool)
+        .await?;
     }
     Ok(())
 }
@@ -225,9 +227,9 @@ async fn rebuild_title_on(conn: &mut sqlx::SqliteConnection, old_ids: bool) -> a
         .fetch_one(&mut *tx)
         .await?;
     sqlx::query(TITLE_TABLE).execute(&mut *tx).await?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO title_rebuilt ({TITLE_COLUMNS}) SELECT {TITLE_COLUMNS} FROM title"
-    ))
+    )))
     .execute(&mut *tx)
     .await?;
     sqlx::query("DROP TABLE title").execute(&mut *tx).await?;
@@ -349,7 +351,7 @@ pub async fn heal_line_endings(pool: &SqlitePool, migrator: &Migrator) -> anyhow
         if stored.as_slice() == m.checksum.as_ref() {
             continue;
         }
-        let lf = m.sql.replace("\r\n", "\n");
+        let lf = m.sql.as_str().replace("\r\n", "\n");
         let crlf = lf.replace('\n', "\r\n");
         let same_sql = [lf, crlf]
             .iter()

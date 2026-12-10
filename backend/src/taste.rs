@@ -44,7 +44,7 @@ pub async fn between(pool: &SqlitePool, viewer: i64, other: i64) -> AppResult<Op
                                          WHERE s.user_id = l.user_id
                                            AND s.title_id = l.title_id)) AS rating
                FROM library_entry l
-              WHERE l.user_id IN (?1, ?2)
+              WHERE l.user_id IN (?1, ?2) AND l.private = 0
          )
          SELECT a.rating, b.rating
            FROM rated a JOIN rated b ON b.title_id = a.title_id
@@ -113,7 +113,7 @@ pub async fn library_of(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<Held>>
                 COALESCE(l.rating, (SELECT AVG(s.rating) FROM season_rating s
                                      WHERE s.user_id = l.user_id AND s.title_id = l.title_id))
            FROM library_entry l
-          WHERE l.user_id = ?",
+          WHERE l.user_id = ? AND l.private = 0",
     )
     .bind(user_id)
     .fetch_all(pool)

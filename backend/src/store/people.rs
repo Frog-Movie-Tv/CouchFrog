@@ -41,7 +41,10 @@ pub async fn shown_to(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<ShownAcco
         crate::profiles::SEES
     );
     let rows: Vec<(i64, String, Option<String>, Option<String>)> =
-        sqlx::query_as(&sql).bind(viewer).fetch_all(pool).await?;
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(viewer)
+            .fetch_all(pool)
+            .await?;
     Ok(rows
         .into_iter()
         .map(|(id, username, display_name, picture)| ShownAccount {
@@ -75,11 +78,12 @@ pub async fn shown_to_everyone(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<
           LIMIT ?2",
         crate::profiles::SEES
     );
-    let rows: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(&sql)
-        .bind(viewer)
-        .bind(EVERYONE_MOST)
-        .fetch_all(pool)
-        .await?;
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(viewer)
+            .bind(EVERYONE_MOST)
+            .fetch_all(pool)
+            .await?;
     Ok(rows
         .into_iter()
         .map(|(id, username, display_name, picture)| ShownAccount {

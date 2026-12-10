@@ -769,7 +769,7 @@ async fn search_anilist(state: &AppState, show: &Show) -> AppResult<Vec<i64>> {
               WHERE tmdb_id IS NOT NULL AND tmdb_id != ? AND anilist_id IN ({})",
             ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
-        let mut query = sqlx::query_as::<_, (i64,)>(&sql).bind(show.tmdb_id);
+        let mut query = sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql)).bind(show.tmdb_id);
         for id in &ids {
             query = query.bind(id);
         }

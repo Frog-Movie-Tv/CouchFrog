@@ -77,6 +77,8 @@ pub struct SearchQuery {
     pub statuses: Option<String>,
     /// popular | rating | newest | oldest; best match when absent.
     pub sort: Option<String>,
+    /// Where it comes from: one ISO 3166 code.
+    pub country: Option<String>,
 }
 
 fn first_page() -> u32 {
@@ -94,6 +96,7 @@ struct Filters {
     min_score: Option<f64>,
     statuses: Vec<String>,
     sort: Option<String>,
+    country: Option<String>,
 }
 
 fn list(raw: &Option<String>) -> Vec<String> {
@@ -126,7 +129,20 @@ impl Filters {
         {
             return Err(AppError::BadRequest("That isn't a status.".into()));
         }
+        let country = q
+            .country
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .map(str::to_ascii_uppercase);
+        if country
+            .as_deref()
+            .is_some_and(|c| c.len() != 2 || !c.bytes().all(|b| b.is_ascii_uppercase()))
+        {
+            return Err(AppError::BadRequest("That isn't a country.".into()));
+        }
         Ok(Self {
+            country,
             kind,
             genres: list(&q.genres),
             from_year: q.from_year,
@@ -148,6 +164,13 @@ impl Filters {
 
     fn matches(&self, item: &SearchItem) -> bool {
         if self.kind.as_deref().is_some_and(|k| k != item.kind) {
+            return false;
+        }
+        if self
+            .country
+            .as_ref()
+            .is_some_and(|c| !item.countries.contains(c))
+        {
             return false;
         }
         if self.from_year.is_some() || self.to_year.is_some() {
@@ -242,6 +265,9 @@ impl Filters {
         if let Some(min) = self.min_score {
             params.push(("vote_average.gte", format!("{:.1}", min / 10.0)));
         }
+        if let Some(country) = &self.country {
+            params.push(("with_origin_country", country.clone()));
+        }
         let mut ids: Vec<String> = Vec::new();
         for g in self
             .genres
@@ -307,6 +333,7 @@ pub async fn search(
     }
     if filters.library_only() {
         let items = from_library(&state, viewer.user_id(), term, &filters).await?;
+        let items = in_country(&state, &filters, items).await;
         return Ok(Json(
             json!({ "page": 1, "next_page": null, "results": items }),
         ));
@@ -319,7 +346,10 @@ pub async fn search(
         named(&state, term, &filters, page).await?
     };
     if page == 1 && !term.is_empty() {
-        let known = known_titles(&state, viewer.user_id(), term).await?;
+        let mut known = known_titles(&state, viewer.user_id(), term).await?;
+        if filters.country.is_some() {
+            with_countries(&state, &mut known).await;
+        }
         let known = known.into_iter().filter(|i| filters.matches(i)).collect();
         items = merge_known(items, known, term);
     }
@@ -337,7 +367,8 @@ pub async fn search(
             sort: filters.sort.clone(),
             ..filters.clone()
         };
-        let mut owned = from_library(&state, viewer.user_id(), term, &mine).await?;
+        let owned = from_library(&state, viewer.user_id(), term, &mine).await?;
+        let mut owned = in_country(&state, &filters, owned).await;
         items.retain(|i| i.id.is_none() || !owned.iter().any(|o| o.id == i.id));
         owned.append(&mut items);
         items = owned;
@@ -399,10 +430,106 @@ async fn named(
             break;
         }
     }
+    if filters.country.is_some() {
+        // Asking where each title comes from costs a call apiece, so only
+        // for what every other filter keeps.
+        let rest = Filters {
+            country: None,
+            ..filters.clone()
+        };
+        items.retain(|i| rest.matches(i));
+        with_countries(state, &mut items).await;
+    }
     items.retain(|i| filters.matches(i));
     rank(&mut items, term);
     Ok((items, (last < total).then_some(last + 1)))
 }
+
+/// What the library holds from the filter's country, when one is chosen.
+async fn in_country(
+    state: &AppState,
+    filters: &Filters,
+    items: Vec<SearchItem>,
+) -> Vec<SearchItem> {
+    if filters.country.is_none() {
+        return items;
+    }
+    let mut items = items;
+    with_countries(state, &mut items).await;
+    items.retain(|i| filters.matches(i));
+    items
+}
+
+/// Where each title comes from, where its result did not say: TMDB's film
+/// results carry no country. A kept title's own countries first, else its
+/// detail, which TMDB's cache usually has.
+async fn with_countries(state: &AppState, items: &mut [SearchItem]) {
+    use futures_util::stream::{self, StreamExt};
+    let wanted: Vec<(usize, Option<i64>, String, Option<i64>)> = items
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| i.countries.is_empty())
+        .map(|(n, i)| (n, i.id, i.kind.clone(), i.tmdb_id))
+        .collect();
+    let found: Vec<(usize, Vec<String>)> = stream::iter(wanted)
+        .map(|(n, id, kind, tmdb)| async move { (n, countries_of(state, id, &kind, tmdb).await) })
+        .buffer_unordered(8)
+        .collect()
+        .await;
+    for (n, countries) in found {
+        items[n].countries = countries;
+    }
+}
+
+async fn countries_of(
+    state: &AppState,
+    id: Option<i64>,
+    kind: &str,
+    tmdb: Option<i64>,
+) -> Vec<String> {
+    if let Some(id) = id {
+        match crate::catalog::countries(&state.pool, id).await {
+            Ok(kept) if !kept.is_empty() => return kept,
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e, "a title's countries could not be read"),
+        }
+    }
+    let Some(tmdb) = tmdb else {
+        return Vec::new();
+    };
+    let key = (kind == "movie", tmdb);
+    if let Some(known) = ORIGINS.lock().ok().and_then(|m| m.get(&key).cloned()) {
+        return known;
+    }
+    let detail = match kind {
+        "movie" => state.tmdb.movie(tmdb).await,
+        "tv" => state.tmdb.tv(tmdb).await,
+        _ => return Vec::new(),
+    };
+    let Ok(detail) = detail else {
+        return Vec::new();
+    };
+    let countries = crate::catalog::origin(&detail).0;
+    if let Ok(mut known) = ORIGINS.lock() {
+        if known.len() >= ORIGINS_MOST {
+            known.clear();
+        }
+        known.insert(key, countries.clone());
+    }
+    countries
+}
+
+/// Where TMDB titles come from, by (is a film, TMDB id), as their details
+/// said: a detail is large to read again for two letters, and where a title
+/// comes from does not change.
+static ORIGINS: std::sync::LazyLock<std::sync::Mutex<Origins>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Countries by (is a film, TMDB id).
+type Origins = HashMap<(bool, i64), Vec<String>>;
+
+/// Forgotten whole past this many, which is a few hundred kilobytes.
+const ORIGINS_MOST: usize = 20_000;
 
 /// Titles by filters alone, from TMDB's browse. Films and shows together are
 /// two lists; they are told apart by their badges and merged by popularity.
@@ -423,6 +550,12 @@ async fn discovered(
         let raw = state.tmdb.discover(kind, &params, page).await?;
         more |= raw["total_pages"].as_i64().unwrap_or(1) > i64::from(page);
         items.extend(collect(&raw, Some(kind)));
+    }
+    if let Some(country) = &filters.country {
+        // TMDB chose them by it, and its film results do not say.
+        for item in items.iter_mut().filter(|i| i.countries.is_empty()) {
+            item.countries.push(country.clone());
+        }
     }
     if filters.sort.is_none() {
         items.sort_by(|a, b| {
@@ -516,6 +649,8 @@ async fn from_library(
                 vote_count: None,
                 genre_ids: Vec::new(),
                 in_library: Some(status).filter(|s| !s.is_empty()),
+                countries: Vec::new(),
+                format: None,
             }
         })
         .collect();
@@ -637,6 +772,8 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 vote_count: None,
                 genre_ids: names.iter().flat_map(|n| genre_ids(n)).collect(),
                 in_library: None,
+                countries: Vec::new(),
+                format: None,
             };
             (row.mine || !crate::sift::adult(&item)).then_some(item)
         })
@@ -802,6 +939,8 @@ mod tests {
             genre_ids: vec![35, 16],
             in_library: None,
             anime: false,
+            countries: Vec::new(),
+            format: None,
         }
     }
 
@@ -827,6 +966,46 @@ mod tests {
             .all(|(_, n)| n.replace('&', "and") == "Tom and Jerry"));
         assert_eq!(names[3].1, "Tom & Jerry Kids Show");
         assert_eq!(names[5].1, "The Tom and Jerry Show");
+    }
+
+    #[test]
+    fn a_country_keeps_only_what_comes_from_it() {
+        let query = |country: &str| SearchQuery {
+            q: String::new(),
+            page: 1,
+            kind: None,
+            genres: None,
+            from_year: None,
+            to_year: None,
+            min_score: None,
+            statuses: None,
+            sort: None,
+            country: Some(country.into()),
+        };
+        let filters = Filters::from_query(&query(" kr ")).unwrap();
+        assert_eq!(filters.country.as_deref(), Some("KR"));
+        assert!(Filters::from_query(&query("KOR")).is_err());
+        assert!(Filters::from_query(&query("1A")).is_err());
+        assert!(Filters::from_query(&query("")).unwrap().is_empty());
+
+        let show = SearchItem {
+            countries: vec!["KR".into()],
+            ..item("tv", "A show", 10, 1.0)
+        };
+        assert!(filters.matches(&show));
+        assert!(!filters.matches(&SearchItem {
+            countries: vec!["JP".into()],
+            ..show.clone()
+        }));
+        // Not knowing where it comes from is not coming from there.
+        assert!(!filters.matches(&SearchItem {
+            countries: Vec::new(),
+            ..show.clone()
+        }));
+        assert_eq!(
+            filters.discover_params("movie").first(),
+            Some(&("with_origin_country", "KR".to_string()))
+        );
     }
 
     #[test]

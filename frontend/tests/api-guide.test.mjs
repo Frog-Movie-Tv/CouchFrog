@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { build, readHandler, readRouter } from '../../scripts/api-guide.mjs';
+import { build, openapi, readHandler, readRouter } from '../../scripts/api-guide.mjs';
 
 const saved = JSON.parse(
 	readFileSync(new URL('../../deploy/sites/api/routes.json', import.meta.url), 'utf8')
@@ -14,10 +14,45 @@ test('the guide lists what the router serves', () => {
 	assert.deepEqual(saved, build());
 });
 
-test('only the extension routes take a token', () => {
-	const token = build().filter((r) => r.access === 'token');
-	assert.ok(token.length > 0);
-	assert.ok(token.every((r) => r.path.startsWith('/api/ext/')));
+test('the guide lists the versioned API, each route behind a token but its description', () => {
+	const v1 = build().filter((r) => r.path.startsWith('/v1/'));
+	assert.ok(v1.length > 0);
+	assert.ok(
+		v1.every((r) => r.access === 'token' || r.path === '/v1/openapi.json'),
+		'a /v1 route without a token'
+	);
+	assert.ok(!build().some((r) => r.path.startsWith('/api/')), 'the app’s own /api is not listed');
+});
+
+test('the OpenAPI description is current and names every route', () => {
+	const saved = JSON.parse(
+		readFileSync(new URL('../../backend/src/routes/openapi.json', import.meta.url), 'utf8')
+	);
+	const routes = build();
+	assert.deepEqual(saved, openapi(routes));
+	assert.equal(saved.openapi, '3.1.0');
+	for (const r of routes) {
+		const op = saved.paths[r.path]?.[r.method.toLowerCase()];
+		assert.ok(op, `${r.method} ${r.path} is described`);
+		assert.equal(!!op.security, r.access === 'token');
+	}
+});
+
+test('a router named v1 is read under /v1', () => {
+	const routes = readRouter(`
+    let v1 = Router::new()
+        .route("/me", get(ext::me))
+        .route("/t/{id}", get(v1::title));
+    Router::new()
+        .route("/healthz", get(meta::healthz))`);
+	assert.deepEqual(
+		routes.map((r) => [r.path, r.handlers[0].module]),
+		[
+			['/v1/me', 'ext'],
+			['/v1/t/{id}', 'v1'],
+			['/healthz', 'meta']
+		]
+	);
 });
 
 test("the guide shows the public API only, never the app's own routes", () => {

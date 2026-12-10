@@ -91,7 +91,7 @@ pub async fn status(
         "hold": hold,
         // Public by design: the browser draws the check with it.
         "turnstile": state.config.turnstile.as_ref().map(|t| t.site_key.clone()),
-        // Whether a forgotten password can be mailed, or needs an administrator.
+        // Whether Forgot password can email a link: the only way to reset one.
         "mail": state.mail.is_some(),
         "links": crate::brand::links(),
         "avatar": avatar,
@@ -280,7 +280,7 @@ pub async fn forgot_password(
 ) -> AppResult<Json<serde_json::Value>> {
     let Some(mail) = state.mail.clone() else {
         return Err(AppError::BadRequest(
-            "Email is not set up here. Ask an administrator for a reset link.".into(),
+            "Passwords are reset by email, which is not set up here.".into(),
         ));
     };
     if body.who.trim().is_empty() || session::sign_in_name_too_long(&body.who) {

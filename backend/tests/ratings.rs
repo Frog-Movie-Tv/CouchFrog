@@ -158,7 +158,10 @@ impl Harness {
     }
 
     async fn exec(&self, sql: &str) {
-        sqlx::query(sql).execute(&self.state.pool).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&self.state.pool)
+            .await
+            .unwrap();
     }
 
     async fn count_titles(&self) -> i64 {

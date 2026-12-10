@@ -41,7 +41,7 @@
 	import Score from '#lib/components/Score.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { address } from '#lib/address';
 	import { titleHref } from '#lib/titles';
 	import { withLine } from '#lib/together';
@@ -282,7 +282,15 @@
 		const timer = setTimeout(
 			() => {
 				sent = name;
-				if (wanted !== untrack(() => address().search)) {
+				// Only while this page is the one shown and staying: a shallow step
+				// written as another page opens is stamped with that page's place in
+				// history, and Back to it would then move the address alone.
+				const here = untrack(() => address());
+				const path = (p: string) => decodeURIComponent(p);
+				const going = navigating.to?.url.pathname;
+				const staying =
+					path(here.pathname) === path(home) && (!going || path(going) === path(home));
+				if (staying && wanted !== here.search) {
 					void goto(`${home}${wanted}`, { shallow: true, replace: true, state: page.state });
 				}
 				void load(query, keyOf(wanted), opening);

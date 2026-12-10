@@ -810,9 +810,9 @@ pub async fn day(
     let date_text = date.to_string();
     let kind = filters.kind.map(Kind::as_str);
 
-    let (total,): (i64,) = sqlx::query_as(&format!(
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ON_THE_DAY} SELECT COUNT(*) FROM every {FILTERS}"
-    ))
+    )))
     .bind(&date_text)
     .bind(&start)
     .bind(&end)
@@ -824,14 +824,14 @@ pub async fn day(
     .fetch_one(pool)
     .await?;
 
-    let rows: Vec<ItemRow> = sqlx::query_as(&format!(
+    let rows: Vec<ItemRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ON_THE_DAY}
          SELECT kind, tmdb_id, name, poster_path, network, season, episode, episode_name,
                 air_date, air_at, more, release_type
            FROM every {FILTERS}
           ORDER BY popularity DESC, name, tmdb_id
           LIMIT ?9 OFFSET ?10"
-    ))
+    )))
     .bind(&date_text)
     .bind(&start)
     .bind(&end)

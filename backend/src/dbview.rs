@@ -127,9 +127,12 @@ pub async fn tables(conn: &mut SqliteConnection) -> AppResult<Vec<TableInfo>> {
     .unwrap_or_default();
     let mut out = Vec::with_capacity(names.len());
     for name in names {
-        let (rows,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM {}", quoted(&name)))
-            .fetch_one(&mut *conn)
-            .await?;
+        let (rows,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM {}",
+            quoted(&name)
+        )))
+        .fetch_one(&mut *conn)
+        .await?;
         let bytes = sizes.iter().find(|(t, _)| *t == name).map(|(_, b)| *b);
         out.push(TableInfo { name, rows, bytes });
     }
@@ -275,7 +278,7 @@ pub async fn page(conn: &mut SqliteConnection, table: &str, ask: Ask) -> AppResu
     let from = quoted(&table);
 
     let counting = format!("SELECT COUNT(*) FROM {from} {filter}");
-    let mut count = sqlx::query_as::<_, (i64,)>(&counting);
+    let mut count = sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(counting));
     if let Some(t) = &term {
         count = count.bind(t);
     }
@@ -285,7 +288,7 @@ pub async fn page(conn: &mut SqliteConnection, table: &str, ask: Ask) -> AppResu
         "SELECT {select} FROM {from} {filter} ORDER BY {order} {dir} LIMIT {per_page} OFFSET {}",
         (page as i64 - 1) * per_page as i64
     );
-    let mut rows = sqlx::query(&sql);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(sql));
     if let Some(t) = &term {
         rows = rows.bind(t);
     }

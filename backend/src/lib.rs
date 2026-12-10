@@ -36,6 +36,7 @@ pub mod openlibrary;
 pub mod ops;
 pub mod palette;
 pub mod prefs;
+pub mod privacy;
 pub mod profiles;
 pub mod push;
 pub mod quality;

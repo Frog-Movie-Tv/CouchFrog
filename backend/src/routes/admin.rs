@@ -1,7 +1,6 @@
 //! Running the instance: who has an account, what they may do, and how the
 //! instance itself is doing. Everything here sits behind `AdminAuth`.
 
-use crate::clock::Stamp;
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
@@ -153,46 +152,6 @@ pub async fn update_user(
     ))
 }
 
-/// Make a single-use link that sets a new password for someone who forgot
-/// theirs. The same rules as changing an account: never yourself (Settings has
-/// that), never the owner, and only the owner acts on an administrator. The code
-/// comes back once.
-pub async fn reset_link(
-    AdminAuth(me): AdminAuth,
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> AppResult<Json<Value>> {
-    if id == me.user_id() {
-        return Err(AppError::BadRequest(
-            "Change your own password from Settings.".into(),
-        ));
-    }
-    let Some((target_role, disabled)) = admin::standing(&state.pool, id).await? else {
-        return Err(AppError::NotFound("no such account".into()));
-    };
-    if target_role == Role::Owner {
-        return Err(AppError::Forbidden(
-            "The owner's account cannot be changed.".into(),
-        ));
-    }
-    if target_role == Role::Admin && me.role() < Role::Owner {
-        return Err(AppError::Forbidden(
-            "Only the owner can change an administrator.".into(),
-        ));
-    }
-    if disabled {
-        return Err(AppError::BadRequest("Switch this account on first.".into()));
-    }
-
-    let (code, expires) = reset::issue(&state.pool, id, me.user_id()).await?;
-    tracing::info!(account = id, by = me.user_id(), "password reset link made");
-    Ok(Json(json!({
-        "code": code,
-        "path": format!("/reset?code={code}"),
-        "expires_at": expires.stamp(),
-    })))
-}
-
 /// Remove someone from this Frog for good: their library, diary, shelves,
 /// settings and sessions all go with the account (the foreign keys cascade).
 ///
@@ -336,4 +295,36 @@ pub async fn db_table(
     .await?
     .ok_or_else(|| AppError::NotFound("No such table.".into()))?;
     Ok(Json(json!(page)))
+}
+
+/// Every report about an account, open ones first.
+pub async fn reports(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+) -> AppResult<Json<Value>> {
+    let rows = crate::privacy::reports(&state.pool).await?;
+    let reports: Vec<Value> = rows
+        .into_iter()
+        .map(|(id, from, about, reason, note, at, handled)| {
+            json!({ "id": id, "from": from, "about": about, "reason": reason,
+                    "note": note, "at": at, "handled_at": handled })
+        })
+        .collect();
+    Ok(Json(json!({ "reports": reports })))
+}
+
+#[derive(Deserialize)]
+pub struct HandledBody {
+    handled: bool,
+}
+
+/// Mark a report dealt with, or open it again.
+pub async fn set_report(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<HandledBody>,
+) -> AppResult<Json<Value>> {
+    crate::privacy::set_handled(&state.pool, id, body.handled).await?;
+    Ok(Json(json!({ "handled": body.handled })))
 }

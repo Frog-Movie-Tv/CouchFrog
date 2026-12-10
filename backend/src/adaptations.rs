@@ -100,7 +100,7 @@ async fn pairs_of(pool: &SqlitePool, kind: &str, ids: &[ExternalId]) -> AppResul
               WHERE {provider_col} = ? AND {id_col} = ? AND removed = 0
               ORDER BY added_at"
         );
-        let rows: Vec<(String, String, String, String)> = sqlx::query_as(&sql)
+        let rows: Vec<(String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(id.provider())
             .bind(id.key())
             .fetch_all(pool)

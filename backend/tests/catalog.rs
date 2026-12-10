@@ -21,7 +21,7 @@ use frog::state::AppState;
 const CATALOG: i64 = 202610301000;
 
 async fn count(pool: &SqlitePool, sql: &str) -> i64 {
-    sqlx::query_as::<_, (i64,)>(sql)
+    sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql))
         .fetch_one(pool)
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
@@ -96,6 +96,7 @@ async fn old_database(url: &str) {
         ignore_missing: false,
         locking: true,
         no_tx: false,
+        ..Migrator::DEFAULT
     };
     old.run(&pool).await.unwrap();
     for sql in [
@@ -672,7 +673,10 @@ async fn a_catalog_from_before_manga_takes_manga_and_loses_nothing() {
             "UPDATE sqlite_sequence SET seq = 12 WHERE name = 'title'".to_string(),
             "PRAGMA foreign_keys = ON".to_string(),
         ] {
-            sqlx::query(&step).execute(&mut *conn).await.unwrap();
+            sqlx::query(sqlx::AssertSqlSafe(step))
+                .execute(&mut *conn)
+                .await
+                .unwrap();
         }
         let refused = sqlx::query("INSERT INTO title (kind, name) VALUES ('manga', 'Berserk')")
             .execute(&mut *conn)

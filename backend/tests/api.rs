@@ -2718,10 +2718,10 @@ async fn migrations_differing_only_in_line_endings_are_accepted() {
     let first = migrator.iter().next().unwrap();
 
     // Record migration 1 as if it had been applied from the other ending.
-    let other = if first.sql.contains("\r\n") {
-        first.sql.replace("\r\n", "\n")
+    let other = if first.sql.as_str().contains("\r\n") {
+        first.sql.as_str().replace("\r\n", "\n")
     } else {
-        first.sql.replace('\n', "\r\n")
+        first.sql.as_str().replace('\n', "\r\n")
     };
     let foreign = Sha384::digest(other.as_bytes()).to_vec();
     sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
@@ -4008,80 +4008,35 @@ async fn user_id(h: &Harness, username: &str) -> i64 {
     id
 }
 
-/// A third account, made an administrator by the owner.
-async fn an_admin(h: &Harness, owner: &str) -> String {
-    let (code, body, cookie) = sign_up(h, "boss", "a-third-long-pass").await;
-    assert_eq!(code, StatusCode::OK, "{body:?}");
-    promote(h, owner, "boss").await;
-    cookie.expect("signing up signs you in")
+/// A reset link for one account, made the way Forgot password makes the one it
+/// emails (the email itself: `a_forgotten_password_is_reset_from_an_emailed_link`).
+async fn reset_code(h: &Harness, id: i64) -> String {
+    frog::reset::issue_mailed(&h.state.pool, id).await.unwrap()
 }
 
-async fn reset_link(h: &Harness, cookie: &str, id: i64) -> (StatusCode, Value) {
-    let (code, body, _) = h
-        .post(
-            &format!("/api/admin/users/{id}/reset"),
-            json!({}),
-            Some(cookie),
-        )
-        .await;
-    (code, body)
-}
-
+/// Reset links come only by email, asked for by the account itself: an
+/// administrator cannot make one for someone else.
 #[tokio::test]
-async fn a_reset_link_follows_the_rules_of_changing_an_account() {
+async fn an_administrator_makes_no_reset_links() {
     let h = Harness::new().await;
-    let (owner, member) = two_accounts(&h).await;
-    let admin = an_admin(&h, &owner).await;
-    let (owner_id, member_id, admin_id) = (
-        user_id(&h, "mihai").await,
-        user_id(&h, "zjef").await,
-        user_id(&h, "boss").await,
-    );
-
-    assert_eq!(
-        reset_link(&h, &member, member_id).await.0,
-        StatusCode::FORBIDDEN,
-        "a member makes none, not even for themselves"
-    );
-    assert_eq!(
-        reset_link(&h, &admin, owner_id).await.0,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        reset_link(&h, &owner, owner_id).await.0,
-        StatusCode::BAD_REQUEST
-    );
-    assert_eq!(
-        reset_link(&h, &admin, admin_id).await.0,
-        StatusCode::BAD_REQUEST
-    );
-    assert_eq!(reset_link(&h, &owner, 9999).await.0, StatusCode::NOT_FOUND);
-
-    sign_up(&h, "second", "a-fourth-long-pass").await;
-    promote(&h, &owner, "second").await;
-    let second = user_id(&h, "second").await;
-    assert_eq!(
-        reset_link(&h, &admin, second).await.0,
-        StatusCode::FORBIDDEN,
-        "only the owner acts on an administrator"
-    );
-    assert_eq!(reset_link(&h, &owner, second).await.0, StatusCode::OK);
-    assert_eq!(reset_link(&h, &admin, member_id).await.0, StatusCode::OK);
-    assert_eq!(reset_link(&h, &owner, admin_id).await.0, StatusCode::OK);
-
+    let (owner, _) = two_accounts(&h).await;
+    let member_id = user_id(&h, "zjef").await;
     let (code, _, _) = h
-        .put(
-            &format!("/api/admin/users/{member_id}"),
-            json!({ "disabled": true }),
+        .post(
+            &format!("/api/admin/users/{member_id}/reset"),
+            json!({}),
             Some(&owner),
         )
         .await;
-    assert_eq!(code, StatusCode::OK);
-    assert_eq!(
-        reset_link(&h, &owner, member_id).await.0,
-        StatusCode::BAD_REQUEST,
-        "a switched-off account has nothing to open"
+    assert!(
+        code == StatusCode::NOT_FOUND || code == StatusCode::METHOD_NOT_ALLOWED,
+        "{code}"
     );
+    let (open,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM password_reset")
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(open, 0);
 }
 
 #[tokio::test]
@@ -4090,10 +4045,7 @@ async fn a_reset_link_changes_the_password_once_and_signs_out_every_device() {
     let (owner, member) = two_accounts(&h).await;
     let member_id = user_id(&h, "zjef").await;
 
-    let (status, link) = reset_link(&h, &owner, member_id).await;
-    assert_eq!(status, StatusCode::OK, "{link:?}");
-    let code = link["code"].as_str().unwrap().to_string();
-    assert_eq!(link["path"], json!(format!("/reset?code={code}")));
+    let code = reset_code(&h, member_id).await;
 
     // Only the hash is stored.
     let (stored,): (String,) = sqlx::query_as("SELECT code_hash FROM password_reset")
@@ -4222,7 +4174,7 @@ async fn a_forgotten_password_is_reset_from_an_emailed_link() {
 #[tokio::test]
 async fn a_bad_reset_code_gets_one_answer_however_it_is_bad() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
+    two_accounts(&h).await;
     let member_id = user_id(&h, "zjef").await;
 
     let redeem = |code: String, ip: &'static str| {
@@ -4241,19 +4193,13 @@ async fn a_bad_reset_code_gets_one_answer_however_it_is_bad() {
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // Used.
-    let used = reset_link(&h, &owner, member_id).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let used = reset_code(&h, member_id).await;
     assert_eq!(redeem(used.clone(), "203.0.113.21").await.0, StatusCode::OK);
     let (status, body, _) = redeem(used, "203.0.113.22").await;
     assert_eq!((status, &body), (StatusCode::FORBIDDEN, &unknown));
 
     // Expired.
-    let expired = reset_link(&h, &owner, member_id).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let expired = reset_code(&h, member_id).await;
     sqlx::query("UPDATE password_reset SET expires_at = '2020-01-01T00:00:00+00:00'")
         .execute(&h.state.pool)
         .await
@@ -4262,14 +4208,8 @@ async fn a_bad_reset_code_gets_one_answer_however_it_is_bad() {
     assert_eq!((status, &body), (StatusCode::FORBIDDEN, &unknown));
 
     // Replaced by a newer link.
-    let older = reset_link(&h, &owner, member_id).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let newer = reset_link(&h, &owner, member_id).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let older = reset_code(&h, member_id).await;
+    let newer = reset_code(&h, member_id).await;
     let (status, body, _) = redeem(older, "203.0.113.24").await;
     assert_eq!((status, &body), (StatusCode::FORBIDDEN, &unknown));
 
@@ -4286,11 +4226,8 @@ async fn a_bad_reset_code_gets_one_answer_however_it_is_bad() {
 #[tokio::test]
 async fn a_short_password_does_not_spend_a_reset_link() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
-    let code = reset_link(&h, &owner, user_id(&h, "zjef").await).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    two_accounts(&h).await;
+    let code = reset_code(&h, user_id(&h, "zjef").await).await;
     let (status, _, _) = h
         .post(
             "/api/auth/reset",
@@ -4312,7 +4249,7 @@ async fn a_short_password_does_not_spend_a_reset_link() {
 #[tokio::test]
 async fn trying_reset_codes_is_throttled_by_address_and_a_real_link_clears_the_sign_in_door() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
+    two_accounts(&h).await;
 
     let mut answers = Vec::new();
     for n in 0..9 {
@@ -4346,10 +4283,7 @@ async fn trying_reset_codes_is_throttled_by_address_and_a_real_link_clears_the_s
         .await;
     assert_eq!(locked, StatusCode::TOO_MANY_REQUESTS);
 
-    let code = reset_link(&h, &owner, user_id(&h, "zjef").await).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let code = reset_code(&h, user_id(&h, "zjef").await).await;
     let (status, _, _) = h
         .post_from(
             "/api/auth/reset",
@@ -4371,17 +4305,14 @@ async fn trying_reset_codes_is_throttled_by_address_and_a_real_link_clears_the_s
 #[tokio::test]
 async fn two_factor_stays_after_a_reset() {
     let h = Harness::new().await;
-    let (owner, _) = two_accounts(&h).await;
+    two_accounts(&h).await;
     let id = user_id(&h, "zjef").await;
     sqlx::query("UPDATE app_user SET totp_secret = 'JBSWY3DPEHPK3PXP' WHERE id = ?")
         .bind(id)
         .execute(&h.state.pool)
         .await
         .unwrap();
-    let code = reset_link(&h, &owner, id).await.1["code"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let code = reset_code(&h, id).await;
     h.post(
         "/api/auth/reset",
         json!({ "code": code, "password": "a-brand-new-pass" }),
@@ -4415,7 +4346,7 @@ async fn a_reset_link_does_not_outlive_a_change_to_its_account() {
         }
     };
 
-    reset_link(&h, &owner, id).await;
+    reset_code(&h, id).await;
     assert_eq!(open(&h).await, 1);
     let (status, body, _) = h
         .put(
@@ -4427,7 +4358,7 @@ async fn a_reset_link_does_not_outlive_a_change_to_its_account() {
     assert_eq!(status, StatusCode::OK, "{body:?}");
     assert_eq!(open(&h).await, 0, "changing the password withdraws it");
 
-    reset_link(&h, &owner, id).await;
+    reset_code(&h, id).await;
     h.put(
         &format!("/api/admin/users/{id}"),
         json!({ "role": "admin" }),
@@ -4440,8 +4371,6 @@ async fn a_reset_link_does_not_outlive_a_change_to_its_account() {
 #[tokio::test]
 async fn the_reset_routes_sit_where_they_should() {
     let h = Harness::new().await;
-    let (status, _, _) = h.post("/api/admin/users/1/reset", json!({}), None).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
     let (status, _, _) = h
         .put(
             "/api/account/username",
@@ -5491,7 +5420,7 @@ async fn an_owner_makes_a_co_owner() {
     let (_, account) = h.get("/api/account", Some(&guest)).await;
     assert_eq!(account["role"], json!("owner"), "{account}");
 
-    // Neither owner switches the other off or makes them a link.
+    // Neither owner switches the other off.
     let (code, _, _) = h
         .put(
             &format!("/api/admin/users/{owner_id}"),
@@ -5500,16 +5429,6 @@ async fn an_owner_makes_a_co_owner() {
         )
         .await;
     assert_eq!(code, StatusCode::FORBIDDEN);
-    assert_eq!(
-        h.post(
-            &format!("/api/admin/users/{owner_id}/reset"),
-            json!({}),
-            Some(&guest)
-        )
-        .await
-        .0,
-        StatusCode::FORBIDDEN
-    );
 
     // An owner may step another back down.
     let (code, body, _) = h
@@ -5859,12 +5778,13 @@ async fn administrators_delete_accounts_within_their_rank() {
         "signed out at once"
     );
     for table in ["shelf", "app_setting", "session"] {
-        let (left,): (i64,) =
-            sqlx::query_as(&format!("SELECT COUNT(*) FROM {table} WHERE user_id = ?"))
-                .bind(guest_id)
-                .fetch_one(&h.state.pool)
-                .await
-                .unwrap();
+        let (left,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM {table} WHERE user_id = ?"
+        )))
+        .bind(guest_id)
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
         assert_eq!(left, 0, "{table} rows went with the account");
     }
     let (code, _, _) = h
@@ -9077,6 +8997,143 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     let res = h.router().oneshot(req).await.unwrap();
     let body = res.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
+}
+
+/// A title kept private leaves Activity, the profile and the taste match for
+/// everyone else, and stays whole for its owner. The kinds an account keeps
+/// out of activity leave it for others only.
+#[tokio::test]
+async fn a_private_title_and_unshared_kinds_stay_with_their_owner() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let zjef = someone_to_see(&h, &member).await;
+    track(&h, zjef, 9302, Some(60.0)).await;
+    watch(&h, zjef, 9302, false).await;
+
+    let names = |items: &[Value]| -> Vec<String> {
+        items
+            .iter()
+            .map(|i| i["title"]["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let mut seen = names(&activity(&h, &owner).await);
+    seen.sort();
+    assert_eq!(seen, ["Film 9301", "Film 9302"]);
+
+    let (code, body, _) = h
+        .put(
+            "/api/t/9302/library",
+            json!({ "private": true }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(names(&activity(&h, &owner).await), ["Film 9301"]);
+    let (_, library) = h.get("/api/profiles/zjef/library", Some(&owner)).await;
+    assert!(!library.to_string().contains("Film 9302"), "{library}");
+    let (_, ratings) = h.get("/api/profiles/zjef/ratings", Some(&owner)).await;
+    assert!(!ratings.to_string().contains("Film 9302"), "{ratings}");
+    // Its owner still has it all.
+    let (_, mine) = h.get("/api/activity", Some(&member)).await;
+    assert!(mine.to_string().contains("Film 9302"), "{mine}");
+    let (_, own) = h.get("/api/profiles/zjef/library", Some(&member)).await;
+    assert!(own.to_string().contains("Film 9302"), "{own}");
+
+    // Films kept out of activity: the other film goes too, for others only.
+    let (code, _, _) = h
+        .put(
+            "/api/account/privacy/shares",
+            json!({ "films": false, "shows": true, "reading": true }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (_, privacy) = h.get("/api/account/privacy", Some(&member)).await;
+    assert_eq!(privacy["shares"]["films"], json!(false), "{privacy}");
+    let (_, mine) = h.get("/api/activity", Some(&member)).await;
+    assert!(mine.to_string().contains("Film 9301"), "{mine}");
+}
+
+/// Blocking hides each account from the other and ends both follows; muting
+/// only quiets Activity; a report reaches every administrator.
+#[tokio::test]
+async fn block_mute_and_report() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    h.put("/api/profiles/zjef/follow", json!({}), Some(&owner))
+        .await;
+    assert_eq!(activity(&h, &owner).await.len(), 1);
+
+    // Muted: gone from Activity, still a profile to open.
+    let (code, _, _) = h
+        .put("/api/profiles/zjef/mute", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (code, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(profile["muted"], json!(true), "{profile}");
+    h.delete("/api/profiles/zjef/mute", Some(&owner)).await;
+    assert_eq!(activity(&h, &owner).await.len(), 1);
+
+    // Blocked: neither sees the other, and the follow is gone.
+    let (code, _, _) = h
+        .put("/api/profiles/zjef/block", json!({}), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, _) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+    let (code, _) = h.get("/api/profiles/mihai", Some(&member)).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+    assert!(activity(&h, &owner).await.is_empty());
+    let (_, people) = h.get("/api/profiles", Some(&member)).await;
+    assert!(!people.to_string().contains("\"mihai\""), "{people}");
+    let (_, privacy) = h.get("/api/account/privacy", Some(&owner)).await;
+    assert_eq!(
+        privacy["blocked"][0]["username"],
+        json!("zjef"),
+        "{privacy}"
+    );
+    h.delete("/api/profiles/zjef/block", Some(&owner)).await;
+    let (code, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(profile["following"], json!(false), "{profile}");
+
+    // A report: a reason is needed, and the owner hears of it.
+    let (code, _, _) = h
+        .post(
+            "/api/profiles/mihai/report",
+            json!({ "reason": "because" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = h
+        .post(
+            "/api/profiles/mihai/report",
+            json!({ "reason": "spam", "note": "links everywhere" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (_, feed) = h.get("/api/notifications", Some(&owner)).await;
+    assert!(feed.to_string().contains("\"report\""), "{feed}");
+    let (code, reports) = h.get("/api/admin/reports", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(reports["reports"][0]["about"], json!("mihai"), "{reports}");
+    let (code, _) = h.get("/api/admin/reports", Some(&member)).await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let id = reports["reports"][0]["id"].as_i64().unwrap();
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/reports/{id}"),
+            json!({ "handled": true }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
 }
 
 /// Whatever is wrong with a request, the API answers the guide's

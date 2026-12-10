@@ -222,13 +222,13 @@ pub fn rules_of(raw: &str) -> Rules {
 }
 
 async fn manual_titles(pool: &SqlitePool, shelf_id: i64) -> AppResult<Vec<TitleRow>> {
-    Ok(sqlx::query_as::<_, TitleRow>(&format!(
+    Ok(sqlx::query_as::<_, TitleRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {TITLE_COLUMNS}
            FROM shelf_item s
            JOIN title t ON t.id = s.title_id
           WHERE s.shelf_id = ?
           ORDER BY s.position, s.rowid"
-    ))
+    )))
     .bind(shelf_id)
     .fetch_all(pool)
     .await?)

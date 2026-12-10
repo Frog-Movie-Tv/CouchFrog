@@ -38,7 +38,7 @@
 	let { children }: { children: Snippet } = $props();
 
 	// Their own screens, without the bar: signing in or up, and the links that
-	// come by email or from an administrator.
+	// come by email.
 	const AUTH = ['/login', '/signup', '/join', '/reset', '/verify'];
 	const isAuthScreen = (path: string) => AUTH.some((p) => path.startsWith(p));
 	/** A reset or confirmation link may be for someone else, so being signed in does not skip it. */

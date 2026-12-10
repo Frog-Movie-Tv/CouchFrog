@@ -28,12 +28,14 @@ pub mod together;
 pub mod tokens;
 pub mod transfer;
 pub mod two_factor;
+pub mod v1;
 
 use axum::extract::DefaultBodyLimit;
-use axum::http::{header, HeaderValue};
+use axum::http::{header, HeaderValue, Method};
 use axum::routing::{delete, get, post, put};
 use axum::Router;
 use tower_http::compression::CompressionLayer;
+use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
@@ -138,6 +140,8 @@ pub fn router(state: AppState) -> Router {
         .route("/account/email/resend", post(account::resend_email))
         .route("/account/username", put(account::change_username))
         .route("/account/profile", put(account::set_profile))
+        .route("/account/privacy", get(account::privacy))
+        .route("/account/privacy/shares", put(account::set_shares))
         .route(
             "/account/images/{kind}",
             put(account::set_image)
@@ -164,12 +168,13 @@ pub fn router(state: AppState) -> Router {
         .route("/account/tokens", get(tokens::list).post(tokens::create))
         .route("/account/tokens/{id}", delete(tokens::revoke))
         .route("/extension/link", get(tokens::addon_link))
+        .route("/admin/reports", get(admin::reports))
+        .route("/admin/reports/{id}", put(admin::set_report))
         .route("/admin/users", get(admin::users))
         .route(
             "/admin/users/{id}",
             put(admin::update_user).delete(admin::delete_user),
         )
-        .route("/admin/users/{id}/reset", post(admin::reset_link))
         .route(
             "/admin/users/{id}/clear-profile",
             post(admin::clear_profile),
@@ -228,6 +233,15 @@ pub fn router(state: AppState) -> Router {
             "/profiles/{username}/follow",
             put(profiles::follow).delete(profiles::unfollow),
         )
+        .route(
+            "/profiles/{username}/block",
+            put(profiles::block).delete(profiles::unblock),
+        )
+        .route(
+            "/profiles/{username}/mute",
+            put(profiles::mute).delete(profiles::unmute),
+        )
+        .route("/profiles/{username}/report", post(profiles::report))
         .route("/profiles/{username}/images/{kind}", get(profiles::image))
         .route(
             "/profiles/{username}/badges/{id}/{size}",
@@ -289,8 +303,28 @@ pub fn router(state: AppState) -> Router {
         .fallback(no_such_api)
         .layer(axum::middleware::from_fn(json_errors));
 
+    // The versioned API for people's own programs: a personal token and
+    // nothing else, so any origin may call it (CORS without credentials).
+    let v1 = Router::new()
+        .route("/me", get(ext::me))
+        .route("/resolve", post(ext::resolve))
+        .route("/log", post(ext::log))
+        .route("/undo", post(ext::undo))
+        .route("/library", get(v1::library))
+        .route("/t/{id}", get(v1::title))
+        .route("/openapi.json", get(v1::openapi))
+        .fallback(no_such_api)
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods([Method::GET, Method::POST])
+                .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+                .max_age(std::time::Duration::from_secs(86_400)),
+        );
+
     Router::new()
         .nest("/api", api)
+        .nest("/v1", v1)
         .route("/img/{size}/{*path}", get(images::proxy))
         .route("/healthz", get(meta::healthz))
         .route("/readyz", get(meta::readyz))
