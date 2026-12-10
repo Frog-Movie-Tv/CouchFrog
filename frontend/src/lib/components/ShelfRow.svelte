@@ -168,6 +168,7 @@
 	bind:this={root}
 	class="shelfrow"
 	href={link ? `/shelves/${shelf.id}` : undefined}
+	draggable={link ? 'false' : undefined}
 	aria-label={link ? shelf.name : undefined}
 	use:contextMenu={link ? menu : undefined}
 	style:--glow={shelf.accent ?? undefined}
@@ -253,6 +254,9 @@
 		color: inherit;
 		text-decoration: none;
 		outline: none;
+		/* A held shelf opens its menu; it never starts a drag or a selection. */
+		-webkit-user-drag: none;
+		user-select: none;
 		animation: fill 520ms var(--spring) calc(var(--row) * 60ms) backwards;
 	}
 
@@ -764,6 +768,22 @@
 		.face,
 		.spine {
 			scroll-snap-align: start;
+		}
+
+		/* The ledge runs as wide as the row the books scroll in, so no book
+		   ever stands past its end. */
+		.bay :global(.ledge) {
+			margin: 0 -14px;
+		}
+
+		/* A held book comes up only as far as the row has room, and its name
+		   stays on its spine: a label over it would be cut off by the row. */
+		a.shelfrow .spine:hover {
+			transform: translateY(-10px);
+		}
+
+		.peek {
+			display: none;
 		}
 
 		.header .count,

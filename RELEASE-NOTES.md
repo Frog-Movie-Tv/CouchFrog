@@ -143,6 +143,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Switching between Library and Bookshelf shows the right titles straight
   away.
 
+- On a phone, an opened shelf stands on the same slim ledge as on Shelves,
+  and a book you hold stays on its shelf.
+
 - Adult titles stay out of search, people's credits and related titles,
   including ones written in Japanese.
 

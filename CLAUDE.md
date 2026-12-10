@@ -765,7 +765,10 @@ part you are about to touch; change it when the code changes.
   set; the name over a book floats in the room above the shelf, never over
   its neighbours. Every shelf stands on a floating ledge (`Ledge.svelte`),
   the Shelves page's and the Bookshelf's alike, with no case around it; an
-  opened shelf keeps a plank deep enough for each title's card. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
+  opened shelf keeps a plank deep enough for each title's card on a
+  computer, and on a phone stands on the same ledge with the names under it.
+  A held book on a phone's Shelves page lifts only as far as its scrolling
+  row has room, with no label over it, which the row would cut off. Opening a shelf zooms in from the row clicked (`--zoom-x`/`--zoom-y`
   on `<html>`, `data-zoom` for the transition's length): its data comes from
   `lib/bookcase.ts`, read on hover, because a zoom into a spinner shows
   nothing. Only that shelf's books are named for the view transition; naming
