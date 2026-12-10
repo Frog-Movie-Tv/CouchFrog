@@ -761,6 +761,30 @@ test('a name sorts from A, and Back from a title keeps the filters', async ({ pa
 	clearLibrary(testInfo.project.name);
 });
 
+test('Back while a title is still opening keeps the list', async ({ page }, testInfo) => {
+	// A slow phone: the page-change animation takes half a second to start,
+	// and the title's page is drawn only after it does.
+	await page.addInitScript(() => {
+		if (!document.startViewTransition) return;
+		document.startViewTransition = ((update: () => void) => {
+			const done = new Promise<void>((r) => setTimeout(r, 500)).then(update);
+			return { finished: done, ready: done, updateCallbackDone: done, skipTransition() {} };
+		}) as unknown as typeof document.startViewTransition;
+	});
+	await signIn(page);
+	seedLibrary(testInfo.project.name);
+	await page.goto('/library');
+	await expect(titles(page)).toHaveCount(5);
+
+	await titles(page).first().click();
+	await expect(page).toHaveURL(/\/t\/\d+/);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/library$/);
+	await page.waitForTimeout(1500);
+	await expect(titles(page)).toHaveCount(5);
+	clearLibrary(testInfo.project.name);
+});
+
 /** A title page's answer as the server would give it, with `extra` on top. */
 function titleAnswer(id: number, kind: 'movie' | 'tv', name: string, extra: object) {
 	return {

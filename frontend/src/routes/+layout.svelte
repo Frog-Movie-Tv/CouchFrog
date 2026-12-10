@@ -118,6 +118,21 @@
 	});
 
 	onNavigate((navigation) => {
+		// SvelteKit writes the new address, waits for this hook, and only then
+		// draws the page, without asking whether a newer navigation finished in
+		// the meantime. Back pressed while a title was still opening came back
+		// first (a step within the library waits for nothing here), and the
+		// title was then drawn over the library under the library's address.
+		// Such a navigation ends aborted: draw what the address says.
+		navigation.complete.catch(() => {
+			if (page.url.pathname === location.pathname) return;
+			void goto(location.pathname + location.search + location.hash, {
+				replaceState: true,
+				noScroll: true,
+				keepFocus: true
+			}).catch(() => {});
+		});
+
 		if (!document.startViewTransition) return;
 		// A step on the same page (a filter, a menu opening) is not a new page.
 		if (navigation.from?.url.pathname === navigation.to?.url.pathname) return;
