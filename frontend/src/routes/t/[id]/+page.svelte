@@ -8,6 +8,7 @@
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
+	import DatePicker from '#lib/components/DatePicker.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
 	import Scores from '#lib/components/Scores.svelte';
@@ -795,18 +796,18 @@
 </script>
 
 {#snippet dayEdit(label: string, edge: 'started' | 'finished', day: string)}
-	<label class="day-edit">
+	<span class="day-edit">
 		<span class="faint">{label}</span>
-		<span class="day">{prettyDate(day)}</span>
-		<input
-			type="date"
+		<DatePicker
+			inline
 			value={day}
 			max={today}
-			aria-label="{label} {prettyDate(day)}, change the day"
-			onclick={(e) => e.currentTarget.showPicker?.()}
-			onchange={(e) => moveDay(edge, e.currentTarget.value)}
-		/>
-	</label>
+			label="{label}, change the day"
+			onchange={(next) => moveDay(edge, next)}
+		>
+			<span class="day">{prettyDate(day)}</span>
+		</DatePicker>
+	</span>
 {/snippet}
 
 <svelte:head>
@@ -2242,11 +2243,8 @@
 
 	/* A day reads as text; the whole of it opens the date picker. */
 	.day-edit {
-		position: relative;
 		display: inline-flex;
 		gap: 4px;
-		border-radius: 6px;
-		cursor: pointer;
 	}
 
 	.day-edit .day {
@@ -2257,15 +2255,6 @@
 	.day-edit:hover .day,
 	.day-edit:focus-within .day {
 		color: var(--accent);
-	}
-
-	.day-edit input {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		opacity: 0;
-		cursor: pointer;
 	}
 
 	.rewatched {

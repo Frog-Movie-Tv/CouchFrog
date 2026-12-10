@@ -2,6 +2,7 @@
 	import { backCloses } from '#lib/layers.svelte';
 	import { fly, fade } from 'svelte/transition';
 	import Icon from './Icon.svelte';
+	import DatePicker from './DatePicker.svelte';
 	import { localDay } from '#lib/day';
 	import { whenWatched, type WhenMode } from '#lib/when.svelte';
 	import { api } from '#lib/api';
@@ -139,10 +140,10 @@
 		</div>
 
 		{#if mode === 'date'}
-			<label class="date">
+			<div class="date">
 				<span>Date</span>
-				<input class="input" type="date" max={today} bind:value={date} />
-			</label>
+				<DatePicker label="Date watched" max={today} bind:value={date} />
+			</div>
 		{/if}
 
 		{#if pending.extras.length}
@@ -337,10 +338,6 @@
 		margin-bottom: 14px;
 		font-size: 0.8rem;
 		color: var(--text-dim);
-	}
-
-	.date input {
-		color-scheme: inherit;
 	}
 
 	.actions {
