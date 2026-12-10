@@ -36,5 +36,13 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   piece of work, wherever dates and zones are read.
 - **The database file does not shrink.** SQLite reuses freed pages; a
   `VACUUM` with the instance stopped gives the space back.
+- **Back pressed while a title is still opening can leave its page up.** On
+  a slow phone the opening's view transition (`onNavigate` in
+  `+layout.svelte`) can finish after Back's, so the title's page stays on
+  screen under Library's address. CI's phone run of `a name sorts from A,
+  and Back from a title keeps the filters` catches it about one run in
+  three since 2026-12-10; it never reproduced on a desktop machine. Its
+  failure leaves the serial suite's library seeded, so the retry of
+  `creating the account signs you straight in` fails as well.
 - **One AniList test is flaky.** `a_tmdb_outage_is_retried_not_left_for_the_person`
   races other tests over account 1's sync flag; it passes on a rerun.
