@@ -241,6 +241,10 @@ async fn collection_parts(state: &AppState, user_id: i64, collection_id: i64) ->
         _ => Vec::new(),
     };
     shows.retain(|show| crate::franchise::fits(show, &parts));
+    // A show joins by its name alone, so it must also be worth listing
+    // anywhere: Heat (1995) found three unrelated shows called HEAT, with
+    // two, seven and no votes. The films are TMDB's own word and stay.
+    crate::routes::search::listed(state, user_id, &mut shows, "").await?;
     let mut parts = models::unique_items(parts.into_iter().chain(shows).collect());
     parts.sort_by_key(|p| p.year.unwrap_or(9999));
     crate::routes::search::annotate_library(state, user_id, &mut parts).await?;

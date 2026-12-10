@@ -405,6 +405,16 @@
 		margin-top: 44px;
 	}
 
+	/* On a phone the filters go under the heading rather than squeezing it
+	   letter by letter. */
+	.section-head {
+		flex-wrap: wrap;
+	}
+
+	.section-head h2 {
+		overflow-wrap: normal;
+	}
+
 	.tools {
 		display: flex;
 		align-items: center;

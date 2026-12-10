@@ -489,8 +489,39 @@ pub async fn add(
         let marked = mark_watched(state, user_id, &out.added, marking, true).await?;
         out.marked = marked.marked;
         out.not_out = marked.skipped;
+    } else {
+        list_episodes_behind(state, user_id, &out.added).await?;
     }
     Ok(out)
+}
+
+/// A show's episodes are what Continue watching, the calendar and
+/// notifications read, so one just added has them listed now rather than at
+/// the worker's next pass. Behind the answer: a studio's hundred titles never
+/// wait on TMDB.
+async fn list_episodes_behind(state: &AppState, user_id: i64, added: &[i64]) -> AppResult<()> {
+    let mut shows = Vec::new();
+    for &id in added {
+        if catalog::get_title(&state.pool, id).await?.kind == "tv" {
+            shows.push(id);
+        }
+    }
+    if shows.is_empty() || !state.tmdb.is_configured() {
+        return Ok(());
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        for id in shows {
+            if let Err(e) = catalog::ensure_episodes(&state, id, None).await {
+                tracing::warn!(title = id, error = %e, "could not list its episodes");
+                continue;
+            }
+            if let Err(e) = crate::release::reconcile(&state.pool, user_id, id).await {
+                tracing::warn!(title = id, error = %e, "status refresh failed");
+            }
+        }
+    });
+    Ok(())
 }
 
 /// Refuse a request naming nothing, or more than one library holds.
