@@ -146,6 +146,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - On a phone, an opened shelf stands on the same slim ledge as on Shelves,
   and a book you hold stays on its shelf.
 
+- A show you add with + is in Continue watching and on your Calendar
+  straight away.
+
+- A film's collection lists only its own films and shows, not every show of
+  the same name.
+
+- The welcome's second step opens at its top, and a person's Filmography
+  heading stays in one piece on a phone.
+
 - Adult titles stay out of search, people's credits and related titles,
   including ones written in Japanese.
 

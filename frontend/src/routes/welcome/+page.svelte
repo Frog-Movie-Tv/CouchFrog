@@ -19,6 +19,13 @@
 		await settings.save();
 		await goto(to, { replace: true });
 	}
+
+	/** Each step starts at its top: the first is taller than a phone's screen,
+	 *  and the second would otherwise open scrolled past its heading. */
+	function show(next: 1 | 2) {
+		step = next;
+		window.scrollTo({ top: 0 });
+	}
 </script>
 
 <svelte:head>
@@ -76,7 +83,7 @@
 
 		<div class="actions">
 			<button class="btn ghost" onclick={() => finish('/')}>Skip</button>
-			<button class="btn primary" onclick={() => (step = 2)}>
+			<button class="btn primary" onclick={() => show(2)}>
 				Continue <Icon name="chevron-right" size={16} />
 			</button>
 		</div>
@@ -108,7 +115,7 @@
 		</div>
 
 		<div class="actions">
-			<button class="btn ghost" onclick={() => (step = 1)}>
+			<button class="btn ghost" onclick={() => show(1)}>
 				<Icon name="chevron-left" size={16} /> Back
 			</button>
 			<button class="btn ghost" onclick={() => finish('/')}>Later</button>
