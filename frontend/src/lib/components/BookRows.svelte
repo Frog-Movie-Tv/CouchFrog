@@ -344,6 +344,66 @@
 		content: '';
 	}
 
+	/* On a phone each row stands on the Shelves page's floating ledge (as
+	   `Ledge.svelte` draws it), with its titles' names under it, so an opened
+	   shelf looks as it did in the bookcase. */
+	@media (max-width: 720px) {
+		.cell {
+			background-size: 100% calc(100% - 52px);
+		}
+
+		.first .ledge::before,
+		.last .ledge::after {
+			content: none;
+		}
+
+		.top {
+			height: 6px;
+			background: linear-gradient(
+				180deg,
+				color-mix(in srgb, var(--text) 30%, var(--bg)),
+				color-mix(in srgb, var(--text) 12%, var(--bg))
+			);
+			box-shadow:
+				inset 0 1px 0 var(--shine),
+				0 16px 22px -10px rgb(0 0 0 / 0.75);
+		}
+
+		.first .top {
+			margin-left: 4px;
+			border-radius: 3px 0 0 3px;
+		}
+
+		.last .top {
+			margin-right: 4px;
+			border-radius: 0 3px 3px 0;
+		}
+
+		.first.last .top {
+			border-radius: 3px;
+		}
+
+		.front {
+			height: 46px;
+			min-height: 0;
+			padding: 9px 11px 0;
+			background: none;
+			box-shadow: none;
+		}
+
+		.front::before {
+			content: none;
+		}
+
+		.card {
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: none;
+			box-shadow: none;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.book,
 		.sheen .front::before {
