@@ -9,7 +9,16 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Tree Frog —
+## Upcoming — Rain Frog —
+
+In progress.
+
+## [2.0.0] — Tree Frog — 2026-12-11
+
+CouchFrog 2.0. Open to everyone, with a new name, cleaner lists and a calmer
+title page.
+
+![Home in the Glass theme](docs/screenshots/home-desktop-glass.jpg)
 
 ### Highlights
 
@@ -19,13 +28,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   are in. Follow people to see what they watch.
 
 - **Meet CouchFrog.** A new name and a new wordmark, with a sharper frog
-  for the icon, the tab and the toolbar. Links you share now show a card
-  of their own.
+  for the icon, the tab and the toolbar. Links you share show a card of
+  their own, with the title's name, picture and description.
+
+- **Yours to keep.** Choose who sees your profile (everyone, members, the
+  people you follow or only you), and keep your library, ratings or stats
+  to yourself. Any title can stay private from its "…" menu, and you choose
+  whether your films, shows and reading appear in Activity. Mute, block or
+  report someone from the "…" beside Follow on their profile.
 
 - **Cleaner lists.** Search, Trending, recommendations, people's pages and
   Airing leave out shorts, music videos, making-ofs, talk shows and titles
-  almost nobody has seen. Anything in your library always stays. A manga's
-  volumes no longer fill Books, they are under Manga.
+  almost nobody has seen, and adult titles stay out everywhere. Anything in
+  your library always stays. Books show one card for a series of volumes,
+  and manga live under Manga.
 
 - **A calmer title page.** Status, rating, favourite and shelves sit together,
   with everything else, Remove last, behind one "…". On a phone the logo,
@@ -38,72 +54,79 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   the collection: sequels, prequels, side stories and films, each marked
   with how it relates. Redline included.
 
+- **Three new themes.** Pond in CouchFrog's own greens, Ember for late
+  nights, and Aurora, whose northern lights drift slowly by. Poster light,
+  in Settings → Appearance, lets a title's page glow in its poster's
+  colours. Dark and Light make way; whoever used them moves to Glass and
+  Glass Light.
+
 ### Improvements
 
 - **Search that keeps going.** A name finds films and shows twenty at a
   time each, and more arrive as you scroll, with no button to press.
 
-- **Say what happened.** Reporting someone asks why and what happened, and
-  administrators read it with the report.
-
-- **Emails with the picture.** A new episode or film in your inbox comes
-  with its picture, as on your phone.
-
 - **A calendar of our own.** Picking a day, when you watched something, when
   it started or finished, or when an event opens, uses a calendar that matches
   the rest of the app. On a phone it opens from the bottom of the screen.
 
+- **Notifications by email.** Choose which notifications also come by
+  email, kind by kind, in Settings. A new episode or film comes with its
+  picture, as on your phone, in an email that wears CouchFrog's look.
+
+- **More time slots on Airing.** Many more shows get a time, soaps and
+  weekly shows included, and Airing opens faster.
+
 - Forgot your password? Sign-in sends a link to your email that sets a new
-  one, and only you can ask for it. You can also show the password as you type it, and sign in with
-  your username or your email.
+  one, and only you can ask for it. You can also show the password as you
+  type it, and sign in with your username or your email.
 
-- Links to a title show its name, picture and description, and search
-  engines find every title on its own page.
+- Every account has an email. If yours has none, CouchFrog asks for it the
+  next time you open it: it gets you back in if you forget your password.
+  Open the link it sends to carry on.
 
-- On a phone, the tab bar is there before you sign in too: Home, Search,
-  Airing and About.
+- People lists everyone whose profile you can see, the people you follow
+  first. Activity shows everyone or only the people you follow, and you
+  hear when someone starts following you.
 
-- Privacy and Terms say who runs CouchFrog, which services handle your
-  data and why, and which law applies.
-
-- Every account has an email now. If yours has none, CouchFrog asks for it
-  the next time you open it: it gets you back in if you forget your
-  password. Open the link it sends to carry on.
-
-- A status page shows at a glance whether CouchFrog and the services it
-  reads from are up, with the last day of checks.
-
-- An API guide explains personal tokens, with examples for logging what
-  you watch from your own scripts, and a place to try each call. Find it
-  beside your tokens in Settings → Connections.
+- Reporting someone asks why and what happened, and administrators read it
+  with the report.
 
 - Your calendar, anywhere: Settings → Connections gives you a private
   address for Google Calendar, Outlook or Apple Calendar with everything
   you follow.
 
-- Choose who sees your profile (everyone, members, the people you follow
-  or only you) and keep your library, ratings or stats to yourself, in
-  Settings → Account → Privacy.
+- A status page shows at a glance whether CouchFrog and the services it
+  reads from are up, with each service's uptime over the last day.
 
-- Three new themes: Pond in CouchFrog's own greens, Ember for late
-  nights, and Aurora, whose northern lights drift slowly by. Dark and
-  Light make way; whoever used them moves to Glass and Glass Light.
-- Poster light, in Settings → Appearance, lets a title's page glow in its
-  poster's colours.
-- Theme previews show each theme as it really looks.
+- An API guide explains personal tokens, with examples for logging what
+  you watch from your own scripts, and a place to try each call. The API
+  has a versioned home at `/v1`: read your library and any title with a
+  personal token, from any site. Find the guide beside your tokens in
+  Settings → Connections; the footer and About link to it and to the
+  status page.
 
-- Shelves float on a slim lit ledge, on Shelves and on your Bookshelf
-  alike. Each ends in an empty spine with room for one more, books of a
-  kind stand at one height, and a spine's name reads on any cover.
+- Search engines find every title on its own page.
 
-- Cast and people without a photo show their initials over a soft crop of
-  the title's picture, so a row of them never repeats one poster.
+- On a phone, the tab bar is there before you sign in too: Home, Search,
+  Airing and About.
 
-- Statuses wear a quiet icon of their own instead of a coloured dot, and
-  the colour shows only on the one you chose.
+- The front page is roomier: the bar spans the page with signing in at its
+  right, and the features stand out. Sign in and Sign up have a way back
+  to it.
+
+- Privacy and Terms say who runs CouchFrog, which services handle your data
+  and why, and which law applies. The short version comes first, then
+  numbered sections, and a way to write to us at the end.
+
+- The footer links to CouchFrog's code on GitHub.
 
 - Search has an Anime tab, and finds anime by their English, romaji or
-  Japanese names. A tab with nothing on it says where the results are.
+  Japanese names, a series before its specials. Search filters by country,
+  and Anime and Manga by format; each kind of result offers only the
+  filters that fit it.
+
+- A search tab with nothing on it says where the results are, and Manga,
+  Books, People, Characters and Studios ask for a name to look for.
 
 - Ctrl K remembers what you searched for and opened lately, and can search
   everything for what you typed.
@@ -111,47 +134,54 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Posters in search show their buttons when you point at them. On a phone,
   hold a poster for the same choices.
 
-- A title's cast starts with top billing and shows twelve, then Show all.
-
 - Library filters and sorting change at once. Search shows films and shows
   without waiting for books, which follow as they arrive.
+
+- Theme previews show each theme as it really looks.
+
+- Shelves float on a slim lit ledge, on Shelves and on your Bookshelf
+  alike. Each ends in an empty spine with room for one more, books of a
+  kind stand at one height, and a spine's name reads on any cover.
+
+- Statuses wear a quiet icon of their own, each in its own colour: in the
+  Library, on cards, in the status picker and in edit mode.
+
+- Cast and people without a photo show their initials over a soft crop of
+  the title's picture, so a row of them never repeats one poster.
 
 - People and studios without a picture of their own show their best-known
   title, marked Actor, Director, Studio and so on.
 
-- Activity's days read like the rest of Frog: the day's name with its date
-  beside it, on glass only while it rides under the bar.
+- A title's cast starts with top billing and shows twelve, then Show all.
 
-- Events are simpler: the countdown, the title and when it opens. When
-  it reaches zero, a little confetti on Home, and a week later it is gone.
-  With more than one on, choose which Home shows. Every event has its own
-  Opening Night badge, its poster in gold.
+- Completing something marks it watched today and puts it in your diary.
+  Change the day right on the title's page by clicking Started, Finished
+  or Watched.
 
-- The front page is roomier: the bar spans the page with signing in at its right, and the features stand out.
+- A film or show that is not out yet goes on your Watchlist.
 
-- Sign in and Sign up have a way back to the front page.
+- Chapters are one control on a book or manga page: a step either way, the
+  chapter in the middle, and a book's total set by tapping it.
 
-- Completing something no longer asks when: it is watched today and shows in your diary. Change the day right on the title's page by clicking Started, Finished or Watched.
-
-- Emails from CouchFrog wear its look, with the frog and one clear button.
-
-- Privacy and Terms are easier to read: the short version first, then numbered sections, and a way to write to us at the end.
-
-- The footer links to CouchFrog's code on GitHub, and About links to the status page and the API.
-
-- The status page shows each service's uptime over the last day at a glance, and the API guide reads like documentation, covering only what you can call with a personal token.
-
-- Activity shows everyone or only the people you follow.
-
-- Choose which notifications also come by email, kind by kind, in Settings.
-
-- Hear when someone starts following you.
-
-- Chapters are one control on a book or manga page: a step either way, the chapter in the middle, and a book's total set by tapping it.
+- Books and manga share their words: Reading, Plan to read, Completed, On
+  hold and Dropped.
 
 - Rating is a star until you give a score.
 
-- Books and manga share their words: Reading, Plan to read, Completed, On hold and Dropped.
+- Activity's days read like the rest of CouchFrog: the day's name with its
+  date beside it, on glass only while it rides under the bar.
+
+- Events are simpler: the countdown, the title and when it opens. When it
+  reaches zero, a little confetti on Home, and a week later it is gone.
+  With more than one on, choose which Home shows. Every event has its own
+  Opening Night badge, its poster in gold.
+
+- Anime and manga that only AniList lists count towards World Tour and
+  Subtitles On.
+
+- An empty library shows how to fill it.
+
+- A profile without a banner starts higher up the page.
 
 ### Fixes
 
@@ -162,16 +192,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   shows airing that day are checked more often, so new episodes arrive on
   time.
 
-- The welcome shows once, however you leave it.
+- The welcome shows once, however you leave it, and its second step opens
+  at its top.
 
-- Sign in and sign up show the frog in the middle, without a line under the
-  name, and their links in the frog's green.
+- Sign in and sign up show the frog in the middle, with their links in the
+  frog's green.
 
-- The trailer behind a title plays without YouTube's pause button or its
-  title ever showing over the picture.
+- The trailer behind a title plays with only the picture showing.
 
 - A title's started and finished days appear as soon as you change its
-  status, without a reload.
+  status.
 
 - A rewatch can be taken back: tap Rewatched on a title, or use its "…"
   menu.
@@ -187,79 +217,32 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A show you add with + is in Continue watching and on your Calendar
   straight away.
 
-- A film's collection lists only its own films and shows, not every show of
-  the same name.
+- A film's collection lists only its own films and shows.
 
-- The welcome's second step opens at its top, and a person's Filmography
-  heading stays in one piece on a phone.
-
-- Adult titles stay out of search, people's credits and related titles,
-  including ones written in Japanese.
+- A person's Filmography heading stays in one piece on a phone.
 
 - A profile lists what someone is reading under Reading now, apart from
   what they are watching. Recently added on Home holds films and shows,
   like the Library.
 
-- Based on arrives on a title's first visit without a reload, leads with
-  the work it was made from, and no longer blinks when you tick an
-  episode.
+- Based on arrives on a title's first visit, leads with the work it was
+  made from, and stays put when you tick an episode.
 
 - A dismissed update note stays dismissed after a reload.
 
-- The Bookshelf's bookend takes the shelf's colour instead of a bright bar
-  in the accent.
+- The Bookshelf's bookend takes the shelf's colour.
 
 - Airing on a phone fits its filters in three rows.
 
-- The logo and icons update as soon as CouchFrog does, instead of an older frog lingering.
+- The logo and icons update as soon as CouchFrog does.
 
-- Airing gives a time to many more shows, such as soaps and weekly shows that used to read time TBA.
+- On a phone, switching a profile's tabs keeps your place.
 
-- On a phone, switching a profile's tabs keeps your place instead of jumping back to the top.
-
-- The Delighted and Bow icons lose a stray square on the frog's face.
-
-- Each status's icon wears its own colour: in the Library, on cards, in the status picker and in edit mode.
-
-- People lists everyone whose profile you can see, the people you follow first, so nobody has to be searched for.
+- The Delighted and Bow icons show the frog's face clean.
 
 - Activity's Following shows only the people you follow.
 
-- Airing opens faster.
-
-- Keep any title to yourself from its … menu: it stays out of Activity, your profile and taste matches.
-
-- Choose whether your films, shows and reading appear in Activity, in Settings → Account → Privacy.
-
-- Mute, block or report someone from the … beside Follow on their profile.
-
-- Search filters by country, and Anime and Manga by format. Each kind of result offers only the filters that fit it.
-
-- Anime and manga only AniList lists count towards World Tour and Subtitles On.
-
-- The API has a versioned home at `/v1`: read your library and any title with a personal token, from any site, with an OpenAPI description.
-
-- A mistyped address says there is nothing there, instead of asking you to
-  sign in.
-
-- Books shows one card for a series of volumes, and leaves a manga to Manga
-  however its name is written.
-
-- A film or show that is not out yet goes on your Watchlist, without
-  offering Watching or Completed.
-
-- A film's collection no longer lists unrelated shows that share its name.
-
-- Anime search puts a series before its specials.
-
-- Search's Manga, Books, People, Characters and Studios ask for a name
-  instead of looking switched off.
-
-- An empty library shows how to fill it, without filters for nothing.
-
-- A profile without a banner starts higher up the page.
-
-- The API answers every error as JSON, in plain words.
+- A mistyped address says there is nothing there.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
@@ -1597,6 +1580,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.0.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.0.0
 [1.11.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.11.1
 [1.11.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.11.0
 [1.10.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.10.1
