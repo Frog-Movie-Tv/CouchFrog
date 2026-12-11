@@ -28,6 +28,29 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   the pair), and a page for a book's author.
 - **Drop retired tables and columns** in the release after 2.0: `invite`,
   `episode_state.rating`, `airing_state.shows`, `event_title`.
+- **Read a preview on a book's page.** Google's embedded viewer opens a
+  book by ISBN without a key, but it loads a script from google.com at run
+  time, which the no-runtime-CDN rule and the CSP both refuse today. The
+  owners decide whether a click-to-load viewer is worth that exception;
+  until then the page links to Google Books.
+- **Search:** forgive a typo ("intersteller"): TMDB and Open Library match
+  whole words only, so it needs a second ask with the nearest known name.
+  Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
+  Library's `offset`); they stop at the first today. Link a book's card to
+  its film in the list itself, not only on the two pages.
+- **Textbooks Open Library does not file as one** still show in a book
+  search ("calculus" keeps six). It needs a second signal, such as the
+  publisher being an academic house.
+- **Shown nowhere yet, already in the answers:** a season's overview and
+  poster, an episode's TMDB score, videos that are not trailers, TMDB's
+  keywords, AniList's tags and rankings, a collection's overview.
+- **One reading of each provider answer.** AniList's display name is worked
+  out in three places (`media::name_of`, `client::media_name`, inline in
+  `routes/browse.rs`), its picture path in two, TMDB's credits are read
+  three times and `release_dates` twice.
+- **The 2.0 look-through:** every page as a visitor and signed in, on a
+  phone and a desktop, in all five themes, for spacing, type sizes, button
+  styles and empty, loading and error states.
 
 ## Known issues
 
