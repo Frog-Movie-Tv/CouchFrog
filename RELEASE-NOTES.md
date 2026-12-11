@@ -149,6 +149,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Back from a title always brings the list back, even when pressed while
   the title is still opening.
 
+- The trailer behind a title plays without YouTube's pause button or its
+  title ever showing over the picture.
+
+- A title's started and finished days appear as soon as you change its
+  status, without a reload.
+
+- A rewatch can be taken back: tap Rewatched on a title, or use its "…"
+  menu.
+
 - The links at the foot of every page sit in two even rows on a phone.
 
 - Switching between Library and Bookshelf shows the right titles straight

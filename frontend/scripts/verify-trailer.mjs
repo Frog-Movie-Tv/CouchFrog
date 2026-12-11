@@ -141,7 +141,14 @@ async function sample() {
 		video = await frame
 			.evaluate(() => {
 				const v = document.querySelector('video');
-				const button = document.querySelector('.ytp-large-play-button');
+				// The big play button, and the newer player's own controls: a
+				// pause button in the middle and the title along the top, which
+				// it draws for the first seconds of playing even with controls off.
+				const buttons = [
+					'.ytp-large-play-button',
+					'.ytwPlayerMiddleControlsHost',
+					'.ytwPlayerTopControlsContainerWithLeftContent'
+				].map((q) => document.querySelector(q));
 				const shown = (el) => {
 					if (!el) return false;
 					const s = getComputedStyle(el);
@@ -153,7 +160,7 @@ async function sample() {
 				return {
 					time: v ? v.currentTime : null,
 					paused: v ? v.paused : null,
-					button: shown(button)
+					button: buttons.some(shown)
 				};
 			})
 			.catch(() => null);
@@ -201,7 +208,8 @@ for (const [kind, tmdb] of TITLES) {
 	await page.locator('.hero').waitFor();
 
 	// 1. The start.
-	const start = await watch(9000, `${kind}-start`);
+	// The picture lifts six seconds into playing, past YouTube's own controls.
+	const start = await watch(14000, `${kind}-start`);
 	const firstUp = start.findIndex((s) => s.lifted);
 	const buttonSeen = start.some((s) => s.video?.button);
 	check(
@@ -247,7 +255,7 @@ for (const [kind, tmdb] of TITLES) {
 		down >= 0 ? `after ${((stopped[down].t - stopped[0].t) / 1000).toFixed(1)} s` : 'never'
 	);
 	await player().evaluate(() => document.querySelector('video')?.play());
-	const resumed = await watch(4000, `${kind}-resumed`);
+	const resumed = await watch(9000, `${kind}-resumed`);
 	check(
 		'and comes back once it plays',
 		resumed.some((s) => s.lifted)
@@ -255,20 +263,37 @@ for (const [kind, tmdb] of TITLES) {
 	check('never over the button meanwhile', honest([...stopped, ...resumed], false).length === 0);
 
 	// 3. The loop: near the end, it goes back to the start covered.
-	const near = await player().evaluate(() => {
-		const v = document.querySelector('video');
-		if (!v || !v.duration) return false;
-		v.currentTime = Math.max(0, v.duration - 3.6);
-		return true;
-	});
+	// Through the player, as the page itself seeks, and far enough from the
+	// end for it to load what is left: a seek into the last seconds, or the
+	// video's own time set underneath YouTube, leaves it stalled there in a
+	// headless browser, which no viewer ever meets.
+	const length = await player().evaluate(() => document.querySelector('video')?.duration ?? 0);
+	const near = length > 30;
+	if (near)
+		await page.evaluate((at) => {
+			document
+				.querySelector('.ambient iframe')
+				?.contentWindow?.postMessage(
+					JSON.stringify({ event: 'command', func: 'seekTo', args: [at, true] }),
+					'*'
+				);
+		}, length - 15);
 	if (!near) {
 		check('the loop', false, 'no duration to seek near');
 		continue;
 	}
-	const loop = await watch(9000, `${kind}-loop`);
+	const loop = await watch(30000, `${kind}-loop`);
 	// Where it went back to the start.
 	const back = loop.findIndex((s) => s.video && (s.video.time ?? 99) < FROM + 2);
 	const backUp = loop.findIndex((s, i) => back >= 0 && i >= back && s.lifted);
+	check('never over the button through the loop', honest(loop).length === 0);
+	if (back < 0 && loop.some((s) => !s.video)) {
+		// YouTube stops serving a headless browser about a minute into a
+		// video and answers an error, and the page drops the trailer for its
+		// picture. A viewer's browser plays on, so the loop is not checked.
+		console.log('    (loop not checked: YouTube stopped serving this browser before the end)');
+		continue;
+	}
 	check('the loop goes back to the start', back >= 0);
 	check('covered as it does', back >= 0 && !loop[back].lifted);
 	check(
@@ -276,7 +301,6 @@ for (const [kind, tmdb] of TITLES) {
 		backUp > back,
 		backUp > 0 ? `video at ${loop[backUp].video?.time?.toFixed(1)} s` : ''
 	);
-	check('never over the button through the loop', honest(loop).length === 0);
 }
 
 await browser.close();

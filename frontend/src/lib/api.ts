@@ -749,6 +749,11 @@ export const api = {
 	/** Watched it again: another watch of a film, another time through a show. */
 	rewatch: (titleId: number, body: { watched_at?: string; undated?: boolean }) =>
 		send<{ history: TitleHistory | null }>('POST', `/api/t/${titleId}/rewatch`, body),
+	/** Take back the last time through; `taken` is what Undo sends back. */
+	takeBackRewatch: (titleId: number) =>
+		send<{ history: TitleHistory | null; taken: unknown }>('DELETE', `/api/t/${titleId}/rewatch`),
+	restoreRewatch: (titleId: number, taken: unknown) =>
+		send<{ history: TitleHistory | null }>('POST', `/api/t/${titleId}/rewatch/restore`, taken),
 
 	/**
 	 * `at` puts back a watch exactly as it was, for undo; `restore` puts back
