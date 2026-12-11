@@ -11,6 +11,10 @@
 //! - AniList's id, from `title_external` or `anime_map`. TMDB's one long show
 //!   is several AniList entries; the first one scores the show.
 //! - MyAnimeList's id, from AniList, for what TMDB has no entry for at all.
+//! - For an anime nobody has mapped yet (a new film, a new show), AniList's
+//!   entry by name: only the one entry whose name is the title's, in the same
+//!   year and of the same form (`by_name`). An AniList entry is never linked
+//!   this way; it only lends its score.
 //!
 //! MDBList carries IMDb, Rotten Tomatoes, Metacritic and the rest. Its free
 //! tier allows 1,000 requests a day, so the worker looks at a few titles at a
@@ -224,14 +228,15 @@ async fn ids_of(pool: &SqlitePool, title_id: i64) -> AppResult<Ids> {
     let primary_anilist = external.primary == Some("anilist");
     let tmdb = external.tmdb.as_ref().map(|t| (t.kind.clone(), t.id));
 
-    // TMDB's one show is several AniList entries, first season first.
+    // TMDB's one show is several AniList entries, first season first. Season
+    // 0 is TMDB's specials: a special scored Black Clover before.
     let mapped: Option<(i64,)> = match &tmdb {
         Some((kind, id)) => {
             sqlx::query_as(
                 "SELECT anilist_id FROM anime_map
                   WHERE tmdb_kind = ? AND tmdb_id = ?
-                  ORDER BY tmdb_season IS NULL, tmdb_season, tmdb_offset IS NULL, tmdb_offset,
-                           anilist_id
+                  ORDER BY tmdb_season IS NULL, tmdb_season = 0, tmdb_season,
+                           tmdb_offset IS NULL, tmdb_offset, anilist_id
                   LIMIT 1",
             )
             .bind(kind)
@@ -281,9 +286,9 @@ type AniListScore = (i64, Option<f64>, Option<i64>, bool);
 /// Public data, read without anyone's token. With `by_mal` the ids are
 /// MyAnimeList's.
 async fn anilist_scores(state: &AppState, ids: &[i64], by_mal: bool) -> Vec<AniListScore> {
-    let Ok(api) = Api::new(state) else {
-        return Vec::new();
-    };
+    // Scores are public: an instance without an AniList app of its own reads
+    // them as well.
+    let api = Api::public(state);
     let query = if by_mal {
         SCORES_BY_MAL_QUERY
     } else {
@@ -309,6 +314,127 @@ async fn anilist_scores(state: &AppState, ids: &[i64], by_mal: bool) -> Vec<AniL
             Vec::new()
         }
     }
+}
+
+/// What a title is called and when it came, to find it on AniList by name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wanted {
+    pub names: Vec<String>,
+    pub year: Option<i32>,
+    pub film: bool,
+}
+
+/// One AniList entry a name search found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    pub score: Option<f64>,
+    pub format: Option<String>,
+    pub year: Option<i32>,
+    /// Its romaji, English and native names and its synonyms.
+    pub names: Vec<String>,
+}
+
+/// (kind, name, original name, release date, original language, genres JSON)
+type AnimeRow = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+/// A TMDB title that is anime (Japanese and animated), as `Wanted`.
+async fn unmapped_anime(pool: &SqlitePool, title_id: i64) -> AppResult<Option<Wanted>> {
+    let row: Option<AnimeRow> = sqlx::query_as(
+        "SELECT kind, name, original_name, release_date, original_language, genres_json
+               FROM title WHERE id = ?",
+    )
+    .bind(title_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((kind, name, original, release, language, genres)) = row else {
+        return Ok(None);
+    };
+    let animated = genres.as_deref().is_some_and(|g| g.contains("Animation"));
+    if language.as_deref() != Some("ja") || !animated || !matches!(kind.as_str(), "movie" | "tv") {
+        return Ok(None);
+    }
+    let mut names = vec![name];
+    names.extend(original.filter(|o| !o.trim().is_empty()));
+    Ok(Some(Wanted {
+        names,
+        year: release.and_then(|d| d.get(..4)?.parse().ok()),
+        film: kind == "movie",
+    }))
+}
+
+const BY_NAME_QUERY: &str = "query ($search: String) {
+  Page(perPage: 10) { media(search: $search, type: ANIME) {
+    format averageScore startDate { year } synonyms title { romaji english native }
+  } }
+}";
+
+/// AniList's score for an anime found by name, when exactly one entry is it.
+async fn by_name(state: &AppState, wanted: &Wanted) -> Option<f64> {
+    let api = Api::public(state);
+    let search = wanted.names.first()?;
+    let data = api
+        .graphql("", BY_NAME_QUERY, json!({ "search": search }))
+        .await
+        .map_err(|e| tracing::debug!(error = %e, "AniList not searched for a score"))
+        .ok()?;
+    let found: Vec<Candidate> = data
+        .pointer("/Page/media")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|m| {
+            let text = |v: &Value| v.as_str().map(str::to_string);
+            let mut names: Vec<String> = ["romaji", "english", "native"]
+                .iter()
+                .filter_map(|k| text(&m["title"][k]))
+                .collect();
+            names.extend(
+                m["synonyms"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(text),
+            );
+            Candidate {
+                score: m["averageScore"].as_f64().filter(|s| *s > 0.0),
+                format: text(&m["format"]),
+                year: m["startDate"]["year"].as_i64().map(|y| y as i32),
+                names,
+            }
+        })
+        .collect();
+    choose(&found, wanted)?.score
+}
+
+/// The one entry that is the title: the same name (case, accents and
+/// spacing aside), the same year, and a film for a film or a series for a
+/// show. Two that fit is a guess, and a guess places nothing.
+pub fn choose<'a>(found: &'a [Candidate], wanted: &Wanted) -> Option<&'a Candidate> {
+    let year = wanted.year?;
+    let fold = |s: &str| {
+        crate::text::fold(s)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let names: Vec<String> = wanted.names.iter().map(|n| fold(n)).collect();
+    let mut fits = found.iter().filter(|c| {
+        let form = match c.format.as_deref() {
+            Some("MOVIE") => wanted.film,
+            Some("TV" | "TV_SHORT" | "ONA") => !wanted.film,
+            _ => false,
+        };
+        form && c.year == Some(year) && c.names.iter().any(|n| names.contains(&fold(n)))
+    });
+    let one = fits.next()?;
+    fits.next().is_none().then_some(one)
 }
 
 async fn store(
@@ -552,6 +678,24 @@ pub async fn refresh(state: &AppState, titles: &[i64], floor: i64) -> AppResult<
         }
     }
 
+    // An anime still without AniList's word: AniList by its name.
+    for (title_id, ids) in &resolved {
+        if ids.anilist.is_some() || by_mal.iter().any(|m| m.0 == *title_id) {
+            continue;
+        }
+        let Some(wanted) = unmapped_anime(pool, *title_id).await? else {
+            continue;
+        };
+        if let Some(score) = by_name(state, &wanted).await {
+            let rating = Rating {
+                source: "anilist".into(),
+                score,
+                votes: None,
+            };
+            store(pool, *title_id, &[rating], now).await?;
+        }
+    }
+
     let asked = state.config.mdblist.is_some();
     for (title_id, _) in &resolved {
         if failed.contains(title_id) {
@@ -701,6 +845,56 @@ fn look_now(checked: Option<(bool, bool)>) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    fn candidate(name: &str, format: &str, year: i32) -> Candidate {
+        Candidate {
+            score: Some(68.0),
+            format: Some(format.into()),
+            year: Some(year),
+            names: vec![name.into(), format!("{name}-グロテスク-")],
+        }
+    }
+
+    #[test]
+    fn an_unmapped_anime_takes_the_one_entry_that_is_it() {
+        let wanted = Wanted {
+            names: vec!["GROTESQQQUE".into(), "グロテスク".into()],
+            year: Some(2026),
+            film: true,
+        };
+        let found = [
+            candidate("Grotesqqque", "MOVIE", 2026),
+            candidate("GROTESQQQUE", "TV", 2026),
+            candidate("GROTESQQQUE Recap", "MOVIE", 2026),
+        ];
+        assert_eq!(
+            choose(&found, &wanted),
+            Some(&found[0]),
+            "case aside, the film"
+        );
+
+        let twice = [
+            candidate("GROTESQQQUE", "MOVIE", 2026),
+            candidate("grotesqqque", "MOVIE", 2026),
+        ];
+        assert_eq!(choose(&twice, &wanted), None, "two that fit is a guess");
+
+        let other_year = [candidate("GROTESQQQUE", "MOVIE", 2019)];
+        assert_eq!(choose(&other_year, &wanted), None);
+
+        let undated = Wanted {
+            year: None,
+            ..wanted.clone()
+        };
+        assert_eq!(choose(&found, &undated), None, "no year, no match");
+
+        let show = Wanted {
+            film: false,
+            ..wanted
+        };
+        assert_eq!(choose(&found, &show), Some(&found[1]));
+    }
+
     use super::*;
 
     #[test]

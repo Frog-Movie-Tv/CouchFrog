@@ -282,12 +282,12 @@ pub async fn start(state: &AppState, user_id: i64, email: &str, base: &str) -> A
              anime, manga and books, all in one place."
         )],
         button: Some(("Confirm email".into(), format!("{base}/verify?code={code}"))),
-        picture: None,
         footnote: Some(
             "The link works for two days. If you did not make an account, ignore this \
              email and nothing happens."
                 .into(),
         ),
+        ..Default::default()
     };
     mail.send(email, &format!("Confirm your email for {name}"), &letter)
         .await?;

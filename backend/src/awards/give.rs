@@ -341,6 +341,8 @@ async fn tell(
                 "names": names,
                 "username": username,
                 "picture": picture,
+                // What the email draws: the first badge, as the push does.
+                "badge_id": first,
             }),
             ref_key: Some(ref_key(user_id, run)),
             ..Default::default()

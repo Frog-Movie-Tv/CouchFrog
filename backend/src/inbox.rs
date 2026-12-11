@@ -115,13 +115,13 @@ impl Wants {
     }
 
     /// Whether a kind is emailed. Strict where `allows` is lenient: a kind
-    /// the account cannot choose is never emailed.
+    /// the account cannot choose is never emailed, and neither is an update,
+    /// which is a line on the Notifications page and nothing more.
     pub fn emails(&self, kind: &str) -> bool {
         match kind {
             RECOMMENDATION => self.recommendations,
             EPISODE | FILM => self.releases,
             BADGE => self.badges,
-            UPDATE => self.updates,
             TOGETHER => self.together,
             DIGEST => self.digest,
             EVENT => self.events,
@@ -232,7 +232,7 @@ pub async fn tell(
 ) -> AppResult<bool> {
     let written = record(&state.pool, user_id, event).await?;
     if let (true, Some(payload)) = (written, push) {
-        email(state, user_id, event.kind, &payload);
+        email(state, user_id, event, &payload);
         let state = state.clone();
         tokio::spawn(async move {
             if let Err(e) = crate::push::broadcast(&state, user_id, &payload).await {
@@ -245,16 +245,19 @@ pub async fn tell(
 
 /// Email what was just pushed, when the account asked for that kind by
 /// email and the server can send mail. Behind the caller, like the push.
-pub fn email(state: &crate::state::AppState, user_id: i64, kind: &str, push: &Value) {
-    let Some(mail) = state.mail.clone() else {
+pub fn email(state: &crate::state::AppState, user_id: i64, event: &Event<'_>, push: &Value) {
+    if state.mail.is_none() {
         return;
-    };
-    let pool = state.pool.clone();
-    let kind = kind.to_string();
+    }
+    let state = state.clone();
+    let about = About::of(event);
     let push = push.clone();
     tokio::spawn(async move {
         let sent = async {
-            if !emails(&pool, user_id).await?.emails(&kind) {
+            let Some(mail) = state.mail.clone() else {
+                return Ok(());
+            };
+            if !emails(&state.pool, user_id).await?.emails(&about.kind) {
                 return Ok(());
             }
             let address: Option<(String,)> = sqlx::query_as(
@@ -263,12 +266,12 @@ pub fn email(state: &crate::state::AppState, user_id: i64, kind: &str, push: &Va
                     AND email_verified_at IS NOT NULL",
             )
             .bind(user_id)
-            .fetch_optional(&pool)
+            .fetch_optional(&state.pool)
             .await?;
             let Some((address,)) = address else {
                 return Ok(());
             };
-            let (subject, letter) = letter(&push);
+            let (subject, letter) = dressed(&state, user_id, &about, &push).await;
             mail.send(&address, &subject, &letter).await
         };
         if let Err(e) = sent.await {
@@ -277,9 +280,188 @@ pub fn email(state: &crate::state::AppState, user_id: i64, kind: &str, push: &Va
     });
 }
 
+/// What an email needs to know about its event, kept past the request.
+#[derive(Debug, Clone)]
+struct About {
+    kind: String,
+    title_id: Option<i64>,
+    actor_id: Option<i64>,
+    /// The badge a badge notification is drawn with.
+    badge_id: Option<i64>,
+    /// How many episodes a release names.
+    count: i64,
+}
+
+impl About {
+    fn of(event: &Event<'_>) -> Self {
+        let number = |k: &str| event.payload.get(k).and_then(Value::as_i64);
+        Self {
+            kind: event.kind.to_string(),
+            title_id: event.title_id,
+            actor_id: event.actor_id,
+            badge_id: number("badge_id"),
+            count: number("count").unwrap_or(1),
+        }
+    }
+}
+
+/// The email for an event: the push's words, a subject that says what
+/// happened, the title's cover, and the person or badge it is about. A
+/// picture that cannot be had leaves the email without it, never unsent.
+async fn dressed(
+    state: &crate::state::AppState,
+    user_id: i64,
+    about: &About,
+    push: &Value,
+) -> (String, crate::mail::Letter) {
+    let (mut subject, mut letter) = letter(push);
+    let pool = &state.pool;
+    let title = match about.title_id {
+        Some(id) => crate::catalog::get_title(pool, id).await.ok(),
+        None => None,
+    };
+    let who = match about.actor_id {
+        Some(id) => person(pool, id).await,
+        None => None,
+    };
+    if let Some(title) = &title {
+        letter.cover = cover(state, title.poster_path.as_deref()).await;
+        if about.kind == RECOMMENDATION {
+            if let Some(line) = title
+                .overview
+                .as_deref()
+                .and_then(|o| shortened(o, ABOUT_CHARS))
+            {
+                letter.paragraphs.push(line);
+            }
+        }
+    }
+    letter.face = match (about.kind.as_str(), &who) {
+        (FOLLOW | TOGETHER, Some((username, _))) => face(pool, user_id, username).await,
+        (BADGE, _) => match about.badge_id {
+            Some(id) => badge(pool, id).await,
+            None => None,
+        },
+        _ => None,
+    };
+    if let Some(better) = subject_for(
+        &about.kind,
+        title.as_ref().map(|t| t.name.as_str()),
+        who.as_ref().map(|(_, shown)| shown.as_str()),
+        about.count,
+    ) {
+        subject = better;
+    }
+    (subject, letter)
+}
+
+/// How long a title's description runs in a recommendation's email.
+const ABOUT_CHARS: usize = 220;
+
+/// What a subject says where the push's title alone would be a bare name in
+/// a list of mail. None keeps the push's title.
+pub fn subject_for(
+    kind: &str,
+    title: Option<&str>,
+    who: Option<&str>,
+    count: i64,
+) -> Option<String> {
+    match (kind, title, who) {
+        (RECOMMENDATION, Some(title), Some(who)) => Some(format!("{who} recommends {title}")),
+        (TOGETHER, Some(title), Some(who)) => Some(format!("{who} watched {title} with you")),
+        (EPISODE, Some(title), _) if count > 1 => Some(format!("{count} new episodes of {title}")),
+        (EPISODE, Some(title), _) => Some(format!("New episode of {title}")),
+        (FILM, Some(title), _) => Some(format!("{title} is out today")),
+        _ => None,
+    }
+}
+
+/// A description cut to about `max` characters, at a word, with an
+/// ellipsis when anything was left out.
+pub fn shortened(text: &str, max: usize) -> Option<String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().count() <= max {
+        return Some(text);
+    }
+    let cut: String = text.chars().take(max).collect();
+    let cut = match cut.rfind(' ') {
+        Some(at) => &cut[..at],
+        None => cut.as_str(),
+    };
+    Some(format!(
+        "{}…",
+        cut.trim_end_matches(|c: char| c.is_ascii_punctuation())
+    ))
+}
+
+/// (username, the name shown) of an account.
+async fn person(pool: &SqlitePool, id: i64) -> Option<(String, String)> {
+    sqlx::query_as(
+        "SELECT username, COALESCE(NULLIF(TRIM(display_name), ''), username)
+           FROM app_user WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+}
+
+/// A title's cover, at twice the size the email draws it.
+async fn cover(
+    state: &crate::state::AppState,
+    poster: Option<&str>,
+) -> Option<crate::mail::Picture> {
+    let (mime, bytes) = crate::images::cached_image(state, "w342", poster?)
+        .await
+        .map_err(|e| tracing::debug!(error = %e, "a cover was left out of an email"))
+        .ok()?;
+    Some(crate::mail::Picture {
+        bytes,
+        mime,
+        round: false,
+    })
+}
+
+/// Someone's picture, only when `viewer` may see their profile: the email
+/// shows no more than the site would.
+async fn face(pool: &SqlitePool, viewer: i64, username: &str) -> Option<crate::mail::Picture> {
+    let (id, ..) = crate::profiles::visible(pool, viewer, username)
+        .await
+        .ok()?;
+    let (mime, bytes): (String, Vec<u8>) =
+        sqlx::query_as("SELECT mime, bytes FROM user_image WHERE user_id = ? AND kind = 'avatar'")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()?;
+    Some(crate::mail::Picture {
+        bytes,
+        mime,
+        round: true,
+    })
+}
+
+/// A badge as it is drawn, small.
+async fn badge(pool: &SqlitePool, id: i64) -> Option<crate::mail::Picture> {
+    let (bytes, _) = crate::badges::picture(pool, id, crate::badges::Size::Small)
+        .await
+        .ok()
+        .flatten()?;
+    Some(crate::mail::Picture {
+        bytes,
+        mime: "image/png".into(),
+        round: false,
+    })
+}
+
 /// A pushed notification as an email: its title as the subject and
 /// heading, its line as the text, and a button to where it leads when the
-/// server knows its own address.
+/// server knows its own address. `dressed` adds the pictures.
 pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
     let name = crate::brand::NAME;
     let said = |k: &str| push.get(k).and_then(Value::as_str).unwrap_or_default();
@@ -289,14 +471,6 @@ pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
     };
     let body = said("body");
     let app = crate::brand::links().app.clone();
-    // The notification's picture, by its full address: a letter is read away
-    // from the site. Without the site's address there is no picture.
-    let picture = app.as_deref().and_then(|app| {
-        let image = said("image");
-        image
-            .starts_with('/')
-            .then(|| format!("{}{image}", app.trim_end_matches('/')))
-    });
     let button = app.as_deref().map(|app| {
         let path = match said("url") {
             "" => "/notifications",
@@ -319,7 +493,7 @@ pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
             "You get this email because you asked for it. Choose which emails {name} \
              sends in Settings, under Notifications."
         )),
-        picture,
+        ..Default::default()
     };
     (title, letter)
 }
@@ -567,6 +741,7 @@ mod tests {
         assert!(all.emails(FOLLOW));
         assert!(all.emails(EPISODE));
         assert!(!all.emails(OPS), "trouble on the server stays a push");
+        assert!(!all.emails(UPDATE), "an update is only a line on the page");
         assert!(!all.emails(ADDED), "a quiet line is never emailed");
     }
 
@@ -584,5 +759,53 @@ mod tests {
         let (subject, said) = letter(&json!({}));
         assert_eq!(subject, crate::brand::NAME);
         assert!(said.paragraphs.is_empty());
+    }
+
+    #[test]
+    fn a_subject_says_what_happened() {
+        let says = |kind, who, count| subject_for(kind, Some("Severance"), who, count);
+        assert_eq!(
+            says(RECOMMENDATION, Some("Zjef"), 1).as_deref(),
+            Some("Zjef recommends Severance")
+        );
+        assert_eq!(
+            says(TOGETHER, Some("Zjef"), 1).as_deref(),
+            Some("Zjef watched Severance with you")
+        );
+        assert_eq!(
+            says(EPISODE, None, 1).as_deref(),
+            Some("New episode of Severance")
+        );
+        assert_eq!(
+            says(EPISODE, None, 3).as_deref(),
+            Some("3 new episodes of Severance")
+        );
+        assert_eq!(
+            says(FILM, None, 1).as_deref(),
+            Some("Severance is out today")
+        );
+        assert_eq!(
+            says(FOLLOW, Some("Zjef"), 1),
+            None,
+            "its title already says it"
+        );
+        assert_eq!(
+            subject_for(RECOMMENDATION, Some("Severance"), None, 1),
+            None
+        );
+    }
+
+    #[test]
+    fn a_description_is_cut_at_a_word() {
+        assert_eq!(
+            shortened("  Short  and\nsweet. ", 50).as_deref(),
+            Some("Short and sweet.")
+        );
+        assert_eq!(shortened("", 50), None);
+        let long =
+            "Mark leads a team of office workers whose memories have been surgically divided.";
+        let cut = shortened(long, 30).expect("cut");
+        assert_eq!(cut, "Mark leads a team of office…");
+        assert!(cut.chars().count() <= 31);
     }
 }

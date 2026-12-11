@@ -547,7 +547,8 @@
 		}
 
 		.handle,
-		.name-line {
+		.name-line,
+		.counts {
 			justify-content: center;
 		}
 
