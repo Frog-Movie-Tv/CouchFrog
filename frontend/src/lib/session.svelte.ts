@@ -27,6 +27,13 @@ class Session {
 	status = $state<AuthStatus | null>(null);
 	ready = $state(false);
 	offline = $state(false);
+	/**
+	 * The server has answered this time the app was opened. Until then a
+	 * remembered account is only what this browser last knew: enough to
+	 * draw from, not enough to send someone away from the sign-in page,
+	 * which is where they are when that session has run out.
+	 */
+	confirmed = $state(false);
 
 	constructor() {
 		const remembered = this.recall();
@@ -53,6 +60,7 @@ class Session {
 			this.status = unreachable ? this.recall() : null;
 		} finally {
 			this.ready = true;
+			this.confirmed = true;
 		}
 		return this.status;
 	}

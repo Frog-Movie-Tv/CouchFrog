@@ -798,3 +798,73 @@ async fn a_providers_day_outlasts_a_tmdb_refresh() {
         ]
     );
 }
+
+/// What a show airs next is for anyone on its page: the day the title was
+/// read with, the listed episode's own day and moment when Frog lists it,
+/// and nothing once that day is behind us.
+#[tokio::test]
+async fn a_show_says_what_airs_next_until_the_day_has_passed() {
+    let (state, _dir) = state().await;
+    let pool = &state.pool;
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (1, 'tv', 1399, 'Thrones')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    // Nothing kept yet: nothing to say.
+    assert_eq!(catalog::coming(pool, 1).await.unwrap(), None);
+
+    let day = |from_now: i64| {
+        (chrono::Utc::now() + chrono::Duration::days(from_now))
+            .format("%Y-%m-%d")
+            .to_string()
+    };
+    let set = |date: String| async move {
+        sqlx::query(
+            "UPDATE title SET next_air_date = ?, next_air_season = 2, next_air_episode = 5
+              WHERE id = 1",
+        )
+        .bind(date)
+        .execute(pool)
+        .await
+        .unwrap();
+    };
+
+    // The title's own day, with no episode listed.
+    set(day(3)).await;
+    let next = catalog::coming(pool, 1)
+        .await
+        .unwrap()
+        .expect("a coming episode");
+    assert_eq!((next.season, next.episode), (2, 5));
+    assert_eq!(next.air_date, day(3));
+    assert_eq!((next.name, next.air_at), (None, None));
+
+    // The listed episode's day and moment win: they are the ones kept right.
+    let at = format!("{}T20:00:00Z", day(4));
+    sqlx::query(
+        "INSERT INTO episode (title_id, season_number, episode_number, name, air_date, air_at)
+         VALUES (1, 2, 5, 'The Door', ?, ?)",
+    )
+    .bind(day(4))
+    .bind(&at)
+    .execute(pool)
+    .await
+    .unwrap();
+    let next = catalog::coming(pool, 1)
+        .await
+        .unwrap()
+        .expect("a coming episode");
+    assert_eq!(next.air_date, day(4));
+    assert_eq!(next.air_at.as_deref(), Some(at.as_str()));
+    assert_eq!(next.name.as_deref(), Some("The Door"));
+
+    // A day behind us is not what comes next.
+    sqlx::query("UPDATE episode SET air_date = ?, air_at = NULL WHERE title_id = 1")
+        .bind(day(-5))
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(catalog::coming(pool, 1).await.unwrap(), None);
+}

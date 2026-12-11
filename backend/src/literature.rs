@@ -1,0 +1,771 @@
+//! What counts as a book worth listing: literature, and nothing that only
+//! borrows a book's name.
+//!
+//! A book search answers with far more than books people read. For "go set a
+//! watchman" Open Library gave Harper Lee's novel, her biography, and then
+//! nineteen summaries, trivia booklets, a teaching guide and CliffsNotes; for
+//! "coloring book" 24 print-on-demand titles with up to 539 "editions" each.
+//! `judge` says of one book whether it is listed and, if not, why; `screen`
+//! applies that to a list and keeps one card per work.
+//!
+//! It is written against plain values (`Book`), not a provider's JSON, so the
+//! rules stay the same whoever the books come from, and every rule is tested
+//! on answers recorded from the provider (`tests/fixtures/books`).
+//!
+//! # The rules, and why each exists
+//!
+//! Kept: fiction, poetry, drama, and nonfiction written to be read
+//! (biography, history, essays, criticism, popular science, travel), Western
+//! graphic novels included. Left out, in this order:
+//!
+//! 1. **Not a book** (`Why::NotABook`): the edition is a film, a calendar,
+//!    a map, a game or sheet music. Open Library lists the DVD of *Batman:
+//!    Year One* between the books.
+//! 2. **Activity and low-content books** (`Why::Activity`): coloring books,
+//!    workbooks, word searches, blank journals and planners. Nothing in them
+//!    is read.
+//! 3. **Companions** (`Why::Companion`): summaries, study guides, CliffsNotes,
+//!    SparkNotes, teaching guides. They carry the name of the book they are
+//!    about, so they crowd every named search for it.
+//! 4. **Test preparation** (`Why::TestPrep`): SAT, GRE and exam books, and
+//!    anything from a house that publishes only those. Reissued every year,
+//!    read by nobody for its own sake.
+//! 5. **Textbooks and study aids by subject** (`Why::Textbook`): the provider
+//!    files it under Textbooks or Study guides. A classic is filed there too,
+//!    because its school editions are (Hamlet, Julius Caesar and Pride and
+//!    Prejudice all are), so this rule never applies to a work that is also
+//!    filed as fiction, drama or poetry.
+//! 6. **Proceedings, government documents, catalogs, periodicals**
+//!    (`Why::Proceedings`, `Government`, `Catalog`, `Periodical`): records,
+//!    not reading. The three that go by a word in the name only apply to a
+//!    book hardly anyone has logged, since *The Canterbury Tales* is no
+//!    proceedings and the *Whole Earth Catalog* is a book.
+//! 7. **Manga, manhwa, manhua and light novels** (`Why::Manga`): AniList has
+//!    them, with chapters and volumes, under Manga; here they would be listed
+//!    twice. By subject, or by a publisher that prints only those. Western
+//!    comics houses are not on that list, so *Batman: Year One* stays.
+//! 8. **Filler** (`Why::Filler`): from a print-on-demand imprint and hardly
+//!    logged by anyone, or with more "editions" than readers. A self-published
+//!    book people do read (fifty logs) is a book like any other.
+//! 9. **Unread** (`Why::Unread`): nobody has logged or rated it. Most are a
+//!    second record of a book listed above them. `screen` keeps one when it
+//!    is exactly the name typed and no listed book has that name, so a small
+//!    press's book can still be found by its name.
+//!
+//! A book already on the viewer's bookshelf is never left out, as everywhere
+//! else in search.
+//!
+//! # One card per work
+//!
+//! A provider lists the same novel several times (five records of *The Great
+//! Gatsby*, two of *Go Set a Watchman*). After the rules, books with the same
+//! name and first author are one: the most read stays, with a cover before
+//! without. Edition words ("deluxe edition", "a novel") are not part of a
+//! name. Year is not asked: a reissue has another year and is the same work
+//! (two records of *Sapiens*, 2011 and 2015). What that costs is known: Open
+//! Library files several of Frank Miller's books as plain "Batman", and they
+//! become one card. Each is still found by its own name, which the edition
+//! carries (`openlibrary::english_name`).
+//!
+//! # Known limits
+//!
+//! A textbook the provider does not file as one stays (Spivak's *Calculus*
+//! has the single subject "Calculus"). Children's readers and travel guides
+//! are books and stay.
+
+use crate::text::{self, Closeness};
+use crate::tmdb::models::SearchItem;
+
+/// A book as the rules see it, whoever lists it.
+#[derive(Debug, Default, Clone)]
+pub struct Book<'a> {
+    /// Every name it goes by: the work's and its edition's.
+    pub names: Vec<&'a str>,
+    pub authors: Vec<&'a str>,
+    /// What the provider files it under.
+    pub subjects: Vec<&'a str>,
+    pub publishers: Vec<&'a str>,
+    /// The edition's form, as written: "Paperback", "[videorecording]".
+    pub formats: Vec<&'a str>,
+    /// People who have logged it (want to read, reading, read).
+    pub readers: i64,
+    /// People who have rated it.
+    pub rated: i64,
+    /// Editions listed. Print-on-demand filler has hundreds.
+    pub editions: i64,
+}
+
+/// Why a book is not listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    NotABook,
+    Activity,
+    Companion,
+    TestPrep,
+    Textbook,
+    Proceedings,
+    Government,
+    Catalog,
+    Periodical,
+    Manga,
+    Filler,
+    Unread,
+}
+
+impl Why {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Why::NotABook => "not-a-book",
+            Why::Activity => "activity",
+            Why::Companion => "companion",
+            Why::TestPrep => "test-prep",
+            Why::Textbook => "textbook",
+            Why::Proceedings => "proceedings",
+            Why::Government => "government",
+            Why::Catalog => "catalog",
+            Why::Periodical => "periodical",
+            Why::Manga => "manga",
+            Why::Filler => "filler",
+            Why::Unread => "unread",
+        }
+    }
+}
+
+/// Forms that are not a book to read.
+const NOT_BOOKS: [&str; 12] = [
+    "videorecording",
+    "dvd",
+    "blu ray",
+    "vhs",
+    "calendar",
+    "poster",
+    "map",
+    "cd rom",
+    "video game",
+    "board game",
+    "sheet music",
+    "score",
+];
+
+/// Subjects that say the same of a work: the film's music is no book.
+const NOT_BOOK_SUBJECTS: [&str; 5] = [
+    "scores",
+    "piano music",
+    "sheet music",
+    "motion picture music",
+    "vocal scores",
+];
+
+/// Names of books with nothing in them to read.
+const ACTIVITY: [&str; 26] = [
+    "coloring book",
+    "colouring book",
+    "coloring books",
+    "coloring pages",
+    "color by number",
+    "colour by number",
+    "activity book",
+    "sticker book",
+    "word search",
+    "sudoku",
+    "crossword",
+    "crosswords",
+    "puzzle book",
+    "dot to dot",
+    "workbook",
+    "composition notebook",
+    "lined notebook",
+    "lined journal",
+    "blank journal",
+    "daily planner",
+    "weekly planner",
+    "log book",
+    "logbook",
+    "sketchbook",
+    "address book",
+    "password book",
+];
+
+/// Names of books about a book. "Notes on" and "a study of" are not here:
+/// *Notes on a Scandal* is a novel and *A Study of History* is Toynbee's.
+const COMPANION: [&str; 20] = [
+    "summary of",
+    "summary and",
+    "summary analysis",
+    "summary review",
+    "book summary",
+    "study guide",
+    "cliffsnotes",
+    "cliffs notes",
+    "sparknotes",
+    "spark notes",
+    "teaching guide",
+    "teacher s guide",
+    "blooms notes",
+    "master guides",
+    "york notes",
+    "monarch notes",
+    "key takeaways",
+    "conversation starters",
+    "lesson plans",
+    "literature guide",
+];
+
+/// Names of test preparation.
+const TEST_PREP: [&str; 14] = [
+    "sat prep",
+    "act prep",
+    "gre prep",
+    "gmat",
+    "lsat",
+    "mcat",
+    "test prep",
+    "practice test",
+    "practice tests",
+    "exam prep",
+    "exam review",
+    "prep plus",
+    "prep book",
+    "prep course",
+];
+
+/// Houses that publish only companions and test preparation, as an author
+/// or a publisher. Whole words: "rea" would also be Andrea and Greaves.
+const STUDY_HOUSES: [&str; 14] = [
+    "kaplan test prep",
+    "kaplan publishing",
+    "princeton review",
+    "peterson s",
+    "trivium test prep",
+    "cliffs notes",
+    "cliffsnotes",
+    "sparknotes",
+    "spark publishing",
+    "supersummary",
+    "instaread",
+    "bookrags",
+    "bright summaries",
+    "barron s educational series",
+];
+
+/// Subjects a study aid is filed under.
+const STUDY_SUBJECTS: [&str; 4] = [
+    "study guides",
+    "examinations",
+    "entrance examinations",
+    "outlines syllabi etc",
+];
+
+/// Words in a subject that say a work is imaginative literature. A classic
+/// is filed under Textbooks and Study guides as well, through its school
+/// editions, and these are what tell it from a textbook.
+const IMAGINATIVE: [&str; 12] = [
+    "fiction",
+    "drama",
+    "poetry",
+    "novel",
+    "novels",
+    "plays",
+    "tragedies",
+    "comedies",
+    "stories",
+    "tales",
+    "fables",
+    "verse",
+];
+
+const PROCEEDINGS: [&str; 5] = [
+    "proceedings",
+    "symposium",
+    "conference on",
+    "colloquium",
+    "transactions of the",
+];
+
+const GOVERNMENT: [&str; 6] = [
+    "hearing before",
+    "hearings before",
+    "report to congress",
+    "public law",
+    "code of federal regulations",
+    "congressional record",
+];
+
+/// Who prints a government's documents.
+const GOVERNMENT_PRINTERS: [&str; 5] = [
+    "government printing office",
+    "u s g p o",
+    "g p o",
+    "h m s o",
+    "stationery office",
+];
+
+const CATALOG: [&str; 6] = [
+    "catalog of",
+    "catalogue of",
+    "exhibition catalog",
+    "exhibition catalogue",
+    "auction catalogue",
+    "price guide",
+];
+
+/// Subjects that are AniList's to list.
+const MANGA_SUBJECTS: [&str; 5] = ["manga", "manhwa", "manhua", "light novel", "light novels"];
+
+/// Publishers whose books in English are manga, manhwa and light novels.
+/// DC, Marvel, Image, Dark Horse and Fantagraphics are not here: Western
+/// graphic novels are books.
+const MANGA_HOUSES: [&str; 14] = [
+    "viz media",
+    "viz",
+    "kodansha comics",
+    "yen press",
+    "yen on",
+    "seven seas",
+    "seven seas entertainment",
+    "tokyopop",
+    "shogakukan",
+    "shueisha",
+    "square enix manga",
+    "vertical comics",
+    "j novel club",
+    "dark horse manga",
+];
+
+/// Print-on-demand imprints anyone can publish through.
+const SELF_PUBLISHING: [&str; 12] = [
+    "independently published",
+    "createspace",
+    "lulu com",
+    "lulu press",
+    "generic",
+    "amazon digital services",
+    "kindle direct",
+    "authorhouse",
+    "xlibris",
+    "iuniverse",
+    "smashwords",
+    "notion press",
+];
+
+/// Logs at which a self-published book is one people read.
+const READ_ENOUGH: i64 = 50;
+/// Ratings that say the same with fewer logs.
+const RATED_ENOUGH: i64 = 5;
+/// Editions past which a self-published title with fewer readers than
+/// editions is a print mill's.
+const MILL_EDITIONS: i64 = 40;
+/// Logs under which a word in the name decides (proceedings, catalogs,
+/// periodicals).
+const HARDLY_READ: i64 = 50;
+
+/// Text as the rules compare it: its words, folded, between single spaces
+/// and with one at each end, so a phrase is found whole or not at all.
+fn spaced(text: &str) -> String {
+    format!(" {} ", text::words(text).join(" "))
+}
+
+/// Whether any of `texts` holds one of `phrases`, whole.
+fn says(texts: &[String], phrases: &[&str]) -> bool {
+    texts
+        .iter()
+        .any(|t| phrases.iter().any(|p| t.contains(&format!(" {p} "))))
+}
+
+/// Whether any of `texts` is, or starts with, one of `phrases`.
+fn is_or_starts(texts: &[String], phrases: &[&str]) -> bool {
+    texts.iter().any(|t| {
+        phrases
+            .iter()
+            .any(|p| t.starts_with(&format!(" {p} ")) || t.trim() == *p)
+    })
+}
+
+/// "Summary: Sapiens", "SUMMARY - Dune": the word, then a sign, then the
+/// book it is about. *Summary Justice* is a novel and has no sign.
+fn headed_summary(name: &str) -> bool {
+    let lower = name.trim().to_lowercase();
+    lower
+        .strip_prefix("summary")
+        .map(str::trim_start)
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(|sign| matches!(sign, ':' | '-' | '–' | '—' | '&' | '|'))
+}
+
+/// Whether one book is listed, and if not, why. Pure.
+pub fn judge(book: &Book<'_>) -> Option<Why> {
+    let names: Vec<String> = book.names.iter().map(|n| spaced(n)).collect();
+    let authors: Vec<String> = book.authors.iter().map(|a| spaced(a)).collect();
+    let subjects: Vec<String> = book.subjects.iter().map(|s| spaced(s)).collect();
+    let publishers: Vec<String> = book.publishers.iter().map(|p| spaced(p)).collect();
+    let formats: Vec<String> = book.formats.iter().map(|f| spaced(f)).collect();
+
+    let imaginative = says(&subjects, &IMAGINATIVE);
+    let hardly_read = book.readers < HARDLY_READ;
+
+    if says(&formats, &NOT_BOOKS) || is_or_starts(&subjects, &NOT_BOOK_SUBJECTS) {
+        return Some(Why::NotABook);
+    }
+    if says(&names, &ACTIVITY) {
+        return Some(Why::Activity);
+    }
+    if says(&names, &COMPANION) || book.names.iter().any(|n| headed_summary(n)) {
+        return Some(Why::Companion);
+    }
+    if says(&authors, &STUDY_HOUSES) || says(&publishers, &STUDY_HOUSES) {
+        return Some(Why::TestPrep);
+    }
+    if says(&names, &TEST_PREP) {
+        return Some(Why::TestPrep);
+    }
+    if !imaginative {
+        let textbook = subjects
+            .iter()
+            .any(|s| s.contains(" textbooks ") || s.contains(" textbook "));
+        if textbook || is_or_starts(&subjects, &STUDY_SUBJECTS) {
+            return Some(Why::Textbook);
+        }
+    }
+    if hardly_read && (says(&names, &PROCEEDINGS) || is_or_starts(&subjects, &["congresses"])) {
+        return Some(Why::Proceedings);
+    }
+    if says(&names, &GOVERNMENT) || says(&publishers, &GOVERNMENT_PRINTERS) {
+        return Some(Why::Government);
+    }
+    if hardly_read && says(&names, &CATALOG) {
+        return Some(Why::Catalog);
+    }
+    if hardly_read && !imaginative && is_or_starts(&subjects, &["periodicals", "newspapers"]) {
+        return Some(Why::Periodical);
+    }
+    if is_or_starts(&subjects, &MANGA_SUBJECTS) || is_or_starts(&publishers, &MANGA_HOUSES) {
+        return Some(Why::Manga);
+    }
+    let self_published = says(&publishers, &SELF_PUBLISHING);
+    if self_published && book.readers < READ_ENOUGH && book.rated < RATED_ENOUGH {
+        return Some(Why::Filler);
+    }
+    if self_published && book.editions >= MILL_EDITIONS && book.readers < book.editions {
+        return Some(Why::Filler);
+    }
+    if book.readers < 2 && book.rated == 0 {
+        return Some(Why::Unread);
+    }
+    None
+}
+
+/// Words that say which printing, not which book.
+const EDITION_WORDS: [&str; 22] = [
+    "edition",
+    "deluxe",
+    "absolute",
+    "anniversary",
+    "illustrated",
+    "annotated",
+    "unabridged",
+    "abridged",
+    "complete",
+    "collector",
+    "collectors",
+    "special",
+    "hardcover",
+    "paperback",
+    "classics",
+    "classic",
+    "original",
+    "novel",
+    "a",
+    "an",
+    "the",
+    "s",
+];
+
+/// What two records of one work share: the name without edition words, and
+/// the first author's last name. None for a book with no author, which is
+/// never merged: an anonymous record says too little to call it the same.
+fn work_key(item: &SearchItem) -> Option<(Vec<String>, String)> {
+    let author = item.authors.first()?;
+    let last = text::words(author).pop()?;
+    let name: Vec<String> = text::words(&item.name)
+        .into_iter()
+        .filter(|w| !EDITION_WORDS.contains(&w.as_str()))
+        .collect();
+    (!name.is_empty()).then_some((name, last))
+}
+
+/// One card per work: of books with the same name and first author the most
+/// read stays, with a cover before without, whatever year each record
+/// gives. A book on the bookshelf is never the one taken away.
+pub fn one_per_work(items: &mut Vec<SearchItem>) {
+    let keys: Vec<Option<(Vec<String>, String)>> = items.iter().map(work_key).collect();
+    let same = |a: usize, b: usize| matches!((&keys[a], &keys[b]), (Some(x), Some(y)) if x == y);
+    let better = |a: &SearchItem, b: &SearchItem| {
+        let rank = |i: &SearchItem| {
+            (
+                i.in_library.is_some(),
+                i.poster_path.is_some(),
+                i.popularity.unwrap_or(0.0),
+            )
+        };
+        rank(a).partial_cmp(&rank(b)) == Some(std::cmp::Ordering::Greater)
+    };
+    // Each record's work is the first record it is the same as.
+    let count = items.len();
+    let mut first: Vec<usize> = (0..count).collect();
+    for b in 0..count {
+        if let Some(a) = (0..b).find(|a| first[*a] == *a && same(*a, b)) {
+            first[b] = a;
+        }
+    }
+    let mut best: Vec<usize> = (0..count).collect();
+    for b in 0..count {
+        if better(&items[b], &items[best[first[b]]]) {
+            best[first[b]] = b;
+        }
+    }
+    // The record that stands for a work takes the place of the first of
+    // them, so merging never reorders the list.
+    let mut records: Vec<Option<SearchItem>> =
+        std::mem::take(items).into_iter().map(Some).collect();
+    for at in 0..count {
+        let work = first[at];
+        if work == at {
+            items.extend(records[best[work]].take());
+        }
+        if records[at].as_ref().is_some_and(|r| r.in_library.is_some()) {
+            items.extend(records[at].take());
+        }
+    }
+}
+
+/// The rules over a list: what `judge` left out goes, unless it is on the
+/// bookshelf; an unread book stays when it is exactly the name typed and no
+/// listed book has that name; then one card per work.
+pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
+    let typed = text::words(term);
+    let exact = |i: &SearchItem| text::closeness(&i.name, &typed) == Closeness::Exact;
+    let named_and_listed = items.iter().any(|i| i.left_out.is_none() && exact(i));
+    items.retain(|i| {
+        if i.in_library.is_some() {
+            return true;
+        }
+        match i.left_out.as_deref() {
+            None => true,
+            Some(why) => why == Why::Unread.as_str() && !named_and_listed && exact(i),
+        }
+    });
+    one_per_work(items);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn book<'a>(name: &'a str) -> Book<'a> {
+        Book {
+            names: vec![name],
+            readers: 100,
+            rated: 10,
+            editions: 3,
+            ..Book::default()
+        }
+    }
+
+    #[test]
+    fn a_read_book_with_nothing_against_it_is_listed() {
+        assert_eq!(judge(&book("Project Hail Mary")), None);
+        // Names that only look like a rule's words.
+        for name in [
+            "The Notebook",
+            "Notes on a Scandal",
+            "A Study of History",
+            "The Canterbury Tales",
+            "Summary Justice",
+            "The Map of Salt and Stars",
+        ] {
+            assert_eq!(judge(&book(name)), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn each_rule_names_what_it_left_out() {
+        let cases: [(&str, Why); 9] = [
+            ("Summary of Project Hail Mary by Andy Weir", Why::Companion),
+            ("Summary: Sapiens", Why::Companion),
+            ("CliffsNotes on Lee's Go Set a Watchman", Why::Companion),
+            ("Go Set a Watchman Teaching Guide", Why::Companion),
+            ("Heartstopper Colouring Book", Why::Activity),
+            ("WorkBook For Project Hail Mary", Why::Activity),
+            ("Digital SAT Prep Plus 2024", Why::TestPrep),
+            ("Princeton Review GRE Prep, 2025", Why::TestPrep),
+            ("Study Guide: The Other Wes Moore", Why::Companion),
+        ];
+        for (name, why) in cases {
+            assert_eq!(judge(&book(name)), Some(why), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_classic_filed_under_textbooks_is_still_literature() {
+        let mut hamlet = book("Hamlet");
+        hamlet.subjects = vec!["Drama", "Study guides", "Textbooks", "Examinations"];
+        assert_eq!(judge(&hamlet), None);
+
+        let mut calculus = book("Calculus");
+        calculus.subjects = vec!["Calculus", "Mathematics textbooks", "Textbooks"];
+        assert_eq!(judge(&calculus), Some(Why::Textbook));
+    }
+
+    #[test]
+    fn a_house_is_matched_by_its_whole_name() {
+        let mut prep = book("The Great Gatsby");
+        prep.authors = vec!["Cliffs Notes Staff"];
+        assert_eq!(judge(&prep), Some(Why::TestPrep));
+        // "rea" is in Andrea and Greaves; neither is a study house.
+        let mut comic = book("Batman Vol. 3");
+        comic.authors = vec!["Chip Zdarsky", "Stefano Andrea"];
+        assert_eq!(judge(&comic), None);
+    }
+
+    #[test]
+    fn manga_goes_and_a_western_graphic_novel_stays() {
+        let mut manga = book("Berserk, Vol. 1");
+        manga.publishers = vec!["VIZ Media"];
+        assert_eq!(judge(&manga), Some(Why::Manga));
+        let mut novel = book("Sword Art Online 1");
+        novel.subjects = vec!["Light novels", "Fiction"];
+        assert_eq!(judge(&novel), Some(Why::Manga));
+
+        let mut batman = book("Batman: Year One");
+        batman.publishers = vec!["DC Comics"];
+        batman.subjects = vec!["Graphic novels", "Comic books, strips"];
+        assert_eq!(judge(&batman), None);
+    }
+
+    #[test]
+    fn self_published_is_filler_only_when_hardly_read() {
+        let mut filler = book("Go Set a Watchman");
+        filler.publishers = vec!["CreateSpace Independent Publishing Platform"];
+        filler.readers = 1;
+        filler.rated = 0;
+        assert_eq!(judge(&filler), Some(Why::Filler));
+
+        let mut read = book("Wool");
+        read.publishers = vec!["Independently Published"];
+        read.readers = 900;
+        assert_eq!(judge(&read), None);
+
+        // A print mill: hundreds of "editions", fewer readers than editions.
+        let mut mill = book("Wild Animals");
+        mill.publishers = vec!["Independently Published"];
+        mill.readers = 60;
+        mill.editions = 479;
+        assert_eq!(judge(&mill), Some(Why::Filler));
+    }
+
+    #[test]
+    fn a_film_is_not_a_book() {
+        let mut dvd = book("Batman year one");
+        dvd.formats = vec!["[videorecording]"];
+        assert_eq!(judge(&dvd), Some(Why::NotABook));
+    }
+
+    fn item(name: &str, author: &str, year: i32, readers: f64) -> SearchItem {
+        SearchItem {
+            kind: "book".into(),
+            name: name.into(),
+            authors: vec![author.into()],
+            year: Some(year),
+            popularity: Some(readers),
+            poster_path: Some("/openlibrary/1".into()),
+            ..SearchItem::default()
+        }
+    }
+
+    #[test]
+    fn records_of_one_work_are_one_card() {
+        let mut items = vec![
+            item("The Great Gatsby", "F. Scott Fitzgerald", 1925, 177.0),
+            item("Tender Is the Night", "F. Scott Fitzgerald", 1934, 300.0),
+            item("The Great Gatsby", "F. Scott Fitzgerald", 1920, 3606.0),
+            item("Great Gatsby", "Fitzgerald", 2005, 6.0),
+            item(
+                "The Great Gatsby: Deluxe Edition",
+                "F. Scott Fitzgerald",
+                2013,
+                2.0,
+            ),
+            // Someone else's book of the same name is another work.
+            item("The Great Gatsby", "Stephen Matterson", 1990, 10.0),
+        ];
+        one_per_work(&mut items);
+        let found: Vec<(&str, f64)> = items
+            .iter()
+            .map(|i| (i.name.as_str(), i.popularity.unwrap_or(0.0)))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("The Great Gatsby", 3606.0),
+                ("Tender Is the Night", 300.0),
+                ("The Great Gatsby", 10.0)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reissue_with_another_year_is_the_same_work() {
+        let mut items = vec![
+            item("Sapiens", "Yuval Noah Harari", 2015, 114.0),
+            item("Dune", "Frank Herbert", 1965, 9000.0),
+            item("Sapiens", "Yuval Noah Harari", 2011, 6226.0),
+        ];
+        one_per_work(&mut items);
+        assert_eq!(items.len(), 2);
+        // The most read stands where the first of them stood.
+        assert_eq!(items[0].name, "Sapiens");
+        assert_eq!(items[0].year, Some(2011));
+        assert_eq!(items[1].name, "Dune");
+    }
+
+    #[test]
+    fn what_is_on_the_bookshelf_is_never_taken_away() {
+        let mut kept = item("Summary of Sapiens", "BookNation", 2020, 1.0);
+        kept.left_out = Some(Why::Companion.as_str().into());
+        kept.in_library = Some("planned".into());
+        let mut gone = item("Summary of Sapiens", "FlashBooks", 2017, 18.0);
+        gone.left_out = Some(Why::Companion.as_str().into());
+        let mut items = vec![
+            item("Sapiens", "Yuval Noah Harari", 2011, 6226.0),
+            kept,
+            gone,
+        ];
+        screen(&mut items, "sapiens");
+        let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["Sapiens", "Summary of Sapiens"]);
+    }
+
+    #[test]
+    fn an_unread_book_is_found_by_its_name_when_nothing_else_has_it() {
+        let unread = |name: &str| {
+            let mut i = item(name, "A. Poet", 2019, 0.0);
+            i.left_out = Some(Why::Unread.as_str().into());
+            i
+        };
+        // Nothing listed has the name: the small press's book stays.
+        let mut items = vec![
+            unread("Marsh Songs"),
+            item("Marsh", "B. Writer", 2001, 40.0),
+        ];
+        screen(&mut items, "marsh songs");
+        assert_eq!(items.len(), 2);
+        // A listed book has the name: the unread record is a second copy.
+        let mut items = vec![
+            item("Marsh Songs", "C. Author", 2010, 300.0),
+            unread("Marsh Songs"),
+        ];
+        screen(&mut items, "marsh songs");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].popularity, Some(300.0));
+    }
+}

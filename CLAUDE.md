@@ -77,6 +77,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
+  src/literature.rs what a book search lists: literature, one card per work
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
@@ -615,6 +616,25 @@ part you are about to touch; change it when the code changes.
   as one word (`run_together`), since TMDB finds "likeme" only by that.
   Open Library is asked in plain words (`openlibrary::plain`): its search
   is Solr's, and a colon, bracket or quote in a name answered nothing.
+- **Search's All is one list, ranked in one place** (`ranking.rs`,
+  `lib/search-merge.ts`). TMDB, AniList and Open Library are still asked
+  apart, so a slow one never holds the others, but each route marks its
+  items with `ranking::score` (`SearchItem.rank`): the name first (the
+  points `routes::search` already used), then how known it is on a log
+  scale against what counts as known at its source (20,000 TMDB votes,
+  300,000 AniList members, 5,000 Open Library logs), a year typed after
+  the name, the kind, a picture. The page merges by that number. Films and
+  shows draw the moment TMDB answers, as before; a later answer is placed
+  by `settle`: the first twelve cards on screen never move, what is under
+  them is ranked again, and after 2.5 s (someone may be scrolling) late
+  cards only go to the end. One exception, on purpose: a title that was
+  named exactly takes its ranked place even late, or a book searched by
+  name would sit under twenty films. One endpoint that waits for all three
+  was tried first and took 0.6 to 0.9 s to draw anything; this draws in
+  0.12 to 0.16 s for words asked before and 0.4 to 0.5 s for new ones,
+  which is TMDB's own time. From `results` the list takes films and shows
+  only: a book or manga Frog already keeps comes back there too, and would
+  be a second card beside its own source's.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
@@ -988,6 +1008,53 @@ part you are about to touch; change it when the code changes.
   Open Library's covers are readers' scans, so some stay worn or stickered;
   a keyless source with publishers' covers was looked for and not found
   (Google Books refuses keyless calls from a server).
+- **A book search lists literature** (`literature.rs`, its rules and the
+  reason for each in the module's own docs; `tests/literature.rs` runs them
+  on twelve searches recorded from Open Library on 2026-12-11, in
+  `tests/fixtures/books`). `judge` reads a plain `Book` (names, authors,
+  subjects, publishers, form, readers, editions), so the rules do not
+  depend on who lists the books; `openlibrary::as_book` fills it and
+  `as_item` writes the verdict on the item (`SearchItem.left_out`, never
+  sent). The route acts on it after `listed`, because only then is it known
+  what is on the bookshelf, and that always stays. Of 276 recorded results
+  126 go: 28 test preparation, 24 activity books, 21 print-on-demand
+  filler, 18 textbooks, 17 unread second records, 16 companions, 2 that
+  are films. Two things were learnt the hard way. Open Library gathers a
+  work's subjects from all its editions, so Hamlet is filed under Study
+  guides and Pride and Prejudice under Textbooks: a subject rule never
+  applies to a work also filed as fiction, drama or poetry. And a house is
+  matched by its whole name: "rea" as a substring was also Andrea and
+  Greaves. `literature::screen` runs before `sift::books_named`, so a
+  summary carrying the book's name is not what decides which names answer.
+  A book's name is the work's unless the English edition's says more of it
+  (`openlibrary::says_more`): Open Library files Batman: Year One as the
+  work "Batman", which is why its name found a DVD before. A book that
+  shares a manga's name goes to Manga (`quality::books_without_manga`)
+  unless it is more than five years older than that manga: AniList lists a
+  2008 manga of The Great Gatsby, and the novel was missing from its own
+  search. A book's page adds its publisher, editions and ISBN to
+  Information and links to Open Library and to Google Books by ISBN
+  (`tmdb/facts.rs`); the link asks Google nothing and needs no key. Google
+  Books as the catalogue was looked at for 2.0 and left: its terms forbid
+  reordering, filtering and keeping its results, which is what search here
+  does, and it answers a server without a key with 429.
+- **A title's Information comes from what the page already asked for**
+  (`tmdb/facts.rs`, `lib/title-facts.ts`). TMDB's detail carried the
+  original name, language, countries, networks, budget, revenue and
+  homepage all along, and AniList's its format, source and season; none
+  were shown. `facts` and `links` are pure and cost no call; a line shows
+  only when there is something to say, and the block only when a line does.
+  Networks stop at three (TMDB lists every local station that carried an
+  anime: Jujutsu Kaisen has 28) and countries at three. Links are built
+  from the ids Frog keeps, never taken from a provider, except the
+  homepage, which TMDB's contributors type in and which is dropped unless
+  it is a plain http(s) address. Next episode is for anyone, not only
+  whoever tracks the show: `catalog::coming` reads the title's `next_air_*`
+  and prefers the listed episode's own day and moment, which `airtime`
+  keeps right, so the hard rule about whose day counts holds here too; a
+  day already behind us is not shown. Crew has an order of its own
+  (`models::CREDITED`), because TMDB lists crew by department and a
+  composer could stand before the director.
 - **A title's page keeps its shape while it loads** (`routes/t/[id]`). The
   waiting page is as tall as the screen (`.waiting`), or the footer stood in
   view and was pushed away when the title came; and the logo's heading is as

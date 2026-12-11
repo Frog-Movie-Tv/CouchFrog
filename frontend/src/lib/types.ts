@@ -188,6 +188,8 @@ export interface SearchItem {
 	countries?: string[];
 	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT. */
 	format?: string;
+	/** How well it answers a search, on one scale for every source. */
+	rank?: number | null;
 }
 
 /** One row of the front page someone signed out sees. */
@@ -301,8 +303,49 @@ export interface Collection {
 	parts: SearchItem[];
 }
 
+/** What a title's page says about the title itself (`tmdb::facts`). */
+export interface TitleFacts {
+	/** The name it was made under, when that is not the name shown. */
+	original_name: string | null;
+	/** ISO 639-1. */
+	original_language: string | null;
+	/** ISO 3166-1, at most three. */
+	countries: string[];
+	networks: { id: number; name: string; logo_path: string | null }[];
+	/** Whole dollars. */
+	budget: number | null;
+	revenue: number | null;
+	/** AniList's form, source and first season, in words. */
+	format: string | null;
+	source: string | null;
+	season: string | null;
+	/** A book's publisher, ISBN-13 and how many editions are listed. */
+	publisher?: string | null;
+	isbn?: string | null;
+	editions?: number | null;
+}
+
+/** Somewhere else to read about a title. */
+export interface TitleLink {
+	site: string;
+	url: string;
+}
+
+/** The episode a show airs next, for anyone. */
+export interface ComingEpisode {
+	season: number;
+	episode: number;
+	name: string | null;
+	air_date: string;
+	/** The moment, as UTC, when one is known. */
+	air_at: string | null;
+}
+
 export interface TitleDetail {
 	age_rating?: string | null;
+	facts?: TitleFacts | null;
+	links?: TitleLink[];
+	coming?: ComingEpisode | null;
 	item: LibraryItem;
 	tagline: string | null;
 	homepage: string | null;

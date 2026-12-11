@@ -28,6 +28,25 @@ In progress.
   sooner.
 - A card says what it is while its picture is on the way, and a title you
   add lands on its card with a small pop.
+- A title's page has an Information section: when its next episode airs,
+  its original title, network, language and country, a film's budget and
+  box office, an anime's season and source, and links to its official site,
+  IMDb, TMDB and AniList.
+- Crew now names who shot and scored a film, after its director and
+  writers.
+- A book's card in search says who wrote it.
+- Book search lists books to read. Summaries, study guides, test
+  preparation, textbooks, coloring and activity books, and print-on-demand
+  filler are left out, and a novel listed five times is one card.
+- A book is found by the name people know it by: Batman: Year One answers
+  its name, and so does The Great Gatsby, which a manga of the same name
+  used to push out.
+- A book's page says who published it, how many editions it has and its
+  ISBN, and links to Open Library and Google Books. An author's name opens
+  their books.
+- Search's All is one list: films, shows, anime, manga and books together,
+  the best answer first, whoever lists it. A year after a name picks that
+  year's title: "dune 1984".
 - Button labels are easier to read in Glass, and the footer's links are
   easier to tap.
 

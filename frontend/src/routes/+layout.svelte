@@ -108,7 +108,10 @@
 			goto(`/login?next=${encodeURIComponent(path + page.url.search)}`, {
 				replaceState: true
 			}).catch(() => {});
-		} else if (session.authenticated && auth && !isReset(path)) {
+		} else if (session.authenticated && session.confirmed && auth && !isReset(path)) {
+			// Only on the server's word: a remembered account whose session
+			// ran out was sent to Home and straight back here, under the
+			// hands of whoever was already typing a password.
 			const next = page.url.searchParams.get('next') ?? '';
 			// Only a path on this site; never somewhere a link chose for you.
 			const local = next.startsWith('/') && !next.startsWith('//') ? next : '';
