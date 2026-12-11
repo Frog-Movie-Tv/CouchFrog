@@ -591,6 +591,45 @@ pub async fn rewatch(
     Ok(Json(json!({ "history": history })))
 }
 
+/// Take back the last time through, answering what it took for Undo.
+pub async fn take_back_rewatch(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    let Some(taken) =
+        store::take_back_rewatch(&state.pool, auth.user_id(), title_id, &row.kind).await?
+    else {
+        return Err(AppError::BadRequest(
+            "There is no rewatch to take back.".into(),
+        ));
+    };
+    crate::release::reconcile(&state.pool, auth.user_id(), title_id).await?;
+    let history = store::history(&state.pool, auth.user_id(), title_id, &row.kind).await?;
+    Ok(Json(json!({ "history": history, "taken": taken })))
+}
+
+/// Undo of a taken-back rewatch.
+pub async fn restore_rewatch(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(taken): Json<store::TakenRewatch>,
+) -> AppResult<Json<Value>> {
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    if store::get_entry(&state.pool, auth.user_id(), title_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::BadRequest("Add it to your library first.".into()));
+    }
+    store::restore_rewatch(&state.pool, auth.user_id(), title_id, &taken).await?;
+    crate::release::reconcile(&state.pool, auth.user_id(), title_id).await?;
+    let history = store::history(&state.pool, auth.user_id(), title_id, &row.kind).await?;
+    Ok(Json(json!({ "history": history })))
+}
+
 #[derive(Deserialize)]
 pub struct SeasonRatingBody {
     /// 0..100, or null to take the rating off.

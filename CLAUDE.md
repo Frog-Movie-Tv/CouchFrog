@@ -978,8 +978,11 @@ part you are about to touch; change it when the code changes.
   flashes its button on resuming. So it plays under the title's picture,
   which loads 0.8 s after the page (`AMBIENT_AFTER`) and starts 12 s in, past
   the studio logos (`AMBIENT_FROM`). It lifts only once the player's own
-  clock has run a second (`AMBIENT_SETTLE`) past that point while playing:
-  YouTube says "playing" before it draws a frame, while it still seeks to the
+  clock has run six seconds (`AMBIENT_SETTLE`) past that point while playing:
+  YouTube's newer player draws a pause button in the middle and the title
+  along the top for the first few seconds of playing, controls off or not,
+  and again after every seek, jumps ahead included (`AMBIENT_JUMP`). Before
+  that, YouTube says "playing" before it draws a frame, while it still seeks to the
   start with its button up, and says it too when autoplay is then refused, so
   a timer from that state showed the button. `verify-trailer` checks it
   frame by frame. The picture fades only as it lifts: when the

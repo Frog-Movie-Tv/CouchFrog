@@ -6982,6 +6982,132 @@ async fn rewatches_are_counted_filtered_and_shown_to_others() {
 }
 
 #[tokio::test]
+async fn a_rewatch_is_taken_back_and_undone() {
+    let h = Harness::new().await;
+    let (owner, guest) = two_accounts(&h).await;
+    a_shared_library(&h, &owner, true).await;
+    let rewatches = |body: &Value| body["history"]["rewatches"].as_i64().unwrap();
+    let film_watches = || async {
+        let (n,): (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM watch_event WHERE title_id = 1 AND episode_id IS NULL",
+        )
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
+        n
+    };
+
+    // A film seen three times: taking one back removes its newest watch.
+    for day in [
+        "2026-01-01T20:00:00Z",
+        "2026-02-01T20:00:00Z",
+        "2026-03-01T20:00:00Z",
+    ] {
+        let (code, body, _) = h
+            .post(
+                "/api/t/1/rewatch",
+                json!({ "watched_at": day }),
+                Some(&owner),
+            )
+            .await;
+        assert_eq!(code, StatusCode::OK, "{body}");
+    }
+    let before = film_watches().await;
+    let (newest,): (String,) = sqlx::query_as(
+        "SELECT MAX(watched_at) FROM watch_event WHERE title_id = 1 AND episode_id IS NULL",
+    )
+    .fetch_one(&h.state.pool)
+    .await
+    .unwrap();
+    let (code, taken, _) = h.delete("/api/t/1/rewatch", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK, "{taken}");
+    assert_eq!(film_watches().await, before - 1);
+    assert_eq!(
+        taken["taken"]["watches"][0]["watched_at"], newest,
+        "the newest goes"
+    );
+
+    // Someone else cannot take back the owner's.
+    let (code, _, _) = h.delete("/api/t/1/rewatch", Some(&guest)).await;
+    assert_ne!(code, StatusCode::OK);
+    assert_eq!(film_watches().await, before - 1);
+
+    // Undo puts it back as it was.
+    let (code, back, _) = h
+        .post(
+            "/api/t/1/rewatch/restore",
+            taken["taken"].clone(),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{back}");
+    assert_eq!(film_watches().await, before);
+    assert_eq!(rewatches(&back), rewatches(&taken) + 1);
+
+    // A show counted as rewatched on its entry comes down by one, and not
+    // below nothing.
+    sqlx::query("UPDATE library_entry SET rewatch_count = 1 WHERE title_id = 3")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let (code, body, _) = h.delete("/api/t/3/rewatch", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(rewatches(&body), 0);
+    let (code, _, _) = h.delete("/api/t/3/rewatch", Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+
+    // A show seen through twice: the second time through goes, episode by
+    // episode, and the first stays; a future episode is never touched.
+    sqlx::query(
+        "INSERT INTO episode (id, title_id, season_number, episode_number, air_date)
+         VALUES (901, 4, 1, 1, '2020-01-01'), (902, 4, 1, 2, '2020-01-08'),
+                (903, 4, 1, 3, '2099-01-01')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, is_rewatch, source)
+         SELECT user_id, 4, e, d, d > '2021', 'manual'
+           FROM library_entry,
+                (SELECT 901 e UNION SELECT 902),
+                (SELECT '2020-02-01T20:00:00Z' d UNION SELECT '2022-02-01T20:00:00Z')
+          WHERE title_id = 4",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let show_watches = || async {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT watched_at FROM watch_event WHERE title_id = 4 ORDER BY episode_id, watched_at",
+        )
+        .fetch_all(&h.state.pool)
+        .await
+        .unwrap();
+        rows.into_iter().map(|r| r.0).collect::<Vec<_>>()
+    };
+    let all = show_watches().await;
+    let (code, taken, _) = h.delete("/api/t/4/rewatch", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK, "{taken}");
+    assert_eq!(rewatches(&taken), 0);
+    assert_eq!(
+        show_watches().await,
+        ["2020-02-01T20:00:00Z", "2020-02-01T20:00:00Z"],
+        "the first time through stays"
+    );
+    let (code, back, _) = h
+        .post(
+            "/api/t/4/rewatch/restore",
+            taken["taken"].clone(),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{back}");
+    assert_eq!(show_watches().await, all);
+    assert_eq!(rewatches(&back), 1);
+}
+
+#[tokio::test]
 async fn a_shared_library_goes_by_the_same_rule_as_the_profile() {
     let h = Harness::new().await;
     let (owner, guest) = two_accounts(&h).await;
