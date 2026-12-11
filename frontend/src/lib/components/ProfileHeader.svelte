@@ -4,10 +4,11 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api, img, type ReportReason } from '#lib/api';
+	import { api, img } from '#lib/api';
 	import { showFrom } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
+	import ReportDialog from './ReportDialog.svelte';
 	import Avatar from './Avatar.svelte';
 	import Badges from './Badges.svelte';
 	import Icon from './Icon.svelte';
@@ -80,12 +81,8 @@
 		muteChanged?.username === profile.username ? muteChanged.muted : (profile.muted ?? false)
 	);
 
-	const REASONS: { reason: ReportReason; label: string }[] = [
-		{ reason: 'spam', label: 'Spam' },
-		{ reason: 'abuse', label: 'Abuse or harassment' },
-		{ reason: 'impersonation', label: 'Pretending to be someone' },
-		{ reason: 'other', label: 'Something else' }
-	];
+	/** Report opens a dialog: a reason, and what happened in their words. */
+	let reporting = $state(false);
 
 	async function setMuted(on: boolean) {
 		const username = profile.username;
@@ -113,22 +110,6 @@
 		}
 	}
 
-	/** The reasons to report someone, as the menu's second level. */
-	function reasons() {
-		const username = profile.username;
-		return REASONS.map(({ reason, label }) => ({
-			label,
-			run: async () => {
-				try {
-					await api.report(username, reason);
-					toasts.push('Thanks. The administrators will take a look.');
-				} catch (err) {
-					toasts.error(err);
-				}
-			}
-		}));
-	}
-
 	function openMore(e: MouseEvent) {
 		const button = e.currentTarget as HTMLElement;
 		showFrom(
@@ -139,7 +120,13 @@
 					muted
 						? { label: 'Unmute', icon: 'bell', run: () => setMuted(false) }
 						: { label: 'Mute', icon: 'bell-off', run: () => setMuted(true) },
-					{ label: 'Report', icon: 'shield', children: reasons },
+					{
+						label: 'Report…',
+						icon: 'shield',
+						run: () => {
+							reporting = true;
+						}
+					},
 					'rule',
 					{ label: 'Block', icon: 'x-circle', danger: true, run: block }
 				]
@@ -292,6 +279,8 @@
 		<img src={whole} alt="" />
 	</div>
 {/if}
+
+<ReportDialog username={profile.username} name={shownName} bind:open={reporting} />
 
 <style>
 	.hero {
