@@ -265,8 +265,54 @@ pub fn is_english(doc: &Value) -> bool {
     !listed && doc["title"].as_str().is_some_and(latin)
 }
 
+/// Words an edition adds to a name that say which printing, not which book.
+const PRINTING_WORDS: [&str; 24] = [
+    "edition",
+    "deluxe",
+    "absolute",
+    "anniversary",
+    "illustrated",
+    "annotated",
+    "unabridged",
+    "abridged",
+    "complete",
+    "collector",
+    "collectors",
+    "special",
+    "hardcover",
+    "paperback",
+    "classics",
+    "classic",
+    "original",
+    "novel",
+    "book",
+    "volume",
+    "vol",
+    "set",
+    "collection",
+    "large",
+];
+
+/// Whether the edition's name is the work's with more of the book's own
+/// name on it. Open Library files *Batman: Year One* as the work "Batman"
+/// with an edition "Batman Year One": the edition's is the name people know
+/// and search by. Not when the extra words are about the printing ("Deluxe
+/// Edition", "(Penguin Classics)", "Book 1").
+fn says_more(own: &str, edition: &str) -> bool {
+    if edition.contains('(') || edition.contains('[') {
+        return false;
+    }
+    let (own, edition) = (crate::text::words(own), crate::text::words(edition));
+    edition.len() > own.len()
+        && edition.starts_with(&own)
+        && edition[own.len()..].iter().all(|w| {
+            !PRINTING_WORDS.contains(&w.as_str()) && !w.chars().all(|c| c.is_ascii_digit())
+        })
+}
+
 /// The name a book goes by here: the work's own, unless that is in another
-/// script and the English edition's is not.
+/// script and the English edition's is not, or the English edition's says
+/// more of it (`says_more`).
 pub fn english_name(doc: &Value) -> Option<String> {
     let own = doc["title"]
         .as_str()
@@ -278,6 +324,7 @@ pub fn english_name(doc: &Value) -> Option<String> {
         .filter(|t| !t.is_empty());
     match (own, edition) {
         (Some(own), Some(edition)) if !latin(own) && latin(edition) => Some(edition.to_string()),
+        (Some(own), Some(edition)) if says_more(own, edition) => Some(edition.to_string()),
         (Some(own), _) => Some(own.to_string()),
         (None, edition) => edition.map(str::to_string),
     }
@@ -406,7 +453,37 @@ pub fn as_item(doc: &Value) -> Option<Value> {
         "vote_count": doc["ratings_count"].as_i64(),
         "popularity": doc["readinglog_count"].as_f64().or_else(|| doc["edition_count"].as_f64()),
         "authors": authors,
+        "left_out": crate::literature::judge(&as_book(doc)).map(crate::literature::Why::as_str),
     }))
+}
+
+/// A field that is one string or a list of them, as the strings it holds.
+fn strings(v: &Value) -> Vec<&str> {
+    match v {
+        Value::String(one) => vec![one.as_str()],
+        Value::Array(many) => many.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A search document as the listing rules read it (`literature::Book`): its
+/// names, who wrote and published it, what it is filed under, and how many
+/// people have logged it.
+pub fn as_book(doc: &Value) -> crate::literature::Book<'_> {
+    let edition = english_edition(doc);
+    let from_edition = |field: &str| edition.map(|e| strings(&e[field])).unwrap_or_default();
+    let mut names = strings(&doc["title"]);
+    names.extend(from_edition("title"));
+    crate::literature::Book {
+        names,
+        authors: strings(&doc["author_name"]),
+        subjects: strings(&doc["subject"]),
+        publishers: from_edition("publisher"),
+        formats: from_edition("format"),
+        readers: doc["readinglog_count"].as_i64().unwrap_or(0),
+        rated: doc["ratings_count"].as_i64().unwrap_or(0),
+        editions: doc["edition_count"].as_i64().unwrap_or(0),
+    }
 }
 
 /// Open Library writes descriptions as plain text or `{type, value}`, often
@@ -466,10 +543,23 @@ pub fn shape(doc: &Value, work_json: Option<&Value>) -> Option<Value> {
             }
             out
         });
+    // The work's own name is worth a line when it is another name, not
+    // when the edition's only says more of it ("Batman" under "Batman
+    // Year One").
     let original = doc["title"]
         .as_str()
-        .filter(|t| *t != name)
+        .filter(|t| *t != name && !says_more(t, &name))
         .map(str::to_string);
+    // Who published the edition shown, unless that is a large print or
+    // audio house, whose name says nothing of the book.
+    let publisher = english_edition(doc)
+        .filter(|e| !special_edition(e))
+        .and_then(|e| {
+            strings(&e["publisher"])
+                .first()
+                .map(|p| p.trim().to_string())
+        })
+        .filter(|p| !p.is_empty());
     Some(json!({
         "id": work,
         "source": "openlibrary",
@@ -493,6 +583,7 @@ pub fn shape(doc: &Value, work_json: Option<&Value>) -> Option<Value> {
         "authors": authors.iter().map(|(_, n)| n.clone()).collect::<Vec<_>>(),
         "isbns": isbns,
         "editions": doc["edition_count"].as_i64(),
+        "publisher": publisher,
     }))
 }
 
@@ -796,6 +887,28 @@ mod tests {
         assert_eq!(plain("Ender's Game"), "ender's game");
         assert_eq!(plain("Pride AND Prejudice"), "pride and prejudice");
         assert_eq!(plain("?!"), "");
+    }
+
+    #[test]
+    fn an_edition_that_says_more_of_the_name_names_the_book() {
+        let doc = |own: &str, edition: &str| {
+            json!({ "title": own, "editions": { "docs": [
+                { "title": edition, "language": ["eng"] }
+            ] } })
+        };
+        let name = |own: &str, edition: &str| english_name(&doc(own, edition)).unwrap();
+        assert_eq!(name("Batman", "Batman Year One"), "Batman Year One");
+        assert_eq!(
+            name("Hamlet", "Hamlet, Prince of Denmark"),
+            "Hamlet, Prince of Denmark"
+        );
+        // The printing is not the book's name.
+        assert_eq!(name("Dune", "Dune: Deluxe Edition"), "Dune");
+        assert_eq!(name("Emma", "Emma (Penguin Classics)"), "Emma");
+        assert_eq!(name("Dune", "Dune Book 1"), "Dune");
+        assert_eq!(name("1984", "1984 75"), "1984");
+        // Another name altogether stays the work's.
+        assert_eq!(name("The Hamlet", "Snopes"), "The Hamlet");
     }
 
     #[test]

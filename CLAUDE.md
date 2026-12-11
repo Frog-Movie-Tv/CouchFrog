@@ -77,6 +77,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
+  src/literature.rs what a book search lists: literature, one card per work
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
@@ -988,6 +989,36 @@ part you are about to touch; change it when the code changes.
   Open Library's covers are readers' scans, so some stay worn or stickered;
   a keyless source with publishers' covers was looked for and not found
   (Google Books refuses keyless calls from a server).
+- **A book search lists literature** (`literature.rs`, its rules and the
+  reason for each in the module's own docs; `tests/literature.rs` runs them
+  on twelve searches recorded from Open Library on 2026-12-11, in
+  `tests/fixtures/books`). `judge` reads a plain `Book` (names, authors,
+  subjects, publishers, form, readers, editions), so the rules do not
+  depend on who lists the books; `openlibrary::as_book` fills it and
+  `as_item` writes the verdict on the item (`SearchItem.left_out`, never
+  sent). The route acts on it after `listed`, because only then is it known
+  what is on the bookshelf, and that always stays. Of 276 recorded results
+  126 go: 28 test preparation, 24 activity books, 21 print-on-demand
+  filler, 18 textbooks, 17 unread second records, 16 companions, 2 that
+  are films. Two things were learnt the hard way. Open Library gathers a
+  work's subjects from all its editions, so Hamlet is filed under Study
+  guides and Pride and Prejudice under Textbooks: a subject rule never
+  applies to a work also filed as fiction, drama or poetry. And a house is
+  matched by its whole name: "rea" as a substring was also Andrea and
+  Greaves. `literature::screen` runs before `sift::books_named`, so a
+  summary carrying the book's name is not what decides which names answer.
+  A book's name is the work's unless the English edition's says more of it
+  (`openlibrary::says_more`): Open Library files Batman: Year One as the
+  work "Batman", which is why its name found a DVD before. A book that
+  shares a manga's name goes to Manga (`quality::books_without_manga`)
+  unless it is more than five years older than that manga: AniList lists a
+  2008 manga of The Great Gatsby, and the novel was missing from its own
+  search. A book's page adds its publisher, editions and ISBN to
+  Information and links to Open Library and to Google Books by ISBN
+  (`tmdb/facts.rs`); the link asks Google nothing and needs no key. Google
+  Books as the catalogue was looked at for 2.0 and left: its terms forbid
+  reordering, filtering and keeping its results, which is what search here
+  does, and it answers a server without a key with 429.
 - **A title's Information comes from what the page already asked for**
   (`tmdb/facts.rs`, `lib/title-facts.ts`). TMDB's detail carried the
   original name, language, countries, networks, budget, revenue and

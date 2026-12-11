@@ -104,6 +104,10 @@ pub struct SearchItem {
     /// AniList's format (TV, MOVIE, OVA, ONA, SPECIAL, MANGA, ONE_SHOT).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+    /// Why a book search leaves it out (`literature::Why`), for the route
+    /// to act on once it knows what is on the bookshelf. Never sent.
+    #[serde(default, skip_serializing)]
+    pub left_out: Option<String>,
 }
 
 impl SearchItem {
@@ -172,6 +176,7 @@ impl SearchItem {
             vote_count: i64_at(v, "vote_count"),
             genre_ids,
             in_library: None,
+            left_out: str_at(v, "left_out"),
             anime,
             countries: v
                 .get("origin_country")

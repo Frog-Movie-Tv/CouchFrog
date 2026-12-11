@@ -157,6 +157,9 @@ pub async fn books(
         _ => Vec::new(),
     };
     crate::routes::search::listed(&state, viewer.user_id(), &mut found, term).await?;
+    // What is no literature goes first, so a summary that carries the
+    // book's name is not what decides which names answer.
+    crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))

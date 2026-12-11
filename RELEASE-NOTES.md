@@ -35,6 +35,15 @@ In progress.
 - Crew now names who shot and scored a film, after its director and
   writers.
 - A book's card in search says who wrote it.
+- Book search lists books to read. Summaries, study guides, test
+  preparation, textbooks, coloring and activity books, and print-on-demand
+  filler are left out, and a novel listed five times is one card.
+- A book is found by the name people know it by: Batman: Year One answers
+  its name, and so does The Great Gatsby, which a manga of the same name
+  used to push out.
+- A book's page says who published it, how many editions it has and its
+  ISBN, and links to Open Library and Google Books. An author's name opens
+  their books.
 - Button labels are easier to read in Glass, and the footer's links are
   easier to tap.
 

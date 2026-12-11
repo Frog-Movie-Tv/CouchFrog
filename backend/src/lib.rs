@@ -31,6 +31,7 @@ pub mod home;
 pub mod images;
 pub mod inbox;
 pub mod jobs;
+pub mod literature;
 pub mod mail;
 pub mod openlibrary;
 pub mod ops;

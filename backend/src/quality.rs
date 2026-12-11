@@ -682,12 +682,31 @@ fn bare_volume(name: &str) -> Option<String> {
     (last.chars().all(|c| c.is_ascii_digit()) && !base.is_empty()).then(|| base.to_string())
 }
 
+/// Years a book must be older than a manga of its name to be the book the
+/// manga was drawn from, not a record of the manga.
+const SOURCE_YEARS: i32 = 5;
+
 /// Books that are a manga's volumes, or the manga itself, belong to AniList's
 /// manga, not to Books; the rest keep one card per series, the first volume
 /// standing for it. A name ending in a bare number counts as a volume when
 /// another result shares its name or a manga has it.
+///
+/// A book well older than the manga of its name is where the manga came
+/// from and stays: AniList lists a 2008 manga of The Great Gatsby, and the
+/// 1925 novel was left out of its own search for it.
 pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
     let manga_names: Vec<String> = manga.iter().map(|m| plain(&m.name)).collect();
+    let is_source = |book: &SearchItem, name: &str| {
+        let Some(written) = book.year else {
+            return false;
+        };
+        let mut drawn = manga
+            .iter()
+            .zip(&manga_names)
+            .filter(|(_, n)| n.as_str() == name)
+            .map(|(m, _)| m.year);
+        drawn.all(|year| year.is_some_and(|y| written + SOURCE_YEARS < y))
+    };
     let bases: Vec<Option<String>> = books.iter().map(|b| bare_volume(&b.name)).collect();
     let shared = |base: &str| {
         manga_names.iter().any(|m| m == base)
@@ -711,7 +730,7 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
             return true;
         }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
-        if manga_names.contains(&whole) {
+        if manga_names.contains(&whole) && !is_source(b, &whole) {
             return false;
         }
         match series {
@@ -1067,5 +1086,41 @@ mod tests {
         books_without_manga(&mut books, &manga);
         let names: Vec<&str> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, vec!["Monster 3", "Fahrenheit 451"]);
+    }
+
+    #[test]
+    fn the_novel_a_manga_was_drawn_from_is_still_a_book() {
+        let book = |name: &str, year: Option<i32>| SearchItem {
+            kind: "book".into(),
+            name: name.into(),
+            year,
+            ..SearchItem::default()
+        };
+        let manga = vec![SearchItem {
+            kind: "manga".into(),
+            name: "The Great Gatsby".into(),
+            year: Some(2008),
+            ..SearchItem::default()
+        }];
+        let mut books = vec![
+            book("The Great Gatsby", Some(1925)),
+            // The manga's own English volume, and a record with no year,
+            // are still the manga's.
+            book("The Great Gatsby", Some(2012)),
+            book("The Great Gatsby", None),
+        ];
+        books_without_manga(&mut books, &manga);
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].year, Some(1925));
+
+        // A manga with no year says nothing about which came first.
+        let undated = vec![SearchItem {
+            kind: "manga".into(),
+            name: "The Great Gatsby".into(),
+            ..SearchItem::default()
+        }];
+        let mut books = vec![book("The Great Gatsby", Some(1925))];
+        books_without_manga(&mut books, &undated);
+        assert!(books.is_empty());
     }
 }
