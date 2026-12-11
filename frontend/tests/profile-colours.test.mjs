@@ -34,10 +34,26 @@ const themes = [...settings.matchAll(/id: '([\w-]+)',[^}]*?tone: '(light|dark)'/
 			dim: token('text-dim'),
 			faint: token('text-faint'),
 			accent: token('accent'),
-			ink: token('accent-ink')
+			ink: token('accent-ink'),
+			deepen: Number(block.match(/--accent-deepen: (\d+)%/)?.[1] ?? 0)
 		};
 	}
 );
+
+/** `color-mix(in srgb, hex, #000 percent%)`, as app.css fills a button. */
+function deepened(hex, percent) {
+	const keep = 1 - percent / 100;
+	return (
+		'#' +
+		[1, 3, 5]
+			.map((i) =>
+				Math.round(parseInt(hex.slice(i, i + 2), 16) * keep)
+					.toString(16)
+					.padStart(2, '0')
+			)
+			.join('')
+	);
+}
 
 function luminance(hex) {
 	const [r, g, b] = [1, 3, 5].map((i) => {
@@ -71,6 +87,10 @@ test('every theme reads: its text on its page, and the ink on its accent, at AA'
 		// Bold button labels: AA for large text, as the accents have kept.
 		const ink = contrast(t.ink, t.accent);
 		if (ink < 3) weak.push(`${t.id} ink on accent: ${ink.toFixed(2)}`);
+		// A filled button deepens its accent (`--accent-deepen`) until its
+		// label reads as ordinary text does.
+		const label = contrast(t.ink, deepened(t.accent, t.deepen));
+		if (label < 4.5) weak.push(`${t.id} label on a button: ${label.toFixed(2)}`);
 	}
 	assert.deepEqual(weak, []);
 });

@@ -96,10 +96,16 @@
 		}
 	}
 
+	/* It is solid well before it has finished rising: a row resting at the
+	   foot of the screen, half in view, stood there faded, its heading too
+	   dim to read. */
 	@keyframes rail-rise {
 		from {
 			opacity: 0;
 			translate: 0 18px;
+		}
+		30% {
+			opacity: 1;
 		}
 	}
 

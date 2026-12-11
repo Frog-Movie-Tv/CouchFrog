@@ -132,5 +132,5 @@ export function profileStyle(
 ): string | undefined {
 	if (!isColour(colour)) return undefined;
 	const t = profileTokens(colour, isShade(shade) ? shade : 'medium', tone);
-	return `--accent: ${t.accent}; --accent-ink: ${t.ink}; --accent-soft: ${t.soft};`;
+	return `--accent: ${t.accent}; --accent-ink: ${t.ink}; --accent-deepen: 0%; --accent-soft: ${t.soft};`;
 }

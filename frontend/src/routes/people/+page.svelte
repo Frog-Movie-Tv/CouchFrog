@@ -221,6 +221,12 @@
 		margin: 0 auto;
 	}
 
+	/* The page's name at the size every other page wears it. */
+	.column > h1 {
+		font-size: clamp(2.4rem, 4.8vw, 3.6rem);
+		letter-spacing: -0.04em;
+	}
+
 	.searchbar {
 		display: flex;
 		align-items: center;
