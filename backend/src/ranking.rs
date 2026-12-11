@@ -1,0 +1,229 @@
+//! One measure for every search result, whoever lists it.
+//!
+//! Search asks TMDB, AniList and Open Library, each of which orders its own
+//! answer in its own way and counts its own kind of fame: TMDB in votes,
+//! AniList in members, Open Library in reading logs. `score` puts a film, a
+//! show, an anime, a manga and a book on one scale, so the page can show one
+//! list, best answer first, instead of a row per provider.
+//!
+//! What counts, in this order:
+//!
+//! 1. **The name** (`points`): the words typed are the name (1000), start it
+//!    (300) or are all in it (120). Nothing else can lift a loose match over
+//!    an exact one.
+//! 2. **A year typed after a name** ("dune 1984"): the title of that year
+//!    is measured by the name alone and gets `YEAR_NAMED` on top.
+//! 3. **How known it is** (`reach`, up to `REACH_MOST`): the source's own
+//!    count on a log scale against what counts as widely known there, so
+//!    900,000 AniList members and 30,000 TMDB votes weigh the same.
+//! 4. **Its kind**: a film or show a little before a manga, a manga before a
+//!    book, which only decides between equals: most people here track what
+//!    they watch.
+//! 5. **Its picture**: a result with none is rarely the one meant.
+//!
+//! Pure, on plain values. Each search route marks its items (`mark`) and the
+//! page merges the lists by that number as they arrive.
+
+use crate::text::{self, Closeness};
+use crate::tmdb::models::SearchItem;
+
+/// What the name is worth. Used by TMDB's own ordering too
+/// (`routes::search`), so a name counts the same in every list.
+pub fn points(close: Closeness) -> f64 {
+    match close {
+        Closeness::Exact => 1000.0,
+        Closeness::Starts => 300.0,
+        Closeness::AllWords => 120.0,
+        Closeness::Loose => 0.0,
+    }
+}
+
+/// The most being known adds: under the step from all words to a name that
+/// starts with them, so fame reorders within a tier and its neighbours but
+/// never lifts a loose match over the title that was named.
+const REACH_MOST: f64 = 250.0;
+/// TMDB votes at which a title is as known as any (Dune has 14,000).
+const VOTES_KNOWN: f64 = 20_000.0;
+/// AniList members at which a title is (Frieren has 400,000).
+const MEMBERS_KNOWN: f64 = 300_000.0;
+/// Open Library reading logs at which a book is (Dune has 9,000).
+const READERS_KNOWN: f64 = 5_000.0;
+
+/// What a typed year adds to the title of that year.
+const YEAR_NAMED: f64 = 150.0;
+
+/// A title already in the viewer's library: they are likely looking for it.
+const KEPT: f64 = 60.0;
+
+/// How known a result is where it comes from, 0 to `REACH_MOST`.
+fn reach(item: &SearchItem) -> f64 {
+    let (count, known) = if item.kind == "book" {
+        (item.popularity.unwrap_or(0.0), READERS_KNOWN)
+    } else if item.tmdb_id.is_none() && item.anilist_id.is_some() {
+        (item.popularity.unwrap_or(0.0), MEMBERS_KNOWN)
+    } else {
+        (item.vote_count.unwrap_or(0) as f64, VOTES_KNOWN)
+    };
+    let share = (1.0 + count.max(0.0)).ln() / (1.0 + known).ln();
+    REACH_MOST * share.min(1.0)
+}
+
+/// The words typed without a year at their end, and that year: "dune 1984".
+/// A year alone is a name ("1984"), not a year.
+fn named_year(typed: &[String]) -> Option<(&[String], i32)> {
+    let (last, rest) = typed.split_last()?;
+    if rest.is_empty() || last.len() != 4 {
+        return None;
+    }
+    let year: i32 = last.parse().ok()?;
+    (1880..=2100).contains(&year).then_some((rest, year))
+}
+
+/// How well one result answers the words typed (`text::words` of them).
+pub fn score(item: &SearchItem, typed: &[String]) -> f64 {
+    let mut close = text::closeness(&item.name, typed);
+    let mut year = 0.0;
+    if let Some((name, named)) = named_year(typed) {
+        if item.year == Some(named) {
+            // `Closeness` orders best first.
+            close = close.min(text::closeness(&item.name, name));
+            year = YEAR_NAMED;
+        }
+    }
+    let kind = match item.kind.as_str() {
+        "movie" | "tv" => 20.0,
+        "manga" => 10.0,
+        _ => 0.0,
+    };
+    let art = if item.poster_path.is_some() {
+        0.0
+    } else if item.backdrop_path.is_some() {
+        -150.0
+    } else {
+        -400.0
+    };
+    let kept = if item.in_library.is_some() { KEPT } else { 0.0 };
+    points(close) + year + reach(item) + kind + art + kept
+}
+
+/// Write each item's score on it, for the page to merge lists by.
+pub fn mark(items: &mut [SearchItem], term: &str) {
+    let typed = text::words(term);
+    if typed.is_empty() {
+        return;
+    }
+    for item in items.iter_mut() {
+        item.rank = Some((score(item, &typed) * 10.0).round() / 10.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn film(name: &str, year: i32, votes: i64) -> SearchItem {
+        SearchItem {
+            kind: "movie".into(),
+            tmdb_id: Some(1),
+            name: name.into(),
+            year: Some(year),
+            vote_count: Some(votes),
+            poster_path: Some("/p.jpg".into()),
+            ..SearchItem::default()
+        }
+    }
+
+    fn book(name: &str, readers: f64) -> SearchItem {
+        SearchItem {
+            kind: "book".into(),
+            openlibrary_id: Some(1),
+            name: name.into(),
+            popularity: Some(readers),
+            poster_path: Some("/openlibrary/1".into()),
+            ..SearchItem::default()
+        }
+    }
+
+    fn manga(name: &str, members: f64) -> SearchItem {
+        SearchItem {
+            kind: "manga".into(),
+            anilist_id: Some(1),
+            name: name.into(),
+            popularity: Some(members),
+            poster_path: Some("/anilist/1".into()),
+            ..SearchItem::default()
+        }
+    }
+
+    fn order<'a>(items: &'a [SearchItem], term: &str) -> Vec<&'a str> {
+        let typed = text::words(term);
+        let mut scored: Vec<(&SearchItem, f64)> =
+            items.iter().map(|i| (i, score(i, &typed))).collect();
+        scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+        scored
+            .into_iter()
+            .map(|(i, _)| i.name.as_str())
+            .collect::<Vec<_>>()
+    }
+
+    #[test]
+    fn the_named_title_comes_before_a_better_known_one_that_only_holds_the_words() {
+        let items = [
+            film("Dune: Part Two", 2024, 8_000),
+            film("Dune", 1984, 3_000),
+            book("Dune Messiah", 4_000.0),
+        ];
+        assert_eq!(order(&items, "dune")[0], "Dune");
+    }
+
+    #[test]
+    fn sources_are_measured_alike() {
+        // Each as known as anything its source lists: none wins on its
+        // count alone, so the kind decides, film first.
+        let typed = text::words("frieren");
+        let on_film = score(&film("Frieren", 2023, 20_000), &typed);
+        let on_manga = score(&manga("Frieren", 300_000.0), &typed);
+        let on_book = score(&book("Frieren", 5_000.0), &typed);
+        assert!(on_film > on_manga && on_manga > on_book);
+        assert!(on_film - on_book < 25.0, "only the kind apart");
+
+        // A book everyone has read stands before a film few have seen.
+        let items = [
+            film("Project Hail Mary", 2026, 40),
+            book("Project Hail Mary", 5_200.0),
+        ];
+        let typed = text::words("project hail mary");
+        assert!(score(&items[1], &typed) > score(&items[0], &typed));
+    }
+
+    #[test]
+    fn a_year_after_the_name_picks_that_year() {
+        let items = [film("Dune", 2021, 14_000), film("Dune", 1984, 3_000)];
+        let plain = text::words("dune");
+        assert!(score(&items[0], &plain) > score(&items[1], &plain));
+        let typed = text::words("dune 1984");
+        assert!(score(&items[1], &typed) > score(&items[0], &typed));
+        // A year alone is a name.
+        let orwell = book("1984", 9_000.0);
+        assert!(score(&orwell, &text::words("1984")) >= 1000.0);
+    }
+
+    #[test]
+    fn a_result_with_no_picture_sinks_within_its_tier() {
+        let mut bare = film("Heat", 1995, 7_000);
+        bare.poster_path = None;
+        let typed = text::words("heat");
+        assert!(score(&film("Heat", 1986, 300), &typed) > score(&bare, &typed));
+    }
+
+    #[test]
+    fn marking_writes_one_decimal_and_nothing_without_words() {
+        let mut items = vec![film("Heat", 1995, 7_000)];
+        mark(&mut items, "  ");
+        assert_eq!(items[0].rank, None);
+        mark(&mut items, "heat");
+        let rank = items[0].rank.unwrap();
+        assert!(rank > 1000.0);
+        assert_eq!((rank * 10.0).fract(), 0.0);
+    }
+}

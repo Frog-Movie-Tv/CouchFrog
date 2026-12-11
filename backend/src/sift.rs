@@ -314,6 +314,7 @@ mod tests {
             openlibrary_id: None,
             authors: Vec::new(),
             left_out: None,
+            rank: None,
             id: None,
             name: name.into(),
             poster_path: Some("/p.jpg".into()),

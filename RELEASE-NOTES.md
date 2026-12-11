@@ -44,6 +44,9 @@ In progress.
 - A book's page says who published it, how many editions it has and its
   ISBN, and links to Open Library and Google Books. An author's name opens
   their books.
+- Search's All is one list: films, shows, anime, manga and books together,
+  the best answer first, whoever lists it. A year after a name picks that
+  year's title: "dune 1984".
 - Button labels are easier to read in Glass, and the footer's links are
   easier to tap.
 

@@ -41,6 +41,7 @@ pub mod privacy;
 pub mod profiles;
 pub mod push;
 pub mod quality;
+pub mod ranking;
 pub mod ratings;
 pub mod recommend;
 pub mod release;

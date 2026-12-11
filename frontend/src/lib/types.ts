@@ -188,6 +188,8 @@ export interface SearchItem {
 	countries?: string[];
 	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT. */
 	format?: string;
+	/** How well it answers a search, on one scale for every source. */
+	rank?: number | null;
 }
 
 /** One row of the front page someone signed out sees. */

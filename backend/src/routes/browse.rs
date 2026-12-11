@@ -108,6 +108,7 @@ async fn anime(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
     let mut found = anilist::media::anime_found(state, named, term).await?;
     crate::routes::search::listed(state, user_id, &mut found, term).await?;
     crate::quality::one_each(&mut found);
+    crate::ranking::mark(&mut found, term);
     Ok(found
         .into_iter()
         .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
@@ -121,6 +122,7 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
     }
     let mut found = anilist::media::manga_found(state, named, term).await?;
     crate::routes::search::listed(state, user_id, &mut found, term).await?;
+    crate::ranking::mark(&mut found, term);
     Ok(found
         .into_iter()
         .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
@@ -162,6 +164,7 @@ pub async fn books(
     crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
+    crate::ranking::mark(&mut found, term);
     Ok(Json(json!({ "books": found })))
 }
 

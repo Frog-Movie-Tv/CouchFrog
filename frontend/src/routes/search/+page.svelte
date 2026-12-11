@@ -3,6 +3,7 @@
 	import { sameTitle, titleHref, titleKey } from '#lib/titles';
 	import { untrack } from 'svelte';
 	import { address, keepInAddress } from '#lib/address';
+	import { settle } from '#lib/search-merge';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, frogId, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
@@ -164,6 +165,10 @@
 	let loading = $state(false);
 	let loadingMore = $state(false);
 	let searched = $state(false);
+	/** The words each source's answer on screen is for. */
+	let resultsFor = $state<string | null>(null);
+	let moreFor = $state<string | null>(null);
+	let booksFor = $state<string | null>(null);
 	let adding = $state<string | null>(null);
 	let input: HTMLInputElement | undefined = $state();
 
@@ -216,6 +221,7 @@
 			personFirst = false;
 			searched = false;
 			loading = false;
+			resultsFor = null;
 			remember();
 			return;
 		}
@@ -258,11 +264,13 @@
 						anime: uniqueBy(res.anime ?? [], titleKey)
 					};
 					moreReady = true;
+					moreFor = q;
 				})
 				.catch((e) => {
 					if (mine !== moreToken || isAbort(e)) return;
 					more = NONE;
 					moreReady = true;
+					moreFor = q;
 				});
 		}, MORE_PAUSE);
 		return () => clearTimeout(timer);
@@ -298,12 +306,14 @@
 					books = uniqueBy(res.books, titleKey);
 					booksPending = false;
 					booksReady = true;
+					booksFor = q;
 				})
 				.catch((e) => {
 					if (mine !== booksToken || isAbort(e)) return;
 					books = [];
 					booksPending = false;
 					booksReady = true;
+					booksFor = q;
 				});
 		};
 		const timer = setTimeout(() => ask(0), MORE_PAUSE);
@@ -441,6 +451,8 @@
 		if (mine === token) {
 			searched = true;
 			loading = false;
+			// Also after a failure: the other sources' answers still show.
+			resultsFor = q;
 		}
 	}
 
@@ -589,6 +601,71 @@
 		studios: more.studios.length
 	});
 	const asking = $derived(!!q || filterCount > 0);
+
+	// --- All: one list, best first, whoever answered -----------------------
+	// The server marks every title on one scale (`rank`), and the sources
+	// answer apart. Films and shows are drawn the moment TMDB answers, as
+	// they always were; AniList's and Open Library's answers are placed by
+	// `settle`, which keeps the first rows still and ranks the rest.
+	/** How long after typing pauses a late answer may still rearrange what
+	 *  is under the first rows. After it, someone may be scrolling. */
+	const TOP_SETTLES = 2500;
+	/** The cards that never move once shown: two rows on a wide screen. */
+	const TOP_STILL = 12;
+	/** Cards the list opens with; Show more brings the rest. */
+	const TOP_FIRST = 30;
+	let calm = $state(false);
+	let topOpen = $state(false);
+	$effect(() => {
+		void q;
+		calm = false;
+		topOpen = false;
+		if (!q) return;
+		const timer = setTimeout(() => (calm = true), MORE_PAUSE + TOP_SETTLES);
+		return () => clearTimeout(timer);
+	});
+	/** Every title found for these words, by any source that has answered. */
+	const everyTitle = $derived.by(() => {
+		const out: SearchItem[] = [];
+		if (resultsFor === q) {
+			// Films and shows only: a manga or book Frog already keeps comes
+			// back here too, and its own source lists it below.
+			for (const r of uniqueBy(results, titleKey)) {
+				if (r.kind !== 'movie' && r.kind !== 'tv') continue;
+				if (!r.anime || fits(r, 'anime')) out.push(r);
+			}
+		}
+		if (q && moreFor === q) {
+			out.push(...(more.anime ?? []).filter((i) => fits(i, 'anime')), ...manga);
+		}
+		if (q && booksFor === q) out.push(...booksShown);
+		return out;
+	});
+	const allIn = $derived(
+		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
+	);
+	let top = $state<SearchItem[]>([]);
+	let topFor: string | null = null;
+	$effect(() => {
+		const found = everyTitle;
+		const words = q;
+		// A sort other than Best match is the order to keep, as it came.
+		const byRank = sort === 'best';
+		if (resultsFor !== words) return;
+		untrack(() => {
+			const placed = found.map((item) => ({
+				key: titleKey(item),
+				rank: byRank ? (item.rank ?? 0) : 0
+			}));
+			const byKey: Record<string, SearchItem> = {};
+			for (const item of found) byKey[titleKey(item)] ??= item;
+			const before = topFor === words ? top.map(titleKey) : [];
+			top = settle(before, placed, calm ? Infinity : TOP_STILL).map((key) => byKey[key]);
+			topFor = words;
+		});
+	});
+	const topShown = $derived(topOpen ? top : top.slice(0, TOP_FIRST));
+
 	/** Manga, people, characters and studios are found by name; filters
 	 *  alone only find films, shows and anime. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
@@ -794,17 +871,7 @@
 	{#snippet more12()}{@render seeAll(id)}{/snippet}
 	{#if counts[id]}
 		<Rail {title} action={counts[id] > 12 ? more12 : undefined}>
-			{#if id === 'movies'}
-				{#each films.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
-			{:else if id === 'shows'}
-				{#each shows.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
-			{:else if id === 'anime'}
-				{#each anime.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
-			{:else if id === 'manga'}
-				{#each manga.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
-			{:else if id === 'books'}
-				{#each booksShown.slice(0, 12) as item (titleKey(item))}{@render titleCard(item)}{/each}
-			{:else if id === 'people'}
+			{#if id === 'people'}
 				{#each more.people.slice(0, 12) as p (p.id)}{@render personCard(p)}{/each}
 			{:else if id === 'characters'}
 				{#each more.characters.slice(0, 12) as c, i (i)}{@render characterCard(c)}{/each}
@@ -1092,16 +1159,28 @@
 				/>
 			{:else if tab === 'all'}
 				{#if personFirst}{@render section('people', 'People')}{/if}
-				{@render section('movies', 'Films')}
-				{@render section('shows', 'Shows')}
-				{@render section('anime', 'Anime')}
-				{@render section('manga', 'Manga')}
-				{@render section('books', 'Books')}
+				{#if topShown.length}
+					<section class="top" aria-label="Titles">
+						<Grid>
+							{#each topShown as item (titleKey(item))}{@render titleCard(item)}{/each}
+						</Grid>
+						{#if !topOpen && top.length > TOP_FIRST}
+							<div class="more-row">
+								<button class="btn" onclick={() => (topOpen = true)}>
+									Show all {top.length} titles
+								</button>
+							</div>
+						{:else}
+							{@render showMore()}
+						{/if}
+					</section>
+				{:else if loading || !allIn}
+					<Spinner label="Searching" />
+				{/if}
 				{#if booksPending && !counts.books}<p class="faint still">Books still loading…</p>{/if}
 				{#if !personFirst && q}{@render section('people', 'People')}{/if}
 				{@render section('characters', 'Characters')}
 				{@render section('studios', 'Studios')}
-				{@render showMore()}
 			{:else if !counts[tab]}
 				{#if tab === 'books' && booksPending}
 					<p class="faint still">Books still loading…</p>
@@ -1170,6 +1249,17 @@
 
 	.tabbar {
 		margin-bottom: 24px;
+	}
+
+	/* All's one list of titles, with the rows of people and studios under it. */
+	.top {
+		margin-bottom: 28px;
+	}
+
+	.more-row {
+		display: flex;
+		justify-content: center;
+		margin-top: 20px;
 	}
 
 	.tab .count {

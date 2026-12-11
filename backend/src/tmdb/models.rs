@@ -108,6 +108,10 @@ pub struct SearchItem {
     /// to act on once it knows what is on the bookshelf. Never sent.
     #[serde(default, skip_serializing)]
     pub left_out: Option<String>,
+    /// How well it answers a search, on one scale for every source
+    /// (`ranking::score`); the page merges its lists by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<f64>,
 }
 
 impl SearchItem {
@@ -177,6 +181,7 @@ impl SearchItem {
             genre_ids,
             in_library: None,
             left_out: str_at(v, "left_out"),
+            rank: None,
             anime,
             countries: v
                 .get("origin_country")
@@ -616,7 +621,12 @@ pub fn key_crew(v: &Value) -> Vec<CrewMember> {
                     Some(CrewMember {
                         id: i64_at(c, "id")?,
                         name: str_at(c, "name")?,
-                        job: "Creator".into(),
+                        // A book's are who wrote it.
+                        job: if str_at(v, "source").as_deref() == Some("openlibrary") {
+                            "Author".into()
+                        } else {
+                            "Creator".into()
+                        },
                         profile_path: str_at(c, "profile_path"),
                     })
                 })

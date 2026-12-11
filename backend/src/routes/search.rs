@@ -374,6 +374,8 @@ pub async fn search(
         items = owned;
     }
     filters.sorted(&mut items);
+    // After the library is known, which counts (`ranking::score`).
+    crate::ranking::mark(&mut items, term);
 
     let person_first = page == 1 && !term.is_empty() && names_a_person(&state, term).await;
     Ok(Json(json!({
@@ -666,6 +668,7 @@ async fn from_library(
                 },
                 authors: Vec::new(),
                 left_out: None,
+                rank: None,
                 id: Some(r.id),
                 name: r.name,
                 poster_path: r.poster_path,
@@ -790,6 +793,7 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 },
                 authors: Vec::new(),
                 left_out: None,
+                rank: None,
                 id: Some(row.id),
                 name: row.name,
                 poster_path: row.poster_path,
@@ -850,12 +854,7 @@ fn rank(items: &mut [SearchItem], term: &str) {
 }
 
 fn score(item: &SearchItem, typed: &[String]) -> f64 {
-    let close = match text::closeness(&item.name, typed) {
-        Closeness::Exact => 1000.0,
-        Closeness::Starts => 300.0,
-        Closeness::AllWords => 120.0,
-        Closeness::Loose => 0.0,
-    };
+    let close = crate::ranking::points(text::closeness(&item.name, typed));
 
     let votes = item.vote_count.unwrap_or(0) as f64;
     // Fifty ratings is roughly where a title stops being a curiosity.
@@ -961,6 +960,7 @@ mod tests {
             openlibrary_id: None,
             authors: Vec::new(),
             left_out: None,
+            rank: None,
             id: None,
             name: name.into(),
             poster_path: Some("/p.jpg".into()),

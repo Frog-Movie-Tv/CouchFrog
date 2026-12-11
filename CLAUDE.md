@@ -616,6 +616,25 @@ part you are about to touch; change it when the code changes.
   as one word (`run_together`), since TMDB finds "likeme" only by that.
   Open Library is asked in plain words (`openlibrary::plain`): its search
   is Solr's, and a colon, bracket or quote in a name answered nothing.
+- **Search's All is one list, ranked in one place** (`ranking.rs`,
+  `lib/search-merge.ts`). TMDB, AniList and Open Library are still asked
+  apart, so a slow one never holds the others, but each route marks its
+  items with `ranking::score` (`SearchItem.rank`): the name first (the
+  points `routes::search` already used), then how known it is on a log
+  scale against what counts as known at its source (20,000 TMDB votes,
+  300,000 AniList members, 5,000 Open Library logs), a year typed after
+  the name, the kind, a picture. The page merges by that number. Films and
+  shows draw the moment TMDB answers, as before; a later answer is placed
+  by `settle`: the first twelve cards on screen never move, what is under
+  them is ranked again, and after 2.5 s (someone may be scrolling) late
+  cards only go to the end. One exception, on purpose: a title that was
+  named exactly takes its ranked place even late, or a book searched by
+  name would sit under twenty films. One endpoint that waits for all three
+  was tried first and took 0.6 to 0.9 s to draw anything; this draws in
+  0.12 to 0.16 s for words asked before and 0.4 to 0.5 s for new ones,
+  which is TMDB's own time. From `results` the list takes films and shows
+  only: a book or manga Frog already keeps comes back there too, and would
+  be a second card beside its own source's.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
