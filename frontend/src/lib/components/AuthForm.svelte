@@ -395,7 +395,9 @@
 		text-align: center;
 	}
 
+	/* The frog's own green, never a browser's link blue. */
 	.small a {
+		color: var(--brand-frog);
 		text-decoration: underline;
 	}
 
@@ -409,7 +411,7 @@
 		border: 0;
 		padding: 0;
 		background: none;
-		color: var(--accent);
+		color: var(--brand-frog);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
