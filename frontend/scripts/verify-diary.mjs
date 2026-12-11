@@ -162,7 +162,17 @@ await page.goto(`${BASE}/title/tv/${SHOW}`);
 await page.getByRole('button', { name: 'Mark all watched' }).click();
 await dialog.waitFor();
 await dialog.getByRole('radio', { name: /On a date/ }).click();
-await dialog.locator('input[type="date"]').fill('2026-10-24');
+// The date picker: open it, step back to October 2026, pick the 24th.
+await dialog.getByRole('button', { name: /^Date watched/ }).click();
+const picker = page.getByRole('dialog', { name: 'Date watched' });
+await picker.getByRole('button', { name: /choose a month/ }).click();
+while (!(await picker.getByRole('button', { name: /^2026, back to days/ }).count()))
+	await picker
+		.getByRole('button', { name: /^(Previous|Next) year$/ })
+		.first()
+		.click();
+await picker.getByRole('button', { name: 'Oct' }).click();
+await picker.locator('[data-day="2026-10-24"]').click();
 await dialog.getByRole('button', { name: 'Mark watched' }).click();
 await dialog.waitFor({ state: 'hidden' });
 await page.waitForTimeout(1200);

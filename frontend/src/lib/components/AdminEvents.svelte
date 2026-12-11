@@ -5,6 +5,7 @@
 	import type { EventSummary, SearchItem } from '#lib/types';
 	import Empty from './Empty.svelte';
 	import Icon from './Icon.svelte';
+	import DatePicker from './DatePicker.svelte';
 
 	/*
 	 * Administration → Events. Pick a film or a show and it becomes an event:
@@ -191,10 +192,10 @@
 				<span>Short name <em>optional</em></span>
 				<input class="input" bind:value={name} placeholder={picked.name} maxlength="80" />
 			</label>
-			<label>
+			<div class="field">
 				<span>Opens <em>optional</em></span>
-				<input class="input" type="date" bind:value={day} />
-			</label>
+				<DatePicker label="Opens" clearable placeholder="From the title" bind:value={day} />
+			</div>
 			{#if picked.kind === 'tv'}
 				<label>
 					<span>Season <em>optional</em></span>
@@ -307,10 +308,10 @@
 					{/if}
 					<div class="tools">
 						{#if pinning === e.slug}
-							<input
-								class="input"
-								type="datetime-local"
-								aria-label="Moment it opens"
+							<DatePicker
+								time
+								label="Moment it opens"
+								placeholder="Choose a moment"
 								bind:value={pins[e.slug]}
 							/>
 							<button class="btn primary" onclick={() => pin(e)} disabled={!pins[e.slug]}>
@@ -428,7 +429,8 @@
 		width: 100%;
 	}
 
-	.fields label {
+	.fields label,
+	.fields .field {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
@@ -441,14 +443,6 @@
 		font-style: normal;
 		font-weight: 400;
 		color: var(--text-faint);
-	}
-
-	.fields .input {
-		color-scheme: dark;
-	}
-
-	:global(:root[data-tone='light']) .fields .input {
-		color-scheme: light;
 	}
 
 	.badge {
@@ -580,13 +574,9 @@
 		font-size: 0.85rem;
 	}
 
-	.tools .input {
+	.tools :global(.date-field) {
 		min-height: 36px;
 		width: auto;
-		color-scheme: dark;
-	}
-
-	:global(:root[data-tone='light']) .tools .input {
-		color-scheme: light;
+		padding: 7px 12px;
 	}
 </style>
