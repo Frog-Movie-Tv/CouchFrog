@@ -7,20 +7,17 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 **Release:** 2.0.0 Tree Frog, at couchfrog.com.
 **Next:** Rain Frog, from `main`.
 
-## Before 2.0 opens
+## Since 2.0 opened
 
-- **Turnstile.** Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` on
-  production; sign-up works without them, unprotected.
 - **The calendar app's name and address**, when the owners have them, and
   an `/apps` page for it.
-- **Status page and API guide on production.** Re-run `deploy/install.sh`
-  there after 2.0 so Caddy serves the new `deploy/sites`, and set
-  `STATUS_URL=https://status.couchfrog.com` and
-  `API_URL=https://api.couchfrog.com` in its `.env` so the footer and Settings
-  link them. Staging has both since 2026-12-10.
-- **Check the legal pages' facts:** the controller's names, Resend as
-  production's mail relay, and the Oracle Cloud region Privacy names.
-- **HSTS preload**, once couchfrog.com has served HTTPS only for a while.
+- **HSTS preload.** couchfrog.com opened to everyone on 2026-12-11 and
+  already sends `Strict-Transport-Security` for two years with
+  `includeSubDomains`. After a few weeks of HTTPS only, add `preload` to
+  that header in `deploy/caddy/Caddyfile` (both places), re-run
+  `install.sh` on production, and submit couchfrog.com at
+  hstspreload.org. Every name under it must stay HTTPS for good: leaving
+  the list takes months.
 
 ## To build
 
