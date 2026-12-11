@@ -17,15 +17,34 @@ const REMEMBERED = 'frog.session.v1';
  * when the server cannot answer: no network, or a server error while it
  * restarts or updates (a 502 from the proxy signed everyone out). A real
  * answer from the server always wins, and signing out forgets it.
+ *
+ * Someone this browser remembers as signed in also starts from that, so
+ * their pages draw and ask for their data at once and not a round trip
+ * later. The server is still asked, and its answer replaces the remembered
+ * one; a session that ran out in the meantime goes to sign-in then.
  */
 class Session {
 	status = $state<AuthStatus | null>(null);
 	ready = $state(false);
 	offline = $state(false);
 
+	constructor() {
+		const remembered = this.recall();
+		if (remembered?.authenticated) {
+			this.status = remembered;
+			this.ready = true;
+		}
+	}
+
 	async refresh(): Promise<AuthStatus | null> {
 		try {
-			this.status = await api.status();
+			const answer = await api.status();
+			// The same account as remembered: written field by field, so only
+			// what changed draws again. A new object would send every page
+			// that reads the session back for its data a second time.
+			if (this.status && this.status.username === answer.username)
+				Object.assign(this.status, answer);
+			else this.status = answer;
 			this.offline = false;
 			this.remember(this.status);
 		} catch (e) {

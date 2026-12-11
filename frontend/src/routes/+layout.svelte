@@ -3,7 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import '../app.css';
 	import { goto, onNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
@@ -44,7 +44,11 @@
 	/** A reset or confirmation link may be for someone else, so being signed in does not skip it. */
 	const isReset = (path: string) => path.startsWith('/reset') || path.startsWith('/verify');
 
-	let checked = $state(false);
+	// Drawn at once for someone this browser remembers; the server's answer
+	// follows either way.
+	let checked = $state(session.ready);
+	void session.refresh().then(() => (checked = true));
+	document.getElementById('splash')?.remove();
 	const shortcut = paletteKey(navigator.platform);
 	let palette: CommandPalette | undefined = $state();
 
@@ -81,11 +85,6 @@
 		if (!session.authenticated) return;
 		reachable.check('recommend');
 		reachable.check('together');
-	});
-
-	$effect(() => {
-		if (session.ready) return;
-		void session.refresh().then(() => (checked = true));
 	});
 
 	// Preferences live on the server, so they load once there is a session.
@@ -337,6 +336,9 @@
 
 <svelte:window onkeydown={closeMore} />
 
+<!-- A page that takes a moment to come says so, along the top edge. -->
+{#if navigating.to}<div class="progress" aria-hidden="true"></div>{/if}
+
 {#if !checked}
 	<div class="boot"><Spinner label="Starting {NAME}" /></div>
 {:else}
@@ -512,6 +514,28 @@
 		place-items: center;
 	}
 
+	/* Nothing for a page that opens at once: it waits a moment, then creeps
+	   most of the way and holds until the page is there. */
+	.progress {
+		position: fixed;
+		inset: 0 0 auto;
+		z-index: 300;
+		height: 2px;
+		background: var(--accent);
+		transform-origin: left;
+		animation: progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) 180ms both;
+		pointer-events: none;
+	}
+
+	@keyframes progress {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(0.9);
+		}
+	}
+
 	/* The bar is a capsule floating over the page: the logo, the sections,
 	   search and you, and nothing else. */
 	.bar {
@@ -639,6 +663,14 @@
 
 	.links a:active {
 		transform: scale(0.96);
+	}
+
+	/* The capsule slides from the page left to the page opened (the page
+	   transition moves whatever keeps one name). */
+	@media (prefers-reduced-motion: no-preference) {
+		.links a.active {
+			view-transition-name: frog-nav-on;
+		}
 	}
 
 	.dot {

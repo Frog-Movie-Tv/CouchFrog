@@ -28,9 +28,23 @@
 		<meta name="twitter:card" content="summary_large_image" />
 		<title>CouchFrog</title>
 		<!-- /brand -->
+		<!-- Asked for while the scripts load, so the app has its answer waiting
+		     (lib/session.svelte.ts reads the same address). -->
+		<link rel="preload" href="/api/auth/status" as="fetch" crossorigin="anonymous" />
+		<!-- The mark, until the app draws: the layout takes it away. -->
+		<style>
+			#splash {
+				position: fixed;
+				inset: 0;
+				display: grid;
+				place-items: center;
+				padding-bottom: 24px;
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<div id="splash" aria-hidden="true"><img src="/icon.svg" width="64" height="64" alt="" /></div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

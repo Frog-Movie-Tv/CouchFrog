@@ -13,6 +13,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- CouchFrog opens faster. Your pages draw at once and ask for what they
+  show straight away.
+- A page that takes a moment to open shows a line along the top while it
+  comes.
+- Rows rise into place as you scroll to them, and the bar's capsule slides
+  to the page you open.
+
+### Fixes
+
+- Search finds a title that has no English description by its name, and a
+  tag typed with its words apart: "#like me" finds #LikeMe.
+- Book search answers names with brackets, colons or quotes in them.
+
 ## [2.0.0] — Tree Frog — 2026-12-11
 
 CouchFrog 2.0. Open to everyone, with a new name, cleaner lists and a calmer

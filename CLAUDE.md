@@ -607,6 +607,14 @@ part you are about to touch; change it when the code changes.
   people, so after the quality gate a page could hold no films. A list's
   next page loads as its end comes near (`LoadMore`), watched again after
   every page so a short page never leaves it waiting for a press.
+- **A name answers however it is spaced** (`text::closeness`): "#like me",
+  "likeme" and "#LikeMe" are the same name, as are "spiderman" and
+  "Spider-Man". A title named exactly is listed without TMDB's English
+  overview, which a show from Flanders or Korea often lacks (#LikeMe was
+  hidden for it). A tag typed with its words apart is also asked of TMDB
+  as one word (`run_together`), since TMDB finds "likeme" only by that.
+  Open Library is asked in plain words (`openlibrary::plain`): its search
+  is Solr's, and a colon, bracket or quote in a name answered nothing.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
@@ -767,6 +775,15 @@ part you are about to touch; change it when the code changes.
   after which a studio already kept or with a logo stays. Measured on a
   debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
   Open Library search 2.6 s before and 1.5 s now, then 27 ms.
+- **The app starts from who it remembers** (`lib/session.svelte.ts`,
+  `app.html`). `/api/auth/status` is preloaded by the page itself, so the
+  answer is there when the scripts are. An account this browser remembers
+  as signed in draws at once from that and asks for its data straight
+  away; the server's answer is written over it field by field
+  (`Object.assign`), because a new object sent every page back for its
+  data a second time. A session that ran out goes to sign-in when the
+  answer comes. A visitor still waits for the answer, behind the mark in
+  `#splash`, which the layout removes.
 - **Two pages hold four.** Calendar looks ahead: Month, Agenda and Airing
   (`/calendar?view=airing`, drawn by `AiringView.svelte`). Activity looks
   back: Everyone and Diary (`/activity?view=diary`, `DiaryView.svelte`).
