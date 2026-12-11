@@ -2234,7 +2234,9 @@
 		width: 46px;
 		height: 46px;
 		margin: -23px 0 0 -23px;
-		padding-left: 3px;
+		/* No nudge: the triangle's path already sits right of its box's middle,
+		   which is what centres it to the eye. */
+		padding: 0;
 		border-radius: 50%;
 		color: #fff;
 		background: rgba(0, 0, 0, 0.45);
