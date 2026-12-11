@@ -607,6 +607,14 @@ part you are about to touch; change it when the code changes.
   people, so after the quality gate a page could hold no films. A list's
   next page loads as its end comes near (`LoadMore`), watched again after
   every page so a short page never leaves it waiting for a press.
+- **A name answers however it is spaced** (`text::closeness`): "#like me",
+  "likeme" and "#LikeMe" are the same name, as are "spiderman" and
+  "Spider-Man". A title named exactly is listed without TMDB's English
+  overview, which a show from Flanders or Korea often lacks (#LikeMe was
+  hidden for it). A tag typed with its words apart is also asked of TMDB
+  as one word (`run_together`), since TMDB finds "likeme" only by that.
+  Open Library is asked in plain words (`openlibrary::plain`): its search
+  is Solr's, and a colon, bracket or quote in a name answered nothing.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
@@ -767,6 +775,15 @@ part you are about to touch; change it when the code changes.
   after which a studio already kept or with a logo stays. Measured on a
   debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
   Open Library search 2.6 s before and 1.5 s now, then 27 ms.
+- **The app starts from who it remembers** (`lib/session.svelte.ts`,
+  `app.html`). `/api/auth/status` is preloaded by the page itself, so the
+  answer is there when the scripts are. An account this browser remembers
+  as signed in draws at once from that and asks for its data straight
+  away; the server's answer is written over it field by field
+  (`Object.assign`), because a new object sent every page back for its
+  data a second time. A session that ran out goes to sign-in when the
+  answer comes. A visitor still waits for the answer, behind the mark in
+  `#splash`, which the layout removes.
 - **Two pages hold four.** Calendar looks ahead: Month, Agenda and Airing
   (`/calendar?view=airing`, drawn by `AiringView.svelte`). Activity looks
   back: Everyone and Diary (`/activity?view=diary`, `DiaryView.svelte`).
@@ -921,6 +938,71 @@ part you are about to touch; change it when the code changes.
 - **The top bar folds** (`+layout.svelte`, `measure`): links that do not fit
   go behind More, measured from the bar's own width, so no name is cut off
   at any window size.
+- **Where you are is one capsule that travels** (`+layout.svelte`, `place`,
+  `.glider`; `.tab-glider` on a phone). It is a single element measured
+  from the current link and moved, because a background on each link can
+  only appear and disappear, and a `view-transition-name` on the link moved
+  its name with it and read as a hop. Two things make it smooth. The bar and
+  the tabs are named for the page transition (`frog-bar`, `frog-tabs` in
+  `app.css`) with only their new, live picture drawn, so they no longer fade
+  and rise with every page; a named element's picture has nothing behind it,
+  so the frost is put back on its `::view-transition-group`. And the capsule
+  waits for `transition.ready` (`held`): the browser holds the screen still
+  from the click until the new page can draw, and a capsule that left at the
+  click appeared halfway across. Only the phone's tab bar carries the name
+  (`nav.tabs[aria-label='Sections']`): Settings and a profile have a
+  `nav.tabs` of their own, and a name on two elements cancels the transition.
+- **The logo blinks** (`Logo.svelte`). The mascot is an `<img>`, so each lid
+  is a skin-coloured disc drawn over an eye, placed from the drawing's 64
+  grid, which every mascot shares (`scripts/mascots.mjs`). Only mascots with
+  open eyes have them (`LIDS`); a new one with open eyes needs its line
+  there, and never under reduced motion.
+- **A filled button deepens its accent** (`--accent-deepen`, `.btn.primary`
+  and `.chip.on` in `app.css`). Glass's blue is as bright as it is to read
+  as text on the dark page, which leaves white on it at 3:1; a fifth deeper
+  a label reads at 4.6:1. Themes with dark ink set 0%, and so does anything
+  that brings an accent with its own ink (a profile's colour, a poster's).
+  `tests/profile-colours.test.mjs` holds every theme's label to 4.5.
+- **AniList's covers are fitted and heavy PNGs kept as JPEGs**
+  (`images::fit`, `images::slim`). AniList sends some covers as PNGs of 400
+  to 600 kB, and has no size between 230 and 460 across, where its 460 is
+  130 to 150 kB: the visitor's front page was 9.4 MB of pictures. A cover
+  asked for at `w154`, `w185`, `w300` or `w342` is made that wide and kept
+  under its own key (`anilist/…@342`, about a fifth of the weight); the
+  cover as AniList sends it is not kept for that. A card offers its poster
+  at `w185` and `w342` (`Poster.svelte`, `srcset` with `sizes="auto"`), and
+  the browser takes the one its width and screen need: a phone's card is
+  104 across. Any other PNG over `HEAVY_PNG` with nothing
+  see-through in it becomes a JPEG when it is fetched, and one kept from
+  before the first time it is asked for again (`LOOKED_AT` keeps that to
+  once per run). Logos keep their transparency and are left alone. The work
+  runs in `spawn_blocking`, once per picture.
+- **A book search keeps what answers the words** (`sift::books_named`).
+  Open Library answers a name with anything holding one of its words, best
+  known first: "project hail mary" brought Othello, King Lear and study
+  guides after the book. A book stays when every word typed is in its name
+  or its authors', small words aside, and when it is on the bookshelf; when
+  nothing answers (a misspelt name) Open Library's own list stands. A cover
+  comes from the English edition unless that is a large print, audio, boxed
+  or annotated one (`openlibrary::special_edition`), then from the work.
+  Open Library's covers are readers' scans, so some stay worn or stickered;
+  a keyless source with publishers' covers was looked for and not found
+  (Google Books refuses keyless calls from a server).
+- **A title's page keeps its shape while it loads** (`routes/t/[id]`). The
+  waiting page is as tall as the screen (`.waiting`), or the footer stood in
+  view and was pushed away when the title came; and the logo's heading is as
+  tall as a logo may be (`.logo-heading`, 186 px, 78 on a phone) before the
+  picture arrives. Together they were a layout shift of 0.39 on a desktop.
+  A label that sits over visible words holds those words, outside brackets
+  (`Select`'s "Status: Watching", the search button's shortcut): Lighthouse's
+  checker drops anything in brackets before comparing.
+- **Lighthouse on this machine needs Kaspersky's scripts blocked.** The
+  owner's antivirus writes its own script and stylesheet into every page
+  served over plain HTTP, which Lighthouse then counts against the site
+  (render-blocking, not HTTPS, unminified). Run it with
+  `--blocked-url-patterns="*kaspersky-labs.com*"`. Locally `is-crawlable`
+  also fails (no `APP_URL` means noindex) and everything goes over
+  HTTP/1.1, which production does not.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.

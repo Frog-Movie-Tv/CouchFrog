@@ -8,6 +8,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { withLine } from '#lib/together';
 	import { titleHref, type TitleRef } from '#lib/titles';
+	import { untrack } from 'svelte';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 	import type { Kind, Mate, Status } from '#lib/types';
 	import { KIND_ICON, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
@@ -68,6 +69,15 @@
 	}: Props = $props();
 
 	const src = $derived(img(posterPath, size));
+	// The same picture a size down beside it, and the browser takes the one
+	// its card and screen need: a phone's card is 104 across, where the
+	// larger picture was three times the bytes for nothing seen. Data saver
+	// has chosen the smaller one already.
+	const srcset = $derived(
+		size === 'w342' && posterPath && !settings.current.dataSaver
+			? `${img(posterPath, 'w185')} 185w, ${img(posterPath, 'w342')} 342w`
+			: undefined
+	);
 	const fallback = $derived(posterPath ? null : img(fallbackPath, 'w780'));
 	const progress = $derived(total > 0 ? Math.min(100, (watched / total) * 100) : 0);
 	const scored = $derived(
@@ -82,6 +92,16 @@
 
 	/** The picture fades in once it is there, instead of popping in. */
 	let loaded = $state(false);
+
+	/* A status that arrives while the card is on screen (Add, a tick
+	   elsewhere) lands with a small pop, so the press visibly did something.
+	   One the card was drawn with just stands there: a library of six hundred
+	   does not pop on opening. */
+	const born = untrack(() => status);
+	const landed = $derived(status !== null && status !== born);
+
+	/** A picture that will not come (a cover Open Library has lost). */
+	let failed = $state(false);
 
 	/** One the browser already has (Back, a second visit) shows at once. */
 	function known(node: HTMLImageElement) {
@@ -104,9 +124,19 @@
 	{...rest}
 >
 	<div class="art" class:picked={selected}>
-		{#if src}
+		{#if src && !failed}
+			{#if !loaded}
+				<!-- A slow picture (a book's cover takes Open Library a second or
+				     two) leaves the card saying what it is, not an empty box. -->
+				<div class="placeholder waiting" aria-hidden="true">
+					<Icon name={KIND_ICON[kind]} size={26} />
+					<span>{name}</span>
+				</div>
+			{/if}
 			<img
 				{src}
+				{srcset}
+				sizes={srcset ? 'auto, 180px' : undefined}
 				alt=""
 				loading="lazy"
 				decoding="async"
@@ -114,17 +144,16 @@
 				class:loaded
 				use:known
 				onload={() => (loaded = true)}
+				onerror={() => (failed = true)}
 			/>
+		{:else if fallback}
+			<img class="cropped" src={fallback} alt="" loading="lazy" decoding="async" />
 		{:else}
-			{#if fallback}
-				<img class="cropped" src={fallback} alt="" loading="lazy" decoding="async" />
-			{:else}
-				<!-- No artwork anywhere: a drawn card rather than an empty box. -->
-				<div class="placeholder">
-					<Icon name={KIND_ICON[kind]} size={26} />
-					<span>{name}</span>
-				</div>
-			{/if}
+			<!-- No artwork anywhere: a drawn card rather than an empty box. -->
+			<div class="placeholder">
+				<Icon name={KIND_ICON[kind]} size={26} />
+				<span>{name}</span>
+			</div>
 		{/if}
 
 		{#if kindBadge}
@@ -160,7 +189,7 @@
 			<!-- Where it stands in your library, in words under its name, so
 		     nothing covers the picture. -->
 			{#if status && show.showBadge}
-				<span class="state" data-status={status}>
+				<span class="state" class:landed data-status={status}>
 					<Icon name={STATUS_ICON[status]} size={12} />{statusLabel(status, kind)}
 					{#if rewatches > 0}
 						<span
@@ -212,8 +241,24 @@
 	}
 
 	.art-img {
+		position: relative;
 		opacity: 0;
 		transition: opacity 200ms var(--ease);
+	}
+
+	/* Under the picture, and only once it has kept you waiting: a poster that
+	   is there in a moment never flashes its name first. */
+	.placeholder.waiting {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		animation: waiting-in 260ms var(--ease) 500ms forwards;
+	}
+
+	@keyframes waiting-in {
+		to {
+			opacity: 1;
+		}
 	}
 
 	.art-img.loaded {
@@ -380,8 +425,31 @@
 	}
 
 	.year {
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		color: var(--text-faint);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.state.landed {
+			animation: state-in 380ms var(--glide) both;
+		}
+
+		.state.landed > :global(svg) {
+			animation: state-pop 560ms cubic-bezier(0.3, 1.7, 0.5, 1) both;
+		}
+	}
+
+	@keyframes state-in {
+		from {
+			opacity: 0;
+			translate: 0 -5px;
+		}
+	}
+
+	@keyframes state-pop {
+		from {
+			scale: 0.2;
+		}
 	}
 
 	.state {

@@ -286,7 +286,9 @@ fn basics(f: &Facts) -> Option<Verdict> {
     if !f.poster {
         return Some(Verdict::hidden("no poster"));
     }
-    if f.overview == Some(false) {
+    // TMDB's overview is the English one, and a show from Flanders or Korea
+    // often has none: it still answers its own name.
+    if f.overview == Some(false) && !f.exact_name {
         return Some(Verdict::hidden("no overview"));
     }
     if f.genres.as_ref().is_some_and(Vec::is_empty) {
@@ -920,6 +922,20 @@ mod tests {
         let named = Facts {
             exact_name: true,
             ..quiet
+        };
+        assert_eq!(tier(&named), Tier::Listable);
+    }
+
+    #[test]
+    fn a_title_with_no_overview_still_answers_its_name() {
+        let bare = Facts {
+            overview: Some(false),
+            ..film()
+        };
+        assert_eq!(tier(&bare), Tier::Hidden);
+        let named = Facts {
+            exact_name: true,
+            ..bare
         };
         assert_eq!(tier(&named), Tier::Listable);
     }

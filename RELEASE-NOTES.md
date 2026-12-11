@@ -13,6 +13,37 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- CouchFrog opens faster. Your pages draw at once and ask for what they
+  show straight away.
+- A page that takes a moment to open shows a line along the top while it
+  comes.
+- Rows rise into place as you scroll to them. The bar stays still while a
+  page changes, and its capsule glides to the page you open, on a phone's
+  tabs too.
+- The frog in the corner blinks now and then.
+- Anime and manga covers are a fraction of the size to load, and every
+  poster comes at the size your screen needs, so pages full of them open
+  sooner.
+- A card says what it is while its picture is on the way, and a title you
+  add lands on its card with a small pop.
+- Button labels are easier to read in Glass, and the footer's links are
+  easier to tap.
+
+### Fixes
+
+- Search finds a title that has no English description by its name, and a
+  tag typed with its words apart: "#like me" finds #LikeMe.
+- Book search answers names with brackets, colons or quotes in them.
+- Book search answers with the books you named: other books that only
+  shared a word with them are gone.
+- A book shows its own cover rather than its large print or audio
+  edition's.
+- A title's page stays still while it opens: nothing jumps as its logo
+  arrives.
+- A row at the foot of the screen is easy to read before you scroll to it.
+
 ## [2.0.0] — Tree Frog — 2026-12-11
 
 CouchFrog 2.0. Open to everyone, with a new name, cleaner lists and a calmer

@@ -218,6 +218,7 @@
 	{/if}
 {:else if data}
 	<div class="home">
+		<h1 class="sr-only">Home</h1>
 		{#if events.length}
 			<!-- An event takes the hero while it lasts, whatever the hero's setting:
 			     it is the one thing on Home with a date, and Hide is right there. -->

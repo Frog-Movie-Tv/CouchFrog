@@ -157,6 +157,7 @@ pub async fn books(
         _ => Vec::new(),
     };
     crate::routes::search::listed(&state, viewer.user_id(), &mut found, term).await?;
+    crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
     Ok(Json(json!({ "books": found })))
 }

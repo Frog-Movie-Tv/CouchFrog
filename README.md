@@ -2,7 +2,7 @@
 
 <img src="frontend/static/logo.svg" height="64" alt="CouchFrog">
 
-### Every film, show, anime, manga and book you love – on one couch.
+### Every film, show, anime, manga and book you love, on one couch.
 
 Track what you watch and read, see what your friends are into, and never
 miss an episode. Free, open source, with no ads and no trackers.

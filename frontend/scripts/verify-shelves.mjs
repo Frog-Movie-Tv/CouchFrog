@@ -292,11 +292,12 @@ let comfort;
 	check('a new smart shelf opens its rules', true);
 
 	const pick = async (label, option) => {
-		await rules.getByRole('button', { name: label, exact: true }).click();
+		// A dropdown's name is its label and what is chosen: "Type: Shows".
+		await rules.getByRole('button', { name: new RegExp(`^${label}(:|$)`) }).click();
 		await page.getByRole('option', { name: option, exact: true }).click();
 	};
 	await pick('Type', 'Shows');
-	await rules.getByRole('button', { name: 'Progress', exact: true }).click();
+	await rules.getByRole('button', { name: /^Progress(:|$)/ }).click();
 	await page.getByRole('option', { name: /In progress/ }).click();
 	await pick('Rated at least', '8.0');
 	await page.screenshot({ path: join(out, '3-rules.png') });
@@ -323,7 +324,7 @@ let comfort;
 	await page.screenshot({ path: join(out, '4-smart-shelf.png') });
 
 	await page.getByRole('button', { name: 'Rules' }).click();
-	await rules.getByRole('button', { name: 'Progress', exact: true }).click();
+	await rules.getByRole('button', { name: /^Progress(:|$)/ }).click();
 	await page.getByRole('option', { name: 'Any', exact: true }).click();
 	await rules.getByRole('button', { name: 'Save rules' }).click();
 	await rules.waitFor({ state: 'detached' });

@@ -624,6 +624,14 @@ async function filters(page: Page, act: (at: Page) => Promise<void>) {
 	if (await show.isVisible()) await show.click();
 }
 
+/**
+ * A dropdown by its label. Its name is the label and what is chosen ("Type:
+ * Shows"), so that it holds the words on the button, which a name must for
+ * anyone who speaks to click.
+ */
+const dropdown = (at: Page, label: string) =>
+	at.getByRole('button', { name: new RegExp(`^${label}(:|$)`) });
+
 const statusChip = (page: Page, name: RegExp) =>
 	page.getByRole('group', { name: 'Status filter' }).getByRole('button', { name });
 const titles = (page: Page) => page.locator('.grid a.poster');
@@ -710,7 +718,7 @@ test('library filters combine, and each status says what it would show', async (
 	await expect(titles(page)).toHaveCount(5);
 
 	await filters(page, async (at) => {
-		await at.getByRole('button', { name: 'Type', exact: true }).click();
+		await dropdown(at, 'Type').click();
 		await at.getByRole('option', { name: 'Shows', exact: true }).click();
 		// With Shows on, Completed is worth 1 even though the library holds 3.
 		await expect(statusChip(at, /Completed/)).toContainText('1');
@@ -728,7 +736,7 @@ test('library filters combine, and each status says what it would show', async (
 	await expect(titles(page)).toHaveCount(5);
 
 	await filters(page, async (at) => {
-		await at.getByRole('button', { name: 'Genre', exact: true }).click();
+		await dropdown(at, 'Genre').click();
 		await at.getByRole('option', { name: 'Action & Adventure', exact: true }).click();
 	});
 	await expect(page).toHaveURL(/genre=Action/);

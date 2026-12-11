@@ -888,7 +888,7 @@
 </svelte:head>
 
 {#if loading && !detail}
-	<div class="page"><Spinner label="Loading" /></div>
+	<div class="page waiting"><Spinner label="Loading" /></div>
 {:else if error}
 	<div class="page">
 		<Empty art={error.missing ? 'lost' : 'failed'} title={error.title} hint={error.hint}>
@@ -950,7 +950,12 @@
 					{#if item.logo_path}
 						<!-- The logo is the name: the heading holds it, so the page still has one. -->
 						<h1 class="logo-heading">
-							<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
+							<img
+								class="logo"
+								src={img(item.logo_path, 'w500')}
+								alt={item.name}
+								fetchpriority="high"
+							/>
 						</h1>
 					{:else}
 						<h1>{item.name}</h1>
@@ -1474,6 +1479,8 @@
 	.title-page.tinted {
 		--accent: var(--poster-accent);
 		--accent-ink: var(--poster-ink);
+		/* The poster's colour comes with an ink that reads on it as it is. */
+		--accent-deepen: 0%;
 	}
 
 	:global(:root[data-tone='light']) .veil {
@@ -1709,7 +1716,21 @@
 	}
 
 	/* Only the logo inside: no line box of its own to add space. */
+	/* A title's page is always longer than the screen. Waiting for it at that
+	   height keeps the footer off the screen, where it stood for a moment and
+	   was then pushed away. */
+	.waiting {
+		min-height: 100dvh;
+	}
+
+	/* The logo's room is kept before it comes, as tall as a logo may be
+	   (`max-height` and its margin), so the words under it never jump. The
+	   hero's words sit at its foot, so a shorter logo leaves room over it and
+	   nothing moves. */
 	.hero h1.logo-heading {
+		display: flex;
+		align-items: flex-end;
+		height: 186px;
 		margin: 0;
 		line-height: 0;
 	}
@@ -2447,6 +2468,10 @@
 		.logo {
 			max-height: 72px;
 			max-width: min(300px, 74vw);
+		}
+
+		.hero h1.logo-heading {
+			height: 78px;
 		}
 
 		.hero h1 {

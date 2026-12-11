@@ -127,10 +127,9 @@
 </script>
 
 {#if e && t}
-	<header
+	<section
 		class="hero"
 		style:--event-accent={accent}
-		role="region"
 		aria-label={events.length > 1 ? 'Events' : `Countdown to ${t.name}`}
 	>
 		{#key e.slug}
@@ -150,7 +149,7 @@
 
 					<a class="name-link" href={titleHref(t)}>
 						{#if t.logo_path}
-							<img class="logo" src={img(t.logo_path, 'w500')} alt={t.name} />
+							<img class="logo" src={img(t.logo_path, 'w500')} alt={t.name} fetchpriority="high" />
 						{:else}
 							<h1>{t.name}</h1>
 						{/if}
@@ -220,7 +219,7 @@
 		{#if party === e.slug}
 			<Confetti {accent} ondone={() => (party = null)} />
 		{/if}
-	</header>
+	</section>
 {/if}
 
 <style>

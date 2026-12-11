@@ -83,6 +83,32 @@
 		margin-bottom: 44px;
 	}
 
+	/* A row comes up as the page reaches it, tied to the scroll itself, so
+	   one already on screen is simply there. Where a browser cannot tie an
+	   animation to scrolling, rows stand still. */
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.rail {
+				animation: rail-rise linear both;
+				animation-timeline: view();
+				animation-range: entry 0% entry 45%;
+			}
+		}
+	}
+
+	/* It is solid well before it has finished rising: a row resting at the
+	   foot of the screen, half in view, stood there faded, its heading too
+	   dim to read. */
+	@keyframes rail-rise {
+		from {
+			opacity: 0;
+			translate: 0 18px;
+		}
+		30% {
+			opacity: 1;
+		}
+	}
+
 	.tools {
 		display: flex;
 		align-items: center;

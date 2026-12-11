@@ -44,7 +44,7 @@ const KEEP_DAYS: i64 = 7;
 const FIELDS: &str = "key,title,author_name,author_key,first_publish_year,cover_i,\
     number_of_pages_median,subject,ratings_average,ratings_count,readinglog_count,\
     edition_count,language,editions,editions.key,editions.title,editions.language,\
-    editions.cover_i,editions.isbn";
+    editions.cover_i,editions.isbn,editions.publisher,editions.format,editions.edition_name";
 
 /// Results a search asks for. Open Library ranks them itself.
 const SEARCH_LIMIT: usize = 24;
@@ -307,13 +307,53 @@ pub fn cover_path(cover: Option<i64>) -> Option<String> {
         .map(|c| format!("/openlibrary/{c}"))
 }
 
-/// The English edition's cover, else the work's.
+/// The English edition's cover, else the work's. An edition made for
+/// another way of reading wears a cover nobody knows the book by (Project
+/// Hail Mary came up as its large print), so the work's own stands in for
+/// it, and that edition's only when there is no other.
 fn cover_of(doc: &Value) -> Option<String> {
+    let has = |v: &Value| v["cover_i"].as_i64().filter(|c| *c > 0);
+    let edition = english_edition(doc);
     cover_path(
-        english_edition(doc)
-            .and_then(|e| e["cover_i"].as_i64())
-            .or_else(|| doc["cover_i"].as_i64()),
+        edition
+            .filter(|e| !special_edition(e))
+            .and_then(has)
+            .or_else(|| has(doc))
+            .or_else(|| edition.and_then(has)),
     )
+}
+
+/// What marks an edition as not the ordinary book, in its publisher, form,
+/// edition or name.
+const SPECIAL_EDITIONS: [&str; 9] = [
+    "large print",
+    "audio",
+    "braille",
+    "boxed",
+    "box set",
+    "sampler",
+    "coloring",
+    "colouring",
+    "annotated",
+];
+
+fn special_edition(edition: &Value) -> bool {
+    let said = |field: &str| match &edition[field] {
+        Value::String(one) => one.to_lowercase(),
+        Value::Array(many) => many
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase(),
+        _ => String::new(),
+    };
+    ["publisher", "format", "edition_name", "title"]
+        .iter()
+        .any(|field| {
+            let text = said(field);
+            SPECIAL_EDITIONS.iter().any(|mark| text.contains(mark))
+        })
 }
 
 fn authors_of(doc: &Value) -> Vec<(Option<i64>, String)> {
@@ -527,17 +567,29 @@ pub async fn detail(state: &AppState, work: i64) -> AppResult<Value> {
         .ok_or_else(|| AppError::NotFound("Open Library has no such book".into()))
 }
 
+/// A name as Open Library's search can read it: letters, digits and
+/// apostrophes, in lower case. Its search is Solr's, where a colon names a
+/// field, AND, OR and NOT are orders, and a bracket or quote left open
+/// ("Go Set a Watchman (") answers nothing at all.
+fn plain(term: &str) -> String {
+    term.to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// English books whose name or author answers `term`, as Open Library ranks
 /// them. Works with no English edition are left out.
 pub async fn search(state: &AppState, term: &str) -> AppResult<Vec<SearchItem>> {
-    let term = term.trim();
+    let term = plain(term);
     if term.is_empty() {
         return Ok(Vec::new());
     }
     let q = format!("{term} language:eng");
     let found = cached(
         state,
-        &format!("search:1:{}", term.to_lowercase()),
+        &format!("search:3:{term}"),
         &search_path(&q, SEARCH_LIMIT),
     )
     .await?
@@ -565,17 +617,13 @@ pub async fn find(
     name: &str,
     author: Option<&str>,
 ) -> AppResult<Vec<SearchItem>> {
-    let mut q = format!("title:({}) language:eng", name.trim());
-    if let Some(author) = author.map(str::trim).filter(|a| !a.is_empty()) {
+    let mut q = format!("title:({}) language:eng", plain(name));
+    if let Some(author) = author.map(plain).filter(|a| !a.is_empty()) {
         q.push_str(&format!(" author:({author})"));
     }
-    let found = cached(
-        state,
-        &format!("find:1:{}", q.to_lowercase()),
-        &search_path(&q, 8),
-    )
-    .await?
-    .unwrap_or(Value::Null);
+    let found = cached(state, &format!("find:3:{q}"), &search_path(&q, 8))
+        .await?
+        .unwrap_or(Value::Null);
     Ok(items(&found))
 }
 
@@ -739,6 +787,37 @@ mod tests {
             list[0].external(),
             Some(crate::catalog::ExternalId::OpenLibrary(29226517))
         );
+    }
+
+    #[test]
+    fn a_search_reaches_open_library_without_its_operators() {
+        assert_eq!(plain("Go Set a Watchman ("), "go set a watchman");
+        assert_eq!(plain("Batman: Year One"), "batman year one");
+        assert_eq!(plain("Ender's Game"), "ender's game");
+        assert_eq!(plain("Pride AND Prejudice"), "pride and prejudice");
+        assert_eq!(plain("?!"), "");
+    }
+
+    #[test]
+    fn a_large_print_edition_does_not_lend_its_cover() {
+        let book = |edition: Value| json!({ "cover_i": 11, "editions": { "docs": [edition] } });
+        let plain = json!({ "language": ["eng"], "cover_i": 22, "publisher": ["Ballantine"] });
+        assert_eq!(cover_of(&book(plain)).as_deref(), Some("/openlibrary/22"));
+        let large = json!({
+            "language": ["eng"], "cover_i": 22, "publisher": ["Random House Large Print"]
+        });
+        assert_eq!(cover_of(&book(large)).as_deref(), Some("/openlibrary/11"));
+        let audio = json!({ "language": ["eng"], "cover_i": 22, "format": ["Audio CD"] });
+        assert_eq!(
+            cover_of(&book(audio.clone())).as_deref(),
+            Some("/openlibrary/11")
+        );
+        // With no other cover, a special edition's is still a cover.
+        let only = json!({ "editions": { "docs": [audio] } });
+        assert_eq!(cover_of(&only).as_deref(), Some("/openlibrary/22"));
+        // Open Library writes -1 for "no cover".
+        let none = json!({ "cover_i": -1, "editions": { "docs": [] } });
+        assert_eq!(cover_of(&none), None);
     }
 
     #[test]

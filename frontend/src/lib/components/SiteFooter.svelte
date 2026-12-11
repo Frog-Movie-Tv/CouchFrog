@@ -55,7 +55,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 6px 18px;
+		gap: 0 18px;
 	}
 
 	nav {
@@ -72,6 +72,9 @@
 
 	nav a {
 		color: var(--text-dim);
+		/* Tall enough for a finger, and each row clear of the next: the
+		   padding is the space between rows. */
+		padding-block: 5px;
 	}
 
 	nav a:hover {
@@ -98,7 +101,7 @@
 		border: 1px solid var(--line);
 		border-radius: 18px;
 		background: var(--bg-elev);
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		line-height: 1.5;
 	}
 

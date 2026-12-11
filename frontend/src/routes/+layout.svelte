@@ -3,7 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import '../app.css';
 	import { goto, onNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
@@ -31,7 +31,7 @@
 	import { session } from '#lib/session.svelte';
 	import { MAX_TABS, NAV_PAGES, settings } from '#lib/settings.svelte';
 	import type { IconName } from '#lib/components/Icon.svelte';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 
 	applyBrand();
 
@@ -44,7 +44,11 @@
 	/** A reset or confirmation link may be for someone else, so being signed in does not skip it. */
 	const isReset = (path: string) => path.startsWith('/reset') || path.startsWith('/verify');
 
-	let checked = $state(false);
+	// Drawn at once for someone this browser remembers; the server's answer
+	// follows either way.
+	let checked = $state(session.ready);
+	void session.refresh().then(() => (checked = true));
+	document.getElementById('splash')?.remove();
 	const shortcut = paletteKey(navigator.platform);
 	let palette: CommandPalette | undefined = $state();
 
@@ -81,11 +85,6 @@
 		if (!session.authenticated) return;
 		reachable.check('recommend');
 		reachable.check('together');
-	});
-
-	$effect(() => {
-		if (session.ready) return;
-		void session.refresh().then(() => (checked = true));
 	});
 
 	// Preferences live on the server, so they load once there is a session.
@@ -157,6 +156,7 @@
 			if (zoom) root.dataset.zoom = zoom;
 			else delete root.dataset.zoom;
 			try {
+				held = true;
 				const transition = document.startViewTransition(async () => {
 					clearTimeout(fallback);
 					resolve();
@@ -175,8 +175,10 @@
 					.finally(() => {
 						if (root.dataset.zoom === zoom) delete root.dataset.zoom;
 					});
-				transition.ready.catch(() => {});
+				// The capsules leave once the new page is being drawn (see `held`).
+				transition.ready.catch(() => {}).finally(release);
 			} catch {
+				release();
 				resolve();
 			}
 		});
@@ -248,16 +250,72 @@
 		fit = n;
 	}
 
+	/* Where you are is one capsule that travels between the sections, not a
+	   background each link wears in turn: a background can only appear and
+	   disappear, and the page transition moving a whole link made its name
+	   jump with it. It stands under the current link, or under More when the
+	   page is folded away there. */
+	let glider = $state({ x: 0, w: 0, on: false });
+	/** Off until it has stood somewhere, so it never slides in from the corner. */
+	let glides = $state(false);
+	/** The phone's tabs are equal columns: which one, of how many. */
+	let tabGlide = $state({ at: -1, of: 1 });
+	/* A page transition holds the screen still from the click until the new
+	   page is ready to draw. A capsule that set off at the click spent the
+	   first half of its slide behind that still picture and then appeared
+	   halfway across, which read as a hop. So both wait for the transition
+	   to start drawing and travel their whole way in view. */
+	let held = false;
+
+	function release() {
+		if (!held) return;
+		held = false;
+		place();
+	}
+
+	function place() {
+		if (held) return;
+		tabGlide = tabWant;
+		const at = linksEl?.querySelector<HTMLElement>('a.active:not(.folded), .folded-more.active');
+		if (!at || !at.offsetWidth) {
+			if (glider.on) glider = { ...glider, on: false };
+			return;
+		}
+		// Coming back from nowhere it appears in place; only a move slides.
+		if (!glider.on) glides = false;
+		if (glider.on && glider.x === at.offsetLeft && glider.w === at.offsetWidth) return;
+		glider = { x: at.offsetLeft, w: at.offsetWidth, on: true };
+	}
+
+	$effect(() => {
+		void current;
+		void fit;
+		void nav.length;
+		void session.authenticated;
+		void tabWant;
+		untrack(place);
+	});
+
+	$effect(() => {
+		if (!glider.on || glides) return;
+		const frame = requestAnimationFrame(() => (glides = true));
+		return () => cancelAnimationFrame(frame);
+	});
+
 	$effect(() => {
 		void nav.length;
 		// Everything shows first, so each link's width is known.
 		fit = Infinity;
-		const frame = requestAnimationFrame(measure);
-		void document.fonts?.ready.then(measure);
-		addEventListener('resize', measure);
+		const again = () => {
+			measure();
+			place();
+		};
+		const frame = requestAnimationFrame(again);
+		void document.fonts?.ready.then(again);
+		addEventListener('resize', again);
 		return () => {
 			cancelAnimationFrame(frame);
-			removeEventListener('resize', measure);
+			removeEventListener('resize', again);
 		};
 	});
 
@@ -301,6 +359,14 @@
 		() => (moreOpen = false)
 	);
 	const inMore = $derived(more.some((p) => isActive(p.href)));
+	const tabWant = $derived(
+		session.authenticated
+			? {
+					at: moreOpen || inMore ? tabs.length : tabs.findIndex((l) => isActive(l.href)),
+					of: tabs.length + 1
+				}
+			: { at: GUEST_TABS.findIndex((l) => isActive(l.href)), of: GUEST_TABS.length }
+	);
 
 	const current = $derived(page.url.pathname);
 
@@ -337,6 +403,21 @@
 
 <svelte:window onkeydown={closeMore} />
 
+<!-- A page that takes a moment to come says so, along the top edge. -->
+<!-- The phone's tabs are equal columns, so their capsule needs no measuring:
+     it is one column wide and moved by whole columns. -->
+{#snippet tabGlider()}
+	<span
+		class="tab-glider"
+		class:on={tabGlide.at >= 0}
+		style:--at={Math.max(tabGlide.at, 0)}
+		style:--of={tabGlide.of}
+		aria-hidden="true"
+	></span>
+{/snippet}
+
+{#if navigating.to}<div class="progress" aria-hidden="true"></div>{/if}
+
 {#if !checked}
 	<div class="boot"><Spinner label="Starting {NAME}" /></div>
 {:else}
@@ -348,6 +429,14 @@
 			</a>
 
 			<nav class="links" aria-label="Sections" bind:this={linksEl}>
+				<span
+					class="glider"
+					class:on={glider.on}
+					class:glides
+					style:--x="{glider.x}px"
+					style:--w="{glider.w}px"
+					aria-hidden="true"
+				></span>
 				{#each nav as link, i (link.href)}
 					<a
 						href={link.href}
@@ -387,7 +476,7 @@
 					<button
 						class="find"
 						onclick={() => palette?.show()}
-						aria-label="Search and commands"
+						aria-label="Search and commands, {shortcut}"
 						title="Search and commands ({shortcut})"
 					>
 						<Icon name="search" size={19} />
@@ -418,6 +507,7 @@
 
 	{#if showChrome && !session.authenticated}
 		<nav class="tabs" aria-label="Sections">
+			{@render tabGlider()}
 			{#each GUEST_TABS as link (link.href)}
 				<a href={link.href} class:active={isActive(link.href)}>
 					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
@@ -427,6 +517,7 @@
 		</nav>
 	{:else if showChrome}
 		<nav class="tabs" aria-label="Sections">
+			{@render tabGlider()}
 			{#each tabs as link (link.href)}
 				<a href={link.href} class:active={isActive(link.href)}>
 					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
@@ -512,6 +603,28 @@
 		place-items: center;
 	}
 
+	/* Nothing for a page that opens at once: it waits a moment, then creeps
+	   most of the way and holds until the page is there. */
+	.progress {
+		position: fixed;
+		inset: 0 0 auto;
+		z-index: 300;
+		height: 2px;
+		background: var(--accent);
+		transform-origin: left;
+		animation: progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) 180ms both;
+		pointer-events: none;
+	}
+
+	@keyframes progress {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(0.9);
+		}
+	}
+
 	/* The bar is a capsule floating over the page: the logo, the sections,
 	   search and you, and nothing else. */
 	.bar {
@@ -567,6 +680,7 @@
 	/* Eight pages and the account button do not fit every laptop. The links
 	   give way (scrolling sideways at worst); search and the account never do. */
 	.links {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 2px;
@@ -575,12 +689,45 @@
 		scrollbar-width: none;
 	}
 
+	/* Where you are: a raised capsule under the page's name, which slides to
+	   the next one. `--x` and `--w` are the current link's, from `place`. */
+	.glider {
+		position: absolute;
+		inset-block: 0;
+		left: 0;
+		width: var(--w);
+		height: 40px;
+		margin-block: auto;
+		border-radius: var(--radius-pill);
+		background: var(--seg-on);
+		box-shadow:
+			0 1px 4px rgba(0, 0, 0, 0.2),
+			inset 0 1px 0 var(--shine);
+		translate: var(--x) 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.glider.on {
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.glider.glides {
+			transition:
+				translate 420ms var(--glide),
+				width 420ms var(--glide),
+				opacity 180ms var(--ease);
+		}
+	}
+
 	.links::-webkit-scrollbar {
 		display: none;
 	}
 
 	.links a {
 		position: relative;
+		z-index: 1;
 		flex: none;
 		display: flex;
 		align-items: center;
@@ -601,6 +748,7 @@
 
 	.folded-more {
 		position: relative;
+		z-index: 1;
 		flex: none;
 		display: flex;
 		align-items: center;
@@ -617,8 +765,7 @@
 		cursor: pointer;
 	}
 
-	.folded-more:hover,
-	.folded-more.active {
+	.folded-more:hover {
 		color: var(--text);
 		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
 	}
@@ -628,13 +775,13 @@
 		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
 	}
 
-	/* Where you are: the page's name on a raised capsule. */
-	.links a.active {
+	/* The current one stands on the capsule, which is its background. */
+	.links a.active,
+	.links a.active:hover,
+	.folded-more.active,
+	.folded-more.active:hover {
 		color: var(--text);
-		background: var(--seg-on);
-		box-shadow:
-			0 1px 4px rgba(0, 0, 0, 0.2),
-			inset 0 1px 0 var(--shine);
+		background: transparent;
 	}
 
 	.links a:active {
@@ -831,9 +978,43 @@
 			contain: layout style;
 		}
 
+		/* The same capsule as the bar's, behind the tab you are on. */
+		.tab-glider {
+			position: absolute;
+			inset-block: 5px;
+			left: 0;
+			width: calc(100% / var(--of));
+			padding-inline: 5px;
+			translate: calc(var(--at) * 100%) 0;
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		.tab-glider::before {
+			content: '';
+			display: block;
+			height: 100%;
+			border-radius: 24px;
+			background: color-mix(in srgb, var(--seg-on) 60%, transparent);
+			box-shadow: inset 0 1px 0 var(--shine);
+		}
+
+		.tab-glider.on {
+			opacity: 1;
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			.tab-glider {
+				transition:
+					translate 420ms var(--glide),
+					opacity 180ms var(--ease);
+			}
+		}
+
 		.tabs a,
 		.more-tab {
 			position: relative;
+			z-index: 1;
 			display: flex;
 			flex-direction: column;
 			align-items: center;

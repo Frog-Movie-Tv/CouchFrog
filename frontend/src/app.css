@@ -61,6 +61,10 @@
 
 	--accent: #3893fa;
 	--accent-ink: #ffffff;
+	/* How far a filled button deepens the accent under its label. Glass's
+	   blue is bright enough to read as text on the dark page, which leaves
+	   white on it at 3:1; a fifth deeper, a label reads at 4.6:1. */
+	--accent-deepen: 20%;
 	--accent-soft: rgba(56, 147, 250, 0.2);
 
 	--good: #32d74b;
@@ -119,6 +123,8 @@
 	--brand-frog: #6cc46b;
 
 	--ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+	/* For something that travels: quick off the mark, a long soft landing. */
+	--glide: cubic-bezier(0.4, 0, 0.15, 1);
 	/* A little past the mark and back, for things that spring into place. */
 	--spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 	--fast: 140ms;
@@ -162,6 +168,7 @@
 
 	--accent: #0a6fe0;
 	--accent-ink: #ffffff;
+	--accent-deepen: 0%;
 	--accent-soft: rgba(10, 111, 224, 0.14);
 
 	--good: #1a7f37;
@@ -204,6 +211,7 @@
 	--line-strong: rgba(255, 255, 255, 0.2);
 	--accent: #3893fa;
 	--accent-ink: #ffffff;
+	--accent-deepen: 20%;
 	--status-watching: #6cb8dc;
 	--status-completed: #5fbf7f;
 	--status-planned: #ad8fdc;
@@ -247,6 +255,7 @@
 
 	--accent: #5cc878;
 	--accent-ink: #03140a;
+	--accent-deepen: 0%;
 	--accent-soft: rgba(92, 200, 120, 0.2);
 }
 
@@ -278,6 +287,7 @@
 
 	--accent: #ffa95c;
 	--accent-ink: #1f0d02;
+	--accent-deepen: 0%;
 	--accent-soft: rgba(255, 169, 92, 0.2);
 
 	--status-watching: #e0b07a;
@@ -313,6 +323,7 @@
 
 	--accent: #5fe0b8;
 	--accent-ink: #03140f;
+	--accent-deepen: 0%;
 	--accent-soft: rgba(95, 224, 184, 0.2);
 }
 
@@ -546,7 +557,7 @@ kbd,
 }
 
 .chip.on {
-	background: var(--accent);
+	background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
 	border-color: transparent;
 	color: var(--accent-ink);
 	box-shadow:
@@ -665,6 +676,16 @@ kbd,
 	cursor: default;
 }
 
+/* For a screen reader only: a page's name where the page itself draws none. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .muted {
 	color: var(--text-dim);
 }
@@ -716,7 +737,7 @@ kbd,
 }
 
 .btn.primary {
-	background: var(--accent);
+	background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
 	border-color: transparent;
 	color: var(--accent-ink);
 	box-shadow:
@@ -988,11 +1009,36 @@ textarea.input {
    ends, so the browser moves them). Back runs it the other way, from the same
    shelf: `--zoom-x` and `--zoom-y` are where it stands, set by ShelfRow. The
    bar stays where it is. */
-html[data-zoom] header.bar {
+header.bar {
 	view-transition-name: frog-bar;
 }
-html[data-zoom] nav.tabs {
+/* The phone's tab bar alone: Settings and a profile have a `nav.tabs` of
+   their own, and a name on two elements at once cancels the transition. */
+nav.tabs[aria-label='Sections'] {
 	view-transition-name: frog-tabs;
+}
+
+/* The bar and the phone's tabs are not part of the page that changes: left in
+   its picture they faded and rose with it on every click. Named, only their
+   new, live picture is drawn, so the capsule inside can slide while the page
+   crossfades under it. A named element's picture has nothing behind it, so
+   the frost goes on the group that holds it. */
+::view-transition-group(frog-bar),
+::view-transition-group(frog-tabs) {
+	animation-duration: 0s;
+	backdrop-filter: var(--frost);
+	border-radius: var(--radius-pill);
+}
+::view-transition-group(frog-tabs) {
+	border-radius: 30px;
+}
+::view-transition-old(frog-bar),
+::view-transition-old(frog-tabs) {
+	display: none;
+}
+::view-transition-new(frog-bar),
+::view-transition-new(frog-tabs) {
+	animation: none;
 }
 html[data-zoom] ::view-transition-old(root),
 html[data-zoom] ::view-transition-new(root) {

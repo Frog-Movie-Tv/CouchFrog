@@ -116,7 +116,7 @@
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		aria-label={label}
+		aria-label={current ? `${label}: ${current.label}` : label}
 		title={label}
 		onclick={toggle}
 		onkeydown={onKey}
