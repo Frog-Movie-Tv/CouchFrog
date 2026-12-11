@@ -258,6 +258,44 @@ fn keep_book(item: &SearchItem, typed: &[String]) -> bool {
     read >= 2.0 || rated > 0 || text::closeness(&item.name, typed) == Closeness::Exact
 }
 
+/// Words a name is not found by: typed or not, they decide nothing.
+const SMALL_WORDS: [&str; 6] = ["a", "an", "and", "of", "the", "to"];
+
+/// Whether a book answers what was typed: every word of it is in the book's
+/// name or its authors' names ("dune herbert", "rowling"), the last one
+/// perhaps still being typed.
+fn book_answers(item: &SearchItem, typed: &[String]) -> bool {
+    if text::closeness(&item.name, typed) <= Closeness::AllWords {
+        return true;
+    }
+    let mut said = text::words(&item.name);
+    for author in &item.authors {
+        said.extend(text::words(author));
+    }
+    let wanted: Vec<&String> = typed
+        .iter()
+        .filter(|w| !SMALL_WORDS.contains(&w.as_str()))
+        .collect();
+    let Some((last, whole)) = wanted.split_last() else {
+        return false;
+    };
+    whole.iter().all(|w| said.contains(w)) && said.iter().any(|s| s.starts_with(last.as_str()))
+}
+
+/// Open Library answers a name with anything that holds one of its words
+/// anywhere, the best known first: "project hail mary" brought Othello,
+/// King Lear and two study guides after the book itself. So only the books
+/// that answer the words stay (`book_answers`), and whatever is on the
+/// bookshelf already. When none does (a name misspelt, which Open Library
+/// still understood), its own answer stands as it came.
+pub fn books_named(items: &mut Vec<SearchItem>, term: &str) {
+    let typed = text::words(term);
+    if !items.iter().any(|i| book_answers(i, &typed)) {
+        return;
+    }
+    items.retain(|i| i.in_library.is_some() || book_answers(i, &typed));
+}
+
 /// `keep` over a list, for a search by name.
 pub fn sift(items: &mut Vec<SearchItem>, term: &str) {
     let typed = text::words(term);
@@ -455,6 +493,51 @@ mod tests {
             ..read
         };
         assert!(!keep(&coverless, &typed("garden")));
+    }
+
+    #[test]
+    fn a_book_search_keeps_what_answers_the_words() {
+        let by = |name: &str, author: &str| SearchItem {
+            authors: vec![author.into()],
+            ..item("book", name)
+        };
+        let names = |books: &[SearchItem]| books.iter().map(|b| b.name.clone()).collect::<Vec<_>>();
+
+        let mut found = vec![
+            by("Project Hail Mary", "Andy Weir"),
+            by("Othello", "William Shakespeare"),
+            by("Study Guide: The Other Wes Moore", "SuperSummary"),
+        ];
+        books_named(&mut found, "project hail mary");
+        assert_eq!(names(&found), ["Project Hail Mary"]);
+
+        // An author's name answers, alone or beside the book's.
+        let mut found = vec![
+            by("Dune", "Frank Herbert"),
+            by("Dune: House Atreides", "Brian Herbert"),
+            by("The Sands of Time", "Sidney Sheldon"),
+        ];
+        books_named(&mut found, "dune frank herbert");
+        assert_eq!(names(&found), ["Dune"]);
+        let mut found = vec![by("Dune", "Frank Herbert"), by("Emma", "Jane Austen")];
+        books_named(&mut found, "herb");
+        assert_eq!(names(&found), ["Dune"]);
+
+        // Small words decide nothing, and a book on the shelf always stays.
+        let mut found = vec![
+            by("Hobbit", "J. R. R. Tolkien"),
+            SearchItem {
+                in_library: Some("planned".into()),
+                ..by("Emma", "Jane Austen")
+            },
+        ];
+        books_named(&mut found, "the hobbit");
+        assert_eq!(names(&found), ["Hobbit", "Emma"]);
+
+        // Nothing answers a misspelt name: Open Library's own answer stands.
+        let mut found = vec![by("Project Hail Mary", "Andy Weir")];
+        books_named(&mut found, "projekt hale mary");
+        assert_eq!(found.len(), 1);
     }
 
     #[test]
