@@ -317,6 +317,10 @@ export interface TitleFacts {
 	format: string | null;
 	source: string | null;
 	season: string | null;
+	/** A book's publisher, ISBN-13 and how many editions are listed. */
+	publisher?: string | null;
+	isbn?: string | null;
+	editions?: number | null;
 }
 
 /** Somewhere else to read about a title. */

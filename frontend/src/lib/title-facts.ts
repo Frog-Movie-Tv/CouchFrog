@@ -32,6 +32,15 @@ export function money(amount: number): string {
 	}).format(amount);
 }
 
+/**
+ * An ISBN-13 as it is printed on a book: 978-0593135204. Only the prefix is
+ * set apart, because where the other hyphens fall depends on the publisher's
+ * range, which nothing here knows.
+ */
+export function isbnWritten(isbn: string): string {
+	return /^\d{13}$/.test(isbn) ? `${isbn.slice(0, 3)}-${isbn.slice(3)}` : isbn;
+}
+
 /** A show that will air nothing more, in TMDB's words. */
 const OVER = new Set(['Ended', 'Canceled']);
 
@@ -42,7 +51,9 @@ export function released(item: Dated): FactRow | null {
 	const first = prettyDate(item.release_date);
 	if (!first) return null;
 	if (item.kind === 'movie') return ['Released', first];
-	if (item.kind === 'book' || item.kind === 'manga') return ['Published', first];
+	// Only the year a book first came out is known, never its day.
+	if (item.kind === 'book') return ['Published', (item.release_date ?? '').slice(0, 4)];
+	if (item.kind === 'manga') return ['Published', first];
 	const last = prettyDate(item.last_air_date);
 	if (last && last !== first && OVER.has(item.tmdb_status ?? '')) {
 		return ['Aired', `${first} to ${last}`];
@@ -86,5 +97,8 @@ export function factRows(
 	}
 	if (facts.budget) out.push(['Budget', money(facts.budget)]);
 	if (facts.revenue) out.push(['Box office', money(facts.revenue)]);
+	if (facts.publisher) out.push(['Publisher', facts.publisher]);
+	if (facts.editions) out.push(['Editions', String(facts.editions)]);
+	if (facts.isbn) out.push(['ISBN', isbnWritten(facts.isbn)]);
 	return out;
 }

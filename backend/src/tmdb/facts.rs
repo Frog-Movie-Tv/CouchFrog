@@ -39,6 +39,12 @@ pub struct Facts {
     pub source: Option<String>,
     /// The season an anime first aired in: "Fall 2024".
     pub season: Option<String>,
+    /// Who published the English edition a book's page shows.
+    pub publisher: Option<String>,
+    /// That edition's ISBN-13, the number a shop or library finds it by.
+    pub isbn: Option<String>,
+    /// How many editions of a book are listed, when more than one.
+    pub editions: Option<i64>,
 }
 
 /// The countries TMDB names at most on a page; a co-production of nine reads
@@ -159,6 +165,13 @@ pub fn facts(v: &Value, name: &str) -> Facts {
             .filter(|s| s != "OTHER")
             .map(|s| words(&s)),
         season,
+        publisher: str_at(v, "publisher"),
+        isbn: v["isbns"]
+            .as_array()
+            .and_then(|list| list.first())
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        editions: i64_at(v, "editions").filter(|n| *n > 1),
     }
 }
 
@@ -204,6 +217,25 @@ pub fn links(v: &Value, kind: &str, external: &Externals) -> Vec<Link> {
             url: format!("https://anilist.co/{section}/{id}"),
         });
     }
+    if let Some(work) = external.openlibrary.first() {
+        out.push(Link {
+            site: "Open Library",
+            url: format!("https://openlibrary.org/works/OL{work}W"),
+        });
+    }
+    // Google Books opens a book by its ISBN, and shows a preview where the
+    // publisher allows one. A link needs no key and asks Google nothing.
+    if let Some(isbn) = v["isbns"]
+        .as_array()
+        .and_then(|list| list.first())
+        .and_then(Value::as_str)
+        .filter(|i| i.len() == 13 && i.chars().all(|c| c.is_ascii_digit()))
+    {
+        out.push(Link {
+            site: "Google Books",
+            url: format!("https://books.google.com/books?vid=ISBN{isbn}"),
+        });
+    }
     out
 }
 
@@ -212,6 +244,46 @@ mod tests {
     use super::*;
     use crate::catalog::TmdbRef;
     use serde_json::json;
+
+    #[test]
+    fn a_book_says_who_published_it_and_where_to_find_it() {
+        let v = json!({
+            "publisher": "Ballantine Books",
+            "isbns": ["9780593135204", "9780593135211"],
+            "editions": 41
+        });
+        let said = facts(&v, "Project Hail Mary");
+        assert_eq!(said.publisher.as_deref(), Some("Ballantine Books"));
+        assert_eq!(said.isbn.as_deref(), Some("9780593135204"));
+        assert_eq!(said.editions, Some(41));
+        // One edition is the book itself, not a count worth a line.
+        assert_eq!(facts(&json!({ "editions": 1 }), "x").editions, None);
+
+        let external = Externals {
+            openlibrary: vec![21745884],
+            ..Externals::default()
+        };
+        let found: Vec<(&str, String)> = links(&v, "book", &external)
+            .into_iter()
+            .map(|l| (l.site, l.url))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (
+                    "Open Library",
+                    "https://openlibrary.org/works/OL21745884W".to_string()
+                ),
+                (
+                    "Google Books",
+                    "https://books.google.com/books?vid=ISBN9780593135204".to_string()
+                ),
+            ]
+        );
+        // An ISBN that is not thirteen digits is never put in an address.
+        let odd = json!({ "isbns": ["978059313520X&q=1"] });
+        assert!(links(&odd, "book", &Externals::default()).is_empty());
+    }
 
     #[test]
     fn an_original_name_shows_only_when_it_differs() {

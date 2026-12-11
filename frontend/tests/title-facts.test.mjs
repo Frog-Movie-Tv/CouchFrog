@@ -2,7 +2,7 @@
 // Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeName, factRows, money, released } from '../src/lib/title-facts.ts';
+import { codeName, factRows, isbnWritten, money, released } from '../src/lib/title-facts.ts';
 
 const none = {
 	original_name: null,
@@ -91,4 +91,23 @@ test('a code nobody knows stays as it is', () => {
 	assert.equal(codeName('region', 'BE'), 'Belgium');
 	assert.equal(codeName('language', 'nl'), 'Dutch');
 	assert.equal(codeName('region', 'not a code'), 'not a code');
+});
+
+test('a book says who published it and its number', () => {
+	const book = { kind: 'book', release_date: '2021', last_air_date: null, tmdb_status: 'Ended' };
+	const rows = factRows(book, {
+		...none,
+		publisher: 'Ballantine Books',
+		isbn: '9780593135204',
+		editions: 41
+	});
+	assert.deepEqual(rows.slice(1), [
+		['Publisher', 'Ballantine Books'],
+		['Editions', '41'],
+		['ISBN', '978-0593135204']
+	]);
+	assert.deepEqual(rows[0], ['Published', '2021']);
+	assert.deepEqual(released({ ...book, release_date: '2021-01-01' }), ['Published', '2021']);
+	// Anything that is not thirteen digits is shown as it came.
+	assert.equal(isbnWritten('080442957X'), '080442957X');
 });
