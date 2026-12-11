@@ -111,7 +111,6 @@ pub async fn due(
            JOIN library_entry l ON l.title_id = t.id AND l.user_id = ?1
           WHERE t.kind = 'tv'
             AND {followed}
-            AND l.status != 'completed'
             AND l.notify = 1
             AND e.season_number > 0
             AND ((e.air_at IS NOT NULL AND e.air_at <= ?2 AND e.air_at > ?3)

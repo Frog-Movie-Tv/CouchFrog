@@ -418,13 +418,22 @@ async fn named(
     } else {
         FILTERED_PAGES
     };
+    // Films and shows asked for apart, side by side: the mixed search shares
+    // its twenty a page with people, so after the quality gate a page could
+    // hold no films at all, and each Show more added one or two.
     let mut items = Vec::new();
     let mut last = page;
     let mut total = page;
     for n in page..page + pages {
-        let raw = state.tmdb.search_multi(term, n).await?;
-        total = raw["total_pages"].as_i64().unwrap_or(1) as u32;
-        items.extend(collect(&raw, None));
+        let (films, shows) = tokio::join!(
+            state.tmdb.search_kind("movie", term, n),
+            state.tmdb.search_kind("tv", term, n)
+        );
+        let (films, shows) = (films?, shows?);
+        let pages_of = |raw: &Value| raw["total_pages"].as_i64().unwrap_or(1) as u32;
+        total = pages_of(&films).max(pages_of(&shows));
+        items.extend(collect(&films, Some("movie")));
+        items.extend(collect(&shows, Some("tv")));
         last = n;
         if n >= total {
             break;

@@ -533,6 +533,21 @@ impl Tmdb {
         .await
     }
 
+    /// One kind by name, a page at a time (`kind` is `movie` or `tv`): twenty
+    /// of that kind, where the mixed search shares its twenty with people.
+    pub async fn search_kind(&self, kind: &str, query: &str, page: u32) -> AppResult<Value> {
+        self.get(
+            &format!("/search/{kind}"),
+            &[
+                ("query", query.to_string()),
+                ("page", page.to_string()),
+                ("include_adult", "false".into()),
+            ],
+            Duration::minutes(ttl::SEARCH_MINUTES),
+        )
+        .await
+    }
+
     pub async fn search_person(&self, query: &str) -> AppResult<Value> {
         self.get(
             "/search/person",
