@@ -13,56 +13,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
-### Improvements
-
-- CouchFrog opens faster. Your pages draw at once and ask for what they
-  show straight away.
-- A page that takes a moment to open shows a line along the top while it
-  comes.
-- Rows rise into place as you scroll to them. The bar stays still while a
-  page changes, and its capsule glides to the page you open, on a phone's
-  tabs too.
-- The frog in the corner blinks now and then.
-- Anime and manga covers are a fraction of the size to load, and every
-  poster comes at the size your screen needs, so pages full of them open
-  sooner.
-- A card says what it is while its picture is on the way, and a title you
-  add lands on its card with a small pop.
-- A title's page has an Information section: when its next episode airs,
-  its original title, network, language and country, a film's budget and
-  box office, an anime's season and source, and links to its official site,
-  IMDb, TMDB and AniList.
-- Crew now names who shot and scored a film, after its director and
-  writers.
-- A book's card in search says who wrote it.
-- Book search lists books to read. Summaries, study guides, test
-  preparation, textbooks, coloring and activity books, and print-on-demand
-  filler are left out, and a novel listed five times is one card.
-- A book is found by the name people know it by: Batman: Year One answers
-  its name, and so does The Great Gatsby, which a manga of the same name
-  used to push out.
-- A book's page says who published it, how many editions it has and its
-  ISBN, and links to Open Library and Google Books. An author's name opens
-  their books.
-- Search's All is one list: films, shows, anime, manga and books together,
-  the best answer first, whoever lists it. A year after a name picks that
-  year's title: "dune 1984".
-- Button labels are easier to read in Glass, and the footer's links are
-  easier to tap.
-
-### Fixes
-
-- Search finds a title that has no English description by its name, and a
-  tag typed with its words apart: "#like me" finds #LikeMe.
-- Book search answers names with brackets, colons or quotes in them.
-- Book search answers with the books you named: other books that only
-  shared a word with them are gone.
-- A book shows its own cover rather than its large print or audio
-  edition's.
-- A title's page stays still while it opens: nothing jumps as its logo
-  arrives.
-- A row at the foot of the screen is easy to read before you scroll to it.
-
 ## [2.0.0] — Tree Frog — 2026-12-11
 
 CouchFrog 2.0. Open to everyone, with a new name, cleaner lists and a calmer
@@ -127,6 +77,54 @@ title page.
 
 - **More time slots on Airing.** Many more shows get a time, soaps and
   weekly shows included, and Airing opens faster.
+
+- **One search for everything.** Search's All is one list: films, shows,
+  anime, manga and books together, the best answer first, whoever lists it.
+  A year after a name picks that year's title: "dune 1984".
+
+- **Books to read.** Book search leaves out summaries, study guides, test
+  preparation, textbooks, colouring and activity books, and print-on-demand
+  filler, and a novel listed five times is one card.
+
+- CouchFrog opens faster. Your pages draw at once and ask for what they
+  show straight away.
+
+- A page that takes a moment to open shows a line along the top while it
+  comes.
+
+- Rows rise into place as you scroll to them. The bar stays still while a
+  page changes, and its capsule glides to the page you open, on a phone's
+  tabs too.
+
+- The frog in the corner blinks now and then.
+
+- Anime and manga covers are a fraction of the size to load, and every
+  poster comes at the size your screen needs, so pages full of them open
+  sooner.
+
+- A card says what it is while its picture is on the way, and a title you
+  add lands on its card with a small pop.
+
+- A title's page has an Information section: when its next episode airs,
+  its original title, network, language and country, a film's budget and
+  box office, an anime's season and source, and links to its official site,
+  IMDb, TMDB and AniList.
+
+- Crew now names who shot and scored a film, after its director and
+  writers.
+
+- A book's card in search says who wrote it.
+
+- A book is found by the name people know it by: Batman: Year One answers
+  its name, and so does The Great Gatsby, which a manga of the same name
+  used to push out.
+
+- A book's page says who published it, how many editions it has and its
+  ISBN, and links to Open Library and Google Books. An author's name opens
+  their books.
+
+- Button labels are easier to read in Glass, and the footer's links are
+  easier to tap.
 
 - Forgot your password? Sign-in sends a link to your email that sets a new
   one, and only you can ask for it. You can also show the password as you
@@ -302,6 +300,22 @@ title page.
   name.
 
 - A trailer's play button sits in the middle of its circle.
+
+- Search finds a title that has no English description by its name, and a
+  tag typed with its words apart: "#like me" finds #LikeMe.
+
+- Book search answers names with brackets, colons or quotes in them.
+
+- Book search answers with the books you named: other books that only
+  shared a word with them are gone.
+
+- A book shows its own cover rather than its large print or audio
+  edition's.
+
+- A title's page stays still while it opens: nothing jumps as its logo
+  arrives.
+
+- A row at the foot of the screen is easy to read before you scroll to it.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 
