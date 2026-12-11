@@ -1,5 +1,145 @@
 # Changelog
 
+## [2.0.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v1.11.1...v2.0.0) (2026-12-11)
+
+
+### Features
+
+* 1.12.0 Tree Frog — a calmer title page, Related from AniList, adult titles kept out ([ff3a26a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ff3a26ab41d218f3636f12991a902de26e09b083))
+* a clearer status page and a public API guide ([1103e5a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1103e5a50e5019d1b405e6dfc8e37a5a9f00f53c))
+* a date picker of Frog's own ([a85ceb9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a85ceb9a06b13ce07c0332ddc772169650084d8d))
+* a date picker of Frog's own ([4fc2f19](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4fc2f19cad33306c8301b5ae1fe27ddf3fa005f8))
+* a report says what happened ([378ef46](https://github.com/Frog-Movie-Tv/CouchFrog/commit/378ef46b5be0b2d4c5f1fe0ce1d72299b37ae4f3))
+* a roomier front page and a way home from sign-in ([e72f396](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e72f3960796b2e7b64a5fb69855a7d1ff9ecbe7f))
+* **account:** every account confirms an email before it changes anything ([4df575a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4df575a2cbca8447944974cba5d028bf7efd80dd))
+* **account:** every account confirms an email before it changes anything ([43c568e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/43c568ed09b0fa3e17ab56f235f34451e7637fbb))
+* **activity:** day headings in Frog's own type, glass only while stuck ([a27318a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a27318ae8356237a867e79875ce4193ef88f06a4))
+* **activity:** everyone or only the people you follow ([c9acef5](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c9acef59afbebe2b87f5120700ea17d497e644bb))
+* **api:** /v1, the documented API, with OpenAPI and open CORS ([eda7904](https://github.com/Frog-Movie-Tv/CouchFrog/commit/eda790447339e9551b47b65bfeb956c266efb98b))
+* **auth:** passwords are reset by email only ([7e95bb9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7e95bb9cc8327e488e2ee3389f0b68acdf9bf89a))
+* book search lists literature, and search's All is one ranked list ([d084f9a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d084f9aaba7c7f0a8bffdeefd3a9977497d83238))
+* **books:** a book search lists literature, one card per work ([f19ba88](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f19ba88e2c6fb943690bfeb8c98a851e15f8c0b7))
+* **books:** a book's page names its publisher, editions and ISBN ([44e6158](https://github.com/Frog-Movie-Tv/CouchFrog/commit/44e61581d8289d1a413339d97118d3a9dd746703))
+* **calendar:** the whole day takes its titles' poster and colour ([91d8728](https://github.com/Frog-Movie-Tv/CouchFrog/commit/91d87282210939f676f84080ff2aa8be3c68c90b))
+* clearer Privacy and Terms, GitHub in the footer, About's links ([770079f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/770079fdba14bece197a2e3c8d151f1bb570bdc6))
+* completing records today, and a title's days change in place ([52e1faf](https://github.com/Frog-Movie-Tv/CouchFrog/commit/52e1fafd3bec51bedb4e339ff41e4fb2516f6f38))
+* CouchFrog 2.0 ([46d45d9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/46d45d904a0fb1bbdbb9906f0bc7ba54844c9b7d))
+* CouchFrog polish before 2.0 ([0912251](https://github.com/Frog-Movie-Tv/CouchFrog/commit/09122513d662d3df2a486491d359387c5b1ef044))
+* CouchFrog, with its brand in one file ([a2bed99](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a2bed99e1adb18332e3aadc1a4e4cdb48d5774b7))
+* **events:** a calmer hero on Home ([b3653ed](https://github.com/Frog-Movie-Tv/CouchFrog/commit/b3653ed9b1e2b2c8e6e3f7ee8b9fbf6ad64a4f06))
+* **events:** made from any title by an administrator ([6e5b227](https://github.com/Frog-Movie-Tv/CouchFrog/commit/6e5b227fca647774ab2158d441a2aba728e09766))
+* **events:** made from any title by an administrator ([536dc68](https://github.com/Frog-Movie-Tv/CouchFrog/commit/536dc6887fb1f98c854c49b9d6ba1823682a99a4))
+* forgotten passwords by email, real 404s, and the pre-2.0 audit's fixes ([d168fce](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d168fce7891364ae424543e9bfe2a067d5a072c6))
+* forgotten passwords by email, real 404s, and the pre-2.0 audit's fixes ([17c8072](https://github.com/Frog-Movie-Tv/CouchFrog/commit/17c8072b3b0c8468305728616b8de68ce49b7c08))
+* **launch:** a calendar feed, the status page and API guide, and the owners' picks ([ee3ba92](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ee3ba92af788d85d88132f3d797716bc73ed0276))
+* **launch:** a private calendar feed, readiness for the status page, and TMDB's logo ([5cd79d6](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5cd79d6743485804f0c2420a2e2b48538a96e2b7))
+* **library:** each status icon in its own colour ([591d0b9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/591d0b9ba0fcfe391732f7e8fb90acfa1a680ca8))
+* list only what is worth listing ([f540c5d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f540c5dd5cc7fc6dee9ab02236fb9de3073f5699))
+* **mail:** emails in CouchFrog's own look ([23a0134](https://github.com/Frog-Movie-Tv/CouchFrog/commit/23a01348a64ccadc06193cae1a51bcf5b9cfa8d0))
+* **notifications:** email any kind, and a line for new followers ([352102d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/352102d11b72d069d532567506506e42c5aac4dd))
+* **notifications:** emails show the cover, the person or the badge ([5d98ed0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5d98ed08cd24efdd5067d917558a47bb2913a136))
+* **notifications:** emails show the cover, the person or the badge ([8012fb2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/8012fb23d61bce5819df4100fa0051d9d7378a62))
+* open to everyone, with a front page of its own ([e9d3189](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e9d318977d21f8384b811aa7f24130ccedd05986))
+* people and studios without a picture borrow their best-known title's ([c40a0e7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c40a0e71a5fcd68c3c62e92bef2a6dfa8ed07b87))
+* **people:** every profile you can see, without a search ([430e8d3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/430e8d390ce7d4d4822f78b6f6aad3e20486059a))
+* privacy, search filters, /v1 API and sqlx 0.9 ([0d7965f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0d7965fef89204081358115ed113480984dbad25))
+* **privacy:** private titles, what makes activity, block, mute and report ([c4da483](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c4da48339b507daf4a3cc658e13872dfc8043974))
+* **privacy:** who sees your profile, and what stays yours ([4316ff9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4316ff9cd607751649da817c5addadbcc23d38b4))
+* **reading:** one chapter control, a star to rate, one set of words ([29320d2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/29320d25417c53d99b9db54d7b14549d5c85db70))
+* **search:** All is one list, ranked across every source ([2dd6576](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2dd6576ed0c2d8e1f7b18852ff727f107c2bbe82))
+* **search:** an Anime tab, recent searches and quieter posters ([e869b38](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e869b38c226f695001058e93425533eff525bf67))
+* **search:** country and format filters; AniList-only titles keep their origin ([f118fb3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f118fb3bcfcb57ec150a1b869527a37599ca1496))
+* **search:** each kind of result offers only the filters that fit it ([d105489](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d1054895cda8ef76ead2e71ac5c29695db854274))
+* **shelves:** three looks to choose from, and a calmer shelf ([78097b0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/78097b064b068afaf44fe29dc898a7cdffcbfc1a))
+* **status:** a status page and an API guide on their own names ([61ef194](https://github.com/Frog-Movie-Tv/CouchFrog/commit/61ef194b4754cf999fc04159ff0ea01845d5a2b5))
+* **status:** a status page and an API guide on their own names ([0591f58](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0591f586e4c4074458bc7ad70dc92fd490837c82))
+* statuses with an icon each, colour only where chosen ([6bbdc9b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/6bbdc9b7848ef9cb7bcdabd9ab91b7dfc6be909a))
+* the floating ledge for every shelf, and initials for cast without a photo ([3aab62c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/3aab62c5cab19a47bf0b86fcb8d22da30b1b7f80))
+* **themes:** Pond, Ember and Aurora, and Poster light ([79522db](https://github.com/Frog-Movie-Tv/CouchFrog/commit/79522db6b109a25c167c06d6faccdc702cbe7072))
+* **titles:** a calmer title page, phone first ([99fff84](https://github.com/Frog-Movie-Tv/CouchFrog/commit/99fff84ddb2b6c3612735f820f2601a6192fa278))
+* **titles:** an Information section from what the page already asked for ([841f505](https://github.com/Frog-Movie-Tv/CouchFrog/commit/841f505eb2fc16e91c3a7f90aa5e9459e6fba78b))
+* **titles:** Related from AniList for every anime it knows ([c0cc042](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c0cc042741006bcd81d7ab7df02e9d928f3b3849))
+* **ui:** a capsule that glides, a frog that blinks, and steadier pages ([d565e4b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d565e4b6487c42e47dc2d0098119f031153b55e6))
+
+
+### Fixes
+
+* **airing:** a running show's weekly slot times what TVmaze stopped listing ([4395f6d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4395f6d0e7cbab3d7349f4305dd5153235233ddf))
+* **auth:** leave the sign-in page only on the server's word ([aff6a84](https://github.com/Frog-Movie-Tv/CouchFrog/commit/aff6a84102b8bf037044bccc770fb70b050946dd))
+* Back after a filter, and the footer on phones ([f252b6c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f252b6ce199cfbdf4d6bba38c8998f4bf93f75d5))
+* Back from a title opened just after a filter brings the list back ([2fb3d51](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2fb3d51d0e123484c0c098b6ba2d015d9e6ecf0c))
+* Back while a title is still opening keeps the list ([5b9e17a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5b9e17aa02f6db52887ada0ece46e72f4eba26e9))
+* Back while a title is still opening keeps the list ([41bfb6e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/41bfb6e27d9865837a935575967727cde21df4e3))
+* **deps:** lettre 0.11.26, past five advisories against 0.11.25 ([89b06a1](https://github.com/Frog-Movie-Tv/CouchFrog/commit/89b06a147c7cd44c00f24ec7bbfca0b97d1fab05))
+* **deps:** sqlx 0.9 and lettre 0.11.26 ([a15c01d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a15c01d44250ec8474db58fed6897b14125565ff))
+* **footer:** two even rows of links on a phone ([0c6cb8a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0c6cb8a6267005f0734021685063f860ef261457))
+* **icons:** no square on the Delighted and Bow frogs ([66636c7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/66636c7cc3006b75212eb34530c4c61404f01f6c))
+* **library:** Back from a title always brings the library back ([df5547a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/df5547ace56896fe94ae39f110a95e8a1e144631))
+* **library:** switching halves never draws the other half's titles ([093e23c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/093e23c2801b1019b83eb0470e1bace1e7e6d865))
+* main's route list and release notes after [#131](https://github.com/Frog-Movie-Tv/CouchFrog/issues/131) and [#132](https://github.com/Frog-Movie-Tv/CouchFrog/issues/132) ([1bf8d06](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1bf8d061cb5f32ee82c685b4fc3ac2e360749a02))
+* name SvelteKit 3's goto options as it spells them ([0805741](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0805741d140187c5b5f1ed73e819c812e82ea78e))
+* **privacy:** Report opens its reasons as the menu's next level ([450a8f9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/450a8f9af964ad46df985a89302c953e9c583412))
+* **profile:** reading lives under Reading now, not Watching now ([733aa58](https://github.com/Frog-Movie-Tv/CouchFrog/commit/733aa58ecce6eecbb6be6059d366a3f2372ae49f))
+* **ratings:** an AniList score for every anime ([a64fc66](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a64fc66fe97d283c3ca2b73ed90c92833d56fc54))
+* say the rewatch test the way clippy reads it ([a241f92](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a241f92edc3b50270e964e74cc39367a80b6f2b2))
+* search finds films and shows apart; new episodes announced on time ([57a37f6](https://github.com/Frog-Movie-Tv/CouchFrog/commit/57a37f6871203c7da9d086eed97bb181406f6d33))
+* search finds names with signs, and the app opens faster ([1e2320f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1e2320f1ba39f3fa4198e90daa663847809493d6))
+* search, notifications, sign-in, the welcome and reports ([1dc3318](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1dc3318684155606019ad54a6d5399b6a4d61fa6))
+* **search:** a person's known-for names no longer need a whole TMDB item ([4e358bb](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4e358bb2ea87588bf3ed2d529be847f5c6c9dd68))
+* **search:** book search keeps the books that were named ([fbaafd4](https://github.com/Frog-Movie-Tv/CouchFrog/commit/fbaafd4ea6fbe8e11ea13aec3832e570572a33a8))
+* **search:** find names with signs in them, titles and books alike ([4d1dcf7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4d1dcf754c18819e83a2671af238918e35244c61))
+* **search:** keep adult titles out, Frog's own catalogue included ([70738fb](https://github.com/Frog-Movie-Tv/CouchFrog/commit/70738fbc9bb279ff88be26429359d1800aa7aac1))
+* **shelves:** same ledge on an opened shelf on phones, held books stay in ([107fcd2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/107fcd25555216f7ee3390c7da851e03f759b352))
+* **shelves:** same ledge on an opened shelf on phones, held books stay in ([7198740](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7198740022cb43b6b523337745db6050735db4f4))
+* sign-in screens in the frog's colours, and the welcome only once ([7d66758](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7d667581aa0459c532fb07e1396f8ef70e7682e2))
+* smaller things found walking every page ([372d43b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/372d43baa0cce615af3645c12b3d81bc18e3ecee))
+* the title page's trailer, history line and rewatches ([9d3f4b9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9d3f4b9c85f1db31c4e628917fb2e0985fc62d3c))
+* the title page's trailer, history line and rewatches ([7c2e549](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7c2e549a1920ff8e2ed0650acadd0c59868a8dd2))
+* **titles:** a budget reads $165M in every browser ([0212649](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0212649d3b54104bae1fb4612ba91b0de320dc78))
+* **titles:** Based on answers at once and finishes its lookup on its own ([51b9ffc](https://github.com/Frog-Movie-Tv/CouchFrog/commit/51b9ffcd27323f60757981427b0e7aefd6d0c67c))
+* **ui:** a tagline without its dash, a heading for Home, taller footer links ([84b3c7a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/84b3c7a76b113d955843c0d3d8fde2e7ebfcfa7f))
+* **ui:** centre a profile's counts on phones and the trailer's play button ([7c03c3f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7c03c3fac7c92695077810af6b6afc6377d87e9f))
+* what a check of stage turned up ([d8853a3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d8853a3abf3b28f89ebb71b4bf697f1f30c360d2))
+* what a check of stage turned up ([00bbc04](https://github.com/Frog-Movie-Tv/CouchFrog/commit/00bbc047bdebe960056af57fc2794ffd8db15bae))
+
+
+### Performance
+
+* Airing reads its week's days side by side; SQLite keeps statistics ([1c6dec4](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1c6dec4f9579d95bb9b343d1c0d7af00d2867998))
+* **app:** start from the remembered session, and move a little more ([791df83](https://github.com/Frog-Movie-Tv/CouchFrog/commit/791df83a86ece91ccbb49b13eb54f37e2ce1eca8))
+* **images:** fit AniList covers to the card and keep heavy PNGs as JPEGs ([98cba80](https://github.com/Frog-Movie-Tv/CouchFrog/commit/98cba8077884fe047984f790f839b58cc5b39a41))
+* library filters at once, search without waiting on books ([6be052c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/6be052c7e554befde03c4bcd5a0fcd65302c2c9c))
+
+
+### Internal
+
+* the listing rules decide alone; the roadmap holds what is left ([c5eb372](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c5eb372d47c4c9b3aca4e07f7e9088d55d2f9ce7))
+
+
+### Documentation
+
+* a security policy, a contributing guide and a code of conduct ([bfcecf1](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bfcecf1041804012feb4f24facd4002724279823))
+* a shorter README and a development guide without secrets ([bb1a75d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bb1a75d8d0b066b220edc1a4e5c41e0d33b30507))
+* fold the search and book notes into 2.0.0 ([cde4c07](https://github.com/Frog-Movie-Tv/CouchFrog/commit/cde4c071d405743848a7be5e824ab5868051be68))
+* fold the search and book notes into 2.0.0 ([23bf348](https://github.com/Frog-Movie-Tv/CouchFrog/commit/23bf3486532bf54b5918e0201a2ea9e054d6a8e3))
+* install and deploy guides as CouchFrog is now; the 2.0 plan is done ([0186b53](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0186b53e5005fe38f93c880b28c2b41816e68d6c))
+* **install:** a forgotten password is reset by an administrator's link ([5df1b15](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5df1b156c4262f9d78b980ec74fd18d160036263))
+* release notes for 2.0.0 Tree Frog ([fc6c4b3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/fc6c4b348e45e62dcef996c23a134c590f8a482f))
+* release notes for 2.0.0 Tree Frog ([e001ce4](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e001ce4ea860086bd4f5929e920bf077e6664fe1))
+* **roadmap:** AniList redirects, screenshots and a signed-in look at stage ([10ce48d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/10ce48dda4754d67cd0cbdf1eb2740e098cbba94))
+* **roadmap:** Back during a title's opening, a race on slow phones ([680fb33](https://github.com/Frog-Movie-Tv/CouchFrog/commit/680fb33a7908675bedfcdbcd784ce3498d3c44eb))
+* **roadmap:** what the 2.0 brief asked for and is still to build ([5f86568](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5f8656833db032d192f0f92c9dea5f842e5b1fdd))
+* say not to rebase-merge ([210e00e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/210e00e4309fbd90f8a7f73bc102c6ad710e40ee))
+* staging follows main ([ddcc1f3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ddcc1f3994ff42c8794841a5984f13e1e7cf560a))
+* the adult filter, borrowed pictures, Related and Based on's lookup ([c9778b8](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c9778b8b9e6d1ffa8ab3af055b38ac4de9007c13))
+* the weekly slot fallback for air times ([a90cb0a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a90cb0a994dde4599beb6759b790eb2e248e1a86))
+* Tree Frog's notes in release order ([7f9ff51](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7f9ff516f4e6ec31ab89f2b4a387abe1e9d8b693))
+
+
+### Chores
+
+* 2.0, and the README's screenshots retaken as JPEGs ([f08952a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f08952a4bbd144de8f97b320f2fb57128f2bcd96))
+
 ## [1.11.1](https://github.com/Frog-Movie-Tv/Frog/compare/v1.11.0...v1.11.1) (2026-12-08)
 
 
