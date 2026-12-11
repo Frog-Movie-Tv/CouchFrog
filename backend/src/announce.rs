@@ -264,7 +264,7 @@ pub async fn run(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
             if wanted {
                 let event = a.event();
                 if crate::inbox::record(&state.pool, user_id, &event).await? {
-                    crate::inbox::email(state, user_id, event.kind, &a.payload());
+                    crate::inbox::email(state, user_id, &event, &a.payload());
                 }
                 if devices > 0 {
                     let result = crate::push::broadcast(state, user_id, &a.payload()).await?;

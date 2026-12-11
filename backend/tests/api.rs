@@ -9326,3 +9326,120 @@ async fn every_api_error_is_json_in_plain_words() {
     assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(body["error"], json!("Search for at most 200 characters."));
 }
+
+/// Waits for the emails sent to `to`, which go out behind the request.
+async fn letters_to(outbox: &frog::mail::Outbox, to: &str, count: usize) -> Vec<frog::mail::Sent> {
+    for _ in 0..100 {
+        let sent: Vec<_> = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.to == to)
+            .cloned()
+            .collect();
+        if sent.len() >= count {
+            return sent;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    panic!("{count} emails never reached {to}");
+}
+
+#[tokio::test]
+async fn a_notification_email_carries_the_cover_and_the_person_inside_it() {
+    let mut h = Harness::new().await;
+    let (owner, _guest) = two_accounts(&h).await;
+    let zjef = account_id(&h, "zjef").await;
+    let (code, body, frank) = sign_up(&h, "frank", "a-third-long-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    let frank = frank.expect("signing up signs you in");
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+    let pool = &h.state.pool;
+
+    // The owner made at setup has no address; give it one so it may write.
+    sqlx::query(
+        "UPDATE app_user SET email = 'mihai@example.com', email_verified_at = '2026-01-01T00:00:00Z'
+          WHERE username = 'mihai'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    // Zjef asks for everything by email.
+    sqlx::query(
+        "INSERT INTO app_setting (user_id, key, value, updated_at)
+         VALUES (?, 'notify_email', ?, '2026-01-01T00:00:00Z')",
+    )
+    .bind(zjef)
+    .bind(json!(frog::inbox::Wants::default()).to_string())
+    .execute(pool)
+    .await
+    .unwrap();
+    // Frank has a picture; Severance has a cover the server already keeps.
+    sqlx::query(
+        "INSERT INTO user_image (user_id, kind, mime, bytes, updated_at)
+         SELECT id, 'avatar', 'image/png', x'89504e47', '2026-01-01T00:00:00Z'
+           FROM app_user WHERE username = 'frank'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, overview, poster_path)
+         VALUES (1, 'tv', 11, 'Severance', 'Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.', '/severance.jpg')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO image_cache (path, content_type, bytes, fetched_at, served_at, size)
+         VALUES ('w342/severance.jpg', 'image/jpeg', x'ffd8ffe0', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 4)",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+
+    // A follower: their picture, round, above the words.
+    let (code, _, _) = h
+        .put("/api/profiles/zjef/follow", json!({}), Some(&frank))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let sent = letters_to(&outbox, "zjef@example.com", 1).await;
+    let followed = &sent[0];
+    assert_eq!(followed.subject, "frank followed you");
+    assert!(
+        followed.inline.contains(&"face".to_string()),
+        "{:?}",
+        followed.inline
+    );
+    assert!(followed.html.contains("cid:face"));
+    assert!(
+        !followed.html.contains("cid:cover"),
+        "a follow is about no title"
+    );
+
+    // A recommendation: who sent what in the subject, the cover beside the
+    // words, and a little of what the title is about.
+    let (code, body, _) = h
+        .post(
+            "/api/t/1/recommend",
+            json!({ "to": [zjef], "note": "You will love it" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    let sent = letters_to(&outbox, "zjef@example.com", 2).await;
+    let recommended = &sent[1];
+    assert_eq!(recommended.subject, "mihai recommends Severance");
+    assert!(recommended.inline.contains(&"cover".to_string()));
+    assert!(recommended.html.contains("cid:cover"));
+    assert!(recommended.body.contains("You will love it"));
+    assert!(recommended
+        .body
+        .contains("Mark leads a team of office workers"));
+    assert!(
+        recommended.body.contains('…'),
+        "a long overview is cut short"
+    );
+}

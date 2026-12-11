@@ -70,8 +70,10 @@ title page.
   the rest of the app. On a phone it opens from the bottom of the screen.
 
 - **Notifications by email.** Choose which notifications also come by
-  email, kind by kind, in Settings. A new episode or film comes with its
-  picture, as on your phone, in an email that wears CouchFrog's look.
+  email, kind by kind, in Settings. Each one shows what it is about: the
+  title's cover, the person who followed you or watched with you, or the
+  badge you earned. A recommendation says who sent it and what the title is
+  about.
 
 - **More time slots on Airing.** Many more shows get a time, soaps and
   weekly shows included, and Airing opens faster.
@@ -243,6 +245,13 @@ title page.
 - Activity's Following shows only the people you follow.
 
 - A mistyped address says there is nothing there.
+
+- Every anime shows its AniList score, brand-new films and series included.
+
+- On a phone, a profile's followers and following sit centred under the
+  name.
+
+- A trailer's play button sits in the middle of its circle.
 
 ## [1.11.1] — Marsh Frog — 2026-12-08
 

@@ -486,7 +486,13 @@ part you are about to touch; change it when the code changes.
   pushed can be emailed as well (`notify_email`, all off until chosen; the
   push's title, line, picture and address become the letter, `inbox::letter`;
   `cargo run --example mail_preview -- out.html` writes one to look at), only
-  with a mail relay and a confirmed address. A show anyone follows is
+  with a mail relay and a confirmed address. The email is `inbox::dressed`:
+  a subject that says what happened (`subject_for`), the title's cover, and
+  the follower's or companion's picture (only when the profile is visible to
+  the reader) or the badge, all sent inside the email as inline pictures, so
+  they show behind Cloudflare Access and in readers that block remote ones.
+  A recommendation adds a short description. Updates are a line on the page
+  only, never pushed or emailed, so Settings offers no email for them. A show anyone follows is
   announced whatever its status, Completed included: a finished show's new
   season used to wait for a status refresh, and a day-only episode missed
   its day. Shows with an episode due a day either side of today are read
@@ -566,6 +572,12 @@ part you are about to touch; change it when the code changes.
   at 200 left so opening a title still works. A title is asked about again
   after 3, 14 or 45 days by age. An AniList-only title borrows TMDB's score and
   logo through `anime_map` without being linked to TMDB: the sync decides that.
+  AniList's scores are read with `Api::public`, so an instance without an
+  AniList app (staging) has them too; a TMDB show mapped to several entries
+  is scored by its first real season, never season 0's specials. An anime
+  nobody has mapped yet (Japanese and animated, no AniList id from the map or
+  MDBList) borrows the score of the one AniList entry with its name, year and
+  form (`ratings::choose`); two that fit place nothing.
 - **What is listed** (`quality.rs`, `backend/quality.json`). One gate for
   every list: search, Trending, top rated, recommendations, More like this,
   Home's hero, people's credits and Airing. `judge` is pure; its numbers

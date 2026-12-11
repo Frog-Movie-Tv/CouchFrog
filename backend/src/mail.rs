@@ -4,7 +4,10 @@
 //! Every email is a `Letter`: plain text for any reader, and the same words
 //! as HTML in the site's own look, with the frog sent inside the email so it
 //! shows without loading anything from the site (`assets/mail-mark.png`,
-//! drawn by `npm run icons`).
+//! drawn by `npm run icons`). A notification's pictures (the title's cover,
+//! a person's picture, a badge) travel the same way: an address would not
+//! load behind Cloudflare Access, for a profile only members may see, or in
+//! a reader that blocks pictures from the web.
 //!
 //! Over SMTP, so any relay does, free ones included (Oracle Cloud's Email
 //! Delivery is SMTP). `SMTP_URL` names it, with its login, in lettre's form:
@@ -47,6 +50,8 @@ pub struct Sent {
     /// The plain-text part.
     pub body: String,
     pub html: String,
+    /// The pictures sent inside it, by their names in the HTML (`cid:`).
+    pub inline: Vec<String>,
 }
 
 /// The frog at the top of every email, attached inline.
@@ -61,9 +66,29 @@ pub struct Letter {
     /// The one thing to do: its label and address.
     pub button: Option<(String, String)>,
     pub footnote: Option<String>,
-    /// A wide picture across the top of the card, by its full address: the
-    /// title a notification is about.
-    pub picture: Option<String>,
+    /// The title a notification is about, as its cover beside the words.
+    pub cover: Option<Picture>,
+    /// Who or what it is about, above the heading: a person's picture
+    /// (round) or a badge (as drawn).
+    pub face: Option<Picture>,
+}
+
+/// A picture sent inside the email.
+#[derive(Clone)]
+pub struct Picture {
+    pub bytes: Vec<u8>,
+    pub mime: String,
+    /// A person's picture is cut round; a badge keeps its own shape.
+    pub round: bool,
+}
+
+impl std::fmt::Debug for Picture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Picture")
+            .field("mime", &self.mime)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
 }
 
 fn escape(text: &str) -> String {
@@ -129,6 +154,34 @@ impl Letter {
                 )
             })
             .unwrap_or_default();
+        let face = self
+            .face
+            .as_ref()
+            .map(|f| {
+                // A person reads as a small round picture; a badge is the
+                // point of its email, so it is drawn larger, in its own shape.
+                let (side, radius) = if f.round { (56, "50%") } else { (88, "0") };
+                format!(
+                    r#"<img src="cid:face" width="{side}" height="{side}" alt="" style="display:block;width:{side}px;height:{side}px;border:0;border-radius:{radius};margin:0 0 16px">"#
+                )
+            })
+            .unwrap_or_default();
+        let words = format!(
+            r#"{face}<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;font-weight:800;color:#f4f6fb">{heading}</h1>
+{paragraphs}"#,
+            heading = escape(&self.heading),
+        );
+        // The cover stands beside the words, as a poster does on a shelf,
+        // rather than over them: a poster across the card would fill a phone.
+        let top = match &self.cover {
+            Some(_) => format!(
+                r#"<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+<td width="120" valign="top" style="width:120px;padding:0 20px 0 0;vertical-align:top"><img src="cid:cover" width="120" alt="" style="display:block;width:120px;height:auto;border:0;border-radius:12px"></td>
+<td valign="top" style="vertical-align:top">{words}</td>
+</tr></table>"#
+            ),
+            None => words,
+        };
         format!(
             r#"<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>{title}</title></head>
@@ -142,28 +195,14 @@ impl Letter {
 <td style="vertical-align:middle;padding-left:10px;font-family:'Bricolage Grotesque','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#f4f6fb">{first}<span style="color:#6cc46b">{second}</span></td>
 </tr></table>
 </td></tr>
-<tr><td style="background:#121620;border:1px solid #262b38;border-radius:20px;padding:{pad}">
-{picture}<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;font-weight:800;color:#f4f6fb">{heading}</h1>
-{paragraphs}{button}{foot}{close}
+<tr><td style="background:#121620;border:1px solid #262b38;border-radius:20px;padding:30px 28px">
+{top}{button}{foot}
 </td></tr>
 <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:#5f6678">{name} · made by {org}</td></tr>
 </table>
 </td></tr></table>
 </body></html>"#,
             title = escape(&self.heading),
-            heading = escape(&self.heading),
-            // The picture runs edge to edge in the card's top, its corners
-            // the card's own; the words keep their padding below it.
-            close = if self.picture.is_some() { "</div>" } else { "" },
-            pad = if self.picture.is_some() { "0 0 30px" } else { "30px 28px" },
-            picture = self
-                .picture
-                .as_ref()
-                .map(|src| format!(
-                    r#"<img src="{}" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:20px 20px 0 0;margin:0 0 24px"><div style="padding:0 28px">"#,
-                    escape(src)
-                ))
-                .unwrap_or_default(),
             name = crate::brand::NAME,
             org = crate::brand::ORGANISATION,
         )
@@ -220,6 +259,22 @@ impl Mail {
         let body = letter.text();
         let html = letter.html();
         let png = ContentType::parse("image/png").expect("a fixed type");
+        let mut related = MultiPart::related()
+            .singlepart(SinglePart::html(html.clone()))
+            .singlepart(Attachment::new_inline("mark".to_string()).body(MARK.to_vec(), png));
+        let mut inline = vec!["mark".to_string()];
+        for (name, picture) in [("cover", &letter.cover), ("face", &letter.face)] {
+            let Some(picture) = picture else { continue };
+            // A type the server cannot name is left out rather than sent as
+            // something a reader would refuse to draw.
+            let Ok(kind) = ContentType::parse(&picture.mime) else {
+                continue;
+            };
+            related = related.singlepart(
+                Attachment::new_inline(name.to_string()).body(picture.bytes.clone(), kind),
+            );
+            inline.push(name.to_string());
+        }
         let message = Message::builder()
             .from(self.from.clone())
             .to(to_box)
@@ -227,13 +282,7 @@ impl Mail {
             .multipart(
                 MultiPart::alternative()
                     .singlepart(SinglePart::plain(body.clone()))
-                    .multipart(
-                        MultiPart::related()
-                            .singlepart(SinglePart::html(html.clone()))
-                            .singlepart(
-                                Attachment::new_inline("mark".to_string()).body(MARK.to_vec(), png),
-                            ),
-                    ),
+                    .multipart(related),
             )
             .map_err(|e| AppError::Other(anyhow::anyhow!("email not built: {e}")))?;
         let transport = match &self.transport {
@@ -244,6 +293,7 @@ impl Mail {
                     subject: subject.to_string(),
                     body,
                     html,
+                    inline,
                 });
                 return Ok(());
             }
@@ -271,7 +321,7 @@ mod tests {
                 "https://example.com/verify?code=a&b".into(),
             )),
             footnote: Some("Ignore it otherwise.".into()),
-            picture: None,
+            ..Default::default()
         }
     }
 
@@ -291,5 +341,26 @@ mod tests {
         assert!(html.contains(r#"href="https://example.com/verify?code=a&amp;b""#));
         assert!(html.contains("cid:mark"));
         assert!(html.contains(r##"<span style="color:#6cc46b">"##));
+        assert!(!html.contains("cid:cover"), "no cover was given");
+    }
+
+    #[test]
+    fn a_cover_stands_beside_the_words_and_a_face_above_them() {
+        let picture = |round| super::Picture {
+            bytes: vec![1, 2, 3],
+            mime: "image/jpeg".into(),
+            round,
+        };
+        let html = Letter {
+            cover: Some(picture(false)),
+            face: Some(picture(true)),
+            ..letter()
+        }
+        .html();
+        let cover = html.find("cid:cover").expect("the cover is drawn");
+        let face = html.find("cid:face").expect("the face is drawn");
+        let heading = html.find("<h1").expect("the heading");
+        assert!(cover < face && face < heading);
+        assert!(html.contains("border-radius:50%"), "a person is round");
     }
 }

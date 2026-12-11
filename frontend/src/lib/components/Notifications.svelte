@@ -150,7 +150,9 @@
 		.then((w) => (wants = w))
 		.catch(() => {});
 
-	const KINDS: { key: keyof NoticeKinds; label: string; hint: string }[] = [
+	/** Each kind a person can switch off. `page` kinds are a line on the
+	 * Notifications page only: never pushed, so never emailed either. */
+	const KINDS: { key: keyof NoticeKinds; label: string; hint: string; page?: true }[] = [
 		{ key: 'releases', label: 'New episodes and films', hint: 'From what you follow' },
 		{
 			key: 'recommendations',
@@ -166,7 +168,12 @@
 		{ key: 'digest', label: 'Your week', hint: 'Monday morning: what you watched, what airs' },
 		{ key: 'badges', label: 'Badges', hint: 'When you earn or are given one' },
 		{ key: 'events', label: 'Events', hint: 'A week before, the day before, and when it is out' },
-		{ key: 'updates', label: `${NAME} updates`, hint: `When ${NAME} gets a new version` }
+		{
+			key: 'updates',
+			label: `${NAME} updates`,
+			hint: `On your Notifications page when ${NAME} gets a new version`,
+			page: true
+		}
 	];
 
 	async function setWant(key: keyof NoticeKinds, on: boolean) {
@@ -216,7 +223,7 @@
 					<strong>{kind.label}</strong>
 					<span class="faint">{kind.hint}</span>
 				</span>
-				{#if wants.mail}
+				{#if wants.mail && !kind.page}
 					<button
 						type="button"
 						class="mail hit"
