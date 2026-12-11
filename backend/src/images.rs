@@ -44,6 +44,80 @@ pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// From this size up a PNG is looked at again: AniList sends some covers as
+/// PNGs of half a megabyte, where the same picture as a JPEG is a tenth of
+/// that. A front page of them was nine megabytes of pictures.
+const HEAVY_PNG: usize = 120 * 1024;
+
+/// The same picture, lighter: a heavy PNG with nothing see-through in it
+/// becomes a JPEG. Anything else, and anything that would not get smaller,
+/// comes back as it went in. A logo keeps its transparency this way.
+pub fn slim(content_type: String, bytes: Vec<u8>) -> (String, Vec<u8>) {
+    if bytes.len() < HEAVY_PNG || sniff(&bytes) != Some("image/png") {
+        return (content_type, bytes);
+    }
+    let Ok(picture) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) else {
+        return (content_type, bytes);
+    };
+    let see_through =
+        picture.color().has_alpha() && picture.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255);
+    if see_through {
+        return (content_type, bytes);
+    }
+    let mut lighter = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut lighter, 82);
+    if picture.to_rgb8().write_with_encoder(encoder).is_err() || lighter.len() >= bytes.len() {
+        return (content_type, bytes);
+    }
+    ("image/jpeg".to_string(), lighter)
+}
+
+/// A picture no wider than `width`, as a JPEG. One that is already that
+/// narrow, has something see-through in it, or is no JPEG or PNG comes back
+/// through `slim` instead, which leaves it alone unless it is a heavy PNG.
+pub fn fit(content_type: String, bytes: Vec<u8>, width: u32) -> (String, Vec<u8>) {
+    let Ok(picture) = image::load_from_memory(&bytes) else {
+        return (content_type, bytes);
+    };
+    let see_through =
+        picture.color().has_alpha() && picture.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255);
+    if picture.width() <= width || see_through {
+        return slim(content_type, bytes);
+    }
+    let height =
+        (u64::from(picture.height()) * u64::from(width) / u64::from(picture.width())).max(1) as u32;
+    let narrower = picture
+        .resize_exact(width, height, image::imageops::FilterType::CatmullRom)
+        .to_rgb8();
+    let mut lighter = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut lighter, 82);
+    if narrower.write_with_encoder(encoder).is_err() || lighter.len() >= bytes.len() {
+        return slim(content_type, bytes);
+    }
+    ("image/jpeg".to_string(), lighter)
+}
+
+/// `slim`, off the async threads: decoding a cover takes long enough to hold
+/// up other requests.
+async fn slimmed(content_type: String, bytes: Vec<u8>) -> (String, Vec<u8>) {
+    let (kept_type, kept) = (content_type.clone(), bytes.clone());
+    tokio::task::spawn_blocking(move || slim(content_type, bytes))
+        .await
+        .unwrap_or((kept_type, kept))
+}
+
+/// Heavy PNGs kept before `slim` existed and looked at since this process
+/// started, so one that cannot be made lighter is tried once, not on every
+/// view.
+static LOOKED_AT: std::sync::Mutex<Option<std::collections::HashSet<String>>> =
+    std::sync::Mutex::new(None);
+
+fn first_look(key: &str) -> bool {
+    let mut seen = LOOKED_AT.lock().unwrap_or_else(|e| e.into_inner());
+    seen.get_or_insert_with(Default::default)
+        .insert(key.to_string())
+}
+
 /// A picture nobody has looked at for this long goes, whatever the budget.
 pub const MAX_IDLE_DAYS: i64 = 180;
 
@@ -87,7 +161,11 @@ pub async fn cached_image(
     // sizes as TMDB's so every page asks for them the same way.
     let trimmed = path.trim_start_matches('/');
     if let Some(rest) = trimmed.strip_prefix("anilist/") {
-        return anilist_image(state, &format!("/{}", cover_size(rest, size))).await;
+        let path = format!("/{}", cover_size(rest, size));
+        return match fit_width(size).filter(|_| path.contains("/cover/")) {
+            Some(width) => fitted_cover(state, &path, width).await,
+            None => anilist_image(state, &path).await,
+        };
     }
     if let Some(rest) = trimmed.strip_prefix("crunchyroll/") {
         if rest.contains("..") {
@@ -168,25 +246,80 @@ fn cover_size(path: &str, size: &str) -> String {
 /// and the icons of streaming sites. Only those folders, so this is no
 /// general relay either.
 async fn anilist_image(state: &AppState, path: &str) -> AppResult<(String, Vec<u8>)> {
+    let url = anilist_url(path)?;
+    remote_image(state, &format!("anilist{path}"), &url).await
+}
+
+/// Where AniList keeps `path`, refused outside the folders Frog shows.
+fn anilist_url(path: &str) -> AppResult<String> {
     let allowed = ["/character/", "/staff/", "/media/", "/link/"]
         .iter()
         .any(|folder| path.starts_with(folder));
     if !allowed || path.contains("..") {
         return Err(AppError::BadRequest("bad image path".into()));
     }
-    remote_image(
-        state,
-        &format!("anilist{path}"),
-        &format!("https://s4.anilist.co/file/anilistcdn{path}"),
-    )
-    .await
+    Ok(format!("https://s4.anilist.co/file/anilistcdn{path}"))
+}
+
+/// The width a card asks for, where that is narrower than the cover AniList
+/// has for it (`cover_size`: 230 across, then 460). AniList has nothing in
+/// between, its 460 is 130 to 150 kB and its 230 up to 50: thirty cards of
+/// them were three megabytes.
+fn fit_width(size: &str) -> Option<u32> {
+    match size {
+        "w154" => Some(154),
+        "w185" => Some(185),
+        "w300" => Some(300),
+        "w342" => Some(342),
+        _ => None,
+    }
+}
+
+/// One of AniList's covers, made as wide as the card that shows it and kept
+/// under a key of its own (`…@342`). The cover as AniList sends it is used
+/// when it is already kept, and is not kept for this.
+async fn fitted_cover(state: &AppState, path: &str, width: u32) -> AppResult<(String, Vec<u8>)> {
+    let url = anilist_url(path)?;
+    let key = format!("anilist{path}@{width}");
+    if let Some(found) = hit(&state.pool, &key).await? {
+        return Ok(found);
+    }
+    let (content_type, bytes) = match hit(&state.pool, &format!("anilist{path}")).await? {
+        Some(whole) => whole,
+        None => fetch_remote(state, &url).await?,
+    };
+    let (kept_type, kept) = (content_type.clone(), bytes.clone());
+    let (content_type, bytes) =
+        tokio::task::spawn_blocking(move || fit(content_type, bytes, width))
+            .await
+            .unwrap_or((kept_type, kept));
+    keep(&state.pool, &key, &content_type, &bytes).await;
+    Ok((content_type, bytes))
 }
 
 /// One picture from a fixed host, cached under `key`.
 async fn remote_image(state: &AppState, key: &str, url: &str) -> AppResult<(String, Vec<u8>)> {
-    if let Some(found) = hit(&state.pool, key).await? {
-        return Ok(found);
+    if let Some((content_type, bytes)) = hit(&state.pool, key).await? {
+        // One kept heavy from before is made lighter the first time it is
+        // asked for again, and kept that way.
+        if bytes.len() >= HEAVY_PNG && content_type == "image/png" && first_look(key) {
+            let before = bytes.len();
+            let (content_type, bytes) = slimmed(content_type, bytes).await;
+            if bytes.len() < before {
+                keep(&state.pool, key, &content_type, &bytes).await;
+            }
+            return Ok((content_type, bytes));
+        }
+        return Ok((content_type, bytes));
     }
+    let (content_type, bytes) = fetch_remote(state, url).await?;
+    let (content_type, bytes) = slimmed(content_type, bytes).await;
+    keep(&state.pool, key, &content_type, &bytes).await;
+    Ok((content_type, bytes))
+}
+
+/// A picture from its own host, as it is there.
+async fn fetch_remote(state: &AppState, url: &str) -> AppResult<(String, Vec<u8>)> {
     let resp = state
         .http
         .get(url)
@@ -208,7 +341,6 @@ async fn remote_image(state: &AppState, key: &str, url: &str) -> AppResult<(Stri
         .await
         .map_err(|e| AppError::AniList(e.to_string()))?
         .to_vec();
-    keep(&state.pool, key, &content_type, &bytes).await;
     Ok((content_type, bytes))
 }
 
@@ -351,6 +483,89 @@ pub async fn evict(pool: &SqlitePool, budget: i64, now: DateTime<Utc>) -> AppRes
             .sum::<i64>();
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod slim_tests {
+    use super::{fit, fit_width, slim, sniff, HEAVY_PNG};
+    use image::{ImageFormat, Rgba, RgbaImage};
+
+    /// A PNG too noisy to compress, so it is heavy at a small size.
+    fn noisy(alpha: u8) -> Vec<u8> {
+        noisy_sized(256, 256, alpha)
+    }
+
+    fn noisy_sized(width: u32, height: u32, alpha: u8) -> Vec<u8> {
+        let mut seed = 7u32;
+        let picture = RgbaImage::from_fn(width, height, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let [r, g, b, _] = seed.to_be_bytes();
+            Rgba([r, g, b, alpha])
+        });
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        picture.write_to(&mut bytes, ImageFormat::Png).unwrap();
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn a_heavy_png_with_nothing_see_through_becomes_a_jpeg() {
+        let png = noisy(255);
+        assert!(png.len() >= HEAVY_PNG);
+        let (content_type, bytes) = slim("image/png".into(), png.clone());
+        assert_eq!(content_type, "image/jpeg");
+        assert_eq!(sniff(&bytes), Some("image/jpeg"));
+        assert!(bytes.len() < png.len());
+    }
+
+    #[test]
+    fn a_see_through_png_and_a_light_one_stay_as_they_are() {
+        let logo = noisy(128);
+        let (content_type, bytes) = slim("image/png".into(), logo.clone());
+        assert_eq!(
+            (content_type.as_str(), bytes.len()),
+            ("image/png", logo.len())
+        );
+
+        let small = b"\x89PNG\r\n\x1a\nnot much".to_vec();
+        let (content_type, bytes) = slim("image/png".into(), small.clone());
+        assert_eq!((content_type.as_str(), bytes), ("image/png", small));
+    }
+
+    #[test]
+    fn a_cover_is_made_as_wide_as_its_card() {
+        let cover = noisy_sized(460, 650, 255);
+        let (content_type, bytes) = fit("image/png".into(), cover.clone(), 342);
+        assert_eq!(content_type, "image/jpeg");
+        let fitted = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((fitted.width(), fitted.height()), (342, 483));
+        assert!(bytes.len() < cover.len());
+
+        // Already narrow enough: only what `slim` would do.
+        let (_, bytes) = fit("image/png".into(), cover.clone(), 500);
+        assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 460);
+        // A see-through picture keeps its size and its transparency.
+        let logo = noisy_sized(460, 200, 128);
+        let (content_type, bytes) = fit("image/png".into(), logo.clone(), 342);
+        assert_eq!(
+            (content_type.as_str(), bytes.len()),
+            ("image/png", logo.len())
+        );
+
+        assert_eq!(fit_width("w342"), Some(342));
+        assert_eq!(fit_width("w185"), Some(185));
+        assert_eq!(fit_width("w500"), None);
+        assert_eq!(fit_width("w92"), None);
+    }
+
+    #[test]
+    fn bytes_that_are_not_a_png_are_left_alone() {
+        let junk = vec![0u8; HEAVY_PNG + 1];
+        let (content_type, bytes) = slim("image/png".into(), junk.clone());
+        assert_eq!(
+            (content_type.as_str(), bytes.len()),
+            ("image/png", junk.len())
+        );
+    }
 }
 
 #[cfg(test)]
