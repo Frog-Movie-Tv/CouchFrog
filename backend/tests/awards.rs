@@ -245,6 +245,21 @@ async fn old_films_entered_today_count_for_totals_only() {
     }
 }
 
+/// A fixed-offset zone where it is about 20:00 at `now`. `Etc/GMT-N` is
+/// N hours ahead of UTC.
+fn evening_zone(now: chrono::DateTime<Utc>) -> String {
+    use chrono::Timelike;
+    let mut ahead = (20 - now.hour() as i32).rem_euclid(24);
+    if ahead > 14 {
+        ahead -= 24;
+    }
+    match ahead {
+        0 => "Etc/UTC".to_string(),
+        n if n > 0 => format!("Etc/GMT-{n}"),
+        n => format!("Etc/GMT+{}", -n),
+    }
+}
+
 #[tokio::test]
 async fn three_films_at_a_real_pace_are_a_triple_bill_once_the_day_is_over() {
     let h = Harness::new().await;
@@ -261,9 +276,13 @@ async fn three_films_at_a_real_pace_are_a_triple_bill_once_the_day_is_over() {
         "{held:?}"
     );
 
-    // The same evening today is not over yet.
+    // The same evening today is not over yet. Today is the account's, in a
+    // zone where it is evening now, so the three films fit in it whatever
+    // the hour the test runs at: in UTC, just after midnight, the first fell
+    // on yesterday, which is over.
     let you = h.user("ben").await;
     let now = Utc::now();
+    h.zone(you, &evening_zone(now)).await;
     for i in 0..3 {
         let f = h.film(you, &format!("Today {i}")).await;
         let at = (now - Duration::minutes(10) - Duration::hours(2 * (2 - i))).stamp();
