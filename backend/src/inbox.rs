@@ -288,7 +288,16 @@ pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
         t => t.to_string(),
     };
     let body = said("body");
-    let button = crate::brand::links().app.as_deref().map(|app| {
+    let app = crate::brand::links().app.clone();
+    // The notification's picture, by its full address: a letter is read away
+    // from the site. Without the site's address there is no picture.
+    let picture = app.as_deref().and_then(|app| {
+        let image = said("image");
+        image
+            .starts_with('/')
+            .then(|| format!("{}{image}", app.trim_end_matches('/')))
+    });
+    let button = app.as_deref().map(|app| {
         let path = match said("url") {
             "" => "/notifications",
             p => p,
@@ -310,6 +319,7 @@ pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
             "You get this email because you asked for it. Choose which emails {name} \
              sends in Settings, under Notifications."
         )),
+        picture,
     };
     (title, letter)
 }

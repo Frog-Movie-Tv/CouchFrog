@@ -2,6 +2,7 @@
 	import { NAME, pageTitle } from '#lib/brand';
 	import ThemePreview from '#lib/components/ThemePreview.svelte';
 	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import { session } from '#lib/session.svelte';
@@ -11,7 +12,25 @@
 	const s = $derived(settings.current);
 	const name = $derived(session.status?.username ?? '');
 
-	/** Welcomed once; leaving through any door counts. */
+	/**
+	 * Welcomed once, on arrival: leaving by the top bar, or closing the app,
+	 * counts as much as its buttons, so it never comes back. An account that
+	 * was already welcomed and lands here again (an old address, or sign-in
+	 * returning to where it was) goes home. Decided once its own settings are
+	 * in, never on this device's copy.
+	 */
+	let arrived = false;
+	$effect(() => {
+		if (!settings.loaded || arrived) return;
+		arrived = true;
+		if (untrack(() => settings.current.onboarded)) {
+			void goto('/', { replace: true });
+			return;
+		}
+		settings.set('onboarded', true);
+		void settings.save();
+	});
+
 	async function finish(to: string) {
 		settings.set('onboarded', true);
 		// Saved now, not after the usual short delay: closing the app straight

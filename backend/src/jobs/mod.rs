@@ -648,19 +648,29 @@ async fn refresh_airing_shows(state: &AppState) {
         return;
     }
 
+    // Every six hours, and every two for a show with an episode due around
+    // now, which go first: an episode's day or moment often settles only in
+    // its last hours, and its notification waits on it.
     let cutoff = (Utc::now() - chrono::Duration::hours(6)).stamp();
+    let soon_cutoff = (Utc::now() - chrono::Duration::hours(2)).stamp();
     let rows: Vec<(i64,)> = sqlx::query_as(
         "SELECT DISTINCT t.id
            FROM library_entry l
            JOIN title t ON t.id = l.title_id
+           LEFT JOIN (SELECT DISTINCT title_id FROM episode
+                       WHERE season_number > 0
+                         AND air_date BETWEEN date('now', '-1 day') AND date('now', '+1 day')) soon
+             ON soon.title_id = t.id
           WHERE t.kind = 'tv'
             AND l.status IN ('watching', 'paused', 'planned', 'completed')
             AND COALESCE(t.tmdb_status, '') NOT IN ('Ended', 'Canceled')
-            AND COALESCE(t.refreshed_at, '') < ?
-          ORDER BY COALESCE(t.refreshed_at, '')
+            AND (COALESCE(t.refreshed_at, '') < ?1
+                 OR (soon.title_id IS NOT NULL AND COALESCE(t.refreshed_at, '') < ?2))
+          ORDER BY soon.title_id IS NULL, COALESCE(t.refreshed_at, '')
           LIMIT 20",
     )
     .bind(&cutoff)
+    .bind(&soon_cutoff)
     .fetch_all(&state.pool)
     .await
     .unwrap_or_default();

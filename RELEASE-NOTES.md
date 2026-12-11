@@ -40,6 +40,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Improvements
 
+- **Search that keeps going.** A name finds films and shows twenty at a
+  time each, and more arrive as you scroll, with no button to press.
+
+- **Say what happened.** Reporting someone asks why and what happened, and
+  administrators read it with the report.
+
+- **Emails with the picture.** A new episode or film in your inbox comes
+  with its picture, as on your phone.
+
 - **A calendar of our own.** Picking a day, when you watched something, when
   it started or finished, or when an event opens, uses a calendar that matches
   the rest of the app. On a phone it opens from the bottom of the screen.
@@ -148,6 +157,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Back from a title always brings the list back, even when pressed while
   the title is still opening.
+
+- A new season of a show you finished is announced the day it starts, and
+  shows airing that day are checked more often, so new episodes arrive on
+  time.
+
+- The welcome shows once, however you leave it.
+
+- Sign in and sign up show the frog in the middle, without a line under the
+  name, and their links in the frog's green.
 
 - The trailer behind a title plays without YouTube's pause button or its
   title ever showing over the picture.

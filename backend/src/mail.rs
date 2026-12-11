@@ -61,6 +61,9 @@ pub struct Letter {
     /// The one thing to do: its label and address.
     pub button: Option<(String, String)>,
     pub footnote: Option<String>,
+    /// A wide picture across the top of the card, by its full address: the
+    /// title a notification is about.
+    pub picture: Option<String>,
 }
 
 fn escape(text: &str) -> String {
@@ -139,9 +142,9 @@ impl Letter {
 <td style="vertical-align:middle;padding-left:10px;font-family:'Bricolage Grotesque','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#f4f6fb">{first}<span style="color:#6cc46b">{second}</span></td>
 </tr></table>
 </td></tr>
-<tr><td style="background:#121620;border:1px solid #262b38;border-radius:20px;padding:30px 28px">
-<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;font-weight:800;color:#f4f6fb">{heading}</h1>
-{paragraphs}{button}{foot}
+<tr><td style="background:#121620;border:1px solid #262b38;border-radius:20px;padding:{pad}">
+{picture}<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;font-weight:800;color:#f4f6fb">{heading}</h1>
+{paragraphs}{button}{foot}{close}
 </td></tr>
 <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:#5f6678">{name} · made by {org}</td></tr>
 </table>
@@ -149,6 +152,18 @@ impl Letter {
 </body></html>"#,
             title = escape(&self.heading),
             heading = escape(&self.heading),
+            // The picture runs edge to edge in the card's top, its corners
+            // the card's own; the words keep their padding below it.
+            close = if self.picture.is_some() { "</div>" } else { "" },
+            pad = if self.picture.is_some() { "0 0 30px" } else { "30px 28px" },
+            picture = self
+                .picture
+                .as_ref()
+                .map(|src| format!(
+                    r#"<img src="{}" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:20px 20px 0 0;margin:0 0 24px"><div style="padding:0 28px">"#,
+                    escape(src)
+                ))
+                .unwrap_or_default(),
             name = crate::brand::NAME,
             org = crate::brand::ORGANISATION,
         )
@@ -256,6 +271,7 @@ mod tests {
                 "https://example.com/verify?code=a&b".into(),
             )),
             footnote: Some("Ignore it otherwise.".into()),
+            picture: None,
         }
     }
 

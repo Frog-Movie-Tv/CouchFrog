@@ -2,7 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
-	import Logo from '#lib/components/Logo.svelte';
+	import Mascot from '#lib/components/Mascot.svelte';
 	import { session } from '#lib/session.svelte';
 
 	let password = $state('');
@@ -37,7 +37,7 @@
 <div class="screen">
 	<form class="card panel" onsubmit={submit}>
 		<div class="head">
-			<span class="mark" aria-hidden="true"><Logo size={44} /></span>
+			<span class="mark" aria-hidden="true"><Mascot pose="wave" size={112} /></span>
 			<h1>{done ? 'Password changed' : 'Reset password'}</h1>
 			<p class="muted">
 				{#if done}
@@ -102,17 +102,20 @@
 		gap: 16px;
 	}
 
+	/* As sign-in has it: Pip in the middle, sat into the card's top edge. */
 	.head {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
 		gap: 8px;
 		margin-bottom: 4px;
+		text-align: center;
 	}
 
 	.mark {
 		display: block;
-		margin-bottom: 6px;
-		filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent));
+		margin: -18px auto 0;
+		filter: drop-shadow(0 10px 20px color-mix(in srgb, var(--accent) 30%, transparent));
 	}
 
 	h1 {

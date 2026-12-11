@@ -95,6 +95,7 @@ pub fn letter(base: &str, code: &str) -> crate::mail::Letter {
                 .into(),
         ],
         button: Some(("Reset password".into(), format!("{base}/reset?code={code}"))),
+        picture: None,
         footnote: Some(
             "The link works once, for an hour. If you did not ask, ignore this email:              your password stays as it is."
                 .into(),

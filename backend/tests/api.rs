@@ -2001,6 +2001,31 @@ async fn new_episodes_and_films_are_announced_once_when_they_come_out() {
         .await
         .unwrap();
     assert!(due(at(12, 0)).await.is_empty());
+
+    // A show watched to the end comes back with a new season: announced on
+    // the day, without waiting for its status to move back to Watching.
+    sqlx::query("INSERT INTO title_seed (kind, tmdb_id, name) VALUES ('tv', 6, 'Back Again')")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let back = h.tid("tv", 6).await;
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, notify, added_at, updated_at)
+         VALUES (1, ?, 'completed', 1, 'x', 'x')",
+    )
+    .bind(back)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO episode (title_id, season_number, episode_number, name, air_date)
+         VALUES (?, 2, 1, 'Return', '2026-10-26')",
+    )
+    .bind(back)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(names(&due(at(12, 0)).await), ["Back Again"]);
 }
 
 #[tokio::test]
@@ -6207,23 +6232,17 @@ async fn search_finds_known_titles_by_their_first_letters() {
         .execute(&h.state.pool)
         .await
         .unwrap();
-    sqlx::query(
-        "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
-         VALUES ('/search/multi?lang=en-US&query=inter&page=1&include_adult=false', ?,
-                 '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')",
-    )
-    .bind(
-        json!({ "results": [
+    searched(
+        &h,
+        "inter",
+        json!([
             // A real film as TMDB lists one: search leaves out bare entries.
             { "media_type": "movie", "id": 1, "title": "Inter-Pol", "release_date": "1967-01-01",
               "poster_path": "/interpol.jpg", "overview": "A spy caper.", "genre_ids": [35],
               "vote_count": 40, "vote_average": 6.1, "popularity": 3.2 }
-        ] })
-        .to_string(),
+        ]),
     )
-    .execute(&h.state.pool)
-    .await
-    .unwrap();
+    .await;
 
     let (status, body) = h.get("/api/search?q=inter", Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -6234,6 +6253,30 @@ async fn search_finds_known_titles_by_their_first_letters() {
         .filter_map(|r| r["name"].as_str())
         .collect();
     assert_eq!(names, ["Interstellar", "Inter-Pol"]);
+}
+
+/// TMDB's answers to a name, as search reads them: films and shows asked
+/// for apart, each from its own cached page.
+async fn searched(h: &Harness, query: &str, results: Value) {
+    for kind in ["movie", "tv"] {
+        let mine: Vec<&Value> = results
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["media_type"] == kind)
+            .collect();
+        sqlx::query(
+            "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
+             VALUES (?, ?, '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')",
+        )
+        .bind(format!(
+            "/search/{kind}?lang=en-US&query={query}&page=1&include_adult=false"
+        ))
+        .bind(json!({ "results": mine, "total_pages": 1 }).to_string())
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    }
 }
 
 /// Which part of the banner shows is kept, and only as a real position.
@@ -8926,13 +8969,10 @@ async fn search_leaves_out_what_is_not_worth_listing() {
         )
         .await;
     let cookie = cookie.unwrap();
-    sqlx::query(
-        "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
-         VALUES ('/search/multi?lang=en-US&query=shapes&page=1&include_adult=false', ?,
-                 '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')",
-    )
-    .bind(
-        json!({ "results": [
+    searched(
+        &h,
+        "shapes",
+        json!([
             { "media_type": "movie", "id": 11, "title": "In Shapes", "poster_path": "/s.jpg",
               "overview": "A musical short for an EP.", "genre_ids": [10402],
               "vote_count": 1, "popularity": 0.6 },
@@ -8942,12 +8982,9 @@ async fn search_leaves_out_what_is_not_worth_listing() {
             { "media_type": "movie", "id": 13, "title": "Shapes of Water", "poster_path": "/w.jpg",
               "overview": "A love story.", "genre_ids": [18], "release_date": "2017-12-01",
               "vote_count": 9000, "popularity": 40.0 }
-        ] })
-        .to_string(),
+        ]),
     )
-    .execute(&h.state.pool)
-    .await
-    .unwrap();
+    .await;
     let names = |body: &Value| -> Vec<String> {
         body["results"]
             .as_array()

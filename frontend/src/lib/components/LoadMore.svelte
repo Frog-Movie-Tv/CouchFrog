@@ -16,9 +16,14 @@
 	 * The next page arrives as the end of the list comes near, so a long list
 	 * reads as one. The button stays for keyboards and for a browser that
 	 * never reports the end coming into view.
+	 *
+	 * Watched afresh after every page: an observer speaks only when the end
+	 * comes into view, so a page that added a card or two, leaving the end
+	 * where it was, would otherwise wait for a press. A new observer says at
+	 * once whether the end is still near.
 	 */
 	$effect(() => {
-		if (!sentinel || !more || typeof IntersectionObserver === 'undefined') return;
+		if (!sentinel || !more || loading || typeof IntersectionObserver === 'undefined') return;
 		const watcher = new IntersectionObserver(
 			(entries) => {
 				if (entries.some((e) => e.isIntersecting) && !loading) onmore();

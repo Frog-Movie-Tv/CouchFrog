@@ -484,8 +484,14 @@ part you are about to touch; change it when the code changes.
   `notify_kinds`); off covers push and the page, and Recommendations off
   also takes the account out of everyone's Recommend list. Any kind that is
   pushed can be emailed as well (`notify_email`, all off until chosen; the
-  push's title, line and address become the letter, `inbox::letter`), only
-  with a mail relay and a confirmed address. A new follower is told once per
+  push's title, line, picture and address become the letter, `inbox::letter`;
+  `cargo run --example mail_preview -- out.html` writes one to look at), only
+  with a mail relay and a confirmed address. A show anyone follows is
+  announced whatever its status, Completed included: a finished show's new
+  season used to wait for a status refresh, and a day-only episode missed
+  its day. Shows with an episode due a day either side of today are read
+  from TMDB every two hours, first, the rest every six
+  (`jobs::refresh_airing_shows`). A new follower is told once per
   pair for good (ref_key `follow:{follower}:{followed}`, `follows::tell_followed`),
   so following again never tells twice. The bell's
   number (`lib/inbox.svelte.ts`) is read on load, on focus and every three
@@ -584,6 +590,11 @@ part you are about to touch; change it when the code changes.
   out what AniList's manga search answers for the same words, and keep one
   card per series of volumes. Signal (2016) in Trending on 2026-12-08 was
   real: its second season started airing that week.
+- **Search asks for films and shows apart** (`/search/movie`, `/search/tv`,
+  twenty of each a page): TMDB's mixed search shares its twenty with
+  people, so after the quality gate a page could hold no films. A list's
+  next page loads as its end comes near (`LoadMore`), watched again after
+  every page so a short page never leaves it waiting for a press.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, NAME, pageTitle } from '#lib/brand';
+	import { NAME, TONE, pageTitle, wordParts } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AuthForm, { type FormMode } from '#lib/components/AuthForm.svelte';
@@ -11,6 +11,10 @@
 	let { up = false }: { up?: boolean } = $props();
 
 	const setup = $derived(session.needsSetup);
+	/** The name as the logo writes it: its second half in the frog's green. */
+	const [first, wordSecond] = wordParts(NAME);
+	const second = TONE === 'two' ? wordSecond : '';
+	const plain = TONE === 'two' ? '' : wordSecond;
 	const mode = $derived<FormMode>(setup ? 'setup' : up ? 'up' : 'in');
 	const next = $derived.by(() => {
 		const asked = page.url.searchParams.get('next') ?? '/';
@@ -43,14 +47,14 @@
 	<div class="card panel">
 		<div class="head">
 			<a class="mark" href="/" aria-label="{NAME}, front page"><Mascot pose="wave" size={112} /></a>
-			<h1 class="wordmark">{setup ? `Set up ${NAME}` : up ? `Join ${NAME}` : NAME}</h1>
-			<p class="muted">
-				{setup
-					? 'Choose the account you will sign in with.'
-					: up
-						? 'Track every film, show, anime, manga and book in one place.'
-						: BRAND.tagline}
-			</p>
+			<h1 class="wordmark">
+				{setup ? 'Set up ' : up ? 'Join ' : ''}{first}{plain}{#if second}<span class="frog"
+						>{second}</span
+					>{/if}
+			</h1>
+			{#if setup}
+				<p class="muted">Choose the account you will sign in with.</p>
+			{/if}
 		</div>
 
 		{#if session.offline}
@@ -97,19 +101,25 @@
 	.head {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
 		gap: 8px;
 		margin-bottom: 4px;
+		text-align: center;
 	}
 
-	/* Pip says hello, sat a little into the card's top edge. */
+	/* Pip says hello from the middle, sat a little into the card's top edge. */
 	.mark {
 		display: block;
-		margin: -18px 0 0;
+		margin: -18px auto 0;
 		filter: drop-shadow(0 10px 20px color-mix(in srgb, var(--accent) 30%, transparent));
 	}
 
 	h1 {
 		font-size: 1.6rem;
+	}
+
+	.frog {
+		color: var(--brand-frog);
 	}
 
 	.head p {
