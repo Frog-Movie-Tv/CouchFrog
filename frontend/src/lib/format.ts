@@ -1,4 +1,4 @@
-import { daysFrom, zoneFor } from './day';
+import { daysFrom, prettyDate, zoneFor } from './day';
 import { runtime } from './duration';
 import { settings } from './settings.svelte';
 /**
@@ -92,12 +92,7 @@ export function year(date: string | null | undefined): string {
 	return date?.slice(0, 4) ?? '';
 }
 
-export function prettyDate(date: string | null | undefined): string {
-	if (!date) return '';
-	const d = new Date(date);
-	if (Number.isNaN(d.getTime())) return '';
-	return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
+export { prettyDate };
 
 /** A moment as calendar days where the viewer is: "today" means today, not the last 24 hours. */
 export function relativeDate(iso: string | null | undefined): string {

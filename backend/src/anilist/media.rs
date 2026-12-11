@@ -26,6 +26,7 @@ use crate::tmdb::models::{EpisodeInfo, SearchItem};
 const MEDIA_QUERY: &str = "query ($id: Int) {
   Media(id: $id) {
     id type format status episodes chapters volumes duration countryOfOrigin source
+    season seasonYear
     title { english romaji native }
     description(asHtml: false)
     startDate { year month day }
@@ -675,6 +676,13 @@ pub async fn as_tmdb(state: &AppState, kind: &str, media: &Value) -> AppResult<V
         "related": { "results": related },
         "origin_country": media["countryOfOrigin"].as_str().map(|c| vec![c]),
         "original_language": language_of(media["countryOfOrigin"].as_str()),
+        // For the page's Information (`tmdb::facts`), in AniList's own words.
+        "anime_format": media["format"].as_str(),
+        // What it was made from says something of an anime only: a manga
+        // is its own source.
+        "anime_source": media["source"].as_str().filter(|_| kind != "manga"),
+        "anime_season": media["season"].as_str(),
+        "anime_season_year": media["seasonYear"].as_i64(),
     });
     if kind == "movie" {
         raw["title"] = json!(name);

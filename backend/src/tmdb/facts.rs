@@ -1,0 +1,306 @@
+//! What a title's page says about the title itself, beyond its people and
+//! pictures: its own name, where and in what language it was made, who
+//! shows it, what it cost, and where else to read about it.
+//!
+//! All of it is read from the detail TMDB already sends for the page
+//! (AniList's is put in the same shape by `anilist::media::as_tmdb`), so none
+//! of it costs a call. Everything here is pure: a detail in, plain values
+//! out, tested without a provider.
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::models::{i64_at, str_at, unique_by};
+use crate::catalog::Externals;
+
+/// Who first showed a show: a channel or a streamer.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Network {
+    pub id: i64,
+    pub name: String,
+    pub logo_path: Option<String>,
+}
+
+#[derive(Debug, Default, Clone, Serialize, PartialEq)]
+pub struct Facts {
+    /// The name it was made under, when that is not the name shown.
+    pub original_name: Option<String>,
+    /// ISO 639-1, as TMDB writes it; the page names the language.
+    pub original_language: Option<String>,
+    /// ISO 3166-1 codes, at most three; the page names the countries.
+    pub countries: Vec<String>,
+    pub networks: Vec<Network>,
+    /// In whole dollars, as TMDB has them; none when TMDB has 0.
+    pub budget: Option<i64>,
+    pub revenue: Option<i64>,
+    /// AniList's form in words: "OVA", "TV short", "One shot".
+    pub format: Option<String>,
+    /// What an anime was made from, in words: "Manga", "Light novel".
+    pub source: Option<String>,
+    /// The season an anime first aired in: "Fall 2024".
+    pub season: Option<String>,
+}
+
+/// The countries TMDB names at most on a page; a co-production of nine reads
+/// as a list of flags, not as where it is from.
+const MOST_COUNTRIES: usize = 3;
+
+/// The networks named at most. TMDB lists every local station that carried
+/// an anime (Jujutsu Kaisen has 28), the one it was made for first.
+const MOST_NETWORKS: usize = 3;
+
+/// Whether two names are the same to a reader: case, accents and signs aside.
+fn same_name(a: &str, b: &str) -> bool {
+    crate::text::fold(a) == crate::text::fold(b)
+}
+
+/// AniList's capitals as words: `LIGHT_NOVEL` is "Light novel".
+fn words(raw: &str) -> String {
+    let lower = raw.replace('_', " ").to_lowercase();
+    let mut letters = lower.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
+/// AniList's format as a reader would say it. TV and MANGA say nothing the
+/// page does not already, so they have no line.
+fn format_name(raw: &str) -> Option<String> {
+    match raw {
+        "TV" | "MANGA" => None,
+        "TV_SHORT" => Some("TV short".into()),
+        "MOVIE" => Some("Film".into()),
+        "OVA" | "ONA" => Some(raw.into()),
+        "NOVEL" => Some("Light novel".into()),
+        other => Some(words(other)),
+    }
+}
+
+fn networks(v: &Value) -> Vec<Network> {
+    let out = v
+        .get("networks")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| {
+                    Some(Network {
+                        id: i64_at(n, "id")?,
+                        name: str_at(n, "name").filter(|n| !n.trim().is_empty())?,
+                        logo_path: str_at(n, "logo_path"),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut out = unique_by(out, |n: &Network| n.id);
+    out.truncate(MOST_NETWORKS);
+    out
+}
+
+/// Where it is from: TMDB's `origin_country`, which a show always has and a
+/// film has had since 2024, else the countries that produced a film.
+fn countries(v: &Value) -> Vec<String> {
+    let origin: Vec<String> = v
+        .get("origin_country")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let found = if origin.is_empty() {
+        v.get("production_countries")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| str_at(c, "iso_3166_1"))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    } else {
+        origin
+    };
+    let mut found = unique_by(
+        found
+            .into_iter()
+            .filter(|c| c.len() == 2 && c.chars().all(|ch| ch.is_ascii_uppercase()))
+            .collect(),
+        |c: &String| c.clone(),
+    );
+    found.truncate(MOST_COUNTRIES);
+    found
+}
+
+/// A detail's facts. `name` is the name the page shows, to leave the
+/// original out when it is the same.
+pub fn facts(v: &Value, name: &str) -> Facts {
+    let original = str_at(v, "original_title")
+        .or_else(|| str_at(v, "original_name"))
+        .filter(|o| !same_name(o, name));
+    let money = |key: &str| i64_at(v, key).filter(|n| *n > 0);
+    let season = match (str_at(v, "anime_season"), i64_at(v, "anime_season_year")) {
+        (Some(season), Some(year)) => Some(format!("{} {year}", words(&season))),
+        _ => None,
+    };
+    Facts {
+        original_name: original,
+        // TMDB writes "xx" for a film with no language and "zxx" for none spoken.
+        original_language: str_at(v, "original_language")
+            .filter(|l| l.len() == 2 && l != "xx" && l.chars().all(|c| c.is_ascii_lowercase())),
+        countries: countries(v),
+        networks: networks(v),
+        budget: money("budget"),
+        revenue: money("revenue"),
+        format: str_at(v, "anime_format").and_then(|f| format_name(&f)),
+        source: str_at(v, "anime_source")
+            .filter(|s| s != "OTHER")
+            .map(|s| words(&s)),
+        season,
+    }
+}
+
+/// Somewhere else to read about a title.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Link {
+    /// Whose page it is, as the page names it: "Official site", "IMDb".
+    pub site: &'static str,
+    pub url: String,
+}
+
+/// The title's own site when it has one, then each provider's page for it,
+/// by the ids Frog keeps. An address that is not http or https is left out:
+/// TMDB's `homepage` is typed in by its contributors.
+pub fn links(v: &Value, kind: &str, external: &Externals) -> Vec<Link> {
+    let mut out = Vec::new();
+    if let Some(home) = str_at(v, "homepage")
+        .filter(|h| h.starts_with("https://") || h.starts_with("http://"))
+        .filter(|h| !h.contains(char::is_whitespace))
+    {
+        out.push(Link {
+            site: "Official site",
+            url: home,
+        });
+    }
+    if let Some(imdb) = external.imdb.first().filter(|id| id.starts_with("tt")) {
+        out.push(Link {
+            site: "IMDb",
+            url: format!("https://www.imdb.com/title/{imdb}/"),
+        });
+    }
+    if let Some(tmdb) = &external.tmdb {
+        let section = if tmdb.kind == "movie" { "movie" } else { "tv" };
+        out.push(Link {
+            site: "TMDB",
+            url: format!("https://www.themoviedb.org/{section}/{}", tmdb.id),
+        });
+    }
+    if let Some(id) = external.anilist.first() {
+        let section = if kind == "manga" { "manga" } else { "anime" };
+        out.push(Link {
+            site: "AniList",
+            url: format!("https://anilist.co/{section}/{id}"),
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::TmdbRef;
+    use serde_json::json;
+
+    #[test]
+    fn an_original_name_shows_only_when_it_differs() {
+        let v = json!({ "original_title": "Sen to Chihiro no Kamikakushi" });
+        assert_eq!(
+            facts(&v, "Spirited Away").original_name.as_deref(),
+            Some("Sen to Chihiro no Kamikakushi")
+        );
+        let v = json!({ "original_name": "BREAKING BAD" });
+        assert_eq!(facts(&v, "Breaking Bad").original_name, None);
+    }
+
+    #[test]
+    fn a_film_falls_back_on_who_produced_it() {
+        let v = json!({ "production_countries": [
+            { "iso_3166_1": "FR" }, { "iso_3166_1": "BE" }, { "iso_3166_1": "FR" },
+            { "iso_3166_1": "DE" }, { "iso_3166_1": "IT" }
+        ] });
+        assert_eq!(facts(&v, "x").countries, ["FR", "BE", "DE"]);
+        let v =
+            json!({ "origin_country": ["KR"], "production_countries": [{ "iso_3166_1": "US" }] });
+        assert_eq!(facts(&v, "x").countries, ["KR"]);
+    }
+
+    #[test]
+    fn nothing_is_said_about_what_tmdb_does_not_know() {
+        let v = json!({ "budget": 0, "revenue": 0, "original_language": "xx", "networks": [] });
+        assert_eq!(facts(&v, "x"), Facts::default());
+    }
+
+    #[test]
+    fn a_show_names_its_networks_once() {
+        let v = json!({ "networks": [
+            { "id": 49, "name": "HBO", "logo_path": "/hbo.png" },
+            { "id": 49, "name": "HBO", "logo_path": "/hbo.png" },
+            { "id": 0, "name": "" }
+        ] });
+        let found = facts(&v, "x").networks;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "HBO");
+
+        // Every local station that carried it is not who it was made for.
+        let many: Vec<Value> = (1..=28)
+            .map(|id| json!({ "id": id, "name": format!("Station {id}") }))
+            .collect();
+        let found = facts(&json!({ "networks": many }), "x").networks;
+        assert_eq!(found.len(), MOST_NETWORKS);
+        assert_eq!(found[0].name, "Station 1");
+    }
+
+    #[test]
+    fn anilist_words_read_as_words() {
+        let v = json!({
+            "anime_format": "TV_SHORT", "anime_source": "LIGHT_NOVEL",
+            "anime_season": "FALL", "anime_season_year": 2024
+        });
+        let f = facts(&v, "x");
+        assert_eq!(f.format.as_deref(), Some("TV short"));
+        assert_eq!(f.source.as_deref(), Some("Light novel"));
+        assert_eq!(f.season.as_deref(), Some("Fall 2024"));
+        // A plain series says nothing the page does not already.
+        assert_eq!(facts(&json!({ "anime_format": "TV" }), "x").format, None);
+        assert_eq!(facts(&json!({ "anime_source": "OTHER" }), "x").source, None);
+    }
+
+    #[test]
+    fn links_come_from_the_ids_kept() {
+        let external = Externals {
+            tmdb: Some(TmdbRef {
+                kind: "tv".into(),
+                id: 1399,
+            }),
+            imdb: vec!["tt0944947".into()],
+            anilist: vec![21],
+            ..Externals::default()
+        };
+        let v = json!({ "homepage": "https://www.hbo.com/game-of-thrones" });
+        let found = links(&v, "tv", &external);
+        let sites: Vec<&str> = found.iter().map(|l| l.site).collect();
+        assert_eq!(sites, ["Official site", "IMDb", "TMDB", "AniList"]);
+        assert_eq!(found[2].url, "https://www.themoviedb.org/tv/1399");
+        assert_eq!(found[3].url, "https://anilist.co/anime/21");
+    }
+
+    #[test]
+    fn a_homepage_that_is_no_address_is_left_out() {
+        let none = Externals::default();
+        for bad in ["javascript:alert(1)", "www.example.com", "https://a b.com"] {
+            assert!(links(&json!({ "homepage": bad }), "movie", &none).is_empty());
+        }
+    }
+}

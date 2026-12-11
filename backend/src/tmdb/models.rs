@@ -584,7 +584,23 @@ fn joined(parts: Option<String>, more: Option<String>) -> Option<String> {
     }
 }
 
-/// Directors and writers for films; creators for shows.
+/// The jobs a page credits, in the order it lists them, and what it calls
+/// each. TMDB lists crew by department, so without an order a composer
+/// could stand before the director.
+const CREDITED: [(&str, &str); 6] = [
+    ("Director", "Director"),
+    ("Screenplay", "Screenplay"),
+    ("Writer", "Writer"),
+    ("Story", "Story"),
+    ("Director of Photography", "Cinematography"),
+    ("Original Music Composer", "Music"),
+];
+
+/// Most people a page credits: a film with six writers still shows who shot
+/// and scored it only when they fit.
+const MOST_CREW: usize = 10;
+
+/// Creators for shows; directors, writers, and who shot and scored it.
 pub fn key_crew(v: &Value) -> Vec<CrewMember> {
     let mut out: Vec<CrewMember> = v
         .get("created_by")
@@ -604,32 +620,42 @@ pub fn key_crew(v: &Value) -> Vec<CrewMember> {
         .unwrap_or_default();
     out = unique_by(out, |c| c.id);
 
-    const WANTED: [&str; 4] = ["Director", "Screenplay", "Writer", "Story"];
+    let mut credited: Vec<(usize, CrewMember)> = Vec::new();
     if let Some(crew) = v
         .get("credits")
         .and_then(|c| c.get("crew"))
         .and_then(Value::as_array)
     {
         for c in crew {
-            let job = match str_at(c, "job") {
-                Some(j) if WANTED.contains(&j.as_str()) => j,
-                _ => continue,
+            let Some((rank, (_, job))) = str_at(c, "job").and_then(|j| {
+                CREDITED
+                    .iter()
+                    .enumerate()
+                    .find(|(_, (theirs, _))| *theirs == j)
+            }) else {
+                continue;
             };
             let (Some(id), Some(name)) = (i64_at(c, "id"), str_at(c, "name")) else {
                 continue;
             };
-            if out.iter().any(|e| e.id == id && e.job == job) {
+            if credited.iter().any(|(_, e)| e.id == id && e.job == *job) {
                 continue;
             }
-            out.push(CrewMember {
-                id,
-                name,
-                job,
-                profile_path: str_at(c, "profile_path"),
-            });
+            credited.push((
+                rank,
+                CrewMember {
+                    id,
+                    name,
+                    job: (*job).into(),
+                    profile_path: str_at(c, "profile_path"),
+                },
+            ));
         }
     }
-    out.truncate(8);
+    // A stable sort: within one job, TMDB's own order stands.
+    credited.sort_by_key(|(rank, _)| *rank);
+    out.extend(credited.into_iter().map(|(_, member)| member));
+    out.truncate(MOST_CREW);
     out
 }
 

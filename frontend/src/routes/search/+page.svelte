@@ -713,6 +713,7 @@
 			posterPath={item.poster_path}
 			fallbackPath={item.backdrop_path}
 			year={item.year}
+			note={item.kind === 'book' ? (item.authors?.[0] ?? null) : null}
 			status={item.in_library}
 		/>
 

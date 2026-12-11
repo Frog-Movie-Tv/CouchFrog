@@ -1183,6 +1183,70 @@ pub async fn stored_episodes(
         .collect())
 }
 
+/// The episode a show airs next, for anyone reading its page.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Coming {
+    pub season: i64,
+    pub episode: i64,
+    pub name: Option<String>,
+    /// The day it airs: the listed episode's, which `airtime` keeps right,
+    /// else the day the provider gave with the title.
+    pub air_date: String,
+    /// The moment, as UTC, when one is known.
+    pub air_at: Option<String>,
+}
+
+/// season, episode, the title's day for it, then the listed episode's name,
+/// day and moment.
+type ComingRow = (
+    Option<i64>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+/// What a show airs next, from what was kept when its detail was last read
+/// (`next_air_*`), with the listed episode's own day and moment when Frog
+/// lists its episodes. None once that day is behind us: the detail is read
+/// again within hours for a show that is airing, and until then an old day
+/// is not what comes next.
+pub async fn coming(pool: &SqlitePool, title_id: i64) -> AppResult<Option<Coming>> {
+    let row: Option<ComingRow> = sqlx::query_as(
+        "SELECT t.next_air_season, t.next_air_episode, t.next_air_date,
+                e.name, e.air_date, e.air_at
+           FROM title t
+           LEFT JOIN episode e ON e.title_id = t.id
+                AND e.season_number = t.next_air_season
+                AND e.episode_number = t.next_air_episode
+          WHERE t.id = ?",
+    )
+    .bind(title_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((Some(season), Some(episode), day, name, listed_day, air_at)) = row else {
+        return Ok(None);
+    };
+    let Some(air_date) = listed_day.or(day) else {
+        return Ok(None);
+    };
+    // A day's slack, so the day is not over for someone west of UTC.
+    let earliest = (Utc::now() - chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
+    if air_date < earliest {
+        return Ok(None);
+    }
+    Ok(Some(Coming {
+        season,
+        episode,
+        name: name.filter(|n| !n.trim().is_empty()),
+        air_date,
+        air_at,
+    }))
+}
+
 /// The title a merged one now points at, if it was merged.
 pub async fn merged_into(pool: &SqlitePool, title_id: i64) -> AppResult<Option<i64>> {
     let (moved,): (Option<i64>,) = sqlx::query_as("SELECT merged_into FROM title WHERE id = ?")

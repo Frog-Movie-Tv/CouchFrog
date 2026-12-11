@@ -988,6 +988,23 @@ part you are about to touch; change it when the code changes.
   Open Library's covers are readers' scans, so some stay worn or stickered;
   a keyless source with publishers' covers was looked for and not found
   (Google Books refuses keyless calls from a server).
+- **A title's Information comes from what the page already asked for**
+  (`tmdb/facts.rs`, `lib/title-facts.ts`). TMDB's detail carried the
+  original name, language, countries, networks, budget, revenue and
+  homepage all along, and AniList's its format, source and season; none
+  were shown. `facts` and `links` are pure and cost no call; a line shows
+  only when there is something to say, and the block only when a line does.
+  Networks stop at three (TMDB lists every local station that carried an
+  anime: Jujutsu Kaisen has 28) and countries at three. Links are built
+  from the ids Frog keeps, never taken from a provider, except the
+  homepage, which TMDB's contributors type in and which is dropped unless
+  it is a plain http(s) address. Next episode is for anyone, not only
+  whoever tracks the show: `catalog::coming` reads the title's `next_air_*`
+  and prefers the listed episode's own day and moment, which `airtime`
+  keeps right, so the hard rule about whose day counts holds here too; a
+  day already behind us is not shown. Crew has an order of its own
+  (`models::CREDITED`), because TMDB lists crew by department and a
+  composer could stand before the director.
 - **A title's page keeps its shape while it loads** (`routes/t/[id]`). The
   waiting page is as tall as the screen (`.waiting`), or the footer stood in
   view and was pushed away when the title came; and the logo's heading is as

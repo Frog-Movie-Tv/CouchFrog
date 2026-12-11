@@ -11,6 +11,7 @@ use crate::catalog::{self, ExternalId};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::store;
+use crate::tmdb::facts;
 use crate::tmdb::models::{self, EpisodeInfo, SearchItem};
 
 #[derive(Serialize)]
@@ -169,6 +170,11 @@ async fn detail_of(
 
     let history = store::history(&state.pool, user_id, title_id, &kind).await?;
     let others = store::others_with(&state.pool, user_id, title_id).await?;
+    let coming = if kind == "tv" {
+        catalog::coming(&state.pool, title_id).await?
+    } else {
+        None
+    };
 
     Ok(Json(json!({
         "item": item,
@@ -181,6 +187,9 @@ async fn detail_of(
         "cast": models::cast(&raw, 60),
         "crew": models::key_crew(&raw),
         "studios": models::studios(&raw),
+        "facts": facts::facts(&raw, &item.title.name),
+        "links": facts::links(&raw, &kind, &external),
+        "coming": coming,
         "trailers": models::trailers(&raw),
         "providers": models::providers(&raw, state.tmdb.region()),
         "provider_region": state.tmdb.region(),

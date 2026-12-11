@@ -88,3 +88,11 @@ export function airDay(date: string | null, at?: string | null): string | null {
 	const moment = new Date(at);
 	return Number.isNaN(moment.getTime()) ? date : localDay(moment);
 }
+
+/** A day as people write it: 14 Dec 2026, in the reader's own order. */
+export function prettyDate(date: string | null | undefined): string {
+	if (!date) return '';
+	const d = new Date(date);
+	if (Number.isNaN(d.getTime())) return '';
+	return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}

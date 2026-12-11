@@ -28,6 +28,13 @@ In progress.
   sooner.
 - A card says what it is while its picture is on the way, and a title you
   add lands on its card with a small pop.
+- A title's page has an Information section: when its next episode airs,
+  its original title, network, language and country, a film's budget and
+  box office, an anime's season and source, and links to its official site,
+  IMDb, TMDB and AniList.
+- Crew now names who shot and scored a film, after its director and
+  writers.
+- A book's card in search says who wrote it.
 - Button labels are easier to read in Glass, and the footer's links are
   easier to tap.
 

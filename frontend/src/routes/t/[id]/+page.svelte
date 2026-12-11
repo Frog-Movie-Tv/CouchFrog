@@ -20,7 +20,16 @@
 	import { failure, idParam, type Failure } from '#lib/failure';
 	import { localDay } from '#lib/day';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import { airTime, episodeCode, prettyDate, runtime, year } from '#lib/format';
+	import {
+		airTime,
+		clockTime,
+		episodeCode,
+		prettyDate,
+		relativeDate,
+		runtime,
+		year
+	} from '#lib/format';
+	import { factRows } from '#lib/title-facts';
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -338,6 +347,19 @@
 	// Anyone in the cast without a portrait borrows this title's poster.
 	const poster = $derived(img(detail?.item.poster_path, 'w185'));
 	const studios = $derived(uniqueBy(detail?.studios ?? [], (s) => s.id));
+
+	/** The episode a show airs next, in words: "S02E05 · in 3 days, 21:00". */
+	const comingNext = $derived.by(() => {
+		const next = detail?.coming;
+		if (!next) return null;
+		const when = relativeDate(next.air_at ?? next.air_date);
+		const time = next.air_at ? clockTime(next.air_at) : '';
+		return `${episodeCode(next.season, next.episode)} · ${time ? `${when}, ${time}` : when}`;
+	});
+
+	/** The page's Information: a line only where there is something to say. */
+	const facts = $derived(item ? factRows(item, detail?.facts, comingNext) : []);
+	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	const parts = $derived(uniqueBy(detail?.collection?.parts ?? [], titleKey));
 	const recommendations = $derived(uniqueBy(detail?.recommendations ?? [], titleKey));
@@ -1252,6 +1274,34 @@
 									</button>
 								{/if}
 							</div>
+						</section>
+					{/if}
+
+					{#if facts.length || links.length}
+						<section class="block facts">
+							<div class="section-head"><h2>Information</h2></div>
+							{#if facts.length}
+								<dl>
+									{#each facts as [label, value] (label)}
+										<div class="fact">
+											<dt>{label}</dt>
+											<dd>{value}</dd>
+										</div>
+									{/each}
+								</dl>
+							{/if}
+							{#if links.length}
+								<ul class="elsewhere" aria-label="{item.name} elsewhere">
+									{#each links as link (link.site)}
+										<li>
+											<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+												{link.site}
+												<Icon name="external" size={12} />
+											</a>
+										</li>
+									{/each}
+								</ul>
+							{/if}
 						</section>
 					{/if}
 				</aside>
@@ -2192,6 +2242,43 @@
 
 	.details-head {
 		display: none;
+	}
+
+	.facts dl {
+		margin: 0;
+	}
+
+	/* A label and what it says, side by side: the label keeps its words
+	   whole, the value wraps. */
+	.fact {
+		display: grid;
+		grid-template-columns: 130px 1fr;
+		gap: 12px;
+		padding: 6px 0;
+		font-size: 0.88rem;
+	}
+
+	.fact dt {
+		color: var(--text-faint);
+		overflow-wrap: normal;
+	}
+
+	.fact dd {
+		margin: 0;
+		min-width: 0;
+	}
+
+	.elsewhere {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.facts dl + .elsewhere {
+		margin-top: 14px;
 	}
 
 	.trailer {
