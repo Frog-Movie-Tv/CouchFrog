@@ -72,6 +72,9 @@
 
 	nav a {
 		color: var(--text-dim);
+		/* Tall enough for a finger; the row's gap gives the space back. */
+		padding-block: 4px;
+		margin-block: -4px;
 	}
 
 	nav a:hover {

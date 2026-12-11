@@ -665,6 +665,16 @@ kbd,
 	cursor: default;
 }
 
+/* For a screen reader only: a page's name where the page itself draws none. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .muted {
 	color: var(--text-dim);
 }
