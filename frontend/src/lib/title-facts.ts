@@ -28,6 +28,9 @@ export function money(amount: number): string {
 		style: 'currency',
 		currency: 'USD',
 		notation: 'compact',
+		// Said outright: a currency asks for two decimals unless told, and an
+		// older engine then meets the one allowed halfway and writes $165.0M.
+		minimumFractionDigits: 0,
 		maximumFractionDigits: 1
 	}).format(amount);
 }
