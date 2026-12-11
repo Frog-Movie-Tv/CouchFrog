@@ -69,7 +69,9 @@ pub fn closeness(name: &str, typed: &[String]) -> Closeness {
     if typed.is_empty() {
         return Closeness::Loose;
     }
-    if have == typed {
+    // "#LikeMe" typed as "like me", "Spider-Man" as "spiderman": a name run
+    // together or pulled apart is still that name.
+    if have == typed || have.concat() == typed.concat() {
         return Closeness::Exact;
     }
     let (last, whole) = typed.split_last().expect("not empty");
@@ -119,6 +121,14 @@ mod tests {
         assert_eq!(close("Breaking Bad", "bad bre"), Closeness::AllWords);
         assert_eq!(close("Pokémon", "pokemon"), Closeness::Exact);
         assert_eq!(close("Anything", ""), Closeness::Loose);
+    }
+
+    #[test]
+    fn a_name_run_together_or_pulled_apart_is_the_same_name() {
+        assert_eq!(close("#LikeMe", "#like me"), Closeness::Exact);
+        assert_eq!(close("#LikeMe", "likeme"), Closeness::Exact);
+        assert_eq!(close("Spider-Man", "spiderman"), Closeness::Exact);
+        assert_eq!(close("Dead Like Me", "like me"), Closeness::AllWords);
     }
 
     #[test]

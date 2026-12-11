@@ -527,17 +527,29 @@ pub async fn detail(state: &AppState, work: i64) -> AppResult<Value> {
         .ok_or_else(|| AppError::NotFound("Open Library has no such book".into()))
 }
 
+/// A name as Open Library's search can read it: letters, digits and
+/// apostrophes, in lower case. Its search is Solr's, where a colon names a
+/// field, AND, OR and NOT are orders, and a bracket or quote left open
+/// ("Go Set a Watchman (") answers nothing at all.
+fn plain(term: &str) -> String {
+    term.to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// English books whose name or author answers `term`, as Open Library ranks
 /// them. Works with no English edition are left out.
 pub async fn search(state: &AppState, term: &str) -> AppResult<Vec<SearchItem>> {
-    let term = term.trim();
+    let term = plain(term);
     if term.is_empty() {
         return Ok(Vec::new());
     }
     let q = format!("{term} language:eng");
     let found = cached(
         state,
-        &format!("search:1:{}", term.to_lowercase()),
+        &format!("search:2:{term}"),
         &search_path(&q, SEARCH_LIMIT),
     )
     .await?
@@ -565,17 +577,13 @@ pub async fn find(
     name: &str,
     author: Option<&str>,
 ) -> AppResult<Vec<SearchItem>> {
-    let mut q = format!("title:({}) language:eng", name.trim());
-    if let Some(author) = author.map(str::trim).filter(|a| !a.is_empty()) {
+    let mut q = format!("title:({}) language:eng", plain(name));
+    if let Some(author) = author.map(plain).filter(|a| !a.is_empty()) {
         q.push_str(&format!(" author:({author})"));
     }
-    let found = cached(
-        state,
-        &format!("find:1:{}", q.to_lowercase()),
-        &search_path(&q, 8),
-    )
-    .await?
-    .unwrap_or(Value::Null);
+    let found = cached(state, &format!("find:2:{q}"), &search_path(&q, 8))
+        .await?
+        .unwrap_or(Value::Null);
     Ok(items(&found))
 }
 
@@ -739,6 +747,15 @@ mod tests {
             list[0].external(),
             Some(crate::catalog::ExternalId::OpenLibrary(29226517))
         );
+    }
+
+    #[test]
+    fn a_search_reaches_open_library_without_its_operators() {
+        assert_eq!(plain("Go Set a Watchman ("), "go set a watchman");
+        assert_eq!(plain("Batman: Year One"), "batman year one");
+        assert_eq!(plain("Ender's Game"), "ender's game");
+        assert_eq!(plain("Pride AND Prejudice"), "pride and prejudice");
+        assert_eq!(plain("?!"), "");
     }
 
     #[test]

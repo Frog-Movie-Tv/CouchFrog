@@ -405,6 +405,17 @@ async fn names_a_person(state: &AppState, term: &str) -> bool {
     person
 }
 
+/// A tag typed with its words apart, as one word: "#like me" is #LikeMe.
+/// TMDB finds a name written as one word only by that word, so a tag is
+/// asked for both ways.
+fn run_together(term: &str) -> Option<String> {
+    if !term.trim_start().starts_with(['#', '@']) {
+        return None;
+    }
+    let words = text::words(term);
+    (words.len() > 1).then(|| words.concat())
+}
+
 /// Titles by name from TMDB, ranked. With filters, as many of TMDB's pages
 /// as it takes to have something to show, each matched here.
 async fn named(
@@ -434,6 +445,17 @@ async fn named(
         total = pages_of(&films).max(pages_of(&shows));
         items.extend(collect(&films, Some("movie")));
         items.extend(collect(&shows, Some("tv")));
+        if n == 1 {
+            if let Some(joined) = run_together(term) {
+                // Extra, so its failing takes nothing from the search itself.
+                let (films, shows) = tokio::join!(
+                    state.tmdb.search_kind("movie", &joined, 1),
+                    state.tmdb.search_kind("tv", &joined, 1)
+                );
+                items.extend(films.iter().flat_map(|raw| collect(raw, Some("movie"))));
+                items.extend(shows.iter().flat_map(|raw| collect(raw, Some("tv"))));
+            }
+        }
         last = n;
         if n >= total {
             break;
@@ -1080,6 +1102,13 @@ mod tests {
         assert!(horror_or_talk.fits_kind("movie"));
         assert!(horror_or_talk.fits_kind("tv"));
         assert!(Filters::default().fits_kind("movie"));
+    }
+
+    #[test]
+    fn a_tag_typed_apart_is_also_asked_for_as_one_word() {
+        assert_eq!(run_together("#like me").as_deref(), Some("likeme"));
+        assert_eq!(run_together("#likeme"), None);
+        assert_eq!(run_together("like me"), None);
     }
 
     #[test]
