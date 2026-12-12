@@ -72,7 +72,8 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
-  src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
+  src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres;
+                    index.rs is the books Frog has seen, which a search answers from first
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
@@ -796,9 +797,10 @@ part you are about to touch; change it when the code changes.
   whole request and one entry per provider with its calls, so the browser's
   network panel shows what a slow page waited on. A call of a second or more
   is logged at info. Search answers are cached a day (`SEARCH_MINUTES`).
-  Books wait 1.5 s (`BOOKS_WAIT`) and then answer `pending` while the lookup
-  finishes behind; the page asks again at 2, 4 and 8 s and says Books are
-  still loading. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
+  Books answer from Frog's own index first (see "A book search answers
+  from Frog's own index"); Open Library is given 1.5 s (`BOOKS_WAIT`) and
+  the answer says `pending` while it finishes behind, when the page asks
+  again at 1.2, 2.5, 5 and 8 s. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
   after which a studio already kept or with a logo stays. Measured on a
   debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
   Open Library search 2.6 s before and 1.5 s now, then 27 ms.
@@ -1015,6 +1017,36 @@ part you are about to touch; change it when the code changes.
   Open Library's covers are readers' scans, so some stay worn or stickered;
   a keyless source with publishers' covers was looked for and not found
   (Google Books refuses keyless calls from a server).
+- **A book search answers from Frog's own index** (`openlibrary/index.rs`,
+  tables `book_index` and `book_index_list`). Open Library takes one to six
+  seconds for a name and allows one call a second, so books used to land
+  long after films and shows. Every work an answer holds is kept (its
+  search document, the words it is found by, its readers), and a job reads
+  the best read books ahead, a page of a hundred a minute: the best read of
+  the last two years (12 pages, again every 7 days) and every English work
+  with a hundred logs or more (about 8,500, again every 45 days). The second
+  list is asked with `readinglog_count:[100 TO *]` on purpose: sorted over
+  all 23 million English works with editions, Open Library gives up with a
+  503 after ten seconds. An empty page ends a list only when it lies past
+  the list's last work (`past_the_end`); Open Library also answers a search
+  it gave up on with nothing, which once closed a list at page one. The
+  index holds what a search would list (English, with a cover, kept by the
+  literature rules) and at most 60,000 works, the least read going first.
+  The route (`routes/browse.rs`) answers a name from the index in
+  milliseconds, with `kept=1` only from the index, and asks Open Library
+  behind it; what that adds is placed when it comes and is in the index
+  from then on. The page asks `kept=1` on every key and the whole question
+  once typing pauses. Open Library is asked in any language with 40
+  results (asking for English left out every record that lists no
+  language, which newer books often do), a name is tried again without its
+  leading article, and an account's newest search takes the queued turn of
+  its older ones (`NEWEST`). Measured on 101 names, debug build,
+  2026-12-12: before, 89 found first, 12 missing, median 1.5 s, slowest
+  7.6 s; after, 97 first and 3 missing, and once the index holds them a
+  median of 0.07 s, slowest 0.2 s. A name nobody asked before and the
+  read-ahead has not met still takes Open Library's own time, about
+  1.5 to 3 s. The three still missing are filed under another name at
+  Open Library (Septology as "Other Name").
 - **A book search lists literature** (`literature.rs`, its rules and the
   reason for each in the module's own docs; `tests/literature.rs` runs them
   on twelve searches recorded from Open Library on 2026-12-11, in
@@ -1039,7 +1071,30 @@ part you are about to touch; change it when the code changes.
   shares a manga's name goes to Manga (`quality::books_without_manga`)
   unless it is more than five years older than that manga: AniList lists a
   2008 manga of The Great Gatsby, and the novel was missing from its own
-  search. A book's page adds its publisher, editions and ISBN to
+  search; and it gives way only to a manga the Manga list itself shows
+  (`routes::search::listed` first), so a little-read namesake hides
+  nothing. Three more things go once the whole list is known
+  (`without_sets_of_listed`, since they are read against the other names
+  in it): a listed book's name plus a set word by the same author
+  (Mistborn Trilogy, The Twilight Saga; also under a translated name when
+  the book is read twenty times as much), two listed books in one name
+  (Dune Messiah & Children of Dune), and a listed book's name plus what a
+  tie-in adds, whoever wrote it (Official Movie Guide, Adventure Game,
+  Cookbook), also where the tie-in's word stands in the article's place
+  (The Unofficial Hunger Games Cookbook). A one-word name counts for a tie-in only when it is read
+  twenty times as much, because "Home" is in The Home Cookbook. The New
+  York Trilogy and The Complete Sherlock Holmes stay: nothing beside them
+  says they are sets. A count written out is read too (Books One to
+  Four). A translated work takes its English edition's name, tidied
+  (`openlibrary::tidy`). A cover shaped like a screenshot or two open
+  pages is refused (`images::cover_shaped`, width to height outside 0.5
+  to 1.6) and the card draws the name. In the ranking a book's name is
+  measured without its article and before its subtitle, and a book named
+  exactly as typed but read twenty times less than the best answer (any
+  book holding the words) ranks
+  as a name that only starts with the words (`ranking::humble_namesakes`):
+  "harry potter" listed a film tie-in called Harry Potter over the
+  novels. A book's page adds its publisher, editions and ISBN to
   Information and links to Open Library and to Google Books by ISBN
   (`tmdb/facts.rs`); the link asks Google nothing and needs no key. Google
   Books as the catalogue was looked at for 2.0 and left: its terms forbid
@@ -1077,6 +1132,42 @@ part you are about to touch; change it when the code changes.
   `--blocked-url-patterns="*kaspersky-labs.com*"`. Locally `is-crawlable`
   also fails (no `APP_URL` means noindex) and everything goes over
   HTTP/1.1, which production does not.
+- **The first page asks for little** (`vite.config.ts`,
+  `scripts/inline-css.mjs`, `routes::page`). Three things, measured with
+  Lighthouse's phone profile on 2026-12-12, when Home asked for 54 scripts
+  and 19 stylesheets and eight stylesheets held back the first paint.
+  Scripts are grouped (`codeSplitting.groups`): everything from packages
+  in one file, what six or more pages share in another, 73 chunks down to
+  31; SvelteKit's own runtime is left out of the group, or the build stops
+  with "Could not find the client runtime chunk". The build then writes
+  the first page's stylesheets into `index.html` (`npm run build` runs
+  `inline-css.mjs` after Vite): SvelteKit's `inlineStyleThreshold` only
+  reaches pages it renders on a server, and this app's one page is the
+  fallback. Each `<link>` stays, switched off (`disabled
+media="(max-width: 0)"`), because Vite looks for it by address before
+  loading a stylesheet; a font the styles name beside themselves is
+  renamed from the root, and the script refuses any other relative
+  address. That makes the page 110 kB (21 kB compressed) and it is asked
+  for on every visit, so it carries an `ETag` and a browser that still has
+  it gets a 304 with no body. A title's backdrop offers 780 wide beside
+  1280, and the first six cards of a search ask for their picture at once
+  (`Poster`'s `first`): a lazy picture is not asked for until layout.
+  Lighthouse's phone profile on this laptop, one build, two runs each:
+  landing 55 and 66, Home 56 and 38, a title 58 and 50, search 52 and 54
+  (before: 47, 47, 36, 39); desktop Home 80, a title 87. No stylesheet
+  holds back the first paint any more, and Home asks for 20 scripts. The
+  spread between runs is larger than the gain, for the reason below.
+- **Lighthouse's phone score here is mostly the test browser starting.**
+  Looked into on 2026-12-12: the long "unattributable" task that sinks
+  Total Blocking Time (up to 4.6 s as the phone profile counts it) is the
+  fresh browser compiling its graphics pipelines for the first frames,
+  about 56 of them and 4.8 s of worker time on this laptop with turbo off,
+  which the main thread waits on when the old tab shuts down. A plain page
+  and a page with frosted bars both score 100 on the same machine; turning
+  off blur, filters, masks, shadows, animations or gradients here changed
+  nothing beyond the noise (the same page scores 58 to 78 run to run). So
+  it is not fixed in CSS, and a number from this laptop says little: check
+  the live site with PageSpeed Insights instead.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.

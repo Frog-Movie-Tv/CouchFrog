@@ -35,6 +35,26 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
   Library's `offset`); they stop at the first today. Link a book's card to
   its film in the list itself, not only on the two pages.
+- **A series' name lists its books.** "mistborn" finds Mistborn and not The
+  Well of Ascension, whose name does not hold the word. Open Library's
+  search has no series field; Wikidata's "part of the series" (P179) on
+  the first book is the likely source.
+- **Books Open Library files under another name** are not found by the
+  name on the cover: Septology is "Other Name" there, The Discomfort of
+  Evening is "Discomfort of the Evening". An English edition's title is
+  already read; these need the work's other titles or a second ask.
+- **A tie-in with the book's own name** still stands under it: "the lord of
+  the rings" lists two movie guides called The Lord of the Rings, and "the
+  hunger games" a film companion of that name. The name says nothing; the
+  publisher or the subjects might.
+- **A well-read book with the words in the middle of its name** ranks under
+  little-read ones that start with them: The Adventures of Sherlock Holmes
+  is ninth for "sherlock holmes".
+- **Check the phone score on the live site** with PageSpeed Insights after
+  the next release. Lighthouse on a development laptop starts a fresh
+  browser, whose first frames wait on its graphics process, and counts that
+  as the page blocking; a real phone that has opened the site before does
+  not pay it. See "Lighthouse on this machine" in CLAUDE.md.
 - **Textbooks Open Library does not file as one** still show in a book
   search ("calculus" keeps six). It needs a second signal, such as the
   publisher being an academic house.
