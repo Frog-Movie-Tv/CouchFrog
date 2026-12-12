@@ -12,9 +12,20 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
+	import Later from '#lib/components/Later.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { titleKey } from '#lib/titles';
 	import type { FrontRow } from '#lib/types';
+
+	// A visitor's page arrives with the heading already drawn, under the
+	// waiting mark. Taken out here, before the layout clears the mark, and
+	// put where the hero's heading goes: the same element, so the browser
+	// draws the page's largest words once and not again when the app starts.
+	const written = document.querySelector<HTMLElement>('#splash .front-title');
+	written?.remove();
+	const place = (slot: HTMLElement) => {
+		if (written) slot.append(written);
+	};
 
 	const FEATURES = [
 		{
@@ -77,7 +88,11 @@
 <div class="landing">
 	<section class="hero">
 		<Logo size={64} word />
-		<h1>{BRAND.tagline}</h1>
+		{#if written}
+			<div class="written" {@attach place}></div>
+		{:else}
+			<h1 class="front-title">{BRAND.tagline}</h1>
+		{/if}
 		<p class="pitch">
 			Tick off episodes, never miss a premiere, and see what your friends are watching. Free, with
 			no ads.
@@ -124,18 +139,21 @@
 			<RailSkeleton />
 		{:else}
 			{#each rows as row (row.id)}
-				<Rail title={row.name}>
-					{#each uniqueBy(row.items, titleKey) as item (titleKey(item))}
-						<Poster
-							kind={item.kind}
-							ref={item}
-							name={item.name}
-							posterPath={item.poster_path}
-							fallbackPath={item.backdrop_path}
-							year={item.year}
-						/>
-					{/each}
-				</Rail>
+				<Later>
+					{#snippet waiting()}<RailSkeleton />{/snippet}
+					<Rail title={row.name}>
+						{#each uniqueBy(row.items, titleKey) as item (titleKey(item))}
+							<Poster
+								kind={item.kind}
+								ref={item}
+								name={item.name}
+								posterPath={item.poster_path}
+								fallbackPath={item.backdrop_path}
+								year={item.year}
+							/>
+						{/each}
+					</Rail>
+				</Later>
 			{/each}
 		{/if}
 	</div>
@@ -167,14 +185,9 @@
 		text-align: center;
 	}
 
-	h1 {
-		margin: 8px 0 0;
-		max-width: 22ch;
-		font-family: var(--font-display);
-		font-size: clamp(1.8rem, 4.6vw, 3.2rem);
-		line-height: 1.08;
-		letter-spacing: -0.02em;
-		text-wrap: balance;
+	/* The heading itself is `.front-title` in app.css. */
+	.written {
+		display: contents;
 	}
 
 	.pitch {

@@ -48,7 +48,13 @@
 	// follows either way.
 	let checked = $state(session.ready);
 	void session.refresh().then(() => (checked = true));
-	document.getElementById('splash')?.remove();
+	// A visitor's front page came with its heading under the mark: that
+	// stays until the page under it is drawn, which takes the heading over.
+	const splash = document.getElementById('splash');
+	if (!splash?.classList.contains('front')) splash?.remove();
+	$effect(() => {
+		if (checked) splash?.remove();
+	});
 	const shortcut = paletteKey(navigator.platform);
 	let palette: CommandPalette | undefined = $state();
 
@@ -422,7 +428,8 @@
 {#if navigating.to}<div class="progress" aria-hidden="true"></div>{/if}
 
 {#if !checked}
-	<div class="boot"><Spinner label="Starting {NAME}" /></div>
+	<!-- Nothing over a front page that is already showing its heading. -->
+	{#if !splash?.isConnected}<div class="boot"><Spinner label="Starting {NAME}" /></div>{/if}
 {:else}
 	{#if showChrome}
 		<a class="skip btn primary" href="#main">Skip to content</a>

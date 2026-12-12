@@ -20,8 +20,11 @@
 	/** Whether there is anything off-screen to scroll to at all. */
 	let overflows = $state(false);
 
+	/** Whether the row is on screen or close to it. */
+	let near = false;
+
 	function measure() {
-		if (!track) return;
+		if (!track || !near) return;
 		const max = track.scrollWidth - track.clientWidth;
 		overflows = max > 2;
 		atStart = track.scrollLeft <= 2;
@@ -33,8 +36,22 @@
 		track.scrollBy({ left: direction * track.clientWidth * 0.8, behavior: 'smooth' });
 	}
 
+	// Measured as the row comes near the screen, never before. A row far
+	// down the page is not laid out at all (`content-visibility` below),
+	// and asking it for its width makes the browser lay it out after all:
+	// a front page of ten rows was one layout of 83 ms on a laptop, four
+	// times that on a phone.
 	$effect(() => {
-		measure();
+		if (!track) return;
+		const seen = new IntersectionObserver(
+			(entries) => {
+				near = entries.some((entry) => entry.isIntersecting);
+				measure();
+			},
+			{ rootMargin: '300px 0px' }
+		);
+		seen.observe(track);
+		return () => seen.disconnect();
 	});
 </script>
 
@@ -79,8 +96,21 @@
 </section>
 
 <style>
+	/* As wide as the screen, with the page's gutter as its own padding, so
+	   the track below can run to the edge without leaving the row's box:
+	   a row that is skipped while off screen also clips to that box. */
 	.rail {
-		margin-bottom: 44px;
+		margin: -2px calc(var(--page-pad) * -1) 30px;
+		padding: 2px var(--page-pad) 0;
+		/* A row far from the screen is not laid out or painted until it
+		   comes near; until then it holds the room a row of posters takes,
+		   and after that the room it really took. */
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto calc(var(--poster-min) * 1.5 + 112px);
+	}
+
+	.rail.wide {
+		contain-intrinsic-block-size: auto 290px;
 	}
 
 	/* A row comes up as the page reaches it, tied to the scroll itself, so
@@ -161,7 +191,7 @@
 		scroll-snap-type: x proximity;
 		scroll-padding-inline: var(--page-pad);
 		padding: 2px var(--page-pad) 14px;
-		margin: -2px calc(var(--page-pad) * -1) -14px;
+		margin: -2px calc(var(--page-pad) * -1) 0;
 		scrollbar-width: none;
 	}
 

@@ -45,12 +45,16 @@ export default defineConfig({
 						// payload: the app's version read as undefined, the "is there
 						// a newer version" check always said yes, and a page that
 						// answers 404 reloaded itself for ever.
+						//
+						// The zip reader (fflate) is only for imports and stays with
+						// the pages that read a file: in with the libraries, every
+						// page carried it.
 						codeSplitting: {
 							includeDependenciesRecursively: false,
 							groups: [
 								{
 									name: 'vendor',
-									test: /[\\/]node_modules[\\/](?!@sveltejs[\\/]kit[\\/])/,
+									test: /[\\/]node_modules[\\/](?!@sveltejs[\\/]kit[\\/]|fflate[\\/])/,
 									priority: 2
 								},
 								{

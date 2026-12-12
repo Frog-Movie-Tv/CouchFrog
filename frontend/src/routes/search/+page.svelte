@@ -14,6 +14,7 @@
 	import LoadMore from '#lib/components/LoadMore.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
+	import Later from '#lib/components/Later.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Monogram from '#lib/components/Monogram.svelte';
@@ -160,6 +161,12 @@
 	const BOOKS_AGAIN = [1200, 2500, 5000, 8000];
 	/** How many cards of a list ask for their picture at once: a phone's first two rows. */
 	const FIRST = 6;
+	/** The cards after those, eight at a time: on a first load each eight is drawn in its turn. */
+	function eights(items: SearchItem[]): SearchItem[][] {
+		const groups: SearchItem[][] = [];
+		for (let at = FIRST; at < items.length; at += 8) groups.push(items.slice(at, at + 8));
+		return groups;
+	}
 	/** What shows before anything is typed: this week, or the best of all time. */
 	let list = $state<'trending' | 'top'>(start.get('list') === 'top' ? 'top' : 'trending');
 	let trending = $state<SearchItem[]>([]);
@@ -1197,10 +1204,14 @@
 				{#if topShown.length}
 					<section class="top" aria-label="Titles">
 						<Grid>
-							{#each topShown as item, i (titleKey(item))}{@render titleCard(
-									item,
-									i < FIRST
-								)}{/each}
+							{#each topShown.slice(0, FIRST) as item (titleKey(item))}
+								{@render titleCard(item, true)}
+							{/each}
+							{#each eights(topShown) as group, at (at)}
+								<Later>
+									{#each group as item (titleKey(item))}{@render titleCard(item)}{/each}
+								</Later>
+							{/each}
 						</Grid>
 						{#if !topOpen && top.length > TOP_FIRST}
 							<div class="more-row">

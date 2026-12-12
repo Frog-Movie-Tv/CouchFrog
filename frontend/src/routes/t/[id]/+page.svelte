@@ -11,6 +11,7 @@
 	import DatePicker from '#lib/components/DatePicker.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
+	import Later from '#lib/components/Later.svelte';
 	import Scores from '#lib/components/Scores.svelte';
 	import SeasonList from '#lib/components/SeasonList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -1114,407 +1115,422 @@
 		</header>
 
 		<div class="page body">
-			<div class="layout">
-				<div class="main">
-					{#if item.overview}
-						<section class="block">
-							<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
-							{#if !overviewOpen && item.overview.length > 260}
-								<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
-							{/if}
-						</section>
-					{/if}
+			<Later>
+				<div class="layout">
+					<div class="main">
+						{#if item.overview}
+							<section class="block">
+								<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
+								{#if !overviewOpen && item.overview.length > 260}
+									<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+								{/if}
+							</section>
+						{/if}
 
-					<!-- A note is a line until there is one: an empty box on every page
+						<!-- A note is a line until there is one: an empty box on every page
 					     said nothing. Saved, it reads as text and a click edits it. -->
-					{#if item.entry}
-						<section class="block notes">
-							{#if noting || noteDraft !== null}
-								<div class="section-head"><h2>Your notes</h2></div>
-								<!-- svelte-ignore a11y_autofocus -->
-								<textarea
-									class="input"
-									rows="3"
-									maxlength="2000"
-									autofocus={noting}
-									aria-label="Your notes on {item.name}"
-									placeholder="What stayed with you, who you watched it with, where you left off."
-									value={noteText}
-									oninput={(e) => (noteDraft = e.currentTarget.value)}></textarea>
-								<div class="note-actions">
-									<button
-										class="btn ghost"
-										onclick={() => {
-											noteDraft = null;
-											noting = false;
-										}}>Cancel</button
-									>
-									{#if noteText.trim() !== savedNote}
-										<button class="btn primary" disabled={savingNote} onclick={saveNote}>
-											{noteText.trim() ? 'Save note' : 'Remove note'}
-										</button>
-									{/if}
-								</div>
-							{:else if savedNote}
-								<div class="section-head"><h2>Your notes</h2></div>
-								<button class="note-text" title="Edit your note" onclick={() => (noting = true)}
-									>{savedNote}</button
-								>
-							{:else}
-								<button class="btn ghost small add-note" onclick={() => (noting = true)}>
-									<Icon name="plus" size={14} />
-									Add a note
-								</button>
-							{/if}
-						</section>
-					{/if}
-				</div>
-
-				<aside class="side">
-					<h2 class="details-head">Details</h2>
-					{#if others.length}
-						<section class="block others">
-							<div class="section-head"><h2>On {NAME}</h2></div>
-							<ul>
-								{#each others as o (o.username)}
-									<li>
-										<a href="/people/{encodeURIComponent(o.username)}">
-											<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
-											<span class="who">
-												<strong>{o.display_name ?? o.username}</strong>
-												<span class="what" data-status={o.status}>
-													<Icon name={STATUS_ICON[o.status]} size={12} />
-													{statusLabel(o.status)}
-													{#if o.rating !== null}
-														· <Icon name="star" size={11} filled />
-														<Score value={o.rating} />
-													{/if}
-													{#if o.favourite}
-														· <Icon name="heart" size={11} filled />
-													{/if}
-												</span>
-											</span>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						</section>
-					{/if}
-
-					{#if hasProviders && providers}
-						<section class="block">
-							<div class="section-head">
-								<h2>{isReading(item.kind) ? 'Where to read' : 'Where to watch'}</h2>
-								{#if !detail.anilist_only}<span class="faint">{detail.provider_region}</span>{/if}
-							</div>
-							<div class="providers">
-								{#each providerGroups as group (group.label)}
-									{@const label = group.label}
-									{@const list = group.list}
-									{#if list.length}
-										<div class="pgroup">
-											<span class="eyebrow">{label}</span>
-											<div class="logos">
-												{#each list as p (p.id)}
-													{@const href = p.url ?? providerLink(p.name, item.name)}
-													<a
-														class="plogo"
-														class:mark={!!p.color && !!p.logo_path}
-														class:named={!p.logo_path}
-														style:--brand={p.color}
-														{href}
-														target="_blank"
-														rel="noreferrer noopener"
-														title="Find {item.name} on {p.name}"
-													>
-														{#if p.logo_path}
-															<img src={img(p.logo_path, 'w92')} alt={p.name} loading="lazy" />
-														{:else}
-															<span>{p.name}</span>
-														{/if}
-													</a>
-												{/each}
-											</div>
-										</div>
-									{/if}
-								{/each}
-							</div>
-						</section>
-					{/if}
-
-					{#if crew.length}
-						<section class="block crew">
-							<div class="section-head"><h2>Crew</h2></div>
-							<div class="crew-list">
-								{#each crew as c (c.id)}
-									<a href="/person/{c.id}" class="crew-item">
-										<strong>{c.name}</strong>
-										<span class="faint">{c.jobs.join(', ')}</span>
-									</a>
-								{/each}
-							</div>
-						</section>
-					{/if}
-
-					{#if studios.length}
-						<!-- Their marks in a row, named on hover; four, then how many more. -->
-						<section class="block studios">
-							<div class="section-head"><h2>Studios</h2></div>
-							<div class="studio-row">
-								{#each allStudios ? studios : studios.slice(0, 4) as s (s.id)}
-									{@const logo = img(s.logo_path, 'w185')}
-									<a
-										href="/studio/{s.id}"
-										class="studio-tile"
-										class:named={!logo}
-										title={s.country ? `${s.name} · ${s.country}` : s.name}
-										aria-label={s.name}
-									>
-										{#if logo}
-											<img src={logo} alt="" loading="lazy" />
-										{:else}
-											<span>{s.name}</span>
+						{#if item.entry}
+							<section class="block notes">
+								{#if noting || noteDraft !== null}
+									<div class="section-head"><h2>Your notes</h2></div>
+									<!-- svelte-ignore a11y_autofocus -->
+									<textarea
+										class="input"
+										rows="3"
+										maxlength="2000"
+										autofocus={noting}
+										aria-label="Your notes on {item.name}"
+										placeholder="What stayed with you, who you watched it with, where you left off."
+										value={noteText}
+										oninput={(e) => (noteDraft = e.currentTarget.value)}></textarea>
+									<div class="note-actions">
+										<button
+											class="btn ghost"
+											onclick={() => {
+												noteDraft = null;
+												noting = false;
+											}}>Cancel</button
+										>
+										{#if noteText.trim() !== savedNote}
+											<button class="btn primary" disabled={savingNote} onclick={saveNote}>
+												{noteText.trim() ? 'Save note' : 'Remove note'}
+											</button>
 										{/if}
-									</a>
-								{/each}
-								{#if !allStudios && studios.length > 4}
-									<button class="studio-tile more-tiles" onclick={() => (allStudios = true)}>
-										+{studios.length - 4}
+									</div>
+								{:else if savedNote}
+									<div class="section-head"><h2>Your notes</h2></div>
+									<button class="note-text" title="Edit your note" onclick={() => (noting = true)}
+										>{savedNote}</button
+									>
+								{:else}
+									<button class="btn ghost small add-note" onclick={() => (noting = true)}>
+										<Icon name="plus" size={14} />
+										Add a note
 									</button>
 								{/if}
-							</div>
-						</section>
-					{/if}
+							</section>
+						{/if}
+					</div>
 
-					{#if facts.length || links.length}
-						<section class="block facts">
-							<div class="section-head"><h2>Information</h2></div>
-							{#if facts.length}
-								<dl>
-									{#each facts as [label, value] (label)}
-										<div class="fact">
-											<dt>{label}</dt>
-											<dd>{value}</dd>
-										</div>
-									{/each}
-								</dl>
-							{/if}
-							{#if links.length}
-								<ul class="elsewhere" aria-label="{item.name} elsewhere">
-									{#each links as link (link.site)}
+					<aside class="side">
+						<h2 class="details-head">Details</h2>
+						{#if others.length}
+							<section class="block others">
+								<div class="section-head"><h2>On {NAME}</h2></div>
+								<ul>
+									{#each others as o (o.username)}
 										<li>
-											<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
-												{link.site}
-												<Icon name="external" size={12} />
+											<a href="/people/{encodeURIComponent(o.username)}">
+												<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
+												<span class="who">
+													<strong>{o.display_name ?? o.username}</strong>
+													<span class="what" data-status={o.status}>
+														<Icon name={STATUS_ICON[o.status]} size={12} />
+														{statusLabel(o.status)}
+														{#if o.rating !== null}
+															· <Icon name="star" size={11} filled />
+															<Score value={o.rating} />
+														{/if}
+														{#if o.favourite}
+															· <Icon name="heart" size={11} filled />
+														{/if}
+													</span>
+												</span>
 											</a>
 										</li>
 									{/each}
 								</ul>
-							{/if}
-						</section>
-					{/if}
-				</aside>
-			</div>
+							</section>
+						{/if}
 
-			{#if item.kind === 'tv' && detail.seasons.length}
-				<section class="block" id="seasons">
-					<div class="section-head">
-						<h2>Episodes</h2>
-						<button class="btn ghost small" disabled={markingAll} onclick={markAllWatched}>
-							<Icon name="check" size={14} />
-							Mark all watched
-						</button>
-					</div>
-					{#key `${item.id}-${seasonsVersion}`}
-						<SeasonList
-							titleId={item.id}
-							fallbackStill={item.backdrop_path}
-							fallbackPoster={item.poster_path}
-							seasons={detail.seasons}
-							ratings={detail.ratings ?? []}
-							initialSeason={detail.next_up?.season_number ?? null}
-							onprogress={refreshAfterEpisodes}
-						/>
-					{/key}
-				</section>
-			{/if}
+						{#if hasProviders && providers}
+							<section class="block">
+								<div class="section-head">
+									<h2>{isReading(item.kind) ? 'Where to read' : 'Where to watch'}</h2>
+									{#if !detail.anilist_only}<span class="faint">{detail.provider_region}</span>{/if}
+								</div>
+								<div class="providers">
+									{#each providerGroups as group (group.label)}
+										{@const label = group.label}
+										{@const list = group.list}
+										{#if list.length}
+											<div class="pgroup">
+												<span class="eyebrow">{label}</span>
+												<div class="logos">
+													{#each list as p (p.id)}
+														{@const href = p.url ?? providerLink(p.name, item.name)}
+														<a
+															class="plogo"
+															class:mark={!!p.color && !!p.logo_path}
+															class:named={!p.logo_path}
+															style:--brand={p.color}
+															{href}
+															target="_blank"
+															rel="noreferrer noopener"
+															title="Find {item.name} on {p.name}"
+														>
+															{#if p.logo_path}
+																<img src={img(p.logo_path, 'w92')} alt={p.name} loading="lazy" />
+															{:else}
+																<span>{p.name}</span>
+															{/if}
+														</a>
+													{/each}
+												</div>
+											</div>
+										{/if}
+									{/each}
+								</div>
+							</section>
+						{/if}
 
-			{#if cast.length}
-				<section class="block">
-					<Rail title="Cast" width="108px">
-						{#snippet action()}
-							{#if cast.length > CAST_SHOWN}
-								<button class="see-all hit" onclick={() => (castAll = !castAll)}>
-									{castAll ? 'Show fewer' : `Show all ${cast.length}`}
-								</button>
-							{/if}
-						{/snippet}
-						{#each castShown as person (person.id)}
-							<a class="person" href="/person/{person.id}">
-								<div class="face">
-									{#if person.profile_path}
-										<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
-									{:else}
-										<!-- No portrait: the title's backdrop, cropped by name, under
-										     their initials, so a row of them never repeats one picture. -->
-										<Monogram
-											name={person.name}
-											backdrop={img(item.backdrop_path, 'w300') ?? poster}
-											badge="Actor"
-										/>
+						{#if crew.length}
+							<section class="block crew">
+								<div class="section-head"><h2>Crew</h2></div>
+								<div class="crew-list">
+									{#each crew as c (c.id)}
+										<a href="/person/{c.id}" class="crew-item">
+											<strong>{c.name}</strong>
+											<span class="faint">{c.jobs.join(', ')}</span>
+										</a>
+									{/each}
+								</div>
+							</section>
+						{/if}
+
+						{#if studios.length}
+							<!-- Their marks in a row, named on hover; four, then how many more. -->
+							<section class="block studios">
+								<div class="section-head"><h2>Studios</h2></div>
+								<div class="studio-row">
+									{#each allStudios ? studios : studios.slice(0, 4) as s (s.id)}
+										{@const logo = img(s.logo_path, 'w185')}
+										<a
+											href="/studio/{s.id}"
+											class="studio-tile"
+											class:named={!logo}
+											title={s.country ? `${s.name} · ${s.country}` : s.name}
+											aria-label={s.name}
+										>
+											{#if logo}
+												<img src={logo} alt="" loading="lazy" />
+											{:else}
+												<span>{s.name}</span>
+											{/if}
+										</a>
+									{/each}
+									{#if !allStudios && studios.length > 4}
+										<button class="studio-tile more-tiles" onclick={() => (allStudios = true)}>
+											+{studios.length - 4}
+										</button>
 									{/if}
 								</div>
-								<span class="pname">{person.name}</span>
-								{#if person.character}<span class="role faint">{person.character}</span>{/if}
-							</a>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
+							</section>
+						{/if}
 
-			{#if related.length}
-				<section class="block">
-					<Rail title="Related">
-						{#each related as other (titleKey(other))}
-							<Poster
-								kind={other.kind}
-								ref={other}
-								name={other.name}
-								posterPath={other.poster_path}
-								year={other.year}
-								note={RELATIONS[other.relation] ?? null}
-								status={other.in_library}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{:else if parts.length}
-				<section class="block">
-					<Rail title={detail.collection?.name ?? 'Franchise'}>
-						{#each parts as part (titleKey(part))}
-							<Poster
-								kind={part.kind}
-								ref={part}
-								name={part.name}
-								posterPath={part.poster_path}
-								year={part.year}
-								status={part.in_library}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
+						{#if facts.length || links.length}
+							<section class="block facts">
+								<div class="section-head"><h2>Information</h2></div>
+								{#if facts.length}
+									<dl>
+										{#each facts as [label, value] (label)}
+											<div class="fact">
+												<dt>{label}</dt>
+												<dd>{value}</dd>
+											</div>
+										{/each}
+									</dl>
+								{/if}
+								{#if links.length}
+									<ul class="elsewhere" aria-label="{item.name} elsewhere">
+										{#each links as link (link.site)}
+											<li>
+												<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+													{link.site}
+													<Icon name="external" size={12} />
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</section>
+						{/if}
+					</aside>
+				</div>
+			</Later>
 
-			{#each adaptationRails as rail (rail.title)}
-				<section class="block">
-					<Rail title={rail.title}>
-						{#each rail.items as other (titleKey(other))}
-							<Poster
-								kindBadge
-								kind={other.kind}
-								ref={other}
-								name={other.name}
-								posterPath={other.poster_path}
-								year={other.year}
-								status={other.in_library}
-								menu={adaptationMenu(other)}
+			<Later room="300px">
+				{#if item.kind === 'tv' && detail.seasons.length}
+					<section class="block" id="seasons">
+						<div class="section-head">
+							<h2>Episodes</h2>
+							<button class="btn ghost small" disabled={markingAll} onclick={markAllWatched}>
+								<Icon name="check" size={14} />
+								Mark all watched
+							</button>
+						</div>
+						{#key `${item.id}-${seasonsVersion}`}
+							<SeasonList
+								titleId={item.id}
+								fallbackStill={item.backdrop_path}
+								fallbackPoster={item.poster_path}
+								seasons={detail.seasons}
+								ratings={detail.ratings ?? []}
+								initialSeason={detail.next_up?.season_number ?? null}
+								onprogress={refreshAfterEpisodes}
 							/>
-						{/each}
-					</Rail>
-				</section>
-			{/each}
+						{/key}
+					</section>
+				{/if}
+			</Later>
 
-			{#if trailers.length}
-				<section class="block">
-					{#if playing}
-						<div class="player">
-							{#if blocked === playing.key}
-								<div class="blocked">
-									<p>This trailer only plays on YouTube.</p>
-									<a
-										class="btn primary"
-										href="https://www.youtube.com/watch?v={playing.key}"
-										target="_blank"
-										rel="noreferrer noopener"
-									>
-										<Icon name="external" size={15} />
-										Watch on YouTube
-									</a>
-								</div>
-							{:else}
-								<!-- YouTube refuses to play (error 153) without knowing which site
+			<Later room="300px">
+				{#if cast.length}
+					<section class="block">
+						<Rail title="Cast" width="108px">
+							{#snippet action()}
+								{#if cast.length > CAST_SHOWN}
+									<button class="see-all hit" onclick={() => (castAll = !castAll)}>
+										{castAll ? 'Show fewer' : `Show all ${cast.length}`}
+									</button>
+								{/if}
+							{/snippet}
+							{#each castShown as person (person.id)}
+								<a class="person" href="/person/{person.id}">
+									<div class="face">
+										{#if person.profile_path}
+											<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
+										{:else}
+											<!-- No portrait: the title's backdrop, cropped by name, under
+										     their initials, so a row of them never repeats one picture. -->
+											<Monogram
+												name={person.name}
+												backdrop={img(item.backdrop_path, 'w300') ?? poster}
+												badge="Actor"
+											/>
+										{/if}
+									</div>
+									<span class="pname">{person.name}</span>
+									{#if person.character}<span class="role faint">{person.character}</span>{/if}
+								</a>
+							{/each}
+						</Rail>
+					</section>
+				{/if}
+			</Later>
+
+			<Later room="300px">
+				{#if related.length}
+					<section class="block">
+						<Rail title="Related">
+							{#each related as other (titleKey(other))}
+								<Poster
+									kind={other.kind}
+									ref={other}
+									name={other.name}
+									posterPath={other.poster_path}
+									year={other.year}
+									note={RELATIONS[other.relation] ?? null}
+									status={other.in_library}
+								/>
+							{/each}
+						</Rail>
+					</section>
+				{:else if parts.length}
+					<section class="block">
+						<Rail title={detail.collection?.name ?? 'Franchise'}>
+							{#each parts as part (titleKey(part))}
+								<Poster
+									kind={part.kind}
+									ref={part}
+									name={part.name}
+									posterPath={part.poster_path}
+									year={part.year}
+									status={part.in_library}
+								/>
+							{/each}
+						</Rail>
+					</section>
+				{/if}
+
+				{#each adaptationRails as rail (rail.title)}
+					<section class="block">
+						<Rail title={rail.title}>
+							{#each rail.items as other (titleKey(other))}
+								<Poster
+									kindBadge
+									kind={other.kind}
+									ref={other}
+									name={other.name}
+									posterPath={other.poster_path}
+									year={other.year}
+									status={other.in_library}
+									menu={adaptationMenu(other)}
+								/>
+							{/each}
+						</Rail>
+					</section>
+				{/each}
+			</Later>
+
+			<Later room="300px">
+				{#if trailers.length}
+					<section class="block">
+						{#if playing}
+							<div class="player">
+								{#if blocked === playing.key}
+									<div class="blocked">
+										<p>This trailer only plays on YouTube.</p>
+										<a
+											class="btn primary"
+											href="https://www.youtube.com/watch?v={playing.key}"
+											target="_blank"
+											rel="noreferrer noopener"
+										>
+											<Icon name="external" size={15} />
+											Watch on YouTube
+										</a>
+									</div>
+								{:else}
+									<!-- YouTube refuses to play (error 153) without knowing which site
 								     embeds it, and the site sends no referrer anywhere else, so this
 								     one frame gets the address of Frog and nothing more. A new frame
 								     for each trailer: changing one frame's address would add a step
 								     to Back for every trailer played. -->
-								{#key playing.key}
-									<iframe
-										bind:this={frame}
-										onload={() => listen()}
-										src="https://www.youtube-nocookie.com/embed/{playing.key}?autoplay=1&enablejsapi=1"
-										title={playing.name}
-										referrerpolicy="strict-origin-when-cross-origin"
-										allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-										allowfullscreen
-									></iframe>
-								{/key}
-							{/if}
-						</div>
-						<a
-							class="on-youtube faint"
-							href="https://www.youtube.com/watch?v={playing.key}"
-							target="_blank"
-							rel="noreferrer noopener"
-						>
-							<Icon name="external" size={12} />
-							Open on YouTube
-						</a>
-					{/if}
-					<Rail title={trailers.length === 1 ? 'Trailer' : 'Trailers'} wide>
-						{#each trailers as t (t.key)}
-							<button
-								class="trailer"
-								class:on={trailerOpen === t.key}
-								aria-pressed={trailerOpen === t.key}
-								onclick={() => play(t.key)}
-							>
-								{#if item.backdrop_path}
-									<img class="still" src={img(item.backdrop_path, 'w780')} alt="" loading="lazy" />
+									{#key playing.key}
+										<iframe
+											bind:this={frame}
+											onload={() => listen()}
+											src="https://www.youtube-nocookie.com/embed/{playing.key}?autoplay=1&enablejsapi=1"
+											title={playing.name}
+											referrerpolicy="strict-origin-when-cross-origin"
+											allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+											allowfullscreen
+										></iframe>
+									{/key}
 								{/if}
-								<span class="sheen" aria-hidden="true"></span>
-								<span class="play" aria-hidden="true">
-									<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-										<path
-											d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"
+							</div>
+							<a
+								class="on-youtube faint"
+								href="https://www.youtube.com/watch?v={playing.key}"
+								target="_blank"
+								rel="noreferrer noopener"
+							>
+								<Icon name="external" size={12} />
+								Open on YouTube
+							</a>
+						{/if}
+						<Rail title={trailers.length === 1 ? 'Trailer' : 'Trailers'} wide>
+							{#each trailers as t (t.key)}
+								<button
+									class="trailer"
+									class:on={trailerOpen === t.key}
+									aria-pressed={trailerOpen === t.key}
+									onclick={() => play(t.key)}
+								>
+									{#if item.backdrop_path}
+										<img
+											class="still"
+											src={img(item.backdrop_path, 'w780')}
+											alt=""
+											loading="lazy"
 										/>
-									</svg>
-								</span>
-								<span class="tname">{t.name}</span>
-								<span class="tkind">{t.kind}</span>
-							</button>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
+									{/if}
+									<span class="sheen" aria-hidden="true"></span>
+									<span class="play" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+											<path
+												d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"
+											/>
+										</svg>
+									</span>
+									<span class="tname">{t.name}</span>
+									<span class="tkind">{t.kind}</span>
+								</button>
+							{/each}
+						</Rail>
+					</section>
+				{/if}
 
-			{#if recommendations.length}
-				<section class="block">
-					{#snippet viewMore()}<a class="see-all hit" href="/t/{titleId}/more">View more</a
-						>{/snippet}
-					<Rail title="More like this" action={viewMore}>
-						{#each recommendations as rec (titleKey(rec))}
-							<Poster
-								kind={rec.kind}
-								ref={rec}
-								name={rec.name}
-								posterPath={rec.poster_path}
-								year={rec.year}
-								status={rec.in_library}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
+				{#if recommendations.length}
+					<section class="block">
+						{#snippet viewMore()}<a class="see-all hit" href="/t/{titleId}/more">View more</a
+							>{/snippet}
+						<Rail title="More like this" action={viewMore}>
+							{#each recommendations as rec (titleKey(rec))}
+								<Poster
+									kind={rec.kind}
+									ref={rec}
+									name={rec.name}
+									posterPath={rec.poster_path}
+									year={rec.year}
+									status={rec.in_library}
+								/>
+							{/each}
+						</Rail>
+					</section>
+				{/if}
+			</Later>
 		</div>
 	</article>
 {/if}

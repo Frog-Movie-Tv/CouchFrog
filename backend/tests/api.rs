@@ -9411,7 +9411,8 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     std::fs::create_dir_all(&built).unwrap();
     std::fs::write(
         built.join("index.html"),
-        "<!doctype html><head><!-- brand: x -->\n<title>old</title>\n<!-- /brand --></head>",
+        "<!doctype html><head><!-- brand: x -->\n<title>old</title>\n<!-- /brand --></head>\
+         <body><div id=\"splash\" aria-hidden=\"true\"><img alt=\"\" /></div></body>",
     )
     .unwrap();
     sqlx::query(
@@ -9443,11 +9444,32 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     assert!(!html.contains("<title>old</title>"), "{html}");
     assert!(robots.unwrap().contains("noindex"), "no public address set");
 
+    // A title's page asks for the title while its scripts load.
+    assert!(html.contains("href=\"/api/t/1\" as=\"fetch\""), "{html}");
+
     let (html, _) = page("/library").await;
     assert!(
         html.contains("noindex"),
         "a personal page is never listed: {html}"
     );
+    assert!(!html.contains("href=\"/api/t/"), "{html}");
+
+    // The front page asks for what a visitor sees, Home for an account's.
+    let (html, _) = page("/").await;
+    assert!(html.contains("href=\"/api/front\" as=\"fetch\""), "{html}");
+    // A visitor's front page brings its heading; nobody else's page does.
+    assert!(html.contains("<h1 class=\"front-title\">"), "{html}");
+    let req = Request::builder()
+        .uri("/")
+        .header("cookie", "frog_session=anything")
+        .body(Body::empty())
+        .unwrap();
+    let res = router.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.headers().get("vary").unwrap(), "Cookie");
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let html = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html.contains("href=\"/api/home\" as=\"fetch\""), "{html}");
+    assert!(!html.contains("front-title"), "{html}");
 
     // The page is asked for on every visit: a browser that still has it
     // gets no body, and another page's is not taken for it.
