@@ -933,10 +933,14 @@
 	>
 		<header class="hero" class:pictured={!!item.backdrop_path}>
 			{#if item.backdrop_path}
+				<!-- A phone takes the smaller picture: the large one was 300 kB
+				     for a screen 412 across. -->
 				<img
 					class="backdrop"
 					class:under={ambientPlaying}
 					src={img(item.backdrop_path, 'w1280')}
+					srcset="{img(item.backdrop_path, 'w780')} 780w, {img(item.backdrop_path, 'w1280')} 1280w"
+					sizes="100vw"
 					alt=""
 					fetchpriority="high"
 				/>

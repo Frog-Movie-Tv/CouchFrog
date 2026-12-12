@@ -43,6 +43,13 @@
 		together?: Mate[];
 		/** The picture alone, for a shelf whose edge carries the words. */
 		bare?: boolean;
+		/**
+		 * One of the first cards of a list that is the page: its picture is
+		 * asked for at once, ahead of the rest. A lazy picture waits for
+		 * layout before it is even asked for, and the first row is what the
+		 * page is judged by.
+		 */
+		first?: boolean;
 	}
 
 	let {
@@ -65,6 +72,7 @@
 		menu,
 		together = [],
 		bare = false,
+		first = false,
 		...rest
 	}: Props = $props();
 
@@ -136,9 +144,10 @@
 			<img
 				{src}
 				{srcset}
-				sizes={srcset ? 'auto, 180px' : undefined}
+				sizes={srcset ? (first ? '(max-width: 640px) 45vw, 180px' : 'auto, 180px') : undefined}
 				alt=""
-				loading="lazy"
+				loading={first ? 'eager' : 'lazy'}
+				fetchpriority={first ? 'high' : undefined}
 				decoding="async"
 				class="art-img"
 				class:loaded

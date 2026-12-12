@@ -24,6 +24,37 @@ export default defineConfig({
 			}
 		})
 	],
+	environments: {
+		client: {
+			build: {
+				rolldownOptions: {
+					output: {
+						// Left alone, every component shared by two pages is a file of
+						// its own: Home asked for 54 scripts and 19 stylesheets, most
+						// under 2 KB, and on a phone each one is a round trip. What
+						// many pages share ships as two files instead: the libraries
+						// and Frog's own shared code. SvelteKit's own runtime stays
+						// out of it: the build looks for its entry as a chunk of its own.
+						codeSplitting: {
+							groups: [
+								{
+									name: 'vendor',
+									test: /[\\/]node_modules[\\/](?!@sveltejs[\\/]kit[\\/])/,
+									priority: 2
+								},
+								{
+									name: 'shared',
+									test: /[\\/]src[\\/]lib[\\/]/,
+									minShareCount: 6,
+									priority: 1
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	},
 	build: {
 		// Vite inlines files under 4 KB as data: URLs, which put the smallest
 		// font subsets into the CSS as data:font, and the deployed policy

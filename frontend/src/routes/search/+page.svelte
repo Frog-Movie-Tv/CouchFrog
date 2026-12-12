@@ -158,6 +158,8 @@
 	let booksPending = $state(false);
 	/** When to ask again while Open Library is still looking. */
 	const BOOKS_AGAIN = [1200, 2500, 5000, 8000];
+	/** How many cards of a list ask for their picture at once: a phone's first two rows. */
+	const FIRST = 6;
 	/** What shows before anything is typed: this week, or the best of all time. */
 	let list = $state<'trending' | 'top'>(start.get('list') === 'top' ? 'top' : 'trending');
 	let trending = $state<SearchItem[]>([]);
@@ -810,10 +812,11 @@
 	<title>{pageTitle('Search')}</title>
 </svelte:head>
 
-{#snippet titleCard(item: SearchItem)}
+{#snippet titleCard(item: SearchItem, first = false)}
 	{@const key = titleKey(item)}
 	<div class="result">
 		<Poster
+			{first}
 			kindBadge
 			menu={menuOf(item)}
 			kind={item.kind}
@@ -1194,7 +1197,10 @@
 				{#if topShown.length}
 					<section class="top" aria-label="Titles">
 						<Grid>
-							{#each topShown as item (titleKey(item))}{@render titleCard(item)}{/each}
+							{#each topShown as item, i (titleKey(item))}{@render titleCard(
+									item,
+									i < FIRST
+								)}{/each}
 						</Grid>
 						{#if !topOpen && top.length > TOP_FIRST}
 							<div class="more-row">
@@ -1233,23 +1239,23 @@
 				{/if}
 			{:else if tab === 'anime'}
 				<Grid>
-					{#each anime as item (titleKey(item))}{@render titleCard(item)}{/each}
+					{#each anime as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 				{@render showMore()}
 			{:else if tab === 'movies' || tab === 'shows'}
 				<Grid>
-					{#each tab === 'movies' ? films : shows as item (titleKey(item))}
-						{@render titleCard(item)}
+					{#each tab === 'movies' ? films : shows as item, i (titleKey(item))}
+						{@render titleCard(item, i < FIRST)}
 					{/each}
 				</Grid>
 				{@render showMore()}
 			{:else if tab === 'manga'}
 				<Grid>
-					{#each manga as item (titleKey(item))}{@render titleCard(item)}{/each}
+					{#each manga as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 			{:else if tab === 'books'}
 				<Grid>
-					{#each booksShown as item (titleKey(item))}{@render titleCard(item)}{/each}
+					{#each booksShown as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 				{#if booksPending}<p class="faint still">Books still loading…</p>{/if}
 			{:else}

@@ -22,9 +22,13 @@ In progress.
   of Jacob, Waiting for Godot, The Assault. A book is found with or without
   "The", by its main title without the subtitle, and recent books that
   list no language are found too.
-- **Book results are books.** Box sets and bundles of a whole series stay
-  out, a special printing counts as the book it is, and guides to a book
-  make way for the book itself. The best known book of a name comes first.
+- **Book results are books.** Box sets, trilogies sold as one volume and
+  bundles of a whole series stay out, as do movie guides and games made
+  around a book. A special printing counts as the book it is, and the best
+  known book of a name comes first.
+- **Quicker to open, most of all on a phone.** Pages draw sooner, and a
+  title's picture and the first search results load in a size that fits
+  the screen.
 - **Administrators can help someone back in.** Administration → People
   gives an account an email address and sends it a link to set a new
   password. The link goes to that address only.
