@@ -13,6 +13,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+## [2.1.0] — Rain Frog — 2026-12-12
+
+A few improvements and fixes.
+
 ### Improvements
 
 - **Books appear as you type.** Search lists books together with films and
@@ -1684,6 +1688,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.1.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.1.0
 [2.0.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.0.0
 [1.11.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.11.1
 [1.11.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v1.11.0
