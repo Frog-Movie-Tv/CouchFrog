@@ -15,9 +15,25 @@ In progress.
 
 ### Improvements
 
+- **Books appear as you type.** Search lists books together with films and
+  shows, and anything more Open Library knows lands a moment later.
+- **More books answer their name.** Translated novels are listed under
+  their English names, with the original beside it on the page: The Books
+  of Jacob, Waiting for Godot, The Assault. A book is found with or without
+  "The", by its main title without the subtitle, and recent books that
+  list no language are found too.
+- **Book results are books.** Box sets and bundles of a whole series stay
+  out, a special printing counts as the book it is, and guides to a book
+  make way for the book itself. The best known book of a name comes first.
 - **Administrators can help someone back in.** Administration → People
   gives an account an email address and sends it a link to set a new
   password. The link goes to that address only.
+
+### Fixes
+
+- A novel stays in search when a little-read manga shares its name.
+- A book cover that is a screenshot or a scan of two open pages is left
+  out, and the book shows its name instead.
 
 ## [2.0.0] — Tree Frog — 2026-12-11
 

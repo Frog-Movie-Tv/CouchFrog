@@ -540,9 +540,14 @@ export const api = {
 	 *  one call at a time, so it is asked once typing pauses (`MORE_PAUSE`). */
 	searchMore: (q: string, signal?: AbortSignal) =>
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
-	/** English books from Open Library, apart from the rest of a search. */
-	searchBooks: (q: string, signal?: AbortSignal) =>
-		get<{ books: SearchItem[]; pending?: boolean }>(`/api/search/books${qs({ q })}`, signal),
+	/** English books, apart from the rest of a search. `kept` asks only for
+	 *  the books already kept on the server, which answers at once; without it
+	 *  Open Library is asked too. `pending` says more is on its way. */
+	searchBooks: (q: string, signal?: AbortSignal, kept = false) =>
+		get<{ books: SearchItem[]; pending?: boolean }>(
+			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
+			signal
+		),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 

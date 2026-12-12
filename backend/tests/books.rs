@@ -18,8 +18,54 @@ use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
-/// Every SPARQL query Wikidata was asked.
+/// Every SPARQL query Wikidata was asked, and every search Open Library
+/// was, as `search:` and its words.
 type Asked = Arc<Mutex<Vec<String>>>;
+
+/// The whole Empyrean series sold as one, which Open Library lists beside
+/// the novel: a set is not a book.
+fn empyrean_set() -> Value {
+    json!({
+        "key": "/works/OL40000001W",
+        "title": "Empyrean Series, 3 Books Collection Set, Fourth Wing, Iron Flame, Onyx Storm",
+        "author_name": ["Rebecca Yarros"],
+        "author_key": ["OL7825177A"],
+        "first_publish_year": 2025,
+        "cover_i": 14999999,
+        "subject": ["book_set"],
+        "readinglog_count": 53,
+        "edition_count": 1,
+        "language": ["eng"],
+        "editions": { "docs": [{
+            "key": "/books/OL60000001M",
+            "title": "Empyrean Series, 3 Books Collection Set, Fourth Wing, Iron Flame, Onyx Storm",
+            "language": ["eng"], "publisher": ["Generic"]
+        }]}
+    })
+}
+
+/// A translated novel, filed the way Open Library files them: under the
+/// name it was written with, its English edition beside it.
+fn books_of_jacob() -> Value {
+    json!({
+        "key": "/works/OL20000001W",
+        "title": "Księgi Jakubowe",
+        "author_name": ["Olga Tokarczuk"],
+        "author_key": ["OL2700000A"],
+        "first_publish_year": 2014,
+        "cover_i": 12000001,
+        "subject": ["Fiction", "Historical fiction"],
+        "ratings_average": 4.1,
+        "ratings_count": 9,
+        "readinglog_count": 120,
+        "edition_count": 10,
+        "language": ["eng", "spa", "pol"],
+        "editions": { "docs": [{
+            "key": "/books/OL50000001M", "title": "The Books of Jacob", "cover_i": 12000002,
+            "language": ["eng"], "publisher": ["Fitzcarraldo Editions"]
+        }]}
+    })
+}
 
 fn fourth_wing() -> Value {
     json!({
@@ -42,12 +88,22 @@ fn fourth_wing() -> Value {
     })
 }
 
-async fn search(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+async fn search(
+    State(heard): State<Asked>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Json<Value> {
     let asked = q.get("q").cloned().unwrap_or_default();
+    heard.lock().unwrap().push(format!("search:{asked}"));
     // A German work that must never come back.
     let german = json!({ "key": "/works/OL5W", "title": "Kein Buch", "language": ["ger"] });
-    if asked.contains("OL29226517W") || asked.to_lowercase().contains("fourth") {
-        return Json(json!({ "docs": [fourth_wing(), german] }));
+    if asked.contains("OL29226517W") {
+        return Json(json!({ "docs": [fourth_wing()] }));
+    }
+    if asked.to_lowercase().contains("fourth") {
+        return Json(json!({ "docs": [fourth_wing(), empyrean_set(), german] }));
+    }
+    if asked.to_lowercase().contains("jacob") {
+        return Json(json!({ "docs": [books_of_jacob(), german] }));
     }
     Json(json!({ "docs": [german] }))
 }
@@ -222,8 +278,10 @@ async fn a_book_is_found_in_english_kept_on_the_bookshelf_and_read_by_the_chapte
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     };
     assert_eq!(status, StatusCode::OK, "{found}");
+    // The novel alone: Open Library also sent the series sold as one set.
     let books = found["books"].as_array().unwrap();
     assert_eq!(books.len(), 1, "{found}");
+    assert_eq!(books[0]["name"], json!("Fourth Wing"));
     assert_eq!(books[0]["kind"], json!("book"));
     assert_eq!(books[0]["openlibrary_id"], json!(29226517));
     assert_eq!(books[0]["authors"], json!(["Rebecca Yarros"]));
@@ -501,4 +559,99 @@ async fn a_goodreads_shelf_is_matched_by_isbn_then_by_name_and_lands_on_the_book
         json!("completed"),
         "{matched}"
     );
+}
+
+/// How often Open Library's search was asked.
+fn searches(h: &Harness) -> usize {
+    h.asked
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|q| q.starts_with("search:"))
+        .count()
+}
+
+#[tokio::test]
+async fn a_book_seen_before_answers_at_once_without_asking_open_library() {
+    let h = Harness::new().await;
+
+    // Nothing is kept yet: the quick question finds nothing, says more may
+    // come, and reaches nobody.
+    let (status, quick, _) = h
+        .send(
+            "GET",
+            "/api/search/books?q=books%20of%20jacob&kept=1",
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{quick}");
+    assert_eq!(quick["books"], json!([]), "{quick}");
+    assert_eq!(quick["pending"], json!(true), "{quick}");
+    assert_eq!(searches(&h), 0);
+
+    // The whole question asks Open Library, which files the novel under its
+    // Polish name: it is listed by the name its English edition carries.
+    let mut tries = 0;
+    let found = loop {
+        let (_, found, _) = h
+            .send("GET", "/api/search/books?q=books%20of%20jacob", None, None)
+            .await;
+        tries += 1;
+        if found["pending"] != json!(true) || tries == 10 {
+            break found;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    };
+    let books = found["books"].as_array().unwrap();
+    assert_eq!(books.len(), 1, "{found}");
+    assert_eq!(books[0]["name"], json!("The Books of Jacob"), "{found}");
+    assert_eq!(books[0]["authors"], json!(["Olga Tokarczuk"]));
+    let asked = searches(&h);
+    assert!(asked >= 1);
+
+    // Typed again letter by letter, or by its author, the kept book answers
+    // every time, more may still come, and Open Library hears none of it.
+    for typed in ["books%20of%20ja", "jacob%20tok", "tokarczuk", "ksiegi"] {
+        let (_, quick, _) = h
+            .send(
+                "GET",
+                &format!("/api/search/books?q={typed}&kept=1"),
+                None,
+                None,
+            )
+            .await;
+        assert_eq!(
+            quick["books"][0]["name"],
+            json!("The Books of Jacob"),
+            "{typed}: {quick}"
+        );
+        assert_eq!(quick["pending"], json!(true), "{typed}: {quick}");
+    }
+    assert_eq!(searches(&h), asked);
+
+    // The name Open Library answered is whole: nothing more is coming.
+    let (_, quick, _) = h
+        .send(
+            "GET",
+            "/api/search/books?q=books%20of%20jacob&kept=1",
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(quick["books"].as_array().unwrap().len(), 1, "{quick}");
+    assert_eq!(quick["pending"], json!(false), "{quick}");
+    assert_eq!(searches(&h), asked);
+
+    // A whole question for a name only the index knows shows the kept book
+    // at once and asks Open Library behind it.
+    let (_, first, _) = h
+        .send("GET", "/api/search/books?q=tokarczuk", None, None)
+        .await;
+    assert_eq!(
+        first["books"][0]["name"],
+        json!("The Books of Jacob"),
+        "{first}"
+    );
+    assert_eq!(first["pending"], json!(true), "{first}");
 }

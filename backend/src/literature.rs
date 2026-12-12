@@ -24,33 +24,46 @@
 //! 2. **Activity and low-content books** (`Why::Activity`): coloring books,
 //!    workbooks, word searches, blank journals and planners. Nothing in them
 //!    is read.
-//! 3. **Companions** (`Why::Companion`): summaries, study guides, CliffsNotes,
-//!    SparkNotes, teaching guides. They carry the name of the book they are
-//!    about, so they crowd every named search for it.
-//! 4. **Test preparation** (`Why::TestPrep`): SAT, GRE and exam books, and
+//! 3. **Sets** (`Why::Set`): several books sold as one, which is a product
+//!    and not a book: box sets, "3 Books Collection Set", "Books 1-3", a
+//!    name that is two names with a slash between (*The Passenger / Stella
+//!    Maris*). A search for *Fourth Wing* listed the whole Empyrean series
+//!    as a card beside the novel. Each book in a set is listed on its own.
+//!    A trilogy that is read as one book (*The Lord of the Rings*, *The New
+//!    York Trilogy*) is not a set: nothing in its name sells it as one.
+//! 4. **Companions** (`Why::Companion`): summaries, study guides, CliffsNotes,
+//!    SparkNotes, teaching guides, casebooks. They carry the name of the
+//!    book they are about, so they crowd every named search for it. `screen`
+//!    adds the ones only a list can show: a book whose name holds a listed
+//!    book's name and its author's (*Samuel Beckett's Waiting for Godot*,
+//!    by somebody else).
+//! 5. **Test preparation** (`Why::TestPrep`): SAT, GRE and exam books, and
 //!    anything from a house that publishes only those. Reissued every year,
 //!    read by nobody for its own sake.
-//! 5. **Textbooks and study aids by subject** (`Why::Textbook`): the provider
+//! 6. **Textbooks and study aids by subject** (`Why::Textbook`): the provider
 //!    files it under Textbooks or Study guides. A classic is filed there too,
 //!    because its school editions are (Hamlet, Julius Caesar and Pride and
 //!    Prejudice all are), so this rule never applies to a work that is also
 //!    filed as fiction, drama or poetry.
-//! 6. **Proceedings, government documents, catalogs, periodicals**
+//! 7. **Proceedings, government documents, catalogs, periodicals**
 //!    (`Why::Proceedings`, `Government`, `Catalog`, `Periodical`): records,
 //!    not reading. The three that go by a word in the name only apply to a
 //!    book hardly anyone has logged, since *The Canterbury Tales* is no
 //!    proceedings and the *Whole Earth Catalog* is a book.
-//! 7. **Manga, manhwa, manhua and light novels** (`Why::Manga`): AniList has
+//! 8. **Manga, manhwa, manhua and light novels** (`Why::Manga`): AniList has
 //!    them, with chapters and volumes, under Manga; here they would be listed
 //!    twice. By subject, or by a publisher that prints only those. Western
 //!    comics houses are not on that list, so *Batman: Year One* stays.
-//! 8. **Filler** (`Why::Filler`): from a print-on-demand imprint and hardly
+//! 9. **Filler** (`Why::Filler`): from a print-on-demand imprint and hardly
 //!    logged by anyone, or with more "editions" than readers. A self-published
 //!    book people do read (fifty logs) is a book like any other.
-//! 9. **Unread** (`Why::Unread`): nobody has logged or rated it. Most are a
-//!    second record of a book listed above them. `screen` keeps one when it
-//!    is exactly the name typed and no listed book has that name, so a small
-//!    press's book can still be found by its name.
+//! 10. **Unread** (`Why::Unread`): nobody has logged or rated it, and it has
+//!     been printed once or twice. Most are a second record of a book listed
+//!     above them. `screen` keeps one when it is exactly the name typed and
+//!     no listed book has that name, so a small press's book can still be
+//!     found by its name. A book with three editions or more is published
+//!     for real, whatever its record counts: Cormac McCarthy's *The
+//!     Passenger* stood at no logs and fourteen editions.
 //!
 //! A book already on the viewer's bookshelf is never left out, as everywhere
 //! else in search.
@@ -60,8 +73,8 @@
 //! A provider lists the same novel several times (five records of *The Great
 //! Gatsby*, two of *Go Set a Watchman*). After the rules, books with the same
 //! name and first author are one: the most read stays, with a cover before
-//! without. Edition words ("deluxe edition", "a novel") are not part of a
-//! name. Year is not asked: a reissue has another year and is the same work
+//! without. Edition words ("deluxe edition", "a novel") and a closing bracket
+//! ("(Wing and Claw Collection)") are not part of a name. Year is not asked: a reissue has another year and is the same work
 //! (two records of *Sapiens*, 2011 and 2015). What that costs is known: Open
 //! Library files several of Frank Miller's books as plain "Batman", and they
 //! become one card. Each is still found by its own name, which the edition
@@ -100,6 +113,7 @@ pub struct Book<'a> {
 pub enum Why {
     NotABook,
     Activity,
+    Set,
     Companion,
     TestPrep,
     Textbook,
@@ -117,6 +131,7 @@ impl Why {
         match self {
             Why::NotABook => "not-a-book",
             Why::Activity => "activity",
+            Why::Set => "set",
             Why::Companion => "companion",
             Why::TestPrep => "test-prep",
             Why::Textbook => "textbook",
@@ -186,9 +201,71 @@ const ACTIVITY: [&str; 26] = [
     "password book",
 ];
 
+/// Names of several books sold as one.
+const SETS: [&str; 22] = [
+    "box set",
+    "boxed set",
+    "boxset",
+    "collection set",
+    "books collection",
+    "book collection set",
+    "books set",
+    "book set",
+    "books box",
+    "book box",
+    "book bundle",
+    "books bundle",
+    "series set",
+    "series collection",
+    "complete series",
+    "trilogy set",
+    "trilogy collection",
+    "trilogy box",
+    "gift set",
+    "slipcase",
+    "volume set",
+    "volumes set",
+];
+
+/// What a provider files a set under.
+const SET_SUBJECTS: [&str; 3] = ["book set", "box set", "boxed set"];
+
+/// Whether a name counts books: "Books 1-3", "Books 1 to 4", "Set of 2
+/// Books", "3 Books Collection", "5 Book Set". `spaced` is the name folded.
+fn counts_books(spaced: &str) -> bool {
+    let words: Vec<&str> = spaced.split_whitespace().collect();
+    let number = |w: &str| !w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_digit());
+    let books = |w: &str| matches!(w, "books" | "novels");
+    words.windows(3).any(|w| {
+        // "books 1 3", "books 1 to 3" reads as "books 1 to".
+        (books(w[0]) && number(w[1]) && (number(w[2]) || matches!(w[2], "to" | "through" | "and")))
+            // "set of 2 books".
+            || (w[0] == "of" && number(w[1]) && books(w[2]))
+            // "3 books collection", "5 book set".
+            || (number(w[0])
+                && matches!(w[1], "books" | "book" | "novels")
+                && matches!(w[2], "collection" | "set" | "box" | "bundle" | "series"))
+    })
+}
+
+/// Whether a name is two books' names with a slash between ("The Passenger
+/// / Stella Maris"). A slash inside a word ("AC/DC", "Fate/Zero") is not.
+fn two_names(name: &str) -> bool {
+    name.split(" / ")
+        .filter(|part| !part.trim().is_empty())
+        .count()
+        >= 2
+}
+
 /// Names of books about a book. "Notes on" and "a study of" are not here:
 /// *Notes on a Scandal* is a novel and *A Study of History* is Toynbee's.
-const COMPANION: [&str; 20] = [
+const COMPANION: [&str; 26] = [
+    "approaches to teaching",
+    "casebook on",
+    "a casebook",
+    "critical essays on",
+    "critical interpretations",
+    "reader s guide to",
     "summary of",
     "summary and",
     "summary analysis",
@@ -358,6 +435,8 @@ const MILL_EDITIONS: i64 = 40;
 /// Logs under which a word in the name decides (proceedings, catalogs,
 /// periodicals).
 const HARDLY_READ: i64 = 50;
+/// Editions from which a book nobody has logged is still a published book.
+const PUBLISHED_EDITIONS: i64 = 3;
 
 /// Text as the rules compare it: its words, folded, between single spaces
 /// and with one at each end, so a phrase is found whole or not at all.
@@ -409,6 +488,13 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     if says(&names, &ACTIVITY) {
         return Some(Why::Activity);
     }
+    if says(&names, &SETS)
+        || is_or_starts(&subjects, &SET_SUBJECTS)
+        || names.iter().any(|n| counts_books(n))
+        || book.names.iter().any(|n| two_names(n))
+    {
+        return Some(Why::Set);
+    }
     if says(&names, &COMPANION) || book.names.iter().any(|n| headed_summary(n)) {
         return Some(Why::Companion);
     }
@@ -448,7 +534,7 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     if self_published && book.editions >= MILL_EDITIONS && book.readers < book.editions {
         return Some(Why::Filler);
     }
-    if book.readers < 2 && book.rated == 0 {
+    if book.readers < 2 && book.rated == 0 && book.editions < PUBLISHED_EDITIONS {
         return Some(Why::Unread);
     }
     None
@@ -486,7 +572,13 @@ const EDITION_WORDS: [&str; 22] = [
 fn work_key(item: &SearchItem) -> Option<(Vec<String>, String)> {
     let author = item.authors.first()?;
     let last = text::words(author).pop()?;
-    let name: Vec<String> = text::words(&item.name)
+    // Without a closing bracket: "Fourth Wing (Wing and Claw Collection)"
+    // is Fourth Wing.
+    let bare = match item.name.rfind('(') {
+        Some(at) if at > 0 && item.name.trim_end().ends_with(')') => &item.name[..at],
+        _ => item.name.as_str(),
+    };
+    let name: Vec<String> = text::words(bare)
         .into_iter()
         .filter(|w| !EDITION_WORDS.contains(&w.as_str()))
         .collect();
@@ -538,9 +630,43 @@ pub fn one_per_work(items: &mut Vec<SearchItem>) {
     }
 }
 
+/// Books about a listed book: the name holds that book's whole name and its
+/// author's last name, and somebody else wrote it (*Samuel Beckett's Waiting
+/// for Godot* by Harold Bloom, beside Beckett's play). Only a list can tell:
+/// alone, the name is a name like any other. A book on the bookshelf stays.
+fn without_books_about(items: &mut Vec<SearchItem>) {
+    let last_name = |i: &SearchItem| i.authors.first().and_then(|a| text::words(a).pop());
+    // (the book's name, its author's last name), for books with a name of
+    // their own: one word ("It", "Emma") is in too many other names.
+    let subjects: Vec<(String, String)> = items
+        .iter()
+        .filter_map(|i| {
+            let name = text::words(&i.name);
+            if name.len() < 2 {
+                return None;
+            }
+            Some((spaced(&name.join(" ")), last_name(i)?))
+        })
+        .collect();
+    items.retain(|i| {
+        if i.in_library.is_some() {
+            return true;
+        }
+        let name = spaced(&i.name);
+        let own = last_name(i);
+        !subjects.iter().any(|(about, author)| {
+            own.as_deref() != Some(author.as_str())
+                && name.len() > about.len()
+                && name.contains(about.as_str())
+                && name.contains(&format!(" {author} "))
+        })
+    });
+}
+
 /// The rules over a list: what `judge` left out goes, unless it is on the
 /// bookshelf; an unread book stays when it is exactly the name typed and no
-/// listed book has that name; then one card per work.
+/// listed book has that name; books about a listed book go; then one card
+/// per work.
 pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
     let typed = text::words(term);
     let exact = |i: &SearchItem| text::closeness(&i.name, &typed) == Closeness::Exact;
@@ -554,6 +680,7 @@ pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
             Some(why) => why == Why::Unread.as_str() && !named_and_listed && exact(i),
         }
     });
+    without_books_about(items);
     one_per_work(items);
 }
 
@@ -582,14 +709,57 @@ mod tests {
             "The Canterbury Tales",
             "Summary Justice",
             "The Map of Salt and Stars",
+            // Read as one book, and sold as one: not a set.
+            "The Lord of the Rings",
+            "The New York Trilogy",
+            "The Forsyte Saga",
+            "The Complete Sherlock Holmes",
+            "A Series of Unfortunate Events",
+            "The Book of Sand",
+            "Fate/Zero",
+            "50 Books to Read Before You Die",
         ] {
             assert_eq!(judge(&book(name)), None, "{name}");
         }
     }
 
     #[test]
+    fn several_books_sold_as_one_are_a_set() {
+        for name in [
+            "Empyrean Series, 3 Books Collection Set, Fourth Wing, Iron Flame, Onyx Storm, by Rebecca Yarros",
+            "Empyrean Serise, Fourth Wing and Iron Flame. Set of 2 Books",
+            "The Hunger Games Trilogy Box Set",
+            "Harry Potter Boxed Set: Books 1-7",
+            "A Court of Thorns and Roses Books 1 to 5",
+            "The Complete Series: Percy Jackson",
+            "The Passenger / Stella Maris",
+            "Six of Crows Duology 2 Books Collection",
+        ] {
+            assert_eq!(judge(&book(name)), Some(Why::Set), "{name}");
+        }
+        // Filed as one, whatever it is called.
+        let filed = Book {
+            subjects: vec!["book_set"],
+            ..book("The Empyrean")
+        };
+        assert_eq!(judge(&filed), Some(Why::Set));
+    }
+
+    #[test]
+    fn a_published_book_nobody_logged_is_still_a_book() {
+        let unlogged = |editions| Book {
+            readers: 0,
+            rated: 0,
+            editions,
+            ..book("The Passenger")
+        };
+        assert_eq!(judge(&unlogged(1)), Some(Why::Unread));
+        assert_eq!(judge(&unlogged(14)), None);
+    }
+
+    #[test]
     fn each_rule_names_what_it_left_out() {
-        let cases: [(&str, Why); 9] = [
+        let cases: [(&str, Why); 11] = [
             ("Summary of Project Hail Mary by Andy Weir", Why::Companion),
             ("Summary: Sapiens", Why::Companion),
             ("CliffsNotes on Lee's Go Set a Watchman", Why::Companion),
@@ -599,6 +769,11 @@ mod tests {
             ("Digital SAT Prep Plus 2024", Why::TestPrep),
             ("Princeton Review GRE Prep, 2025", Why::TestPrep),
             ("Study Guide: The Other Wes Moore", Why::Companion),
+            ("Casebook on Waiting for Godot", Why::Companion),
+            (
+                "Approaches to Teaching Beckett's Waiting for Godot",
+                Why::Companion,
+            ),
         ];
         for (name, why) in cases {
             assert_eq!(judge(&book(name)), Some(why), "{name}");
@@ -711,6 +886,74 @@ mod tests {
                 ("The Great Gatsby", 10.0)
             ]
         );
+    }
+
+    #[test]
+    fn a_special_printing_in_brackets_is_the_same_work() {
+        let mut items = vec![
+            item("Fourth Wing", "Rebecca Yarros", 2023, 3626.0),
+            item(
+                "Fourth Wing (Wing and Claw Collection)",
+                "Rebecca Yarros",
+                2025,
+                22.0,
+            ),
+            item("Iron Flame", "Rebecca Yarros", 2023, 2000.0),
+        ];
+        one_per_work(&mut items);
+        let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["Fourth Wing", "Iron Flame"]);
+    }
+
+    #[test]
+    fn a_book_about_a_listed_book_goes() {
+        let mut items = vec![
+            item("Waiting for Godot", "Samuel Beckett", 1952, 230.0),
+            item(
+                "Samuel Beckett's Waiting for Godot",
+                "Harold Bloom",
+                1987,
+                6.0,
+            ),
+            item(
+                "Samuel Beckett, Waiting for Godot",
+                "Lawrence Graver",
+                1989,
+                26.0,
+            ),
+            // The same name by somebody else is another book: it stays.
+            item("Waiting for Godot", "Thomas Cousineau", 1989, 8.0),
+            // The author's own longer name is his book.
+            item(
+                "Waiting for Godot: A Tragicomedy by Beckett",
+                "Samuel Beckett",
+                1954,
+                40.0,
+            ),
+        ];
+        screen(&mut items, "waiting for godot");
+        let found: Vec<(&str, &str)> = items
+            .iter()
+            .map(|i| (i.name.as_str(), i.authors[0].as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("Waiting for Godot", "Samuel Beckett"),
+                ("Waiting for Godot", "Thomas Cousineau"),
+                (
+                    "Waiting for Godot: A Tragicomedy by Beckett",
+                    "Samuel Beckett"
+                ),
+            ]
+        );
+        // A one-word name is in too many others to say anything.
+        let mut items = vec![
+            item("It", "Stephen King", 1986, 9000.0),
+            item("Stephen King: How He Wrote It", "A. Critic", 2001, 30.0),
+        ];
+        screen(&mut items, "it");
+        assert_eq!(items.len(), 2);
     }
 
     #[test]

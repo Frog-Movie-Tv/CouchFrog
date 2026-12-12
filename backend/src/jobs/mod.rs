@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 11] = [
+const JOBS: [Job; 12] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -111,6 +111,10 @@ const JOBS: [Job; 11] = [
     Job {
         name: "uptime",
         run: |s| Box::pin(async move { check_uptime(&s).await }),
+    },
+    Job {
+        name: "books",
+        run: |s| Box::pin(async move { read_books_ahead(&s).await }),
     },
 ];
 
@@ -437,6 +441,17 @@ pub async fn report_ops_failures(state: &AppState) -> anyhow::Result<Vec<(i64, u
         told.push((user_id, failures.len()));
     }
     Ok(told)
+}
+
+/// Read the best read books into the index, a page at a time, so a search
+/// answers from it (`openlibrary::index`). An instance that is not set up
+/// (no TMDB key, which is also how the test suites run) reads nothing ahead:
+/// it would only be calls nobody asked for.
+async fn read_books_ahead(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() {
+        return None;
+    }
+    Some(crate::openlibrary::index::fill_or_wait(state).await)
 }
 
 async fn credits(state: &AppState) -> Next {

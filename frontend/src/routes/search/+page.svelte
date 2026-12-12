@@ -150,13 +150,14 @@
 	let personFirst = $state(false);
 	let more = $state<MoreResults>(NONE);
 	let moreReady = $state(false);
-	/** English books from Open Library, asked apart: it is slower than TMDB. */
+	/** English books, asked apart: Open Library is slower than TMDB. The books
+	 *  the server keeps come at once; Open Library's are placed when they do. */
 	let books = $state<SearchItem[]>([]);
 	let booksReady = $state(false);
 	/** Open Library is taking its time; asked again shortly. */
 	let booksPending = $state(false);
-	/** When to ask Open Library again while it is still looking. */
-	const BOOKS_AGAIN = [2000, 4000, 8000];
+	/** When to ask again while Open Library is still looking. */
+	const BOOKS_AGAIN = [1200, 2500, 5000, 8000];
 	/** What shows before anything is typed: this week, or the best of all time. */
 	let list = $state<'trending' | 'top'>(start.get('list') === 'top' ? 'top' : 'trending');
 	let trending = $state<SearchItem[]>([]);
@@ -276,13 +277,18 @@
 		return () => clearTimeout(timer);
 	});
 
-	// Books once typing pauses, like the rest found by name.
+	// Books in two steps. The ones the server keeps are asked for with every
+	// key, like films and shows: that reaches no provider and answers at
+	// once. Open Library is asked once typing pauses, like the rest found by
+	// name, and what it adds is placed when it comes.
 	let booksToken = 0;
 	let askingBooks: AbortController | null = null;
+	let askingKept: AbortController | null = null;
 	$effect(() => {
 		const q = term.trim();
 		const mine = ++booksToken;
 		askingBooks?.abort();
+		askingKept?.abort();
 		if (!q) {
 			books = [];
 			booksReady = true;
@@ -291,6 +297,14 @@
 		booksReady = false;
 		booksPending = false;
 		let again: ReturnType<typeof setTimeout> | undefined;
+		const show = (found: SearchItem[]) => {
+			books = uniqueBy(found, titleKey);
+			booksFor = q;
+		};
+		const done = () => {
+			booksPending = false;
+			booksReady = true;
+		};
 		const ask = (tries: number) => {
 			const asking = new AbortController();
 			askingBooks = asking;
@@ -300,24 +314,42 @@
 					if (mine !== booksToken) return;
 					if (res.pending && tries < BOOKS_AGAIN.length) {
 						booksPending = true;
+						// Never an empty list over the kept books already shown.
+						if (res.books.length) show(res.books);
 						again = setTimeout(() => ask(tries + 1), BOOKS_AGAIN[tries]);
 						return;
 					}
-					books = uniqueBy(res.books, titleKey);
-					booksPending = false;
-					booksReady = true;
-					booksFor = q;
+					show(res.books);
+					done();
 				})
 				.catch((e) => {
 					if (mine !== booksToken || isAbort(e)) return;
-					books = [];
-					booksPending = false;
-					booksReady = true;
-					booksFor = q;
+					// What is on screen for these words stays.
+					if (booksFor !== q) show([]);
+					done();
 				});
 		};
 		const timer = setTimeout(() => ask(0), MORE_PAUSE);
+		const quick = setTimeout(() => {
+			const asking = new AbortController();
+			askingKept = asking;
+			api
+				.searchBooks(q, asking.signal, true)
+				.then((res) => {
+					// The whole answer may have come first: it stands.
+					if (mine !== booksToken || booksReady) return;
+					if (res.books.length || !res.pending) show(res.books);
+					if (!res.pending) {
+						clearTimeout(timer);
+						done();
+					}
+				})
+				.catch(() => {
+					// The whole answer is asked for anyway.
+				});
+		}, SEARCH_PAUSE);
 		return () => {
+			clearTimeout(quick);
 			clearTimeout(timer);
 			clearTimeout(again);
 		};
@@ -1219,6 +1251,7 @@
 				<Grid>
 					{#each booksShown as item (titleKey(item))}{@render titleCard(item)}{/each}
 				</Grid>
+				{#if booksPending}<p class="faint still">Books still loading…</p>{/if}
 			{:else}
 				<div class="cards">
 					{#if tab === 'people'}

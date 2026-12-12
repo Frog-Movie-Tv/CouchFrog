@@ -25,6 +25,13 @@ pub struct MoreQuery {
     pub q: String,
 }
 
+#[derive(Deserialize)]
+pub struct BooksQuery {
+    pub q: String,
+    /// Only what is kept here: Open Library is not asked. `1` or `true`.
+    pub kept: Option<String>,
+}
+
 /// How long a search waits for AniList's manga and characters, asked in one
 /// call. AniList is asked a couple of seconds apart, so this covers one turn
 /// in the queue behind a sync, and no more.
@@ -33,6 +40,11 @@ const ANILIST_WAIT: Duration = Duration::from_millis(3500);
 /// How long Books waits for AniList's manga, to leave them out: Books is
 /// already the slowest list, and a miss only shows a volume or two.
 const MANGA_FOR_BOOKS: Duration = Duration::from_millis(1500);
+
+/// The same wait when books Frog already keeps are answered at once, with
+/// Open Library still to come: long enough for an answer AniList gave
+/// before, which is kept a day, and no longer.
+const MANGA_FOR_BOOKS_NOW: Duration = Duration::from_millis(120);
 
 /// People, characters, studios and manga for one search, each list on its own
 /// so a slow or failing source leaves the others standing.
@@ -129,43 +141,141 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         .collect())
 }
 
-/// English books from Open Library, marked with what is on the bookshelf
-/// already. Its own request: Open Library is slower than TMDB, and the rest
-/// of a search does not wait for it.
+/// English books by name, marked with what is on the bookshelf already. Its
+/// own request: Open Library is slower than TMDB, and the rest of a search
+/// does not wait for it.
+///
+/// The books Frog keeps (`openlibrary::index`) answer first, in
+/// milliseconds. When Open Library has answered this name in the last week
+/// the two are one list and that is all. Otherwise it is asked behind the
+/// answer: with kept books to show, they go out at once marked `pending`,
+/// and the page asks again for the whole list; with none, the request waits
+/// `BOOKS_WAIT` for Open Library as it always did.
+///
+/// `kept` asks for what is here and nothing more, which the page does on
+/// every key, as it does for films: no provider is reached, so a name typed
+/// letter by letter costs Open Library and AniList nothing.
 pub async fn books(
     viewer: Viewer,
     State(state): State<AppState>,
-    Query(q): Query<MoreQuery>,
+    Query(q): Query<BooksQuery>,
 ) -> AppResult<Json<Value>> {
     let term = crate::routes::search::checked_term(&q.q)?;
     if term.chars().count() < 2 {
         return Ok(Json(json!({ "books": [] })));
     }
+    let user_id = viewer.user_id();
+    let kept = match crate::openlibrary::index::named(&state.pool, term).await {
+        Ok(kept) => kept,
+        Err(e) => {
+            tracing::warn!(error = %e, "book index not read");
+            Vec::new()
+        }
+    };
+    let asked = crate::openlibrary::kept_search(&state, term).await?;
+    if matches!(q.kept.as_deref(), Some("1" | "true")) {
+        let pending = asked.is_none();
+        let docs = merged(asked.unwrap_or_default(), kept);
+        let found = shown(&state, user_id, term, docs, None).await?;
+        return Ok(Json(json!({ "books": found, "pending": pending })));
+    }
+    if let Some(asked) = asked {
+        let named = manga_named(&state, term, MANGA_FOR_BOOKS).await;
+        let found = shown(&state, user_id, term, merged(asked, kept), named).await?;
+        return Ok(Json(json!({ "books": found })));
+    }
+    if !kept.is_empty() {
+        // Open Library is asked behind this answer, and kept.
+        let asking = asking_books(&state, term, user_id);
+        let named = manga_named(&state, term, MANGA_FOR_BOOKS_NOW).await;
+        let found = shown(&state, user_id, term, kept.clone(), named).await?;
+        if !found.is_empty() {
+            return Ok(Json(json!({ "books": found, "pending": true })));
+        }
+        // Nothing kept answers after all: wait as for a name never seen.
+        let (asked, named) = tokio::join!(
+            waited(asking, term),
+            manga_named(&state, term, MANGA_FOR_BOOKS)
+        );
+        let Some(asked) = asked? else {
+            return Ok(Json(json!({ "books": [], "pending": true })));
+        };
+        let found = shown(&state, user_id, term, merged(asked, kept), named).await?;
+        return Ok(Json(json!({ "books": found })));
+    }
     // Open Library lists manga too, often a card a volume: those are
     // AniList's, and go to Manga. Its name search is kept a day, so this is
     // most often the answer `more` already had.
-    let (found, named) = tokio::join!(
-        books_within(&state, term),
-        timeout(MANGA_FOR_BOOKS, by_name(&state, term))
+    let (asked, named) = tokio::join!(
+        waited(asking_books(&state, term, user_id), term),
+        manga_named(&state, term, MANGA_FOR_BOOKS)
     );
-    let Some(found) = found? else {
+    let Some(asked) = asked? else {
         return Ok(Json(json!({ "books": [], "pending": true })));
     };
-    let mut found = found;
-    let manga = match named {
-        Ok(Some(named)) => anilist::media::manga_found(&state, &named, term)
+    let found = shown(&state, user_id, term, asked, named).await?;
+    Ok(Json(json!({ "books": found })))
+}
+
+/// AniList's answer for a name when it comes within `wait`, to tell which
+/// books are manga.
+async fn manga_named(state: &AppState, term: &str, wait: Duration) -> Option<Value> {
+    timeout(wait, by_name(state, term)).await.ok().flatten()
+}
+
+/// Open Library's documents for a name with the kept ones it did not send
+/// after them, each work once. Open Library's own are the newer.
+fn merged(asked: Vec<Value>, kept: Vec<Value>) -> Vec<Value> {
+    let mut docs = asked;
+    for doc in kept {
+        if !docs.iter().any(|d| d["key"] == doc["key"]) {
+            docs.push(doc);
+        }
+    }
+    docs
+}
+
+/// Open Library's documents as the cards a search lists, best answer first.
+/// `named` is AniList's answer for the name, when there is one.
+async fn shown(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    docs: Vec<Value>,
+    named: Option<Value>,
+) -> AppResult<Vec<SearchItem>> {
+    let mut found = crate::openlibrary::listed(&docs);
+    let mut manga = match named {
+        Some(named) => anilist::media::manga_found(state, &named, term)
             .await
             .unwrap_or_default(),
-        _ => Vec::new(),
+        None => Vec::new(),
     };
-    crate::routes::search::listed(&state, viewer.user_id(), &mut found, term).await?;
+    // Only manga the Manga list shows: a book gives way to the manga it is
+    // a record of, not to anything AniList has by that name. Min Jin Lee's
+    // *Pachinko* was gone for a manga too little read to be listed at all.
+    if crate::routes::search::listed(state, user_id, &mut manga, term)
+        .await
+        .is_err()
+    {
+        manga.clear();
+    }
+    crate::routes::search::listed(state, user_id, &mut found, term).await?;
     // What is no literature goes first, so a summary that carries the
     // book's name is not what decides which names answer.
     crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
     crate::ranking::mark(&mut found, term);
-    Ok(Json(json!({ "books": found })))
+    // Two sources in one list have no order of their own: the best answer
+    // first, and for equals the order they came in.
+    found.sort_by(|a, b| {
+        b.rank
+            .unwrap_or(0.0)
+            .partial_cmp(&a.rank.unwrap_or(0.0))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    Ok(found)
 }
 
 /// How long a search waits to hear whether a studio has any titles.
@@ -180,45 +290,56 @@ const BOOKS_WAIT: Duration = Duration::from_millis(1500);
 /// runs waits for it rather than queueing a second call behind the first.
 static ASKING_BOOKS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-/// Open Library's books for a name, or `None` when they take longer than
-/// `BOOKS_WAIT`.
-async fn books_within(state: &AppState, term: &str) -> AppResult<Option<Vec<SearchItem>>> {
-    let key = term.to_lowercase();
-    let running = ASKING_BOOKS
+/// A search of Open Library under way, or the wait for one someone else
+/// started.
+type Asking = tokio::task::JoinHandle<AppResult<Option<Vec<Value>>>>;
+
+fn is_asking(key: &str) -> bool {
+    ASKING_BOOKS
         .lock()
-        .map(|a| a.contains(&key))
-        .unwrap_or(false);
-    if running {
-        // Someone's search for this is under way: wait for it to be kept.
-        let until = tokio::time::Instant::now() + BOOKS_WAIT;
-        while ASKING_BOOKS
-            .lock()
-            .map(|a| a.contains(&key))
-            .unwrap_or(false)
-        {
-            if tokio::time::Instant::now() >= until {
-                return Ok(None);
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
+        .map(|a| a.iter().any(|k| k == key))
+        .unwrap_or(false)
+}
+
+/// Ask Open Library for a name on a task of its own, which goes on whether
+/// or not anyone waits for it, and keeps what it finds. When the name is
+/// being asked about already, the task waits for that one to be kept
+/// instead of queueing a second call. Its answer is `None` when the account
+/// moved on to another name before Open Library was reached.
+fn asking_books(state: &AppState, term: &str, user_id: i64) -> Asking {
+    let key = term.to_lowercase();
+    let running = is_asking(&key);
+    if !running {
+        if let Ok(mut asking) = ASKING_BOOKS.lock() {
+            asking.push(key.clone());
         }
-    } else if let Ok(mut asking) = ASKING_BOOKS.lock() {
-        asking.push(key.clone());
     }
-    let (owned, typed, mine) = (state.clone(), term.to_string(), !running);
-    let asked = tokio::spawn(async move {
-        let found = crate::openlibrary::search(&owned, &typed).await;
-        if mine {
-            if let Ok(mut asking) = ASKING_BOOKS.lock() {
-                asking.retain(|k| *k != typed.to_lowercase());
+    // A visitor's searches are nobody's in particular: each is made.
+    let asker = (user_id != crate::auth::NOBODY).then_some(user_id);
+    let (owned, typed) = (state.clone(), term.to_string());
+    tokio::spawn(async move {
+        if running {
+            while is_asking(&key) {
+                tokio::time::sleep(Duration::from_millis(100)).await;
             }
+            return crate::openlibrary::kept_search(&owned, &typed).await;
+        }
+        let found = crate::openlibrary::search_docs(&owned, &typed, asker).await;
+        if let Ok(mut asking) = ASKING_BOOKS.lock() {
+            asking.retain(|k| *k != key);
         }
         found
-    });
-    match timeout(BOOKS_WAIT, asked).await {
-        Ok(Ok(found)) => found.map(Some),
+    })
+}
+
+/// Open Library's answer when it comes within `BOOKS_WAIT`, else `None`:
+/// the search goes on behind.
+async fn waited(asking: Asking, term: &str) -> AppResult<Option<Vec<Value>>> {
+    match timeout(BOOKS_WAIT, asking).await {
+        Ok(Ok(found)) => found,
         Ok(Err(e)) => {
             if let Ok(mut asking) = ASKING_BOOKS.lock() {
-                asking.retain(|k| *k != key);
+                asking.retain(|k| *k != term.to_lowercase());
             }
             Err(AppError::Books(format!("book search stopped: {e}")))
         }

@@ -191,12 +191,17 @@ pub async fn cached_image(
             'L'
         };
         let base = state.config.books.covers_url.trim_end_matches('/');
-        return remote_image(
+        let found = remote_image(
             state,
             &format!("openlibrary/{cover}-{letter}"),
             &format!("{base}/b/id/{cover}-{letter}.jpg?default=false"),
         )
-        .await;
+        .await?;
+        // Anyone can upload a cover there, and some are no cover at all.
+        if !cover_shaped(&found.1) {
+            return Err(AppError::NotFound("no such picture".into()));
+        }
+        return Ok(found);
     }
     // Title logos from fanart.tv, for titles TMDB has none for.
     if let Some(rest) = trimmed.strip_prefix("fanart/") {
@@ -229,6 +234,30 @@ pub async fn cached_image(
     let (content_type, bytes) = state.tmdb.fetch_image(size, &path).await?;
     keep(&state.pool, &key, &content_type, &bytes).await;
     Ok((content_type, bytes))
+}
+
+/// How narrow and how wide a book's cover is, as width over height. Books
+/// run from about 0.55 (a tall pocket) to 1.3 (a picture book lying down).
+const COVER_NARROWEST: f64 = 0.5;
+const COVER_WIDEST: f64 = 1.6;
+
+/// Whether a picture has the shape of a book's cover. Open Library's covers
+/// are uploaded by its readers, and a screenshot of a phone (a post about
+/// the book, twice as tall as wide) or a scan of two open pages was shown as
+/// one. Only the picture's header is read. One that cannot be read is left
+/// to the browser.
+fn cover_shaped(bytes: &[u8]) -> bool {
+    let size = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok());
+    match size {
+        Some((width, height)) if height > 0 => {
+            let shape = f64::from(width) / f64::from(height);
+            (COVER_NARROWEST..=COVER_WIDEST).contains(&shape)
+        }
+        _ => true,
+    }
 }
 
 /// AniList keeps a cover in three sizes, in three folders with the same
@@ -487,7 +516,7 @@ pub async fn evict(pool: &SqlitePool, budget: i64, now: DateTime<Utc>) -> AppRes
 
 #[cfg(test)]
 mod slim_tests {
-    use super::{fit, fit_width, slim, sniff, HEAVY_PNG};
+    use super::{cover_shaped, fit, fit_width, slim, sniff, HEAVY_PNG};
     use image::{ImageFormat, Rgba, RgbaImage};
 
     /// A PNG too noisy to compress, so it is heavy at a small size.
@@ -543,6 +572,26 @@ mod slim_tests {
         // Already narrow enough: only what `slim` would do.
         let (_, bytes) = fit("image/png".into(), cover.clone(), 500);
         assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 460);
+    }
+
+    #[test]
+    fn a_screenshot_is_not_a_cover() {
+        let picture = |width: u32, height: u32| {
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            RgbaImage::from_pixel(width, height, Rgba([40, 40, 40, 255]))
+                .write_to(&mut bytes, ImageFormat::Png)
+                .unwrap();
+            bytes.into_inner()
+        };
+        // A paperback, a tall pocket and a picture book are covers.
+        assert!(cover_shaped(&picture(200, 300)));
+        assert!(cover_shaped(&picture(165, 290)));
+        assert!(cover_shaped(&picture(300, 240)));
+        // A phone's screen and two open pages are not.
+        assert!(!cover_shaped(&picture(108, 234)));
+        assert!(!cover_shaped(&picture(400, 200)));
+        // What cannot be read is the browser's to judge.
+        assert!(cover_shaped(b"not a picture"));
         // A see-through picture keeps its size and its transparency.
         let logo = noisy_sized(460, 200, 128);
         let (content_type, bytes) = fit("image/png".into(), logo.clone(), 342);
