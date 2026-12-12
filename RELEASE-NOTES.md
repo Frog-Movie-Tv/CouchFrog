@@ -16,7 +16,9 @@ In progress.
 ### Improvements
 
 - **Books appear as you type.** Search lists books together with films and
-  shows, and anything more Open Library knows lands a moment later.
+  shows, and anything more Open Library knows lands a moment later. Every
+  English book with fifty or more readers there answers at once, not only
+  the best known.
 - **More books answer their name.** Translated novels are listed under
   their English names, with the original beside it on the page: The Books
   of Jacob, Waiting for Godot, The Assault. A book is found with or without
@@ -24,18 +26,21 @@ In progress.
   list no language are found too.
 - **Book results are books.** Box sets, trilogies sold as one volume and
   bundles of a whole series stay out, as do movie guides and games made
-  around a book. A special printing counts as the book it is, and the best
+  around a book, its summaries, journals and workbooks, and a copy of it
+  listed under someone else's name. A special printing counts as the book it is, and the best
   known book of a name comes first.
 - **Quicker to open, most of all on a phone.** Pages draw sooner, and a
   title's picture and the first search results load in a size that fits
-  the screen.
+  the screen. A page asks for what it shows while it is still loading, and
+  long pages are built as you reach them.
 - **Administrators can help someone back in.** Administration → People
   gives an account an email address and sends it a link to set a new
   password. The link goes to that address only.
 
 ### Fixes
 
-- A novel stays in search when a little-read manga shares its name.
+- A novel stays in search when a little-read manga shares its name, and a
+  much-read one whatever shares it: Babel and 1984 answer their names.
 - A book cover that is a screenshot or a scan of two open pages is left
   out, and the book shows its name instead.
 

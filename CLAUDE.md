@@ -1024,10 +1024,13 @@ part you are about to touch; change it when the code changes.
   search document, the words it is found by, its readers), and a job reads
   the best read books ahead, a page of a hundred a minute: the best read of
   the last two years (12 pages, again every 7 days) and every English work
-  with a hundred logs or more (about 8,500, again every 45 days). The second
-  list is asked with `readinglog_count:[100 TO *]` on purpose: sorted over
+  with fifty logs or more (20,484 on 2026-12-12, again every 45 days; a
+  hundred logs was 8,500, and twenty would be 61,969, more than the index
+  holds). The second
+  list is asked with `readinglog_count:[50 TO *]` on purpose: sorted over
   all 23 million English works with editions, Open Library gives up with a
-  503 after ten seconds. An empty page ends a list only when it lies past
+  503 after ten seconds. It is the list `known`; `read` was the same with a
+  floor of a hundred, and its row in `book_index_list` is read by nothing. An empty page ends a list only when it lies past
   the list's last work (`past_the_end`); Open Library also answers a search
   it gave up on with nothing, which once closed a list at page one. The
   index holds what a search would list (English, with a cover, kept by the
@@ -1085,7 +1088,27 @@ part you are about to touch; change it when the code changes.
   twenty times as much, because "Home" is in The Home Cookbook. The New
   York Trilogy and The Complete Sherlock Holmes stay: nothing beside them
   says they are sets. A count written out is read too (Books One to
-  Four). A translated work takes its English edition's name, tidied
+  Four). Two more shapes go there: a much-read listed book's name plus a
+  part word by its own author (The Way of Kings, Part One), and a row of
+  three names split by commas that starts with a listed one (Ugly Love,
+  Maybe Someday, and Maybe Not). What Open Library's readers log by
+  mistake goes too, found on 2026-12-12 by asking for fifty much-read
+  books: a record named for its binding ("Paperback - the Silent Patient",
+  by someone else, 188 logs, an Instagram screenshot for a cover), a
+  listed book's name plus copy words under another author when the real
+  one is read twenty times as much ("Atomic Habits | Phil GRAHAM"), a name
+  that starts with a stray colon, a name with lines pasted under it (the
+  first line is kept, `openlibrary::tidy`), and journals, workbooks,
+  summaries and screenplays of a listed book (`AROUND`). Two records of
+  one book whose author's last name is a letter apart are one work
+  (Paula Hawkins, Paula Hawkings; `same_author`, names of five letters
+  and up). Two rules were too eager and were narrowed: a work with a
+  CD-ROM among its editions was read as not a book, which hid 1984 (now
+  only when no edition is a book, `BOOK_FORMS`), and a book sharing a
+  manga's name left for Manga even when it is much read itself, which hid
+  R. F. Kuang's Babel (a book with a hundred logs and no series stays,
+  `quality::READ_AS_A_BOOK`). Still listed, on purpose: a real book by
+  someone else under the same name, lower down. A translated work takes its English edition's name, tidied
   (`openlibrary::tidy`). A cover shaped like a screenshot or two open
   pages is refused (`images::cover_shaped`, width to height outside 0.5
   to 1.6) and the card draws the name. In the ranking a book's name is
@@ -1163,18 +1186,73 @@ part you are about to touch; change it when the code changes.
   (before, one run: 47, 47, 36, 39); desktop Home 80 and 79, a title 87
   and 78. No stylesheet holds back the first paint any more, and Home asks
   for 26 scripts. The spread between runs is as large as the gain, for the
-  reason below.
-- **Lighthouse's phone score here is mostly the test browser starting.**
-  Looked into on 2026-12-12: the long "unattributable" task that sinks
-  Total Blocking Time (up to 4.6 s as the phone profile counts it) is the
-  fresh browser compiling its graphics pipelines for the first frames,
-  about 56 of them and 4.8 s of worker time on this laptop with turbo off,
-  which the main thread waits on when the old tab shuts down. A plain page
-  and a page with frosted bars both score 100 on the same machine; turning
-  off blur, filters, masks, shadows, animations or gradients here changed
-  nothing beyond the noise (the same page scores 58 to 78 run to run). So
-  it is not fixed in CSS, and a number from this laptop says little: check
-  the live site with PageSpeed Insights instead.
+  reasons below.
+- **A page draws before its scripts, and only what is near the screen**
+  (`scripts/inline-css.mjs`, `seo.rs`, `lib/pace.ts`, `Later.svelte`,
+  `Rail.svelte`). A second round on 2026-12-12, after reading how
+  Lighthouse's phone profile reaches its numbers: it replays the load on a
+  slow line and counts every request of high priority that ended before
+  the first paint as holding that paint back, and every task after it as
+  blocking. Six things came of it. (1) The build marks the script preloads
+  `fetchpriority="low"` (`lowered`), and the page's preloaded API calls
+  are low as well: they still load beside the page, but the first paint is
+  not counted as waiting for 20 scripts. (2) The app starts after the
+  first frame (`paintFirst`): with its scripts already there it used to
+  start before anything was drawn. The page allows its one inline script
+  by hash (`csp` in vite.config.ts), so the build writes the hash again;
+  with the old hash the page stays on its mark, which is what the first
+  try did. (3) The server names the page's first API call in its head
+  (`seo::first_asks`: `/api/front` for a visitor's front page, `/api/home`
+  with a session cookie, `/api/t/{id}` on a title), so the answer is
+  there when the scripts are, as `/api/auth/status` already was; the page
+  answers `Vary: Cookie` for it. Only what a page always reads is named:
+  an unused preload is a wasted request and a console warning. (4) A
+  visitor's front page arrives with its heading in it (`front_heading`,
+  `#splash.front` in app.html, `.front-title` in app.css), under the mark,
+  where the hero puts both, and `Landing.svelte` moves that very element
+  into the hero. The page's largest words are then drawn with the first
+  paint instead of after every script. Two things had to hold for the
+  browser to count it once: the heading is set in the text face under a
+  name of its own with `font-display: block` (`withFrontFace`), because
+  drawn first in a stand-in face it was smaller and the app's heading
+  counted as a new, larger one; and on that page the app waits for the
+  browser's word that the heading is on screen. (5) On a first load the
+  parts under a page's top are drawn in turns, one per task (`Later`),
+  and a part far down (it holds its `room`, or a skeleton row) only when
+  it comes within 600 px of the screen or someone touches the page: a
+  visitor's phone draws no row of posters until they scroll, where it
+  drew ten. A reload, a step back, a link to `#a-place` and every page
+  opened from inside the app draw whole, as before: those return to a
+  scroll position. (6) A row is `content-visibility: auto`, so one that is
+  drawn but off screen is not laid out, and it measures itself for its
+  arrows only when it comes near (`IntersectionObserver`): asking a
+  skipped row for its width lays it out after all. The row is as wide as
+  the screen with the gutter as its own padding, because a skipped row
+  clips to its box and the track bleeds to the edge. The zip reader
+  (fflate) stays out of the shared libraries file: every page carried it
+  for the import page's sake. Lighthouse's phone profile after it, same
+  laptop, one run: landing 69, Home 55, a title 52, search 56 (the round
+  before: 67, 48, 46, 53); desktop Home 81, a title 93 (79, 78). Per
+  metric on the front page: first paint 2.7 s to 1.8, largest paint 4.5 s
+  to 3.3, and the main thread's own work on opening it from about 600 ms
+  to 320 (a trace in Edge, not Lighthouse).
+- **What Lighthouse on this laptop cannot say.** Three things here are
+  the machine's and not the site's, found on 2026-12-12. Kaspersky
+  unpacks every page served over plain HTTP to write its script in, so
+  Lighthouse sees the page as 118 kB where a browser without it gets
+  24 kB compressed (`uses-text-compression` fails for it): on the slow
+  line it replays, that is half a second on the first and the largest
+  paint. Everything goes over HTTP/1.1. And a fresh browser's first
+  frames wait on its graphics process: a task of about a second as the
+  phone profile counts it, with no script of the site's in it
+  ("Unattributable"), which was most of the front page's blocking time
+  (940 ms) once the first paint came early enough for it to count. An
+  earlier note here said the phone score was "mostly the test browser
+  starting"; that was right for the blocking time only. The first and
+  largest paint were lost in the site's own load chain, and the round
+  above is what that gave. A plain page scores 100 on the same machine,
+  and the same page scores 58 to 78 from run to run, so compare several
+  runs, and check the live site with PageSpeed Insights.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.
