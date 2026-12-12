@@ -786,7 +786,14 @@ fn without_sets_of_listed(items: &mut Vec<SearchItem>, names: &[Listed]) {
             if same_author && says_set(&left) {
                 return false;
             }
-            if other.len() >= 2 || *others_readers >= readers.max(1.0) * FAR_BETTER_READ {
+            let far_better_read = *others_readers >= readers.max(1.0) * FAR_BETTER_READ;
+            // A set under another name: "Trilogía Nacidos de la bruma
+            // [Mistborn]" beside Mistborn, which ninety times as many read.
+            let names_a_set = left.iter().any(|w| SET_WORDS.contains(&w.as_str()));
+            if same_author && far_better_read && names_a_set {
+                return false;
+            }
+            if other.len() >= 2 || far_better_read {
                 let rest = format!(" {} ", left.join(" "));
                 if AROUND.iter().any(|p| rest.contains(&format!(" {p} "))) {
                     return false;
@@ -1167,6 +1174,20 @@ mod tests {
         let before = names(&items);
         screen(&mut items, "trilogy");
         assert_eq!(names(&items), before);
+
+        // A set under a translated name still names the book it starts with.
+        let mut items = vec![
+            item("Mistborn", "Brandon Sanderson", 2006, 1630.0),
+            item(
+                "Trilogía Nacidos de la bruma [Mistborn]",
+                "Brandon Sanderson",
+                2021,
+                18.0,
+            ),
+            item("Mistborn: Secret History", "Brandon Sanderson", 2016, 200.0),
+        ];
+        screen(&mut items, "mistborn");
+        assert_eq!(names(&items), ["Mistborn", "Mistborn: Secret History"]);
 
         // An article is no set word: "The Great Gatsby" beside a record
         // filed as "Great Gatsby" is the novel itself.
