@@ -210,7 +210,7 @@ const LISTS: [List; 2] = [
     },
     List {
         name: "read",
-        pages: 80,
+        pages: 90,
         again_days: 45,
     },
 ];
@@ -233,7 +233,10 @@ fn list_query(list: &List) -> String {
                 year + 1
             )
         }
-        _ => "language:eng".to_string(),
+        // With a floor: asked for the best read of all 23 million English
+        // works, with their editions, Open Library gives up after ten
+        // seconds (503). A hundred logs leaves about 8,500 and answers.
+        _ => "language:eng readinglog_count:[100 TO *]".to_string(),
     }
 }
 

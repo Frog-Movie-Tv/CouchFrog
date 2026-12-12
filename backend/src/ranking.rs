@@ -149,8 +149,10 @@ const NAMESAKE: f64 = 20.0;
 /// stand over the books people mean. "harry potter" is also the name of a
 /// film tie-in with 311 logs, and it stood over *Harry Potter and the
 /// Philosopher's Stone* with 25,000: such a namesake is ranked as a name
-/// that starts with the words, where reach decides. Call after `mark`. A
-/// book on the bookshelf keeps its place.
+/// that starts with the words, where reach decides. The best answer is
+/// any book holding the words: for "sherlock holmes" it is *The Adventures
+/// of Sherlock Holmes*. Call after `mark`. A book on the bookshelf keeps
+/// its place.
 pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
     let typed = text::words(term);
     if typed.is_empty() {
@@ -159,7 +161,7 @@ pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
     let readers = |i: &SearchItem| i.popularity.unwrap_or(0.0);
     let best = items
         .iter()
-        .filter(|i| closeness_of(i, &typed) <= Closeness::Starts)
+        .filter(|i| closeness_of(i, &typed) <= Closeness::AllWords)
         .map(readers)
         .fold(0.0, f64::max);
     for item in items.iter_mut() {

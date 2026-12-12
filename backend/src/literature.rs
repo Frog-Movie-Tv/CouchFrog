@@ -779,6 +779,10 @@ fn without_sets_of_listed(items: &mut Vec<SearchItem>, names: &[Listed]) {
         let readers = i.popularity.unwrap_or(0.0);
         let mut held: Vec<&Vec<String>> = Vec::new();
         for (other, author, others_readers) in names {
+            // Its own name without the article is no other book.
+            if name.get(1..) == Some(&other[..]) {
+                continue;
+            }
             let Some(left) = beyond(&name, other) else {
                 continue;
             };
@@ -820,23 +824,33 @@ const FAR_BETTER_READ: f64 = 20.0;
 /// many logged the book.
 type Listed = (Vec<String>, Option<String>, f64);
 
-/// The names a list holds: whole, and before a colon when it has one.
+/// The names a list holds: whole, before a colon when it has one, and
+/// without a leading article when two words or more are left, since a
+/// tie-in puts its own word there (*The Unofficial Hunger Games Cookbook*).
+/// One word is not enough to go by: *The Help* would answer for every
+/// self-help guide.
 fn names_listed(items: &[SearchItem]) -> Vec<Listed> {
-    let mut names = Vec::new();
+    let mut names: Vec<Listed> = Vec::new();
     for i in items {
         let author = i.authors.first().and_then(|a| text::words(a).pop());
         let readers = i.popularity.unwrap_or(0.0);
         let whole = text::words(&i.name);
+        let mut said = vec![whole.clone()];
         if let Some((head, _)) = i.name.split_once(':') {
-            let head = text::words(head);
-            if !head.is_empty() && head != whole {
-                names.push((head, author.clone(), readers));
-            }
+            said.push(text::words(head));
         }
-        if !whole.is_empty() {
-            names.push((whole, author, readers));
+        for name in said {
+            if name.is_empty() {
+                continue;
+            }
+            let article = matches!(name[0].as_str(), "the" | "a" | "an");
+            if article && name.len() >= 3 {
+                names.push((name[1..].to_vec(), author.clone(), readers));
+            }
+            names.push((name, author.clone(), readers));
         }
     }
+    names.dedup();
     names
 }
 
@@ -1174,6 +1188,21 @@ mod tests {
         let before = names(&items);
         screen(&mut items, "trilogy");
         assert_eq!(names(&items), before);
+
+        // A tie-in puts its own word where the book has its article.
+        let mut items = vec![
+            item("The Hunger Games", "Suzanne Collins", 2008, 8719.0),
+            item(
+                "The Unofficial Hunger Games Cookbook",
+                "Emily Ansara Baines",
+                2011,
+                8.0,
+            ),
+            item("Hunger Games Trilogy", "Suzanne Collins", 2010, 300.0),
+            item("Catching Fire", "Suzanne Collins", 2009, 5000.0),
+        ];
+        screen(&mut items, "the hunger games");
+        assert_eq!(names(&items), ["The Hunger Games", "Catching Fire"]);
 
         // A set under a translated name still names the book it starts with.
         let mut items = vec![
