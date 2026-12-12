@@ -1096,8 +1096,8 @@ part you are about to touch; change it when the code changes.
   books: a record named for its binding ("Paperback - the Silent Patient",
   by someone else, 188 logs, an Instagram screenshot for a cover), a
   listed book's name plus copy words under another author when the real
-  one is read twenty times as much ("Atomic Habits | Phil GRAHAM"), a name
-  that starts with a stray colon, a name with lines pasted under it (the
+  one is read twenty times as much (a copy under the bare name, such as
+  Atomic Habits by Phil Graham, still stands: ROADMAP), a name that starts with a stray colon, a name with lines pasted under it (the
   first line is kept, `openlibrary::tidy`), and journals, workbooks,
   summaries and screenplays of a listed book (`AROUND`). Two records of
   one book whose author's last name is a letter apart are one work
@@ -1107,8 +1107,11 @@ part you are about to touch; change it when the code changes.
   only when no edition is a book, `BOOK_FORMS`), and a book sharing a
   manga's name left for Manga even when it is much read itself, which hid
   R. F. Kuang's Babel (a book with a hundred logs and no series stays,
-  `quality::READ_AS_A_BOOK`). Still listed, on purpose: a real book by
-  someone else under the same name, lower down. A translated work takes its English edition's name, tidied
+  `quality::READ_AS_A_BOOK`). 1984 was hidden a second way: its English
+  edition is "Nineteen Eighty-Four", which read as a translated work's
+  English name, and a book answers only to the name shown. A name that
+  is a number is kept (`openlibrary::renamed`). Still listed, on
+  purpose: a real book by someone else under the same name, lower down. A translated work takes its English edition's name, tidied
   (`openlibrary::tidy`). A cover shaped like a screenshot or two open
   pages is refused (`images::cover_shaped`, width to height outside 0.5
   to 1.6) and the card draws the name. In the ranking a book's name is

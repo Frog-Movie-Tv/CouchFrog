@@ -276,10 +276,11 @@ fn counts_books(spaced: &str) -> bool {
     })
 }
 
-/// Whether a name is two books' names with a slash between ("The Passenger
-/// / Stella Maris"), or three with dashes ("The Alchemist - The Pilgrimage
-/// - By the River Piedra I Sat Down and Wept"). A slash inside a word
-/// ("AC/DC", "Fate/Zero") is not, and one dash sets off a subtitle.
+/// Whether a name is two books' names with a slash between
+/// ("The Passenger / Stella Maris"), or three with dashes
+/// ("The Alchemist - The Pilgrimage - By the River Piedra I Sat Down and
+/// Wept"). A slash inside a word ("AC/DC", "Fate/Zero") is not, and one
+/// dash sets off a subtitle.
 fn two_names(name: &str) -> bool {
     let parts = |sign: &str| name.split(sign).filter(|p| !p.trim().is_empty()).count();
     parts(" / ") >= 2 || parts(" - ") >= 3

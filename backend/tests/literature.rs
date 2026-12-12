@@ -243,3 +243,19 @@ fn what_the_rules_leave_out_of_the_recorded_searches() {
         assert!(gone.contains_key(why), "no {why} in {gone:?}");
     }
 }
+
+/// Recorded on 2026-12-12. Open Library files the work as "1984" and its
+/// English edition as "Nineteen eighty-four".
+#[test]
+fn a_book_named_with_a_number_answers_the_number() {
+    let found = listed("1984", "1984");
+    assert_eq!(found[0].name, "1984", "{:?}", names(&found));
+    assert_eq!(found[0].authors, ["George Orwell"]);
+    // The study notes on it are not the book.
+    assert_eq!(
+        any_named(&found, &["sparknotes", "cliffsnotes", "study guide"]),
+        None,
+        "{:?}",
+        names(&found)
+    );
+}

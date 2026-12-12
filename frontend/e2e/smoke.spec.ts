@@ -1151,6 +1151,8 @@ test('a title whose provider repeats itself still opens', async ({ page }) => {
 	page.on('pageerror', (e) => crashes.push(e.message));
 	await page.goto('/t/9199');
 	await expect(page.getByRole('heading', { name: 'Repeats' })).toBeVisible();
+	// A page opened cold draws what is far down once someone uses it.
+	await page.keyboard.press('End');
 	await expect(page.locator('a.person')).toHaveCount(1);
 	await expect(page.locator('.plogo')).toHaveCount(1);
 	await expect(page.locator('.trailer')).toHaveCount(1);

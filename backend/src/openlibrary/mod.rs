@@ -406,6 +406,8 @@ const BOUND_TOGETHER: [&str; 12] = [
 /// own words are in it, small words aside. The same holds for a book renamed
 /// for another market (*Northern Lights*, *The Golden Compass*). An edition
 /// that is several works bound together ("Three Novels") names none of them.
+/// A name that is a number keeps it: the edition "Nineteen Eighty-Four" is
+/// the work "1984" spelt out, and the number is what people type.
 fn renamed(own: &str, edition: &str) -> bool {
     let telling = |name: &str| -> Vec<String> {
         crate::text::words(name)
@@ -415,6 +417,9 @@ fn renamed(own: &str, edition: &str) -> bool {
     };
     let (own, edition) = (telling(own), telling(edition));
     if own.is_empty() || edition.is_empty() {
+        return false;
+    }
+    if own.iter().all(|w| w.chars().all(|c| c.is_ascii_digit())) {
         return false;
     }
     if edition.iter().any(|w| BOUND_TOGETHER.contains(&w.as_str())) {
@@ -1197,6 +1202,9 @@ mod tests {
             name("Northern Lights", "The Golden Compass"),
             "The Golden Compass"
         );
+        // A number spelt out is the same name, and the number is typed.
+        assert_eq!(name("1984", "Nineteen Eighty-Four"), "1984");
+        assert_eq!(name("2666", "Twenty-Six Sixty-Six"), "2666");
         // Most of the name shared is the same name.
         assert_eq!(
             name(
