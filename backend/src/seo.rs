@@ -335,6 +335,60 @@ pub fn render(head: &Head) -> String {
     out
 }
 
+/// What a page's first screen asks the server for, as preload lines for
+/// its head. The app asks the same addresses once its scripts have run;
+/// asked for by the page itself, the answers are waiting by then, the way
+/// `/api/auth/status` is in `app.html`. On a phone that is a round trip
+/// less before the page has anything to draw. Only what the page asks on
+/// every visit is named: an answer nobody reads is a wasted request, and
+/// the browser says so in its console.
+///
+/// `signed_in` is whether a session cookie came with the request, read or
+/// not: one that has run out asks for `/api/home` once and is refused.
+pub fn first_asks(path: &str, signed_in: bool) -> String {
+    let title = path
+        .strip_prefix("/t/")
+        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+    let ask = match (path, title) {
+        ("/", _) if signed_in => "/api/home".to_string(),
+        ("/", _) => "/api/front".to_string(),
+        (_, Some(id)) => format!("/api/t/{id}"),
+        _ => return String::new(),
+    };
+    // Low, like the scripts beside it: the first paint waits for neither.
+    format!(
+        "<link rel=\"preload\" href=\"{ask}\" as=\"fetch\" crossorigin=\"anonymous\" \
+         fetchpriority=\"low\" />\n"
+    )
+}
+
+/// The page's waiting mark, as `app.html` writes it.
+const WAITING: &str = "<div id=\"splash\" aria-hidden=\"true\">";
+
+/// The front page as a visitor gets it: its heading is in the page
+/// itself, under the mark, where the app's own will stand. A visitor's
+/// front page used to be the mark alone until every script had run, so
+/// the largest thing on it was drawn last (4 s on Lighthouse's phone).
+/// The app takes this very heading over (`Landing.svelte`), so it is
+/// drawn once. A page without the mark is left as it is.
+pub fn front_heading(html: &str) -> String {
+    let Some(at) = html.find(WAITING) else {
+        return html.to_string();
+    };
+    let inside = at + WAITING.len();
+    let Some(close) = html[inside..].find("</div>") else {
+        return html.to_string();
+    };
+    let close = inside + close;
+    format!(
+        "{}<div id=\"splash\" class=\"front\">{}<h1 class=\"front-title\">{}</h1>{}",
+        &html[..at],
+        &html[inside..close],
+        escape(crate::brand::TAGLINE),
+        &html[close..]
+    )
+}
+
 /// `index.html` with its brand block swapped for `block`. A page built
 /// without the markers is served as it is.
 pub fn inject(html: &str, block: &str) -> String {
@@ -387,6 +441,31 @@ pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_visitors_front_page_brings_its_heading() {
+        let page = "<body><div id=\"splash\" aria-hidden=\"true\"><img alt=\"\" /></div><div>app</div></body>";
+        let out = front_heading(page);
+        assert!(
+            out.contains(&format!(
+                "<div id=\"splash\" class=\"front\"><img alt=\"\" /><h1 class=\"front-title\">{}</h1></div><div>app</div>",
+                escape(crate::brand::TAGLINE)
+            )),
+            "{out}"
+        );
+        // A page built some other way is served as it is.
+        assert_eq!(front_heading("<body></body>"), "<body></body>");
+    }
+
+    #[test]
+    fn a_page_asks_ahead_only_for_what_it_always_reads() {
+        assert!(first_asks("/", true).contains("href=\"/api/home\""));
+        assert!(first_asks("/", false).contains("href=\"/api/front\""));
+        assert!(first_asks("/t/12", false).contains("href=\"/api/t/12\""));
+        for none in ["/t/12/more", "/t/abc", "/t/", "/library", "/search"] {
+            assert_eq!(first_asks(none, true), "", "{none}");
+        }
+    }
 
     #[test]
     fn open_pages_match_the_frontend() {

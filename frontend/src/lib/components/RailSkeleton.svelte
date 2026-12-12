@@ -21,8 +21,17 @@
 </section>
 
 <style>
+	/* Like the row it stands in for, not laid out while it is far from
+	   the screen: five of these under a front page were a third of what
+	   the first layout had to place. */
 	.rail {
 		margin-bottom: 40px;
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto calc(var(--poster-min) * 1.5 + 82px);
+	}
+
+	.rail.wide {
+		contain-intrinsic-block-size: auto 260px;
 	}
 
 	.head {

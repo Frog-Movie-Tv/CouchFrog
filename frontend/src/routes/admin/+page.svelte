@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
+	import AdminEmail from '#lib/components/AdminEmail.svelte';
 	import AdminEvents from '#lib/components/AdminEvents.svelte';
 	import AdminReports from '#lib/components/AdminReports.svelte';
 	import Empty from '#lib/components/Empty.svelte';
@@ -158,6 +159,20 @@
 		});
 	}
 
+	/** Whose email is being typed in the dialog. */
+	let emailFor = $state<AdminUser | null>(null);
+	let emailOpen = $state(false);
+
+	/** A link to set a new password, to the account's own address. */
+	async function sendReset(user: AdminUser) {
+		try {
+			const r = await api.sendUserReset(user.id);
+			toasts.push(`A reset link is on its way to ${r.email}`);
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
 	const size = fileSize;
 
 	$effect(() => {
@@ -193,6 +208,24 @@
 					if (manageable(user)) {
 						items.push('rule');
 						items.push({
+							label: user.email ? 'Change email' : 'Add email',
+							icon: 'envelope',
+							run: () => {
+								emailFor = user;
+								emailOpen = true;
+							}
+						});
+						// Only where it can go: a confirmed address, an account that is
+						// on, and a server that sends mail.
+						if (session.status?.mail && user.email && user.verified && !user.disabled) {
+							items.push({
+								label: 'Send password reset',
+								icon: 'key',
+								run: () => sendReset(user)
+							});
+						}
+						items.push('rule');
+						items.push({
 							label: 'Clear profile',
 							icon: 'user',
 							run: () => clearProfile(user)
@@ -220,6 +253,8 @@
 <svelte:head>
 	<title>{pageTitle('Administration')}</title>
 </svelte:head>
+
+<AdminEmail user={emailFor} bind:open={emailOpen} />
 
 <div class="page">
 	<header class="page-head">

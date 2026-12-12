@@ -24,6 +24,52 @@ export default defineConfig({
 			}
 		})
 	],
+	environments: {
+		client: {
+			build: {
+				rolldownOptions: {
+					// The bundler asks for this with the grouping below: an entry
+					// may export more than its own names, never fewer.
+					preserveEntrySignatures: 'allow-extension',
+					output: {
+						// Left alone, every component shared by two pages is a file of
+						// its own: Home asked for 54 scripts and 19 stylesheets, most
+						// under 2 KB, and on a phone each one is a round trip. What
+						// many pages share ships as two files instead: the libraries
+						// and Frog's own shared code. SvelteKit's own runtime stays
+						// out of it: the build looks for its entry as a chunk of its own.
+						//
+						// A group takes only the files it names, never what they
+						// import. Taking those too put SvelteKit's `$app/env` in the
+						// shared file, which the page loads before it hands over its
+						// payload: the app's version read as undefined, the "is there
+						// a newer version" check always said yes, and a page that
+						// answers 404 reloaded itself for ever.
+						//
+						// The zip reader (fflate) is only for imports and stays with
+						// the pages that read a file: in with the libraries, every
+						// page carried it.
+						codeSplitting: {
+							includeDependenciesRecursively: false,
+							groups: [
+								{
+									name: 'vendor',
+									test: /[\\/]node_modules[\\/](?!@sveltejs[\\/]kit[\\/]|fflate[\\/])/,
+									priority: 2
+								},
+								{
+									name: 'shared',
+									test: /[\\/]src[\\/]lib[\\/]/,
+									minShareCount: 6,
+									priority: 1
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	},
 	build: {
 		// Vite inlines files under 4 KB as data: URLs, which put the smallest
 		// font subsets into the CSS as data:font, and the deployed policy

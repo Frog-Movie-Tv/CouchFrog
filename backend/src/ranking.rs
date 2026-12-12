@@ -21,6 +21,12 @@
 //!    they watch.
 //! 5. **Its picture**: a result with none is rarely the one meant.
 //!
+//! A book's name is measured with and without "the", "a" or "an" in front,
+//! and with and without what follows a colon, and the best counts. Open
+//! Library files Paul Murray's *The Bee Sting* as "Bee Sting", and R. F.
+//! Kuang's *Babel* as "Babel : Or the Necessity of Violence": somebody's
+//! unread book of exactly the name typed stood above each.
+//!
 //! Pure, on plain values. Each search route marks its items (`mark`) and the
 //! page merges the lists by that number as they arrive.
 
@@ -79,14 +85,43 @@ fn named_year(typed: &[String]) -> Option<(&[String], i32)> {
     (1880..=2100).contains(&year).then_some((rest, year))
 }
 
+/// Words without "the", "a" or "an" in front, when something follows it.
+fn without_article(words: &[String]) -> &[String] {
+    match words.split_first() {
+        Some((first, rest)) if !rest.is_empty() && matches!(first.as_str(), "the" | "a" | "an") => {
+            rest
+        }
+        _ => words,
+    }
+}
+
+/// How closely a name answers what was typed. A book's is also measured
+/// without the article either may start with, and by the name before its
+/// subtitle.
+fn closeness_of(item: &SearchItem, typed: &[String]) -> Closeness {
+    let mut close = text::closeness(&item.name, typed);
+    if item.kind != "book" {
+        return close;
+    }
+    let before_colon = item.name.split(':').next().unwrap_or(&item.name);
+    for name in [item.name.as_str(), before_colon] {
+        let words = text::words(name);
+        let bare = without_article(&words).join(" ");
+        close = close
+            .min(text::closeness(name, typed))
+            .min(text::closeness(&bare, without_article(typed)));
+    }
+    close
+}
+
 /// How well one result answers the words typed (`text::words` of them).
 pub fn score(item: &SearchItem, typed: &[String]) -> f64 {
-    let mut close = text::closeness(&item.name, typed);
+    let mut close = closeness_of(item, typed);
     let mut year = 0.0;
     if let Some((name, named)) = named_year(typed) {
         if item.year == Some(named) {
             // `Closeness` orders best first.
-            close = close.min(text::closeness(&item.name, name));
+            close = close.min(closeness_of(item, name));
             year = YEAR_NAMED;
         }
     }
@@ -104,6 +139,40 @@ pub fn score(item: &SearchItem, typed: &[String]) -> f64 {
     };
     let kept = if item.in_library.is_some() { KEPT } else { 0.0 };
     points(close) + year + reach(item) + kind + art + kept
+}
+
+/// How many times better read the best answer has to be before a namesake
+/// stops counting as the book that was named.
+const NAMESAKE: f64 = 20.0;
+
+/// A book named exactly what was typed that hardly anyone has read does not
+/// stand over the books people mean. "harry potter" is also the name of a
+/// film tie-in with 311 logs, and it stood over *Harry Potter and the
+/// Philosopher's Stone* with 25,000: such a namesake is ranked as a name
+/// that starts with the words, where reach decides. The best answer is
+/// any book holding the words: for "sherlock holmes" it is *The Adventures
+/// of Sherlock Holmes*. Call after `mark`. A book on the bookshelf keeps
+/// its place.
+pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
+    let typed = text::words(term);
+    if typed.is_empty() {
+        return;
+    }
+    let readers = |i: &SearchItem| i.popularity.unwrap_or(0.0);
+    let best = items
+        .iter()
+        .filter(|i| closeness_of(i, &typed) <= Closeness::AllWords)
+        .map(readers)
+        .fold(0.0, f64::max);
+    for item in items.iter_mut() {
+        let namesake = item.kind == "book"
+            && item.in_library.is_none()
+            && closeness_of(item, &typed) == Closeness::Exact
+            && readers(item) * NAMESAKE < best;
+        if let (true, Some(rank)) = (namesake, item.rank.as_mut()) {
+            *rank -= points(Closeness::Exact) - points(Closeness::Starts);
+        }
+    }
 }
 
 /// Write each item's score on it, for the page to merge lists by.
@@ -194,6 +263,47 @@ mod tests {
         ];
         let typed = text::words("project hail mary");
         assert!(score(&items[1], &typed) > score(&items[0], &typed));
+    }
+
+    #[test]
+    fn a_books_article_does_not_decide_its_place() {
+        let typed = text::words("the bee sting");
+        // Open Library's record of the novel lacks the article; a second,
+        // unread book carries it.
+        let novel = score(&book("Bee Sting", 600.0), &typed);
+        let other = score(&book("The Bee Sting", 2.0), &typed);
+        assert!(novel > other, "{novel} {other}");
+        // A namesake hardly anyone read gives way to the books people mean.
+        let mut found = vec![
+            book("Harry Potter", 311.0),
+            book("Harry Potter and the Philosopher's Stone", 25_454.0),
+            book("Harry Potter and the Chamber of Secrets", 6_982.0),
+        ];
+        mark(&mut found, "harry potter");
+        humble_namesakes(&mut found, "harry potter");
+        found.sort_by(|a, b| b.rank.partial_cmp(&a.rank).expect("ranked"));
+        assert_eq!(found[0].name, "Harry Potter and the Philosopher's Stone");
+        assert_eq!(found[2].name, "Harry Potter");
+        // A well read book of exactly that name keeps its place.
+        let mut found = vec![book("Twilight", 6_877.0), book("Twilight Eyes", 58.0)];
+        mark(&mut found, "twilight");
+        humble_namesakes(&mut found, "twilight");
+        assert!(found[0].rank > found[1].rank);
+        // A subtitle is not what a book is asked for by.
+        let typed = text::words("babel");
+        let known = score(
+            &book("Babel : Or the Necessity of Violence", 4000.0),
+            &typed,
+        );
+        let same_name = score(&book("Babel", 20.0), &typed);
+        assert!(known > same_name, "{known} {same_name}");
+        // And the other way round: typed without, filed with.
+        let typed = text::words("secret history");
+        assert!(score(&book("The Secret History", 900.0), &typed) >= 1000.0);
+        // An article alone is a name, and a film's name is as it is typed.
+        assert_eq!(without_article(&text::words("the")), ["the"]);
+        let film = score(&film("Bee Sting", 2020, 100), &text::words("the bee sting"));
+        assert!(film < 300.0, "{film}");
     }
 
     #[test]

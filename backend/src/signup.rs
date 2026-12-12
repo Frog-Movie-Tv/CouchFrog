@@ -294,6 +294,29 @@ pub async fn start(state: &AppState, user_id: i64, email: &str, base: &str) -> A
     Ok(true)
 }
 
+/// An address an administrator gave an account, kept as confirmed on their
+/// word. The person it is for cannot confirm it themselves: this is for
+/// someone locked out, and a reset link only goes to a confirmed address.
+/// Whoever opens that link is who reads the mailbox, which is the proof a
+/// confirmation link would have asked for.
+pub async fn vouched(pool: &SqlitePool, user_id: i64, email: &str) -> AppResult<()> {
+    confirmed(pool, user_id, email).await
+}
+
+/// What the address an account had is told when an administrator gives it
+/// another: the one person who would know it was not them.
+pub fn moved_letter(username: &str, to: &str) -> crate::mail::Letter {
+    crate::mail::Letter {
+        heading: "Your email address was changed".into(),
+        paragraphs: vec![format!(
+            "An administrator changed the email address of the account {username} to {to}. \
+             Mail about that account goes there from now on."
+        )],
+        footnote: Some("If you did not ask for this, tell whoever runs the site.".into()),
+        ..Default::default()
+    }
+}
+
 /// The account's address is its own: kept, and anything waiting cleared.
 async fn confirmed(pool: &SqlitePool, user_id: i64, email: &str) -> AppResult<()> {
     let mut tx = pool.begin().await?;

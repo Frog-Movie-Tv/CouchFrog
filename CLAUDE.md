@@ -72,7 +72,8 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
   src/fanart.rs     title logos from fanart.tv where TMDB has none
-  src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres
+  src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres;
+                    index.rs is the books Frog has seen, which a search answers from first
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/bookshelf.rs  whether an account's Bookshelf shows
@@ -657,9 +658,16 @@ part you are about to touch; change it when the code changes.
   be reached). Reserved names (admin, api, couchfrog…) and throwaway
   domains are refused. Forgot password (`/api/auth/forgot`, `reset::mailed`)
   emails a link that lasts an hour to a confirmed address, by username or
-  email, answering alike whether or not the account exists. It is the only
-  way: no administrator makes one, and without a mail relay only the owner
-  has `frog owner-reset-link` on the server. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  email, answering alike whether or not the account exists. Nobody is
+  handed a link: an administrator can give a member's account an address
+  (`routes::admin::set_email`, kept as confirmed on their word,
+  `signup::vouched`, with the address it had told) and have a link sent to
+  it (`send_reset`, a day long, four an hour per account), for someone
+  locked out of an account that has no address or one they cannot read.
+  The administrator learns only that it went. The rules of rank are the
+  usual ones (`may_manage`): never an owner's account, an administrator's
+  only as an owner, your own in Settings. Without a mail relay only the
+  owner has `frog owner-reset-link` on the server. With `SMTP_URL` and `MAIL_FROM` a new account gets a
   link that lasts two days (`email_verification`, by its hash) and stays
   out of everyone's sight until it is opened (`profiles::visible`,
   `store::shown_to`, `recommend`); without them an account counts as
@@ -789,9 +797,10 @@ part you are about to touch; change it when the code changes.
   whole request and one entry per provider with its calls, so the browser's
   network panel shows what a slow page waited on. A call of a second or more
   is logged at info. Search answers are cached a day (`SEARCH_MINUTES`).
-  Books wait 1.5 s (`BOOKS_WAIT`) and then answer `pending` while the lookup
-  finishes behind; the page asks again at 2, 4 and 8 s and says Books are
-  still loading. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
+  Books answer from Frog's own index first (see "A book search answers
+  from Frog's own index"); Open Library is given 1.5 s (`BOOKS_WAIT`) and
+  the answer says `pending` while it finishes behind, when the page asks
+  again at 1.2, 2.5, 5 and 8 s. A studio's has-titles check waits 700 ms (`STUDIO_WAIT`),
   after which a studio already kept or with a logo stays. Measured on a
   debug build: search 162 ms uncached (TMDB 109) and 41 ms cached, a slow
   Open Library search 2.6 s before and 1.5 s now, then 27 ms.
@@ -1008,6 +1017,39 @@ part you are about to touch; change it when the code changes.
   Open Library's covers are readers' scans, so some stay worn or stickered;
   a keyless source with publishers' covers was looked for and not found
   (Google Books refuses keyless calls from a server).
+- **A book search answers from Frog's own index** (`openlibrary/index.rs`,
+  tables `book_index` and `book_index_list`). Open Library takes one to six
+  seconds for a name and allows one call a second, so books used to land
+  long after films and shows. Every work an answer holds is kept (its
+  search document, the words it is found by, its readers), and a job reads
+  the best read books ahead, a page of a hundred a minute: the best read of
+  the last two years (12 pages, again every 7 days) and every English work
+  with fifty logs or more (20,484 on 2026-12-12, again every 45 days; a
+  hundred logs was 8,500, and twenty would be 61,969, more than the index
+  holds). The second
+  list is asked with `readinglog_count:[50 TO *]` on purpose: sorted over
+  all 23 million English works with editions, Open Library gives up with a
+  503 after ten seconds. It is the list `known`; `read` was the same with a
+  floor of a hundred, and its row in `book_index_list` is read by nothing. An empty page ends a list only when it lies past
+  the list's last work (`past_the_end`); Open Library also answers a search
+  it gave up on with nothing, which once closed a list at page one. The
+  index holds what a search would list (English, with a cover, kept by the
+  literature rules) and at most 60,000 works, the least read going first.
+  The route (`routes/browse.rs`) answers a name from the index in
+  milliseconds, with `kept=1` only from the index, and asks Open Library
+  behind it; what that adds is placed when it comes and is in the index
+  from then on. The page asks `kept=1` on every key and the whole question
+  once typing pauses. Open Library is asked in any language with 40
+  results (asking for English left out every record that lists no
+  language, which newer books often do), a name is tried again without its
+  leading article, and an account's newest search takes the queued turn of
+  its older ones (`NEWEST`). Measured on 101 names, debug build,
+  2026-12-12: before, 89 found first, 12 missing, median 1.5 s, slowest
+  7.6 s; after, 97 first and 3 missing, and once the index holds them a
+  median of 0.07 s, slowest 0.2 s. A name nobody asked before and the
+  read-ahead has not met still takes Open Library's own time, about
+  1.5 to 3 s. The three still missing are filed under another name at
+  Open Library (Septology as "Other Name").
 - **A book search lists literature** (`literature.rs`, its rules and the
   reason for each in the module's own docs; `tests/literature.rs` runs them
   on twelve searches recorded from Open Library on 2026-12-11, in
@@ -1032,7 +1074,53 @@ part you are about to touch; change it when the code changes.
   shares a manga's name goes to Manga (`quality::books_without_manga`)
   unless it is more than five years older than that manga: AniList lists a
   2008 manga of The Great Gatsby, and the novel was missing from its own
-  search. A book's page adds its publisher, editions and ISBN to
+  search; and it gives way only to a manga the Manga list itself shows
+  (`routes::search::listed` first), so a little-read namesake hides
+  nothing. Three more things go once the whole list is known
+  (`without_sets_of_listed`, since they are read against the other names
+  in it): a listed book's name plus a set word by the same author
+  (Mistborn Trilogy, The Twilight Saga; also under a translated name when
+  the book is read twenty times as much), two listed books in one name
+  (Dune Messiah & Children of Dune), and a listed book's name plus what a
+  tie-in adds, whoever wrote it (Official Movie Guide, Adventure Game,
+  Cookbook), also where the tie-in's word stands in the article's place
+  (The Unofficial Hunger Games Cookbook). A one-word name counts for a tie-in only when it is read
+  twenty times as much, because "Home" is in The Home Cookbook. The New
+  York Trilogy and The Complete Sherlock Holmes stay: nothing beside them
+  says they are sets. A count written out is read too (Books One to
+  Four). Two more shapes go there: a much-read listed book's name plus a
+  part word by its own author (The Way of Kings, Part One), and a row of
+  three names split by commas that starts with a listed one (Ugly Love,
+  Maybe Someday, and Maybe Not). What Open Library's readers log by
+  mistake goes too, found on 2026-12-12 by asking for fifty much-read
+  books: a record named for its binding ("Paperback - the Silent Patient",
+  by someone else, 188 logs, an Instagram screenshot for a cover), a
+  listed book's name plus copy words under another author when the real
+  one is read twenty times as much (a copy under the bare name, such as
+  Atomic Habits by Phil Graham, still stands: ROADMAP), a name that starts with a stray colon, a name with lines pasted under it (the
+  first line is kept, `openlibrary::tidy`), and journals, workbooks,
+  summaries and screenplays of a listed book (`AROUND`). Two records of
+  one book whose author's last name is a letter apart are one work
+  (Paula Hawkins, Paula Hawkings; `same_author`, names of five letters
+  and up). Two rules were too eager and were narrowed: a work with a
+  CD-ROM among its editions was read as not a book, which hid 1984 (now
+  only when no edition is a book, `BOOK_FORMS`), and a book sharing a
+  manga's name left for Manga even when it is much read itself, which hid
+  R. F. Kuang's Babel (a book with a hundred logs and no series stays,
+  `quality::READ_AS_A_BOOK`). 1984 was hidden a second way: its English
+  edition is "Nineteen Eighty-Four", which read as a translated work's
+  English name, and a book answers only to the name shown. A name that
+  is a number is kept (`openlibrary::renamed`). Still listed, on
+  purpose: a real book by someone else under the same name, lower down. A translated work takes its English edition's name, tidied
+  (`openlibrary::tidy`). A cover shaped like a screenshot or two open
+  pages is refused (`images::cover_shaped`, width to height outside 0.5
+  to 1.6) and the card draws the name. In the ranking a book's name is
+  measured without its article and before its subtitle, and a book named
+  exactly as typed but read twenty times less than the best answer (any
+  book holding the words) ranks
+  as a name that only starts with the words (`ranking::humble_namesakes`):
+  "harry potter" listed a film tie-in called Harry Potter over the
+  novels. A book's page adds its publisher, editions and ISBN to
   Information and links to Open Library and to Google Books by ISBN
   (`tmdb/facts.rs`); the link asks Google nothing and needs no key. Google
   Books as the catalogue was looked at for 2.0 and left: its terms forbid
@@ -1070,6 +1158,104 @@ part you are about to touch; change it when the code changes.
   `--blocked-url-patterns="*kaspersky-labs.com*"`. Locally `is-crawlable`
   also fails (no `APP_URL` means noindex) and everything goes over
   HTTP/1.1, which production does not.
+- **The first page asks for little** (`vite.config.ts`,
+  `scripts/inline-css.mjs`, `routes::page`). Three things, measured with
+  Lighthouse's phone profile on 2026-12-12, when Home asked for 54 scripts
+  and 19 stylesheets and eight stylesheets held back the first paint.
+  Scripts are grouped (`codeSplitting.groups`): everything from packages
+  in one file, what six or more pages share in another, 73 chunks down to
+  36; SvelteKit's own runtime is left out of the group, or the build stops
+  with "Could not find the client runtime chunk". A group takes only the
+  files it names (`includeDependenciesRecursively: false`): taking what
+  they import as well put SvelteKit's `$app/env` in the shared file, which
+  the page loads before it hands over its payload, so the app's version
+  read as undefined, the check for a newer version always said yes, and a
+  page answered with 404 reloaded itself for ever. The Playwright test
+  "an unknown address says so and leads home" is what caught it. The build then writes
+  the first page's stylesheets into `index.html` (`npm run build` runs
+  `inline-css.mjs` after Vite): SvelteKit's `inlineStyleThreshold` only
+  reaches pages it renders on a server, and this app's one page is the
+  fallback. Each `<link>` stays, switched off (`disabled` and a `media`
+  that never matches), because Vite looks for it by address before
+  loading a stylesheet; a font the styles name beside themselves is
+  renamed from the root, and the script refuses any other relative
+  address. That makes the page 110 kB (21 kB compressed) and it is asked
+  for on every visit, so it carries an `ETag` and a browser that still has
+  it gets a 304 with no body. A title's backdrop offers 780 wide beside
+  1280, and the first six cards of a search ask for their picture at once
+  (`Poster`'s `first`): a lazy picture is not asked for until layout.
+  Lighthouse's phone profile on this laptop, three runs: landing 55, 66
+  and 67, Home 56, 38 and 48, a title 58, 50 and 46, search 52, 54 and 53
+  (before, one run: 47, 47, 36, 39); desktop Home 80 and 79, a title 87
+  and 78. No stylesheet holds back the first paint any more, and Home asks
+  for 26 scripts. The spread between runs is as large as the gain, for the
+  reasons below.
+- **A page draws before its scripts, and only what is near the screen**
+  (`scripts/inline-css.mjs`, `seo.rs`, `lib/pace.ts`, `Later.svelte`,
+  `Rail.svelte`). A second round on 2026-12-12, after reading how
+  Lighthouse's phone profile reaches its numbers: it replays the load on a
+  slow line and counts every request of high priority that ended before
+  the first paint as holding that paint back, and every task after it as
+  blocking. Six things came of it. (1) The build marks the script preloads
+  `fetchpriority="low"` (`lowered`), and the page's preloaded API calls
+  are low as well: they still load beside the page, but the first paint is
+  not counted as waiting for 20 scripts. (2) The app starts after the
+  first frame (`paintFirst`): with its scripts already there it used to
+  start before anything was drawn. The page allows its one inline script
+  by hash (`csp` in vite.config.ts), so the build writes the hash again;
+  with the old hash the page stays on its mark, which is what the first
+  try did. (3) The server names the page's first API call in its head
+  (`seo::first_asks`: `/api/front` for a visitor's front page, `/api/home`
+  with a session cookie, `/api/t/{id}` on a title), so the answer is
+  there when the scripts are, as `/api/auth/status` already was; the page
+  answers `Vary: Cookie` for it. Only what a page always reads is named:
+  an unused preload is a wasted request and a console warning. (4) A
+  visitor's front page arrives with its heading in it (`front_heading`,
+  `#splash.front` in app.html, `.front-title` in app.css), under the mark,
+  where the hero puts both, and `Landing.svelte` moves that very element
+  into the hero. The page's largest words are then drawn with the first
+  paint instead of after every script. Two things had to hold for the
+  browser to count it once: the heading is set in the text face under a
+  name of its own with `font-display: block` (`withFrontFace`), because
+  drawn first in a stand-in face it was smaller and the app's heading
+  counted as a new, larger one; and on that page the app waits for the
+  browser's word that the heading is on screen. (5) On a first load the
+  parts under a page's top are drawn in turns, one per task (`Later`),
+  and a part far down (it holds its `room`, or a skeleton row) only when
+  it comes within 600 px of the screen or someone touches the page: a
+  visitor's phone draws no row of posters until they scroll, where it
+  drew ten. A reload, a step back, a link to `#a-place` and every page
+  opened from inside the app draw whole, as before: those return to a
+  scroll position. (6) A row is `content-visibility: auto`, so one that is
+  drawn but off screen is not laid out, and it measures itself for its
+  arrows only when it comes near (`IntersectionObserver`): asking a
+  skipped row for its width lays it out after all. The row is as wide as
+  the screen with the gutter as its own padding, because a skipped row
+  clips to its box and the track bleeds to the edge. The zip reader
+  (fflate) stays out of the shared libraries file: every page carried it
+  for the import page's sake. Lighthouse's phone profile after it, same
+  laptop, one run: landing 69, Home 55, a title 52, search 56 (the round
+  before: 67, 48, 46, 53); desktop Home 81, a title 93 (79, 78). Per
+  metric on the front page: first paint 2.7 s to 1.8, largest paint 4.5 s
+  to 3.3, and the main thread's own work on opening it from about 600 ms
+  to 320 (a trace in Edge, not Lighthouse).
+- **What Lighthouse on this laptop cannot say.** Three things here are
+  the machine's and not the site's, found on 2026-12-12. Kaspersky
+  unpacks every page served over plain HTTP to write its script in, so
+  Lighthouse sees the page as 118 kB where a browser without it gets
+  24 kB compressed (`uses-text-compression` fails for it): on the slow
+  line it replays, that is half a second on the first and the largest
+  paint. Everything goes over HTTP/1.1. And a fresh browser's first
+  frames wait on its graphics process: a task of about a second as the
+  phone profile counts it, with no script of the site's in it
+  ("Unattributable"), which was most of the front page's blocking time
+  (940 ms) once the first paint came early enough for it to count. An
+  earlier note here said the phone score was "mostly the test browser
+  starting"; that was right for the blocking time only. The first and
+  largest paint were lost in the site's own load chain, and the round
+  above is what that gave. A plain page scores 100 on the same machine,
+  and the same page scores 58 to 78 from run to run, so compare several
+  runs, and check the live site with PageSpeed Insights.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.

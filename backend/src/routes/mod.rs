@@ -179,6 +179,8 @@ pub fn router(state: AppState) -> Router {
             "/admin/users/{id}/clear-profile",
             post(admin::clear_profile),
         )
+        .route("/admin/users/{id}/email", put(admin::set_email))
+        .route("/admin/users/{id}/reset-mail", post(admin::send_reset))
         .route(
             "/admin/badges",
             get(badges::list)
@@ -530,9 +532,18 @@ fn spa(state: &AppState) -> ServeDir<axum::routing::MethodRouter> {
         .fallback(get(page).with_state(state.clone()))
 }
 
+/// What a browser sends back to ask whether it still has this very page.
+/// Weak, since the page goes out compressed.
+fn page_tag(html: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let hash = hex::encode(Sha256::digest(html.as_bytes()));
+    format!("W/\"{}\"", &hash[..32])
+}
+
 async fn page(
     axum::extract::State(state): axum::extract::State<AppState>,
     uri: axum::http::Uri,
+    asked: axum::http::HeaderMap,
 ) -> axum::response::Response {
     use axum::response::IntoResponse;
     let index = state.config.static_dir.join("index.html");
@@ -543,21 +554,50 @@ async fn page(
     // No such page or title: the app still draws its not-found page, but the
     // answer says 404, so nothing indexes it as a page.
     let mut status = axum::http::StatusCode::OK;
+    let signed_in = crate::auth::token_from_headers(&asked).is_some();
     let html = match crate::seo::head_for(&state.pool, uri.path(), app).await {
         Ok(head) => {
-            if !head.found {
+            let mut block = crate::seo::render(&head);
+            if head.found {
+                block.push_str(&crate::seo::first_asks(uri.path(), signed_in));
+            } else {
                 status = axum::http::StatusCode::NOT_FOUND;
             }
-            crate::seo::inject(&html, &crate::seo::render(&head))
+            let html = crate::seo::inject(&html, &block);
+            if head.found && uri.path() == "/" && !signed_in {
+                crate::seo::front_heading(&html)
+            } else {
+                html
+            }
         }
         Err(e) => {
             tracing::warn!(error = %e, "page head not written");
             html
         }
     };
+    // The page carries its first stylesheets, a hundred kilobytes of them,
+    // and is asked for again on every visit: a browser that still has this
+    // very page is told so and gets no body.
+    let tag = page_tag(&html);
+    let cache = (header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    // The head names what to ask ahead, which differs with a session.
+    let vary = (header::VARY, HeaderValue::from_static("Cookie"));
+    let Ok(etag) = HeaderValue::from_str(&tag) else {
+        return (status, [cache, vary], axum::response::Html(html)).into_response();
+    };
+    let has_it = asked
+        .get(header::IF_NONE_MATCH)
+        .is_some_and(|theirs| theirs.as_bytes() == tag.as_bytes());
+    if has_it && status == axum::http::StatusCode::OK {
+        return (
+            axum::http::StatusCode::NOT_MODIFIED,
+            [cache, vary, (header::ETAG, etag)],
+        )
+            .into_response();
+    }
     (
         status,
-        [(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))],
+        [cache, vary, (header::ETAG, etag)],
         axum::response::Html(html),
     )
         .into_response()

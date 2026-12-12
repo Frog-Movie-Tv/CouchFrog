@@ -29,8 +29,15 @@
 		<title>CouchFrog</title>
 		<!-- /brand -->
 		<!-- Asked for while the scripts load, so the app has its answer waiting
-		     (lib/session.svelte.ts reads the same address). -->
-		<link rel="preload" href="/api/auth/status" as="fetch" crossorigin="anonymous" />
+		     (lib/session.svelte.ts reads the same address). At low priority,
+		     like the scripts: the mark is drawn without waiting for either. -->
+		<link
+			rel="preload"
+			href="/api/auth/status"
+			as="fetch"
+			crossorigin="anonymous"
+			fetchpriority="low"
+		/>
 		<!-- The mark, until the app draws: the layout takes it away. -->
 		<style>
 			#splash {
@@ -39,6 +46,27 @@
 				display: grid;
 				place-items: center;
 				padding-bottom: 24px;
+			}
+			/* A visitor's front page: the server writes its heading in under
+			   the mark (seo.rs), both where Landing.svelte's hero puts them,
+			   and the app takes the heading over. */
+			#splash.front {
+				place-items: start center;
+				align-content: start;
+				gap: 14px;
+				padding: 88px var(--page-pad) 0;
+				text-align: center;
+			}
+			@media (min-width: 761px) {
+				#splash.front {
+					padding-top: 112px;
+				}
+			}
+			/* `Front` is the text face, held back until it is there
+			   (scripts/inline-css.mjs): this heading is drawn once, in the
+			   face it keeps. */
+			#splash.front .front-title {
+				font-family: Front, var(--font-display);
 			}
 		</style>
 		%sveltekit.head%

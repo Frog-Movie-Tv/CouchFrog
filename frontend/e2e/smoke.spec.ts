@@ -874,6 +874,12 @@ async function ratedFilm(
 
 /** Rate with the smileys: three buttons, quick to tap. */
 async function smileys(page: Page) {
+	// The page that is open saves settings of its own as it is left (a new
+	// account's welcome leaves some waiting), and a save that lands after
+	// this one puts the old scale back. So leave it first, and let that
+	// save arrive.
+	await page.goto('about:blank');
+	await page.waitForTimeout(300);
 	const saved = await (await page.request.get('/api/settings')).json();
 	await page.request.put('/api/settings', { data: { ...saved, scoreFormat: 'smiley3' } });
 	return () => page.request.put('/api/settings', { data: saved });
@@ -1151,6 +1157,8 @@ test('a title whose provider repeats itself still opens', async ({ page }) => {
 	page.on('pageerror', (e) => crashes.push(e.message));
 	await page.goto('/t/9199');
 	await expect(page.getByRole('heading', { name: 'Repeats' })).toBeVisible();
+	// A page opened cold draws what is far down once someone uses it.
+	await page.keyboard.press('End');
 	await expect(page.locator('a.person')).toHaveCount(1);
 	await expect(page.locator('.plogo')).toHaveCount(1);
 	await expect(page.locator('.trailer')).toHaveCount(1);
@@ -1739,7 +1747,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/seen',
 		'/api/admin/events',
 		'/api/account/email/resend',
-		'/api/admin/users/1/clear-profile'
+		'/api/admin/users/1/clear-profile',
+		'/api/admin/users/1/reset-mail'
 	]) {
 		const res = await request.post(path, { data: {} });
 		expect(res.status(), `POST ${path} should be 401`).toBe(401);
@@ -1765,7 +1774,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/profiles/someone/block',
 		'/api/profiles/someone/mute',
 		'/api/account/privacy/shares',
-		'/api/admin/reports/1'
+		'/api/admin/reports/1',
+		'/api/admin/users/1/email'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);
@@ -2937,6 +2947,9 @@ test('ratings given as fast as the keys go are every one saved, on the right car
 	const restore = await smileys(page);
 	await page.goto('/rate');
 	await expect(page.locator('.card.top h2')).toHaveText('Fast One');
+	// The deck can be up before the account's settings are: until they
+	// are, the scale is a slider and number keys choose nothing.
+	await expect(page.getByRole('group', { name: 'Your rating' }).getByRole('button')).toHaveCount(3);
 	// 1, 2, 3, 1, 2: no waiting for a card to leave.
 	for (const key of ['1', '2', '3', '1', '2']) await page.keyboard.press(key);
 	const want = [33, 67, 100, 33, 67];
@@ -2960,6 +2973,7 @@ test('a rating the server refuses brings its card back', async ({ page }, testIn
 	const top = page.locator('.card.top h2');
 	await expect(top).toHaveText('Fast One');
 	await expect(page.getByText('2 to go')).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Your rating' }).getByRole('button')).toHaveCount(3);
 	await page.keyboard.press('3');
 	await expect(top).toHaveText('Fast One');
 	await expect(page.getByText('2 to go')).toBeVisible();

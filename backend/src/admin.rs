@@ -73,6 +73,15 @@ pub async fn standing(pool: &SqlitePool, id: i64) -> AppResult<Option<(Role, boo
     Ok(row.map(|(role, disabled)| (Role::from_db(&role), disabled)))
 }
 
+/// The name an account signs in with.
+pub async fn username(pool: &SqlitePool, id: i64) -> AppResult<Option<String>> {
+    let row: Option<(String,)> = sqlx::query_as("SELECT username FROM app_user WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.map(|(name,)| name))
+}
+
 pub async fn set_role(pool: &SqlitePool, id: i64, role: Role) -> AppResult<()> {
     sqlx::query("UPDATE app_user SET role = ? WHERE id = ?")
         .bind(role.as_db())

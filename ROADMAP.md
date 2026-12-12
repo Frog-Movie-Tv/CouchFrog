@@ -35,6 +35,46 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
   Library's `offset`); they stop at the first today. Link a book's card to
   its film in the list itself, not only on the two pages.
+- **A series' name lists its books.** "mistborn" finds Mistborn and not The
+  Well of Ascension, whose name does not hold the word. Open Library's
+  search has no series field; Wikidata's "part of the series" (P179) on
+  the first book is the likely source.
+- **Books Open Library files under another name** are not found by the
+  name on the cover: Septology is "Other Name" there, The Discomfort of
+  Evening is "Discomfort of the Evening". An English edition's title is
+  already read; these need the work's other titles or a second ask.
+- **A tie-in with the book's own name** still stands under it: "the lord of
+  the rings" lists two movie guides called The Lord of the Rings, "the
+  hunger games" a film companion of that name, "the kite runner" its
+  screenplay and a study guide, and "atomic habits" a copy by Phil Graham.
+  The name says nothing; the publisher or the subjects might, and neither
+  is on the search item yet.
+- **A book's year and author are Open Library's, right or wrong.** It Ends
+  With Us reads 2012 and A Little Life 2008, and a translator is sometimes
+  listed as the author. A second source for the first year (the earliest
+  English edition, or Wikidata by the work's key) would settle most.
+- **A well-read book with the words in the middle of its name** ranks under
+  little-read ones that start with them: The Adventures of Sherlock Holmes
+  is ninth for "sherlock holmes".
+- **Check the phone score on the live site** with PageSpeed Insights after
+  the next release: the front page and a title's page. Lighthouse on a
+  development laptop sees the page uncompressed (the antivirus), over
+  HTTP/1.1, and counts a fresh browser's first frames as the page
+  blocking. See "What Lighthouse on this laptop cannot say" in CLAUDE.md.
+- **A title's page draws its largest picture last.** Its logo or backdrop
+  is asked for only once the app has the title, so the largest paint on a
+  phone profile is 5.5 s where the front page's is 3.3. The server knows
+  the title's backdrop when it writes the page's head (`seo::head_for`):
+  name it there as an image preload, and write the title's name into the
+  page the way the front page's heading is (`seo::front_heading`). Home
+  is the same for its hero, but only an account sees Home.
+- **The first layout of a page takes 55 ms on a laptop** whatever is on
+  it (177 or 1,003 boxes made no difference), four times that as a phone
+  profile counts it. Not yet known why: the 113 kB of styles the page
+  carries, the variable text face's first use, or `text-wrap: balance`.
+- **Search draws its later cards in groups of eight** on a first load,
+  which moves what is under them (a layout shift of 0.03 on a phone).
+  Hold each group's room, as a row does.
 - **Textbooks Open Library does not file as one** still show in a book
   search ("calculus" keeps six). It needs a second signal, such as the
   publisher being an academic house.

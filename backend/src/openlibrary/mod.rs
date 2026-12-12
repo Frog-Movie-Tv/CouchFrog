@@ -10,12 +10,15 @@
 //! Open Library needs no key. It asks callers to say who they are and allows
 //! one call a second, three for a caller that names a contact
 //! (`FROG_CONTACT`), so calls are spaced across the whole process and every
-//! answer is kept a week in the shared cache. Its data is CC0.
+//! answer is kept a week in the shared cache. Its data is CC0. A search by
+//! name does not wait for it: the books Frog has seen are kept (`index`),
+//! and answer first.
 //!
 //! What Open Library does not know, Frog does not make up: it has no chapter
 //! counts (a book's readers set those, `catalog::set_chapters`), and many
 //! works have no description.
 
+pub mod index;
 pub mod subjects;
 
 use crate::timing::Timed;
@@ -46,10 +49,49 @@ const FIELDS: &str = "key,title,author_name,author_key,first_publish_year,cover_
     edition_count,language,editions,editions.key,editions.title,editions.language,\
     editions.cover_i,editions.isbn,editions.publisher,editions.format,editions.edition_name";
 
-/// Results a search asks for. Open Library ranks them itself.
-const SEARCH_LIMIT: usize = 24;
+/// Results a search asks for. Open Library ranks them itself, and the book
+/// meant is not always near the top: Cormac McCarthy's *The Passenger* was
+/// the 26th answer for its own name.
+const SEARCH_LIMIT: usize = 40;
 
 static GATE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new(None);
+
+/// The name each account asked for last. Calls wait their turn a second
+/// apart, so a name typed letter by letter queued a call per pause, and the
+/// one for the whole name came last. A queued search whose account has since
+/// asked for another name gives up its turn.
+static NEWEST: std::sync::Mutex<Vec<(i64, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// What a search that gave up its turn fails with (`search_docs` reads it).
+const SUPERSEDED: &str = "a newer search took this one's turn";
+
+/// Who a call is for, and what they asked: a call for nobody in particular
+/// is always made.
+struct Asker<'a>(Option<(i64, &'a str)>);
+
+impl Asker<'_> {
+    /// Say that this is now what the account is looking for.
+    fn asks(&self) {
+        let Some((account, term)) = self.0 else {
+            return;
+        };
+        if let Ok(mut newest) = NEWEST.lock() {
+            newest.retain(|(a, _)| *a != account);
+            newest.push((account, term.to_string()));
+        }
+    }
+
+    /// Whether the account is still looking for this.
+    fn still_asks(&self) -> bool {
+        let Some((account, term)) = self.0 else {
+            return true;
+        };
+        NEWEST
+            .lock()
+            .map(|n| !n.iter().any(|(a, t)| *a == account && t != term))
+            .unwrap_or(true)
+    }
+}
 
 /// Who is asking, as Open Library and Wikidata like to be told: Frog, where
 /// it comes from, and the instance's contact when it has one.
@@ -67,14 +109,19 @@ pub fn user_agent(state: &AppState) -> String {
     }
 }
 
-/// Wait for this process's turn to call Open Library.
-async fn turn(state: &AppState) {
+/// Wait for this process's turn to call Open Library. `false` when the
+/// asker has moved on by the time the turn comes: the turn is left for the
+/// next call.
+async fn turn(state: &AppState, asker: &Asker<'_>) -> bool {
     let spacing = if state.config.books.contact.is_some() {
         SPACING_NAMED
     } else {
         SPACING
     };
     let mut last = GATE.lock().await;
+    if !asker.still_asks() {
+        return false;
+    }
     if let Some(at) = *last {
         let since = at.elapsed();
         if since < spacing {
@@ -82,6 +129,7 @@ async fn turn(state: &AppState) {
         }
     }
     *last = Some(Instant::now());
+    true
 }
 
 fn fail(detail: impl Into<String>) -> AppError {
@@ -90,14 +138,16 @@ fn fail(detail: impl Into<String>) -> AppError {
 
 /// One call, paced and tried again on a dropped connection, a server error
 /// or a request to slow down. `None` when Open Library has no such thing.
-async fn get(state: &AppState, path: &str) -> AppResult<Option<Value>> {
+async fn get(state: &AppState, path: &str, asker: &Asker<'_>) -> AppResult<Option<Value>> {
     let url = format!(
         "{}{path}",
         state.config.books.openlibrary_url.trim_end_matches('/')
     );
     let mut last = String::from("no answer");
     for attempt in 0..ATTEMPTS {
-        turn(state).await;
+        if !turn(state, asker).await {
+            return Err(fail(SUPERSEDED));
+        }
         let res = match state
             .http
             .get(&url)
@@ -133,20 +183,36 @@ async fn get(state: &AppState, path: &str) -> AppResult<Option<Value>> {
     Err(fail(format!("Open Library: {last}")))
 }
 
-/// `get`, kept in the shared cache under `key`. A miss is kept too, for a
-/// day, so a work Open Library lacks is not asked about on every open.
-async fn cached(state: &AppState, key: &str, path: &str) -> AppResult<Option<Value>> {
-    let key = format!("openlibrary:{key}");
+/// What the shared cache keeps under `key`, while it lasts: the answer, or
+/// null for a miss that was kept.
+async fn kept(state: &AppState, key: &str) -> AppResult<Option<Value>> {
     let kept: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
-            .bind(&key)
+            .bind(format!("openlibrary:{key}"))
             .bind(Utc::now().stamp())
             .fetch_optional(&state.pool)
             .await?;
-    if let Some(body) = kept.and_then(|(b,)| crate::tmdb::unpack(&b)) {
+    Ok(kept.and_then(|(b,)| crate::tmdb::unpack(&b)))
+}
+
+/// `get`, kept in the shared cache under `key`. A miss is kept too, for a
+/// day, so a work Open Library lacks is not asked about on every open.
+async fn cached(state: &AppState, key: &str, path: &str) -> AppResult<Option<Value>> {
+    cached_for(state, key, path, &Asker(None)).await
+}
+
+/// `cached`, for a call that is only worth making while its asker waits.
+async fn cached_for(
+    state: &AppState,
+    key: &str,
+    path: &str,
+    asker: &Asker<'_>,
+) -> AppResult<Option<Value>> {
+    if let Some(body) = kept(state, key).await? {
         return Ok((!body.is_null()).then_some(body));
     }
-    let found = get(state, path).await?;
+    let key = format!("openlibrary:{key}");
+    let found = get(state, path, asker).await?;
     let now = Utc::now();
     let keep = if found.is_some() {
         chrono::Duration::days(KEEP_DAYS)
@@ -247,7 +313,7 @@ fn latin(text: &str) -> bool {
 }
 
 /// The edition Open Library picks as the best English one, when it has one.
-fn english_edition(doc: &Value) -> Option<&Value> {
+pub(crate) fn english_edition(doc: &Value) -> Option<&Value> {
     doc["editions"]["docs"]
         .as_array()?
         .iter()
@@ -310,23 +376,137 @@ fn says_more(own: &str, edition: &str) -> bool {
         })
 }
 
+/// Words that say nothing of whether two names are the same book's.
+const NAME_SMALL: [&str; 14] = [
+    "a", "an", "and", "of", "the", "to", "in", "de", "la", "le", "het", "der", "die", "das",
+];
+
+/// Names an edition has when it is several works bound together. Such an
+/// edition does not name any one of them.
+const BOUND_TOGETHER: [&str; 12] = [
+    "works",
+    "novels",
+    "plays",
+    "poems",
+    "stories",
+    "selected",
+    "collected",
+    "complete",
+    "omnibus",
+    "trilogy",
+    "volume",
+    "vol",
+];
+
+/// Whether the English edition goes by another name altogether. Open Library
+/// files a translated work under the name it was written with (*Księgi
+/// Jakubowe*, *En attendant Godot*, *De aanslag*), and its English edition
+/// carries the name English readers look for (*The Books of Jacob*, *Waiting
+/// for Godot*, *The Assault*). Another name: fewer than half of the work's
+/// own words are in it, small words aside. The same holds for a book renamed
+/// for another market (*Northern Lights*, *The Golden Compass*). An edition
+/// that is several works bound together ("Three Novels") names none of them.
+/// A name that is a number keeps it: the edition "Nineteen Eighty-Four" is
+/// the work "1984" spelt out, and the number is what people type.
+fn renamed(own: &str, edition: &str) -> bool {
+    let telling = |name: &str| -> Vec<String> {
+        crate::text::words(name)
+            .into_iter()
+            .filter(|w| !NAME_SMALL.contains(&w.as_str()))
+            .collect()
+    };
+    let (own, edition) = (telling(own), telling(edition));
+    if own.is_empty() || edition.is_empty() {
+        return false;
+    }
+    if own.iter().all(|w| w.chars().all(|c| c.is_ascii_digit())) {
+        return false;
+    }
+    if edition.iter().any(|w| BOUND_TOGETHER.contains(&w.as_str())) {
+        return false;
+    }
+    let shared = own.iter().filter(|w| edition.contains(w)).count();
+    shared * 2 < own.len()
+}
+
+/// Words in a bracket after a name that say which series or printing.
+const BRACKET_WORDS: [&str; 20] = [
+    "book",
+    "books",
+    "series",
+    "edition",
+    "collection",
+    "trilogy",
+    "saga",
+    "novel",
+    "volume",
+    "vol",
+    "classics",
+    "classic",
+    "paperback",
+    "hardcover",
+    "cycle",
+    "chronicles",
+    "duology",
+    "quartet",
+    "library",
+    "exclusive",
+];
+
+/// A name without what a record adds around it: quote marks around the
+/// whole of it (`"Heaven"`), a sign left at its end ("The fourth century ="),
+/// and a closing bracket that says which series or printing ("Fourth Wing
+/// (The Empyrean Book 1)", "The Traitor Baru Cormorant (Baru Cormorant #1)").
+/// A bracket that is part of the name stays.
+pub fn tidy(name: &str) -> String {
+    // A record pasted from a shop's page carries the lines under the name.
+    let mut name = name.trim().lines().next().unwrap_or("").trim();
+    loop {
+        let before = name;
+        name = name.trim_end_matches(['=', '/', ':', ';', ',']).trim();
+        for (open, close) in [('"', '"'), ('“', '”'), ('«', '»')] {
+            if let Some(inner) = name.strip_prefix(open).and_then(|n| n.strip_suffix(close)) {
+                if !inner.contains(open) && !inner.contains(close) {
+                    name = inner.trim();
+                }
+            }
+        }
+        for (open, close) in [('(', ')'), ('[', ']')] {
+            let Some(at) = name.strip_suffix(close).and_then(|n| n.rfind(open)) else {
+                continue;
+            };
+            let inside = &name[at + open.len_utf8()..name.len() - close.len_utf8()];
+            let says_which = inside.chars().any(|c| c.is_ascii_digit())
+                || crate::text::words(inside)
+                    .iter()
+                    .any(|w| BRACKET_WORDS.contains(&w.as_str()));
+            if says_which && !name[..at].trim().is_empty() {
+                name = name[..at].trim();
+            }
+        }
+        if name == before {
+            break;
+        }
+    }
+    name.to_string()
+}
+
 /// The name a book goes by here: the work's own, unless that is in another
-/// script and the English edition's is not, or the English edition's says
-/// more of it (`says_more`).
+/// script and the English edition's is not, the English edition's says more
+/// of it (`says_more`), or the English edition goes by another name
+/// (`renamed`). Tidied (`tidy`) either way.
 pub fn english_name(doc: &Value) -> Option<String> {
-    let own = doc["title"]
-        .as_str()
-        .map(str::trim)
-        .filter(|t| !t.is_empty());
+    let own = doc["title"].as_str().map(tidy).filter(|t| !t.is_empty());
     let edition = english_edition(doc)
         .and_then(|e| e["title"].as_str())
-        .map(str::trim)
+        .map(tidy)
         .filter(|t| !t.is_empty());
     match (own, edition) {
-        (Some(own), Some(edition)) if !latin(own) && latin(edition) => Some(edition.to_string()),
-        (Some(own), Some(edition)) if says_more(own, edition) => Some(edition.to_string()),
-        (Some(own), _) => Some(own.to_string()),
-        (None, edition) => edition.map(str::to_string),
+        (Some(own), Some(edition)) if !latin(&own) && latin(&edition) => Some(edition),
+        (Some(own), Some(edition)) if says_more(&own, &edition) => Some(edition),
+        (Some(own), Some(edition)) if renamed(&own, &edition) => Some(edition),
+        (Some(own), _) => Some(own),
+        (None, edition) => edition,
     }
 }
 
@@ -358,7 +538,7 @@ pub fn cover_path(cover: Option<i64>) -> Option<String> {
 /// another way of reading wears a cover nobody knows the book by (Project
 /// Hail Mary came up as its large print), so the work's own stands in for
 /// it, and that edition's only when there is no other.
-fn cover_of(doc: &Value) -> Option<String> {
+pub(crate) fn cover_of(doc: &Value) -> Option<String> {
     let has = |v: &Value| v["cover_i"].as_i64().filter(|c| *c > 0);
     let edition = english_edition(doc);
     cover_path(
@@ -548,8 +728,8 @@ pub fn shape(doc: &Value, work_json: Option<&Value>) -> Option<Value> {
     // Year One").
     let original = doc["title"]
         .as_str()
-        .filter(|t| *t != name && !says_more(t, &name))
-        .map(str::to_string);
+        .map(tidy)
+        .filter(|t| *t != name && !says_more(t, &name));
     // Who published the edition shown, unless that is a large print or
     // audio house, whose name says nothing of the book.
     let publisher = english_edition(doc)
@@ -670,28 +850,116 @@ fn plain(term: &str) -> String {
         .join(" ")
 }
 
-/// English books whose name or author answers `term`, as Open Library ranks
-/// them. Works with no English edition are left out.
-pub async fn search(state: &AppState, term: &str) -> AppResult<Vec<SearchItem>> {
+/// The ways a name is asked for, in order: as typed, then without "the",
+/// "a" or "an" in front. Open Library wants every word typed to be in the
+/// record, so "the melting lize spit" found nothing: the book is *Melting*.
+fn forms(term: &str) -> Vec<String> {
+    let mut forms = vec![term.to_string()];
+    for article in ["the ", "a ", "an "] {
+        if let Some(rest) = term.strip_prefix(article).filter(|r| !r.is_empty()) {
+            forms.push(rest.to_string());
+        }
+    }
+    forms
+}
+
+fn search_key(form: &str) -> String {
+    format!("search:4:{form}")
+}
+
+fn docs_of(found: Option<Value>) -> Vec<Value> {
+    found
+        .and_then(|f| f["docs"].as_array().cloned())
+        .unwrap_or_default()
+}
+
+/// Open Library's answer for a name, as its documents, in its order: the
+/// works whose name or author holds the words. Asked in any language, since
+/// asking for English ones leaves out every record that lists no language,
+/// which newer books often do (*The Traitor Baru Cormorant* was not found);
+/// `is_english` decides afterwards. `None` when `asker` (an account) asked
+/// for another name before this call's turn came. What is found is kept in
+/// the index.
+pub async fn search_docs(
+    state: &AppState,
+    term: &str,
+    asker: Option<i64>,
+) -> AppResult<Option<Vec<Value>>> {
     let term = plain(term);
     if term.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Some(Vec::new()));
     }
-    let q = format!("{term} language:eng");
-    let found = cached(
-        state,
-        &format!("search:3:{term}"),
-        &search_path(&q, SEARCH_LIMIT),
-    )
-    .await?
-    .unwrap_or(Value::Null);
-    Ok(items(&found))
+    let asker = Asker(asker.map(|account| (account, term.as_str())));
+    asker.asks();
+    let mut docs = Vec::new();
+    for form in forms(&term) {
+        let found = cached_for(
+            state,
+            &search_key(&form),
+            &search_path(&form, SEARCH_LIMIT),
+            &asker,
+        )
+        .await;
+        docs = match found {
+            Ok(found) => docs_of(found),
+            Err(AppError::Books(why)) if why == SUPERSEDED => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        if !docs.is_empty() {
+            break;
+        }
+    }
+    if let Err(e) = index::keep(&state.pool, &docs).await {
+        tracing::warn!(error = %e, "books not kept in the index");
+    }
+    Ok(Some(docs))
+}
+
+/// `search_docs` from what is kept, without asking: `None` when Open
+/// Library has not answered this name in the last week.
+pub async fn kept_search(state: &AppState, term: &str) -> AppResult<Option<Vec<Value>>> {
+    let term = plain(term);
+    for form in forms(&term) {
+        let Some(found) = kept(state, &search_key(&form)).await? else {
+            return Ok(None);
+        };
+        let docs = docs_of(Some(found));
+        if !docs.is_empty() {
+            return Ok(Some(docs));
+        }
+    }
+    Ok(Some(Vec::new()))
+}
+
+/// One page of a hundred of the best read works that answer `q`, for the
+/// index to read ahead (`index::fill`), and how many works answer in all.
+/// Not kept in the cache: the index is where they go.
+pub(crate) async fn page_of_best_read(
+    state: &AppState,
+    q: &str,
+    page: i64,
+) -> AppResult<(Vec<Value>, i64)> {
+    let path = format!(
+        "/search.json?q={}&sort=readinglog&lang=en&fields={FIELDS}&limit=100&page={page}",
+        urlencoding::encode(q)
+    );
+    let found = get(state, &path, &Asker(None)).await?;
+    let in_all = found
+        .as_ref()
+        .and_then(|f| f["numFound"].as_i64().or_else(|| f["num_found"].as_i64()))
+        .unwrap_or(0);
+    Ok((docs_of(found), in_all))
 }
 
 /// The books in a search answer, in its order, each work once.
 pub fn items(found: &Value) -> Vec<SearchItem> {
+    listed(found["docs"].as_array().map_or(&[], Vec::as_slice))
+}
+
+/// Open Library's documents as cards, in their order, each work once.
+pub fn listed(docs: &[Value]) -> Vec<SearchItem> {
     let mut out: Vec<SearchItem> = Vec::new();
-    for doc in found["docs"].as_array().into_iter().flatten() {
+    for doc in docs {
         let Some(item) = as_item(doc).and_then(|v| SearchItem::from_value(&v, Some("book"))) else {
             continue;
         };
@@ -708,11 +976,12 @@ pub async fn find(
     name: &str,
     author: Option<&str>,
 ) -> AppResult<Vec<SearchItem>> {
-    let mut q = format!("title:({}) language:eng", plain(name));
+    // In any language, as a search by name is (`search_docs`).
+    let mut q = format!("title:({})", plain(name));
     if let Some(author) = author.map(plain).filter(|a| !a.is_empty()) {
         q.push_str(&format!(" author:({author})"));
     }
-    let found = cached(state, &format!("find:3:{q}"), &search_path(&q, 8))
+    let found = cached(state, &format!("find:4:{q}"), &search_path(&q, 12))
         .await?
         .unwrap_or(Value::Null);
     Ok(items(&found))
@@ -907,8 +1176,106 @@ mod tests {
         assert_eq!(name("Emma", "Emma (Penguin Classics)"), "Emma");
         assert_eq!(name("Dune", "Dune Book 1"), "Dune");
         assert_eq!(name("1984", "1984 75"), "1984");
-        // Another name altogether stays the work's.
-        assert_eq!(name("The Hamlet", "Snopes"), "The Hamlet");
+        // Several works bound together name none of them.
+        assert_eq!(name("Molloy", "Three Novels"), "Molloy");
+        assert_eq!(name("The Hamlet", "Snopes: A Trilogy"), "The Hamlet");
+    }
+
+    #[test]
+    fn a_translated_work_goes_by_its_english_editions_name() {
+        let name = |own: &str, edition: &str| {
+            english_name(&json!({ "title": own, "editions": { "docs": [
+                { "title": edition, "language": ["eng"] }
+            ] } }))
+            .unwrap()
+        };
+        assert_eq!(name("Księgi Jakubowe", "Books of Jacob"), "Books of Jacob");
+        assert_eq!(
+            name("En attendant Godot", "Waiting For Godot"),
+            "Waiting For Godot"
+        );
+        assert_eq!(name("De aanslag", "The Assault"), "The Assault");
+        assert_eq!(name("De ansatte", "The Employees"), "The Employees");
+        assert_eq!(name("Rayuela", "Hopscotch"), "Hopscotch");
+        // Renamed for another market: the name its edition carries.
+        assert_eq!(
+            name("Northern Lights", "The Golden Compass"),
+            "The Golden Compass"
+        );
+        // A number spelt out is the same name, and the number is typed.
+        assert_eq!(name("1984", "Nineteen Eighty-Four"), "1984");
+        assert_eq!(name("2666", "Twenty-Six Sixty-Six"), "2666");
+        // Most of the name shared is the same name.
+        assert_eq!(
+            name(
+                "Harry Potter and the Philosopher's Stone",
+                "Harry Potter and the Sorcerer's Stone"
+            ),
+            "Harry Potter and the Philosopher's Stone"
+        );
+        assert_eq!(name("Dune", "Frank Herbert's Dune"), "Dune");
+        // The work's own name is shown beside it.
+        let doc = json!({ "key": "/works/OL1W", "title": "De aanslag", "editions": { "docs": [
+            { "title": "The Assault", "language": ["eng"] }
+        ] } });
+        assert_eq!(
+            shape(&doc, None).unwrap()["original_name"],
+            json!("De aanslag")
+        );
+    }
+
+    #[test]
+    fn a_name_loses_what_a_record_adds_around_it() {
+        assert_eq!(tidy("Fourth Wing (The Empyrean Book 1)"), "Fourth Wing");
+        assert_eq!(
+            tidy("The Traitor Baru Cormorant (Baru Cormorant #1)"),
+            "The Traitor Baru Cormorant"
+        );
+        assert_eq!(
+            tidy("Fourth Wing (Wing and Claw Collection)"),
+            "Fourth Wing"
+        );
+        assert_eq!(tidy("\"Heaven\""), "Heaven");
+        assert_eq!(tidy("The fourth century ="), "The fourth century");
+        assert_eq!(tidy("Emma [Penguin Classics]"), "Emma");
+        // A bracket that is the name, or part of it, stays.
+        assert_eq!(tidy("(Un)arranged Marriage"), "(Un)arranged Marriage");
+        assert_eq!(
+            tidy("Rita Hayworth and Shawshank Redemption (Different Seasons)"),
+            "Rita Hayworth and Shawshank Redemption (Different Seasons)"
+        );
+        assert_eq!(tidy("(1984)"), "(1984)");
+        assert_eq!(
+            tidy("\"Surely You're Joking\" and Other Stories"),
+            "\"Surely You're Joking\" and Other Stories"
+        );
+    }
+
+    #[test]
+    fn a_name_is_asked_for_as_typed_and_then_without_its_article() {
+        assert_eq!(
+            forms("the melting lize spit"),
+            ["the melting lize spit", "melting lize spit"]
+        );
+        assert_eq!(forms("dune"), ["dune"]);
+        assert_eq!(forms("the"), ["the"]);
+    }
+
+    #[test]
+    fn a_queued_search_gives_way_to_the_accounts_newer_one() {
+        // Nobody in particular: always asked.
+        assert!(Asker(None).still_asks());
+        let first = Asker(Some((-77, "fourth")));
+        first.asks();
+        assert!(first.still_asks());
+        let second = Asker(Some((-77, "fourth wing")));
+        second.asks();
+        assert!(!first.still_asks());
+        assert!(second.still_asks());
+        // Another account's search is its own.
+        let other = Asker(Some((-78, "dune")));
+        other.asks();
+        assert!(second.still_asks() && other.still_asks());
     }
 
     #[test]

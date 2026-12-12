@@ -399,6 +399,20 @@ body::before {
 	will-change: transform;
 }
 
+/* The front page's heading. Here and not in Landing.svelte, because a
+   visitor's page arrives with this heading already in it (seo.rs), drawn
+   before any script has run, and the app takes that one over. */
+.front-title {
+	margin: 8px 0 0;
+	max-width: 22ch;
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(1.8rem, 4.6vw, 3.2rem);
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
 h1,
 h2,
 h3,

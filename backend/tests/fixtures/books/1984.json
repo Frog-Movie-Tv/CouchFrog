@@ -1,0 +1,2226 @@
+{
+ "numFound": 78663,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 78663,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "1984",
+ "offset": null,
+ "docs": [
+  {
+   "author_key": [
+    "OL118077A"
+   ],
+   "author_name": [
+    "George Orwell"
+   ],
+   "cover_i": 9267242,
+   "edition_count": 731,
+   "first_publish_year": 1949,
+   "key": "/works/OL1168083W",
+   "language": [
+    "pol",
+    "dut",
+    "tur",
+    "por",
+    "ind",
+    "urd",
+    "rus",
+    "swe",
+    "heb",
+    "chi",
+    "pus",
+    "nor",
+    "ita",
+    "ara",
+    "ger",
+    "cat",
+    "lit",
+    "dan",
+    "per",
+    "srp",
+    "gre",
+    "fre",
+    "jpn",
+    "rum",
+    "spa",
+    "ukr",
+    "eng"
+   ],
+   "number_of_pages_median": 314,
+   "title": "1984",
+   "subject": [
+    "futurology",
+    "censorship",
+    "surveillance",
+    "rebels",
+    "sting operations",
+    "historical negationism",
+    "memory holes",
+    "thoughtcrime",
+    "Outer Party",
+    "resistance movements",
+    "Newspeak",
+    "perpetual war",
+    "telescreens",
+    "cult of personality",
+    "Ingsoc",
+    "Satirical literature",
+    "English science fiction",
+    "FICTION CLASSICS",
+    "Man-woman relationships",
+    "Politique",
+    "Political fiction",
+    "Totalitarisme",
+    "Fiction",
+    "Romans",
+    "Facsimiles",
+    "Totalitarismo",
+    "Husbands",
+    "Classic Literature",
+    "Manuscripts",
+    "Novela política",
+    "Middle aged men",
+    "Insurance agents",
+    "open_syllabus_project",
+    "Distopías",
+    "Dystopias",
+    "Ficción",
+    "Ciencia-ficción",
+    "Cautionary tales and verse",
+    "Dystopias in literature",
+    "Suburban life",
+    "English fiction",
+    "Totalitarianism",
+    "Indic fiction (English)",
+    "Science Fiction",
+    "Traducciones al español",
+    "Novela",
+    "Novela inglesa",
+    "Zukunft",
+    "Polizeistaat",
+    "English Political fiction",
+    "Totalitarianism and literature",
+    "History and criticism",
+    "Reading Level-Grade 11",
+    "Reading Level-Grade 12",
+    "British and irish fiction (fictional works by one author)",
+    "London (england), fiction",
+    "Fiction, political",
+    "Fiction, dystopian",
+    "Fiction, science fiction, general",
+    "English literature",
+    "Correspondence",
+    "Journalists",
+    "English Authors",
+    "Correspondence..",
+    "Authors and publishers",
+    "Fiction, short stories (single author)",
+    "British and irish drama (dramatic works by one author)",
+    "Brainwashing",
+    "Authoritarianism",
+    "NOVELAS INGLESAS",
+    "Fiction, historical, general",
+    "Political science",
+    "Satire",
+    "Romans, nouvelles",
+    "Literature",
+    "Fiction, general",
+    "Psychological fiction",
+    "Drama",
+    "Dystopian plays",
+    "Essays",
+    "Literary",
+    "Nationalism",
+    "Lexicography",
+    "Language & literary studies",
+    "English manuscripts",
+    "Translations into russian",
+    "Translations into urdu",
+    "Fantasy",
+    "Translations into spanish",
+    "Nineteen eighty-four (orwell, george)",
+    "Translating and interpreting",
+    "Comic books, strips",
+    "Adaptations",
+    "Totalitarianism--fiction",
+    "Pr6029.r8 n49 2003",
+    "Dystopies",
+    "SciFi",
+    "Fiction, visionary & metaphysical",
+    "Social sciences",
+    "Computers",
+    "1984",
+    "mil novecientos ochenta y cuatro",
+    "Big Brother",
+    "Translations into Arabic",
+    "Contemporary Fiction",
+    "Classics",
+    "Long Now Manual for Civilization",
+    "Politique-fiction",
+    "Siena Donor: Halpert, Ph.D., Leon"
+   ],
+   "ratings_average": 4.310127,
+   "ratings_count": 474,
+   "readinglog_count": 9392,
+   "editions": {
+    "numFound": 731,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL3174961M",
+      "title": "Nineteen eighty-four",
+      "cover_i": 15255315,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Clarendon Press"
+      ],
+      "format": [
+       "hardcover"
+      ],
+      "isbn": [
+       "0198185219",
+       "9780198185215"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL118077A",
+    "OL12488696A"
+   ],
+   "author_name": [
+    "George Orwell",
+    "G Orwell"
+   ],
+   "cover_i": 10524365,
+   "edition_count": 48,
+   "first_publish_year": 1949,
+   "key": "/works/OL1167981W",
+   "language": [
+    "spa",
+    "eng"
+   ],
+   "number_of_pages_median": 360,
+   "title": "Animal Farm / Nineteen Eighty-Four",
+   "subject": [
+    "domestic animals",
+    "Satire",
+    "Fiction",
+    "Political fiction",
+    "Science fiction",
+    "Dystopias",
+    "Fables",
+    "literature",
+    "English",
+    "English Political fiction",
+    "English Science fiction",
+    "English Satire",
+    "Fiction, fantasy, general",
+    "English literature",
+    "Fiction, general",
+    "Totalitarianism",
+    "Fantasy"
+   ],
+   "ratings_average": 4.46875,
+   "ratings_count": 32,
+   "readinglog_count": 535,
+   "editions": {
+    "numFound": 48,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL3672935M",
+      "title": "Animal Farm and 1984",
+      "cover_i": 15247521,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "1st ed. (c)"
+      ],
+      "publisher": [
+       "Harcourt"
+      ],
+      "format": [
+       "Hardcover"
+      ],
+      "isbn": [
+       "9780151010264",
+       "0151010269"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL4758538A",
+    "OL118077A"
+   ],
+   "author_name": [
+    "Michael Dean",
+    "George Orwell"
+   ],
+   "cover_i": 8745958,
+   "edition_count": 4,
+   "first_publish_year": 2003,
+   "key": "/works/OL11326416W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 72,
+   "title": "1984 (adaptation)",
+   "subject": [
+    "Totalitarianism",
+    "Fiction",
+    "Totalitarianism -- Fiction",
+    "Dystopias",
+    "Textbooks for foreign speakers",
+    "Lectures et morceaux choisis",
+    "Readers for new literates",
+    "High interest-low vocabulary books",
+    "English language",
+    "British and irish fiction (fictional works by one author)",
+    "London (england), fiction",
+    "Fiction, political",
+    "Fiction, dystopian",
+    "Fiction, science fiction, general",
+    "Readers",
+    "English language, juvenile literature"
+   ],
+   "ratings_average": 4.6666665,
+   "ratings_count": 15,
+   "readinglog_count": 505,
+   "editions": {
+    "numFound": 4,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL22819394M",
+      "title": "1984",
+      "cover_i": 15145130,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Pearson Education"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9780582777316",
+       "0582777313"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL3700957A",
+    "OL2964716A"
+   ],
+   "author_name": [
+    "Spark Publishing",
+    "SparkNotes"
+   ],
+   "cover_i": 853463,
+   "edition_count": 4,
+   "first_publish_year": 2003,
+   "key": "/works/OL14905934W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 75,
+   "title": "SparkNotes for 1984 by George Orwell",
+   "subject": [
+    "English literature",
+    "Literature, outlines, syllabi, etc.",
+    "Study guides",
+    "Nineteen eighty-four (Orwell, George)"
+   ],
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 64,
+   "editions": {
+    "numFound": 4,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL26644735M",
+      "title": "1984",
+      "cover_i": 8579124,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Spark Pub.",
+       "Penguin"
+      ],
+      "isbn": [
+       "9781411403246",
+       "141140324X"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL142238A",
+    "OL1607339A"
+   ],
+   "author_name": [
+    "Anthony Burgess",
+    "Anthony Burgess"
+   ],
+   "cover_i": 6640240,
+   "edition_count": 12,
+   "first_publish_year": 1978,
+   "key": "/works/OL1386730W",
+   "language": [
+    "spa",
+    "eng"
+   ],
+   "number_of_pages_median": 272,
+   "title": "1985",
+   "subject": [
+    "Fiction in English",
+    "Utopias",
+    "Nineteen eighty-four (Orwell, George)",
+    "British and irish fiction (fictional works by one author)",
+    "Future life",
+    "Política"
+   ],
+   "ratings_average": 4.6666665,
+   "ratings_count": 3,
+   "readinglog_count": 76,
+   "editions": {
+    "numFound": 12,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL12459092M",
+      "title": "1984-85",
+      "cover_i": 3097979,
+      "publisher": [
+       "Robert Laffont"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9782221003619",
+       "2221003616"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL1012470A"
+   ],
+   "author_name": [
+    "Robert Owens"
+   ],
+   "cover_i": 15426399,
+   "edition_count": 2,
+   "first_publish_year": 1963,
+   "key": "/works/OL1168186W",
+   "language": [
+    "eng"
+   ],
+   "title": "George Orwell's 1984",
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 55,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL8347310M",
+      "title": "George Orwell's 1984",
+      "cover_i": 15426399,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Dramatic Pub."
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9780871295422",
+       "0871295423"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL19482A",
+    "OL13594163A"
+   ],
+   "author_name": [
+    "Louis L'Amour",
+    "Louis L'amour"
+   ],
+   "cover_i": 5298687,
+   "edition_count": 23,
+   "first_publish_year": 1796,
+   "key": "/works/OL51063W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 155,
+   "title": "Brionne",
+   "subject": [
+    "Open Library Staff Picks",
+    "Fiction",
+    "Western",
+    "History",
+    "Fiction, westerns",
+    "Large type books"
+   ],
+   "ratings_average": 3.857143,
+   "ratings_count": 7,
+   "readinglog_count": 94,
+   "editions": {
+    "numFound": 23,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL47699224M",
+      "title": "Brionne by Louis L'Amour (1984-10-01)",
+      "publisher": [
+       "Bantam"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL8362974A"
+   ],
+   "author_name": [
+    "Fido Nesti"
+   ],
+   "cover_i": 10502178,
+   "edition_count": 7,
+   "first_publish_year": 1984,
+   "key": "/works/OL23745689W",
+   "language": [
+    "cze",
+    "eng"
+   ],
+   "number_of_pages_median": 256,
+   "title": "1984",
+   "subject": [
+    "Totalitarianism",
+    "Comic books, strips",
+    "Dystopias",
+    "Fiction"
+   ],
+   "ratings_average": 3.0,
+   "ratings_count": 2,
+   "readinglog_count": 21,
+   "editions": {
+    "numFound": 7,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL29848969M",
+      "title": "1984",
+      "cover_i": 15256054,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Houghton Mifflin Harcourt"
+      ],
+      "isbn": [
+       "9780358359920",
+       "0358359929"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL2225632A"
+   ],
+   "author_name": [
+    "Ralph A. Ranald"
+   ],
+   "cover_i": 6504344,
+   "edition_count": 1,
+   "first_publish_year": 1965,
+   "key": "/works/OL15140593W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 122,
+   "title": "George Orwell's 1984",
+   "subject": [
+    "English Science fiction",
+    "Dystopias in literature",
+    "History and criticism",
+    "Nineteen eighty-four (Orwell, George)",
+    "Orwell, george, 1903-1950"
+   ],
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 28,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL24208073M",
+      "title": "George Orwell's 1984",
+      "cover_i": 6504344,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Monarch Press"
+      ],
+      "isbn": [
+       "9780671007195",
+       "067100719X"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL231690A"
+   ],
+   "author_name": [
+    "Jean Fritz"
+   ],
+   "cover_i": 446320,
+   "edition_count": 13,
+   "first_publish_year": 1969,
+   "key": "/works/OL1931487W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 47,
+   "title": "George Washington's Breakfast",
+   "subject": [
+    "Fiction",
+    "Juvenile fiction",
+    "Breakfasts",
+    "Washington, george, 1732-1799",
+    "Children: Grades 3-4",
+    "Children's fiction",
+    "Washington, george, 1732-1799, fiction"
+   ],
+   "ratings_average": 4.0,
+   "ratings_count": 4,
+   "readinglog_count": 80,
+   "editions": {
+    "numFound": 13,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL47764120M",
+      "title": "George Washington's Breakfast by Jean Fritz (1984-10-06)"
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL442995A"
+   ],
+   "author_name": [
+    "Eleanor Burford"
+   ],
+   "cover_i": 5024447,
+   "edition_count": 23,
+   "first_publish_year": 1733,
+   "key": "/works/OL3931432W",
+   "language": [
+    "spa",
+    "fin",
+    "eng"
+   ],
+   "number_of_pages_median": 446,
+   "title": "The Landower Legacy",
+   "subject": [
+    "Large type books",
+    "Fiction, romance, historical, general",
+    "Fiction, general"
+   ],
+   "ratings_average": 4.5,
+   "ratings_count": 2,
+   "readinglog_count": 52,
+   "editions": {
+    "numFound": 23,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL48101432M",
+      "title": "The Landower Legacy by Victoria Holt (1984-11-04)",
+      "publisher": [
+       "Doubleday Books"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL29622A"
+   ],
+   "author_name": [
+    "Robin McKinley"
+   ],
+   "cover_i": 6987328,
+   "edition_count": 36,
+   "first_publish_year": 1924,
+   "key": "/works/OL109414W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 246,
+   "title": "The Hero and the Crown",
+   "subject": [
+    "Fantasy",
+    "Fiction",
+    "Family",
+    "Action & Adventure",
+    "JUVENILE FICTION",
+    "Fantasy & Magic",
+    "Women heroes",
+    "Tomboys",
+    "Fantasy fiction",
+    "JUVENILE FICTION / Animals / Dragons, Unicorns & Mythical",
+    "JUVENILE FICTION / Fantasy & Magic",
+    "Fiction, fantasy, general",
+    "Damar (imaginary place), fiction",
+    "Literature and fiction, fantasy",
+    "Héroïnes",
+    "Romans, nouvelles, etc. pour la jeunesse"
+   ],
+   "ratings_average": 4.1,
+   "ratings_count": 10,
+   "readinglog_count": 121,
+   "editions": {
+    "numFound": 36,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL49946965M",
+      "title": "The Hero and the Crown",
+      "cover_i": 14978077,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "WILLIAM MORROW"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL3087810A"
+   ],
+   "author_name": [
+    "Ian Glasper"
+   ],
+   "cover_i": 4848063,
+   "edition_count": 8,
+   "first_publish_year": 2004,
+   "key": "/works/OL8932021W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 450,
+   "title": "Burning Britain",
+   "subject": [
+    "Punk rock music",
+    "Punk culture",
+    "Punk rock musicians",
+    "Rock music",
+    "History and criticism",
+    "History",
+    "Rock groups"
+   ],
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 15,
+   "editions": {
+    "numFound": 8,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL27169049M",
+      "title": "Burning Britain",
+      "cover_i": 14594980,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "[2014 ed.]."
+      ],
+      "publisher": [
+       "PM Press"
+      ],
+      "isbn": [
+       "9781604867480",
+       "1604867485"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL74646A",
+    "OL1221599A",
+    "OL2463943A",
+    "OL3146121A",
+    "OL3146122A",
+    "OL61028A",
+    "OL363385A",
+    "OL2986542A",
+    "OL3158807A"
+   ],
+   "author_name": [
+    "Andreas Gursky",
+    "Marie Luise Syring",
+    "Lynne Cooke",
+    "Rupert Pfab",
+    "Kunsthalle Dusseldorf",
+    "Helmut Newton",
+    "Fiona Bradley",
+    "Greg Hilty",
+    "Lewis Biggs"
+   ],
+   "cover_i": 2252968,
+   "edition_count": 21,
+   "first_publish_year": 1992,
+   "key": "/works/OL858950W",
+   "language": [
+    "ger",
+    "swe",
+    "eng"
+   ],
+   "number_of_pages_median": 127,
+   "title": "Andreas Gursky",
+   "subject": [
+    "Exhibitions",
+    "Architectural photography",
+    "Architecture in art",
+    "Landscape photography",
+    "Aerial photography",
+    "Artistic Photography",
+    "Photography of interiors",
+    "Photography",
+    "Photo Techniques",
+    "Individual Photographers And Their Work",
+    "Photoessays & Documentaries",
+    "Collections, Catalogs, Exhibitions",
+    "Individual Photographer",
+    "Photo Essays",
+    "Individual artists",
+    "Photographs: collections",
+    "Painting & paintings",
+    "Photography & Photographs",
+    "Individual Artist",
+    "1955-",
+    "Photography, Artistic",
+    "Art",
+    "Architecture",
+    "Gursky, Andreas,",
+    "General",
+    "Conceptual",
+    "Photographers, biography",
+    "Germany, biography",
+    "Photography, exhibitions",
+    "Gursky, andreas , 1955-",
+    "Architecture in art--exhibitions",
+    "Photography, artistic--exhibitions",
+    "Architectural photography--exhibitions",
+    "Tr647 .g867 2008"
+   ],
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 48,
+   "editions": {
+    "numFound": 21,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL846440M",
+      "title": "Andreas Gursky",
+      "cover_i": 2252968,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Schirmer Art Books"
+      ],
+      "isbn": [
+       "3888146364",
+       "9783888146367"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL25234A"
+   ],
+   "author_name": [
+    "Henry Patterson"
+   ],
+   "cover_i": 292116,
+   "edition_count": 44,
+   "first_publish_year": 1752,
+   "key": "/works/OL157385W",
+   "language": [
+    "por",
+    "swe",
+    "fre",
+    "heb",
+    "spa",
+    "eng"
+   ],
+   "number_of_pages_median": 240,
+   "title": "Exocet",
+   "subject": [
+    "Falkland Islands War, 1982",
+    "Fiction",
+    "Argentina",
+    "Missles",
+    "Spy ficiton",
+    "Large type books",
+    "Fiction, general",
+    "Fiction, mystery & detective, general",
+    "Spanish fiction",
+    "Fiction, suspense",
+    "Fiction, thrillers, general",
+    "Fiction, thrillers, suspense"
+   ],
+   "ratings_average": 4.0,
+   "ratings_count": 1,
+   "readinglog_count": 22,
+   "editions": {
+    "numFound": 44,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL43379082M",
+      "title": "Exocet by Jack Higgins (1984-08-02)",
+      "publisher": [
+       "Book Club Associates"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL1096272A"
+   ],
+   "author_name": [
+    "Alistair MacLean"
+   ],
+   "cover_i": 7071557,
+   "edition_count": 22,
+   "first_publish_year": 1624,
+   "key": "/works/OL259289W",
+   "language": [
+    "ger",
+    "eng",
+    "dut"
+   ],
+   "number_of_pages_median": 313,
+   "title": "Floodgate",
+   "subject": [
+    "Fiction",
+    "Thriller",
+    "Large type books",
+    "Terrorism",
+    "Detective and mystery stories",
+    "Terrorists",
+    "Fiction, general",
+    "English literature"
+   ],
+   "ratings_average": 4.5,
+   "ratings_count": 2,
+   "readinglog_count": 23,
+   "editions": {
+    "numFound": 22,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL58837745M",
+      "title": "Floodgate by Alistair MacLean (1984-03-05)",
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Doubleday"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cover_i": 8064294,
+   "edition_count": 1,
+   "first_publish_year": 2013,
+   "key": "/works/OL17785515W",
+   "title": "George Orwell 1984",
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 14,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL26374865M",
+      "title": "George Orwell 1984",
+      "cover_i": 8064294,
+      "publisher": [
+       "Debolsillo"
+      ],
+      "isbn": [
+       "9789588773834",
+       "9588773830"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL8947336A"
+   ],
+   "author_name": [
+    "Michael Gene Sullivan"
+   ],
+   "edition_count": 1,
+   "first_publish_year": 2013,
+   "key": "/works/OL25382485W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 80,
+   "title": "1984 by George Orwell",
+   "subject": [
+    "Drama (dramatic works by one author)"
+   ],
+   "readinglog_count": 19,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL34019060M",
+      "title": "1984 by George Orwell",
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Playscripts, Incorporated"
+      ],
+      "isbn": [
+       "9781623842550",
+       "1623842557"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL7924734A",
+    "OL493546A"
+   ],
+   "author_name": [
+    "Robert Icke",
+    "Duncan Macmillan"
+   ],
+   "cover_i": 13028139,
+   "edition_count": 2,
+   "first_publish_year": 2013,
+   "key": "/works/OL29259934W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 94,
+   "title": "1984",
+   "subject": [
+    "Fiction",
+    "Dystopias",
+    "Plays",
+    "Science fiction",
+    "Political fiction",
+    "Orwell, george , 1903-1950",
+    "Totalitarianism",
+    "Totalitarianism--drama",
+    "Dystopian plays",
+    "Pr6109.c44 a19 2013",
+    "Adaptations",
+    "Drama"
+   ],
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 9,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL40236052M",
+      "title": "1984",
+      "cover_i": 12993383,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Oberon Books"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9781783190614",
+       "1783190612"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL31482A"
+   ],
+   "author_name": [
+    "Phyllis A. Whitney"
+   ],
+   "cover_i": 7285774,
+   "edition_count": 17,
+   "first_publish_year": 1818,
+   "key": "/works/OL60507W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 316,
+   "title": "Rainsong",
+   "subject": [
+    "Fiction",
+    "Composers",
+    "Lyricists",
+    "Writing and publishing",
+    "Popular music",
+    "Large type books",
+    "Widows",
+    "Fiction, romance, contemporary",
+    "Fiction, romance, suspense",
+    "Gothic romance"
+   ],
+   "ratings_average": 5.0,
+   "ratings_count": 3,
+   "readinglog_count": 19,
+   "editions": {
+    "numFound": 17,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL42890578M",
+      "title": "Rainsong by Phyllis A. Whitney (1984-03-03)",
+      "publisher": [
+       "Doubleday"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL118077A"
+   ],
+   "author_name": [
+    "George Orwell"
+   ],
+   "cover_i": 9267251,
+   "edition_count": 2,
+   "first_publish_year": 1989,
+   "key": "/works/OL1167984W",
+   "language": [
+    "rus"
+   ],
+   "number_of_pages_median": 410,
+   "title": "'1984' i esse raznykh let roman i khudozhestvennaya publitsistika",
+   "subject": [
+    "Cautionary tales and verse",
+    "censorship",
+    "Ciencia-ficción",
+    "Classic Literature",
+    "cult of personality",
+    "Distopías",
+    "Dystopias",
+    "Dystopias in literature",
+    "English fiction",
+    "English Political fiction",
+    "English science fiction",
+    "Fantasy",
+    "Ficción",
+    "Fiction",
+    "FICTION CLASSICS",
+    "futurology",
+    "historical negationism",
+    "History and criticism",
+    "Husbands",
+    "Ingsoc",
+    "Insurance agents",
+    "LANGUAGE & LITERARY STUDIES",
+    "lexicography",
+    "Man-woman relationships",
+    "Manuscripts",
+    "memory holes",
+    "Middle aged men",
+    "nationalism",
+    "Newspeak",
+    "Novela",
+    "Novela inglesa",
+    "Novela política",
+    "Outer Party",
+    "perpetual war",
+    "Political fiction",
+    "Politique",
+    "Polizeistaat",
+    "rebels",
+    "resistance movements",
+    "Romans",
+    "Satirical literature",
+    "Science Fiction",
+    "sting operations",
+    "Suburban life",
+    "surveillance",
+    "telescreens",
+    "thoughtcrime",
+    "Totalitarianism",
+    "Totalitarianism and literature",
+    "Totalitarisme",
+    "Totalitarismo",
+    "Translations into Russian",
+    "Zukunft",
+    "Animals",
+    "Animals in fiction",
+    "Man-woman relationships in fiction",
+    "England in fiction",
+    "Farm life in fiction",
+    "Totalitarianism in fiction",
+    "Farm life",
+    "Contemporary Fiction",
+    "Classics"
+   ],
+   "readinglog_count": 16,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL23012225M",
+      "title": "1984 / Скотный двор",
+      "cover_i": 15254966,
+      "language": [
+       "rus"
+      ],
+      "publisher": [
+       "ĖKSMO"
+      ],
+      "format": [
+       "Hardcover"
+      ],
+      "isbn": [
+       "9785699016600",
+       "5699016600"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL75817A"
+   ],
+   "author_name": [
+    "Didier Eribon"
+   ],
+   "cover_i": 4055887,
+   "edition_count": 7,
+   "first_publish_year": 1989,
+   "key": "/works/OL868721W",
+   "language": [
+    "eng",
+    "spa",
+    "fre"
+   ],
+   "number_of_pages_median": 374,
+   "title": "Michel Foucault",
+   "subject": [
+    "Biography",
+    "Philosophers",
+    "Foucault, michel, 1926-1984",
+    "Sociologists",
+    "Industrial location",
+    "Environmental aspects"
+   ],
+   "readinglog_count": 15,
+   "editions": {
+    "numFound": 7,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL1916373M",
+      "title": "Michel Foucault",
+      "cover_i": 10564210,
+      "language": [
+       "fre"
+      ],
+      "publisher": [
+       "Flammarion"
+      ],
+      "isbn": [
+       "2080649914",
+       "9782080649911"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL311323A"
+   ],
+   "author_name": [
+    "Mahmood, M."
+   ],
+   "edition_count": 4,
+   "first_publish_year": 2004,
+   "key": "/works/OL2323537W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 1401,
+   "title": "Qanun-e-Shahadat order, 1984",
+   "subject": [
+    "Evidence (Law)",
+    "Evidence (Islamic law)",
+    "Pakistan",
+    "Digests",
+    "Court rules"
+   ],
+   "ratings_average": 4.0,
+   "ratings_count": 2,
+   "readinglog_count": 16,
+   "editions": {
+    "numFound": 4,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL3342551M",
+      "title": "An exhaustive commentary on the Qanun-e-Shahadat Order, 1984",
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "1st ed."
+      ],
+      "publisher": [
+       "Pakistan Law Times Publications",
+       "Stockist, al-Qanoon Publishers"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL1921841A",
+    "OL3519429A"
+   ],
+   "author_name": [
+    "Coles Publishing Company.",
+    "Coles Editorial Board"
+   ],
+   "cover_i": 9780837,
+   "edition_count": 5,
+   "first_publish_year": 1967,
+   "key": "/works/OL6934191W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 51,
+   "title": "1984; notes",
+   "subject": [
+    "Dystopias in literature",
+    "English Political fiction",
+    "English Science fiction",
+    "Examinations",
+    "History and criticism",
+    "Study guides",
+    "Totalitarianism and literature",
+    "Criticism and interpretation",
+    "Nineteen eighty-four (Orwell, George)"
+   ],
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 4,
+   "editions": {
+    "numFound": 5,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL14564080M",
+      "title": "1984",
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Coles"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL2751472A"
+   ],
+   "author_name": [
+    "Charles M. Schulz"
+   ],
+   "cover_i": 7834350,
+   "edition_count": 4,
+   "first_publish_year": 2004,
+   "key": "/works/OL10510949W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 325,
+   "title": "The Complete Peanuts, 1983 to 1984",
+   "subject": [
+    "Comic books, strips",
+    "Snoopy (Fictitious character)",
+    "Lucy Van Pelt (Fictitious character)",
+    "Charlie Brown (Fictitious character)",
+    "Pictorial American wit and humor",
+    "Children",
+    "Humor, form, comic strips & cartoons",
+    "Comic books, strips, etc.",
+    "Brown, charlie (fictitious character), fiction",
+    "Snoopy (fictitious character), fiction",
+    "Dogs"
+   ],
+   "readinglog_count": 7,
+   "editions": {
+    "numFound": 4,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL17151676M",
+      "title": "The Complete Peanuts",
+      "cover_i": 12531988,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Fantagraphics Books"
+      ],
+      "isbn": [
+       "156097589X",
+       "1560976144"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL4391444A"
+   ],
+   "author_name": [
+    "Samuel R. Delany"
+   ],
+   "cover_i": 731623,
+   "edition_count": 3,
+   "first_publish_year": 2000,
+   "key": "/works/OL56819W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 351,
+   "title": "1984",
+   "subject": [
+    "Correspondence",
+    "American Authors"
+   ],
+   "readinglog_count": 9,
+   "editions": {
+    "numFound": 3,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL21747266M",
+      "title": "1984",
+      "cover_i": 6694250,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "1st Voyant ed."
+      ],
+      "publisher": [
+       "Voyant",
+       "Voyant Pub"
+      ],
+      "isbn": [
+       "0966599810",
+       "9780966599817"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL579828A"
+   ],
+   "author_name": [
+    "Ross Thomas"
+   ],
+   "cover_i": 499168,
+   "edition_count": 18,
+   "first_publish_year": 1816,
+   "key": "/works/OL3477422W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 336,
+   "title": "Briarpatch",
+   "subject": [
+    "Fiction, mystery & detective, general",
+    "Washington (d.c.), fiction",
+    "Fiction",
+    "Edgar Award",
+    "City and town life",
+    "Death",
+    "Sisters",
+    "Spy stories",
+    "Large type books"
+   ],
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 7,
+   "editions": {
+    "numFound": 18,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL45796130M",
+      "title": "Briarpatch by Ross Thomas (1984-11-01)",
+      "publisher": [
+       "Simon & Schuster"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL8168638A"
+   ],
+   "author_name": [
+    "Pav Singh"
+   ],
+   "cover_i": 12384318,
+   "edition_count": 1,
+   "first_publish_year": 2017,
+   "key": "/works/OL21321830W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 256,
+   "title": "1984",
+   "subject": [
+    "Sikhs",
+    "India, history, 20th century",
+    "State-sponsored terrorism",
+    "India, politics and government, 1947-"
+   ],
+   "readinglog_count": 8,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL28875821M",
+      "title": "1984",
+      "cover_i": 12384318,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Kashi House"
+      ],
+      "isbn": [
+       "9781911271086",
+       "1911271083"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL22132A"
+   ],
+   "author_name": [
+    "Beverly Cleary"
+   ],
+   "cover_i": 8594846,
+   "edition_count": 49,
+   "first_publish_year": 1927,
+   "key": "/works/OL151969W",
+   "language": [
+    "heb",
+    "ger",
+    "kor",
+    "spa",
+    "eng"
+   ],
+   "number_of_pages_median": 182,
+   "title": "Ramona Forever",
+   "subject": [
+    "nagging",
+    "soap operas",
+    "Social Themes",
+    "Adolescence",
+    "Juvenile works",
+    "Juvenile fiction",
+    "Family life",
+    "Fiction",
+    "Ficción juvenil",
+    "Spanish language materials",
+    "Vida familiar",
+    "Families",
+    "Ramona Quimby (Fictitious character)",
+    "Family",
+    "Children's stories, American",
+    "Children's fiction",
+    "Family life, fiction",
+    "Quimby, ramona (fictitious character), fiction",
+    "Large type books",
+    "Third grade (Education)",
+    "Schools",
+    "Juvenile audience",
+    "Humorous stories"
+   ],
+   "ratings_average": 4.3846154,
+   "ratings_count": 13,
+   "readinglog_count": 117,
+   "editions": {
+    "numFound": 49,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL45979177M",
+      "title": "Ramona Forever - 1984 publication.",
+      "publisher": [
+       "William MorrowCo,1984"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL3911091A"
+   ],
+   "author_name": [
+    "Riad Sattouf"
+   ],
+   "cover_i": 13074089,
+   "edition_count": 2,
+   "first_publish_year": 2015,
+   "key": "/works/OL20035091W",
+   "language": [
+    "eng",
+    "fre"
+   ],
+   "number_of_pages_median": 157,
+   "title": "L'Arabe du futur, tome 2",
+   "subject": [
+    "Cartoonists",
+    "Childhood and youth",
+    "Biography",
+    "Comic books, strips",
+    "France, biography",
+    "Middle east, biography",
+    "Comics & graphic novels, nonfiction, biography & memoir",
+    "Middle east, history, 20th century",
+    "series:L'Arabe du futur"
+   ],
+   "ratings_average": 3.5,
+   "ratings_count": 4,
+   "readinglog_count": 15,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL27215132M",
+      "title": "The Arab of the Future 2",
+      "cover_i": 13074089,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "First U.S. edition."
+      ],
+      "publisher": [
+       "Metropolitan Books",
+       "Henry Holt & Company"
+      ],
+      "isbn": [
+       "9781627793513",
+       "1627793518"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL586968A"
+   ],
+   "author_name": [
+    "Denis Richards"
+   ],
+   "cover_i": 381415,
+   "edition_count": 1,
+   "first_publish_year": 1986,
+   "key": "/works/OL3509856W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 384,
+   "title": "An Illustrated History of Modern Europe, 1789-1984",
+   "subject": [
+    "Europe, history, 20th century",
+    "History"
+   ],
+   "ratings_average": 4.0,
+   "ratings_count": 1,
+   "readinglog_count": 21,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL7880578M",
+      "title": "An Illustrated History of Modern Europe, 1789-1984",
+      "cover_i": 381415,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "7th edition"
+      ],
+      "publisher": [
+       "Longman Publishing Group",
+       "Longman"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9780582332041",
+       "0582332044"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cover_i": 9821747,
+   "edition_count": 1,
+   "first_publish_year": 1987,
+   "key": "/works/OL17021611W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 135,
+   "title": "George Orwell's 1984",
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 13,
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL23247054M",
+      "title": "George Orwell's 1984",
+      "cover_i": 9821747,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Chelsea House"
+      ],
+      "isbn": [
+       "1555460267",
+       "9781555460266"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL583930A"
+   ],
+   "author_name": [
+    "K. Michael Hays"
+   ],
+   "cover_i": 812570,
+   "edition_count": 2,
+   "first_publish_year": 1999,
+   "key": "/works/OL3495736W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 711,
+   "title": "Oppositions Reader",
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 13,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL8691222M",
+      "title": "Oppositions Reader",
+      "cover_i": 812568,
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "1 edition"
+      ],
+      "publisher": [
+       "Princeton Architectural Press"
+      ],
+      "format": [
+       "Hardcover"
+      ],
+      "isbn": [
+       "9781568981529",
+       "156898152X"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL1807529A"
+   ],
+   "author_name": [
+    "American AstroAnalysts Institute."
+   ],
+   "cover_i": 11591372,
+   "edition_count": 10,
+   "first_publish_year": 1983,
+   "key": "/works/OL6686277W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 361,
+   "title": "AstroAnalysis 1984",
+   "subject": [
+    "Astrology"
+   ],
+   "readinglog_count": 2,
+   "editions": {
+    "numFound": 10,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL10265101M",
+      "title": "AstroAnalysis 1984",
+      "cover_i": 15425085,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Ace Trade"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "isbn": [
+       "9780448125589",
+       "0448125587"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL69066A"
+   ],
+   "author_name": [
+    "Israel. Miśrad ha-mishpaṭim."
+   ],
+   "edition_count": 3,
+   "first_publish_year": 1992,
+   "key": "/works/OL818537W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 125,
+   "title": "Taḳanot seder ha-din ha-ezraḥi, 5744-1984",
+   "subject": [
+    "Civil procedure"
+   ],
+   "ratings_average": 0.0,
+   "ratings_count": 0,
+   "readinglog_count": 9,
+   "editions": {
+    "numFound": 3,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL773236M",
+      "title": "Civil law procedure regulations, 5744-1984.",
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "4th ed."
+      ],
+      "publisher": [
+       "A. Greenfield-A.G. Publications"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL2623461A"
+   ],
+   "author_name": [
+    "Arthur C. Clarke"
+   ],
+   "cover_i": 8285028,
+   "edition_count": 7,
+   "first_publish_year": 1984,
+   "key": "/works/OL262987W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 264,
+   "title": "1984 Spring",
+   "subject": [
+    "Twenty-first century",
+    "Forecasts",
+    "Twentieth century",
+    "Modern Civilization"
+   ],
+   "readinglog_count": 5,
+   "editions": {
+    "numFound": 7,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL9315560M",
+      "title": "1984: Spring",
+      "cover_i": 11300223,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Ballantine Books"
+      ],
+      "format": [
+       "Mass Market Paperback"
+      ],
+      "isbn": [
+       "9780345313584",
+       "0345313585"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL6768001A"
+   ],
+   "author_name": [
+    "Jarnail Singh"
+   ],
+   "cover_i": 12669044,
+   "edition_count": 2,
+   "first_publish_year": 2009,
+   "key": "/works/OL15409700W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 165,
+   "title": "I accuse-",
+   "subject": [
+    "Riots",
+    "Communalism",
+    "Violence against",
+    "Genocide",
+    "Sikhs"
+   ],
+   "ratings_average": 5.0,
+   "ratings_count": 1,
+   "readinglog_count": 10,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL37756057M",
+      "title": "I accuse ...",
+      "cover_i": 12669044,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Penguin Books"
+      ],
+      "isbn": [
+       "9780143417521",
+       "0143417525"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL22467A"
+   ],
+   "author_name": [
+    "Peter Stansky"
+   ],
+   "edition_count": 4,
+   "first_publish_year": 1983,
+   "key": "/works/OL14865522W",
+   "language": [
+    "eng"
+   ],
+   "title": "On 1984",
+   "readinglog_count": 3,
+   "editions": {
+    "numFound": 4,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL12580492M",
+      "title": "On 1984",
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Books on Tape"
+      ],
+      "format": [
+       "Audio Cassette"
+      ],
+      "isbn": [
+       "9785557083249",
+       "5557083243"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL939545A"
+   ],
+   "author_name": [
+    "Ravi Rikhye"
+   ],
+   "edition_count": 2,
+   "first_publish_year": 1982,
+   "key": "/works/OL4601037W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 253,
+   "title": "The fourth round, Indo-Pak war, 1984",
+   "subject": [
+    "Imaginary wars and battles",
+    "Military relations"
+   ],
+   "readinglog_count": 14,
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL3149553M",
+      "title": "The fourth round, Indo-Pak war, 1984",
+      "language": [
+       "eng"
+      ],
+      "edition_name": [
+       "1st ed."
+      ],
+      "publisher": [
+       "ABC Pub. House"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_key": [
+    "OL55033A"
+   ],
+   "author_name": [
+    "John R. Searle"
+   ],
+   "cover_i": 4194686,
+   "edition_count": 10,
+   "first_publish_year": 1984,
+   "key": "/works/OL697918W",
+   "language": [
+    "eng",
+    "ger"
+   ],
+   "number_of_pages_median": 102,
+   "title": "Minds, brains, and science",
+   "subject": [
+    "Brain",
+    "Mind and body",
+    "Thought and thinking",
+    "Thmought and thinking",
+    "Brain.\u001e00",
+    "Thinking",
+    "Pensee",
+    "Computers",
+    "Cerveau",
+    "Esprit et corps",
+    "Denken",
+    "Filosofie",
+    "Leib-Seele-Problem",
+    "Wissenschaftstheorie",
+    "Neurophysiology",
+    "Intelligentie",
+    "Gehirn",
+    "Physiology",
+    "Pensée",
+    "Science",
+    "Science, philosophy",
+    "Intellect",
+    "Mind-Body Relations, Metaphysical",
+    "Intelligence",
+    "Philosophy",
+    "Brain--physiology",
+    "Bf161 .s352 1984",
+    "Dd9133"
+   ],
+   "readinglog_count": 12,
+   "editions": {
+    "numFound": 10,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL18497750M",
+      "title": "Minds, brains and science",
+      "cover_i": 10556248,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Penguin"
+      ],
+      "isbn": [
+       "0140228675",
+       "9780140228670"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

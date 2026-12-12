@@ -14,6 +14,7 @@
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
+	import Later from '#lib/components/Later.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import ShelfCard from '#lib/components/ShelfCard.svelte';
 	import { failure, type Failure } from '#lib/failure';
@@ -235,124 +236,127 @@
 
 		<div class="page rows">
 			{#each rows as row (row)}
-				{#if row === 'shelves'}
-					{#snippet allShelves()}<a class="see-all hit" href="/shelves">All shelves</a>{/snippet}
-					<Rail title="Your shelves" action={allShelves} width="216px">
-						{#each data.shelves as shelf, i (shelf.id)}
-							<ShelfCard {shelf} index={i} menu={shelfMenu(shelf, load)} />
-						{/each}
-						<a class="new-shelf" href="/shelves?new=1">
-							<span class="plus"><Icon name="plus" size={22} /></span>
-							<strong>New shelf</strong>
-						</a>
-					</Rail>
-				{:else if row === 'continue'}
-					<Rail title="Continue watching" wide>
-						{#each following as entry (entry.item.id)}
-							<ContinueCard {entry} menu={menuOfNext(entry)} />
-						{/each}
-					</Rail>
-				{:else if row === 'reading'}
-					<Rail title="Continue reading" wide>
-						{#each data.reading ?? [] as entry (entry.item.id)}
-							<ContinueCard {entry} menu={menuOfNext(entry)} />
-						{/each}
-					</Rail>
-				{:else if row === 'activity'}
-					{#snippet allActivity()}<a class="see-all hit" href="/activity?who=following">See all</a
-						>{/snippet}
-					<Rail title="Activity" action={allActivity} width="264px">
-						{#each activity as item (`${item.who.username}:${item.title.id}`)}
-							<ActivityCard {item} />
-						{/each}
-					</Rail>
-				{:else if row === 'thisweek'}
-					<section class="week">
-						<div class="section-head">
-							<h2>Airing this week</h2>
-							<a class="see-all hit" href="/calendar">Calendar</a>
-						</div>
-						<ul>
-							{#each data.this_week as airing (airing.item.id)}
-								<li>
-									<a href={titleHref(airing.item)}>
-										{#if airing.item.poster_path}
-											<img src={img(airing.item.poster_path, 'w92')} alt="" loading="lazy" />
-										{:else}
-											<span class="noart"></span>
-										{/if}
-										<span class="who">
-											<span class="when"
-												>{relativeDate(airing.air_date)} · {airTime(firstMoment(airing))}</span
-											>
-											<strong>{airing.item.name}</strong>
-											<span class="faint">
-												{episodeRange(airing)}
-												{#if airing.episodes.length === 1 && airing.episodes[0].name}
-													· {airing.episodes[0].name}
-												{:else if airing.episodes.length > 1}
-													· {airing.episodes.length} episodes
-												{/if}
-											</span>
-										</span>
-									</a>
-								</li>
+				<Later room="280px">
+					{#if row === 'shelves'}
+						{#snippet allShelves()}<a class="see-all hit" href="/shelves">All shelves</a>{/snippet}
+						<Rail title="Your shelves" action={allShelves} width="216px">
+							{#each data.shelves as shelf, i (shelf.id)}
+								<ShelfCard {shelf} index={i} menu={shelfMenu(shelf, load)} />
 							{/each}
-						</ul>
-					</section>
-				{:else if row === 'because'}
-					<!-- One: a second is the same idea again. -->
-					{#each because.slice(0, 1) as group (group.seed.id)}
-						{#snippet viewMore()}<a class="see-all hit" href="/t/{group.seed.id}/more">View more</a
+							<a class="new-shelf" href="/shelves?new=1">
+								<span class="plus"><Icon name="plus" size={22} /></span>
+								<strong>New shelf</strong>
+							</a>
+						</Rail>
+					{:else if row === 'continue'}
+						<Rail title="Continue watching" wide>
+							{#each following as entry (entry.item.id)}
+								<ContinueCard {entry} menu={menuOfNext(entry)} />
+							{/each}
+						</Rail>
+					{:else if row === 'reading'}
+						<Rail title="Continue reading" wide>
+							{#each data.reading ?? [] as entry (entry.item.id)}
+								<ContinueCard {entry} menu={menuOfNext(entry)} />
+							{/each}
+						</Rail>
+					{:else if row === 'activity'}
+						{#snippet allActivity()}<a class="see-all hit" href="/activity?who=following">See all</a
 							>{/snippet}
-						<Rail title="Because you watched {group.seed.name}" action={viewMore}>
-							{#each uniqueBy(group.items, titleKey) as item (titleKey(item))}
+						<Rail title="Activity" action={allActivity} width="264px">
+							{#each activity as item (`${item.who.username}:${item.title.id}`)}
+								<ActivityCard {item} />
+							{/each}
+						</Rail>
+					{:else if row === 'thisweek'}
+						<section class="week">
+							<div class="section-head">
+								<h2>Airing this week</h2>
+								<a class="see-all hit" href="/calendar">Calendar</a>
+							</div>
+							<ul>
+								{#each data.this_week as airing (airing.item.id)}
+									<li>
+										<a href={titleHref(airing.item)}>
+											{#if airing.item.poster_path}
+												<img src={img(airing.item.poster_path, 'w92')} alt="" loading="lazy" />
+											{:else}
+												<span class="noart"></span>
+											{/if}
+											<span class="who">
+												<span class="when"
+													>{relativeDate(airing.air_date)} · {airTime(firstMoment(airing))}</span
+												>
+												<strong>{airing.item.name}</strong>
+												<span class="faint">
+													{episodeRange(airing)}
+													{#if airing.episodes.length === 1 && airing.episodes[0].name}
+														· {airing.episodes[0].name}
+													{:else if airing.episodes.length > 1}
+														· {airing.episodes.length} episodes
+													{/if}
+												</span>
+											</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{:else if row === 'because'}
+						<!-- One: a second is the same idea again. -->
+						{#each because.slice(0, 1) as group (group.seed.id)}
+							{#snippet viewMore()}<a class="see-all hit" href="/t/{group.seed.id}/more"
+									>View more</a
+								>{/snippet}
+							<Rail title="Because you watched {group.seed.name}" action={viewMore}>
+								{#each uniqueBy(group.items, titleKey) as item (titleKey(item))}
+									<Poster
+										menu={menuOfFound(item)}
+										kind={item.kind}
+										ref={item}
+										name={item.name}
+										posterPath={item.poster_path}
+										year={item.year}
+									/>
+								{/each}
+							</Rail>
+						{/each}
+					{:else if row === 'recent'}
+						<Rail title="Recently added">
+							{#each recent as item (item.id)}
 								<Poster
-									menu={menuOfFound(item)}
+									menu={menuOf(item)}
 									kind={item.kind}
 									ref={item}
 									name={item.name}
 									posterPath={item.poster_path}
-									year={item.year}
+									year={year(item.release_date)}
+									status={item.entry?.status ?? null}
+									rating={item.entry?.rating ?? null}
+									watched={item.watched_episodes}
+									total={item.total_episodes}
 								/>
 							{/each}
 						</Rail>
-					{/each}
-				{:else if row === 'recent'}
-					<Rail title="Recently added">
-						{#each recent as item (item.id)}
-							<Poster
-								menu={menuOf(item)}
-								kind={item.kind}
-								ref={item}
-								name={item.name}
-								posterPath={item.poster_path}
-								year={year(item.release_date)}
-								status={item.entry?.status ?? null}
-								rating={item.entry?.rating ?? null}
-								watched={item.watched_episodes}
-								total={item.total_episodes}
-							/>
-						{/each}
-					</Rail>
-				{:else if row === 'favourites'}
-					<Rail title="Favourites">
-						{#each data.favourites as item (item.id)}
-							<Poster
-								menu={menuOf(item)}
-								kind={item.kind}
-								ref={item}
-								name={item.name}
-								posterPath={item.poster_path}
-								year={year(item.release_date)}
-								status={item.entry?.status ?? null}
-								rating={item.entry?.rating ?? null}
-								watched={item.watched_episodes}
-								total={item.total_episodes}
-							/>
-						{/each}
-					</Rail>
-				{/if}
+					{:else if row === 'favourites'}
+						<Rail title="Favourites">
+							{#each data.favourites as item (item.id)}
+								<Poster
+									menu={menuOf(item)}
+									kind={item.kind}
+									ref={item}
+									name={item.name}
+									posterPath={item.poster_path}
+									year={year(item.release_date)}
+									status={item.entry?.status ?? null}
+									rating={item.entry?.rating ?? null}
+									watched={item.watched_episodes}
+									total={item.total_episodes}
+								/>
+							{/each}
+						</Rail>
+					{/if}
+				</Later>
 			{/each}
 		</div>
 	</div>
