@@ -1739,7 +1739,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/seen',
 		'/api/admin/events',
 		'/api/account/email/resend',
-		'/api/admin/users/1/clear-profile'
+		'/api/admin/users/1/clear-profile',
+		'/api/admin/users/1/reset-mail'
 	]) {
 		const res = await request.post(path, { data: {} });
 		expect(res.status(), `POST ${path} should be 401`).toBe(401);
@@ -1765,7 +1766,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/profiles/someone/block',
 		'/api/profiles/someone/mute',
 		'/api/account/privacy/shares',
-		'/api/admin/reports/1'
+		'/api/admin/reports/1',
+		'/api/admin/users/1/email'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
 		expect(res.status(), `PUT ${path} should be 401`).toBe(401);

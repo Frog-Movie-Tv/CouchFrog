@@ -1,8 +1,11 @@
 //! Password reset links. Someone who forgot a password asks for one with
-//! Forgot password and it is emailed to their confirmed address (`mailed`);
-//! nobody else can make one for them. The owner's own way back in, when even
-//! that fails, is `frog owner-reset-link` from a shell on the server. Either
-//! way a link works once, expires, and only the SHA-256 of its code is stored.
+//! Forgot password and it is emailed to their confirmed address (`mailed`).
+//! An administrator can have one sent to that same address for them
+//! (`issue_sent`), for someone who cannot find the form or whose account
+//! had no address until the administrator gave it one; the administrator
+//! never sees the link. The owner's own way back in, when even that fails,
+//! is `frog owner-reset-link` from a shell on the server. Every link works
+//! once, expires, and only the SHA-256 of its code is stored.
 //!
 //! A link changes the password and signs out every device. It leaves two-factor
 //! as it is: a second factor exists to survive a lost password.
@@ -22,6 +25,11 @@ const LIFETIME_HOURS: i64 = 24;
 /// A link sent by email is opened from the inbox in minutes; an hour covers a
 /// slow relay and a coffee, and a forwarded or leaked mail soon stops working.
 pub const MAILED_HOURS: i64 = 1;
+
+/// A link an administrator had sent is not opened by someone sitting at
+/// their inbox waiting for it: they are told about it, and read it that
+/// evening. A day, like the owner's.
+pub const SENT_HOURS: i64 = 24;
 
 /// Make a day-long link for one account, replacing any it already has. The
 /// code comes back once and is never retrievable again.
@@ -82,6 +90,26 @@ pub async fn issue_mailed(pool: &SqlitePool, user_id: i64) -> AppResult<String> 
     Ok(issue_for(pool, user_id, user_id, MAILED_HOURS).await?.0)
 }
 
+/// Where an administrator's reset link can go: the confirmed address of an
+/// account that is switched on. `None` for an account with no such address.
+pub async fn sendable(pool: &SqlitePool, user_id: i64) -> AppResult<Option<String>> {
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT email FROM app_user
+          WHERE id = ? AND disabled = 0
+            AND email IS NOT NULL AND email_verified_at IS NOT NULL",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|(email,)| email))
+}
+
+/// A link an administrator has sent to the account's own address: it lasts
+/// a day and replaces any the account had. Only the email carries the code.
+pub async fn issue_sent(pool: &SqlitePool, user_id: i64, by: i64) -> AppResult<String> {
+    Ok(issue_for(pool, user_id, by, SENT_HOURS).await?.0)
+}
+
 pub fn subject() -> String {
     format!("Reset your {} password", crate::brand::NAME)
 }
@@ -91,12 +119,36 @@ pub fn letter(base: &str, code: &str) -> crate::mail::Letter {
     crate::mail::Letter {
         heading: "Reset your password".into(),
         paragraphs: vec![
-            "Someone asked to reset the password for your account. Pick a new one              with the button below; every device will be signed out."
+            "Someone asked to reset the password for your account. Pick a new one \
+             with the button below; every device will be signed out."
                 .into(),
         ],
         button: Some(("Reset password".into(), format!("{base}/reset?code={code}"))),
         footnote: Some(
-            "The link works once, for an hour. If you did not ask, ignore this email:              your password stays as it is."
+            "The link works once, for an hour. If you did not ask, ignore this email: \
+             your password stays as it is."
+                .into(),
+        ),
+        ..Default::default()
+    }
+}
+
+/// The email that carries a link an administrator had sent. It names the
+/// account, since whoever reads it may not remember which name they took.
+pub fn letter_sent(base: &str, code: &str, username: &str) -> crate::mail::Letter {
+    crate::mail::Letter {
+        heading: "Set a new password".into(),
+        paragraphs: vec![format!(
+            "An administrator sent you this link to set a new password for the account \
+             {username}. Pick one with the button below; every device will be signed out."
+        )],
+        button: Some((
+            "Set a new password".into(),
+            format!("{base}/reset?code={code}"),
+        )),
+        footnote: Some(
+            "The link works once, for a day. If you did not ask, ignore this email: \
+             your password stays as it is."
                 .into(),
         ),
         ..Default::default()

@@ -657,9 +657,16 @@ part you are about to touch; change it when the code changes.
   be reached). Reserved names (admin, api, couchfrog…) and throwaway
   domains are refused. Forgot password (`/api/auth/forgot`, `reset::mailed`)
   emails a link that lasts an hour to a confirmed address, by username or
-  email, answering alike whether or not the account exists. It is the only
-  way: no administrator makes one, and without a mail relay only the owner
-  has `frog owner-reset-link` on the server. With `SMTP_URL` and `MAIL_FROM` a new account gets a
+  email, answering alike whether or not the account exists. Nobody is
+  handed a link: an administrator can give a member's account an address
+  (`routes::admin::set_email`, kept as confirmed on their word,
+  `signup::vouched`, with the address it had told) and have a link sent to
+  it (`send_reset`, a day long, four an hour per account), for someone
+  locked out of an account that has no address or one they cannot read.
+  The administrator learns only that it went. The rules of rank are the
+  usual ones (`may_manage`): never an owner's account, an administrator's
+  only as an owner, your own in Settings. Without a mail relay only the
+  owner has `frog owner-reset-link` on the server. With `SMTP_URL` and `MAIL_FROM` a new account gets a
   link that lasts two days (`email_verification`, by its hash) and stays
   out of everyone's sight until it is opened (`profiles::visible`,
   `store::shown_to`, `recommend`); without them an account counts as

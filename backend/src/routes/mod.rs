@@ -179,6 +179,8 @@ pub fn router(state: AppState) -> Router {
             "/admin/users/{id}/clear-profile",
             post(admin::clear_profile),
         )
+        .route("/admin/users/{id}/email", put(admin::set_email))
+        .route("/admin/users/{id}/reset-mail", post(admin::send_reset))
         .route(
             "/admin/badges",
             get(badges::list)

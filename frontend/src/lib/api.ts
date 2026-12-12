@@ -423,6 +423,14 @@ export const api = {
 			patch
 		),
 	deleteUser: (id: number) => send<{ ok: true }>('DELETE', `/api/admin/users/${id}`),
+	/** Give an account an address, confirmed on the administrator's word. */
+	setUserEmail: (id: number, email: string) =>
+		send<{ id: number; email: string; verified: boolean }>('PUT', `/api/admin/users/${id}/email`, {
+			email
+		}),
+	/** Have a reset link sent to the account's own address. */
+	sendUserReset: (id: number) =>
+		send<{ sent: true; email: string }>('POST', `/api/admin/users/${id}/reset-mail`, {}),
 	badges: () => get<{ badges: AdminBadge[]; waiting: WaitingBadge[] }>('/api/admin/badges'),
 	badge: (id: number) =>
 		get<{ badge: AdminBadge; settings: Record<string, unknown> }>(`/api/admin/badges/${id}`),

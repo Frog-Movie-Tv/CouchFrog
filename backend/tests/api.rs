@@ -4039,8 +4039,8 @@ async fn reset_code(h: &Harness, id: i64) -> String {
     frog::reset::issue_mailed(&h.state.pool, id).await.unwrap()
 }
 
-/// Reset links come only by email, asked for by the account itself: an
-/// administrator cannot make one for someone else.
+/// Reset links come only by email: an administrator can have one sent to
+/// the account's own address, but never makes one to hand over.
 #[tokio::test]
 async fn an_administrator_makes_no_reset_links() {
     let h = Harness::new().await;
@@ -4062,6 +4062,304 @@ async fn an_administrator_makes_no_reset_links() {
         .await
         .unwrap();
     assert_eq!(open, 0);
+}
+
+/// The owner from `two_accounts` was set up with no address. With a relay
+/// that account is asked for one before it may change anything, so tests
+/// that switch mail on give it one first.
+async fn owner_has_an_address(h: &Harness) {
+    sqlx::query(
+        "UPDATE app_user SET email = 'mihai@example.com', email_verified_at = created_at
+          WHERE username = 'mihai'",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+}
+
+/// Wait for the email a request sent behind its answer.
+async fn mailed_to(outbox: &frog::mail::Outbox, to: &str) -> Option<frog::mail::Sent> {
+    for _ in 0..50 {
+        let found = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|m| m.to == to)
+            .cloned();
+        if found.is_some() {
+            return found;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    None
+}
+
+/// Someone locked out of an account with no address: an administrator gives
+/// it one and has a reset link sent there. The administrator is told only
+/// that it went.
+#[tokio::test]
+async fn an_administrator_gives_an_account_an_email_and_sends_it_a_reset_link() {
+    let mut h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let member_id = user_id(&h, "zjef").await;
+    let owner_id = user_id(&h, "mihai").await;
+    // An account from before sign-up asked for an address.
+    sqlx::query("UPDATE app_user SET email = NULL, email_verified_at = NULL WHERE id = ?")
+        .bind(member_id)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    owner_has_an_address(&h).await;
+    let (code, body, _) = sign_up(&h, "ann", "a-long-enough-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    let email_path = format!("/api/admin/users/{member_id}/email");
+    let reset_path = format!("/api/admin/users/{member_id}/reset-mail");
+
+    // No relay: nothing can be sent, and the answer says so.
+    let (code, body, _) = h.post(&reset_path, json!({}), Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+
+    // Nowhere to send it yet.
+    let (code, body, _) = h.post(&reset_path, json!({}), Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    assert!(outbox.lock().unwrap().is_empty());
+
+    // Not an address, and not somebody else's.
+    let (code, _, _) = h
+        .put(
+            &email_path,
+            json!({ "email": "not an address" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    let (code, _, _) = h
+        .put(
+            &email_path,
+            json!({ "email": "ANN@example.com" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "an address has one account");
+
+    // Only an administrator, and never for themselves.
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/users/{owner_id}/email"),
+            json!({ "email": "mine@example.com" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/users/{owner_id}/email"),
+            json!({ "email": "mine@example.com" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "your own is in Settings");
+
+    let (code, body, _) = h
+        .put(
+            &email_path,
+            json!({ "email": " zjef.new@example.com " }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["email"], json!("zjef.new@example.com"));
+    assert_eq!(body["verified"], json!(true));
+    let (_, list) = h.get("/api/admin/users", Some(&owner)).await;
+    let listed = list["users"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["username"] == "zjef")
+        .unwrap();
+    assert_eq!(listed["email"], json!("zjef.new@example.com"));
+    assert_eq!(listed["verified"], json!(true));
+    assert!(
+        outbox.lock().unwrap().is_empty(),
+        "an account with no address before has nobody to tell"
+    );
+
+    // The link goes to that address and nowhere else.
+    let (code, body, _) = h.post(&reset_path, json!({}), Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(
+        body,
+        json!({ "sent": true, "email": "zjef.new@example.com" })
+    );
+    let sent = mailed_to(&outbox, "zjef.new@example.com").await.unwrap();
+    assert!(sent.body.contains("zjef"), "it names the account");
+    assert!(
+        !sent.body.contains("   "),
+        "a sentence broken over lines keeps one space: {}",
+        sent.body
+    );
+    let code = link_code(&outbox, "zjef.new@example.com");
+    assert!(!body.to_string().contains(&code));
+
+    let (status, body, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": code, "password": "a-brand-new-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body:?}");
+    assert_eq!(
+        sign_in(h, "zjef", "a-brand-new-pass").await.0,
+        StatusCode::OK
+    );
+
+    // Another address: the one it had is told, and a link still open stops
+    // working, since it was sent to a mailbox that is no longer theirs.
+    let (code, _, _) = h.post(&reset_path, json!({}), Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    let open = link_code(&outbox, "zjef.new@example.com");
+    let (code, body, _) = h
+        .put(
+            &email_path,
+            json!({ "email": "zjef.third@example.com" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    let mut told = None;
+    for _ in 0..50 {
+        told = outbox
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|m| m.subject == "Your email address was changed")
+            .cloned();
+        if told.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+    let told = told.expect("the old address is told");
+    assert_eq!(told.to, "zjef.new@example.com");
+    assert!(told.body.contains("zjef.third@example.com"));
+    let (status, _, _) = h
+        .post(
+            "/api/auth/reset",
+            json!({ "code": open, "password": "yet-another-pass" }),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // An account that is switched off gets nothing.
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/users/{member_id}"),
+            json!({ "disabled": true }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let before = outbox.lock().unwrap().len();
+    let (code, _, _) = h.post(&reset_path, json!({}), Some(&owner)).await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+    assert_eq!(outbox.lock().unwrap().len(), before);
+}
+
+/// The same rule as every other change to an account: an administrator
+/// manages members, only an owner an administrator, and nobody an owner.
+#[tokio::test]
+async fn giving_an_email_or_a_reset_link_keeps_the_rules_of_rank() {
+    let mut h = Harness::new().await;
+    let (owner, admin) = two_accounts(&h).await;
+    owner_has_an_address(&h).await;
+    promote(&h, &owner, "zjef").await;
+    let (code, body, _) = sign_up(&h, "ann", "a-long-enough-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    let (code, body, _) = sign_up(&h, "bob", "a-long-enough-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    promote(&h, &owner, "bob").await;
+    let (mail, outbox) = frog::mail::Mail::outbox();
+    h.state.mail = Some(std::sync::Arc::new(mail));
+    let h = &h;
+    let owner_id = user_id(h, "mihai").await;
+    let ann = user_id(h, "ann").await;
+    let bob = user_id(h, "bob").await;
+
+    for (target, expected) in [
+        (owner_id, StatusCode::FORBIDDEN),
+        (bob, StatusCode::FORBIDDEN),
+        (ann, StatusCode::OK),
+    ] {
+        let (code, body, _) = h
+            .put(
+                &format!("/api/admin/users/{target}/email"),
+                json!({ "email": format!("moved{target}@example.com") }),
+                Some(&admin),
+            )
+            .await;
+        assert_eq!(code, expected, "email of {target}: {body}");
+    }
+    for (target, expected) in [
+        (owner_id, StatusCode::FORBIDDEN),
+        (bob, StatusCode::FORBIDDEN),
+        (ann, StatusCode::OK),
+    ] {
+        let (code, body, _) = h
+            .post(
+                &format!("/api/admin/users/{target}/reset-mail"),
+                json!({}),
+                Some(&admin),
+            )
+            .await;
+        assert_eq!(code, expected, "reset for {target}: {body}");
+    }
+    // The owner may, for an administrator.
+    let (code, body, _) = h
+        .post(
+            &format!("/api/admin/users/{bob}/reset-mail"),
+            json!({}),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    let to: Vec<String> = outbox
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|m| m.subject.starts_with("Reset your"))
+        .map(|m| m.to.clone())
+        .collect();
+    assert_eq!(
+        to,
+        vec![format!("moved{ann}@example.com"), "bob@example.com".into()]
+    );
+
+    // Four emails an hour to one account, whoever asks.
+    for n in 0..3 {
+        let (code, body, _) = h
+            .post(
+                &format!("/api/admin/users/{bob}/reset-mail"),
+                json!({}),
+                Some(&owner),
+            )
+            .await;
+        assert_eq!(code, StatusCode::OK, "{n}: {body}");
+    }
+    let (code, _, _) = h
+        .post(
+            &format!("/api/admin/users/{bob}/reset-mail"),
+            json!({}),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

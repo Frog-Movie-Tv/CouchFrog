@@ -13,6 +13,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- **Administrators can help someone back in.** Administration → People
+  gives an account an email address and sends it a link to set a new
+  password. The link goes to that address only.
+
 ## [2.0.0] — Tree Frog — 2026-12-11
 
 CouchFrog 2.0. Open to everyone, with a new name, cleaner lists and a calmer

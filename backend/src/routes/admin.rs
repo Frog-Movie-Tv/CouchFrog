@@ -2,6 +2,7 @@
 //! instance itself is doing. Everything here sits behind `AdminAuth`.
 
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -69,6 +70,148 @@ pub async fn clear_profile(
         "profile cleared by an administrator"
     );
     Ok(Json(json!({ "ok": true })))
+}
+
+/// Whether `me` may change how the account `id` gets in: never their own
+/// here (Settings has that), never an owner's, and an administrator's only
+/// as an owner.
+fn may_manage(me: &auth::Auth, id: i64, target_role: Role) -> AppResult<()> {
+    if id == me.user_id() {
+        return Err(AppError::BadRequest(
+            "Change your own account from Settings.".into(),
+        ));
+    }
+    if target_role == Role::Owner {
+        return Err(AppError::Forbidden(
+            "An owner's account cannot be changed.".into(),
+        ));
+    }
+    if target_role == Role::Admin && me.role() < Role::Owner {
+        return Err(AppError::Forbidden(
+            "Only an owner can change an administrator.".into(),
+        ));
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct NewEmail {
+    pub email: String,
+}
+
+/// Give an account an email address, or another one. It counts as confirmed
+/// on the administrator's word (`signup::vouched`), so a reset link can go
+/// to it: this is for someone locked out of an account that had no address,
+/// or one they can no longer read. Any reset link still open is withdrawn,
+/// and the address the account had is told.
+pub async fn set_email(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<NewEmail>,
+) -> AppResult<Json<Value>> {
+    let Some((target_role, _)) = admin::standing(&state.pool, id).await? else {
+        return Err(AppError::NotFound("no such account".into()));
+    };
+    may_manage(&me, id, target_role)?;
+
+    let email = crate::signup::check_email(&body.email)?;
+    if crate::signup::email_taken(&state.pool, &email, Some(id)).await? {
+        return Err(AppError::BadRequest(
+            "That email already has an account.".into(),
+        ));
+    }
+    let (before, was_confirmed) = crate::signup::email_of(&state.pool, id).await?;
+    crate::signup::vouched(&state.pool, id, &email).await?;
+    reset::withdraw(&state.pool, id).await?;
+    tracing::info!(
+        account = id,
+        by = me.user_id(),
+        "email set by an administrator"
+    );
+
+    // Behind the answer: a slow relay must not hold the administrator up, and
+    // the old address may no longer exist at all.
+    let moved = before.filter(|old| was_confirmed && !old.eq_ignore_ascii_case(&email));
+    if let (Some(old), Some(mail)) = (moved, state.mail.clone()) {
+        let username = admin::username(&state.pool, id).await?.unwrap_or_default();
+        let to = email.clone();
+        tokio::spawn(async move {
+            let letter = crate::signup::moved_letter(&username, &to);
+            if let Err(e) = mail
+                .send(&old, "Your email address was changed", &letter)
+                .await
+            {
+                tracing::warn!(error = %e, "the old address could not be told");
+            }
+        });
+    }
+    Ok(Json(json!({ "id": id, "email": email, "verified": true })))
+}
+
+/// Send an account a link to set a new password, to its own confirmed
+/// address. The administrator learns only that it went: the link is in the
+/// email and nowhere else. Four emails an hour to one account, the same
+/// count Forgot password keeps.
+pub async fn send_reset(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let Some((target_role, disabled)) = admin::standing(&state.pool, id).await? else {
+        return Err(AppError::NotFound("no such account".into()));
+    };
+    may_manage(&me, id, target_role)?;
+    let Some(mail) = state.mail.clone() else {
+        return Err(AppError::BadRequest(
+            "Passwords are reset by email, which is not set up here.".into(),
+        ));
+    };
+    if disabled {
+        return Err(AppError::BadRequest(
+            "This account is switched off. Switch it on first.".into(),
+        ));
+    }
+    let Some(email) = reset::sendable(&state.pool, id).await? else {
+        return Err(AppError::BadRequest(
+            "This account has no confirmed email. Give it one first.".into(),
+        ));
+    };
+    state
+        .emails
+        .admit(&crate::throttle::email_keys(id))
+        .map_err(|_| {
+            AppError::BadRequest(
+                "That is enough emails to this account for now. Try again in an hour.".into(),
+            )
+        })?;
+
+    let username = admin::username(&state.pool, id).await?.unwrap_or_default();
+    let base = crate::seo::origin(&headers);
+    let code = reset::issue_sent(&state.pool, id, me.user_id()).await?;
+    // Waited for, unlike Forgot password: the administrator should know
+    // whether it went, and there is no account to keep secret from them.
+    if let Err(e) = mail
+        .send(
+            &email,
+            &reset::subject(),
+            &reset::letter_sent(&base, &code, &username),
+        )
+        .await
+    {
+        reset::withdraw(&state.pool, id).await?;
+        tracing::warn!(error = %e, "an administrator's reset email did not go");
+        return Err(AppError::BadRequest(
+            "The email could not be sent. Try again in a moment.".into(),
+        ));
+    }
+    tracing::info!(
+        account = id,
+        by = me.user_id(),
+        "reset link sent by an administrator"
+    );
+    Ok(Json(json!({ "sent": true, "email": email })))
 }
 
 #[derive(Deserialize)]
