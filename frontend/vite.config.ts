@@ -28,6 +28,9 @@ export default defineConfig({
 		client: {
 			build: {
 				rolldownOptions: {
+					// The bundler asks for this with the grouping below: an entry
+					// may export more than its own names, never fewer.
+					preserveEntrySignatures: 'allow-extension',
 					output: {
 						// Left alone, every component shared by two pages is a file of
 						// its own: Home asked for 54 scripts and 19 stylesheets, most
@@ -35,7 +38,15 @@ export default defineConfig({
 						// many pages share ships as two files instead: the libraries
 						// and Frog's own shared code. SvelteKit's own runtime stays
 						// out of it: the build looks for its entry as a chunk of its own.
+						//
+						// A group takes only the files it names, never what they
+						// import. Taking those too put SvelteKit's `$app/env` in the
+						// shared file, which the page loads before it hands over its
+						// payload: the app's version read as undefined, the "is there
+						// a newer version" check always said yes, and a page that
+						// answers 404 reloaded itself for ever.
 						codeSplitting: {
+							includeDependenciesRecursively: false,
 							groups: [
 								{
 									name: 'vendor',
