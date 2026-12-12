@@ -253,7 +253,14 @@ pub async fn fill(state: &AppState) -> AppResult<Duration> {
             continue;
         }
         let next = page + 1;
-        let docs = super::page_of_best_read(state, &list_query(list), next).await?;
+        let (docs, in_all) = super::page_of_best_read(state, &list_query(list), next).await?;
+        if docs.is_empty() && !past_the_end(next, in_all) {
+            // Open Library answers a search it gave up on with no works and
+            // no error. Taken as the end, that closed a list of thousands
+            // at its first page for 45 days: the same page again, later.
+            tracing::debug!(list = list.name, page = next, "books: an empty page");
+            return Ok(AFTER_FAILURE);
+        }
         let kept = keep(&state.pool, &docs).await?;
         let done = docs.is_empty() || next >= list.pages;
         sqlx::query(
@@ -274,6 +281,12 @@ pub async fn fill(state: &AppState) -> AppResult<Duration> {
         return Ok(PAGE_EVERY);
     }
     Ok(LOOK_EVERY)
+}
+
+/// Whether page `page` of a hundred lies past the last of `in_all` works. An
+/// answer that counts nothing says nothing about where the list ends.
+fn past_the_end(page: i64, in_all: i64) -> bool {
+    in_all > 0 && (page - 1) * 100 >= in_all
 }
 
 /// `fill`, for the worker: a failure waits and tries the same page again.
@@ -305,6 +318,16 @@ mod tests {
         }
         // Each word once, however often it is said.
         assert_eq!(names.matches(" jacob ").count(), 1);
+    }
+
+    #[test]
+    fn an_empty_page_ends_a_list_only_past_its_last_work() {
+        // 250 works: pages one to three hold them, the fourth is past the end.
+        assert!(!past_the_end(3, 250));
+        assert!(past_the_end(4, 250));
+        // An answer that counts nothing is Open Library giving up, not the end.
+        assert!(!past_the_end(1, 0));
+        assert!(!past_the_end(7, 0));
     }
 
     #[test]

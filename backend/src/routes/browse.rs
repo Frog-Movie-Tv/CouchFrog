@@ -267,6 +267,7 @@ async fn shown(
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
     crate::ranking::mark(&mut found, term);
+    crate::ranking::humble_namesakes(&mut found, term);
     // Two sources in one list have no order of their own: the best answer
     // first, and for equals the order they came in.
     found.sort_by(|a, b| {

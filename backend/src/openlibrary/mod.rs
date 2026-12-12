@@ -457,9 +457,7 @@ pub fn tidy(name: &str) -> String {
     let mut name = name.trim();
     loop {
         let before = name;
-        name = name
-            .trim_end_matches(|c: char| matches!(c, '=' | '/' | ':' | ';' | ','))
-            .trim();
+        name = name.trim_end_matches(['=', '/', ':', ';', ',']).trim();
         for (open, close) in [('"', '"'), ('“', '”'), ('«', '»')] {
             if let Some(inner) = name.strip_prefix(open).and_then(|n| n.strip_suffix(close)) {
                 if !inner.contains(open) && !inner.contains(close) {
@@ -928,18 +926,23 @@ pub async fn kept_search(state: &AppState, term: &str) -> AppResult<Option<Vec<V
 }
 
 /// One page of a hundred of the best read works that answer `q`, for the
-/// index to read ahead (`index::fill`). Not kept in the cache: the index is
-/// where they go.
+/// index to read ahead (`index::fill`), and how many works answer in all.
+/// Not kept in the cache: the index is where they go.
 pub(crate) async fn page_of_best_read(
     state: &AppState,
     q: &str,
     page: i64,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<(Vec<Value>, i64)> {
     let path = format!(
         "/search.json?q={}&sort=readinglog&lang=en&fields={FIELDS}&limit=100&page={page}",
         urlencoding::encode(q)
     );
-    Ok(docs_of(get(state, &path, &Asker(None)).await?))
+    let found = get(state, &path, &Asker(None)).await?;
+    let in_all = found
+        .as_ref()
+        .and_then(|f| f["numFound"].as_i64().or_else(|| f["num_found"].as_i64()))
+        .unwrap_or(0);
+    Ok((docs_of(found), in_all))
 }
 
 /// The books in a search answer, in its order, each work once.

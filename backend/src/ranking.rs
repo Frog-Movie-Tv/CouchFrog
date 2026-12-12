@@ -141,6 +141,38 @@ pub fn score(item: &SearchItem, typed: &[String]) -> f64 {
     points(close) + year + reach(item) + kind + art + kept
 }
 
+/// How many times better read the best answer has to be before a namesake
+/// stops counting as the book that was named.
+const NAMESAKE: f64 = 20.0;
+
+/// A book named exactly what was typed that hardly anyone has read does not
+/// stand over the books people mean. "harry potter" is also the name of a
+/// film tie-in with 311 logs, and it stood over *Harry Potter and the
+/// Philosopher's Stone* with 25,000: such a namesake is ranked as a name
+/// that starts with the words, where reach decides. Call after `mark`. A
+/// book on the bookshelf keeps its place.
+pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
+    let typed = text::words(term);
+    if typed.is_empty() {
+        return;
+    }
+    let readers = |i: &SearchItem| i.popularity.unwrap_or(0.0);
+    let best = items
+        .iter()
+        .filter(|i| closeness_of(i, &typed) <= Closeness::Starts)
+        .map(readers)
+        .fold(0.0, f64::max);
+    for item in items.iter_mut() {
+        let namesake = item.kind == "book"
+            && item.in_library.is_none()
+            && closeness_of(item, &typed) == Closeness::Exact
+            && readers(item) * NAMESAKE < best;
+        if let (true, Some(rank)) = (namesake, item.rank.as_mut()) {
+            *rank -= points(Closeness::Exact) - points(Closeness::Starts);
+        }
+    }
+}
+
 /// Write each item's score on it, for the page to merge lists by.
 pub fn mark(items: &mut [SearchItem], term: &str) {
     let typed = text::words(term);
@@ -239,6 +271,22 @@ mod tests {
         let novel = score(&book("Bee Sting", 600.0), &typed);
         let other = score(&book("The Bee Sting", 2.0), &typed);
         assert!(novel > other, "{novel} {other}");
+        // A namesake hardly anyone read gives way to the books people mean.
+        let mut found = vec![
+            book("Harry Potter", 311.0),
+            book("Harry Potter and the Philosopher's Stone", 25_454.0),
+            book("Harry Potter and the Chamber of Secrets", 6_982.0),
+        ];
+        mark(&mut found, "harry potter");
+        humble_namesakes(&mut found, "harry potter");
+        found.sort_by(|a, b| b.rank.partial_cmp(&a.rank).expect("ranked"));
+        assert_eq!(found[0].name, "Harry Potter and the Philosopher's Stone");
+        assert_eq!(found[2].name, "Harry Potter");
+        // A well read book of exactly that name keeps its place.
+        let mut found = vec![book("Twilight", 6_877.0), book("Twilight Eyes", 58.0)];
+        mark(&mut found, "twilight");
+        humble_namesakes(&mut found, "twilight");
+        assert!(found[0].rank > found[1].rank);
         // A subtitle is not what a book is asked for by.
         let typed = text::words("babel");
         let known = score(

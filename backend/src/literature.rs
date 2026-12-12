@@ -230,11 +230,20 @@ const SETS: [&str; 22] = [
 /// What a provider files a set under.
 const SET_SUBJECTS: [&str; 3] = ["book set", "box set", "boxed set"];
 
-/// Whether a name counts books: "Books 1-3", "Books 1 to 4", "Set of 2
-/// Books", "3 Books Collection", "5 Book Set". `spaced` is the name folded.
+/// A count written out, as sets do: "Books One to Four".
+const COUNTED: [&str; 11] = [
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twelve",
+];
+
+/// Whether a name counts books: "Books 1-3", "Books 1 to 4", "Books One to
+/// Four", "Set of 2 Books", "3 Books Collection", "5 Book Set". `spaced` is
+/// the name folded.
 fn counts_books(spaced: &str) -> bool {
     let words: Vec<&str> = spaced.split_whitespace().collect();
-    let number = |w: &str| !w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_digit());
+    let number = |w: &str| {
+        (!w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_digit()))
+            || COUNTED.contains(&w)
+    };
     let books = |w: &str| matches!(w, "books" | "novels");
     words.windows(3).any(|w| {
         // "books 1 3", "books 1 to 3" reads as "books 1 to".
@@ -663,14 +672,176 @@ fn without_books_about(items: &mut Vec<SearchItem>) {
     });
 }
 
+/// What a set adds to the name of the book it starts with: *Mistborn
+/// Trilogy*, *The Twilight Saga*, *The Hunger Games Trilogy*. "Complete" is
+/// not here: *The Complete Sherlock Holmes* is a book people read as one.
+const SET_WORDS: [&str; 13] = [
+    "trilogy",
+    "trilogia",
+    "duology",
+    "quartet",
+    "saga",
+    "series",
+    "collection",
+    "omnibus",
+    "set",
+    "box",
+    "boxed",
+    "books",
+    "novels",
+];
+
+/// Whether what a name has beyond a book's own makes it a set of it: a set
+/// word, and nothing else but small words. "The" alone does not: *The Great
+/// Gatsby* beside a record filed as *Great Gatsby* is the same novel.
+fn says_set(left: &[String]) -> bool {
+    let set = |w: &String| SET_WORDS.contains(&w.as_str());
+    left.iter().any(set)
+        && left
+            .iter()
+            .all(|w| set(w) || matches!(w.as_str(), "the" | "a" | "of"))
+}
+
+/// What a book made around a book adds to its name: the guide to the film,
+/// the game, the cookbook. Read as whole phrases in what the name has
+/// beyond the book's own.
+const AROUND: [&str; 22] = [
+    "companion",
+    "guide",
+    "movie",
+    "film",
+    "making of",
+    "official",
+    "unofficial",
+    "unauthorized",
+    "unauthorised",
+    "roleplaying",
+    "role playing",
+    "game",
+    "reread",
+    "tribute",
+    "cookbook",
+    "calendar",
+    "poster",
+    "trivia",
+    "quiz",
+    "mad libs",
+    "world of",
+    "art of",
+];
+
+/// A name's words with `inner`'s taken out wherever they stand as a run,
+/// or `None` when they do not stand in it. Both are folded words.
+fn beyond(name: &[String], inner: &[String]) -> Option<Vec<String>> {
+    if inner.is_empty() || name.len() <= inner.len() {
+        return None;
+    }
+    let mut left = Vec::new();
+    let mut found = false;
+    let mut at = 0;
+    while at < name.len() {
+        if name[at..].starts_with(inner) {
+            found = true;
+            at += inner.len();
+        } else {
+            left.push(name[at].clone());
+            at += 1;
+        }
+    }
+    found.then_some(left)
+}
+
+/// Sets and books around a book that only a list can show. Alone, *Mistborn
+/// Trilogy* is a name like *The New York Trilogy*; beside Sanderson's
+/// *Mistborn* it is three books sold as one. Three shapes:
+///
+/// - a listed book's name, by the same author, with only set words added
+///   (*The Twilight Saga* beside *Twilight*);
+/// - the names of two listed books by the same author in one name (*Dune
+///   Messiah & Children of Dune*);
+/// - a listed book's name with what a tie-in adds (*The Lord of the Rings
+///   Official Movie Guide*, *Mistborn Adventure Game*), whoever wrote it.
+///
+/// `names` are the names the list began with, sets included: *A Song of
+/// Ice and Fire: Books One to Four* is no book, and still says what *A Song
+/// of Ice and Fire Roleplaying* is about. A name of one word is in too many
+/// others to say that (*Home*, *The Home Cookbook*), so it counts for a
+/// tie-in only when it is read `FAR_BETTER_READ` times as much. A book on
+/// the bookshelf stays.
+fn without_sets_of_listed(items: &mut Vec<SearchItem>, names: &[Listed]) {
+    let last_name = |i: &SearchItem| i.authors.first().and_then(|a| text::words(a).pop());
+    items.retain(|i| {
+        if i.in_library.is_some() {
+            return true;
+        }
+        let name = text::words(&i.name);
+        let own = last_name(i);
+        let readers = i.popularity.unwrap_or(0.0);
+        let mut held: Vec<&Vec<String>> = Vec::new();
+        for (other, author, others_readers) in names {
+            let Some(left) = beyond(&name, other) else {
+                continue;
+            };
+            let same_author = own.is_some() && own == *author;
+            if same_author && says_set(&left) {
+                return false;
+            }
+            if other.len() >= 2 || *others_readers >= readers.max(1.0) * FAR_BETTER_READ {
+                let rest = format!(" {} ", left.join(" "));
+                if AROUND.iter().any(|p| rest.contains(&format!(" {p} "))) {
+                    return false;
+                }
+            }
+            if other.len() >= 2 && same_author {
+                held.push(other);
+            }
+        }
+        // Two names of which neither is inside the other: "Dune Messiah"
+        // holds "Dune", and is one book.
+        let apart = |a: &Vec<String>, b: &Vec<String>| {
+            beyond(a, b).is_none() && beyond(b, a).is_none() && a != b
+        };
+        !held.iter().any(|a| held.iter().any(|b| apart(a, b)))
+    });
+}
+
+/// How many times as much a book of one word has to be read before a
+/// longer name that holds it is taken to be about it.
+const FAR_BETTER_READ: f64 = 20.0;
+
+/// A name a list holds: its folded words, its author's last name, and how
+/// many logged the book.
+type Listed = (Vec<String>, Option<String>, f64);
+
+/// The names a list holds: whole, and before a colon when it has one.
+fn names_listed(items: &[SearchItem]) -> Vec<Listed> {
+    let mut names = Vec::new();
+    for i in items {
+        let author = i.authors.first().and_then(|a| text::words(a).pop());
+        let readers = i.popularity.unwrap_or(0.0);
+        let whole = text::words(&i.name);
+        if let Some((head, _)) = i.name.split_once(':') {
+            let head = text::words(head);
+            if !head.is_empty() && head != whole {
+                names.push((head, author.clone(), readers));
+            }
+        }
+        if !whole.is_empty() {
+            names.push((whole, author, readers));
+        }
+    }
+    names
+}
+
 /// The rules over a list: what `judge` left out goes, unless it is on the
 /// bookshelf; an unread book stays when it is exactly the name typed and no
-/// listed book has that name; books about a listed book go; then one card
-/// per work.
+/// listed book has that name; sets of listed books, and books about or
+/// around one, go; then one card per work.
 pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
     let typed = text::words(term);
     let exact = |i: &SearchItem| text::closeness(&i.name, &typed) == Closeness::Exact;
     let named_and_listed = items.iter().any(|i| i.left_out.is_none() && exact(i));
+    let names = names_listed(items);
     items.retain(|i| {
         if i.in_library.is_some() {
             return true;
@@ -681,6 +852,7 @@ pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
         }
     });
     without_books_about(items);
+    without_sets_of_listed(items, &names);
     one_per_work(items);
 }
 
@@ -903,6 +1075,109 @@ mod tests {
         one_per_work(&mut items);
         let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(names, ["Fourth Wing", "Iron Flame"]);
+    }
+
+    #[test]
+    fn a_set_of_listed_books_goes_and_a_trilogy_read_as_one_stays() {
+        let names = |items: &[SearchItem]| -> Vec<String> {
+            items.iter().map(|i| i.name.clone()).collect()
+        };
+        let mut items = vec![
+            item("Mistborn", "Brandon Sanderson", 2006, 1630.0),
+            item("Mistborn Trilogy", "Brandon Sanderson", 2009, 192.0),
+            item("Mistborn Adventure Game", "Alex Flagg", 2012, 7.0),
+        ];
+        screen(&mut items, "mistborn");
+        assert_eq!(names(&items), ["Mistborn"]);
+
+        let mut items = vec![
+            item("Dune", "Frank Herbert", 1965, 4699.0),
+            item("Dune Messiah", "Frank Herbert", 1969, 951.0),
+            item("Children of Dune", "Frank Herbert", 1976, 492.0),
+            item(
+                "Dune, Dune Messiah, Children of Dune",
+                "Frank Herbert",
+                1979,
+                75.0,
+            ),
+            item(
+                "Dune messiah & Children of Dune",
+                "Frank Herbert",
+                2002,
+                24.0,
+            ),
+        ];
+        screen(&mut items, "dune");
+        assert_eq!(names(&items), ["Dune", "Dune Messiah", "Children of Dune"]);
+
+        let mut items = vec![
+            item("The Lord of the Rings", "J.R.R. Tolkien", 1954, 3005.0),
+            item(
+                "The Lord of the Rings Official Movie Guide",
+                "Brian Sibley",
+                2001,
+                7.0,
+            ),
+            item(
+                "The Lord of the Rings: The Making of the Movie Trilogy",
+                "Brian Sibley",
+                2002,
+                4.0,
+            ),
+            // Tolkien's own, and no tie-in.
+            item(
+                "The Lord of the Rings. Appendices",
+                "J.R.R. Tolkien",
+                1999,
+                12.0,
+            ),
+        ];
+        screen(&mut items, "lord of the rings");
+        assert_eq!(
+            names(&items),
+            ["The Lord of the Rings", "The Lord of the Rings. Appendices"]
+        );
+
+        // A name of one word is in many others: a cookbook is not about
+        // the novel unless the novel is what everybody reads.
+        let mut items = vec![
+            item("Home", "Marilynne Robinson", 2008, 40.0),
+            item("The Home Cookbook", "Somebody Else", 1990, 30.0),
+        ];
+        screen(&mut items, "home");
+        assert_eq!(names(&items), ["Home", "The Home Cookbook"]);
+
+        // Nothing beside it says these are sets: they are read as one book.
+        let mut items = vec![
+            item("The New York Trilogy", "Paul Auster", 1987, 900.0),
+            item("City of Glass", "Paul Auster", 1985, 300.0),
+            item(
+                "The Complete Sherlock Holmes",
+                "Arthur Conan Doyle",
+                1900,
+                1066.0,
+            ),
+            item(
+                "Harry Potter and the Chamber of Secrets",
+                "J. K. Rowling",
+                1998,
+                6982.0,
+            ),
+        ];
+        let before = names(&items);
+        screen(&mut items, "trilogy");
+        assert_eq!(names(&items), before);
+
+        // An article is no set word: "The Great Gatsby" beside a record
+        // filed as "Great Gatsby" is the novel itself.
+        assert!(!says_set(&text::words("the")));
+        assert!(says_set(&text::words("the trilogy")));
+        assert!(!says_set(&text::words("the trilogy explained")));
+
+        assert_eq!(
+            judge(&book("A Song of Ice and Fire: Books One to Four")),
+            Some(Why::Set)
+        );
     }
 
     #[test]
