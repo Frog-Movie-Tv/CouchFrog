@@ -56,7 +56,10 @@
 //!    comics houses are not on that list, so *Batman: Year One* stays.
 //! 9. **Filler** (`Why::Filler`): from a print-on-demand imprint and hardly
 //!    logged by anyone, or with more "editions" than readers. A self-published
-//!    book people do read (fifty logs) is a book like any other.
+//!    book people do read (fifty logs) is a book like any other. Also a
+//!    record named for how it is bound ("Paperback - The Silent Patient"):
+//!    a shop's listing of somebody else's book, however many logged it by
+//!    mistake.
 //! 10. **Unread** (`Why::Unread`): nobody has logged or rated it, and it has
 //!     been printed once or twice. Most are a second record of a book listed
 //!     above them. `screen` keeps one when it is exactly the name typed and
@@ -162,6 +165,22 @@ const NOT_BOOKS: [&str; 12] = [
     "score",
 ];
 
+/// Forms a book is printed or sold in. A work with one of these among its
+/// editions is a book, whatever else was made of it: *1984* has 731
+/// editions and one of them is a CD-ROM, which left Orwell's novel out of
+/// its own search.
+const BOOK_FORMS: [&str; 9] = [
+    "paperback",
+    "hardcover",
+    "hardback",
+    "ebook",
+    "kindle edition",
+    "library binding",
+    "board book",
+    "epub",
+    "pocket book",
+];
+
 /// Subjects that say the same of a work: the film's music is no book.
 const NOT_BOOK_SUBJECTS: [&str; 5] = [
     "scores",
@@ -258,12 +277,12 @@ fn counts_books(spaced: &str) -> bool {
 }
 
 /// Whether a name is two books' names with a slash between ("The Passenger
-/// / Stella Maris"). A slash inside a word ("AC/DC", "Fate/Zero") is not.
+/// / Stella Maris"), or three with dashes ("The Alchemist - The Pilgrimage
+/// - By the River Piedra I Sat Down and Wept"). A slash inside a word
+/// ("AC/DC", "Fate/Zero") is not, and one dash sets off a subtitle.
 fn two_names(name: &str) -> bool {
-    name.split(" / ")
-        .filter(|part| !part.trim().is_empty())
-        .count()
-        >= 2
+    let parts = |sign: &str| name.split(sign).filter(|p| !p.trim().is_empty()).count();
+    parts(" / ") >= 2 || parts(" - ") >= 3
 }
 
 /// Names of books about a book. "Notes on" and "a study of" are not here:
@@ -480,6 +499,32 @@ fn headed_summary(name: &str) -> bool {
         .is_some_and(|sign| matches!(sign, ':' | '-' | '–' | '—' | '&' | '|'))
 }
 
+/// How a shop's listing starts its name, where a book starts with its own.
+const BOUND_AS: [&str; 9] = [
+    "paperback",
+    "hardcover",
+    "hardback",
+    "kindle",
+    "kindle edition",
+    "ebook",
+    "e book",
+    "audiobook",
+    "audio cd",
+];
+
+/// "Paperback - The Silent Patient", "Hardcover: Dune": how it is bound,
+/// then a sign, then the book. *Paperback Writer* has no sign.
+fn headed_binding(name: &str) -> bool {
+    let lower = name.trim().to_lowercase();
+    BOUND_AS.iter().any(|bound| {
+        lower
+            .strip_prefix(bound)
+            .map(str::trim_start)
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(|sign| matches!(sign, ':' | '-' | '–' | '—' | '|'))
+    })
+}
+
 /// Whether one book is listed, and if not, why. Pure.
 pub fn judge(book: &Book<'_>) -> Option<Why> {
     let names: Vec<String> = book.names.iter().map(|n| spaced(n)).collect();
@@ -491,7 +536,8 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     let imaginative = says(&subjects, &IMAGINATIVE);
     let hardly_read = book.readers < HARDLY_READ;
 
-    if says(&formats, &NOT_BOOKS) || is_or_starts(&subjects, &NOT_BOOK_SUBJECTS) {
+    let only_other_forms = says(&formats, &NOT_BOOKS) && !says(&formats, &BOOK_FORMS);
+    if only_other_forms || is_or_starts(&subjects, &NOT_BOOK_SUBJECTS) {
         return Some(Why::NotABook);
     }
     if says(&names, &ACTIVITY) {
@@ -535,6 +581,12 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     }
     if is_or_starts(&subjects, &MANGA_SUBJECTS) || is_or_starts(&publishers, &MANGA_HOUSES) {
         return Some(Why::Manga);
+    }
+    // ": Sapiens: A brief history of humankind": a record typed in
+    // carelessly, of a book that has a proper one.
+    let starts_with_a_sign = |n: &&str| n.trim_start().starts_with([':', ';', ',']);
+    if book.names.iter().any(|n| headed_binding(n)) || book.names.iter().any(starts_with_a_sign) {
+        return Some(Why::Filler);
     }
     let self_published = says(&publishers, &SELF_PUBLISHING);
     if self_published && book.readers < READ_ENOUGH && book.rated < RATED_ENOUGH {
@@ -594,12 +646,44 @@ fn work_key(item: &SearchItem) -> Option<(Vec<String>, String)> {
     (!name.is_empty()).then_some((name, last))
 }
 
+/// Whether two last names are one author's: the same, or a letter apart in
+/// a name long enough to be sure ("Hawkings" beside Paula Hawkins, "Coello"
+/// beside Paulo Coelho). Records typed by hand misspell.
+fn same_author(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let (short, long) = if a.len() <= b.len() {
+        (&a, &b)
+    } else {
+        (&b, &a)
+    };
+    if short.len() < 5 || long.len() - short.len() > 1 {
+        return false;
+    }
+    let front = short
+        .iter()
+        .zip(long.iter())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let back = short[front..]
+        .iter()
+        .rev()
+        .zip(long[front..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    // What is left between the shared front and back: one letter changed,
+    // or one letter more.
+    short.len() - front - back <= 1 && long.len() - front - back <= 1
+}
+
 /// One card per work: of books with the same name and first author the most
 /// read stays, with a cover before without, whatever year each record
 /// gives. A book on the bookshelf is never the one taken away.
 pub fn one_per_work(items: &mut Vec<SearchItem>) {
     let keys: Vec<Option<(Vec<String>, String)>> = items.iter().map(work_key).collect();
-    let same = |a: usize, b: usize| matches!((&keys[a], &keys[b]), (Some(x), Some(y)) if x == y);
+    let same = |a: usize, b: usize| matches!((&keys[a], &keys[b]), (Some(x), Some(y)) if x.0 == y.0 && same_author(&x.1, &y.1));
     let better = |a: &SearchItem, b: &SearchItem| {
         let rank = |i: &SearchItem| {
             (
@@ -705,7 +789,17 @@ fn says_set(left: &[String]) -> bool {
 /// What a book made around a book adds to its name: the guide to the film,
 /// the game, the cookbook. Read as whole phrases in what the name has
 /// beyond the book's own.
-const AROUND: [&str; 22] = [
+const AROUND: [&str; 32] = [
+    "journal",
+    "workbook",
+    "summary",
+    "analysis",
+    "notes",
+    "sparknotes",
+    "study guide",
+    "reading guide",
+    "screenplay",
+    "script",
     "companion",
     "guide",
     "movie",
@@ -730,6 +824,42 @@ const AROUND: [&str; 22] = [
     "art of",
 ];
 
+/// How a record says which copy it is, beyond `EDITION_WORDS`.
+const COPY_WORDS: [&str; 8] = [
+    "hardback",
+    "kindle",
+    "ebook",
+    "audiobook",
+    "audio",
+    "book",
+    "by",
+    "version",
+];
+
+/// Whether what a name has beyond a listed book's own says only which copy
+/// it is: how it is bound, which edition, and at most that book's author
+/// ("The Silent Patient by Alex Michaelides Paperback").
+fn says_copy(left: &[String], author: Option<&String>) -> bool {
+    let copy = |w: &String| EDITION_WORDS.contains(&w.as_str()) || COPY_WORDS.contains(&w.as_str());
+    let other: Vec<&String> = left.iter().filter(|w| !copy(w)).collect();
+    let names_author = author.is_some_and(|a| other.contains(&a));
+    !left.is_empty() && (other.is_empty() || (names_author && other.len() <= 3))
+}
+
+/// What a publisher adds when it sells one book in pieces.
+const PIECE_WORDS: [&str; 12] = [
+    "part", "volume", "vol", "one", "two", "three", "four", "1", "2", "3", "4", "of",
+];
+
+/// Whether what a name has beyond a listed book's own says it is a piece
+/// of it: *The Way of Kings, Part One*.
+fn says_piece(left: &[String]) -> bool {
+    let piece = |w: &String| PIECE_WORDS.contains(&w.as_str());
+    left.iter()
+        .any(|w| matches!(w.as_str(), "part" | "volume" | "vol"))
+        && left.iter().all(piece)
+}
+
 /// A name's words with `inner`'s taken out wherever they stand as a run,
 /// or `None` when they do not stand in it. Both are folded words.
 fn beyond(name: &[String], inner: &[String]) -> Option<Vec<String>> {
@@ -753,14 +883,20 @@ fn beyond(name: &[String], inner: &[String]) -> Option<Vec<String>> {
 
 /// Sets and books around a book that only a list can show. Alone, *Mistborn
 /// Trilogy* is a name like *The New York Trilogy*; beside Sanderson's
-/// *Mistborn* it is three books sold as one. Three shapes:
+/// *Mistborn* it is three books sold as one. Five shapes:
 ///
 /// - a listed book's name, by the same author, with only set words added
 ///   (*The Twilight Saga* beside *Twilight*);
 /// - the names of two listed books by the same author in one name (*Dune
 ///   Messiah & Children of Dune*);
 /// - a listed book's name with what a tie-in adds (*The Lord of the Rings
-///   Official Movie Guide*, *Mistborn Adventure Game*), whoever wrote it.
+///   Official Movie Guide*, *Mistborn Adventure Game*), whoever wrote it;
+/// - a listed book's name and "Part One" by the same author, or that name
+///   first in a row of three, when the book itself is listed;
+/// - a listed book's name with only how it is bound, under another
+///   author's name, when the book is read `FAR_BETTER_READ` times as much
+///   (*Paperback - the Silent Patient* by "Omen King", which 188 logged by
+///   mistake beside the novel's 6,180): a copy somebody listed as theirs.
 ///
 /// `names` are the names the list began with, sets included: *A Song of
 /// Ice and Fire: Books One to Four* is no book, and still says what *A Song
@@ -795,6 +931,23 @@ fn without_sets_of_listed(items: &mut Vec<SearchItem>, names: &[Listed]) {
             // [Mistborn]" beside Mistborn, which ninety times as many read.
             let names_a_set = left.iter().any(|w| SET_WORDS.contains(&w.as_str()));
             if same_author && far_better_read && names_a_set {
+                return false;
+            }
+            if !same_author && far_better_read && says_copy(&left, author.as_ref()) {
+                return false;
+            }
+            // Half of a listed book, sold apart.
+            if same_author && far_better_read && says_piece(&left) {
+                return false;
+            }
+            // A listed book's name, a comma, and two more: "Ugly Love,
+            // Maybe Someday, and Maybe Not".
+            let listed_in_a_row = i.name.split(',').count() >= 3
+                && i.name
+                    .split(',')
+                    .next()
+                    .is_some_and(|head| text::words(head) == *other);
+            if same_author && other.len() >= 2 && listed_in_a_row {
                 return false;
             }
             if other.len() >= 2 || far_better_read {
@@ -1032,10 +1185,74 @@ mod tests {
     }
 
     #[test]
+    fn a_name_that_starts_with_its_binding_is_a_listing() {
+        // Open Library's OL30729078W, which 188 people logged by mistake.
+        let mut listing = book("Paperback - the Silent Patient");
+        listing.publishers = vec!["Independently Published"];
+        listing.readers = 188;
+        listing.rated = 2;
+        assert_eq!(judge(&listing), Some(Why::Filler));
+        for name in [
+            "Hardcover: Dune",
+            "Kindle Edition - Verity",
+            "Audiobook | Circe",
+        ] {
+            assert_eq!(judge(&book(name)), Some(Why::Filler), "{name}");
+        }
+        for name in ["Paperback Writer", "Hardcover", "The Paperback Apocalypse"] {
+            assert_eq!(judge(&book(name)), None, "{name}");
+        }
+    }
+
+    #[test]
     fn a_film_is_not_a_book() {
         let mut dvd = book("Batman year one");
         dvd.formats = vec!["[videorecording]"];
         assert_eq!(judge(&dvd), Some(Why::NotABook));
+
+        // Open Library's 1984: 731 editions, one of them a CD-ROM.
+        let mut novel = book("1984");
+        novel.formats = vec!["Paperback", "CD-ROM", "Hardcover", "Audio CD"];
+        assert_eq!(judge(&novel), None);
+    }
+
+    #[test]
+    fn a_record_typed_in_carelessly_goes() {
+        assert_eq!(
+            judge(&book(": Sapiens: A brief history of humankind")),
+            Some(Why::Filler)
+        );
+        assert_eq!(
+            judge(&book(
+                "The Alchemist - The Pilgrimage - By the River Piedra I Sat Down and Wept"
+            )),
+            Some(Why::Set)
+        );
+        assert_eq!(judge(&book("Spider-Man - Blue")), None);
+    }
+
+    #[test]
+    fn a_last_name_a_letter_off_is_the_same_author() {
+        assert!(same_author("hawkins", "hawkings"));
+        assert!(same_author("coelho", "coello"));
+        assert!(same_author("rowling", "rowling"));
+        assert!(!same_author("king", "ring"));
+        assert!(!same_author("hawkins", "dawkinss"));
+        let mut items = vec![
+            item("The Girl on the Train", "Paula Hawkins", 2014, 860.0),
+            item("Girl on the Train", "Paula Hawkings", 2015, 22.0),
+        ];
+        one_per_work(&mut items);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].authors[0], "Paula Hawkins");
+        // Austen and Auster are a letter apart too: it is the same name on
+        // the book that makes two records one work.
+        let mut items = vec![
+            item("Emma", "Jane Austen", 1815, 900.0),
+            item("Invisible", "Paul Auster", 2009, 200.0),
+        ];
+        one_per_work(&mut items);
+        assert_eq!(items.len(), 2);
     }
 
     fn item(name: &str, author: &str, year: i32, readers: f64) -> SearchItem {
@@ -1158,6 +1375,65 @@ mod tests {
             names(&items),
             ["The Lord of the Rings", "The Lord of the Rings. Appendices"]
         );
+
+        // A copy of a listed book under somebody else's name goes; a book
+        // that only shares the name, or is read about as much, stays.
+        let mut items = vec![
+            item("The Silent Patient", "Alex Michaelides", 2018, 6180.0),
+            item("Silent Patient Paperback", "Omen King", 2020, 188.0),
+            item(
+                "The Silent Patient by Alex Michaelides Hardcover",
+                "Book Seller",
+                2021,
+                60.0,
+            ),
+            item("Silent Patient", "Darlene Jamison", 2017, 7.0),
+            item("The Silent Patient's Wife", "Somebody Else", 2022, 90.0),
+        ];
+        screen(&mut items, "a silent patient");
+        assert_eq!(
+            names(&items),
+            [
+                "The Silent Patient",
+                "Silent Patient",
+                "The Silent Patient's Wife"
+            ]
+        );
+        let mut items = vec![
+            item("The Road", "Cormac McCarthy", 2006, 900.0),
+            item("The Road: A Novel", "Jack London", 1907, 300.0),
+        ];
+        screen(&mut items, "the road");
+        assert_eq!(names(&items), ["The Road", "The Road: A Novel"]);
+
+        // A piece of a listed book, a row of books, and a journal sold on
+        // a book's name all go; the next book of the series stays.
+        let mut items = vec![
+            item("The Way of Kings", "Brandon Sanderson", 2010, 1210.0),
+            item(
+                "The Way of Kings, Part One",
+                "Brandon Sanderson",
+                2011,
+                25.0,
+            ),
+            item("Words of Radiance", "Brandon Sanderson", 2014, 800.0),
+        ];
+        screen(&mut items, "the way of kings");
+        assert_eq!(names(&items), ["The Way of Kings", "Words of Radiance"]);
+        let mut items = vec![
+            item("Ugly Love", "Colleen Hoover", 2014, 7189.0),
+            item(
+                "Ugly Love, Maybe Someday, and Maybe Not",
+                "Colleen Hoover",
+                2015,
+                272.0,
+            ),
+            item("Atomic Habits", "James Clear", 2016, 67876.0),
+            item("Atomic Habits Journal", "Atomic Habit Journal", 2020, 361.0),
+            item("Atomic Habits Daily Journal", "Rondyy Roo", 2021, 224.0),
+        ];
+        screen(&mut items, "love habits");
+        assert_eq!(names(&items), ["Ugly Love", "Atomic Habits"]);
 
         // A name of one word is in many others: a cookbook is not about
         // the novel unless the novel is what everybody reads.

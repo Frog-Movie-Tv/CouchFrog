@@ -199,8 +199,8 @@ struct List {
     again_days: i64,
 }
 
-/// The eight thousand best read books in English (the last of them has
-/// about a hundred logs), and the best read of the last two years, which
+/// The twenty thousand best read books in English (the last of them has
+/// fifty logs), and the best read of the last two years, which
 /// are what people look for and have had no time to gather logs.
 const LISTS: [List; 2] = [
     List {
@@ -208,9 +208,12 @@ const LISTS: [List; 2] = [
         pages: 12,
         again_days: 7,
     },
+    // Named apart from "read", the list of a hundred logs and up that
+    // came before it: under a new name an instance that had finished that
+    // one starts on this at once instead of in 45 days.
     List {
-        name: "read",
-        pages: 90,
+        name: "known",
+        pages: 210,
         again_days: 45,
     },
 ];
@@ -235,8 +238,9 @@ fn list_query(list: &List) -> String {
         }
         // With a floor: asked for the best read of all 23 million English
         // works, with their editions, Open Library gives up after ten
-        // seconds (503). A hundred logs leaves about 8,500 and answers.
-        _ => "language:eng readinglog_count:[100 TO *]".to_string(),
+        // seconds (503). Fifty logs leaves 20,484 (counted 2026-12-12) and
+        // answers; twenty would be 61,969, more than the index holds.
+        _ => "language:eng readinglog_count:[50 TO *]".to_string(),
     }
 }
 

@@ -686,6 +686,12 @@ fn bare_volume(name: &str) -> Option<String> {
 /// manga was drawn from, not a record of the manga.
 const SOURCE_YEARS: i32 = 5;
 
+/// Logs from which a book that shares a manga's name is read as a book of
+/// its own. R. F. Kuang's *Babel* (540 logs) was left out of its own search
+/// for a manga called Babel; a manga's own record filed as a book is caught
+/// by its subjects and publisher long before it is read this much.
+const READ_AS_A_BOOK: f64 = 100.0;
+
 /// Books that are a manga's volumes, or the manga itself, belong to AniList's
 /// manga, not to Books; the rest keep one card per series, the first volume
 /// standing for it. A name ending in a bare number counts as a volume when
@@ -730,7 +736,8 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
             return true;
         }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
-        if manga_names.contains(&whole) && !is_source(b, &whole) {
+        let own_book = series.is_none() && b.popularity.unwrap_or(0.0) >= READ_AS_A_BOOK;
+        if manga_names.contains(&whole) && !is_source(b, &whole) && !own_book {
             return false;
         }
         match series {
@@ -1112,6 +1119,15 @@ mod tests {
         books_without_manga(&mut books, &manga);
         assert_eq!(books.len(), 1);
         assert_eq!(books[0].year, Some(1925));
+
+        // A novel many read is no record of a manga that shares its name,
+        // whichever came first: R. F. Kuang's Babel, 2022.
+        let mut books = vec![SearchItem {
+            popularity: Some(540.0),
+            ..book("The Great Gatsby", Some(2022))
+        }];
+        books_without_manga(&mut books, &manga);
+        assert_eq!(books.len(), 1);
 
         // A manga with no year says nothing about which came first.
         let undated = vec![SearchItem {

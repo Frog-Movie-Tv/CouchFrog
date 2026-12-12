@@ -454,7 +454,8 @@ const BRACKET_WORDS: [&str; 20] = [
 /// (The Empyrean Book 1)", "The Traitor Baru Cormorant (Baru Cormorant #1)").
 /// A bracket that is part of the name stays.
 pub fn tidy(name: &str) -> String {
-    let mut name = name.trim();
+    // A record pasted from a shop's page carries the lines under the name.
+    let mut name = name.trim().lines().next().unwrap_or("").trim();
     loop {
         let before = name;
         name = name.trim_end_matches(['=', '/', ':', ';', ',']).trim();
