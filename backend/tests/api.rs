@@ -9449,6 +9449,41 @@ async fn each_page_is_served_with_a_head_of_its_own() {
         "a personal page is never listed: {html}"
     );
 
+    // The page is asked for on every visit: a browser that still has it
+    // gets no body, and another page's is not taken for it.
+    let ask = |path: &'static str, has: Option<String>| {
+        let router = router.clone();
+        async move {
+            let mut req = Request::builder().uri(path);
+            if let Some(tag) = has {
+                req = req.header("if-none-match", tag);
+            }
+            let res = router
+                .oneshot(req.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let status = res.status();
+            let tag = res
+                .headers()
+                .get("etag")
+                .map(|v| v.to_str().unwrap().to_string());
+            let body = res.into_body().collect().await.unwrap().to_bytes();
+            (status, tag, body.len())
+        }
+    };
+    let (status, tag, size) = ask("/t/1", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(size > 0);
+    let tag = tag.expect("the page says which it is");
+    let (status, again, size) = ask("/t/1", Some(tag.clone())).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert_eq!(size, 0);
+    assert_eq!(again.as_deref(), Some(tag.as_str()));
+    let (status, other, size) = ask("/library", Some(tag.clone())).await;
+    assert_eq!(status, StatusCode::OK, "another page is another page");
+    assert!(size > 0);
+    assert_ne!(other, Some(tag));
+
     let (status, _) = h.get("/sitemap.xml", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "no address, no sitemap");
     let req = Request::builder()

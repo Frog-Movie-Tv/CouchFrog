@@ -532,9 +532,18 @@ fn spa(state: &AppState) -> ServeDir<axum::routing::MethodRouter> {
         .fallback(get(page).with_state(state.clone()))
 }
 
+/// What a browser sends back to ask whether it still has this very page.
+/// Weak, since the page goes out compressed.
+fn page_tag(html: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let hash = hex::encode(Sha256::digest(html.as_bytes()));
+    format!("W/\"{}\"", &hash[..32])
+}
+
 async fn page(
     axum::extract::State(state): axum::extract::State<AppState>,
     uri: axum::http::Uri,
+    asked: axum::http::HeaderMap,
 ) -> axum::response::Response {
     use axum::response::IntoResponse;
     let index = state.config.static_dir.join("index.html");
@@ -557,9 +566,27 @@ async fn page(
             html
         }
     };
+    // The page carries its first stylesheets, a hundred kilobytes of them,
+    // and is asked for again on every visit: a browser that still has this
+    // very page is told so and gets no body.
+    let tag = page_tag(&html);
+    let cache = (header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    let Ok(etag) = HeaderValue::from_str(&tag) else {
+        return (status, [cache], axum::response::Html(html)).into_response();
+    };
+    let has_it = asked
+        .get(header::IF_NONE_MATCH)
+        .is_some_and(|theirs| theirs.as_bytes() == tag.as_bytes());
+    if has_it && status == axum::http::StatusCode::OK {
+        return (
+            axum::http::StatusCode::NOT_MODIFIED,
+            [cache, (header::ETAG, etag)],
+        )
+            .into_response();
+    }
     (
         status,
-        [(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"))],
+        [cache, (header::ETAG, etag)],
         axum::response::Html(html),
     )
         .into_response()
