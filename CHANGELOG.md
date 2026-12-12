@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.0.0...v2.1.0) (2026-12-12)
+
+
+### Features
+
+* book search from Frog's own index, an admin's email and reset link, a lighter first page ([#176](https://github.com/Frog-Movie-Tv/CouchFrog/issues/176)) ([7f345d1](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7f345d1c4cb0f9baac7bdc4d328a95872fea563e))
+
+
+### Documentation
+
+* **roadmap:** production is open on 2.0 ([c2ac57e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c2ac57e21ac6454bb4446b0558295f6f009154cf))
+* **roadmap:** production is open on 2.0 ([1ec6a9d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/1ec6a9d584703a458ec7e29d7aa40dedc8824ef8))
+
 ## [2.0.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v1.11.1...v2.0.0) (2026-12-11)
 
 
