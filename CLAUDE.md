@@ -1138,13 +1138,19 @@ part you are about to touch; change it when the code changes.
   and 19 stylesheets and eight stylesheets held back the first paint.
   Scripts are grouped (`codeSplitting.groups`): everything from packages
   in one file, what six or more pages share in another, 73 chunks down to
-  31; SvelteKit's own runtime is left out of the group, or the build stops
-  with "Could not find the client runtime chunk". The build then writes
+  36; SvelteKit's own runtime is left out of the group, or the build stops
+  with "Could not find the client runtime chunk". A group takes only the
+  files it names (`includeDependenciesRecursively: false`): taking what
+  they import as well put SvelteKit's `$app/env` in the shared file, which
+  the page loads before it hands over its payload, so the app's version
+  read as undefined, the check for a newer version always said yes, and a
+  page answered with 404 reloaded itself for ever. The Playwright test
+  "an unknown address says so and leads home" is what caught it. The build then writes
   the first page's stylesheets into `index.html` (`npm run build` runs
   `inline-css.mjs` after Vite): SvelteKit's `inlineStyleThreshold` only
   reaches pages it renders on a server, and this app's one page is the
-  fallback. Each `<link>` stays, switched off (`disabled
-media="(max-width: 0)"`), because Vite looks for it by address before
+  fallback. Each `<link>` stays, switched off (`disabled` and a `media`
+  that never matches), because Vite looks for it by address before
   loading a stylesheet; a font the styles name beside themselves is
   renamed from the root, and the script refuses any other relative
   address. That makes the page 110 kB (21 kB compressed) and it is asked
@@ -1152,11 +1158,12 @@ media="(max-width: 0)"`), because Vite looks for it by address before
   it gets a 304 with no body. A title's backdrop offers 780 wide beside
   1280, and the first six cards of a search ask for their picture at once
   (`Poster`'s `first`): a lazy picture is not asked for until layout.
-  Lighthouse's phone profile on this laptop, one build, two runs each:
-  landing 55 and 66, Home 56 and 38, a title 58 and 50, search 52 and 54
-  (before: 47, 47, 36, 39); desktop Home 80, a title 87. No stylesheet
-  holds back the first paint any more, and Home asks for 20 scripts. The
-  spread between runs is larger than the gain, for the reason below.
+  Lighthouse's phone profile on this laptop, three runs: landing 55, 66
+  and 67, Home 56, 38 and 48, a title 58, 50 and 46, search 52, 54 and 53
+  (before, one run: 47, 47, 36, 39); desktop Home 80 and 79, a title 87
+  and 78. No stylesheet holds back the first paint any more, and Home asks
+  for 26 scripts. The spread between runs is as large as the gain, for the
+  reason below.
 - **Lighthouse's phone score here is mostly the test browser starting.**
   Looked into on 2026-12-12: the long "unattributable" task that sinks
   Total Blocking Time (up to 4.6 s as the phone profile counts it) is the
