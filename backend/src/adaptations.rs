@@ -22,7 +22,7 @@ use crate::clock::Stamp;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::tmdb::models::SearchItem;
-use crate::wikidata::{self, Screen, Source};
+use crate::wikidata::{self, Found, Screen, Source};
 
 /// How long a look at Wikidata or AniList holds.
 const RECHECK_DAYS: i64 = 30;
@@ -51,6 +51,10 @@ impl Pair {
 pub struct Adaptations {
     pub based_on: Vec<SearchItem>,
     pub adapted_as: Vec<SearchItem>,
+    /// For a film or show: the other films and shows made from what it was
+    /// made from (the 2024 anime film of Look Back beside the 2026 one).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<SearchItem>,
     /// Still being looked up: the page asks again shortly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
@@ -341,9 +345,79 @@ async fn anime_source(state: &AppState, ids: &[ExternalId]) -> AppResult<Vec<i64
 
 /// Ask Wikidata and AniList about one title and keep what they say. Each
 /// side fails alone: Wikidata down still keeps AniList's answer.
-async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]) -> AppResult<()> {
+/// The book or manga Wikidata names, as Frog knows it. An Open Library key
+/// is followed to the work it is now and checked against the name Wikidata
+/// gives the work, since Wikidata sometimes holds another language's copy
+/// (The Fellowship of the Ring once led to an Italian edition); a work with
+/// no id, or a copy whose name does not answer, is looked for by its name
+/// and author, and only a book of exactly that name is taken.
+///
+/// Answers the work chosen, if any, and, when it differs, the one Wikidata
+/// gave, whose pair a lookup before this one may have kept. A copy whose
+/// name does not answer, with nothing better found, is no source at all.
+async fn source_of(
+    state: &AppState,
+    found: &Found,
+) -> AppResult<(Option<ExternalId>, Option<ExternalId>)> {
+    let work = match &found.source {
+        Source::AniListManga(m) => return Ok((Some(ExternalId::AniList(*m)), None)),
+        Source::OpenLibrary(key) if key.ends_with('M') => {
+            match crate::openlibrary::key_number(key, 'M') {
+                Some(e) => crate::openlibrary::work_of_edition(state, e).await?,
+                None => None,
+            }
+        }
+        Source::OpenLibrary(key) => crate::openlibrary::key_number(key, 'W'),
+        Source::Named => None,
+    };
+    let given = work.map(ExternalId::OpenLibrary);
+    let work = match work {
+        Some(w) => Some(crate::openlibrary::current_work(state, w).await?),
+        None => None,
+    };
+    let chosen = |w: Option<i64>| {
+        let id = w.map(ExternalId::OpenLibrary);
+        let replaced = given.clone().filter(|g| Some(g) != id.as_ref());
+        (id, replaced)
+    };
+    let Some(name) = found.name.as_deref() else {
+        return Ok(chosen(work));
+    };
+    let wanted = crate::text::words(name);
+    let answers = |item: &SearchItem| {
+        crate::text::closeness(&item.name, &wanted) <= crate::text::Closeness::AllWords
+            || crate::text::closeness(name, &crate::text::words(&item.name))
+                <= crate::text::Closeness::AllWords
+    };
+    if let Some(w) = work {
+        match crate::openlibrary::item(state, w).await? {
+            Some(item) if answers(&item) => return Ok(chosen(Some(w))),
+            Some(_) => {}
+            // Open Library keeps no copy of it Frog lists: look for one by name.
+            None => {}
+        }
+    }
+    let named = crate::openlibrary::find(state, name, found.author.as_deref()).await?;
+    let exact = named.iter().find(|i| {
+        i.left_out.is_none()
+            && crate::text::closeness(&i.name, &wanted) == crate::text::Closeness::Exact
+    });
+    Ok(chosen(exact.and_then(|i| i.openlibrary_id)))
+}
+
+/// Looks a title's pairs up and keeps them. False when a provider stumbled,
+/// so the title is asked about again next time rather than in a month.
+async fn look_up(
+    state: &AppState,
+    title_id: i64,
+    kind: &str,
+    ids: &[ExternalId],
+) -> AppResult<bool> {
     let pool = &state.pool;
+    let mut whole = true;
     let mut found: Vec<(Pair, &'static str)> = Vec::new();
+    // Pairs an earlier lookup kept by a book's old or wrong copy.
+    let mut superseded: Vec<Pair> = Vec::new();
     let anilist = state.config.anilist.is_some();
     match kind {
         "book" => {
@@ -383,7 +457,10 @@ async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]
                             .iter()
                             .map(|s| (Pair::new(id, &screen_id(s)), "wikidata")),
                     ),
-                    Err(e) => tracing::debug!(title_id, error = %e, "Wikidata not read"),
+                    Err(e) => {
+                        tracing::debug!(title_id, error = %e, "Wikidata not read");
+                        whole = false;
+                    }
                 }
                 if !anilist {
                     continue;
@@ -402,6 +479,9 @@ async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]
                 let ExternalId::Tmdb { kind, id: tmdb_id } = id else {
                     continue;
                 };
+                // What Wikidata said of this film or show before, all of
+                // which a whole answer now replaces.
+                let before = pairs_of(pool, "movie", std::slice::from_ref(id)).await?;
                 let screen = Screen {
                     kind: if kind == "movie" { "movie" } else { "tv" },
                     tmdb_id: *tmdb_id,
@@ -410,30 +490,32 @@ async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]
                     Ok(sources) => sources,
                     Err(e) => {
                         tracing::debug!(title_id, error = %e, "Wikidata not read");
+                        whole = false;
                         continue;
                     }
                 };
-                for source in sources {
-                    let source = match source {
-                        Source::OpenLibrary(key) if key.ends_with('M') => {
-                            let edition = crate::openlibrary::key_number(&key, 'M');
-                            match edition {
-                                Some(e) => crate::openlibrary::work_of_edition(state, e)
-                                    .await
-                                    .ok()
-                                    .flatten()
-                                    .map(ExternalId::OpenLibrary),
-                                None => None,
+                let mut answered: Vec<Pair> = Vec::new();
+                let mut every = true;
+                for found_source in sources {
+                    match source_of(state, &found_source).await {
+                        Ok((source, given)) => {
+                            if let Some(source) = source {
+                                answered.push(Pair::new(&source, id));
+                                found.push((Pair::new(&source, id), "wikidata"));
+                            }
+                            if let Some(given) = given {
+                                superseded.push(Pair::new(&given, id));
                             }
                         }
-                        Source::OpenLibrary(key) => {
-                            crate::openlibrary::key_number(&key, 'W').map(ExternalId::OpenLibrary)
+                        Err(e) => {
+                            tracing::debug!(title_id, error = %e, "a source not found");
+                            whole = false;
+                            every = false;
                         }
-                        Source::AniListManga(m) => Some(ExternalId::AniList(m)),
-                    };
-                    if let Some(source) = source {
-                        found.push((Pair::new(&source, id), "wikidata"));
                     }
+                }
+                if every {
+                    superseded.extend(before.into_iter().filter(|p| !answered.contains(p)));
                 }
             }
             if anilist {
@@ -455,6 +537,29 @@ async fn look_up(state: &AppState, title_id: i64, kind: &str, ids: &[ExternalId]
             .map(|(p, _)| p.clone())
             .collect();
         keep(pool, &pairs, origin).await?;
+    }
+    forget(pool, &superseded).await?;
+    Ok(whole)
+}
+
+/// Drop Wikidata's pairs that a newer, whole answer no longer gives: a book
+/// by a copy it no longer is (a work Open Library merged, another language's
+/// edition), or one that was never a book (the Avengers as a team). One a
+/// member made or took away stays.
+async fn forget(pool: &SqlitePool, superseded: &[Pair]) -> AppResult<()> {
+    for pair in superseded {
+        sqlx::query(
+            "DELETE FROM adaptation
+              WHERE source_provider = ? AND source_id = ? AND screen_provider = ?
+                AND screen_id = ? AND origin = ? AND removed = 0",
+        )
+        .bind(&pair.source.0)
+        .bind(&pair.source.1)
+        .bind(&pair.screen.0)
+        .bind(&pair.screen.1)
+        .bind("wikidata")
+        .execute(pool)
+        .await?;
     }
     Ok(())
 }
@@ -518,7 +623,13 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             let ids = ids.clone();
             let task = tokio::spawn(async move {
                 match look_up(&state, title_id, &kind, &ids).await {
-                    Ok(()) => {
+                    Ok(false) => {
+                        tracing::info!(
+                            title_id,
+                            "adaptations looked up in part; asked again next time"
+                        )
+                    }
+                    Ok(true) => {
                         for id in &ids {
                             if let Err(e) = mark_checked(&state.pool, id).await {
                                 tracing::warn!(title_id, error = %e, "adaptations not marked");
@@ -573,7 +684,65 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             .then(a.year.unwrap_or(9999).cmp(&b.year.unwrap_or(9999)))
     });
     out.adapted_as.sort_by_key(|i| i.year.unwrap_or(9999));
+    out.based_on = one_per_story(std::mem::take(&mut out.based_on));
+    if !is_source(&row.kind) {
+        out.also = also_made(state, &ids, &pairs_of(&state.pool, &row.kind, &ids).await?).await?;
+    }
     Ok(out)
+}
+
+/// The most other screens of a story a page lists.
+const ALSO: usize = 6;
+
+/// The other films and shows paired with the sources of `own`'s pairs.
+async fn also_made(
+    state: &AppState,
+    own: &[ExternalId],
+    pairs: &[Pair],
+) -> AppResult<Vec<SearchItem>> {
+    let mine: Vec<(String, String)> = own
+        .iter()
+        .map(|i| (i.provider().to_string(), i.key()))
+        .collect();
+    let mut seen: HashSet<(String, String)> = mine.iter().cloned().collect();
+    let mut out: Vec<SearchItem> = Vec::new();
+    for pair in pairs {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT screen_provider, screen_id FROM adaptation
+              WHERE source_provider = ? AND source_id = ? AND removed = 0
+              ORDER BY added_at",
+        )
+        .bind(&pair.source.0)
+        .bind(&pair.source.1)
+        .fetch_all(&state.pool)
+        .await?;
+        for other in rows {
+            if out.len() >= ALSO || !seen.insert(other.clone()) {
+                continue;
+            }
+            if let Some(item) = card(state, &other.0, &other.1).await {
+                if !out.iter().any(|i| i.same_as(&item)) {
+                    out.push(item);
+                }
+            }
+        }
+    }
+    out.sort_by_key(|i| i.year.unwrap_or(9999));
+    Ok(out)
+}
+
+/// One card per story: Open Library also keeps the English editions of many
+/// manga as books, so Look Back was "based on" its manga and its book. The
+/// manga stays; a book of the same name goes.
+fn one_per_story(list: Vec<SearchItem>) -> Vec<SearchItem> {
+    let manga: Vec<String> = list
+        .iter()
+        .filter(|i| i.kind == "manga")
+        .map(|i| crate::text::words(&i.name).concat())
+        .collect();
+    list.into_iter()
+        .filter(|i| i.kind != "book" || !manga.contains(&crate::text::words(&i.name).concat()))
+        .collect()
 }
 
 /// The id a title of Frog's stands by in a pair: its book or manga id for a
@@ -626,6 +795,36 @@ pub async fn unlink_card(pool: &SqlitePool, title_id: i64, other: &ExternalId) -
         unlink(pool, &pair).await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod story_tests {
+    use super::*;
+
+    fn item(kind: &str, name: &str) -> SearchItem {
+        SearchItem {
+            kind: kind.into(),
+            name: name.into(),
+            ..SearchItem::default()
+        }
+    }
+
+    #[test]
+    fn a_manga_and_its_english_book_are_one_story() {
+        let kept = one_per_story(vec![
+            item("manga", "Look Back"),
+            item("book", "Look Back"),
+            item("book", "Look Back in Anger"),
+        ]);
+        let names: Vec<(&str, &str)> = kept
+            .iter()
+            .map(|i| (i.kind.as_str(), i.name.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            vec![("manga", "Look Back"), ("book", "Look Back in Anger")]
+        );
+    }
 }
 
 #[cfg(test)]

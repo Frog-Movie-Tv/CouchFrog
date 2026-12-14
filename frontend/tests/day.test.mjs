@@ -66,3 +66,23 @@ test('today and yesterday are calendar days here, not 24-hour windows', () => {
 		chooseZone(null);
 	}
 });
+
+import { soon } from '../src/lib/day.ts';
+
+test('a day near enough reads as tonight, tomorrow or in so many days', () => {
+	try {
+		chooseZone('Europe/Brussels');
+		const noon = new Date('2026-12-14T11:00:00Z');
+		const evening = new Date('2026-12-14T18:00:00Z');
+		assert.equal(soon('2026-12-14', noon), 'Today');
+		assert.equal(soon('2026-12-14', evening), 'Tonight');
+		// An episode at 21:00 here is tonight even when asked at noon.
+		assert.equal(soon('2026-12-14T20:00:00Z', noon), 'Tonight');
+		assert.equal(soon('2026-12-15', noon), 'Tomorrow');
+		assert.equal(soon('2026-12-17', noon), 'In 3 days');
+		assert.equal(soon('2026-12-13', noon), 'Yesterday');
+		assert.equal(soon('2026-12-21', noon), null);
+	} finally {
+		chooseZone(null);
+	}
+});

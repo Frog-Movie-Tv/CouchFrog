@@ -35,3 +35,33 @@ test('a retired theme moves to its nearest, and AMOLED stays dark', () => {
 	assert.equal(moveTheme(kept), kept);
 	assert.deepEqual(moveTheme({}), {});
 });
+
+test('a colour of your own is a glow of three around it', () => {
+	assert.ok(isGlow('custom'));
+	assert.equal(rooms('custom', 'dark'), null);
+	assert.equal(rooms('custom', 'dark', 'not a colour'), null);
+	const three = rooms('custom', 'dark', '#ff0000');
+	assert.equal(three?.length, 3);
+	assert.match(three[0], /^rgba\(255, 0, 0, /);
+	// Turned a little each way: one towards orange, one towards pink.
+	assert.match(three[1], /^rgba\(255, \d+, 0, /);
+	assert.match(three[2], /^rgba\(255, 0, \d+, /);
+	assert.match(swatch('custom', '#3893fa') ?? '', /radial-gradient/);
+});
+
+test('acrylic is a grain, and a pane can be made clearer than its theme', async () => {
+	const { acrylic, clearer } = await import('../src/lib/glow.ts');
+	const grain = acrylic('dark');
+	assert.match(grain, /^url\("data:image\/svg\+xml,/);
+	// Never a quote or a hash loose in the address.
+	assert.doesNotMatch(grain.slice(5, -2), /['#]/);
+	assert.notEqual(acrylic('light'), grain);
+	// 0 leaves the theme alone; 100 keeps a quarter of the pane.
+	assert.equal(clearer('rgba(40, 42, 54, 0.4)', 0), null);
+	assert.equal(
+		clearer(' rgba(40, 42, 54, 0.4) ', 100),
+		'color-mix(in srgb, rgba(40, 42, 54, 0.4) 25%, transparent)'
+	);
+	assert.match(clearer('#fff', 40) ?? '', / 70%, transparent\)$/);
+	assert.equal(clearer('', 50), null);
+});

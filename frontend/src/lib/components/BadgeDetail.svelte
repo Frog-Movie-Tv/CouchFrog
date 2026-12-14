@@ -381,6 +381,7 @@
 		padding: 10px 12px;
 		border-radius: var(--radius-sm);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		cursor: pointer;
 	}
 

@@ -1,4 +1,5 @@
-//! Every statement on `event`, `event_hidden` and `event_seen`. `event` is
+//! Every statement on `event`, `event_hidden` and `event_seen`, and the
+//! account's switch that hides every event (`app_setting` `events_hidden`). `event` is
 //! shared, like a title; hiding and the confetti played are each account's
 //! own and always name it. `event_title`, the watch-first list events once
 //! had, is read by nothing and goes in a later release.
@@ -177,6 +178,37 @@ pub async fn set_pinned(pool: &SqlitePool, id: i64, at: Option<DateTime<Utc>>) -
         .bind(id)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// `app_setting` key: every event off Home and quiet, this one's and those
+/// to come.
+const ALL_HIDDEN: &str = "events_hidden";
+
+pub async fn all_hidden(pool: &SqlitePool, user_id: i64) -> AppResult<bool> {
+    let (hidden,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM app_setting
+                         WHERE user_id = ? AND key = ? AND value = 'true')",
+    )
+    .bind(user_id)
+    .bind(ALL_HIDDEN)
+    .fetch_one(pool)
+    .await?;
+    Ok(hidden)
+}
+
+pub async fn set_all_hidden(pool: &SqlitePool, user_id: i64, hidden: bool) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO app_setting (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (user_id, key) DO UPDATE SET
+            value = excluded.value, updated_at = excluded.updated_at",
+    )
+    .bind(user_id)
+    .bind(ALL_HIDDEN)
+    .bind(if hidden { "true" } else { "false" })
+    .bind(Utc::now().stamp())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

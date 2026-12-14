@@ -39,6 +39,9 @@ pub struct AppState {
     /// Titles whose adaptations are being looked up, so two visits at once
     /// never ask Wikidata and AniList twice.
     pub looking_up: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
+    /// Titles whose watch order a page is having worked out right now, in a
+    /// task of their own rather than behind the worker's queue.
+    pub ordering: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
     /// Accounts with an AniList sync running, so two never overlap. Kept
     /// here rather than in a static: an account's id is only unique within
     /// one database, and the tests run many databases in one process.
@@ -71,6 +74,7 @@ impl AppState {
             addon: Arc::new(crate::addon::Addon::default()),
             names: Arc::new(tokio::sync::Mutex::new(())),
             looking_up: Arc::default(),
+            ordering: Arc::default(),
             anilist_syncing: Arc::default(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))

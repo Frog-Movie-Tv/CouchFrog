@@ -11,9 +11,12 @@
 	--text-dim: #c3c3cc;
 	--text-faint: #9a9aa6;
 	--line: rgba(255, 255, 255, 0.11);
-	--accent: #3d9bff;
+	--accent: #9580f2;
+	/* A filled button's colour: the accent a quarter deeper, so a white label
+	   reads on it, as on the site (--accent-deepen). */
+	--accent-fill: #7060b6;
 	--accent-ink: #ffffff;
-	--accent-soft: rgba(61, 155, 255, 0.2);
+	--accent-soft: rgba(149, 128, 242, 0.2);
 	--good: #32d74b;
 	--warn: #ffb340;
 	--bad: #ff6961;
@@ -22,7 +25,7 @@
 	--radius-pill: 999px;
 	--font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--room:
-		radial-gradient(60% 50% at 10% 0%, rgba(61, 155, 255, 0.18), transparent 70%),
+		radial-gradient(60% 50% at 10% 0%, rgba(149, 128, 242, 0.18), transparent 70%),
 		radial-gradient(50% 40% at 100% 10%, rgba(108, 196, 107, 0.14), transparent 70%), var(--bg);
 }
 
@@ -32,13 +35,14 @@
 		--bg: #eef1f7;
 		--bg-elev: rgba(255, 255, 255, 0.7);
 		--bg-elev-2: rgba(255, 255, 255, 0.6);
-		--bg-hover: rgba(10, 111, 224, 0.1);
+		--bg-hover: rgba(98, 70, 234, 0.1);
 		--text: #111216;
 		--text-dim: #43454f;
 		--text-faint: #5c5f6b;
 		--line: rgba(20, 24, 40, 0.1);
-		--accent: #0a6fe0;
-		--accent-soft: rgba(10, 111, 224, 0.14);
+		--accent: #6246ea;
+		--accent-fill: #6246ea;
+		--accent-soft: rgba(98, 70, 234, 0.14);
 		--good: #1a7f37;
 		--warn: #9a5b00;
 		--bad: #c9302c;
@@ -101,7 +105,7 @@ h3 {
 }
 
 .btn.primary {
-	background: var(--accent);
+	background: var(--accent-fill);
 	border-color: transparent;
 	color: var(--accent-ink);
 }

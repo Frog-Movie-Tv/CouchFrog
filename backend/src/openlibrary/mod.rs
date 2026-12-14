@@ -799,10 +799,46 @@ async fn work_doc(state: &AppState, work: i64) -> AppResult<Option<Value>> {
     Ok(found.and_then(|f| f["docs"].as_array().and_then(|d| d.first()).cloned()))
 }
 
-/// A book by its work as a card, `None` when it is not one Frog keeps.
+/// The work a work now is: Open Library merges copies of a work into one
+/// and leaves the old key pointing on (Dune's `OL893527W` leads through
+/// `OL893415W` to `OL893414W`), and a search knows only the last. Wikidata
+/// often still holds an old key.
+pub async fn current_work(state: &AppState, work: i64) -> AppResult<i64> {
+    let mut at = work;
+    for _ in 0..5 {
+        let found = cached(
+            state,
+            &format!("work:1:{at}"),
+            &format!("/works/OL{at}W.json"),
+        )
+        .await?;
+        match found.as_ref().and_then(moved_to) {
+            Some(next) if next != at => at = next,
+            _ => break,
+        }
+    }
+    Ok(at)
+}
+
+/// Where a merged work's record points.
+fn moved_to(record: &Value) -> Option<i64> {
+    (record["type"]["key"].as_str() == Some("/type/redirect"))
+        .then(|| record["location"].as_str())
+        .flatten()
+        .and_then(|l| key_number(l, 'W'))
+}
+
+/// A book by its work as a card, `None` when it is not one Frog keeps. A
+/// merged work answers as the work it became.
 pub async fn item(state: &AppState, work: i64) -> AppResult<Option<SearchItem>> {
-    Ok(work_doc(state, work)
-        .await?
+    let mut doc = work_doc(state, work).await?;
+    if doc.is_none() {
+        let now = current_work(state, work).await?;
+        if now != work {
+            doc = work_doc(state, now).await?;
+        }
+    }
+    Ok(doc
         .as_ref()
         .and_then(as_item)
         .and_then(|v| SearchItem::from_value(&v, Some("book"))))
@@ -1022,6 +1058,14 @@ fn first_work(edition: &Value) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_merged_work_points_on() {
+        let merged = json!({"type": {"key": "/type/redirect"}, "location": "/works/OL893414W"});
+        assert_eq!(moved_to(&merged), Some(893414));
+        let work = json!({"type": {"key": "/type/work"}, "title": "Dune"});
+        assert_eq!(moved_to(&work), None);
+    }
 
     fn doc() -> Value {
         json!({

@@ -34,6 +34,9 @@ pub struct Work {
     pub date: Option<String>,
     pub name: String,
     pub poster: Option<String>,
+    /// How long all of it runs, in minutes, when AniList says.
+    #[serde(default)]
+    pub minutes: Option<i64>,
 }
 
 impl Work {
@@ -209,10 +212,25 @@ pub fn walk(start: i64, nodes: &HashMap<i64, Node>, give_up: bool) -> Walk {
                 };
                 if on_line.contains(&other.id)
                     || other.format.as_deref() == Some("MUSIC")
+                    || is_advert(other)
                     || extras.iter().any(|(w, _, _)| w.id == other.id)
                 {
                     continue;
                 }
+                // A film told again from a series is the series retold
+                // (Attack on Titan's Crimson Bow and Arrow): a recap.
+                let (role, note) = if relation == "ALTERNATIVE"
+                    && other.format.as_deref() == Some("MOVIE")
+                    && node
+                        .work
+                        .format
+                        .as_deref()
+                        .is_some_and(|f| f == "TV" || f == "ONA")
+                {
+                    (Role::Recap, Some("Retells the series"))
+                } else {
+                    (role, note)
+                };
                 if relation == "CHARACTER" {
                     characters_only.insert(other.id);
                 }
@@ -313,7 +331,8 @@ pub const QUERY: &str = "query ($id: Int) {
     id type format source episodes duration title { english romaji } coverImage { extraLarge }
     startDate { year month day }
     relations { edges { relationType node {
-      id type format title { english romaji } coverImage { extraLarge } startDate { year month day } } } }
+      id type format episodes duration title { english romaji } coverImage { extraLarge }
+      startDate { year month day } } } }
   }
 }";
 
@@ -329,7 +348,18 @@ fn work_of(media: &Value) -> Option<Work> {
         date: date(&media["startDate"]),
         name: name.to_string(),
         poster: crate::anilist::media::image_path(media["coverImage"]["extraLarge"].as_str()),
+        minutes: media["duration"]
+            .as_i64()
+            .map(|d| d * media["episodes"].as_i64().unwrap_or(1).max(1)),
     })
+}
+
+/// An advert or a promotional clip: a minute or two in all (Los Angeles
+/// Lakers x One Piece, a car maker's tie-in). Never part of an order.
+const ADVERT_MINUTES: i64 = 3;
+
+fn is_advert(w: &Work) -> bool {
+    w.minutes.is_some_and(|m| m <= ADVERT_MINUTES) && w.format.as_deref() != Some("TV_SHORT")
 }
 
 /// AniList's date, as much as it knows of it.
@@ -377,6 +407,7 @@ mod tests {
             date: Some(date.into()),
             name: format!("#{id}"),
             poster: None,
+            minutes: None,
         }
     }
 
@@ -468,6 +499,34 @@ mod tests {
         assert_eq!(found.line.len(), 1, "a music video on the line goes");
         assert_eq!(found.extras.len(), 1);
         assert_eq!(found.extras[0].1, Role::Recap);
+    }
+
+    #[test]
+    fn adverts_go_and_a_retold_film_is_a_recap() {
+        let mut g = graph(&[
+            (
+                1,
+                "TV",
+                "2013-04-07",
+                &[("ALTERNATIVE", 5), ("SPIN_OFF", 6), ("SPIN_OFF", 7)],
+            ),
+            (5, "MOVIE", "2014-11-22", &[]),
+            (6, "SPECIAL", "2025-01-01", &[]),
+            (7, "ONA", "2025-01-01", &[]),
+        ]);
+        // The edges carry how long each runs: a one-minute clip, a real show.
+        for node in g.values_mut() {
+            for (_, other) in node.edges.iter_mut() {
+                other.minutes = match other.id {
+                    6 => Some(1),
+                    7 => Some(240),
+                    _ => Some(118),
+                };
+            }
+        }
+        let found = done(walk(1, &g, false));
+        let roles: Vec<(i64, Role)> = found.extras.iter().map(|(w, r, _)| (w.id, *r)).collect();
+        assert_eq!(roles, vec![(5, Role::Recap), (7, Role::SpinOff)]);
     }
 
     #[test]

@@ -33,6 +33,8 @@
      --bg-bar            the bars that float over scrolling content
      --seg-on            the chosen option of a segmented control
      --shine             the bright top edge where light catches a pane
+     --grain             the fine noise that makes a see-through pane acrylic:
+                         light specks on a dark appearance, dark on a light one
    plus text, lines, accent, the five statuses and the shadows.
    --------------------------------------------------------------------------- */
 
@@ -52,6 +54,10 @@
 	--seg-on: rgba(128, 130, 148, 0.42);
 	--shine: rgba(255, 255, 255, 0.04);
 	--scrim: rgba(3, 4, 8, 0.6);
+	/* Acrylic: fine noise over every see-through pane and bar, so they read
+	   as frosted material rather than tinted glass. A picture made here, so
+	   the Content-Security-Policy's data: images cover it. */
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='%75rl(%23g)'/%3E%3C/svg%3E");
 
 	--text: #f5f5f7;
 	--text-dim: #c3c3cc;
@@ -59,13 +65,13 @@
 	--line: rgba(255, 255, 255, 0.11);
 	--line-strong: rgba(255, 255, 255, 0.2);
 
-	--accent: #3893fa;
+	--accent: #9580f2;
 	--accent-ink: #ffffff;
 	/* How far a filled button deepens the accent under its label. Glass's
-	   blue is bright enough to read as text on the dark page, which leaves
-	   white on it at 3:1; a fifth deeper, a label reads at 4.6:1. */
-	--accent-deepen: 20%;
-	--accent-soft: rgba(56, 147, 250, 0.2);
+	   violet is bright enough to read as text on the dark page, which leaves
+	   white on it at 3.2:1; a quarter deeper, a label reads at 5.2:1. */
+	--accent-deepen: 25%;
+	--accent-soft: rgba(149, 128, 242, 0.2);
 
 	--good: #32d74b;
 	--warn: #ffb340;
@@ -158,6 +164,7 @@
 	--bg-bar: rgba(250, 251, 255, 0.78);
 	--seg-on: #ffffff;
 	--shine: rgba(255, 255, 255, 0.5);
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='%75rl(%23g)'/%3E%3C/svg%3E");
 	--scrim: rgba(226, 231, 242, 0.6);
 
 	--text: #111216;
@@ -166,10 +173,10 @@
 	--line: rgba(20, 24, 40, 0.1);
 	--line-strong: rgba(20, 24, 40, 0.18);
 
-	--accent: #0a6fe0;
+	--accent: #6246ea;
 	--accent-ink: #ffffff;
 	--accent-deepen: 0%;
-	--accent-soft: rgba(10, 111, 224, 0.14);
+	--accent-soft: rgba(98, 70, 234, 0.14);
 
 	--good: #1a7f37;
 	--warn: #9a5b00;
@@ -209,9 +216,9 @@
 	--text-faint: #9a9aa6;
 	--line: rgba(255, 255, 255, 0.11);
 	--line-strong: rgba(255, 255, 255, 0.2);
-	--accent: #3893fa;
+	--accent: #9580f2;
 	--accent-ink: #ffffff;
-	--accent-deepen: 20%;
+	--accent-deepen: 25%;
 	--status-watching: #6cb8dc;
 	--status-completed: #5fbf7f;
 	--status-planned: #ad8fdc;
@@ -553,6 +560,7 @@ kbd,
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--line);
 	background: var(--bg-elev);
+	background-image: var(--grain);
 	box-shadow: inset 0 1px 0 var(--shine);
 	color: var(--text-dim);
 	font-size: 0.82rem;
@@ -593,6 +601,7 @@ kbd,
 	border: 1px solid var(--line);
 	border-radius: var(--radius-pill);
 	background: var(--bg-elev);
+	background-image: var(--grain);
 	box-shadow: inset 0 1px 0 var(--shine);
 	overflow-x: auto;
 	scrollbar-width: none;
@@ -764,6 +773,7 @@ kbd,
 
 .btn.ghost {
 	background: var(--bg-elev);
+	background-image: var(--grain);
 	border-color: var(--line);
 }
 .btn.ghost:hover {
@@ -809,10 +819,11 @@ textarea.input {
 	outline: none;
 }
 
-/* A pane: translucent, with light caught along its top edge. Never blurred,
-   since only the light is behind it. */
+/* A pane: translucent, with light caught along its top edge and acrylic's
+   grain (Settings → Appearance → Acrylic makes it clearer, `glow::clearer`). */
 .card {
 	background: var(--bg-elev);
+	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	box-shadow:
@@ -828,6 +839,7 @@ textarea.input {
 	flex-direction: column;
 	overflow: hidden;
 	background: var(--bg-elev);
+	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	box-shadow:
@@ -919,15 +931,17 @@ textarea.input {
    them, the front edge lit by the shelf's colour (`--glow`, else the
    accent). The page is the wall, as on the Shelves page's floating ledges. */
 .bookcase {
+	/* Mixed from the text and the page, so a dark page has a dark plank and
+	   a light one a light plank, never a grey band across it. */
 	--shelf-top: linear-gradient(
 		180deg,
-		color-mix(in srgb, var(--text) 40%, var(--bg)),
-		color-mix(in srgb, var(--text) 20%, var(--bg))
+		color-mix(in srgb, var(--text) 30%, var(--bg)),
+		color-mix(in srgb, var(--text) 16%, var(--bg))
 	);
 	--shelf-face: linear-gradient(
 		180deg,
-		color-mix(in srgb, var(--text) 15%, var(--bg)),
-		color-mix(in srgb, var(--text) 8%, var(--bg))
+		color-mix(in srgb, var(--text) 10%, var(--bg)),
+		color-mix(in srgb, var(--text) 4%, var(--bg))
 	);
 	--shelf-lit: var(--glow, var(--accent));
 	position: relative;
@@ -942,6 +956,7 @@ textarea.input {
 	top: var(--header-h);
 	z-index: 5;
 	background: var(--bg-bar);
+	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	box-shadow: inset 0 1px 0 var(--shine);

@@ -16,6 +16,7 @@
 	import BrowserExtension from '#lib/components/settings/BrowserExtension.svelte';
 	import PrivacySettings from '#lib/components/settings/PrivacySettings.svelte';
 	import CalendarFeed from '#lib/components/settings/CalendarFeed.svelte';
+	import InstallApp from '#lib/components/settings/InstallApp.svelte';
 	import { toasts } from '#lib/toast.svelte';
 
 	// The page is the frame: which group is open, and the way back from
@@ -120,6 +121,7 @@
 					<AniListConnect />
 					<BrowserExtension />
 					<CalendarFeed />
+					<InstallApp />
 				</section>
 			{:else if tab === 'data'}
 				<DataSettings />
@@ -154,6 +156,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
 			var(--shadow-2);

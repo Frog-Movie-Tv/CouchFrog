@@ -62,6 +62,25 @@ pub struct LibraryItem {
     /// library's own filter. Only on titles in the owner's library.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub search_name: Option<String>,
+    /// Episodes out in the last week and not watched yet: the poster's
+    /// "1 new" and the Library's New chip. Only on the owner's own lists.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub new_episodes: i64,
+    /// The episode after the furthest one watched, when it is out: what the
+    /// library's card names under its count. Only on the owner's own lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_episode: Option<EpisodeNumber>,
+}
+
+/// A season and an episode in it.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+pub struct EpisodeNumber {
+    pub season: i64,
+    pub episode: i64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 /// Someone a title was watched with, as a card names them.
@@ -1063,6 +1082,8 @@ pub async fn build_item(
         rewatches,
         watched_with,
         search_name: None,
+        new_episodes: 0,
+        next_episode: None,
         title,
     })
 }
@@ -1384,7 +1405,12 @@ pub struct ItemFacts {
     film_again: std::collections::HashMap<i64, i64>,
     with: std::collections::HashMap<i64, Vec<Mate>>,
     names: std::collections::HashMap<i64, String>,
+    fresh: std::collections::HashMap<i64, i64>,
+    next: std::collections::HashMap<i64, i64>,
 }
+
+/// One number for an episode's place in a show, as the SQL below writes it.
+const PLACE: i64 = 100_000;
 
 impl ItemFacts {
     pub async fn load(pool: &SqlitePool, user_id: i64) -> AppResult<Self> {
@@ -1474,6 +1500,48 @@ impl ItemFacts {
         .into_iter()
         .collect();
 
+        // Out in the last week and not watched: the poster's "new".
+        let fresh: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(concat!(
+            "SELECT e.title_id, COUNT(*)
+               FROM episode e
+               JOIN library_entry l ON l.title_id = e.title_id AND l.user_id = ?1
+              WHERE e.season_number > 0 AND e.air_date >= date('now', '-7 day')
+                AND NOT EXISTS (SELECT 1 FROM watch_event w
+                                 WHERE w.user_id = ?1 AND w.episode_id = e.id)
+                AND ",
+            crate::released!(),
+            " GROUP BY e.title_id"
+        ))
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
+
+        // The episode after the furthest watched, when it is out. Home's Up
+        // next (`next_episode`) weighs dated watches too; a card only needs
+        // where someone has got to.
+        let next: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(concat!(
+            "WITH far AS (
+                SELECT e.title_id, MAX(e.season_number * 100000 + e.episode_number) AS at
+                  FROM episode e
+                  JOIN watch_event w ON w.episode_id = e.id AND w.user_id = ?1
+                 WHERE e.season_number > 0
+                 GROUP BY e.title_id)
+             SELECT e.title_id, MIN(e.season_number * 100000 + e.episode_number)
+               FROM episode e JOIN far ON far.title_id = e.title_id
+              WHERE e.season_number > 0
+                AND e.season_number * 100000 + e.episode_number > far.at
+                AND ",
+            crate::released!(),
+            " GROUP BY e.title_id"
+        ))
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
+
         Ok(ItemFacts {
             entries,
             watched,
@@ -1483,6 +1551,8 @@ impl ItemFacts {
             film_again,
             with,
             names,
+            fresh,
+            next,
         })
     }
 
@@ -1509,6 +1579,11 @@ impl ItemFacts {
             last_watched_at: self.last.get(&title.id).cloned().flatten(),
             watched_with: self.with.get(&title.id).cloned().unwrap_or_default(),
             search_name: self.names.get(&title.id).cloned(),
+            new_episodes: self.fresh.get(&title.id).copied().unwrap_or(0),
+            next_episode: self.next.get(&title.id).map(|at| EpisodeNumber {
+                season: at / PLACE,
+                episode: at % PLACE,
+            }),
             title,
         }
     }

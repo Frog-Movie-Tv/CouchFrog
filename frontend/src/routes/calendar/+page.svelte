@@ -10,7 +10,8 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { airDay, localDay } from '#lib/day';
+	import { airDay, daysFrom, localDay, soon } from '#lib/day';
+	import { episodeMark } from '#lib/episode-mark';
 	import { clockTime, episodeCode, plural, prettyDate, relativeDate } from '#lib/format';
 	import { session } from '#lib/session.svelte';
 
@@ -27,6 +28,8 @@
 		season_number: number | null;
 		episode_number: number | null;
 		episode_name: string | null;
+		/** TMDB's `finale` or `mid_season`. */
+		episode_type?: string | null;
 		watched: boolean;
 	}
 
@@ -144,6 +147,38 @@
 	});
 
 	const upcoming = $derived(entries.filter((e) => e.date >= today));
+
+	/** The agenda by day: "Tonight", "Tomorrow", a weekday this week, then dates. */
+	const agendaDays = $derived.by(() => {
+		const out: { date: string; name: string; aside: string; entries: Entry[] }[] = [];
+		for (const entry of upcoming) {
+			const last = out.at(-1);
+			if (last?.date === entry.date) {
+				last.entries.push(entry);
+				continue;
+			}
+			out.push({ date: entry.date, ...dayHeading(entry.date), entries: [entry] });
+		}
+		return out;
+	});
+
+	function dayHeading(date: string): { name: string; aside: string } {
+		const days = daysFrom(date) ?? 99;
+		const weekday = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+			weekday: 'long'
+		});
+		const near = soon(date);
+		if (days <= 1 && near) return { name: near, aside: prettyDate(date) };
+		if (days < 7 && near) return { name: weekday, aside: near };
+		return {
+			name: new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+				weekday: 'long',
+				day: 'numeric',
+				month: 'long'
+			}),
+			aside: relativeDate(date)
+		};
+	}
 	const monthLabel = $derived(
 		cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 	);
@@ -304,8 +339,8 @@
 
 			<aside class="day card" aria-live="polite">
 				<h2>{prettyDate(selected)}</h2>
-				{#if relativeDate(selected) !== prettyDate(selected)}
-					<p class="faint when">{relativeDate(selected)}</p>
+				{#if soon(selected) || relativeDate(selected) !== prettyDate(selected)}
+					<p class="faint when">{soon(selected) ?? relativeDate(selected)}</p>
 				{/if}
 				{#if selectedEntries.length}
 					<ul class="agenda list-pane">
@@ -319,11 +354,19 @@
 			</aside>
 		</div>
 	{:else}
-		<ul class="agenda list-pane">
-			{#each upcoming as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}-${entry.date}`)}
-				{@render row(entry, true)}
-			{/each}
-		</ul>
+		{#each agendaDays as day (day.date)}
+			<section class="agenda-day" aria-label={day.name}>
+				<h2>
+					<span>{day.name}</span>
+					<span class="aside">{day.aside}</span>
+				</h2>
+				<ul class="agenda list-pane">
+					{#each day.entries as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}`)}
+						{@render row(entry, false)}
+					{/each}
+				</ul>
+			</section>
+		{/each}
 		<a class="events-link" href="/events">
 			<Icon name="ticket" size={16} />
 			Countdowns to the big releases
@@ -333,6 +376,7 @@
 </div>
 
 {#snippet row(entry: Entry, showWhen: boolean)}
+	{@const mark = episodeMark(entry.season_number, entry.episode_number, entry.episode_type)}
 	<li>
 		<a href={titleHref(entry)}>
 			{#if entry.poster_path}
@@ -341,6 +385,7 @@
 				<span class="no-art"><Icon name="film" size={14} /></span>
 			{/if}
 			<span class="what">
+				{#if mark}<span class="mark">{mark}</span>{/if}
 				<strong>{entry.title}</strong>
 				<span class="faint">
 					{#if entry.season_number !== null && entry.episode_number !== null}
@@ -722,6 +767,7 @@
 		display: grid;
 		place-items: center;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text-faint);
 		flex: none;
 	}
@@ -748,6 +794,35 @@
 	.seen-mark {
 		color: var(--good);
 		display: grid;
+	}
+
+	.agenda-day {
+		margin-bottom: 22px;
+	}
+
+	.agenda-day h2 {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin: 0 2px 10px;
+		font-size: 1.05rem;
+	}
+
+	.agenda-day .aside {
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--text-faint);
+	}
+
+	/* Premiere and finale, over the show's name. */
+	.mark {
+		display: block;
+		font-size: 0.64rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: color-mix(in srgb, var(--glow, var(--accent)) 75%, var(--text));
 	}
 
 	.when-tag {

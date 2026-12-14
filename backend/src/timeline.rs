@@ -24,10 +24,15 @@ pub struct CalendarEntry {
     pub season_number: Option<i64>,
     pub episode_number: Option<i64>,
     pub episode_name: Option<String>,
+    /// TMDB's `finale` or `mid_season`, for the Calendar's label; a
+    /// premiere is read from the numbers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episode_type: Option<String>,
     pub watched: bool,
 }
 
-/// (kind, title id, name, poster, accent, date, season, episode, ep name, watched, air at)
+/// (kind, title id, name, poster, accent, date, season, episode, ep name, watched, air at,
+/// episode type)
 type CalendarRow = (
     String,
     i64,
@@ -39,6 +44,7 @@ type CalendarRow = (
     i64,
     Option<String>,
     i64,
+    Option<String>,
     Option<String>,
 );
 
@@ -69,7 +75,7 @@ pub async fn calendar(
                 e.air_date, e.season_number, e.episode_number, e.name,
                 (SELECT COUNT(*) FROM watch_event w
                   WHERE w.user_id = ? AND w.episode_id = e.id),
-                e.air_at
+                e.air_at, e.episode_type
            FROM episode e
            JOIN title t ON t.id = e.title_id
            JOIN library_entry l ON l.title_id = t.id AND l.user_id = ?
@@ -95,7 +101,20 @@ pub async fn calendar(
         .zip(keep)
         .filter_map(|(row, keep)| keep.then_some(row))
         .map(
-            |(kind, id, title, poster, accent, date, season, episode, ep_name, watched, air_at)| {
+            |(
+                kind,
+                id,
+                title,
+                poster,
+                accent,
+                date,
+                season,
+                episode,
+                ep_name,
+                watched,
+                air_at,
+                episode_type,
+            )| {
                 CalendarEntry {
                     id,
                     kind,
@@ -107,6 +126,7 @@ pub async fn calendar(
                     season_number: Some(season),
                     episode_number: Some(episode),
                     episode_name: ep_name,
+                    episode_type,
                     watched: watched > 0,
                 }
             },
@@ -144,6 +164,7 @@ pub async fn calendar(
                 season_number: None,
                 episode_number: None,
                 episode_name: None,
+                episode_type: None,
                 watched: false,
             }),
     );
@@ -184,6 +205,7 @@ pub async fn calendar(
             season_number: season,
             episode_number: season.map(|_| offset + 1),
             episode_name: Some(season_name),
+            episode_type: None,
             watched: false,
         });
     }

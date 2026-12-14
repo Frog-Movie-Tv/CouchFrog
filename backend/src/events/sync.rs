@@ -85,6 +85,9 @@ pub async fn tell(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
         .await?;
     for (user_id,) in accounts {
         let tz = crate::announce::time_zone(pool, user_id).await;
+        if records::all_hidden(pool, user_id).await? {
+            continue;
+        }
         let hidden = records::hidden_ids(pool, user_id).await?;
         for k in &events {
             if hidden.contains(&k.row.id) {

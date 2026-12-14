@@ -646,6 +646,28 @@ pub async fn set_chapters(
     Ok(Json(json!({ "chapters": row.episode_count })))
 }
 
+/// How many accounts here keep a title, watch it now and have finished it.
+pub async fn keepers(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    Ok(Json(json!(
+        crate::keepers::count(&state.pool, title_id).await?
+    )))
+}
+
+/// A show's seasons with every episode's score: the ratings grid and the
+/// season rows, with the viewer's own watches when signed in.
+pub async fn episode_scores(
+    viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let seasons = crate::keepers::seasons(&state.pool, viewer.user_id(), title_id).await?;
+    Ok(Json(json!({ "seasons": seasons })))
+}
+
 /// What a title was made from and what was made from it: a book's films
 /// and shows, a film's book, a manga's anime.
 pub async fn adaptations(

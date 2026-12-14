@@ -2,7 +2,8 @@
 	import Select from '#lib/components/Select.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ThemePreview from '#lib/components/ThemePreview.svelte';
-	import { GLOWS, swatch } from '#lib/glow';
+	import ColourPicker from '#lib/components/ColourPicker.svelte';
+	import { CLEAR, GLOWS, hex, swatch } from '#lib/glow';
 	import {
 		MASCOTS,
 		THEMES,
@@ -20,6 +21,20 @@
 		const [bg, pane, accent] = THEMES.find((t) => t.id === s.theme)?.swatches ?? THEMES[0].swatches;
 		return `radial-gradient(circle at 30% 25%, ${accent}, transparent 70%), radial-gradient(circle at 80% 90%, ${pane}, transparent 70%), ${bg}`;
 	});
+
+	/** The colour of one's own: the last one picked, else the theme's accent. */
+	const ownColour = $derived(
+		hex(s.glowColour) ??
+			hex((THEMES.find((t) => t.id === s.theme) ?? THEMES[0]).swatches[2]) ??
+			'#9580f2'
+	);
+
+	function pickColour(value: string) {
+		const colour = hex(value);
+		if (!colour) return;
+		settings.set('glowColour', colour);
+		settings.set('glow', 'custom');
+	}
 
 	const cardToggles = [
 		['showBadge', 'Status'],
@@ -43,7 +58,6 @@
 			>
 				<ThemePreview theme={t.id} on={s.theme === t.id} />
 				<strong>{t.label}</strong>
-				<span class="faint hint">{t.hint}</span>
 			</button>
 		{/each}
 	</div>
@@ -51,10 +65,10 @@
 	<div class="glow">
 		<span class="label">
 			<strong>Glow</strong>
-			<span class="faint">The light behind the page, on any theme.</span>
+			<span class="faint">The light behind the page.</span>
 		</span>
 		<div class="swatches" role="radiogroup" aria-label="Glow">
-			{#each GLOWS as g (g.id)}
+			{#snippet glowSwatch(g: (typeof GLOWS)[number])}
 				{@const on = (s.glow ?? 'theme') === g.id}
 				<button
 					class="swatch {g.id}"
@@ -68,9 +82,42 @@
 				>
 					{#if on}<Icon name="check" size={14} />{/if}
 				</button>
+			{/snippet}
+			{#each GLOWS.filter((g) => g.id !== 'off') as g (g.id)}
+				{@render glowSwatch(g)}
 			{/each}
+			<!-- Any colour, from the same picker as the rest of the app. -->
+			<span class="own" class:on={s.glow === 'custom'} title="Your own colour">
+				<ColourPicker
+					label="Your own glow colour"
+					value={ownColour}
+					oninput={pickColour}
+					onchange={pickColour}
+				/>
+			</span>
+			{@render glowSwatch(GLOWS.find((g) => g.id === 'off') ?? GLOWS[0])}
 		</div>
 	</div>
+
+	<label class="frost">
+		<span class="label">
+			<strong>Acrylic</strong>
+			<span class="faint"
+				>{(s.clear ?? CLEAR) === 0
+					? 'As the theme has it'
+					: 'How much shows through the panes'}</span
+			>
+		</span>
+		<input
+			type="range"
+			min="0"
+			max="100"
+			step="5"
+			aria-label="Acrylic transparency"
+			value={s.clear ?? CLEAR}
+			oninput={(e) => settings.set('clear', Number(e.currentTarget.value))}
+		/>
+	</label>
 </section>
 
 <section class="block">
@@ -189,6 +236,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
 			var(--shadow-2);
@@ -205,6 +253,34 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
+	}
+
+	.frost {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 20px;
+		margin-bottom: 14px;
+		padding: 16px 20px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--bg-elev);
+		background-image: var(--grain);
+	}
+
+	.frost .label {
+		display: grid;
+		gap: 2px;
+	}
+
+	.frost .label .faint {
+		font-size: 0.82rem;
+	}
+
+	.frost input {
+		flex: 0 1 260px;
 	}
 
 	.glow .label {
@@ -243,6 +319,20 @@
 		outline-offset: 2px;
 	}
 
+	/* Your own colour: the picker's round button, ringed when chosen. */
+	.own {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+	}
+
+	.own.on {
+		outline: 2px solid var(--text);
+		outline-offset: 2px;
+	}
+
 	/* No glow: the page's own colour, struck through. */
 	.swatch.off {
 		background:
@@ -277,12 +367,6 @@
 
 	.tile:not(.on) strong {
 		color: var(--text-dim);
-	}
-
-	.tile .hint {
-		margin-top: -4px;
-		font-size: 0.72rem;
-		line-height: 1.3;
 	}
 
 	.mascots img {

@@ -81,6 +81,46 @@ pub async fn work(state: &AppState) -> usize {
     done
 }
 
+/// Work a title's order out in a task of its own, once at a time per title.
+fn start(state: &AppState, title_id: i64) {
+    let first = state
+        .ordering
+        .lock()
+        .map(|mut set| set.insert(title_id))
+        .unwrap_or(false);
+    if !first {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        let now = Utc::now();
+        match tokio::time::timeout(MOST_TIME, work_out(&state, title_id)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => {
+                tracing::info!(title_id, error = %e, "watch order not worked out");
+                let _ = records::postpone(&state.pool, title_id, now).await;
+            }
+            Err(_) => {
+                tracing::info!(title_id, "watch order took too long");
+                let _ = records::postpone(&state.pool, title_id, now).await;
+            }
+        }
+        // The worker need not do it again.
+        let _ = records::done(&state.pool, title_id).await;
+        if let Ok(mut set) = state.ordering.lock() {
+            set.remove(&title_id);
+        }
+    });
+}
+
+fn running(state: &AppState, title_id: i64) -> bool {
+    state
+        .ordering
+        .lock()
+        .map(|set| set.contains(&title_id))
+        .unwrap_or(false)
+}
+
 /// Gather, decide, fix by hand, keep.
 pub async fn work_out(state: &AppState, title_id: i64) -> AppResult<()> {
     // A title already in an order is worked out from where that order began.
@@ -147,12 +187,18 @@ pub async fn for_page(state: &AppState, user_id: i64, title_id: i64) -> AppResul
         Some(k) => (k.franchise.is_none() && k.related.is_none()) || k.is_stale(now),
     };
     let mut pending = false;
-    if wanted {
+    let nothing = kept
+        .as_ref()
+        .is_none_or(|k| k.franchise.is_none() && k.related.is_none());
+    if wanted && nothing {
+        // Someone is looking at it and nothing is kept: worked out now, not
+        // behind the worker's queue, where a week's checks of other orders
+        // (each up to four minutes of Wikidata) kept it waiting.
+        start(state, title_id);
+        pending = true;
+    } else if wanted {
         records::queue(&state.pool, title_id, now).await?;
-        pending = kept
-            .as_ref()
-            .is_none_or(|k| k.franchise.is_none() && k.related.is_none());
-    } else if records::is_queued(&state.pool, title_id).await? {
+    } else if records::is_queued(&state.pool, title_id).await? || running(state, title_id) {
         pending = kept.is_none();
     }
     let Kept {

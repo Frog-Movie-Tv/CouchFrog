@@ -171,6 +171,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		overflow: hidden;
 	}
 

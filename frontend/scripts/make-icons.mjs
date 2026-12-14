@@ -576,6 +576,19 @@ for (const size of [16, 32, 48, 96, 128]) {
 	written.push(`extension/public/icon/${size}.png`);
 }
 
+// And the logo its popup and settings open with, the wordmark's letters as
+// outlines, for dark and light screens (extension/src/lib/Logo.svelte), and
+// the mascot alone (Pip.svelte).
+const extensionPublic = join(here, '..', '..', 'extension', 'public');
+for (const [name, data] of [
+	['logo.svg', Buffer.from(logo('dark'))],
+	['logo-light.svg', Buffer.from(logo('light'))],
+	['mark.svg', toSvg(classic)]
+]) {
+	writeFileSync(join(extensionPublic, name), data);
+	written.push(`extension/public/${name}`);
+}
+
 // The mark inside the server's emails, sent with each one so it shows
 // without loading anything (backend/src/mail.rs).
 const backendAssets = join(here, '..', '..', 'backend', 'assets');

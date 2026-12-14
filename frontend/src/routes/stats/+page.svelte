@@ -1043,6 +1043,7 @@
 {#if reviewYear}
 	<YearInReview
 		year={reviewYear}
+		years={stats?.years ?? []}
 		stats={stats?.year === reviewYear ? stats : null}
 		onclose={() => (reviewYear = null)}
 	/>
@@ -1067,6 +1068,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 	}
 
 	.halves button {

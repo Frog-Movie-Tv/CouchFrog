@@ -334,6 +334,20 @@ fn screen(g: &Gathered) -> Outcome {
             push(k, &mut spun);
         }
     }
+    // A world too small to be a universe is a franchise: the shows set in
+    // it join the chain (House of the Dragon beside Game of Thrones), each a
+    // spin-off when told another way.
+    for u in g
+        .universes
+        .iter()
+        .filter(|u| u.members.len() < UNIVERSE_MIN && u.members.contains(&seed))
+    {
+        for k in &u.members {
+            if !chain.contains(k) {
+                push(k, &mut spun);
+            }
+        }
+    }
     for k in &spun {
         push(k, &mut chain);
     }

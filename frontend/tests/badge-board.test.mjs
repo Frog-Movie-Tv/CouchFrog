@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	cards,
+	climbed,
 	fromAddress,
 	grouped,
 	heldBy,
@@ -155,4 +156,38 @@ test('the choices go into the address and come back out, unknown ones ignored', 
 		group: 'all',
 		query: ''
 	});
+});
+
+test('a ladder is one card at its highest step, and event badges wait to be earned', () => {
+	const all = cards({
+		accounts: 2,
+		total: 6,
+		earned: [
+			held(10, 'Tadpole', { ladder: 'episodes', step: 0, steps: 3 }),
+			held(11, 'Froglet', { ladder: 'episodes', step: 1, steps: 3 }),
+			held(14, 'Opening Night: Dune', { group: 'events' })
+		],
+		locked: [
+			locked(12, 'Bullfrog', {
+				ladder: 'episodes',
+				step: 2,
+				steps: 3,
+				progress: { have: 40, need: 100 }
+			}),
+			locked(13, 'Opening Night: Doomsday', { group: 'events' }),
+			locked(20, 'First Reel', { ladder: 'films', step: 0, steps: 2 }),
+			locked(21, 'Film Buff', { ladder: 'films', step: 1, steps: 2 })
+		]
+	});
+	const listed = climbed(all);
+	assert.deepEqual(
+		listed.map((c) => c.name),
+		['Froglet', 'Opening Night: Dune', 'First Reel']
+	);
+	assert.deepEqual(listed[0].ahead, { name: 'Bullfrog', progress: { have: 40, need: 100 } });
+	// Still climbing, so it is among what is to come too.
+	assert.deepEqual(
+		narrow(listed, { show: 'locked', group: 'all', query: '' }).map((c) => c.name),
+		['Froglet', 'First Reel']
+	);
 });

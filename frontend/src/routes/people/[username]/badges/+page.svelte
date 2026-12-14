@@ -8,10 +8,12 @@
 		GROUPS,
 		SORTS,
 		cards as toCards,
+		climbed,
 		fromAddress,
 		grouped,
 		highlights,
 		narrow,
+		secret,
 		share,
 		sorted,
 		toAddress,
@@ -84,10 +86,12 @@
 
 	const all = $derived(board ? toCards(board) : []);
 	const accounts = $derived(board?.accounts ?? 0);
-	const total = $derived(board?.total ?? 0);
+	const total = $derived(Math.max(0, (board?.total ?? 0) - secret(all)));
 	const earnedCount = $derived(all.filter((c) => c.earned).length);
 	const percent = $derived(total ? Math.round((earnedCount / total) * 100) : 0);
-	const shown = $derived(sorted(narrow(all, { show, group, query }), sort));
+	/* One card a ladder, at its highest step; the steps are in its detail. */
+	const listed = $derived(climbed(all));
+	const shown = $derived(sorted(narrow(listed, { show, group, query }), sort));
 	const sections = $derived(
 		sort === 'kind' ? grouped(shown) : [{ id: 'all', label: '', about: '', cards: shown }]
 	);
@@ -309,7 +313,26 @@
 										<strong>{c.name}</strong>
 										{#if c.description}<span class="about">{c.description}</span>{/if}
 										<span class="foot">
-											{#if c.earned && c.held}
+											{#if c.earned && c.ahead?.progress}
+												{@const next = c.ahead.progress}
+												<span class="progress" title="Next: {c.ahead.name}">
+													<span class="step">Step {(c.step ?? 0) + 1} of {c.steps}</span>
+													<span
+														class="meter small"
+														role="progressbar"
+														aria-label="On to {c.ahead.name}: {count(next.have)} of {count(
+															next.need
+														)}"
+														aria-valuemin={0}
+														aria-valuemax={next.need}
+														aria-valuenow={next.have}
+													>
+														<span
+															style:width="{Math.min(1, next.have / Math.max(1, next.need)) * 100}%"
+														></span>
+													</span>
+												</span>
+											{:else if c.earned && c.held}
 												<span class="when"
 													><Icon name="check" size={12} />
 													{c.held.earned_on
@@ -410,6 +433,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: inherit;
 		font: inherit;
 		text-align: left;
@@ -517,6 +541,7 @@
 		border: 1px solid var(--line);
 		border-radius: 50%;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		cursor: grab;
 		touch-action: none;
 	}
@@ -570,6 +595,7 @@
 		gap: 8px;
 		padding: 0 14px;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
 		color: var(--text-faint);
@@ -651,6 +677,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: inherit;
 		font: inherit;
 		text-align: left;
@@ -738,10 +765,14 @@
 		color: var(--text-dim);
 	}
 
+	/* Takes the room beside the level, or its meter has no width. */
 	.progress {
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 220px;
 	}
 
 	.numbers {
@@ -791,5 +822,12 @@
 		.badge-card:hover > img {
 			transform: none;
 		}
+	}
+
+	.step {
+		flex: none;
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--text-dim);
 	}
 </style>

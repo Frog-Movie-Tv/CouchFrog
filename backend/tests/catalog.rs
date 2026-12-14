@@ -756,6 +756,7 @@ async fn a_providers_day_outlasts_a_tmdb_refresh() {
         air_date: Some(day.to_string()),
         runtime: None,
         tmdb_vote: None,
+        episode_type: None,
     };
     catalog::upsert_episodes(
         &pool,

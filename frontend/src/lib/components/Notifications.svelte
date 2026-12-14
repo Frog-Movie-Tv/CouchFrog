@@ -157,21 +157,21 @@
 		{
 			key: 'recommendations',
 			label: 'Recommendations',
-			hint: 'Off, nobody can send you one'
+			hint: 'Titles people send you'
 		},
 		{
 			key: 'together',
 			label: 'Watched together',
-			hint: 'Off, nobody can say you watched with them'
+			hint: 'When someone says you watched with them'
 		},
 		{ key: 'follows', label: 'New followers', hint: 'When someone starts following you' },
-		{ key: 'digest', label: 'Your week', hint: 'Monday morning: what you watched, what airs' },
-		{ key: 'badges', label: 'Badges', hint: 'When you earn or are given one' },
-		{ key: 'events', label: 'Events', hint: 'A week before, the day before, and when it is out' },
+		{ key: 'digest', label: 'Your week', hint: 'Monday morning: what you watched' },
+		{ key: 'badges', label: 'Badges', hint: 'New ones, and steps up' },
+		{ key: 'events', label: 'Events', hint: 'As a countdown nears zero' },
 		{
 			key: 'updates',
 			label: `${NAME} updates`,
-			hint: `On your Notifications page when ${NAME} gets a new version`,
+			hint: 'A new version, on this page only',
 			page: true
 		}
 	];

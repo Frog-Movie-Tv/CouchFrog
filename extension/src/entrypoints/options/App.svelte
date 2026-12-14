@@ -2,7 +2,7 @@
 	import { NAME } from '../../lib/brand.ts';
 	import { browser } from 'wxt/browser';
 	import { ask } from '../../lib/ask.ts';
-	import Pip from '../../lib/Pip.svelte';
+	import Logo from '../../lib/Logo.svelte';
 	import {
 		checkRule,
 		cleanDomain,
@@ -202,9 +202,8 @@
 
 <main>
 	<header>
-		<Pip size={44} />
 		<div>
-			<h1>{NAME}</h1>
+			<h1><Logo height={40} /></h1>
 			<p class="faint">Logs what you watch on any site.</p>
 		</div>
 	</header>
@@ -218,7 +217,7 @@
 			<p>Connected as <strong>{me.username}</strong> at {settings?.url}.</p>
 		{:else}
 			<p class="faint">
-				In Frog, open Settings → Connections, make a token for this browser and paste it here.
+				In {NAME}, open Settings → Connections, make a token for this browser and paste it here.
 			</p>
 		{/if}
 		<form class="connect" onsubmit={connect}>
@@ -343,7 +342,7 @@
 				</div>
 			</div>
 			<p class="faint">
-				When you confirm or correct a match, Frog remembers where that site keeps the title and the
+				When you confirm or correct a match, {NAME} remembers where that site keeps the title and the
 				episode. If a site moves to a new address, copy its rule there.
 			</p>
 			{#if deleted}
@@ -420,8 +419,8 @@
 		<section class="card">
 			<h2>What leaves this browser</h2>
 			<p class="faint">
-				Only what Frog needs to name a title and log it: ids, season and episode numbers, a name and
-				the page’s title, sent to your own Frog. Never an address, never your history. Nothing is
+				Only what {NAME} needs to name a title and log it: ids, season and episode numbers, a name and
+				the page’s title, sent to your own {NAME}. Never an address, never your history. Nothing is
 				counted or tracked.
 			</p>
 		</section>

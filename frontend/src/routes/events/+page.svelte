@@ -10,13 +10,17 @@
 	import type { EventSummary } from '#lib/types';
 
 	let events = $state<EventSummary[]>([]);
+	/** Every event kept off Home (Settings → Home and menus → Events). */
+	let allHidden = $state(false);
 	let loading = $state(true);
 	let failed = $state<Failure | null>(null);
 
 	async function load() {
 		failed = null;
 		try {
-			events = (await api.events()).events;
+			const found = await api.events();
+			events = found.events;
+			allHidden = found.all_hidden ?? false;
 		} catch (e) {
 			failed = failure(e, { title: 'Could not load events', hint: 'Try again in a minute.' });
 		} finally {
@@ -44,7 +48,16 @@
 		if (e.on === false) return 'Off';
 		if (e.phase === 'past') return 'Past';
 		if (e.phase === 'scheduled') return 'Scheduled';
-		return e.hidden ? 'Hidden from Home' : 'On Home';
+		return e.hidden || allHidden ? 'Hidden from Home' : 'On Home';
+	}
+
+	async function showAll() {
+		try {
+			await api.hideAllEvents(false);
+			allHidden = false;
+		} catch (err) {
+			toasts.error(err);
+		}
 	}
 
 	async function show(e: EventSummary) {
@@ -75,6 +88,12 @@
 			<a class="btn" href="/calendar">Calendar</a>
 		</Empty>
 	{:else}
+		{#if allHidden}
+			<div class="note list-pane" role="status">
+				<span>Events are hidden from Home, with their reminders.</span>
+				<button class="btn" onclick={showAll}>Show events</button>
+			</div>
+		{/if}
 		{#each groups as g (g.name)}
 			<section class="group">
 				<h2>{g.name}</h2>
@@ -95,7 +114,7 @@
 								</span>
 								<span class="pill" class:on={chip(e) === 'On Home'}>{chip(e)}</span>
 							</a>
-							{#if e.hidden && e.phase !== 'past'}
+							{#if e.hidden && !allHidden && e.phase !== 'past'}
 								<button class="btn ghost" onclick={() => show(e)}>Show on Home</button>
 							{/if}
 						</li>
@@ -141,6 +160,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: inherit;
 		text-decoration: none;
 		transition: background var(--fast) var(--ease);
@@ -193,17 +213,43 @@
 		border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 	}
 
+	.note {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+		margin-bottom: 24px;
+		padding: 12px 16px;
+		font-size: 0.9rem;
+		color: var(--text-dim);
+	}
+
+	/* A phone: the row takes the width, its picture above the words, and
+	   Show on Home goes under it, as wide as the row. */
 	@media (max-width: 560px) {
-		.thumb {
-			width: 84px;
-		}
-
 		li {
-			flex-wrap: wrap;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 6px;
 		}
 
-		.row .pill {
-			display: none;
+		.row {
+			flex-wrap: wrap;
+			gap: 10px 12px;
+		}
+
+		.thumb {
+			width: 100%;
+		}
+
+		.words {
+			flex: 1 1 0;
+		}
+
+		li > .btn {
+			align-self: stretch;
+			justify-content: center;
 		}
 	}
 </style>

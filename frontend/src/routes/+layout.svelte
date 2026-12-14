@@ -13,6 +13,8 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
+	import InstallGuide from '#lib/components/InstallGuide.svelte';
+	import { install } from '#lib/install.svelte';
 	import ConfirmEmail from '#lib/components/ConfirmEmail.svelte';
 	import WhenWatched from '#lib/components/WhenWatched.svelte';
 	import PeoplePicker from '#lib/components/PeoplePicker.svelte';
@@ -32,6 +34,9 @@
 	import { MAX_TABS, NAV_PAGES, settings } from '#lib/settings.svelte';
 	import type { IconName } from '#lib/components/Icon.svelte';
 	import { untrack, type Snippet } from 'svelte';
+
+	// The browser offers installing once, early: caught here, offered later.
+	install.start();
 
 	applyBrand();
 
@@ -581,6 +586,7 @@
 	<PullToRefresh />
 	<CommandPalette bind:this={palette} />
 	<UpdateBanner />
+	<InstallGuide />
 	<PeoplePicker />
 {/if}
 <!-- A visitor's + and its "when" question too: signing in comes after the choice. -->
@@ -654,6 +660,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-bar);
+		background-image: var(--grain);
 		backdrop-filter: var(--frost);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
@@ -871,6 +878,7 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text-dim);
 		font-family: var(--font-mono);
 		font-size: 0.68rem;
@@ -979,6 +987,7 @@
 			border: 1px solid var(--line);
 			border-radius: 30px;
 			background: var(--bg-bar);
+			background-image: var(--grain);
 			backdrop-filter: var(--frost);
 			box-shadow:
 				inset 0 1px 0 var(--shine),

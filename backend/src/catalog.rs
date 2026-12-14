@@ -1019,8 +1019,9 @@ pub async fn upsert_episodes(
     for e in episodes {
         sqlx::query(
             "INSERT INTO episode (title_id, season_number, episode_number, tmdb_episode_id,
-                                  name, overview, still_path, air_date, runtime, tmdb_vote)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  name, overview, still_path, air_date, runtime, tmdb_vote,
+                                  episode_type)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (title_id, season_number, episode_number) DO UPDATE SET
                 tmdb_episode_id = excluded.tmdb_episode_id,
                 name = excluded.name,
@@ -1038,7 +1039,8 @@ pub async fn upsert_episodes(
                 air_date = CASE WHEN episode.air_source IN ('tvmaze', 'anilist')
                                 THEN episode.air_date ELSE excluded.air_date END,
                 runtime = excluded.runtime,
-                tmdb_vote = excluded.tmdb_vote",
+                tmdb_vote = excluded.tmdb_vote,
+                episode_type = excluded.episode_type",
         )
         .bind(title_id)
         .bind(e.season_number)
@@ -1050,6 +1052,7 @@ pub async fn upsert_episodes(
         .bind(&e.air_date)
         .bind(e.runtime)
         .bind(e.tmdb_vote)
+        .bind(&e.episode_type)
         .execute(&mut *tx)
         .await?;
     }
@@ -1179,6 +1182,7 @@ pub async fn stored_episodes(
             air_date: r.5,
             runtime: r.6,
             tmdb_vote: None,
+            episode_type: None,
         })
         .collect())
 }

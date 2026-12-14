@@ -62,6 +62,17 @@ pub async fn show(
     Ok(Json(json!({ "hidden": false })))
 }
 
+/// Every event, now and to come: off Home and quiet, or back.
+pub async fn hide_all(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
+    records::set_all_hidden(&state.pool, auth.user_id(), true).await?;
+    Ok(Json(json!({ "all_hidden": true })))
+}
+
+pub async fn show_all(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
+    records::set_all_hidden(&state.pool, auth.user_id(), false).await?;
+    Ok(Json(json!({ "all_hidden": false })))
+}
+
 /// The confetti has played on this device. `first` is false when another
 /// device of the account already played it.
 pub async fn seen(

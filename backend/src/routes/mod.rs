@@ -94,6 +94,7 @@ pub fn router(state: AppState) -> Router {
         .route("/stats/manga", get(stats::manga))
         .route("/stats/books", get(stats::books))
         .route("/stats/narrow", get(stats::narrow))
+        .route("/stats/rewind", get(stats::rewind))
         .route("/shelves", get(shelves::list).post(shelves::create))
         .route("/shelves/order", put(shelves::reorder))
         .route(
@@ -206,6 +207,10 @@ pub fn router(state: AppState) -> Router {
             put(badges::award).delete(badges::revoke),
         )
         .route("/events", get(events::list))
+        .route(
+            "/events-hidden",
+            put(events::hide_all).delete(events::show_all),
+        )
         .route("/events/{slug}", get(events::page))
         .route(
             "/events/{slug}/hidden",
@@ -266,6 +271,8 @@ pub fn router(state: AppState) -> Router {
         // Everything else about a title goes by Frog's own id.
         .route("/t/{id}", get(titles::detail_by_id))
         .route("/t/{id}/scores", get(titles::scores))
+        .route("/t/{id}/keepers", get(titles::keepers))
+        .route("/t/{id}/episode-scores", get(titles::episode_scores))
         .route("/t/{id}/more", get(titles::more))
         .route("/t/{id}/watch-order", get(titles::watch_order))
         .route("/t/{id}/episode-orders", get(titles::episode_orders))

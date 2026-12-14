@@ -142,6 +142,8 @@ pub struct Listed {
     pub episode: i64,
     pub name: Option<String>,
     pub air_date: NaiveDate,
+    /// TMDB's `finale` or `mid_season`, for the page's label.
+    pub episode_type: Option<String>,
 }
 
 /// The episodes in a TMDB season answer between `from` and `to`.
@@ -162,6 +164,10 @@ pub fn episodes_in_window(season: &Value, from: NaiveDate, to: NaiveDate) -> Vec
                     .filter(|n| !n.is_empty())
                     .map(str::to_string),
                 air_date,
+                episode_type: e["episode_type"]
+                    .as_str()
+                    .filter(|t| *t == "finale" || *t == "mid_season")
+                    .map(str::to_string),
             })
         })
         .collect()
@@ -577,10 +583,11 @@ async fn store(
                 if *was == day || source.as_deref().is_some_and(|s| s != "slot") =>
             {
                 sqlx::query(
-                    "UPDATE airing_episode SET name = ?
+                    "UPDATE airing_episode SET name = ?, episode_type = ?
                       WHERE tmdb_id = ? AND season = ? AND episode = ?",
                 )
                 .bind(&e.name)
+                .bind(&e.episode_type)
                 .bind(show.tmdb_id)
                 .bind(e.season)
                 .bind(e.episode)
@@ -591,10 +598,12 @@ async fn store(
                 // New, or moved to another day: its old moment no longer holds.
                 changed = true;
                 sqlx::query(
-                    "INSERT INTO airing_episode (tmdb_id, season, episode, name, air_date)
-                     VALUES (?, ?, ?, ?, ?)
+                    "INSERT INTO airing_episode (tmdb_id, season, episode, name, air_date,
+                                                 episode_type)
+                     VALUES (?, ?, ?, ?, ?, ?)
                      ON CONFLICT (tmdb_id, season, episode) DO UPDATE SET
                         name = excluded.name,
+                        episode_type = excluded.episode_type,
                         air_date = excluded.air_date,
                         air_at = NULL,
                         air_source = NULL",
@@ -604,6 +613,7 @@ async fn store(
                 .bind(e.episode)
                 .bind(&e.name)
                 .bind(&day)
+                .bind(&e.episode_type)
                 .execute(&mut *tx)
                 .await?;
             }
@@ -686,6 +696,9 @@ pub struct Item {
     pub season: i64,
     pub episode: i64,
     pub episode_name: Option<String>,
+    /// TMDB's `finale` or `mid_season`, for the label beside it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episode_type: Option<String>,
     /// TMDB's day.
     pub air_date: String,
     /// The moment, UTC, when it is known.
@@ -743,7 +756,7 @@ const ON_THE_DAY: &str = "
     WITH shows AS (
       SELECT 'tv' AS kind, e.tmdb_id, s.name, s.poster_path, s.network, e.season, e.episode,
              e.name AS episode_name, e.air_date, e.air_at, s.popularity, s.anime, s.genres,
-             s.search_name, NULL AS release_type, s.listable,
+             s.search_name, NULL AS release_type, s.listable, e.episode_type,
              ROW_NUMBER() OVER (PARTITION BY e.tmdb_id
                                 ORDER BY COALESCE(e.air_at, e.air_date), e.season, e.episode) AS n,
              COUNT(*) OVER (PARTITION BY e.tmdb_id) - 1 AS more
@@ -753,12 +766,12 @@ const ON_THE_DAY: &str = "
     every AS (
       SELECT kind, tmdb_id, name, poster_path, network, season, episode, episode_name,
              air_date, air_at, popularity, anime, genres, search_name, release_type, more,
-             listable
+             listable, episode_type
         FROM shows WHERE n = 1
       UNION ALL
       SELECT 'movie', f.tmdb_id, f.name, f.poster_path, NULL, 0, 0, NULL,
              f.release_date, NULL, f.popularity, 0, f.genres, f.search_name, f.release_type, 0,
-             f.listable
+             f.listable, NULL
         FROM airing_film f WHERE f.release_date = ?1
     )";
 
@@ -779,7 +792,7 @@ const FILTERS: &str = "
       AND (?8 IS NULL OR instr(every.search_name, ?8) > 0)";
 
 /// (kind, tmdb_id, name, poster, network, season, episode, episode name,
-/// air_date, air_at, more, release type)
+/// air_date, air_at, more, release type, episode type)
 type ItemRow = (
     String,
     i64,
@@ -793,6 +806,7 @@ type ItemRow = (
     Option<String>,
     i64,
     Option<i64>,
+    Option<String>,
 );
 
 /// One day of the page for one viewer: the most popular first, `limit` of
@@ -827,7 +841,7 @@ pub async fn day(
     let rows: Vec<ItemRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ON_THE_DAY}
          SELECT kind, tmdb_id, name, poster_path, network, season, episode, episode_name,
-                air_date, air_at, more, release_type
+                air_date, air_at, more, release_type, episode_type
            FROM every {FILTERS}
           ORDER BY popularity DESC, name, tmdb_id
           LIMIT ?9 OFFSET ?10"
@@ -862,6 +876,7 @@ pub async fn day(
             season: row.5,
             episode: row.6,
             episode_name: row.7,
+            episode_type: row.12,
             air_date: row.8,
             air_at: row.9,
             usual_at,

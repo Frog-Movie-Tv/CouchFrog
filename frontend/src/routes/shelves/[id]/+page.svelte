@@ -705,6 +705,7 @@
 		border-radius: 50%;
 		border: 1px solid var(--line-strong);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 		cursor: pointer;
 		box-shadow: var(--shadow-2, 0 2px 6px rgba(0, 0, 0, 0.3));

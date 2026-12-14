@@ -20,9 +20,10 @@
 	import { failure, type Failure } from '#lib/failure';
 	import { airTime, relativeDate, year } from '#lib/format';
 	import { episodeRange, firstMoment } from '#lib/thisweek';
+	import { airDay, daysFrom, soon } from '#lib/day';
 	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
-	import { shelfMenu, titleMenu } from '#lib/menus';
+	import { nextEntry, shelfMenu, titleMenu } from '#lib/menus';
 	import type {
 		ActivityItem,
 		BecauseRow,
@@ -104,6 +105,17 @@
 			},
 			{ progress: { next: entry.next, watched: entry.item.watched_episodes }, onchanged: load }
 		);
+	/** Home's round tick: the menu's "Mark S01E02 watched", in one press. */
+	const tickNext = (entry: UpNextEntry) =>
+		nextEntry(
+			{
+				...entry.item,
+				status: entry.item.entry?.status ?? null,
+				favourite: entry.item.entry?.favourite
+			},
+			{ next: entry.next, watched: entry.item.watched_episodes },
+			load
+		)?.run?.();
 	const menuOfFound = (item: SearchItem) =>
 		titleMenu({ ...item, status: item.in_library }, { onchanged: load });
 
@@ -175,6 +187,25 @@
 				: data.recent
 			: []
 	);
+
+	/** Beside Continue watching on a wide screen: what you follow that is
+	 *  still to come this week, soonest first. Only while Airing this week is
+	 *  one of Home's rows, which it then stands in for. */
+	const coming = $derived(
+		(data?.this_week ?? [])
+			.filter((a) => {
+				const day = airDay(a.air_date, firstMoment(a));
+				return day !== null && (daysFrom(day) ?? -1) >= 0;
+			})
+			.slice(0, 6)
+	);
+	const besideContinue = $derived(
+		coming.length > 0 && settings.current.homeRows.includes('thisweek')
+	);
+	const comingTag = (a: (typeof coming)[number]) => {
+		const at = firstMoment(a) ?? a.air_date;
+		return (at && soon(at)) ?? relativeDate(a.air_date);
+	};
 
 	const rows = $derived.by(() => {
 		if (!data) return [];
@@ -249,15 +280,43 @@
 							</a>
 						</Rail>
 					{:else if row === 'continue'}
-						<Rail title="Continue watching" wide>
-							{#each following as entry (entry.item.id)}
-								<ContinueCard {entry} menu={menuOfNext(entry)} />
-							{/each}
-						</Rail>
+						<div class="continue" class:beside={besideContinue}>
+							<Rail title="Continue watching" wide>
+								{#each following as entry (entry.item.id)}
+									<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
+								{/each}
+							</Rail>
+							{#if besideContinue}
+								<aside class="coming" aria-labelledby="coming-up">
+									<div class="coming-head">
+										<h2 id="coming-up">Coming up</h2>
+										<a class="see-all hit" href="/calendar">Calendar</a>
+									</div>
+									<ul>
+										{#each coming as airing (airing.item.id)}
+											<li>
+												<a href={titleHref(airing.item)}>
+													{#if airing.item.poster_path}
+														<img src={img(airing.item.poster_path, 'w92')} alt="" loading="lazy" />
+													{:else}
+														<span class="noart"></span>
+													{/if}
+													<span class="who">
+														<strong>{airing.item.name}</strong>
+														<span class="faint">{episodeRange(airing)}</span>
+													</span>
+													<span class="tag">{comingTag(airing)}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								</aside>
+							{/if}
+						</div>
 					{:else if row === 'reading'}
 						<Rail title="Continue reading" wide>
 							{#each data.reading ?? [] as entry (entry.item.id)}
-								<ContinueCard {entry} menu={menuOfNext(entry)} />
+								<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
 							{/each}
 						</Rail>
 					{:else if row === 'activity'}
@@ -269,7 +328,7 @@
 							{/each}
 						</Rail>
 					{:else if row === 'thisweek'}
-						<section class="week">
+						<section class="week" class:standing-in={besideContinue && rows.includes('continue')}>
 							<div class="section-head">
 								<h2>Airing this week</h2>
 								<a class="see-all hit" href="/calendar">Calendar</a>
@@ -414,6 +473,104 @@
 		margin-bottom: 44px;
 	}
 
+	/* Coming up stands beside Continue watching where there is room for
+	   both; narrower, it is not drawn and Airing this week keeps its row. */
+	.coming {
+		display: none;
+	}
+
+	@media (min-width: 1100px) {
+		.continue.beside {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 320px;
+			gap: 36px;
+			align-items: start;
+		}
+
+		.continue.beside > :global(*:first-child) {
+			min-width: 0;
+		}
+
+		/* The row stops short of Coming up instead of bleeding under it, and
+		   fades out at its end. */
+		.continue.beside > :global(*:first-child .track) {
+			margin-right: 0;
+			padding-right: 0;
+			mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+		}
+
+		.coming {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			padding: 14px;
+			border: 1px solid var(--line);
+			border-radius: var(--radius-lg);
+			background: var(--bg-elev);
+			background-image: var(--grain);
+			backdrop-filter: var(--frost);
+		}
+
+		.week.standing-in {
+			display: none;
+		}
+	}
+
+	.coming-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.coming h2 {
+		font-size: 1.05rem;
+	}
+
+	.coming ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.coming li a {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px;
+		border-radius: var(--radius-sm);
+		transition: background var(--fast) var(--ease);
+	}
+
+	.coming li a:hover {
+		background: var(--bg-hover);
+	}
+
+	.coming img,
+	.coming .noart {
+		flex: none;
+		width: 34px;
+		aspect-ratio: 2 / 3;
+		border-radius: 5px;
+		object-fit: cover;
+		background: var(--bg-elev-2);
+		display: block;
+	}
+
+	.tag {
+		flex: none;
+		padding: 3px 9px;
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		color: color-mix(in srgb, var(--accent) 70%, var(--text));
+		font-size: 0.72rem;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
 	.week ul {
 		list-style: none;
 		margin: 0;
@@ -431,6 +588,7 @@
 		padding: 10px;
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		transition: background var(--fast) var(--ease);
 	}
 

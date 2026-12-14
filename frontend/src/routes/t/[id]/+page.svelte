@@ -15,6 +15,8 @@
 	import Later from '#lib/components/Later.svelte';
 	import Scores from '#lib/components/Scores.svelte';
 	import SeasonList from '#lib/components/SeasonList.svelte';
+	import EpisodeBoard from '#lib/components/EpisodeBoard.svelte';
+	import KeepersLine from '#lib/components/KeepersLine.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Monogram from '#lib/components/Monogram.svelte';
 	import TrackControls from '#lib/components/TrackControls.svelte';
@@ -22,7 +24,7 @@
 	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
 	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { inFranchise } from '#lib/watch-order';
+	import { inFranchise, inOrder, sourceRef } from '#lib/watch-order';
 	import { forgetWatchOrder, keepWatchOrder, watchOrderOf } from '#lib/watch-order-load';
 	import { failure, idParam, type Failure } from '#lib/failure';
 	import { localDay } from '#lib/day';
@@ -40,7 +42,7 @@
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { titleHref, titleKey } from '#lib/titles';
+	import { sameTitle, titleHref, titleKey } from '#lib/titles';
 	import { showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { whenWatched } from '#lib/when.svelte';
@@ -517,10 +519,40 @@
 	};
 	const relatedScreens = $derived(watchOrder?.related ?? []);
 
-	/** A film or show's book or manga, as a line under the synopsis. Books and manga keep their rail. */
-	const basedOn = $derived(
-		item && !isReading(item.kind) && !franchise?.source_material.length
-			? uniqueBy(adaptations?.based_on ?? [], titleKey)
+	/**
+	 * A film or show's book or manga, as a line under the synopsis, whether
+	 * or not it has a watch order: what Wikidata and AniList pair with it,
+	 * then what its franchise names that they did not. Books and manga keep
+	 * their rail.
+	 */
+	const basedOn = $derived.by((): SearchItem[] => {
+		if (!item || isReading(item.kind)) return [];
+		const paired = adaptations?.based_on ?? [];
+		const named = (franchise?.source_material ?? [])
+			.map(sourceRef)
+			.filter((s) => titleHref(s) && !paired.some((p) => sameTitle(p, s)))
+			.map((s) => ({ ...s, kind: s.kind ?? 'book' }) as SearchItem);
+		const fold = (n: string) => n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+		// A manga's English edition is the same story as the manga.
+		const manga = [...paired, ...named].filter((b) => b.kind === 'manga').map((b) => fold(b.name));
+		return uniqueBy([...paired, ...named], titleKey).filter(
+			(b) => b.kind !== 'book' || !manga.includes(fold(b.name))
+		);
+	});
+
+	/** The other films and shows of the same story, outside its watch order. */
+	const alsoMade = $derived(
+		item && !isReading(item.kind)
+			? uniqueBy(
+					uniqueBy(adaptations?.also ?? [], titleKey),
+					// TMDB's and AniList's card of one film are one film.
+					(a) => `${a.name.toLowerCase()}|${a.year ?? ''}`
+				).filter(
+					(a) =>
+						!inOrder(franchise, a) &&
+						!relatedScreens.some((r) => sameTitle(r, a)) &&
+						!sameTitle(a, { id: item.id })
+				)
 			: []
 	);
 	const onScreen = $derived(
@@ -1182,6 +1214,7 @@
 					</div>
 
 					<Scores {scores} />
+					<KeepersLine titleId={item.id} kind={item.kind} status={item.entry?.status ?? null} />
 
 					<!-- Status, rating, favourite and shelves at hand; everything else,
 					     Remove last, behind the "…". -->
@@ -1290,7 +1323,7 @@
 					</section>
 				{/if}
 
-				{#if relatedScreens.length || basedOn.length}
+				{#if relatedScreens.length || basedOn.length || alsoMade.length}
 					<!-- Linked, never ordered: a remake's original, the film a series
 						     came from, the book a film was made from. -->
 					<section class="block related-line" aria-label="Related">
@@ -1317,6 +1350,14 @@
 									>
 										<Icon name="more" size={14} />
 									</button>
+								</li>
+							{/each}
+							{#each alsoMade as a (titleKey(a))}
+								{@const href = titleHref(a)}
+								<li>
+									<span class="faint">Also adapted as</span>
+									{#if href}<a {href}>{a.name}</a>{:else}{a.name}{/if}
+									{#if a.year}<span class="faint">({a.year})</span>{/if}
 								</li>
 							{/each}
 						</ul>
@@ -1447,6 +1488,10 @@
 								onprogress={refreshAfterEpisodes}
 							/>
 						{:else}
+							<EpisodeBoard
+								titleId={item.id}
+								version={seasonsVersion * 100_000 + item.watched_episodes}
+							/>
 							{#key `${item.id}-${seasonsVersion}`}
 								<SeasonList
 									titleId={item.id}
@@ -1487,6 +1532,11 @@
 												backdrop={img(item.backdrop_path, 'w300') ?? poster}
 												badge="Actor"
 											/>
+										{/if}
+										{#if person.episodes}
+											<span class="eps"
+												>{person.episodes} {person.episodes === 1 ? 'ep.' : 'eps.'}</span
+											>
 										{/if}
 									</div>
 									<span class="pname">{person.name}</span>
@@ -2210,6 +2260,7 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line-strong);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 		font-size: 0.78rem;
 		font-weight: 650;
@@ -2397,6 +2448,7 @@
 		padding: 0 14px;
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 		font-size: 0.8rem;
 		font-weight: 650;
@@ -2418,6 +2470,7 @@
 
 	/* The whole photograph: portraits are 2:3, and a circle cut through faces. */
 	.face {
+		position: relative;
 		aspect-ratio: 2 / 3;
 		border-radius: var(--radius-sm);
 		overflow: hidden;
@@ -2427,6 +2480,20 @@
 		font-size: 1.3rem;
 		color: var(--text-faint);
 		transition: transform var(--slow) var(--ease);
+	}
+
+	/* How much of a show someone is in, on their picture's corner. */
+	.eps {
+		position: absolute;
+		left: 6px;
+		bottom: 6px;
+		padding: 2px 7px;
+		border-radius: var(--radius-pill);
+		background: rgb(10 12 11 / 0.72);
+		color: #fff;
+		font-size: 0.66rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.person:hover .face {
@@ -2507,6 +2574,7 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text-dim);
 		font: inherit;
 		font-size: 0.8rem;

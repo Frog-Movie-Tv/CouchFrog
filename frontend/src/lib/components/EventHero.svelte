@@ -106,6 +106,19 @@
 		}
 	}
 
+	async function hideAll() {
+		try {
+			await api.hideAllEvents(true);
+			onchanged();
+			toasts.undoable('Events are hidden. Settings → Home brings them back.', async () => {
+				await api.hideAllEvents(false);
+				onchanged();
+			});
+		} catch (err) {
+			toasts.error(err);
+		}
+	}
+
 	function more(ev: MouseEvent) {
 		const here = e;
 		if (!here) return;
@@ -115,7 +128,8 @@
 				title: here.title.name,
 				items: () => [
 					{ label: 'Event page', icon: 'calendar', run: () => void goto(`/events/${here.slug}`) },
-					{ label: 'Hide from Home', icon: 'eye-off', run: () => hide(here) }
+					{ label: 'Hide from Home', icon: 'eye-off', run: () => hide(here) },
+					{ label: 'Hide all events', icon: 'eye-off', run: () => void hideAll() }
 				]
 			},
 			ev

@@ -454,6 +454,9 @@ pub struct CastMember {
     pub character: Option<String>,
     pub profile_path: Option<String>,
     pub order: i64,
+    /// For a show, how many of its episodes they are in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episodes: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -537,7 +540,7 @@ pub struct SeasonSummary {
     pub overview: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct EpisodeInfo {
     pub season_number: i64,
     pub episode_number: i64,
@@ -548,6 +551,10 @@ pub struct EpisodeInfo {
     pub air_date: Option<String>,
     pub runtime: Option<i64>,
     pub tmdb_vote: Option<f64>,
+    /// TMDB's word for a season's last episode, `finale` (a mid-season
+    /// break is `mid_season`); a premiere is the season's first episode.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episode_type: Option<String>,
 }
 
 /// A title's cast, one card per person. TMDB lists someone once per part, and
@@ -576,6 +583,7 @@ pub fn cast(v: &Value, limit: usize) -> Vec<CastMember> {
             character,
             profile_path: str_at(c, "profile_path"),
             order: i64_at(c, "order").unwrap_or(999),
+            episodes: i64_at(c, "total_episode_count").filter(|n| *n > 0),
         });
     }
     // Top billing first, whatever order TMDB listed them in, and only then
@@ -853,6 +861,8 @@ pub fn episodes_of_season(v: &Value) -> Vec<EpisodeInfo> {
                         air_date: str_at(e, "air_date"),
                         runtime: i64_at(e, "runtime"),
                         tmdb_vote: f64_at(e, "vote_average").filter(|n| *n > 0.0),
+                        episode_type: str_at(e, "episode_type")
+                            .filter(|t| t == "finale" || t == "mid_season"),
                     })
                 })
                 .collect()

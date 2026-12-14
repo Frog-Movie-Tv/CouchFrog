@@ -247,6 +247,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
 			var(--shadow-2);

@@ -73,6 +73,8 @@ pub struct Viewer {
     pub now: DateTime<Utc>,
     hidden: HashSet<i64>,
     seen: HashSet<i64>,
+    /// Every event hidden at once (Settings → Home, or a hero's menu).
+    pub all_hidden: bool,
 }
 
 impl Viewer {
@@ -83,6 +85,7 @@ impl Viewer {
             now: Utc::now(),
             hidden: records::hidden_ids(pool, user_id).await?,
             seen: records::seen_ids(pool, user_id).await?,
+            all_hidden: records::all_hidden(pool, user_id).await?,
         })
     }
 }
@@ -113,6 +116,9 @@ async fn summary(pool: &SqlitePool, v: &Viewer, k: &Known, facts: &ItemFacts) ->
 pub async fn for_home(pool: &SqlitePool, user_id: i64, facts: &ItemFacts) -> AppResult<Vec<Value>> {
     let viewer = Viewer::load(pool, user_id).await?;
     let mut out = Vec::new();
+    if viewer.all_hidden {
+        return Ok(out);
+    }
     for k in known(pool, false).await? {
         if viewer.hidden.contains(&k.row.id)
             || !matches!(
@@ -143,7 +149,7 @@ pub async fn list(pool: &SqlitePool, user_id: i64, admin: bool) -> AppResult<Val
         events.push(v);
     }
     events.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
-    Ok(json!({ "events": events }))
+    Ok(json!({ "events": events, "all_hidden": viewer.all_hidden }))
 }
 
 /// An event's badge, and whether this account holds it.

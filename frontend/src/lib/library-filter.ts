@@ -17,6 +17,8 @@ export interface LibraryFilters {
 	q?: string;
 	favourite?: boolean;
 	rewatched?: boolean;
+	/** Only shows with episodes out this week and not watched. */
+	fresh?: boolean;
 	sort?: LibrarySort;
 	order?: 'asc' | 'desc';
 }
@@ -27,6 +29,10 @@ export interface Narrowed {
 	counts: Partial<Record<Status, number>>;
 	/** Every genre in the half, whatever is filtered. */
 	genres: string[];
+	/** How many of what the status shows have new episodes: the New chip. */
+	fresh: number;
+	/** How many have new episodes under any status: whether New is offered. */
+	freshAll: number;
 }
 
 /** Letters the server's `text::fold` writes out rather than strips. */
@@ -93,12 +99,21 @@ export function narrow(all: LibraryItem[], f: LibraryFilters): Narrowed {
 	const counts: Partial<Record<Status, number>> = {};
 	const items: LibraryItem[] = [];
 	const genres = new Set<string>();
+	let fresh = 0;
+	let freshAll = 0;
 	for (const item of all) {
 		for (const g of item.genres) genres.add(g);
 		if (!passes(item, f, term)) continue;
 		const status = item.entry?.status;
-		if (status) counts[status] = (counts[status] ?? 0) + 1;
-		if (!f.status || status === f.status) items.push(item);
+		const isNew = (item.new_episodes ?? 0) > 0;
+		// The New chip narrows like a filter, never the status counts.
+		if (!f.fresh || isNew) {
+			if (status) counts[status] = (counts[status] ?? 0) + 1;
+		}
+		if (isNew) freshAll++;
+		if (f.status && status !== f.status) continue;
+		if (isNew) fresh++;
+		if (!f.fresh || isNew) items.push(item);
 	}
 	const sort = f.sort ?? 'added';
 	const dir = f.order === 'asc' ? 1 : -1;
@@ -116,6 +131,8 @@ export function narrow(all: LibraryItem[], f: LibraryFilters): Narrowed {
 	return {
 		items,
 		counts,
-		genres: [...genres].sort((a, b) => nocase(a, b))
+		genres: [...genres].sort((a, b) => nocase(a, b)),
+		fresh,
+		freshAll
 	};
 }

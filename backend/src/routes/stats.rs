@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::state::AppState;
-use crate::stats::{self, NarrowQuery, StatsQuery};
+use crate::stats::{self, NarrowQuery, RewindQuery, StatsQuery};
 
 pub async fn stats(
     auth: Auth,
@@ -42,4 +42,14 @@ pub async fn narrow(
     Query(q): Query<NarrowQuery>,
 ) -> AppResult<Json<Value>> {
     stats::narrow(&state, auth.user_id(), &q).await.map(Json)
+}
+
+/// Rewind: all time, a year or one of its months at a glance.
+pub async fn rewind(
+    auth: Auth,
+    State(state): State<AppState>,
+    Query(q): Query<RewindQuery>,
+) -> AppResult<Json<Value>> {
+    let found = stats::rewind(&state, auth.user_id(), q.year, q.month).await?;
+    Ok(Json(serde_json::json!(found)))
 }

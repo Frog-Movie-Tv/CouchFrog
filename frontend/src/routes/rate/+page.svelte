@@ -1142,6 +1142,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 		font-size: 1.05rem;
 		font-weight: 700;
