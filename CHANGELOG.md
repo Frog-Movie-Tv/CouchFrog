@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.2.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.1.0...v2.2.0) (2026-12-14)
+
+
+### Features
+
+* Rewind by year, clearer acrylic, a violet accent and a round of polish ([#178](https://github.com/Frog-Movie-Tv/CouchFrog/issues/178)) ([84b877a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/84b877a2651c4e67fd86cbda779c7d1e6d1c91ea))
+* **seo:** pages crawlers can read, IndexNow, and page heads of their own ([#180](https://github.com/Frog-Movie-Tv/CouchFrog/issues/180)) ([a7c581d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a7c581d8e315664692f8706bb043bb56380b7488))
+* watch orders, and a calmer title page ([#177](https://github.com/Frog-Movie-Tv/CouchFrog/issues/177)) ([26d65f0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/26d65f089851db4ec8851df988e0397263dd677c))
+
+
+### Fixes
+
+* **appearance:** plain glass again, and Transparency sets how clear it is ([#181](https://github.com/Frog-Movie-Tv/CouchFrog/issues/181)) ([20c95df](https://github.com/Frog-Movie-Tv/CouchFrog/commit/20c95df8ec4b707b89daa763bc27b0da6171150c))
+
 ## [2.1.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.0.0...v2.1.0) (2026-12-12)
 
 
