@@ -33,8 +33,6 @@
      --bg-bar            the bars that float over scrolling content
      --seg-on            the chosen option of a segmented control
      --shine             the bright top edge where light catches a pane
-     --grain             the fine noise that makes a see-through pane acrylic:
-                         light specks on a dark appearance, dark on a light one
    plus text, lines, accent, the five statuses and the shadows.
    --------------------------------------------------------------------------- */
 
@@ -54,10 +52,6 @@
 	--seg-on: rgba(128, 130, 148, 0.42);
 	--shine: rgba(255, 255, 255, 0.04);
 	--scrim: rgba(3, 4, 8, 0.6);
-	/* Acrylic: fine noise over every see-through pane and bar, so they read
-	   as frosted material rather than tinted glass. A picture made here, so
-	   the Content-Security-Policy's data: images cover it. */
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='%75rl(%23g)'/%3E%3C/svg%3E");
 
 	--text: #f5f5f7;
 	--text-dim: #c3c3cc;
@@ -164,7 +158,6 @@
 	--bg-bar: rgba(250, 251, 255, 0.78);
 	--seg-on: #ffffff;
 	--shine: rgba(255, 255, 255, 0.5);
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='%75rl(%23g)'/%3E%3C/svg%3E");
 	--scrim: rgba(226, 231, 242, 0.6);
 
 	--text: #111216;
@@ -560,7 +553,6 @@ kbd,
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--line);
 	background: var(--bg-elev);
-	background-image: var(--grain);
 	box-shadow: inset 0 1px 0 var(--shine);
 	color: var(--text-dim);
 	font-size: 0.82rem;
@@ -601,7 +593,6 @@ kbd,
 	border: 1px solid var(--line);
 	border-radius: var(--radius-pill);
 	background: var(--bg-elev);
-	background-image: var(--grain);
 	box-shadow: inset 0 1px 0 var(--shine);
 	overflow-x: auto;
 	scrollbar-width: none;
@@ -773,7 +764,6 @@ kbd,
 
 .btn.ghost {
 	background: var(--bg-elev);
-	background-image: var(--grain);
 	border-color: var(--line);
 }
 .btn.ghost:hover {
@@ -819,11 +809,11 @@ textarea.input {
 	outline: none;
 }
 
-/* A pane: translucent, with light caught along its top edge and acrylic's
-   grain (Settings → Appearance → Acrylic makes it clearer, `glow::clearer`). */
+/* A pane: translucent, with light caught along its top edge. Never blurred,
+   since only the light is behind it. Settings → Appearance → Transparency
+   makes it clearer (`glow::clearer`). */
 .card {
 	background: var(--bg-elev);
-	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	box-shadow:
@@ -839,7 +829,6 @@ textarea.input {
 	flex-direction: column;
 	overflow: hidden;
 	background: var(--bg-elev);
-	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	box-shadow:
@@ -956,7 +945,6 @@ textarea.input {
 	top: var(--header-h);
 	z-index: 5;
 	background: var(--bg-bar);
-	background-image: var(--grain);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	box-shadow: inset 0 1px 0 var(--shine);

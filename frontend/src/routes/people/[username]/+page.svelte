@@ -215,7 +215,6 @@
 		padding: 5px 12px;
 		border-radius: 999px;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		border: 1px solid var(--line);
 		font-size: 0.82rem;
 	}

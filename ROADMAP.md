@@ -4,8 +4,8 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 2.0.0 Tree Frog, at couchfrog.com.
-**Next:** Rain Frog, from `main`.
+**Release:** 2.1.0 Rain Frog, at couchfrog.com.
+**Next:** Leopard Frog, from `main`.
 
 ## Since 2.0 opened
 
@@ -102,10 +102,6 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   iPhone. If Chrome ever offers before the app has started listening, catch
   `beforeinstallprompt` in `app.html` instead (its script hash is in
   `vite.config.ts`).
-- **Acrylic menus and sheets.** Panes and bars have the grain; menus, sheets
-  and dialogs (`--bg-float`) stay solid. Blurring them needs the blur on a
-  layer behind each one, since a blur on the menu itself holds any Select
-  opened inside it to its box.
 - **Someone else's library** shows no "new" or "next" on its posters:
   `SharedItem` has neither field.
 

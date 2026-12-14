@@ -103,7 +103,6 @@
 		aspect-ratio: 16 / 11;
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		overflow: hidden;
 		transition:
 			background var(--fast) var(--ease),

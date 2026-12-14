@@ -1506,7 +1506,6 @@
 		padding: 0 10px 0 20px;
 		margin-bottom: 18px;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
 		box-shadow: var(--shadow-2);

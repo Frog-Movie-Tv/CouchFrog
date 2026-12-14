@@ -860,7 +860,6 @@
 		padding: 1px 7px;
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		font-size: 0.74rem;
 		text-align: center;
@@ -1023,7 +1022,6 @@
 		object-fit: cover;
 		flex: none;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
 	.blank {

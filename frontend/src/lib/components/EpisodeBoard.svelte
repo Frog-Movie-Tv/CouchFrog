@@ -206,7 +206,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
 	.grid {
@@ -338,7 +337,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		font-size: 0.84rem;
 	}
 

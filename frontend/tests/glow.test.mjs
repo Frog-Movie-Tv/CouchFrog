@@ -49,13 +49,8 @@ test('a colour of your own is a glow of three around it', () => {
 	assert.match(swatch('custom', '#3893fa') ?? '', /radial-gradient/);
 });
 
-test('acrylic is a grain, and a pane can be made clearer than its theme', async () => {
-	const { acrylic, clearer } = await import('../src/lib/glow.ts');
-	const grain = acrylic('dark');
-	assert.match(grain, /^url\("data:image\/svg\+xml,/);
-	// Never a quote or a hash loose in the address.
-	assert.doesNotMatch(grain.slice(5, -2), /['#]/);
-	assert.notEqual(acrylic('light'), grain);
+test('the glass can be made clearer than its theme', async () => {
+	const { clearer } = await import('../src/lib/glow.ts');
 	// 0 leaves the theme alone; 100 keeps a quarter of the pane.
 	assert.equal(clearer('rgba(40, 42, 54, 0.4)', 0), null);
 	assert.equal(

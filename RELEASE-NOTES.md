@@ -9,9 +9,9 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Rain Frog —
+## Upcoming — Leopard Frog —
 
-In progress.
+Every franchise in order, a calmer title page, and your year in review.
 
 ### Highlights
 
@@ -32,13 +32,14 @@ In progress.
 - **Rewind.** Your year in review, from Stats: pick a year, then a month,
   for the hours, the episodes and films and what took most of it, with
   your year's picture to save and share.
-- **Acrylic.** Every see-through pane and bar has a fine frosted grain, and
-  Settings → Appearance makes the panes as clear as you like.
+- **Clearer glass.** Settings → Appearance → Transparency sets how much
+  shows through the panes and bars, from the theme's own to nearly clear.
 - **A new accent.** Buttons, links and highlights are a soft violet.
 
 ### Improvements
 
-- Home has a Coming up column beside Continue watching on a wide screen.
+- Home has a Coming up column beside Continue watching on a wide screen,
+  with room for both.
 - A title's page says how many people here keep it, are watching it now and
   have finished it.
 - Premieres and finales are marked on a show's episodes, in the Calendar and
@@ -62,7 +63,6 @@ In progress.
   tap away, and its episode ratings scroll in a box of their own. Ratings
   can be hidden again, and stay as you left them.
 - Watched episodes in the ratings stand out in the accent.
-- Coming up has more room beside Continue watching.
 - Library posters' labels are smaller, and New sits beside the statuses as
   a switch that narrows whichever one you pick.
 - Based on lists a story once, by its first book in a series, with other
@@ -79,31 +79,28 @@ In progress.
   event's own menu.
 - Shelves keep one height, however long a title's name.
 - Theme names stand on their own, and the notification settings say less.
-
 - A show's episodes can be read in other orders, such as DVD or absolute
   numbering, from the Episodes heading.
 - A title's page says whether it is in cinemas, airing or ended.
 - Every title's page has a note, one tap from the top.
-- Every studio is shown the same way, logo or name, and a show's network is
-  no longer listed among them.
+- Every studio is shown the same way, logo or name, and a show's network
+  is kept apart from its studios.
 - More like this leaves out the rest of the title's own franchise.
 - A remake or a work based on another film or show is linked from its page,
   never placed in that one's order.
-- Search shows only what answers the words typed now, never the last
-  search's results while the new ones load.
+- Search shows only what answers the words typed now.
 - On a phone, the bars are easier to read over a scrolling page.
 
 ### Fixes
 
 - An anime appears once in search, with the name and poster it has
   everywhere else.
-- The New chip in the Library no longer disappears after picking another
-  status.
+- The New chip in the Library stays when you pick another status.
 - Shelves look right on light themes.
-- The Calendar on a phone is no longer blurred.
-- The Library's heading no longer runs under its buttons on a phone.
-- Based on no longer lists the same book twice, a foreign edition, or a
-  book a film was never made from.
+- The Calendar is sharp on a phone.
+- The Library's heading sits clear of its buttons on a phone.
+- Based on lists each book once, in English, and only books the film or
+  show was made from.
 
 ## [2.1.0] — Rain Frog — 2026-12-12
 

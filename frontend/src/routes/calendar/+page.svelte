@@ -767,7 +767,6 @@
 		display: grid;
 		place-items: center;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-faint);
 		flex: none;
 	}

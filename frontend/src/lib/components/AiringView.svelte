@@ -468,7 +468,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		box-shadow: inset 0 1px 0 var(--shine);
 		overflow: hidden;
 	}
@@ -566,7 +565,6 @@
 	.days button.on {
 		border-left-color: var(--accent);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text);
 	}
 
@@ -639,7 +637,6 @@
 		border: 1px solid var(--line);
 		border-left: 3px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		transition:
 			border-color var(--fast) var(--ease),
 			opacity var(--fast) var(--ease);

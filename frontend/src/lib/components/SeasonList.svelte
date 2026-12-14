@@ -677,7 +677,6 @@
 		border: 1px solid var(--line-strong);
 		border-radius: 50%;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text);
 		box-shadow: var(--shadow-2);
 		cursor: pointer;
@@ -1106,7 +1105,6 @@
 			border: 1px solid var(--line);
 			border-radius: var(--radius);
 			background: var(--bg-elev);
-			background-image: var(--grain);
 		}
 	}
 

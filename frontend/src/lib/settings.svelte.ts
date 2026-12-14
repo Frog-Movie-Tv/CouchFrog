@@ -1,7 +1,7 @@
 import { browser } from '$app/env';
 import { chooseZone } from './day';
 import type { ScoreFormat } from './format';
-import { CLEAR, acrylic, clearer, moveTheme, rooms, type Glow } from './glow';
+import { CLEAR, clearer, moveTheme, rooms, type Glow } from './glow';
 import { toasts } from './toast.svelte';
 import type { Status } from './types';
 import { NAME } from '#lib/brand';
@@ -489,10 +489,9 @@ class SettingsStore {
 			if (glows) style.setProperty(name, glows[i]);
 			else style.removeProperty(name);
 		}
-		// Acrylic: the grain on every pane and bar, and panes as clear as
-		// chosen, from the theme's own pane colour read with nothing inline.
-		style.setProperty('--grain', acrylic(tone));
-		for (const name of ['--bg-elev', '--bg-elev-2']) {
+		// Transparency: panes and bars as clear as chosen, from the theme's
+		// own colours read with nothing inline. Menus stay solid (--bg-float).
+		for (const name of ['--bg-elev', '--bg-elev-2', '--bg-bar']) {
 			style.removeProperty(name);
 			const pane = clearer(getComputedStyle(root).getPropertyValue(name), s.clear ?? CLEAR);
 			if (pane) style.setProperty(name, pane);

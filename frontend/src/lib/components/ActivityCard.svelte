@@ -56,7 +56,6 @@
 		padding: 10px;
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: inherit;
 		text-decoration: none;
 		transition: background var(--fast) var(--ease);

@@ -242,7 +242,6 @@
 		gap: 8px;
 		padding: 0 14px;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
 		color: var(--text-faint);

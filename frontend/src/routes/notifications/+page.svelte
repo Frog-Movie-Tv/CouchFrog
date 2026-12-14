@@ -588,7 +588,6 @@
 		position: relative;
 		touch-action: pan-y;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
 	.notices li.moving {

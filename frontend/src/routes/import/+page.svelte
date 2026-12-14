@@ -675,7 +675,6 @@
 		border-radius: var(--radius);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		cursor: pointer;
 		transition: border-color var(--fast) var(--ease);
 	}

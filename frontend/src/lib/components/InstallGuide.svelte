@@ -73,7 +73,6 @@
 		padding: 13px 14px;
 		border-radius: var(--radius);
 		background: var(--bg-float);
-		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),

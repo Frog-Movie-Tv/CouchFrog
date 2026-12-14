@@ -1453,7 +1453,6 @@
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
 	.list a:hover {
@@ -1545,7 +1544,6 @@
 		border-radius: 50%;
 		border: 2px solid var(--line-strong);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--accent-ink);
 	}
 
