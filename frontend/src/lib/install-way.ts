@@ -46,3 +46,14 @@ export const VISITS_BEFORE = 3;
 export function due(visits: number, dismissed: boolean): boolean {
 	return !dismissed && visits >= VISITS_BEFORE;
 }
+
+/**
+ * Whether the guide may come by itself here. Only on Home, where nothing of
+ * the page's own sits at the bottom of the screen (an edit bar, a sheet), so
+ * it never covers what someone is in the middle of. And never as `menu`: a
+ * Chromium computer that has not offered to install usually cannot, so its
+ * steps wait for Settings → Connections.
+ */
+export function comesItself(way: InstallWay, path: string): boolean {
+	return way !== null && way !== 'menu' && path === '/';
+}

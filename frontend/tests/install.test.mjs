@@ -1,7 +1,7 @@
 // When and how the app offers to be installed. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { due, installWay } from '../src/lib/install-way.ts';
+import { comesItself, due, installWay } from '../src/lib/install-way.ts';
 
 const base = {
 	standalone: false,
@@ -52,4 +52,12 @@ test('it waits for the third visit and never comes back once dismissed', () => {
 	assert.equal(due(1, false), false);
 	assert.equal(due(3, false), true);
 	assert.equal(due(9, true), false);
+});
+
+test('by itself it comes only on Home, and never as the menu steps', () => {
+	assert.equal(comesItself('prompt', '/'), true);
+	assert.equal(comesItself('ios', '/'), true);
+	assert.equal(comesItself('prompt', '/library'), false);
+	assert.equal(comesItself('menu', '/'), false);
+	assert.equal(comesItself(null, '/'), false);
 });

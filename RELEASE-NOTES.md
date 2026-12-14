@@ -56,8 +56,8 @@ In progress.
   badge going up. Event badges stay a surprise until they are earned.
 - Glow takes any colour from the colour picker, beside the ready-made ones.
 - On a phone, a tablet or a computer that can install it, a note offers to
-  put the app on the home screen, with the steps for your browser, once
-  you have come back a few times. Settings → Connections has it too.
+  put the app on the home screen, with the steps for your browser, on Home
+  once you have come back a few times. Settings → Connections has it too.
 - A long show lists five seasons around where you are, with the rest one
   tap away, and its episode ratings scroll in a box of their own. Ratings
   can be hidden again, and stay as you left them.

@@ -1,10 +1,17 @@
 <script lang="ts">
 	import { NAME } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
+	import { page } from '$app/state';
+	import { comesItself } from '#lib/install-way';
 	import { install } from '#lib/install.svelte';
 
-	/* The app on the home screen, offered once someone keeps coming back. */
-	const way = $derived(install.due ? install.way : null);
+	/* The app on the home screen, offered on Home once someone keeps coming
+	   back, or anywhere when asked for in Settings. */
+	const way = $derived(
+		install.due && (install.asked || comesItself(install.way, page.url.pathname))
+			? install.way
+			: null
+	);
 </script>
 
 {#if way}

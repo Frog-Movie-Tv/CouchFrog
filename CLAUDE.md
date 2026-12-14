@@ -859,10 +859,13 @@ part you are about to touch; change it when the code changes.
 - **Installing the app** (`lib/install.svelte.ts`, `install-way.ts`,
   `InstallGuide`). The layout catches `beforeinstallprompt` as the app starts
   and holds it; from the third visit the guide offers Install, or the
-  steps for the browser it is in (`installWay`): any browser on iOS (Share →
+  steps for the browser it is in (`installWay`), on Home only
+  (`comesItself`): elsewhere it sat over the Library's edit bar, and the
+  Playwright edit-mode test is what caught it. Any browser on iOS (Share →
   Add to Home Screen), Safari on a Mac (File → Add to Dock), Android's
   browsers without a prompt (the menu's Install or Add to Home screen), and
-  a Chromium computer with no prompt yet (the address bar's install icon).
+  a Chromium computer with no prompt yet (the address bar's install icon,
+  offered only from Settings, since such a computer usually cannot).
   Nothing shows when the app is already installed or the browser cannot
   install (Firefox on a computer). Dismissed is for good, on that browser;
   Settings → Connections (`InstallApp`) opens it whenever asked.
