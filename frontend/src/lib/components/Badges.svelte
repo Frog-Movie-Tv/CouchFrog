@@ -152,7 +152,6 @@
 		border-radius: 999px;
 		border: 1px solid var(--line-strong);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		font: inherit;
 		font-size: max(0.7rem, calc(var(--size) * 0.42));

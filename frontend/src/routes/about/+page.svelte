@@ -425,7 +425,6 @@
 		padding: 12px 14px;
 		border-radius: var(--radius-sm);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		border: 1px solid var(--line);
 		font-size: 0.86rem;
 		line-height: 1.5;
@@ -474,7 +473,6 @@
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		font-size: 0.86rem;
 	}
 

@@ -182,7 +182,6 @@
 		border: 1px solid var(--line);
 		border-radius: 50%;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		cursor: pointer;
 		transition:

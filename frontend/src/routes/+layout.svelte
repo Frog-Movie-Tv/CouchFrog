@@ -663,7 +663,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-bar);
-		background-image: var(--grain);
 		backdrop-filter: var(--frost);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
@@ -881,7 +880,6 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		font-family: var(--font-mono);
 		font-size: 0.68rem;
@@ -990,7 +988,6 @@
 			border: 1px solid var(--line);
 			border-radius: 30px;
 			background: var(--bg-bar);
-			background-image: var(--grain);
 			backdrop-filter: var(--frost);
 			box-shadow:
 				inset 0 1px 0 var(--shine),

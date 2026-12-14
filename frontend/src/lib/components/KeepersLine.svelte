@@ -80,7 +80,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;

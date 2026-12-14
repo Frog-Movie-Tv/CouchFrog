@@ -229,7 +229,6 @@
 	.day-head:global([data-stuck]) {
 		border-color: var(--line);
 		background: var(--bg-bar);
-		background-image: var(--grain);
 		backdrop-filter: var(--frost);
 		box-shadow:
 			inset 0 1px 0 var(--shine),

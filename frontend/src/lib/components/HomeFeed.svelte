@@ -507,7 +507,6 @@
 			border: 1px solid var(--line);
 			border-radius: var(--radius-lg);
 			background: var(--bg-elev);
-			background-image: var(--grain);
 			backdrop-filter: var(--frost);
 		}
 
@@ -588,7 +587,6 @@
 		padding: 10px;
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		transition: background var(--fast) var(--ease);
 	}
 

@@ -476,14 +476,12 @@ pure SPA. The Rust server owns routing and falls back to `index.html`.
   one's own (`custom`, `glowColour`) is the chosen colour with its hue turned
   a little each way (`glow::family`). Panes (`--bg-elev`) are translucent and never
   blurred, since only the light is behind them and a blur would hold the fixed
-  menus inside them (Select) to their box. Acrylic (Settings → Appearance,
-  `clear`, 0 to 100) makes them clearer than the theme has them:
-  `glow::clearer` mixes the theme's own `--bg-elev` and `--bg-elev-2` with
-  nothing, down to a quarter, written inline on the root. What makes them acrylic is
-  `--grain`, a fine noise drawn as a data: picture, light specks on a dark
-  appearance and dark on a light one. Its own `url(#g)` is written
-  `%75rl(%23g)`: the build's `inline-css.mjs` refuses any other relative
-  `url(` in a stylesheet. Anything that opens over the
+  menus inside them (Select) to their box. Transparency (Settings →
+  Appearance, `clear`, 0 to 100) makes the glass clearer than the theme has
+  it: `glow::clearer` mixes the theme's own `--bg-elev`, `--bg-elev-2` and
+  `--bg-bar` with nothing, down to a quarter, written inline on the root.
+  A noise grain over the glass (acrylic) shipped to staging on 2026-12-14
+  and was taken out the same day: the owners want plain glass. Anything that opens over the
   page uses `--bg-float`, which is solid, so a menu never shows what is under
   its words. Only the two bars are frosted (`--frost`): a blurred pane makes
   the browser draw again whatever scrolls under it. Each theme names its tone

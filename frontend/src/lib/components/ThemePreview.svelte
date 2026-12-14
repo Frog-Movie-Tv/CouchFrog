@@ -65,7 +65,6 @@
 		border: 1px solid var(--line);
 		border-radius: 99px;
 		background: var(--bg-bar);
-		background-image: var(--grain);
 	}
 
 	.bar b {
@@ -90,7 +89,6 @@
 		border: 1px solid var(--line);
 		border-radius: 8px;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
 	.poster {

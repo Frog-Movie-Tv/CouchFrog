@@ -199,7 +199,6 @@
 		border-radius: var(--radius);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text);
 		text-align: left;
 		cursor: pointer;

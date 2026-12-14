@@ -2260,7 +2260,6 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line-strong);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text);
 		font-size: 0.78rem;
 		font-weight: 650;
@@ -2448,7 +2447,6 @@
 		padding: 0 14px;
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text);
 		font-size: 0.8rem;
 		font-weight: 650;
@@ -2574,7 +2572,6 @@
 		border-radius: var(--radius-pill);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		color: var(--text-dim);
 		font: inherit;
 		font-size: 0.8rem;

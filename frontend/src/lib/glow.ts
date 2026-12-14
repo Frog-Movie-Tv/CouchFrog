@@ -202,25 +202,12 @@ export function moveTheme<T extends { theme?: unknown; glow?: unknown }>(saved: 
 	return out;
 }
 
-/** The default frost, 0 to 100 (Settings → Appearance → Frost). */
-/** How see-through a pane is, 0 (the theme's own glass) to 100. */
+/** How see-through the glass is, 0 (the theme's own) to 100
+ *  (Settings → Appearance → Transparency). */
 export const CLEAR = 0;
 
-/** The fine grain that makes a pane or bar acrylic. A light page takes dark
- *  specks and a little less of them. */
-export function acrylic(tone: 'dark' | 'light'): string {
-	const alpha = tone === 'dark' ? '0.124' : '0.090';
-	const ink = tone === 'dark' ? 1 : 0;
-	const svg =
-		`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'>` +
-		`<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/>` +
-		`<feColorMatrix values='0 0 0 0 ${ink} 0 0 0 0 ${ink} 0 0 0 0 ${ink} 0 0 0 ${alpha} 0'/></filter>` +
-		`<rect width='100%' height='100%' filter='url(#g)'/></svg>`;
-	return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
-}
-
 /**
- * A pane's colour made clearer: at 0 the theme's own, at 100 a quarter as
+ * A pane's or bar's colour made clearer: at 0 the theme's own, at 100 a quarter as
  * opaque, mixed with nothing so only its alpha falls. Null leaves the
  * theme's colour alone.
  */

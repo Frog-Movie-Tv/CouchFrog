@@ -99,13 +99,13 @@
 		</div>
 	</div>
 
-	<label class="frost">
+	<label class="see-through">
 		<span class="label">
-			<strong>Acrylic</strong>
+			<strong>Transparency</strong>
 			<span class="faint"
 				>{(s.clear ?? CLEAR) === 0
 					? 'As the theme has it'
-					: 'How much shows through the panes'}</span
+					: 'How much shows through the glass'}</span
 			>
 		</span>
 		<input
@@ -113,7 +113,7 @@
 			min="0"
 			max="100"
 			step="5"
-			aria-label="Acrylic transparency"
+			aria-label="Glass transparency"
 			value={s.clear ?? CLEAR}
 			oninput={(e) => settings.set('clear', Number(e.currentTarget.value))}
 		/>
@@ -236,7 +236,6 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
 			var(--shadow-2);
@@ -253,10 +252,9 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
-	.frost {
+	.see-through {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -267,19 +265,18 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		background-image: var(--grain);
 	}
 
-	.frost .label {
+	.see-through .label {
 		display: grid;
 		gap: 2px;
 	}
 
-	.frost .label .faint {
+	.see-through .label .faint {
 		font-size: 0.82rem;
 	}
 
-	.frost input {
+	.see-through input {
 		flex: 0 1 260px;
 	}
 

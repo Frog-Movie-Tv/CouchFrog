@@ -152,7 +152,6 @@
 		border-radius: var(--radius);
 		overflow: hidden;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		border: 1px solid var(--line);
 		transition:
 			transform var(--slow) var(--ease),

@@ -101,7 +101,6 @@
 		border: 1px solid var(--line);
 		border-radius: 18px;
 		background: var(--bg-elev);
-		background-image: var(--grain);
 		font-size: 0.75rem;
 		line-height: 1.5;
 	}
