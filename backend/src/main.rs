@@ -50,7 +50,34 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // `frog indexnow-seed`: every address the sitemap lists, sent to
+    // IndexNow once, after a first deploy. docs/DEPLOY-ORACLE.md has it.
+    if std::env::args().nth(1).as_deref() == Some("indexnow-seed") {
+        let Some(setup) = frog::indexnow::setup() else {
+            println!(
+                "IndexNow is off here: it needs INDEXNOW_KEY and an APP_URL that is the live https site."
+            );
+            return Ok(());
+        };
+        let urls: Vec<String> = frog::seo::listed(&pool, &setup.app)
+            .await?
+            .into_iter()
+            .map(|(loc, _)| loc)
+            .collect();
+        println!("Sending {} addresses for {}…", urls.len(), setup.host);
+        let sent = frog::indexnow::submit(&reqwest::Client::new(), setup, &urls).await?;
+        println!(
+            "IndexNow took {sent} addresses. Key file: {}",
+            setup.key_location()
+        );
+        return Ok(());
+    }
+
     let bind = config.bind;
+    // A release may have rewritten any open page: say so once it is running.
+    for page in frog::seo::PAGES {
+        frog::indexnow::page_changed(page);
+    }
     let mut state = AppState::new(pool, config);
     state.mail = frog::mail::Mail::from_env()?.map(std::sync::Arc::new);
     if state.mail.is_none() {

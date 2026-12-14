@@ -67,9 +67,10 @@ Oracle's reference page states the test exactly:
 > Idle Always Free compute instances may be reclaimed by Oracle. Oracle will
 > deem virtual machine and bare metal compute instances as idle if, during a
 > 7-day period, the following are true:
+>
 > - CPU utilization for the 95th percentile is less than 20%
 > - Network utilization is less than 20%
-> - Memory utilization is less than 20% *(applies to A1 shapes only)*
+> - Memory utilization is less than 20% _(applies to A1 shapes only)_
 
 **All three must hold at once** for an instance to count as idle, and the
 memory criterion applies to A1 shapes — which is what we are running. That
@@ -235,14 +236,14 @@ do, because it needs logins. Work top to bottom.
 
 Compute → Instances → **Create instance**.
 
-| Field | Value |
-| --- | --- |
-| Image | Canonical Ubuntu 24.04 |
-| Shape | **Ampere, VM.Standard.A1.Flex** |
-| OCPUs | 2 |
-| Memory | 12 GB |
-| Boot volume | 50 GB is plenty |
-| SSH keys | paste **both** owners' public keys, one per line |
+| Field       | Value                                            |
+| ----------- | ------------------------------------------------ |
+| Image       | Canonical Ubuntu 24.04                           |
+| Shape       | **Ampere, VM.Standard.A1.Flex**                  |
+| OCPUs       | 2                                                |
+| Memory      | 12 GB                                            |
+| Boot volume | 50 GB is plenty                                  |
+| SSH keys    | paste **both** owners' public keys, one per line |
 
 Check the availability domain says **Always Free Eligible** before creating.
 
@@ -259,7 +260,7 @@ the container sits around 25 MB — but two things change:
 
 **If it says "Out of host capacity":** that is normal and not your fault. Try
 each availability domain in turn. If all three refuse, save the configuration
-as a stack (Create → *Save as stack*) and retry the apply on a loop, or script
+as a stack (Create → _Save as stack_) and retry the apply on a loop, or script
 the launch with the OCI CLI. Do not upgrade the account to get capacity.
 
 ### 3. Let the internet in — both halves
@@ -267,10 +268,10 @@ the launch with the OCI CLI. Do not upgrade the account to get capacity.
 **Security list.** Networking → Virtual Cloud Networks → your VCN → the public
 subnet → its security list → **Add Ingress Rules**:
 
-| Source | Protocol | Port |
-| --- | --- | --- |
-| 0.0.0.0/0 | TCP | 80 |
-| 0.0.0.0/0 | TCP | 443 |
+| Source    | Protocol | Port |
+| --------- | -------- | ---- |
+| 0.0.0.0/0 | TCP      | 80   |
+| 0.0.0.0/0 | TCP      | 443  |
 
 **The host firewall.** This is the half everyone misses: Oracle's Ubuntu image
 rejects the traffic itself, so the site stays unreachable with a correct
@@ -427,6 +428,15 @@ curl -sI https://stage.couchfrog.com | head -1   # 302 to Access
 sudo /opt/frog/deploy/keepalive.sh status
 ```
 
+With `INDEXNOW_KEY` set on production, check its key file and send every
+page the sitemap lists to IndexNow once (new and changed pages go on their
+own after that):
+
+```bash
+curl -fsS "https://couchfrog.com/$(sudo grep -oP '^INDEXNOW_KEY=\K.*' /opt/frog/production/.env).txt"
+docker exec frog-production frog indexnow-seed
+```
+
 Then open the site in a browser and create the owner account. **Do this
 immediately**: the setup screen is open to whoever reaches it first, and it
 closes for good once an account exists.
@@ -550,10 +560,10 @@ release-please pull request is what puts a change in front of people.
 
 ## If something is wrong
 
-| Symptom | Where to look |
-| --- | --- |
-| Site unreachable, DNS fine | the host firewall (section 3) |
-| Certificate never issued | `docker compose logs caddy`; check the rate limit |
-| Updates stop happening | `systemctl status frog-update@production.timer` |
-| Instance was reclaimed | `keepalive.sh status`; restore from a backup |
-| Backups stopped | `journalctl -u frog-backup@production` |
+| Symptom                    | Where to look                                     |
+| -------------------------- | ------------------------------------------------- |
+| Site unreachable, DNS fine | the host firewall (section 3)                     |
+| Certificate never issued   | `docker compose logs caddy`; check the rate limit |
+| Updates stop happening     | `systemctl status frog-update@production.timer`   |
+| Instance was reclaimed     | `keepalive.sh status`; restore from a backup      |
+| Backups stopped            | `journalctl -u frog-backup@production`            |

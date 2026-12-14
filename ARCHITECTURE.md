@@ -105,7 +105,7 @@ the ones above.
 | Domain      | `catalog`, `transfer`, `anilist`, `adaptations`, `bookshelf`, `badges`, `extension`, `release`, `airtime`, `airing`, `announce`, `reset`, `activity`, `taste`, `franchise`, `watch_order`, `bulk`, `push`, `jobs`, `home`, `stats`, `shelves`, `timeline`, `profiles`, `two_factor` | Decisions and workflows: which title a provider id names, what an import means, who wins a sync, when an episode is out, what a show's status is, what to tell whom and when.                                             |
 | Persistence | `catalog`, `store`, `anilist::records`, `images`, `db`, `dbview`, `account`, `admin`, `signup`, `follows`, `prefs`, `studios`                                                                                                                                                       | Reads and writes. `catalog` owns the shared titles, episodes and provider ids; `store` owns one account's library; each domain may own its own tables (`anilist::records` owns `anilist_*`, `images` owns `image_cache`). |
 | Providers   | `tmdb`, `tvmaze`, `openlibrary`, `wikidata`, `anilist::client`, `anilist::media`                                                                                                                                                                                                    | Talking to other services, cached; nothing else calls them directly. `catalog::ensure` is how a provider's answer becomes a title.                                                                                        |
-| Shared      | `auth`, `tokens`, `config`, `error`, `state`, `text`, `palette`, `throttle`, `totp`, `ops`, `mail`, `seo`                                                                                                                                                                           | Small and specific; no catch-all helpers module.                                                                                                                                                                          |
+| Shared      | `auth`, `tokens`, `config`, `error`, `state`, `text`, `palette`, `throttle`, `totp`, `ops`, `mail`, `seo`, `prerender`, `indexnow`                                                                                                                                                  | Small and specific; no catch-all helpers module.                                                                                                                                                                          |
 
 No route holds SQL. Each area's statements live in the module below it
 (`account`, `admin`, `home`, `signup`, `follows`, `prefs`, `profiles`, `shelves`,
@@ -256,7 +256,12 @@ picture, JSON-LD for a title) and answers `robots.txt` and `/sitemap.xml`
 when `APP_URL` is set. An address no page draws (`seo::PAGES_DRAWN`, checked
 against `frontend/src/routes` by a test), or a title that does not exist, is
 answered 404 with noindex; a title's canonical address is `/t/{id}` whichever
-address opened it.
+address opened it. `prerender` writes the main content of a title, a
+visitor's front page and Calendar into the same HTML, as plain markup with
+real links, for crawlers that do not run scripts; the layout removes it as
+the app starts. `indexnow` tells search engines which titles are new or
+changed: `catalog` notes them, the worker sends them together every five
+minutes, and only in production (`INDEXNOW_KEY` and a live `APP_URL`).
 
 Every error under `/api` is JSON, `{"error": "…"}`: an unknown path is
 `no_such_api`, and `json_errors` rewrites what axum's own extractors refuse

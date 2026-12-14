@@ -82,7 +82,7 @@ pub fn drawn(path: &str) -> bool {
 
 /// Pages the sitemap names beside the titles: the open pages with words of
 /// their own. Search is not one (`FOLLOW_ONLY`).
-const PAGES: &[&str] = &[
+pub const PAGES: &[&str] = &[
     "/",
     "/calendar",
     "/about",
@@ -248,9 +248,13 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
                 "name": title,
                 "description": head.description,
             });
-            if let Some(day) = released {
+            if let Some(day) = released.filter(|d| !d.is_empty()) {
                 data["datePublished"] = json!(day);
+                if schema == "TVSeries" {
+                    data["startDate"] = json!(day);
+                }
             }
+            add_facts(pool, id, &kind, &mut data).await?;
             if let Some(app) = app {
                 head.canonical = Some(format!("{app}/t/{id}"));
                 data["url"] = json!(format!("{app}/t/{id}"));
@@ -301,6 +305,62 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         head.description = format!("This page isn't on {name}.");
     }
     Ok(head)
+}
+
+/// genres_json, season_count, episode_count, runtime
+type TitleFacts = (String, Option<i64>, Option<i64>, Option<i64>);
+
+/// What else a title's schema.org data can say from what Frog keeps:
+/// genres, seasons and episodes, a film's length, a book's authors. No
+/// rating: schema.org's aggregateRating is for ratings this site's own
+/// members gave, and those are each member's to keep private.
+async fn add_facts(pool: &SqlitePool, id: i64, kind: &str, data: &mut Value) -> AppResult<()> {
+    let facts: Option<TitleFacts> = sqlx::query_as(
+        "SELECT genres_json, season_count, episode_count, runtime FROM title WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((genres, seasons, episodes, runtime)) = facts else {
+        return Ok(());
+    };
+    let genres = crate::catalog::parse_genres(&genres);
+    if !genres.is_empty() {
+        data["genre"] = json!(genres);
+    }
+    match kind {
+        "tv" => {
+            if let Some(n) = seasons.filter(|n| *n > 0) {
+                data["numberOfSeasons"] = json!(n);
+            }
+            if let Some(n) = episodes.filter(|n| *n > 0) {
+                data["numberOfEpisodes"] = json!(n);
+            }
+        }
+        "movie" => {
+            if let Some(m) = runtime.filter(|m| *m > 0) {
+                data["duration"] = json!(format!("PT{}H{}M", m / 60, m % 60));
+            }
+        }
+        "book" | "manga" => {
+            // Shared: credits belong to the title.
+            let authors: Vec<(String,)> = sqlx::query_as(
+                "SELECT name FROM title_person WHERE title_id = ? AND role = 'creator'
+                  ORDER BY ord LIMIT 5",
+            )
+            .bind(id)
+            .fetch_all(pool)
+            .await?;
+            if !authors.is_empty() {
+                data["author"] = json!(authors
+                    .into_iter()
+                    .map(|(name,)| json!({ "@type": "Person", "name": name }))
+                    .collect::<Vec<_>>());
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// Each named page's name and description. `{name}` is the product's.
@@ -444,12 +504,12 @@ async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(S
     let long = (1..=known.len()).rev().map(|n| {
         format!(
             "{who} on {name}: known for {}. Every film and show they {made}.",
-            listed(&known[..n])
+            in_words(&known[..n])
         )
     });
     let short = (1..=known.len())
         .rev()
-        .map(|n| format!("{who} on {name}: known for {}.", listed(&known[..n])));
+        .map(|n| format!("{who} on {name}: known for {}.", in_words(&known[..n])));
     let description = long
         .chain(short)
         .find(|d| d.chars().count() <= DESCRIPTION_MAX)
@@ -461,7 +521,7 @@ async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(S
 }
 
 /// "A", "A and B", "A, B and C".
-fn listed(items: &[String]) -> String {
+fn in_words(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
@@ -471,7 +531,7 @@ fn listed(items: &[String]) -> String {
 
 /// Text without markup: AniList's synopses carry `<br>` and `<i>`, and an
 /// "(Source: …)" at the end that says nothing about the title.
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_tag = false;
     for c in text.chars() {
@@ -518,7 +578,7 @@ fn shorten(text: &str, max: usize) -> String {
     format!("{}…", cut.trim_end_matches([',', '.', ';', ':', ' ']))
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")
@@ -636,13 +696,50 @@ pub fn inject(html: &str, block: &str) -> String {
     format!("{}{}{}", &html[..start], block, &html[end..])
 }
 
-/// robots.txt: everything open to read with a public address, nothing
-/// without one.
+/// The API's parts that only ever answer an account about itself. Only
+/// these are closed to crawlers: a public page asks the rest of `/api/` (a
+/// title, search, the front page, Airing) and `/img/` for what it draws,
+/// and a crawler that renders the page must be let fetch them.
+/// `/api/auth/status` stays open on purpose: every page asks it first.
+const PRIVATE_API: &[&str] = &[
+    "/api/account",
+    "/api/activity",
+    "/api/admin",
+    "/api/anilist",
+    "/api/bookshelf",
+    "/api/diary",
+    "/api/export",
+    "/api/ext",
+    "/api/extension",
+    "/api/feed",
+    "/api/home",
+    "/api/import",
+    "/api/library",
+    "/api/log",
+    "/api/me",
+    "/api/notifications",
+    "/api/profiles",
+    "/api/push",
+    "/api/recommendations",
+    "/api/settings",
+    "/api/shelves",
+    "/api/stats",
+    "/api/undo",
+];
+
+/// robots.txt: everything open to read with a public address, the private
+/// API named one by one, nothing without one. A page that should not be
+/// listed says so in its head instead: blocked here, its noindex goes unread.
 pub fn robots(app: Option<&str>) -> String {
     match app {
-        Some(app) => format!(
-            "User-agent: *\nDisallow: /api/\nDisallow: /img/\nAllow: /\n\nSitemap: {app}/sitemap.xml\n"
-        ),
+        Some(app) => {
+            let mut out = String::from("User-agent: *\n");
+            for path in PRIVATE_API {
+                out.push_str(&format!("Disallow: {path}/\nDisallow: {path}$\n"));
+            }
+            out.push_str(&format!("Allow: /\n\nSitemap: {app}/sitemap.xml\n"));
+            out
+        }
         None => "User-agent: *\nDisallow: /\n".into(),
     }
 }
@@ -651,6 +748,37 @@ pub fn robots(app: Option<&str>) -> String {
 /// and studios credited most across them. Search and every private page
 /// stay out.
 pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for (loc, changed) in listed(pool, app).await? {
+        out.push_str(&format!("<url><loc>{}</loc>", escape(&loc)));
+        if let Some(day) = changed {
+            out.push_str(&format!("<lastmod>{day}</lastmod>"));
+        }
+        out.push_str("</url>\n");
+    }
+    out.push_str("</urlset>\n");
+    Ok(out)
+}
+
+/// Whether the sitemap names this page among the open ones.
+pub fn listed_page(path: &str) -> bool {
+    PAGES.contains(&path)
+}
+
+/// Every address the sitemap lists, with the day it last changed when
+/// known: what `frog indexnow-seed` sends as well.
+pub async fn listed(pool: &SqlitePool, app: &str) -> AppResult<Vec<(String, Option<String>)>> {
+    let mut out: Vec<(String, Option<String>)> = PAGES
+        .iter()
+        .map(|page| {
+            (
+                format!("{app}{}", if *page == "/" { "" } else { page }),
+                None,
+            )
+        })
+        .collect();
     let titles: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT id, refreshed_at FROM title
           WHERE merged_into IS NULL AND quality_tier = 'listable'
@@ -659,19 +787,12 @@ pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
     .bind(SITEMAP_TITLES)
     .fetch_all(pool)
     .await?;
-    let mut out = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
-    );
-    for page in PAGES {
-        let path = if *page == "/" { "" } else { page };
-        out.push_str(&format!("<url><loc>{}{path}</loc></url>\n", escape(app)));
-    }
     for (id, refreshed) in titles {
-        out.push_str(&format!("<url><loc>{}/t/{id}</loc>", escape(app)));
-        if let Some(day) = refreshed.as_deref().and_then(|d| d.get(..10)) {
-            out.push_str(&format!("<lastmod>{day}</lastmod>"));
-        }
-        out.push_str("</url>\n");
+        let day = refreshed
+            .as_deref()
+            .and_then(|d| d.get(..10))
+            .map(str::to_string);
+        out.push((format!("{app}/t/{id}"), day));
     }
     // Shared: credits belong to titles. Only the top of a cast counts, so a
     // person here is someone a title is known for.
@@ -687,18 +808,11 @@ pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
         .fetch_all(pool)
     };
     for (id,) in credited(false, SITEMAP_PEOPLE).await? {
-        out.push_str(&format!(
-            "<url><loc>{}/person/{id}</loc></url>\n",
-            escape(app)
-        ));
+        out.push((format!("{app}/person/{id}"), None));
     }
     for (id,) in credited(true, SITEMAP_STUDIOS).await? {
-        out.push_str(&format!(
-            "<url><loc>{}/studio/{id}</loc></url>\n",
-            escape(app)
-        ));
+        out.push((format!("{app}/studio/{id}"), None));
     }
-    out.push_str("</urlset>\n");
     Ok(out)
 }
 
@@ -882,7 +996,21 @@ mod tests {
         assert!(render(&private).contains("content=\"noindex\""));
         assert!(!PAGES.contains(&"/search"));
         // Crawled, so its noindex is read.
-        assert!(!robots(Some("https://example.test")).contains("/search"));
+        let robots = robots(Some("https://example.test"));
+        assert!(!robots.contains("/search"));
+        // What a public page draws from is never closed.
+        for open in [
+            "/api/t/",
+            "/api/search",
+            "/api/front",
+            "/api/airing",
+            "/img/",
+            "/api/auth",
+        ] {
+            assert!(!robots.contains(&format!("Disallow: {open}")), "{open}");
+        }
+        assert!(robots.contains("Disallow: /api/library/\n"));
+        assert!(!robots.contains("Disallow: /api/\n"));
         for page in PAGES {
             assert!(
                 is_open(page) && drawn(page),
@@ -894,7 +1022,7 @@ mod tests {
 
     #[test]
     fn lists_read_as_words() {
-        let s = |v: &[&str]| listed(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        let s = |v: &[&str]| in_words(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>());
         assert_eq!(s(&["A"]), "A");
         assert_eq!(s(&["A", "B"]), "A and B");
         assert_eq!(s(&["A", "B", "C"]), "A, B and C");

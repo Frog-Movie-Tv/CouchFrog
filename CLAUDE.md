@@ -95,6 +95,8 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/follows.rs    who follows whom: whose watching you see
   src/privacy.rs    private titles, what makes activity, block, mute, report
   src/seo.rs        each page's head, robots.txt and the sitemap
+  src/indexnow.rs   IndexNow: the key file, pings for new and changed pages, the seed
+  src/prerender.rs  a public page's content as plain HTML, before its scripts
   src/jobs/         background worker (sessions, caches, shows, AniList, ops)
   src/uptime.rs     the status page's checks of each provider and Oracle Cloud
   migrations/       timestamped .sql files, embedded at compile time
@@ -295,6 +297,36 @@ never see. `cargo test seo` holds these rules.
 - Root `<html>` tag keeps `lang="en"`.
 - When adding a new route, state in your summary whether it's indexed or
   noindexed and why.
+- New or changed public pages must trigger an IndexNow ping via the existing
+  helper; noindexed and private routes never do.
+- robots.txt must never block `/api/` routes or `/img/` assets that public
+  pages need to render. Only block private API routes explicitly.
+- Public pages must server-render their main content and links; never rely
+  on client-side rendering for indexable content.
+- Any element that navigates to another page must be a real `<a href>`,
+  never only a JS click handler.
+- Title pages include JSON-LD structured data.
+
+IndexNow (`indexnow.rs`) runs only with `INDEXNOW_KEY` and a live https
+`APP_URL` (never localhost, an IP or a staging host). The helper is
+`indexnow::title_changed` for a title (called when one is first stored or
+its name, synopsis, date or pictures change) and `indexnow::page_changed`
+for an open page; both only note the address, and the worker sends what
+gathered every five minutes in one request. `frog indexnow-seed` sends
+the whole sitemap once. The private API robots.txt closes is
+`seo::PRIVATE_API`; a new route that answers only an account about itself
+goes there.
+
+The content is `prerender.rs`: for a title, a visitor's front page and a
+visitor's Calendar the server writes the page's main content as plain HTML
+(`<main id="prerender">`, before the app's own container), with a real
+link for every title and person it names. It is clipped out of sight while
+the scripts load and removed by `+layout.svelte` as the app starts, so
+nobody sees it twice; a browser without scripts shows it instead of the
+waiting mark (`<noscript>` in `app.html`). A new public page with content
+of its own gets a branch in `prerender::body_for`. The JSON-LD is
+`seo::head_for` and `add_facts`: no `aggregateRating`, because members'
+ratings are theirs to keep private.
 
 In this code: a new open page goes in `OPEN` (and `lib/open-pages.ts`),
 gets a line in `PAGE_HEADS` (name and description) and, when it has words

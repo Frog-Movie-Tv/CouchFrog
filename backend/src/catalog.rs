@@ -764,10 +764,39 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
             .ok_or_else(|| AppError::Other(anyhow::anyhow!("title vanished while being made")));
     }
     tx.commit().await?;
+    crate::indexnow::title_changed(title_id);
     Ok(title_id)
 }
 
+/// What a title's page shows a search engine: its head and first screen.
+type HeadFacts = (
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> AppResult<()> {
+    // name, overview, release_date, poster_path, backdrop_path: a change
+    // in any of them is a changed page for IndexNow. Most refreshes change
+    // nothing, and those are not announced.
+    let before: Option<HeadFacts> = sqlx::query_as(
+        "SELECT name, overview, release_date, poster_path, backdrop_path FROM title WHERE id = ?",
+    )
+    .bind(title_id)
+    .fetch_optional(pool)
+    .await?;
+    let after: HeadFacts = (
+        core.name.clone(),
+        core.overview.clone(),
+        core.release_date.clone(),
+        core.poster_path.clone(),
+        core.backdrop_path.clone(),
+    );
+    if before.as_ref() != Some(&after) {
+        crate::indexnow::title_changed(title_id);
+    }
     // A book's chapters are its readers' to say (`set_chapters`): Open
     // Library never knows them, so its answer leaves them as they are.
     sqlx::query(

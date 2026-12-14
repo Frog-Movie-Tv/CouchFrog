@@ -68,7 +68,45 @@
 			#splash.front .front-title {
 				font-family: Front, var(--font-display);
 			}
+			/* The page's content as the server wrote it (prerender.rs), for
+			   whatever reads the HTML alone: out of sight while the scripts
+			   load, removed by the layout as it starts. */
+			#prerender {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
 		</style>
+		<noscript>
+			<style>
+				#splash {
+					display: none;
+				}
+				#prerender {
+					position: static;
+					width: auto;
+					height: auto;
+					overflow: visible;
+					clip-path: none;
+					white-space: normal;
+					max-width: 960px;
+					margin: 0 auto;
+					padding: 24px var(--page-pad, 20px);
+				}
+				#prerender ul {
+					padding-left: 1.2em;
+				}
+				#prerender img {
+					display: block;
+					max-width: 185px;
+					height: auto;
+					margin: 6px 0;
+				}
+			</style>
+		</noscript>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

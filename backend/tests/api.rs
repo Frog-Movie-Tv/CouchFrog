@@ -9463,6 +9463,24 @@ async fn each_page_is_served_with_a_head_of_its_own() {
         "a title with no synopsis is described: {html}"
     );
 
+    // A title's page carries its content and links before any script.
+    let (html, _) = page("/t/1").await;
+    assert!(html.contains("<main id=\"prerender\">"), "{html}");
+    assert!(html.contains("<h1>Pond &amp; Lily</h1>"), "{html}");
+    assert!(html.contains("<p>A frog finds a lily pad.</p>"), "{html}");
+    let prerender = html.find("id=\"prerender\"").unwrap();
+    assert!(
+        prerender < html.find("</body>").unwrap(),
+        "the copy is in the body: {html}"
+    );
+    let (html, _) = page("/library").await;
+    assert!(
+        !html.contains("id=\"prerender\""),
+        "a private page has none"
+    );
+    let (html, _) = page("/calendar").await;
+    assert!(html.contains("<h1>Airing this week</h1>"), "{html}");
+
     // Search is crawled for its links and never listed.
     let (html, _) = page("/search").await;
     assert!(html.contains("content=\"noindex, follow\""), "{html}");
