@@ -17,11 +17,25 @@ use crate::tmdb::models::{self, SearchItem};
 const ROW: usize = 18;
 
 pub async fn rows(viewer: Viewer, State(state): State<AppState>) -> AppResult<Json<Value>> {
+    let out: Vec<Value> = build(&state, viewer.user_id())
+        .await?
+        .into_iter()
+        .map(|(id, name, items)| json!({ "id": id, "name": name, "items": items }))
+        .collect();
+    Ok(Json(json!({ "rows": out })))
+}
+
+/// The rows as `user_id` may see them, also written into a visitor's front
+/// page as HTML (`prerender`).
+pub async fn build(
+    state: &AppState,
+    user_id: i64,
+) -> AppResult<Vec<(&'static str, &'static str, Vec<SearchItem>)>> {
     let (films, shows, anime, manga, ever_films, ever_shows) = tokio::join!(
         state.tmdb.trending_of("movie"),
         state.tmdb.trending_of("tv"),
-        crate::anilist::media::popular(&state, true),
-        crate::anilist::media::popular(&state, false),
+        crate::anilist::media::popular(state, true),
+        crate::anilist::media::popular(state, false),
         state.tmdb.most_voted("movie"),
         state.tmdb.most_voted("tv"),
     );
@@ -46,14 +60,14 @@ pub async fn rows(viewer: Viewer, State(state): State<AppState>) -> AppResult<Js
     let mut out = Vec::new();
     for (id, name, items) in rows {
         let mut items = models::unique_items(items);
-        listed(&state, viewer.user_id(), &mut items, "").await?;
+        listed(state, user_id, &mut items, "").await?;
         crate::quality::one_each(&mut items);
         items.truncate(ROW);
         if !items.is_empty() {
-            out.push(json!({ "id": id, "name": name, "items": items }));
+            out.push((id, name, items));
         }
     }
-    Ok(Json(json!({ "rows": out })))
+    Ok(out)
 }
 
 /// One from each, in turn, so neither films nor shows take the whole row.

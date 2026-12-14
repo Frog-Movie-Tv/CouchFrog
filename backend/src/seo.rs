@@ -12,6 +12,8 @@
 //! (a laptop, the old hostname) tells every crawler to stay out, as Frog
 //! always did. With one, the pages anyone may read are indexed, the rest
 //! carry `noindex`, and so does a title the quality gate keeps out of lists.
+//! Search is open but says `noindex, follow`: its answers are other pages'.
+//! CLAUDE.md's "SEO rules" are what every page's head must hold.
 
 use axum::http::HeaderMap;
 use serde_json::{json, Value};
@@ -78,11 +80,30 @@ pub fn drawn(path: &str) -> bool {
     first.is_empty() || PAGES_DRAWN.contains(&first)
 }
 
-/// Pages the sitemap names beside the titles.
-const PAGES: &[&str] = &["/", "/search", "/calendar", "/about", "/privacy", "/terms"];
+/// Pages the sitemap names beside the titles: the open pages with words of
+/// their own. Search is not one (`FOLLOW_ONLY`).
+pub const PAGES: &[&str] = &[
+    "/",
+    "/calendar",
+    "/about",
+    "/privacy",
+    "/terms",
+    "/whats-new",
+];
 
-/// The most titles one sitemap file may list is 50,000.
+/// Open pages with nothing of their own to index, whatever their query:
+/// crawled for their links, never listed. Kept out of the sitemap, and never
+/// out of robots.txt, or the noindex would go unread.
+const FOLLOW_ONLY: &[&str] = &["/search"];
+
+/// The most a description says, cut at a word.
+const DESCRIPTION_MAX: usize = 155;
+
+/// The most one sitemap file may list is 50,000: titles, then the people
+/// and studios behind them.
 const SITEMAP_TITLES: i64 = 45_000;
+const SITEMAP_PEOPLE: i64 = 4_000;
+const SITEMAP_STUDIOS: i64 = 500;
 
 pub fn is_open(path: &str) -> bool {
     path == "/"
@@ -122,6 +143,8 @@ pub struct Head {
     pub kind: &'static str,
     pub data: Option<Value>,
     pub index: bool,
+    /// Not indexed, but its links are followed: `noindex, follow`.
+    pub follow: bool,
     /// False when there is no such page or title: answered 404.
     pub found: bool,
 }
@@ -142,19 +165,24 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
     let name = crate::brand::NAME;
     let mut head = Head {
         title: name.to_string(),
-        description:
-            "Track films, shows, anime, manga and books, and see what your friends are watching."
-                .into(),
+        // A private page's: every open page has its own, and one that is
+        // not there says so below.
+        description: format!("Your films, shows, anime, manga and books, kept on {name}."),
         image: app.map(|a| format!("{a}/og.png")),
         canonical: app.map(|a| format!("{a}{}", if path == "/" { "" } else { path })),
         kind: "website",
         data: None,
         index: app.is_some() && is_open(path),
+        follow: false,
         found: drawn(path),
     };
     if !is_open(path) || !head.found {
         head.canonical = None;
         head.index = false;
+    }
+    if FOLLOW_ONLY.contains(&path) {
+        head.index = false;
+        head.follow = true;
     }
 
     let mut title_id = path
@@ -197,14 +225,8 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         .fetch_optional(pool)
         .await?;
         if let Some((kind, title, overview, poster, backdrop, released, tier)) = row {
-            let year = released.as_deref().and_then(|d| d.get(..4));
-            head.title = match year {
-                Some(y) => format!("{title} ({y}) · {name}"),
-                None => format!("{title} · {name}"),
-            };
-            if let Some(text) = overview.filter(|o| !o.trim().is_empty()) {
-                head.description = shorten(&text, 200);
-            }
+            head.title = title_line(&title, released.as_deref());
+            head.description = title_description(&kind, &title, overview.as_deref());
             let picture = backdrop.or(poster.clone());
             if let (Some(app), Some(p)) = (app, picture.filter(|p| p.starts_with('/'))) {
                 head.image = Some(format!("{app}/img/w780{p}"));
@@ -226,9 +248,13 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
                 "name": title,
                 "description": head.description,
             });
-            if let Some(day) = released {
+            if let Some(day) = released.filter(|d| !d.is_empty()) {
                 data["datePublished"] = json!(day);
+                if schema == "TVSeries" {
+                    data["startDate"] = json!(day);
+                }
             }
+            add_facts(pool, id, &kind, &mut data).await?;
             if let Some(app) = app {
                 head.canonical = Some(format!("{app}/t/{id}"));
                 data["url"] = json!(format!("{app}/t/{id}"));
@@ -242,8 +268,16 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
             head.canonical = None;
             head.found = false;
         }
+    } else if let Some(id) = path.strip_prefix("/person/").and_then(numeric) {
+        (head.title, head.description) = credited(pool, id, false).await?;
+    } else if let Some(id) = path.strip_prefix("/studio/").and_then(numeric) {
+        (head.title, head.description) = credited(pool, id, true).await?;
     } else if path == "/" {
         head.title = format!("{name} · {}", crate::brand::TAGLINE);
+        head.description = format!(
+            "Track every film, show, anime, manga and book in one place. See when new \
+             episodes air, rate them, and follow what your friends watch on {name}."
+        );
         if let Some(app) = app {
             head.data = Some(json!({
                 "@context": "https://schema.org",
@@ -258,35 +292,293 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
                 },
             }));
         }
-    } else if let Some(page) = PAGE_NAMES.iter().find(|(p, _)| *p == path) {
-        head.title = format!("{} · {name}", page.1);
+    } else if let Some((_, page, about)) = PAGE_HEADS.iter().find(|(p, _, _)| *p == path) {
+        head.title = format!("{page} · {name}");
+        head.description = about.replace("{name}", name);
+        // An old address the app sends on: the page it lands on is the one.
+        if path == "/airing" {
+            head.canonical = app.map(|a| format!("{a}/calendar"));
+        }
+    }
+    if !head.found {
+        head.title = name.to_string();
+        head.description = format!("This page isn't on {name}.");
     }
     Ok(head)
 }
 
-const PAGE_NAMES: &[(&str, &str)] = &[
-    ("/search", "Search"),
-    ("/calendar", "Airing"),
-    ("/about", "About"),
-    ("/privacy", "Privacy"),
-    ("/terms", "Terms"),
-    ("/whats-new", "What's new"),
-    ("/login", "Sign in"),
-    ("/signup", "Sign up"),
+/// genres_json, season_count, episode_count, runtime
+type TitleFacts = (String, Option<i64>, Option<i64>, Option<i64>);
+
+/// What else a title's schema.org data can say from what Frog keeps:
+/// genres, seasons and episodes, a film's length, a book's authors. No
+/// rating: schema.org's aggregateRating is for ratings this site's own
+/// members gave, and those are each member's to keep private.
+async fn add_facts(pool: &SqlitePool, id: i64, kind: &str, data: &mut Value) -> AppResult<()> {
+    let facts: Option<TitleFacts> = sqlx::query_as(
+        "SELECT genres_json, season_count, episode_count, runtime FROM title WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((genres, seasons, episodes, runtime)) = facts else {
+        return Ok(());
+    };
+    let genres = crate::catalog::parse_genres(&genres);
+    if !genres.is_empty() {
+        data["genre"] = json!(genres);
+    }
+    match kind {
+        "tv" => {
+            if let Some(n) = seasons.filter(|n| *n > 0) {
+                data["numberOfSeasons"] = json!(n);
+            }
+            if let Some(n) = episodes.filter(|n| *n > 0) {
+                data["numberOfEpisodes"] = json!(n);
+            }
+        }
+        "movie" => {
+            if let Some(m) = runtime.filter(|m| *m > 0) {
+                data["duration"] = json!(format!("PT{}H{}M", m / 60, m % 60));
+            }
+        }
+        "book" | "manga" => {
+            // Shared: credits belong to the title.
+            let authors: Vec<(String,)> = sqlx::query_as(
+                "SELECT name FROM title_person WHERE title_id = ? AND role = 'creator'
+                  ORDER BY ord LIMIT 5",
+            )
+            .bind(id)
+            .fetch_all(pool)
+            .await?;
+            if !authors.is_empty() {
+                data["author"] = json!(authors
+                    .into_iter()
+                    .map(|(name,)| json!({ "@type": "Person", "name": name }))
+                    .collect::<Vec<_>>());
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Each named page's name and description. `{name}` is the product's.
+const PAGE_HEADS: &[(&str, &str, &str)] = &[
+    (
+        "/search",
+        "Search",
+        "Find films, shows, anime, manga and books on {name}, and the people and studios who make them.",
+    ),
+    (
+        "/calendar",
+        "Calendar",
+        "See when new episodes of shows and anime air, day by day. Upcoming air dates for everything airing, sorted by popularity.",
+    ),
+    (
+        "/airing",
+        "Airing",
+        "Every show and anime airing this week, day by day, the most popular first.",
+    ),
+    (
+        "/about",
+        "About",
+        "What {name} is: a free tracker for films, shows, anime, manga and books, with air dates, ratings and friends, and where its data comes from.",
+    ),
+    (
+        "/privacy",
+        "Privacy",
+        "What {name} keeps about you and why. Your library, diary and notes are yours alone, and you can take them with you or delete them.",
+    ),
+    (
+        "/terms",
+        "Terms",
+        "The terms for using {name}: your account, what you post, and the film, show and book data it shows from TMDB, AniList and Open Library.",
+    ),
+    (
+        "/whats-new",
+        "What's new",
+        "Every {name} release and what changed in it, newest first.",
+    ),
+    (
+        "/login",
+        "Sign in",
+        "Sign in to {name} to keep your library, diary and shelves.",
+    ),
+    (
+        "/signup",
+        "Sign up",
+        "Make a free {name} account to track films, shows, anime, manga and books.",
+    ),
 ];
 
-/// At most `max` characters, cut at a word.
+fn numeric(rest: &str) -> Option<i64> {
+    rest.split('/').next()?.parse().ok()
+}
+
+/// "Name (2014) · CouchFrog", or without the year when there is none: never
+/// "()". A title with no name reads as the product's.
+fn title_line(title: &str, released: Option<&str>) -> String {
+    let name = crate::brand::NAME;
+    let title = title.trim();
+    if title.is_empty() {
+        return name.to_string();
+    }
+    let year = released
+        .and_then(|d| d.get(..4))
+        .filter(|y| y.bytes().all(|b| b.is_ascii_digit()));
+    match year {
+        Some(y) => format!("{title} ({y}) · {name}"),
+        None => format!("{title} · {name}"),
+    }
+}
+
+/// A title's description: its synopsis without markup, cut at a word, or
+/// when it has none a line of its own, never empty.
+fn title_description(kind: &str, title: &str, overview: Option<&str>) -> String {
+    let text = overview.map(plain).unwrap_or_default();
+    if !text.is_empty() {
+        return shorten(&text, DESCRIPTION_MAX);
+    }
+    let name = crate::brand::NAME;
+    let title = match title.trim() {
+        "" => "this title",
+        t => t,
+    };
+    let what = match kind {
+        "movie" => "where to watch it, ratings and what your friends think",
+        "book" | "manga" => "chapters, ratings and what your friends think",
+        _ => "episodes, air dates and what your friends think",
+    };
+    shorten(
+        &format!("Track {title} on {name}: {what}."),
+        DESCRIPTION_MAX,
+    )
+}
+
+/// A person's or a studio's head, from the credits Frog keeps: their name
+/// and the titles they are best known for here.
+async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(String, String)> {
+    let name = crate::brand::NAME;
+    // Shared: credits belong to titles, not to anyone's account.
+    let who: Option<(String,)> = sqlx::query_as(
+        "SELECT name FROM title_person
+          WHERE tmdb_id = ? AND (role = 'studio') = ?
+          LIMIT 1",
+    )
+    .bind(tmdb_id)
+    .bind(studio)
+    .fetch_optional(pool)
+    .await?;
+    let Some((who,)) = who.filter(|(w,)| !w.trim().is_empty()) else {
+        return Ok(if studio {
+            (
+                format!("Studio · {name}"),
+                format!("The films and shows this studio made, on {name}."),
+            )
+        } else {
+            (
+                format!("Cast and crew · {name}"),
+                format!("The films and shows this person made, on {name}."),
+            )
+        });
+    };
+    let known: Vec<(String,)> = sqlx::query_as(
+        "SELECT t.name FROM title_person p JOIN title t ON t.id = p.title_id
+          WHERE p.tmdb_id = ? AND (p.role = 'studio') = ?
+            AND t.merged_into IS NULL AND t.quality_tier = 'listable'
+          GROUP BY t.id ORDER BY MIN(p.ord), t.id LIMIT 3",
+    )
+    .bind(tmdb_id)
+    .bind(studio)
+    .fetch_all(pool)
+    .await?;
+    let known: Vec<String> = known.into_iter().map(|(t,)| t).collect();
+    let made = if studio {
+        "made"
+    } else {
+        "made, and what your friends think"
+    };
+    let who = who.trim();
+    // As many of the titles as fit whole: a list cut off reads as a mistake.
+    let long = (1..=known.len()).rev().map(|n| {
+        format!(
+            "{who} on {name}: known for {}. Every film and show they {made}.",
+            in_words(&known[..n])
+        )
+    });
+    let short = (1..=known.len())
+        .rev()
+        .map(|n| format!("{who} on {name}: known for {}.", in_words(&known[..n])));
+    let description = long
+        .chain(short)
+        .find(|d| d.chars().count() <= DESCRIPTION_MAX)
+        .unwrap_or_else(|| format!("Every film and show {who} {made}, on {name}."));
+    Ok((
+        format!("{who} · {name}"),
+        shorten(&description, DESCRIPTION_MAX),
+    ))
+}
+
+/// "A", "A and B", "A, B and C".
+fn in_words(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// Text without markup: AniList's synopses carry `<br>` and `<i>`, and an
+/// "(Source: …)" at the end that says nothing about the title.
+pub(crate) fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for c in text.chars() {
+        match c {
+            '<' => {
+                in_tag = true;
+                out.push(' ');
+            }
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    let out = out
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .replace("&mdash;", "—")
+        .replace("&ndash;", "–");
+    let mut out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    for open in ["(Source:", "[Source:", "(source:"] {
+        if let Some(at) = out.rfind(open) {
+            if out[at..].ends_with([')', ']']) {
+                out.truncate(at);
+            }
+        }
+    }
+    out.trim().to_string()
+}
+
+/// At most `max` characters with the ellipsis, cut at a word.
 fn shorten(text: &str, max: usize) -> String {
     let text = text.trim();
     if text.chars().count() <= max {
         return text.to_string();
     }
-    let cut: String = text.chars().take(max).collect();
+    let cut: String = text.chars().take(max - 1).collect();
     let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(a, _)| a);
-    format!("{}…", cut.trim_end_matches([',', '.', ';', ':']))
+    format!("{}…", cut.trim_end_matches([',', '.', ';', ':', ' ']))
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")
@@ -323,7 +615,12 @@ pub fn render(head: &Head) -> String {
         ));
     }
     if !head.index {
-        out.push_str("<meta name=\"robots\" content=\"noindex\" />\n");
+        let robots = if head.follow {
+            "noindex, follow"
+        } else {
+            "noindex"
+        };
+        out.push_str(&format!("<meta name=\"robots\" content=\"{robots}\" />\n"));
     }
     if let Some(data) = &head.data {
         // `<` cannot close the script from inside a JSON string once escaped.
@@ -399,19 +696,89 @@ pub fn inject(html: &str, block: &str) -> String {
     format!("{}{}{}", &html[..start], block, &html[end..])
 }
 
-/// robots.txt: everything open to read with a public address, nothing
-/// without one.
+/// The API's parts that only ever answer an account about itself. Only
+/// these are closed to crawlers: a public page asks the rest of `/api/` (a
+/// title, search, the front page, Airing) and `/img/` for what it draws,
+/// and a crawler that renders the page must be let fetch them.
+/// `/api/auth/status` stays open on purpose: every page asks it first.
+const PRIVATE_API: &[&str] = &[
+    "/api/account",
+    "/api/activity",
+    "/api/admin",
+    "/api/anilist",
+    "/api/bookshelf",
+    "/api/diary",
+    "/api/export",
+    "/api/ext",
+    "/api/extension",
+    "/api/feed",
+    "/api/home",
+    "/api/import",
+    "/api/library",
+    "/api/log",
+    "/api/me",
+    "/api/notifications",
+    "/api/profiles",
+    "/api/push",
+    "/api/recommendations",
+    "/api/settings",
+    "/api/shelves",
+    "/api/stats",
+    "/api/undo",
+];
+
+/// robots.txt: everything open to read with a public address, the private
+/// API named one by one, nothing without one. A page that should not be
+/// listed says so in its head instead: blocked here, its noindex goes unread.
 pub fn robots(app: Option<&str>) -> String {
     match app {
-        Some(app) => format!(
-            "User-agent: *\nDisallow: /api/\nDisallow: /img/\nAllow: /\n\nSitemap: {app}/sitemap.xml\n"
-        ),
+        Some(app) => {
+            let mut out = String::from("User-agent: *\n");
+            for path in PRIVATE_API {
+                out.push_str(&format!("Disallow: {path}/\nDisallow: {path}$\n"));
+            }
+            out.push_str(&format!("Allow: /\n\nSitemap: {app}/sitemap.xml\n"));
+            out
+        }
         None => "User-agent: *\nDisallow: /\n".into(),
     }
 }
 
-/// The open pages and every listed title anyone has opened here.
+/// The open pages, every listed title anyone has opened here, and the people
+/// and studios credited most across them. Search and every private page
+/// stay out.
 pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for (loc, changed) in listed(pool, app).await? {
+        out.push_str(&format!("<url><loc>{}</loc>", escape(&loc)));
+        if let Some(day) = changed {
+            out.push_str(&format!("<lastmod>{day}</lastmod>"));
+        }
+        out.push_str("</url>\n");
+    }
+    out.push_str("</urlset>\n");
+    Ok(out)
+}
+
+/// Whether the sitemap names this page among the open ones.
+pub fn listed_page(path: &str) -> bool {
+    PAGES.contains(&path)
+}
+
+/// Every address the sitemap lists, with the day it last changed when
+/// known: what `frog indexnow-seed` sends as well.
+pub async fn listed(pool: &SqlitePool, app: &str) -> AppResult<Vec<(String, Option<String>)>> {
+    let mut out: Vec<(String, Option<String>)> = PAGES
+        .iter()
+        .map(|page| {
+            (
+                format!("{app}{}", if *page == "/" { "" } else { page }),
+                None,
+            )
+        })
+        .collect();
     let titles: Vec<(i64, Option<String>)> = sqlx::query_as(
         "SELECT id, refreshed_at FROM title
           WHERE merged_into IS NULL AND quality_tier = 'listable'
@@ -420,21 +787,32 @@ pub async fn sitemap(pool: &SqlitePool, app: &str) -> AppResult<String> {
     .bind(SITEMAP_TITLES)
     .fetch_all(pool)
     .await?;
-    let mut out = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
-    );
-    for page in PAGES {
-        let path = if *page == "/" { "" } else { page };
-        out.push_str(&format!("<url><loc>{}{path}</loc></url>\n", escape(app)));
-    }
     for (id, refreshed) in titles {
-        out.push_str(&format!("<url><loc>{}/t/{id}</loc>", escape(app)));
-        if let Some(day) = refreshed.as_deref().and_then(|d| d.get(..10)) {
-            out.push_str(&format!("<lastmod>{day}</lastmod>"));
-        }
-        out.push_str("</url>\n");
+        let day = refreshed
+            .as_deref()
+            .and_then(|d| d.get(..10))
+            .map(str::to_string);
+        out.push((format!("{app}/t/{id}"), day));
     }
-    out.push_str("</urlset>\n");
+    // Shared: credits belong to titles. Only the top of a cast counts, so a
+    // person here is someone a title is known for.
+    let credited = |studio: bool, most: i64| {
+        sqlx::query_as::<_, (i64,)>(
+            "SELECT p.tmdb_id FROM title_person p JOIN title t ON t.id = p.title_id
+              WHERE (p.role = 'studio') = ? AND p.ord < 6 AND p.tmdb_id > 0
+                AND t.merged_into IS NULL AND t.quality_tier = 'listable'
+              GROUP BY p.tmdb_id ORDER BY COUNT(*) DESC, p.tmdb_id LIMIT ?",
+        )
+        .bind(studio)
+        .bind(most)
+        .fetch_all(pool)
+    };
+    for (id,) in credited(false, SITEMAP_PEOPLE).await? {
+        out.push((format!("{app}/person/{id}"), None));
+    }
+    for (id,) in credited(true, SITEMAP_STUDIOS).await? {
+        out.push((format!("{app}/studio/{id}"), None));
+    }
     Ok(out)
 }
 
@@ -547,5 +925,106 @@ mod tests {
         let short = shorten(&text, 30);
         assert!(short.ends_with('…'));
         assert!(short.chars().count() <= 31);
+    }
+
+    #[test]
+    fn a_title_names_its_year_only_when_it_has_one() {
+        let name = crate::brand::NAME;
+        assert_eq!(
+            title_line("Dune", Some("2021-10-22")),
+            format!("Dune (2021) · {name}")
+        );
+        assert_eq!(title_line("Dune", None), format!("Dune · {name}"));
+        assert_eq!(title_line("Dune", Some("")), format!("Dune · {name}"));
+        assert_eq!(title_line("Dune", Some("20")), format!("Dune · {name}"));
+        assert!(!title_line("Dune", Some("TBA-")).contains("()"));
+        assert_eq!(title_line("  ", Some("2021")), name);
+    }
+
+    #[test]
+    fn a_title_describes_itself_without_markup_and_never_with_nothing() {
+        let d = title_description(
+            "tv",
+            "Frieren",
+            Some("An elf <i>mage</i> &amp; her party.<br><br>(Source: Crunchyroll)"),
+        );
+        assert_eq!(d, "An elf mage & her party.");
+        let long = title_description("movie", "X", Some(&"word ".repeat(80)));
+        assert!(long.chars().count() <= DESCRIPTION_MAX);
+        assert!(long.ends_with('…'));
+        for (kind, overview) in [("tv", None), ("movie", Some("  ")), ("book", Some("<br>"))] {
+            let d = title_description(kind, "Code 8", overview);
+            assert!(d.starts_with("Track Code 8 on "), "{d}");
+            assert!(!d.contains("()"));
+        }
+        assert!(title_description("tv", "", None).contains("this title"));
+    }
+
+    #[test]
+    fn every_named_page_says_something_of_its_own() {
+        let shared =
+            "Track films, shows, anime, manga and books, and see what your friends are watching.";
+        for (path, page, about) in PAGE_HEADS {
+            let about = about.replace("{name}", crate::brand::NAME);
+            assert!(!page.is_empty(), "{path}");
+            assert!(about.chars().count() <= DESCRIPTION_MAX, "{path}: {about}");
+            assert_ne!(about, shared, "{path}");
+            assert_ne!(about, crate::brand::TAGLINE, "{path}");
+        }
+        let calendar = PAGE_HEADS
+            .iter()
+            .find(|(p, _, _)| *p == "/calendar")
+            .unwrap();
+        assert_eq!(calendar.1, "Calendar");
+    }
+
+    #[test]
+    fn search_is_followed_never_indexed_and_never_listed() {
+        let head = Head {
+            title: "Search".into(),
+            description: "d".into(),
+            index: false,
+            follow: true,
+            found: true,
+            ..Head::default()
+        };
+        assert!(render(&head).contains("<meta name=\"robots\" content=\"noindex, follow\" />"));
+        let private = Head {
+            follow: false,
+            ..head
+        };
+        assert!(render(&private).contains("content=\"noindex\""));
+        assert!(!PAGES.contains(&"/search"));
+        // Crawled, so its noindex is read.
+        let robots = robots(Some("https://example.test"));
+        assert!(!robots.contains("/search"));
+        // What a public page draws from is never closed.
+        for open in [
+            "/api/t/",
+            "/api/search",
+            "/api/front",
+            "/api/airing",
+            "/img/",
+            "/api/auth",
+        ] {
+            assert!(!robots.contains(&format!("Disallow: {open}")), "{open}");
+        }
+        assert!(robots.contains("Disallow: /api/library/\n"));
+        assert!(!robots.contains("Disallow: /api/\n"));
+        for page in PAGES {
+            assert!(
+                is_open(page) && drawn(page),
+                "{page} is listed but not open"
+            );
+            assert!(!FOLLOW_ONLY.contains(page), "{page}");
+        }
+    }
+
+    #[test]
+    fn lists_read_as_words() {
+        let s = |v: &[&str]| in_words(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert_eq!(s(&["A"]), "A");
+        assert_eq!(s(&["A", "B"]), "A and B");
+        assert_eq!(s(&["A", "B", "C"]), "A, B and C");
     }
 }

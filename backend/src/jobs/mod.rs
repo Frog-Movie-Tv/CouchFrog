@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 13] = [
+const JOBS: [Job; 14] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -119,6 +119,10 @@ const JOBS: [Job; 13] = [
     Job {
         name: "books",
         run: |s| Box::pin(async move { read_books_ahead(&s).await }),
+    },
+    Job {
+        name: "indexnow",
+        run: |s| Box::pin(async move { crate::indexnow::flush(&s).await }),
     },
 ];
 

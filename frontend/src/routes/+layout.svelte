@@ -56,6 +56,9 @@
 	// A visitor's front page came with its heading under the mark: that
 	// stays until the page under it is drawn, which takes the heading over.
 	const splash = document.getElementById('splash');
+	// The server's copy of the page, for readers without scripts: the app
+	// draws the page itself from here.
+	document.getElementById('prerender')?.remove();
 	if (!splash?.classList.contains('front')) splash?.remove();
 	$effect(() => {
 		if (checked) splash?.remove();

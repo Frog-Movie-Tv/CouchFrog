@@ -9448,6 +9448,46 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     // A title's page asks for the title while its scripts load.
     assert!(html.contains("href=\"/api/t/1\" as=\"fetch\""), "{html}");
 
+    // A title with no synopsis still says something, and never "()".
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (2, 'tv', 12, 'Lily Pads')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let (html, _) = page("/t/2").await;
+    assert!(html.contains("<title>Lily Pads · "), "{html}");
+    assert!(!html.contains("()"), "{html}");
+    assert!(
+        html.contains("content=\"Track Lily Pads on "),
+        "a title with no synopsis is described: {html}"
+    );
+
+    // A title's page carries its content and links before any script.
+    let (html, _) = page("/t/1").await;
+    assert!(html.contains("<main id=\"prerender\">"), "{html}");
+    assert!(html.contains("<h1>Pond &amp; Lily</h1>"), "{html}");
+    assert!(html.contains("<p>A frog finds a lily pad.</p>"), "{html}");
+    let prerender = html.find("id=\"prerender\"").unwrap();
+    assert!(
+        prerender < html.find("</body>").unwrap(),
+        "the copy is in the body: {html}"
+    );
+    let (html, _) = page("/library").await;
+    assert!(
+        !html.contains("id=\"prerender\""),
+        "a private page has none"
+    );
+    let (html, _) = page("/calendar").await;
+    assert!(html.contains("<h1>Airing this week</h1>"), "{html}");
+
+    // Search is crawled for its links and never listed.
+    let (html, _) = page("/search").await;
+    assert!(html.contains("content=\"noindex, follow\""), "{html}");
+    let (html, _) = page("/calendar").await;
+    assert!(html.contains("<title>Calendar · "), "{html}");
+    assert!(html.contains("air, day by day"), "{html}");
+
     let (html, _) = page("/library").await;
     assert!(
         html.contains("noindex"),

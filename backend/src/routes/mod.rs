@@ -355,6 +355,7 @@ pub fn router(state: AppState) -> Router {
         .route("/extension/frog.xpi", get(tokens::addon_file))
         .route("/robots.txt", get(robots))
         .route("/sitemap.xml", get(sitemap))
+        .merge(index_now_key())
         .fallback_service(spa(&state))
         .layer(axum::middleware::from_fn(robots_tag))
         .layer(SetResponseHeaderLayer::overriding(
@@ -490,6 +491,27 @@ async fn robots() -> ([(header::HeaderName, HeaderValue); 1], String) {
     )
 }
 
+/// IndexNow's key file, `/{key}.txt`, holding the key alone: the engines
+/// read it to see the pings came from this site. Only where IndexNow is on.
+fn index_now_key() -> Router<AppState> {
+    let Some(setup) = crate::indexnow::setup() else {
+        return Router::new();
+    };
+    let key = setup.key.clone();
+    Router::new().route(
+        &setup.key_path(),
+        get(move || async move {
+            (
+                [(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("text/plain; charset=utf-8"),
+                )],
+                key,
+            )
+        }),
+    )
+}
+
 /// Every listed title, for search engines; nothing without a public address.
 async fn sitemap(
     axum::extract::State(state): axum::extract::State<AppState>,
@@ -512,16 +534,16 @@ async fn sitemap(
 }
 
 /// Without a public address nothing here is for crawlers, as it always was.
-/// With one, the API and the picture proxy stay out of indexes and each page
-/// says in its head whether it may be listed (`seo.rs`).
+/// With one, the API's answers stay out of indexes (crawlers still fetch
+/// them to draw a page), pictures may be listed in image search, and each
+/// page says in its head whether it may be listed (`seo.rs`).
 async fn robots_tag(
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     let path = req.uri().path().to_string();
     let mut res = next.run(req).await;
-    if crate::brand::links().app.is_none() || path.starts_with("/api/") || path.starts_with("/img/")
-    {
+    if crate::brand::links().app.is_none() || path.starts_with("/api/") {
         res.headers_mut().insert(
             header::HeaderName::from_static("x-robots-tag"),
             HeaderValue::from_static("noindex, nofollow, noarchive, noimageindex"),
@@ -572,7 +594,16 @@ async fn page(
             } else {
                 status = axum::http::StatusCode::NOT_FOUND;
             }
-            let html = crate::seo::inject(&html, &block);
+            let mut html = crate::seo::inject(&html, &block);
+            if head.found {
+                // The page's content before its scripts, for anything that
+                // reads the HTML alone. A failure leaves the page as it was.
+                match crate::prerender::body_for(&state, uri.path(), signed_in).await {
+                    Ok(Some(body)) => html = crate::prerender::inject(&html, &body),
+                    Ok(None) => {}
+                    Err(e) => tracing::warn!(error = %e, "page content not written"),
+                }
+            }
             if head.found && uri.path() == "/" && !signed_in {
                 crate::seo::front_heading(&html)
             } else {
