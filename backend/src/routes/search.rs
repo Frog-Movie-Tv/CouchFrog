@@ -925,6 +925,26 @@ pub async fn annotate_library(
             item.id = Some(*title_id);
         }
     }
+
+    // A title Frog keeps carries its own id in every answer, in a library or
+    // not: TMDB's answer had it from the catalogue and AniList's did not, so
+    // Steins;Gate 0 was two cards under Anime.
+    let wanted: Vec<(String, String)> = items
+        .iter()
+        .filter(|i| i.id.is_none())
+        .filter_map(SearchItem::external)
+        .map(|x| (x.provider().to_string(), x.key()))
+        .collect();
+    let kept = crate::store::catalogue_ids(&state.pool, &wanted).await?;
+    for item in items.iter_mut().filter(|i| i.id.is_none()) {
+        let Some(source) = item.external() else {
+            continue;
+        };
+        let (provider, key) = (source.provider(), source.key());
+        if let Some((_, _, title_id)) = kept.iter().find(|(p, k, _)| p == provider && *k == key) {
+            item.id = Some(*title_id);
+        }
+    }
     Ok(())
 }
 

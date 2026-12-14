@@ -246,8 +246,9 @@
 
 	// People, studios, characters and manga once typing pauses: they reach
 	// AniList, which answers one call at a time, so a call per key would
-	// queue up and arrive long after the words they were for. What is on
-	// screen stays until the new answer replaces it.
+	// queue up and arrive long after the words they were for. Each answer is
+	// shown only for the words it was for (`moreNow` below): the last words'
+	// people never stand under the new ones while they are asked.
 	let moreToken = 0;
 	let askingMore: AbortController | null = null;
 	$effect(() => {
@@ -573,6 +574,21 @@
 		titleMenu({ ...item, status: item.in_library }, { onchanged: () => refresh(item) });
 
 	const q = $derived(term.trim());
+	/* Each source's answer, only while it is for the words typed now: a
+	   changed search shows Searching, never the last one's titles. */
+	const titlesNow = $derived(resultsFor === q ? results : []);
+	const moreNow = $derived(!q || moreFor === q ? more : NONE);
+	const moreReadyNow = $derived(moreReady && (!q || moreFor === q));
+	const booksNow = $derived(!q || booksFor === q ? books : []);
+	/** Whether the source a tab lists has answered these words. */
+	const answered = (t: Tab) =>
+		t === 'movies' || t === 'shows'
+			? resultsFor === q && !loading
+			: t === 'anime'
+				? resultsFor === q && moreFor === q
+				: t === 'books'
+					? booksFor === q || !q
+					: moreFor === q || !q;
 	// Two providers' answers can turn out to be one title of Frog's. Anime
 	// is AniList's answer by any of its names first, then what TMDB marked
 	// as anime, each once; films and shows are the rest.
@@ -620,14 +636,16 @@
 		);
 	};
 	const anime = $derived(
-		uniqueBy([...(more.anime ?? []), ...results.filter((r) => r.anime)], titleKey).filter((i) =>
-			fits(i, 'anime')
+		uniqueBy([...(moreNow.anime ?? []), ...titlesNow.filter((r) => r.anime)], titleKey).filter(
+			(i) => fits(i, 'anime')
 		)
 	);
-	const manga = $derived(more.manga.filter((i) => fits(i, 'manga')));
-	const booksShown = $derived(books.filter((i) => fits(i, 'books')));
+	const manga = $derived(moreNow.manga.filter((i) => fits(i, 'manga')));
+	const booksShown = $derived(booksNow.filter((i) => fits(i, 'books')));
 	const animeKeys = $derived(new Set(anime.map(titleKey)));
-	const notAnime = $derived(uniqueBy(results, titleKey).filter((r) => !animeKeys.has(titleKey(r))));
+	const notAnime = $derived(
+		uniqueBy(titlesNow, titleKey).filter((r) => !animeKeys.has(titleKey(r)))
+	);
 	const films = $derived(notAnime.filter((r) => r.kind === 'movie'));
 	const shows = $derived(notAnime.filter((r) => r.kind === 'tv'));
 	const counts = $derived<Record<Tab, number>>({
@@ -637,9 +655,9 @@
 		anime: anime.length,
 		manga: manga.length,
 		books: booksShown.length,
-		people: more.people.length,
-		characters: more.characters.length,
-		studios: more.studios.length
+		people: moreNow.people.length,
+		characters: moreNow.characters.length,
+		studios: moreNow.studios.length
 	});
 	const asking = $derived(!!q || filterCount > 0);
 
@@ -686,7 +704,7 @@
 		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
 	);
 	let top = $state<SearchItem[]>([]);
-	let topFor: string | null = null;
+	let topFor = $state<string | null>(null);
 	$effect(() => {
 		const found = everyTitle;
 		const words = q;
@@ -705,7 +723,7 @@
 			topFor = words;
 		});
 	});
-	const topShown = $derived(topOpen ? top : top.slice(0, TOP_FIRST));
+	const topShown = $derived(topFor !== q ? [] : topOpen ? top : top.slice(0, TOP_FIRST));
 
 	/** Manga, people, characters and studios are found by name; filters
 	 *  alone only find films, shows and anime. */
@@ -724,7 +742,7 @@
 		});
 	});
 	/** A tab found by name opens once it has something to show. */
-	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReady);
+	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReadyNow);
 	const locked = (t: Tab) => byName(t) && (!q || !ready(t) || counts[t] === 0) && tab !== t;
 	/** Trending, narrowed to films, shows or anime when that tab is open. */
 	const trendingShown = $derived(
@@ -795,7 +813,7 @@
 	const nothing = $derived(
 		searched &&
 			!loading &&
-			moreReady &&
+			moreReadyNow &&
 			booksReady &&
 			TABS.every((t) => t.id === 'all' || counts[t.id] === 0)
 	);
@@ -914,14 +932,14 @@
 	{#if counts[id]}
 		<Rail {title} action={counts[id] > 12 ? more12 : undefined}>
 			{#if id === 'people'}
-				{#each more.people.slice(0, 12) as p (p.id)}{@render personCard(p)}{/each}
+				{#each moreNow.people.slice(0, 12) as p (p.id)}{@render personCard(p)}{/each}
 			{:else if id === 'characters'}
-				{#each more.characters.slice(0, 12) as c, i (i)}{@render characterCard(c)}{/each}
+				{#each moreNow.characters.slice(0, 12) as c, i (i)}{@render characterCard(c)}{/each}
 			{:else if id === 'studios'}
-				{#each more.studios.slice(0, 12) as s (s.id)}{@render studioCard(s)}{/each}
+				{#each moreNow.studios.slice(0, 12) as s (s.id)}{@render studioCard(s)}{/each}
 			{/if}
 		</Rail>
-	{:else if id === 'people' && !moreReady}
+	{:else if id === 'people' && !moreReadyNow}
 		<RailSkeleton />
 	{/if}
 {/snippet}
@@ -1230,10 +1248,12 @@
 				{#if !personFirst && q}{@render section('people', 'People')}{/if}
 				{@render section('characters', 'Characters')}
 				{@render section('studios', 'Studios')}
+			{:else if !counts[tab] && !answered(tab) && !(tab === 'books' && booksPending)}
+				<Spinner label="Searching" />
 			{:else if !counts[tab]}
 				{#if tab === 'books' && booksPending}
 					<p class="faint still">Books still loading…</p>
-				{:else if tab === 'books' ? booksReady : moreReady || tab === 'movies' || tab === 'shows'}
+				{:else if tab === 'books' ? booksReady : moreReadyNow || tab === 'movies' || tab === 'shows'}
 					{#if elsewhere}
 						<Empty
 							art="search"
@@ -1272,11 +1292,11 @@
 			{:else}
 				<div class="cards">
 					{#if tab === 'people'}
-						{#each more.people as p (p.id)}{@render personCard(p)}{/each}
+						{#each moreNow.people as p (p.id)}{@render personCard(p)}{/each}
 					{:else if tab === 'characters'}
-						{#each more.characters as c, i (i)}{@render characterCard(c)}{/each}
+						{#each moreNow.characters as c, i (i)}{@render characterCard(c)}{/each}
 					{:else if tab === 'studios'}
-						{#each more.studios as s (s.id)}{@render studioCard(s)}{/each}
+						{#each moreNow.studios as s (s.id)}{@render studioCard(s)}{/each}
 					{/if}
 				</div>
 			{/if}
