@@ -265,6 +265,42 @@ each with its own throwaway database.
   `e2e/smoke.spec.ts`.
 - Rails use fixed card widths; never `1fr` (one card would stretch to full width).
 
+## SEO rules (apply to every new or changed page)
+
+The server writes each page's head (`backend/src/seo.rs`: `head_for`,
+`PAGE_HEADS`, `FOLLOW_ONLY`, `PAGES`, `sitemap`, `robots`); the app's own
+`<svelte:head>` only changes it after the scripts run, which a crawler may
+never see. `cargo test seo` holds these rules.
+
+- Every public page must have, in the server-rendered HTML (not only set
+  client-side):
+  - its own `<title>`, format "{Page name} · CouchFrog" (title pages:
+    "{Title} ({Year}) · CouchFrog", omit the year cleanly if unknown)
+  - its own `<meta name="description">`, max ~155 chars, cut at a word
+    boundary, HTML stripped, never the shared default tagline
+  - `<link rel="canonical">` to the clean URL without query params
+- Title pages (films, shows, anime, manga, books): build the description
+  from the synopsis; if there's no synopsis, use a generated fallback like
+  "Track {Title} on CouchFrog: episodes, air dates and what your friends
+  think." Never output an empty description or "()".
+- Pages with no content of their own (search results, filtered/sorted list
+  views, pagination beyond page 1 if it's thin) get
+  `<meta name="robots" content="noindex, follow">`.
+- Private pages (login, signup, settings, user dashboards, anything behind
+  auth) get noindex and stay out of the sitemap.
+- Never use robots.txt to hide a page you want noindexed: Google has to
+  crawl it to see the noindex.
+- Every new public route must be added to the sitemap; every noindexed
+  route must stay out of it.
+- Root `<html>` tag keeps `lang="en"`.
+- When adding a new route, state in your summary whether it's indexed or
+  noindexed and why.
+
+In this code: a new open page goes in `OPEN` (and `lib/open-pages.ts`),
+gets a line in `PAGE_HEADS` (name and description) and, when it has words
+of its own, in `PAGES` for the sitemap; one with nothing of its own goes in
+`FOLLOW_ONLY` instead. Any other page is noindex without a line anywhere.
+
 ## Working together
 
 Two owners work on this in parallel, often both with Claude Code.
