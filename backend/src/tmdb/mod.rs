@@ -1,3 +1,4 @@
+pub mod episode_groups;
 pub mod facts;
 pub mod models;
 

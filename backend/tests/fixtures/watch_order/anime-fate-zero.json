@@ -1,0 +1,1048 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Fate/Zero",
+    "tmdb": "tv/45845",
+    "anime": true
+  },
+  "anilist": {
+    "start": 10087,
+    "nodes": {
+      "11741": {
+        "work": {
+          "id": 11741,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2012-04-08",
+          "name": "Fate/Zero Season 2",
+          "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 12,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 10087,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2011-10-02",
+              "name": "Fate/Zero",
+              "poster": "/anilist/media/anime/cover/large/bx10087-M4Hd9qrHGrXk.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 19603,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-10-05",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 20791,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-10-14",
+              "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+              "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 356,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2006-01-07",
+              "name": "Fate/stay night",
+              "poster": "/anilist/media/anime/cover/large/bx356-mTpMvtillumS.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 6922,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2010-01-23",
+              "name": "Fate/stay night: Unlimited Blade Works (Movie)",
+              "poster": "/anilist/media/anime/cover/large/bx6922-g3hsIYOWGXL8.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 13263,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2012-03-07",
+              "name": "Fate/Zero: Please! Einzbern Counseling Room",
+              "poster": "/anilist/media/anime/cover/medium/13263-TtCqlSFIpfrM.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 33649,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2006-12-29",
+              "name": "Fate/Zero",
+              "poster": "/anilist/media/manga/cover/medium/33649-rA0ZBSbWhPkH.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 66803,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2008-12-28",
+              "name": "Heart of Freaks",
+              "poster": "/anilist/media/manga/cover/medium/36803-9RxHoOUtgst9.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 55191,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2011-01-04",
+              "name": "Fate/Zero",
+              "poster": "/anilist/media/manga/cover/large/bx55191-S9OMEuCVGo15.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 106918,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2019-07-07",
+              "name": "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note",
+              "poster": "/anilist/media/anime/cover/large/bx106918-4T0AdnCg8d64.jpg"
+            }
+          ]
+        ]
+      },
+      "356": {
+        "work": {
+          "id": 356,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2006-01-07",
+          "name": "Fate/stay night",
+          "poster": "/anilist/media/anime/cover/large/bx356-mTpMvtillumS.png"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 24,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 11741,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-04-08",
+              "name": "Fate/Zero Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 10012,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-08-14",
+              "name": "Carnival Phantasm",
+              "poster": "/anilist/media/anime/cover/large/bx10012-MNLVctKXaIAf.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 6922,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2010-01-23",
+              "name": "Fate/stay night: Unlimited Blade Works (Movie)",
+              "poster": "/anilist/media/anime/cover/large/bx6922-g3hsIYOWGXL8.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 12565,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-12-31",
+              "name": "Fate/Prototype",
+              "poster": "/anilist/media/anime/cover/large/bx12565-paVJhzp4BrF0.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 19603,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-10-05",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 20791,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-10-14",
+              "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+              "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 14829,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2013-07-06",
+              "name": "Fate/kaleid liner Prisma☆Illya",
+              "poster": "/anilist/media/anime/cover/large/bx14829-PZVOr1ZxwOJV.png"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 100855,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2018-01-25",
+              "name": "Today's Menu for the Emiya Family",
+              "poster": "/anilist/media/anime/cover/large/bx100855-r8cXwdCschnX.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 30715,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2005-12-26",
+              "name": "Fate/stay night",
+              "poster": "/anilist/media/manga/cover/large/nx30715-Y6FYtdEQm0SV.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 98035,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-07-02",
+              "name": "Fate/Apocrypha",
+              "poster": "/anilist/media/anime/cover/large/bx98035-rdkjeqUUsG2j.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21717,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-01-28",
+              "name": "Fate/EXTRA Last Encore",
+              "poster": "/anilist/media/anime/cover/large/nx21717-2gU0L4IvrUVC.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 97815,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-12-31",
+              "name": "Fate/Grand Order: First Order",
+              "poster": "/anilist/media/anime/cover/large/bx97815-NnWheNnaKCmS.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 159559,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2023-10-05",
+              "name": "16bit Sensation: Another Layer",
+              "poster": "/anilist/media/anime/cover/large/bx159559-4JzfnLGIelRC.jpg"
+            }
+          ]
+        ]
+      },
+      "20791": {
+        "work": {
+          "id": 20791,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2017-10-14",
+          "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+          "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 1,
+        "duration": 120,
+        "edges": [
+          [
+            "ALTERNATIVE",
+            {
+              "id": 356,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2006-01-07",
+              "name": "Fate/stay night",
+              "poster": "/anilist/media/anime/cover/large/bx356-mTpMvtillumS.png"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 11741,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-04-08",
+              "name": "Fate/Zero Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 6922,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2010-01-23",
+              "name": "Fate/stay night: Unlimited Blade Works (Movie)",
+              "poster": "/anilist/media/anime/cover/large/bx6922-g3hsIYOWGXL8.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21718,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2019-01-12",
+              "name": "Fate/stay night [Heaven's Feel] II. lost butterfly",
+              "poster": "/anilist/media/anime/cover/large/bx21718-Hjj26Sapx1bd.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 19603,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-10-05",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 86182,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2015-05-02",
+              "name": "Fate/stay night [Heaven's Feel]",
+              "poster": "/anilist/media/manga/cover/large/bx86182-Fh9yKirTQWmF.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 98035,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-07-02",
+              "name": "Fate/Apocrypha",
+              "poster": "/anilist/media/anime/cover/large/bx98035-rdkjeqUUsG2j.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21717,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-01-28",
+              "name": "Fate/EXTRA Last Encore",
+              "poster": "/anilist/media/anime/cover/large/nx21717-2gU0L4IvrUVC.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 14829,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2013-07-06",
+              "name": "Fate/kaleid liner Prisma☆Illya",
+              "poster": "/anilist/media/anime/cover/large/bx14829-PZVOr1ZxwOJV.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 12565,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-12-31",
+              "name": "Fate/Prototype",
+              "poster": "/anilist/media/anime/cover/large/bx12565-paVJhzp4BrF0.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 97815,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-12-31",
+              "name": "Fate/Grand Order: First Order",
+              "poster": "/anilist/media/anime/cover/large/bx97815-NnWheNnaKCmS.png"
+            }
+          ]
+        ]
+      },
+      "6922": {
+        "work": {
+          "id": 6922,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2010-01-23",
+          "name": "Fate/stay night: Unlimited Blade Works (Movie)",
+          "poster": "/anilist/media/anime/cover/large/bx6922-g3hsIYOWGXL8.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 1,
+        "duration": 105,
+        "edges": [
+          [
+            "ALTERNATIVE",
+            {
+              "id": 356,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2006-01-07",
+              "name": "Fate/stay night",
+              "poster": "/anilist/media/anime/cover/large/bx356-mTpMvtillumS.png"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 11741,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-04-08",
+              "name": "Fate/Zero Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 19603,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-10-05",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 20791,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-10-14",
+              "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+              "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 98035,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-07-02",
+              "name": "Fate/Apocrypha",
+              "poster": "/anilist/media/anime/cover/large/bx98035-rdkjeqUUsG2j.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 10012,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-08-14",
+              "name": "Carnival Phantasm",
+              "poster": "/anilist/media/anime/cover/large/bx10012-MNLVctKXaIAf.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 14829,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2013-07-06",
+              "name": "Fate/kaleid liner Prisma☆Illya",
+              "poster": "/anilist/media/anime/cover/large/bx14829-PZVOr1ZxwOJV.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21717,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-01-28",
+              "name": "Fate/EXTRA Last Encore",
+              "poster": "/anilist/media/anime/cover/large/nx21717-2gU0L4IvrUVC.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 12565,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-12-31",
+              "name": "Fate/Prototype",
+              "poster": "/anilist/media/anime/cover/large/bx12565-paVJhzp4BrF0.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 131587,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2021-12-25",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/manga/cover/large/bx131587-axp0w90Vhbyq.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21318,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2015-10-07",
+              "name": "Fate/stay night: Unlimited Blade Works 2nd Season - sunny day",
+              "poster": "/anilist/media/anime/cover/medium/21318-l441SwTgnl5h.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 97815,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-12-31",
+              "name": "Fate/Grand Order: First Order",
+              "poster": "/anilist/media/anime/cover/large/bx97815-NnWheNnaKCmS.png"
+            }
+          ]
+        ]
+      },
+      "20792": {
+        "work": {
+          "id": 20792,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2015-04-05",
+          "name": "Fate/stay night: Unlimited Blade Works 2nd Season",
+          "poster": "/anilist/media/anime/cover/large/bx20792-Q53sZsUAh5FF.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 13,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 19603,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-10-05",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21318,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2015-10-07",
+              "name": "Fate/stay night: Unlimited Blade Works 2nd Season - sunny day",
+              "poster": "/anilist/media/anime/cover/medium/21318-l441SwTgnl5h.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 131587,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2021-12-25",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/manga/cover/large/bx131587-axp0w90Vhbyq.jpg"
+            }
+          ]
+        ]
+      },
+      "10087": {
+        "work": {
+          "id": 10087,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2011-10-02",
+          "name": "Fate/Zero",
+          "poster": "/anilist/media/anime/cover/large/bx10087-M4Hd9qrHGrXk.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 13,
+        "duration": 24,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 11741,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-04-08",
+              "name": "Fate/Zero Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 33649,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2006-12-29",
+              "name": "Fate/Zero",
+              "poster": "/anilist/media/manga/cover/medium/33649-rA0ZBSbWhPkH.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 13263,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2012-03-07",
+              "name": "Fate/Zero: Please! Einzbern Counseling Room",
+              "poster": "/anilist/media/anime/cover/medium/13263-TtCqlSFIpfrM.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 10012,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-08-14",
+              "name": "Carnival Phantasm",
+              "poster": "/anilist/media/anime/cover/large/bx10012-MNLVctKXaIAf.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 19165,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2013-07-13",
+              "name": "Fate/Zero Cafe",
+              "poster": "/anilist/media/anime/cover/medium/19165.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 55191,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2011-01-04",
+              "name": "Fate/Zero",
+              "poster": "/anilist/media/manga/cover/large/bx55191-S9OMEuCVGo15.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 154966,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2023-07-02",
+              "name": "Fate/strange Fake -Whispers of Dawn-",
+              "poster": "/anilist/media/anime/cover/large/bx154966-eQRCmSrCh96j.png"
+            }
+          ]
+        ]
+      },
+      "19603": {
+        "work": {
+          "id": 19603,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2014-10-05",
+          "name": "Fate/stay night: Unlimited Blade Works",
+          "poster": "/anilist/media/anime/cover/large/bx19603-ycT0pyEgDVQu.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 13,
+        "duration": 24,
+        "edges": [
+          [
+            "ALTERNATIVE",
+            {
+              "id": 356,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2006-01-07",
+              "name": "Fate/stay night",
+              "poster": "/anilist/media/anime/cover/large/bx356-mTpMvtillumS.png"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 11741,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-04-08",
+              "name": "Fate/Zero Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx11741-oEy1fJHYm2zJ.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 20792,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2015-04-05",
+              "name": "Fate/stay night: Unlimited Blade Works 2nd Season",
+              "poster": "/anilist/media/anime/cover/large/bx20792-Q53sZsUAh5FF.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 14829,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2013-07-06",
+              "name": "Fate/kaleid liner Prisma☆Illya",
+              "poster": "/anilist/media/anime/cover/large/bx14829-PZVOr1ZxwOJV.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 6922,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2010-01-23",
+              "name": "Fate/stay night: Unlimited Blade Works (Movie)",
+              "poster": "/anilist/media/anime/cover/large/bx6922-g3hsIYOWGXL8.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 20791,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-10-14",
+              "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+              "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 10012,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-08-14",
+              "name": "Carnival Phantasm",
+              "poster": "/anilist/media/anime/cover/large/bx10012-MNLVctKXaIAf.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 98035,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-07-02",
+              "name": "Fate/Apocrypha",
+              "poster": "/anilist/media/anime/cover/large/bx98035-rdkjeqUUsG2j.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 131587,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2021-12-25",
+              "name": "Fate/stay night: Unlimited Blade Works",
+              "poster": "/anilist/media/manga/cover/large/bx131587-axp0w90Vhbyq.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 21717,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-01-28",
+              "name": "Fate/EXTRA Last Encore",
+              "poster": "/anilist/media/anime/cover/large/nx21717-2gU0L4IvrUVC.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 12565,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2011-12-31",
+              "name": "Fate/Prototype",
+              "poster": "/anilist/media/anime/cover/large/bx12565-paVJhzp4BrF0.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 97815,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-12-31",
+              "name": "Fate/Grand Order: First Order",
+              "poster": "/anilist/media/anime/cover/large/bx97815-NnWheNnaKCmS.png"
+            }
+          ]
+        ]
+      },
+      "21719": {
+        "work": {
+          "id": 21719,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2020-08-15",
+          "name": "Fate/stay night [Heaven’s Feel] III. spring song",
+          "poster": "/anilist/media/anime/cover/large/bx21719-MSdTlkno0Z0u.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 1,
+        "duration": 122,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 21718,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2019-01-12",
+              "name": "Fate/stay night [Heaven's Feel] II. lost butterfly",
+              "poster": "/anilist/media/anime/cover/large/bx21718-Hjj26Sapx1bd.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 86182,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2015-05-02",
+              "name": "Fate/stay night [Heaven's Feel]",
+              "poster": "/anilist/media/manga/cover/large/bx86182-Fh9yKirTQWmF.jpg"
+            }
+          ]
+        ]
+      },
+      "21718": {
+        "work": {
+          "id": 21718,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2019-01-12",
+          "name": "Fate/stay night [Heaven's Feel] II. lost butterfly",
+          "poster": "/anilist/media/anime/cover/large/bx21718-Hjj26Sapx1bd.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 1,
+        "duration": 117,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 20791,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-10-14",
+              "name": "Fate/stay night [Heaven's Feel] I. presage flower",
+              "poster": "/anilist/media/anime/cover/large/bx20791-yPCX5GJuMH2k.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21719,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2020-08-15",
+              "name": "Fate/stay night [Heaven’s Feel] III. spring song",
+              "poster": "/anilist/media/anime/cover/large/bx21719-MSdTlkno0Z0u.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 86182,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2015-05-02",
+              "name": "Fate/stay night [Heaven's Feel]",
+              "poster": "/anilist/media/manga/cover/large/bx86182-Fh9yKirTQWmF.jpg"
+            }
+          ]
+        ]
+      }
+    },
+    "places": {
+      "14829": {
+        "kind": "tv",
+        "tmdb_id": 63576,
+        "season": 1,
+        "offset": null
+      },
+      "97815": {
+        "kind": "tv",
+        "tmdb_id": 90677,
+        "season": 0,
+        "offset": null
+      },
+      "159559": {
+        "kind": "tv",
+        "tmdb_id": 217512,
+        "season": 1,
+        "offset": null
+      },
+      "10012": {
+        "kind": "tv",
+        "tmdb_id": 43295,
+        "season": 1,
+        "offset": null
+      },
+      "106918": {
+        "kind": "tv",
+        "tmdb_id": 85368,
+        "season": 1,
+        "offset": null
+      },
+      "20792": {
+        "kind": "tv",
+        "tmdb_id": 61415,
+        "season": 1,
+        "offset": 12
+      },
+      "11741": {
+        "kind": "tv",
+        "tmdb_id": 45845,
+        "season": 1,
+        "offset": 13
+      },
+      "19603": {
+        "kind": "tv",
+        "tmdb_id": 61415,
+        "season": 1,
+        "offset": null
+      },
+      "100855": {
+        "kind": "tv",
+        "tmdb_id": 76047,
+        "season": 1,
+        "offset": null
+      },
+      "19165": {
+        "kind": "tv",
+        "tmdb_id": 45845,
+        "season": 0,
+        "offset": null
+      },
+      "10087": {
+        "kind": "tv",
+        "tmdb_id": 45845,
+        "season": 1,
+        "offset": null
+      },
+      "356": {
+        "kind": "tv",
+        "tmdb_id": 37858,
+        "season": 1,
+        "offset": null
+      },
+      "6922": {
+        "kind": "tv",
+        "tmdb_id": 37858,
+        "season": 0,
+        "offset": 4
+      },
+      "98035": {
+        "kind": "tv",
+        "tmdb_id": 72304,
+        "season": 1,
+        "offset": null
+      },
+      "21717": {
+        "kind": "tv",
+        "tmdb_id": 76123,
+        "season": 1,
+        "offset": null
+      }
+    }
+  },
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [],
+  "universes": [],
+  "screens": {}
+}

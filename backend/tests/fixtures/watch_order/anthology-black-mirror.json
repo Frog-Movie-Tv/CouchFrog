@@ -1,0 +1,76 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Black Mirror",
+    "tmdb": "tv/42009",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q558112",
+      "tmdb": "tv/42009",
+      "types": [
+        "anthology series",
+        "miniseries",
+        "drama television series",
+        "television series",
+        "thriller television series",
+        "dystopian television series",
+        "satirical television series",
+        "science fiction television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [],
+      "universes": []
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "tv/42009": {
+      "kind": "tv",
+      "tmdb_id": 42009,
+      "name": "Black Mirror",
+      "date": "2011-12-04",
+      "poster_path": "/seN6rRfN0I6n8iDXjlSMk1QjNcq.jpg",
+      "characters": [
+        "martha starmer",
+        "ash starmer",
+        "michael callow",
+        "alex cairns",
+        "julian hereford",
+        "tom blice",
+        "liam foxwell",
+        "victoria skillane"
+      ],
+      "keywords": [
+        "technology",
+        "dystopia",
+        "satire",
+        "anthology",
+        "dark comedy",
+        "punishment",
+        "social satire",
+        "alternative reality",
+        "humanity",
+        "cyber thriller",
+        "near future",
+        "inspirational",
+        "social sci-fi",
+        "critical",
+        "horror",
+        "crime"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

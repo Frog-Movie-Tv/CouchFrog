@@ -11,7 +11,9 @@ import type {
 	BadgeBoard,
 	StatsNarrow,
 	Adaptations,
-	RelatedItem,
+	EpisodeOrder,
+	EpisodeOrderSummary,
+	WatchOrder,
 	Bookshelf,
 	ActivityItem,
 	AiringDay,
@@ -715,8 +717,13 @@ export const api = {
 		send<{ chapters: number | null }>('PUT', `/api/t/${titleId}/chapters`, { chapters }),
 	/** What a title was made from, and what was made from it. */
 	adaptations: (titleId: number) => get<Adaptations>(`/api/t/${titleId}/adaptations`),
-	/** The rest of an anime's franchise, from AniList. */
-	related: (titleId: number) => get<{ results: RelatedItem[] }>(`/api/t/${titleId}/related`),
+	/** The franchise a title is part of, in order, with the viewer's progress. */
+	watchOrder: (titleId: number) => get<WatchOrder>(`/api/t/${titleId}/watch-order`),
+	/** TMDB's other orders for a show's episodes (DVD, story, production…). */
+	episodeOrders: (titleId: number) =>
+		get<{ orders: EpisodeOrderSummary[] }>(`/api/t/${titleId}/episode-orders`),
+	episodeOrder: (titleId: number, group: string) =>
+		get<EpisodeOrder>(`/api/t/${titleId}/episode-orders/${encodeURIComponent(group)}`),
 	linkAdaptation: (titleId: number, other: number) =>
 		send<Adaptations>('POST', `/api/t/${titleId}/adaptations`, { title_id: other }),
 	unlinkAdaptation: (titleId: number, provider: string, key: string) =>

@@ -1,0 +1,811 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "One Piece",
+    "tmdb": "tv/37854",
+    "anime": true
+  },
+  "anilist": {
+    "start": 21,
+    "nodes": {
+      "167404": {
+        "work": {
+          "id": 167404,
+          "type": "ANIME",
+          "format": "ONA",
+          "date": "2024-01-21",
+          "name": "MONSTERS: 103 Mercies Dragon Damnation",
+          "poster": "/anilist/media/anime/cover/large/bx167404-QMZJVARntkbv.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 1,
+        "duration": 25,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 125826,
+              "type": "MANGA",
+              "format": "ONE_SHOT",
+              "date": "1994-10-30",
+              "name": "Monsters",
+              "poster": "/anilist/media/manga/cover/large/bx125826-4gX5jL7LtaFi.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "1999-10-20",
+              "name": "ONE PIECE",
+              "poster": "/anilist/media/anime/cover/large/bx21-ELSYx3yMPcKM.jpg"
+            }
+          ]
+        ]
+      },
+      "21": {
+        "work": {
+          "id": 21,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "1999-10-20",
+          "name": "ONE PIECE",
+          "poster": "/anilist/media/anime/cover/large/bx21-ELSYx3yMPcKM.jpg"
+        },
+        "source": "MANGA",
+        "episodes": null,
+        "duration": 24,
+        "edges": [
+          [
+            "SIDE_STORY",
+            {
+              "id": 466,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "1998-07-26",
+              "name": "One Piece: Defeat the Pirate Ganzack!",
+              "poster": "/anilist/media/anime/cover/large/nx466-bVP54I7dCB2F.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 1094,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2000-12-20",
+              "name": "One Piece: Umi no Heso no Daibouken-hen",
+              "poster": "/anilist/media/anime/cover/large/bx1094-H3YFJ1TR0ZZi.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 1237,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2003-04-06",
+              "name": "One Piece Special: Open Upon the Great Sea! A Father's Huge, HUGE Dream!",
+              "poster": "/anilist/media/anime/cover/medium/1237.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 1238,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2003-12-14",
+              "name": "One Piece Special: Protect! The Last Great Performance",
+              "poster": "/anilist/media/anime/cover/large/bx1238-Rf2wqBrCwgvO.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 2020,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2005-12-18",
+              "name": "One Piece Special: The Detective Memoirs of Chief Straw Hat Luffy",
+              "poster": "/anilist/media/anime/cover/medium/2020.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 2386,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2002-03-02",
+              "name": "ONE PIECE: Yume no Soccer Ou!",
+              "poster": "/anilist/media/anime/cover/medium/2386-NQQkq1taHJ08.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 2490,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2004-03-06",
+              "name": "ONE PIECE: Mezase! Kaizoku Yakyuu Ou",
+              "poster": "/anilist/media/anime/cover/medium/2490-AL4WmnCJ5zvE.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 12001,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2011-12-01",
+              "name": "ONE PIECE 3D: Gekisou! Trap Coaster",
+              "poster": "/anilist/media/anime/cover/large/nx12001-XX0NNNfaKZ3e.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 16239,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2012-12-15",
+              "name": "One Piece: Episode of Luffy - Hand Island Adventure",
+              "poster": "/anilist/media/anime/cover/medium/b16239-XzoVjd7JK8xJ.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 16468,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2012-12-23",
+              "name": "ONE PIECE FILM: Z - GLORIOUS ISLAND",
+              "poster": "/anilist/media/anime/cover/medium/b16468-pMKFwfY8lYZX.png"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 15323,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2012-08-25",
+              "name": "ONE PIECE: Episode of Nami - Koukaishi no Namida to Nakama no Kizuna",
+              "poster": "/anilist/media/anime/cover/medium/15323.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 19123,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2013-08-24",
+              "name": "One Piece: Episode of Merry - The Tale of One More Friend",
+              "poster": "/anilist/media/anime/cover/large/nx19123-leET1CrSJknT.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 20835,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2014-08-30",
+              "name": "One Piece 3D2Y: Overcome Ace’s Death! Luffy’s Vow to his Friends",
+              "poster": "/anilist/media/anime/cover/large/bx20835-QVV6LpJlqe1A.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 21230,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2015-08-22",
+              "name": "One Piece - Episode of Sabo: Bond of Three Brothers - A Miraculous Reunion and an Inherited Will",
+              "poster": "/anilist/media/anime/cover/large/bx21230-rfoUZud1Jn0L.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21485,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2015-12-19",
+              "name": "One Piece: Adventure of Nebulandia",
+              "poster": "/anilist/media/anime/cover/medium/21485-KR1sv4rYSe6V.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21831,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-07-16",
+              "name": "One Piece: Heart of Gold",
+              "poster": "/anilist/media/anime/cover/large/bx21831-qj5IKYiPOupF.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 99302,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2017-08-26",
+              "name": "One Piece: Episode of East Blue",
+              "poster": "/anilist/media/anime/cover/large/bx99302-b40WIhc5dylo.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 459,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2000-03-04",
+              "name": "ONE PIECE: The Movie",
+              "poster": "/anilist/media/anime/cover/large/bx459-Ivw65mUXackh.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 460,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2001-03-03",
+              "name": "One Piece: Clockwork Island Adventure",
+              "poster": "/anilist/media/anime/cover/large/bx460-p9HObfGUhWn0.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 461,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2002-03-02",
+              "name": "One Piece: Chopper’s Kingdom on the Island of Strange Animals",
+              "poster": "/anilist/media/anime/cover/large/bx461-DC9fMDl3AaK1.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 462,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2003-03-01",
+              "name": "One Piece The Movie: The Dead End Adventure",
+              "poster": "/anilist/media/anime/cover/large/bx462-Ig8zfdsFWcql.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 463,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2004-03-06",
+              "name": "One Piece: The Curse of the Sacred Sword",
+              "poster": "/anilist/media/anime/cover/large/nx463-QDnETPoHp9oD.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 464,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2005-03-05",
+              "name": "One Piece: Baron Omatsuri and the Secret Island",
+              "poster": "/anilist/media/anime/cover/large/bx464-g4wcZPjbhY5j.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 465,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2006-03-04",
+              "name": "One Piece: Mega Mecha Soldier of Karakuri Castle",
+              "poster": "/anilist/media/anime/cover/large/bx465-qSRr0MKYhS0I.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 2107,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2007-03-03",
+              "name": "One Piece: The Desert Princess and the Pirates, Adventures in Alabasta",
+              "poster": "/anilist/media/anime/cover/large/bx2107-H8bRuRRbhCIJ.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 3848,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2008-03-01",
+              "name": "One Piece: Episode Of Chopper +: The Miracle Winter Cherry Blossom",
+              "poster": "/anilist/media/anime/cover/large/bx3848-SCnYGTn34Llt.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 4155,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2009-12-12",
+              "name": "One Piece Film: Strong World",
+              "poster": "/anilist/media/anime/cover/large/bx4155-P5TDf6t6qFwX.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 9999,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2011-03-19",
+              "name": "One Piece 3D: Mugiwara Chase",
+              "poster": "/anilist/media/anime/cover/large/bx9999-2icUDMDtpH2L.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 12859,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2012-12-15",
+              "name": "One Piece Film: Z",
+              "poster": "/anilist/media/anime/cover/large/bx12859-uQFENDPzMWz6.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21335,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2016-07-23",
+              "name": "One Piece Film: Gold",
+              "poster": "/anilist/media/anime/cover/large/nx21335-XsXdE0AeOkkZ.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 96427,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2000-07-17",
+              "name": "ONE PIECE: Loguetown-hen",
+              "poster": "/anilist/media/manga/cover/large/bx96427-XiDc44cTlf29.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 30013,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "1997-07-22",
+              "name": "One Piece",
+              "poster": "/anilist/media/manga/cover/large/bx30013-BeslEMqiPhlk.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 101918,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2018-08-25",
+              "name": "One Piece: Episode of Skypiea",
+              "poster": "/anilist/media/anime/cover/large/bx101918-3uyCYHw1syki.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 8740,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2010-04-16",
+              "name": "ONE PIECE FILM: STRONG WORLD - EPISODE:0",
+              "poster": "/anilist/media/anime/cover/medium/b8740-oZajT3brPn7b.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 105143,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2019-08-09",
+              "name": "One Piece: Stampede",
+              "poster": "/anilist/media/anime/cover/large/bx105143-5uBDmhvMr6At.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 102639,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2011-03-05",
+              "name": "Nissan SERENA × One Piece: Sennyuu Sauzando Sanii-gou",
+              "poster": "/anilist/media/anime/cover/large/nx102639-AjxqMLkusd2Y.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 106492,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2003",
+              "name": "Kyutai Panic Adventure!",
+              "poster": "/anilist/media/anime/cover/medium/b106492-ciLSI5nTJsV7.png"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 106572,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2011-08-20",
+              "name": "ONE PIECE: Episode of Alabasta - Sabaku no Oujo to Kaizoku-tachi",
+              "poster": "/anilist/media/anime/cover/medium/n106572-k1gqIsDcqGaV.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 107110,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2014-01-19",
+              "name": "ONE PIECE: Cry heart",
+              "poster": "/anilist/media/anime/cover/medium/n107110-pF0sMxDe3aLi.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 107256,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2004",
+              "name": "Kyutai Panic Adventure Returns!!!",
+              "poster": "/anilist/media/anime/cover/medium/b107256-Pvgk6VnCmMZq.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 2385,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2001-03-03",
+              "name": "One Piece: Django's Dance Carnival",
+              "poster": "/anilist/media/anime/cover/large/bx2385-06iBj9aNIadt.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 101099,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2017-06-07",
+              "name": "HUNGRY DAYS: Aoharu ka yo.",
+              "poster": "/anilist/media/anime/cover/medium/b101099-3AoCbJWTj2cV.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21880,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2016-07-02",
+              "name": "ONE PIECE FILM: GOLD - episode 0 711ver.",
+              "poster": "/anilist/media/anime/cover/large/nx21880-uxsZ880LXSdY.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 5252,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2008-11-24",
+              "name": "One Piece: Romance Dawn Story",
+              "poster": "/anilist/media/anime/cover/medium/5252.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 30793,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "1998-11-04",
+              "name": "Wanted! Eiichiro Oda Before One Piece",
+              "poster": "/anilist/media/manga/cover/large/bx30793-Zca4SIWG5j8e.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 113308,
+              "type": "ANIME",
+              "format": "MUSIC",
+              "date": "2019-11-02",
+              "name": "Kinen Satsuei",
+              "poster": "/anilist/media/anime/cover/large/bx113308-u6wWW3d01DSt.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 114761,
+              "type": "ANIME",
+              "format": "MUSIC",
+              "date": "2020-01-04",
+              "name": "A-RA-SHI : Reborn",
+              "poster": "/anilist/media/anime/cover/medium/b114761-C2xOMuA44zKY.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 10033,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2011-04-03",
+              "name": "Toriko",
+              "poster": "/anilist/media/anime/cover/large/nx10033-V7xnlgAVtaVR.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 813,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "1989-04-26",
+              "name": "Dragon Ball Z",
+              "poster": "/anilist/media/anime/cover/large/bx813-ZhnFNOeCU5dQ.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 126649,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2016-11-01",
+              "name": "The Great Tongari Island Treasure Hunting Adventure",
+              "poster": "/anilist/media/anime/cover/medium/b126649-sbuKTAghtsln.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 134184,
+              "type": "MANGA",
+              "format": "ONE_SHOT",
+              "date": "1996-09-23",
+              "name": "Romance Dawn",
+              "poster": "/anilist/media/manga/cover/large/bx134184-25CEkbRJEzXB.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 141902,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2022-08-06",
+              "name": "One Piece Film: Red",
+              "poster": "/anilist/media/anime/cover/large/bx141902-fTyoTk8F8qOl.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 143293,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2021-06-16",
+              "name": "One Piece: Annecy Festival 60th Anniversary",
+              "poster": "/anilist/media/anime/cover/large/bx143293-1ngwckHDsK95.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 167404,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2024-01-21",
+              "name": "MONSTERS: 103 Mercies Dragon Damnation",
+              "poster": "/anilist/media/anime/cover/large/bx167404-QMZJVARntkbv.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 171630,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2027-02-04",
+              "name": "THE ONE PIECE",
+              "poster": "/anilist/media/anime/cover/large/bx171630-JDUHqR6V2prg.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 177475,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2024-03-03",
+              "name": "ONE PIECE×KAWAISOUNI! Kono Boushi wo Omae ni Azukeru",
+              "poster": "/anilist/media/anime/cover/large/bx177475-8HlvUgopoH0S.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 182469,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2024-10-20",
+              "name": "ONE PIECE FAN LETTER",
+              "poster": "/anilist/media/anime/cover/large/bx182469-JQ808NBPxmgn.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 183423,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2024-11-03",
+              "name": "One Piece Log: Fish-Man Island Saga",
+              "poster": "/anilist/media/anime/cover/large/bx183423-6Iiu194UDxD0.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 187225,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2025-02-28",
+              "name": "LOS ANGELES LAKERS x ONE PIECE",
+              "poster": "/anilist/media/anime/cover/large/bx187225-H0ppAOkOYMxM.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 188668,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2025-04-01",
+              "name": "Koisuru ONE PIECE",
+              "poster": "/anilist/media/anime/cover/large/bx188668-rOB7rkgOz89w.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 197178,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2026-07-05",
+              "name": "ONE PIECE HEROINES",
+              "poster": "/anilist/media/anime/cover/large/bx197178-Ui8PY9HQbNgu.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 187380,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2025-01-19",
+              "name": "ONE PIECE: Original Episode/Luffy, Law",
+              "poster": "/anilist/media/anime/cover/large/bx187380-RZmxpJyB3A6Y.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 204432,
+              "type": "ANIME",
+              "format": "TV_SHORT",
+              "date": "2026-01-05",
+              "name": "CHOPPER's",
+              "poster": "/anilist/media/anime/cover/large/bx204432-h8U4bVnSU6bM.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 215855,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2027",
+              "name": "ONE PIECE FILM: GOD VALLEY",
+              "poster": "/anilist/media/anime/cover/medium/b215855-z86bqRqVcr13.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 215856,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2029",
+              "name": "ONE PIECE FILM: BAAD",
+              "poster": "/anilist/media/anime/cover/medium/b215856-0V3mzYbhODqZ.png"
+            }
+          ]
+        ]
+      }
+    },
+    "places": {
+      "813": {
+        "kind": "tv",
+        "tmdb_id": 12971,
+        "season": null,
+        "offset": null
+      },
+      "21": {
+        "kind": "tv",
+        "tmdb_id": 37854,
+        "season": null,
+        "offset": null
+      },
+      "188668": {
+        "kind": "tv",
+        "tmdb_id": 287202,
+        "season": 1,
+        "offset": null
+      },
+      "10033": {
+        "kind": "tv",
+        "tmdb_id": 38251,
+        "season": null,
+        "offset": null
+      }
+    }
+  },
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [],
+  "universes": [],
+  "screens": {}
+}

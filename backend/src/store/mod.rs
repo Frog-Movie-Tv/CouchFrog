@@ -474,6 +474,54 @@ async fn passes(pool: &SqlitePool, user_id: i64, title_id: i64, kind: &str) -> A
     Ok(passes.0.unwrap_or(0))
 }
 
+/// Every episode of a show the account has watched, by TMDB's numbers: an
+/// episode order other than TMDB's (`tmdb::episode_groups`) marks them.
+pub async fn watched_pairs(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+) -> AppResult<Vec<(i64, i64)>> {
+    Ok(sqlx::query_as(
+        "SELECT DISTINCT e.season_number, e.episode_number
+           FROM watch_event w
+           JOIN episode e ON e.id = w.episode_id
+          WHERE w.user_id = ? AND e.title_id = ?",
+    )
+    .bind(user_id)
+    .bind(title_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Of a season's episodes `from` to `to`, how many are out and how many of
+/// those the account has watched: one AniList season of a show TMDB keeps as
+/// one (the watch order's "watched").
+pub async fn range_progress(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    season: i64,
+    from: i64,
+    to: i64,
+) -> AppResult<(i64, i64)> {
+    Ok(sqlx::query_as(concat!(
+        "SELECT COUNT(*),
+                COALESCE(SUM(EXISTS (SELECT 1 FROM watch_event w
+                                      WHERE w.user_id = ? AND w.episode_id = e.id)), 0)
+           FROM episode e
+          WHERE e.title_id = ? AND e.season_number = ?
+            AND e.episode_number BETWEEN ? AND ? AND ",
+        crate::released!()
+    ))
+    .bind(user_id)
+    .bind(title_id)
+    .bind(season)
+    .bind(from)
+    .bind(to)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// One watch a taken-back rewatch removed: the film's (no episode) or an
 /// episode's, as it was.
 #[derive(Debug, Deserialize, Serialize)]
@@ -1735,6 +1783,28 @@ pub async fn library_ids(
           WHERE l.user_id = ?",
     )
     .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Frog's own id for each provider id it keeps, of those asked for: shared
+/// rows, no one's library. `wanted` is `(provider, key)` pairs.
+pub async fn catalogue_ids(
+    pool: &SqlitePool,
+    wanted: &[(String, String)],
+) -> AppResult<Vec<(String, String, i64)>> {
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let asked = serde_json::to_string(wanted).unwrap_or_else(|_| "[]".into());
+    Ok(sqlx::query_as(
+        "SELECT x.provider, x.external_id, x.title_id
+           FROM json_each(?) j
+           JOIN title_external x
+             ON x.provider = json_extract(j.value, '$[0]')
+            AND x.external_id = json_extract(j.value, '$[1]')",
+    )
+    .bind(asked)
     .fetch_all(pool)
     .await?)
 }

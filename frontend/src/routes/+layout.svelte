@@ -1110,4 +1110,14 @@
 			margin-left: auto;
 		}
 	}
+
+	/* A touch screen blurs less (app.css, --frost), so text scrolling under
+	   the bar and the tabs read through them: their fill is nearer solid
+	   there. Last, so it wins over each one's own fill. */
+	@media (pointer: coarse) {
+		.bar,
+		.tabs {
+			background: color-mix(in srgb, var(--bg-bar) 45%, var(--bg-float));
+		}
+	}
 </style>

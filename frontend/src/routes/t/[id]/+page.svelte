@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { NAME } from '#lib/brand';
-	import { goto } from '$app/navigation';
+	import { goto, pushState } from '$app/navigation';
+	import { tick } from 'svelte';
 	import Score from '#lib/components/Score.svelte';
 	import { page } from '$app/state';
 	import { ApiError, api, img } from '#lib/api';
@@ -18,6 +19,11 @@
 	import Monogram from '#lib/components/Monogram.svelte';
 	import TrackControls from '#lib/components/TrackControls.svelte';
 	import ChapterCount from '#lib/components/ChapterCount.svelte';
+	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
+	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import { inFranchise } from '#lib/watch-order';
+	import { forgetWatchOrder, keepWatchOrder, watchOrderOf } from '#lib/watch-order-load';
 	import { failure, idParam, type Failure } from '#lib/failure';
 	import { localDay } from '#lib/day';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -30,7 +36,7 @@
 		runtime,
 		year
 	} from '#lib/format';
-	import { factRows } from '#lib/title-facts';
+	import { factRows, nowhereLine, releaseChip, studiosBesides } from '#lib/title-facts';
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -44,13 +50,14 @@
 	import type {
 		Companion,
 		LibraryItem,
+		Provider,
 		SearchItem,
 		TitleDetail,
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
 	import { isReading, STATUS_ICON, statusLabel } from '#lib/types';
-	import type { Adaptations, RelatedItem } from '#lib/types';
+	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
 	/** Who this show is being watched with now: a quiet line once anyone is. */
@@ -114,12 +121,15 @@
 				await goto(`/t/${res.moved_to.id}`, { replaceState: true });
 				return;
 			}
+			// The order came with the page: the card draws with it.
+			if (res.watch_order) keepWatchOrder(id, res.watch_order);
 			detail = res;
 			outside = null;
 			noteDraft = null;
 			noting = false;
 			overviewOpen = false;
 			allStudios = false;
+			crewAll = false;
 			// Scores may ask another site; the page never waits for them.
 			void api
 				.scores(id)
@@ -239,6 +249,19 @@
 	const savedNote = $derived(item?.entry?.notes ?? '');
 	const noteText = $derived(noteDraft ?? savedNote);
 
+	let noteBox = $state<HTMLTextAreaElement>();
+	/** Open the note where it is on the page, and bring it into view. */
+	async function openNote() {
+		noting = true;
+		await tick();
+		document.getElementById('note')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		noteBox?.focus({ preventScroll: true });
+	}
+	function closeNote() {
+		noteDraft = null;
+		noting = false;
+	}
+
 	async function saveNote() {
 		if (!item) return;
 		const id = item.id;
@@ -290,7 +313,7 @@
 			bits.push(`${item.season_count} season${item.season_count === 1 ? '' : 's'}`);
 		}
 		if (item.kind === 'tv' && item.episode_count) bits.push(`${item.episode_count} episodes`);
-		if (item.tmdb_status && item.kind === 'tv') bits.push(item.tmdb_status);
+		if (item.tmdb_status && item.kind === 'tv' && !chip) bits.push(item.tmdb_status);
 		if (item.kind === 'book') {
 			if (item.pages) bits.push(`${item.pages} pages`);
 			if (item.episode_count) {
@@ -348,6 +371,12 @@
 	// Anyone in the cast without a portrait borrows this title's poster.
 	const poster = $derived(img(detail?.item.poster_path, 'w185'));
 	const studios = $derived(uniqueBy(detail?.studios ?? [], (s) => s.id));
+	/** Studios without the network, which Information already names (Netflix). */
+	const shownStudios = $derived(studiosBesides(studios, detail?.facts?.networks ?? []));
+	const STUDIOS_SHOWN = 6;
+	/** The few who made it most, then Show all: a director, writers, a composer. */
+	const CREW_SHOWN = 6;
+	let crewAll = $state(false);
 
 	/** The episode a show airs next, in words: "S02E05 · in 3 days, 21:00". */
 	const comingNext = $derived.by(() => {
@@ -362,8 +391,12 @@
 	const facts = $derived(item ? factRows(item, detail?.facts, comingNext) : []);
 	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
-	const parts = $derived(uniqueBy(detail?.collection?.parts ?? [], titleKey));
-	const recommendations = $derived(uniqueBy(detail?.recommendations ?? [], titleKey));
+	/** More like this never lists the title's own franchise: the watch order has it. */
+	const recommendations = $derived(
+		uniqueBy(detail?.recommendations ?? [], titleKey).filter(
+			(r) => !inFranchise(watchOrder?.franchise, r)
+		)
+	);
 
 	const playing = $derived(trailers.find((t) => t.key === trailerOpen) ?? null);
 
@@ -403,47 +436,96 @@
 	});
 
 	/**
-	 * The rest of an anime's franchise from AniList, for any title AniList
-	 * knows. When there is any, it takes the TMDB collection's place.
+	 * The franchise this title is part of, and the screen works it is only
+	 * related to (a remake's original, the film a series was based on). Asked
+	 * apart from the page, kept for the visit, and asked again when what is
+	 * watched here changes, since the card shows progress.
 	 */
-	let related = $state<RelatedItem[]>([]);
+	let watchOrder = $state<WatchOrder | null>(null);
+	/** Bumped when episodes change outside the season list, which draws them again. */
+	let seasonsVersion = $state(0);
+	const orderKey = $derived(
+		pageId
+			? `${pageId}|${item?.entry?.status ?? ''}|${item?.watched_episodes ?? 0}|${seasonsVersion}`
+			: ''
+	);
+	let lastOrderKey = '';
+	$effect(() => {
+		const key = orderKey;
+		const id = pageId;
+		if (!id) {
+			watchOrder = null;
+			return;
+		}
+		// The same title with something new watched: ask again, keep what is drawn.
+		if (lastOrderKey && lastOrderKey !== key && lastOrderKey.startsWith(`${id}|`)) {
+			forgetWatchOrder(id);
+		} else {
+			watchOrder = null;
+		}
+		lastOrderKey = key;
+		return watchOrderOf(id, (order) => {
+			if (pageId === id) watchOrder = order;
+		});
+	});
+	const franchise = $derived(watchOrder?.franchise ?? null);
+	const orderOpen = $derived(!!page.state.watchOrder && !!franchise);
+	/** The whole order is its own chunk, fetched when it is first opened. */
+	const orderView = () => import('#lib/components/WatchOrderView.svelte');
+	function openOrder() {
+		void orderView();
+		pushState(`/t/${titleId}/order`, { watchOrder: true });
+	}
+	function closeOrder() {
+		if (page.state.watchOrder) window.history.back();
+	}
+
+	/**
+	 * TMDB's other orders for a show's episodes (DVD, story, production),
+	 * offered beside the seasons when there are any. Separate from the
+	 * franchise's order: this is one show's episodes, read another way.
+	 */
+	let episodeOrders = $state<EpisodeOrderSummary[]>([]);
+	let episodeOrder = $state('');
 	$effect(() => {
 		const id = pageId;
-		related = [];
-		if (!id) return;
+		const show = detail?.item.kind === 'tv' && !detail?.anilist_only;
+		episodeOrders = [];
+		episodeOrder = '';
+		if (!id || !show) return;
 		let gone = false;
 		void api
-			.related(id)
+			.episodeOrders(id)
 			.then((r) => {
-				if (!gone) related = uniqueBy(r.results, titleKey);
+				if (!gone) episodeOrders = uniqueBy(r.orders, (o) => o.id);
 			})
-			.catch(() => {
-				// A nicety: the collection shows instead.
-			});
+			.catch(() => {});
 		return () => {
 			gone = true;
 		};
 	});
-	const RELATIONS: Record<string, string> = {
-		SEQUEL: 'Sequel',
-		PREQUEL: 'Prequel',
-		PARENT: 'Main story',
-		SIDE_STORY: 'Side story',
-		SPIN_OFF: 'Spin-off',
-		ALTERNATIVE: 'Alternative',
-		SUMMARY: 'Recap',
-		COMPILATION: 'Compilation'
+	const episodeOrderOptions = $derived([
+		{ value: '', label: 'Aired order' },
+		...episodeOrders.map((o) => ({ value: o.id, label: o.name, hint: o.kind }))
+	]);
+
+	/** "Related: Fargo (1996)": linked, never in the order. */
+	const RELATION_WORD: Record<string, string> = {
+		'based-on': 'Based on',
+		'adapted-as': 'Adapted as',
+		'remake-of': 'Remake of'
 	};
-	const adaptationRails = $derived.by(() => {
-		const a = adaptations;
-		if (!a) return [];
-		const rails: { title: string; items: SearchItem[] }[] = [];
-		const based = uniqueBy(a.based_on, titleKey);
-		const made = uniqueBy(a.adapted_as, titleKey);
-		if (based.length) rails.push({ title: 'Based on', items: based });
-		if (made.length) rails.push({ title: 'On screen', items: made });
-		return rails;
-	});
+	const relatedScreens = $derived(watchOrder?.related ?? []);
+
+	/** A film or show's book or manga, as a line under the synopsis. Books and manga keep their rail. */
+	const basedOn = $derived(
+		item && !isReading(item.kind) && !franchise?.source_material.length
+			? uniqueBy(adaptations?.based_on ?? [], titleKey)
+			: []
+	);
+	const onScreen = $derived(
+		item && isReading(item.kind) ? uniqueBy(adaptations?.adapted_as ?? [], titleKey) : []
+	);
 
 	let shelfPicker = $state<AddToShelf | undefined>();
 
@@ -689,6 +771,18 @@
 			: []
 	);
 	const hasProviders = $derived(providerGroups.length > 0);
+	/** In cinemas, Airing, Ended: one word in the hero for where it stands. */
+	const chip = $derived(
+		item && !detail?.anilist_only ? releaseChip(item, today, hasProviders, !!detail?.coming) : null
+	);
+	/** Where to watch is a card of its own for films and shows, said even when empty. */
+	const watchCard = $derived(
+		!!item &&
+			(hasProviders ||
+				(!isReading(item.kind) && !detail?.anilist_only && !!detail?.provider_region))
+	);
+	/** JustWatch's list is TMDB's for films and shows; AniList and reading sites are not. */
+	const fromJustWatch = $derived(!!item && !isReading(item.kind) && !detail?.anilist_only);
 
 	/** When it was started and finished, and how often watched again. */
 	const history = $derived(detail?.history ?? null);
@@ -830,7 +924,6 @@
 
 	let markingAll = $state(false);
 	/** Bumped to remount the season list after a whole-show change. */
-	let seasonsVersion = $state(0);
 
 	async function markAllWatched() {
 		if (!item) return;
@@ -890,6 +983,75 @@
 		}
 	}
 </script>
+
+<!-- A note on any title, from the hero: filled when there is one. -->
+{#snippet noteButton()}
+	<button
+		class="btn icon note-button"
+		class:has-note={!!savedNote}
+		title={savedNote ? 'Your note' : 'Add a note'}
+		aria-label={savedNote ? 'Your note' : 'Add a note'}
+		aria-expanded={noting}
+		onclick={openNote}
+	>
+		<Icon name="pencil" size={17} />
+	</button>
+{/snippet}
+
+{#snippet providerGroup(label: string, list: Provider[])}
+	{#if list.length}
+		<div class="pgroup">
+			<span class="eyebrow">{label}</span>
+			<div class="logos">
+				{#each list as p (p.id)}
+					{@const href = p.url ?? providerLink(p.name, item?.name ?? '')}
+					<a
+						class="plogo"
+						class:mark={!!p.color && !!p.logo_path}
+						class:named={!p.logo_path}
+						style:--brand={p.color}
+						{href}
+						target="_blank"
+						rel="noreferrer noopener"
+						title="Find {item?.name ?? ''} on {p.name}"
+					>
+						{#if p.logo_path}
+							<img src={img(p.logo_path, 'w92')} alt={p.name} loading="lazy" />
+						{:else}
+							<span>{p.name}</span>
+						{/if}
+					</a>
+				{/each}
+			</div>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet otherList()}
+	<ul>
+		{#each others as o (o.username)}
+			<li>
+				<a href="/people/{encodeURIComponent(o.username)}">
+					<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
+					<span class="who">
+						<strong>{o.display_name ?? o.username}</strong>
+						<span class="what" data-status={o.status}>
+							<Icon name={STATUS_ICON[o.status]} size={12} />
+							{statusLabel(o.status)}
+							{#if o.rating !== null}
+								· <Icon name="star" size={11} filled />
+								<Score value={o.rating} />
+							{/if}
+							{#if o.favourite}
+								· <Icon name="heart" size={11} filled />
+							{/if}
+						</span>
+					</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 {#snippet dayEdit(label: string, edge: 'started' | 'finished', day: string)}
 	<span class="day-edit">
@@ -1012,6 +1174,7 @@
 					{/if}
 
 					<div class="meta">
+						{#if chip}<span class="state-chip">{chip}</span>{/if}
 						{#each metaLine as bit, i (bit)}
 							{#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}
 							<span>{bit}</span>
@@ -1033,9 +1196,11 @@
 							more={moreItems}
 						>
 							<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
+							{#if item.entry}{@render noteButton()}{/if}
 						</TrackControls>
 						{#if !item.entry}
 							<AddToShelf titleId={item.id} name={item.name} />
+							{@render noteButton()}
 							{#if reachable.recommend}
 								<button
 									class="btn icon"
@@ -1116,207 +1281,142 @@
 
 		<div class="page body">
 			<Later>
-				<div class="layout">
-					<div class="main">
-						{#if item.overview}
-							<section class="block">
-								<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
-								{#if !overviewOpen && item.overview.length > 260}
-									<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
-								{/if}
-							</section>
+				{#if item.overview}
+					<section class="block">
+						<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
+						{#if !overviewOpen && item.overview.length > 260}
+							<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
 						{/if}
+					</section>
+				{/if}
 
-						<!-- A note is a line until there is one: an empty box on every page
-					     said nothing. Saved, it reads as text and a click edits it. -->
-						{#if item.entry}
-							<section class="block notes">
-								{#if noting || noteDraft !== null}
-									<div class="section-head"><h2>Your notes</h2></div>
-									<!-- svelte-ignore a11y_autofocus -->
-									<textarea
-										class="input"
-										rows="3"
-										maxlength="2000"
-										autofocus={noting}
-										aria-label="Your notes on {item.name}"
-										placeholder="What stayed with you, who you watched it with, where you left off."
-										value={noteText}
-										oninput={(e) => (noteDraft = e.currentTarget.value)}></textarea>
-									<div class="note-actions">
-										<button
-											class="btn ghost"
-											onclick={() => {
-												noteDraft = null;
-												noting = false;
-											}}>Cancel</button
-										>
-										{#if noteText.trim() !== savedNote}
-											<button class="btn primary" disabled={savingNote} onclick={saveNote}>
-												{noteText.trim() ? 'Save note' : 'Remove note'}
-											</button>
-										{/if}
-									</div>
-								{:else if savedNote}
-									<div class="section-head"><h2>Your notes</h2></div>
-									<button class="note-text" title="Edit your note" onclick={() => (noting = true)}
-										>{savedNote}</button
+				{#if relatedScreens.length || basedOn.length}
+					<!-- Linked, never ordered: a remake's original, the film a series
+						     came from, the book a film was made from. -->
+					<section class="block related-line" aria-label="Related">
+						<span class="eyebrow">Related</span>
+						<ul>
+							{#each relatedScreens as r (r.kind + r.tmdb_id)}
+								{@const href = titleHref({ id: r.id, kind: r.kind, tmdb_id: r.tmdb_id })}
+								<li>
+									<span class="faint">{RELATION_WORD[r.relation] ?? 'Related'}</span>
+									{#if href}<a {href}>{r.name}</a>{:else}{r.name}{/if}
+									{#if r.year}<span class="faint">({r.year})</span>{/if}
+								</li>
+							{/each}
+							{#each basedOn as b (titleKey(b))}
+								{@const href = titleHref(b)}
+								<li>
+									<span class="faint">Based on</span>
+									{#if href}<a {href}>{b.name}</a>{:else}{b.name}{/if}
+									{#if b.year}<span class="faint">({b.year})</span>{/if}
+									<button
+										class="btn icon ghost tiny"
+										aria-label="More for {b.name}"
+										onclick={(e) => showFrom(e.currentTarget, adaptationMenu(b), e)}
 									>
-								{:else}
-									<button class="btn ghost small add-note" onclick={() => (noting = true)}>
-										<Icon name="plus" size={14} />
-										Add a note
+										<Icon name="more" size={14} />
 									</button>
-								{/if}
-							</section>
-						{/if}
-					</div>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 
-					<aside class="side">
-						<h2 class="details-head">Details</h2>
-						{#if others.length}
-							<section class="block others">
-								<div class="section-head"><h2>On {NAME}</h2></div>
-								<ul>
-									{#each others as o (o.username)}
-										<li>
-											<a href="/people/{encodeURIComponent(o.username)}">
-												<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
-												<span class="who">
-													<strong>{o.display_name ?? o.username}</strong>
-													<span class="what" data-status={o.status}>
-														<Icon name={STATUS_ICON[o.status]} size={12} />
-														{statusLabel(o.status)}
-														{#if o.rating !== null}
-															· <Icon name="star" size={11} filled />
-															<Score value={o.rating} />
-														{/if}
-														{#if o.favourite}
-															· <Icon name="heart" size={11} filled />
-														{/if}
-													</span>
-												</span>
-											</a>
-										</li>
-									{/each}
-								</ul>
-							</section>
-						{/if}
+				{#if franchise}
+					<WatchOrderCard {franchise} onopen={openOrder} />
+				{/if}
 
-						{#if hasProviders && providers}
-							<section class="block">
+				{#if watchCard || others.length}
+					<div class="duo">
+						{#if watchCard && providers}
+							<section class="duo-part" aria-labelledby="where-title">
 								<div class="section-head">
-									<h2>{isReading(item.kind) ? 'Where to read' : 'Where to watch'}</h2>
-									{#if !detail.anilist_only}<span class="faint">{detail.provider_region}</span>{/if}
+									<h2 id="where-title">
+										{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
+									</h2>
+									{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
 								</div>
-								<div class="providers">
-									{#each providerGroups as group (group.label)}
-										{@const label = group.label}
-										{@const list = group.list}
-										{#if list.length}
-											<div class="pgroup">
-												<span class="eyebrow">{label}</span>
-												<div class="logos">
-													{#each list as p (p.id)}
-														{@const href = p.url ?? providerLink(p.name, item.name)}
-														<a
-															class="plogo"
-															class:mark={!!p.color && !!p.logo_path}
-															class:named={!p.logo_path}
-															style:--brand={p.color}
-															{href}
-															target="_blank"
-															rel="noreferrer noopener"
-															title="Find {item.name} on {p.name}"
-														>
-															{#if p.logo_path}
-																<img src={img(p.logo_path, 'w92')} alt={p.name} loading="lazy" />
-															{:else}
-																<span>{p.name}</span>
-															{/if}
-														</a>
-													{/each}
-												</div>
-											</div>
-										{/if}
-									{/each}
-								</div>
-							</section>
-						{/if}
-
-						{#if crew.length}
-							<section class="block crew">
-								<div class="section-head"><h2>Crew</h2></div>
-								<div class="crew-list">
-									{#each crew as c (c.id)}
-										<a href="/person/{c.id}" class="crew-item">
-											<strong>{c.name}</strong>
-											<span class="faint">{c.jobs.join(', ')}</span>
-										</a>
-									{/each}
-								</div>
-							</section>
-						{/if}
-
-						{#if studios.length}
-							<!-- Their marks in a row, named on hover; four, then how many more. -->
-							<section class="block studios">
-								<div class="section-head"><h2>Studios</h2></div>
-								<div class="studio-row">
-									{#each allStudios ? studios : studios.slice(0, 4) as s (s.id)}
-										{@const logo = img(s.logo_path, 'w185')}
+								<div class="card mini-card">
+									{#if hasProviders}
+										<div class="providers">
+											{#each providerGroups as group (group.label)}
+												{@render providerGroup(group.label, group.list)}
+											{/each}
+										</div>
+									{:else}
+										<p class="nowhere">
+											<Icon
+												name={nowhereLine(item, today) === 'In cinemas' ? 'ticket' : 'tv'}
+												size={16}
+											/>
+											{nowhereLine(item, today)}
+										</p>
+									{/if}
+									{#if fromJustWatch}
 										<a
-											href="/studio/{s.id}"
-											class="studio-tile"
-											class:named={!logo}
-											title={s.country ? `${s.name} · ${s.country}` : s.name}
-											aria-label={s.name}
+											class="attribution"
+											href={providers.link ?? 'https://www.justwatch.com'}
+											target="_blank"
+											rel="noreferrer noopener">Availability by JustWatch</a
 										>
-											{#if logo}
-												<img src={logo} alt="" loading="lazy" />
-											{:else}
-												<span>{s.name}</span>
-											{/if}
-										</a>
-									{/each}
-									{#if !allStudios && studios.length > 4}
-										<button class="studio-tile more-tiles" onclick={() => (allStudios = true)}>
-											+{studios.length - 4}
-										</button>
 									{/if}
 								</div>
 							</section>
 						{/if}
-
-						{#if facts.length || links.length}
-							<section class="block facts">
-								<div class="section-head"><h2>Information</h2></div>
-								{#if facts.length}
-									<dl>
-										{#each facts as [label, value] (label)}
-											<div class="fact">
-												<dt>{label}</dt>
-												<dd>{value}</dd>
-											</div>
-										{/each}
-									</dl>
-								{/if}
-								{#if links.length}
-									<ul class="elsewhere" aria-label="{item.name} elsewhere">
-										{#each links as link (link.site)}
-											<li>
-												<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
-													{link.site}
-													<Icon name="external" size={12} />
-												</a>
-											</li>
-										{/each}
-									</ul>
-								{/if}
+						{#if others.length}
+							<section class="duo-part" aria-labelledby="others-title">
+								<div class="section-head"><h2 id="others-title">On {NAME}</h2></div>
+								<div class="card mini-card others">{@render otherList()}</div>
 							</section>
 						{/if}
-					</aside>
-				</div>
+					</div>
+				{/if}
+
+				<!-- A note is nothing on the page until there is one: the hero's pencil
+				     opens it. Saved, it reads as text and a click edits it. -->
+				{#if noting || noteDraft !== null || savedNote}
+					<section class="block notes" id="note" aria-labelledby="note-title">
+						<div class="section-head"><h2 id="note-title">Your note</h2></div>
+						{#if noting || noteDraft !== null}
+							<div class="card note-card">
+								<!-- svelte-ignore a11y_autofocus -->
+								<textarea
+									bind:this={noteBox}
+									rows="3"
+									maxlength="2000"
+									autofocus={noting}
+									aria-label="Your note on {item.name}"
+									placeholder="What stayed with you, who you watched it with, where you left off."
+									value={noteText}
+									oninput={(e) => (noteDraft = e.currentTarget.value)}
+									onkeydown={(e) => {
+										if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void saveNote();
+										if (e.key === 'Escape') closeNote();
+									}}></textarea>
+								<div class="note-actions">
+									{#if !item.entry}
+										<p class="note-hint">
+											Saving adds it to your library as {statusLabel('planned', item.kind)}.
+										</p>
+									{/if}
+									<button class="btn ghost small" onclick={closeNote}>Cancel</button>
+									<button
+										class="btn primary small"
+										disabled={savingNote || noteText.trim() === savedNote}
+										onclick={saveNote}
+									>
+										{noteText.trim() || !savedNote ? 'Save' : 'Remove note'}
+									</button>
+								</div>
+							</div>
+						{:else}
+							<button class="note-text" title="Edit your note" onclick={openNote}
+								>{savedNote}</button
+							>
+						{/if}
+					</section>
+				{/if}
 			</Later>
 
 			<Later room="300px">
@@ -1324,22 +1424,41 @@
 					<section class="block" id="seasons">
 						<div class="section-head">
 							<h2>Episodes</h2>
-							<button class="btn ghost small" disabled={markingAll} onclick={markAllWatched}>
-								<Icon name="check" size={14} />
-								Mark all watched
-							</button>
+							<div class="episode-tools">
+								{#if episodeOrders.length}
+									<Select
+										compact
+										label="Episode order"
+										value={episodeOrder}
+										options={episodeOrderOptions}
+										onchange={(v) => (episodeOrder = v)}
+									/>
+								{/if}
+								<button class="btn ghost small" disabled={markingAll} onclick={markAllWatched}>
+									<Icon name="check" size={14} />
+									Mark all watched
+								</button>
+							</div>
 						</div>
-						{#key `${item.id}-${seasonsVersion}`}
-							<SeasonList
+						{#if episodeOrder}
+							<EpisodeOrderList
 								titleId={item.id}
-								fallbackStill={item.backdrop_path}
-								fallbackPoster={item.poster_path}
-								seasons={detail.seasons}
-								ratings={detail.ratings ?? []}
-								initialSeason={detail.next_up?.season_number ?? null}
+								group={episodeOrder}
 								onprogress={refreshAfterEpisodes}
 							/>
-						{/key}
+						{:else}
+							{#key `${item.id}-${seasonsVersion}`}
+								<SeasonList
+									titleId={item.id}
+									fallbackStill={item.backdrop_path}
+									fallbackPoster={item.poster_path}
+									seasons={detail.seasons}
+									ratings={detail.ratings ?? []}
+									initialSeason={detail.next_up?.season_number ?? null}
+									onprogress={refreshAfterEpisodes}
+								/>
+							{/key}
+						{/if}
 					</section>
 				{/if}
 			</Later>
@@ -1362,7 +1481,7 @@
 											<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
 										{:else}
 											<!-- No portrait: the title's backdrop, cropped by name, under
-										     their initials, so a row of them never repeats one picture. -->
+											     their initials, so a row of them never repeats one picture. -->
 											<Monogram
 												name={person.name}
 												backdrop={img(item.backdrop_path, 'w300') ?? poster}
@@ -1380,43 +1499,10 @@
 			</Later>
 
 			<Later room="300px">
-				{#if related.length}
+				{#if onScreen.length}
 					<section class="block">
-						<Rail title="Related">
-							{#each related as other (titleKey(other))}
-								<Poster
-									kind={other.kind}
-									ref={other}
-									name={other.name}
-									posterPath={other.poster_path}
-									year={other.year}
-									note={RELATIONS[other.relation] ?? null}
-									status={other.in_library}
-								/>
-							{/each}
-						</Rail>
-					</section>
-				{:else if parts.length}
-					<section class="block">
-						<Rail title={detail.collection?.name ?? 'Franchise'}>
-							{#each parts as part (titleKey(part))}
-								<Poster
-									kind={part.kind}
-									ref={part}
-									name={part.name}
-									posterPath={part.poster_path}
-									year={part.year}
-									status={part.in_library}
-								/>
-							{/each}
-						</Rail>
-					</section>
-				{/if}
-
-				{#each adaptationRails as rail (rail.title)}
-					<section class="block">
-						<Rail title={rail.title}>
-							{#each rail.items as other (titleKey(other))}
+						<Rail title="On screen">
+							{#each onScreen as other (titleKey(other))}
 								<Poster
 									kindBadge
 									kind={other.kind}
@@ -1430,10 +1516,8 @@
 							{/each}
 						</Rail>
 					</section>
-				{/each}
-			</Later>
+				{/if}
 
-			<Later room="300px">
 				{#if trailers.length}
 					<section class="block">
 						{#if playing}
@@ -1453,10 +1537,10 @@
 									</div>
 								{:else}
 									<!-- YouTube refuses to play (error 153) without knowing which site
-								     embeds it, and the site sends no referrer anywhere else, so this
-								     one frame gets the address of Frog and nothing more. A new frame
-								     for each trailer: changing one frame's address would add a step
-								     to Back for every trailer played. -->
+									     embeds it, and the site sends no referrer anywhere else, so this
+									     one frame gets the address of Frog and nothing more. A new frame
+									     for each trailer: changing one frame's address would add a step
+									     to Back for every trailer played. -->
 									{#key playing.key}
 										<iframe
 											bind:this={frame}
@@ -1511,6 +1595,102 @@
 						</Rail>
 					</section>
 				{/if}
+			</Later>
+
+			<Later room="300px">
+				<!-- Who made it and the facts of it: reference, so it comes last but one,
+				     in groups with room between them. -->
+				{#if crew.length || shownStudios.length || facts.length || links.length}
+					<section class="block details" aria-labelledby="details-title">
+						<div class="section-head"><h2 id="details-title">Details</h2></div>
+						<div class="details-grid">
+							<div class="details-made">
+								{#if crew.length}
+									<div class="group">
+										<h3 class="eyebrow">Crew</h3>
+										<ul class="crew-list">
+											{#each crewAll ? crew : crew.slice(0, CREW_SHOWN) as c (c.id)}
+												<li>
+													<a href="/person/{c.id}" class="crew-item">
+														<strong>{c.name}</strong>
+														<span>{c.jobs.join(', ')}</span>
+													</a>
+												</li>
+											{/each}
+										</ul>
+										{#if crew.length > CREW_SHOWN}
+											<button class="chip show-all" onclick={() => (crewAll = !crewAll)}>
+												{crewAll ? 'Show fewer' : `Show all ${crew.length}`}
+											</button>
+										{/if}
+									</div>
+								{/if}
+								{#if shownStudios.length}
+									<!-- One shape for every studio: its logo when it has one, else its name. -->
+									<div class="group">
+										<h3 class="eyebrow">{shownStudios.length === 1 ? 'Studio' : 'Studios'}</h3>
+										<ul class="studio-row">
+											{#each allStudios ? shownStudios : shownStudios.slice(0, STUDIOS_SHOWN) as s (s.id)}
+												{@const logo = img(s.logo_path, 'w185')}
+												<li>
+													<a
+														href="/studio/{s.id}"
+														class="studio-chip"
+														title={s.country ? `${s.name} · ${s.country}` : s.name}
+														aria-label={s.name}
+													>
+														{#if logo}
+															<img src={logo} alt="" loading="lazy" decoding="async" />
+														{:else}
+															<span>{s.name}</span>
+														{/if}
+													</a>
+												</li>
+											{/each}
+											{#if !allStudios && shownStudios.length > STUDIOS_SHOWN}
+												<li>
+													<button
+														class="studio-chip more-studios"
+														onclick={() => (allStudios = true)}
+													>
+														<span>{shownStudios.length - STUDIOS_SHOWN} more</span>
+													</button>
+												</li>
+											{/if}
+										</ul>
+									</div>
+								{/if}
+							</div>
+							{#if facts.length || links.length}
+								<div class="group facts">
+									<h3 class="eyebrow">Information</h3>
+									{#if facts.length}
+										<dl>
+											{#each facts as [label, value] (label)}
+												<div class="fact">
+													<dt>{label}</dt>
+													<dd>{value}</dd>
+												</div>
+											{/each}
+										</dl>
+									{/if}
+									{#if links.length}
+										<ul class="elsewhere" aria-label="{item.name} elsewhere">
+											{#each links as link (link.site)}
+												<li>
+													<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+														{link.site}
+														<Icon name="external" size={12} />
+													</a>
+												</li>
+											{/each}
+										</ul>
+									{/if}
+								</div>
+							{/if}
+						</div>
+					</section>
+				{/if}
 
 				{#if recommendations.length}
 					<section class="block">
@@ -1533,14 +1713,48 @@
 			</Later>
 		</div>
 	</article>
+	{#if orderOpen && franchise}
+		{#await orderView() then { default: WatchOrderView }}
+			<WatchOrderView {franchise} onclose={closeOrder} />
+		{/await}
+	{/if}
 {/if}
 
 <style>
-	.notes textarea {
-		display: block;
+	/* The note is written on a card of its own: a quiet field, its buttons
+	   under it, nothing outlined but the card. */
+	.note-card {
 		max-width: 76ch;
+		padding: 14px 16px 12px;
+	}
+
+	.note-card textarea {
+		display: block;
+		width: 100%;
+		min-height: 84px;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text);
+		font: inherit;
+		line-height: 1.6;
 		resize: vertical;
-		line-height: 1.55;
+		outline: none;
+	}
+
+	.note-card:focus-within {
+		border-color: var(--line-strong);
+	}
+
+	.note-hint {
+		margin-right: auto;
+		font-size: 0.8rem;
+		color: var(--text-dim);
+	}
+
+	/* The pencil fills with the accent once there is a note to read. */
+	.note-button.has-note {
+		color: var(--accent);
 	}
 
 	.note-actions {
@@ -1959,77 +2173,21 @@
 		padding-top: 32px;
 	}
 
-	/* What you came for on the left; where to watch and who made it beside
-	   it, at hand without pushing the episodes down. */
-	.layout {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 300px;
-		gap: 48px;
-		align-items: start;
+	/* One rhythm down the page: every section the same distance from the
+	   next, its heading the same size, its content the page's width. */
+	.body {
+		--section-gap: 48px;
 	}
 
-	.main {
-		min-width: 0;
+	.block,
+	.duo {
+		margin-bottom: var(--section-gap);
 	}
 
-	.side .block {
-		margin-bottom: 32px;
-	}
-
-	.side .section-head h2 {
-		font-size: 1rem;
-	}
-
-	/* Two to a row, without rules between: a list, not a table. */
-	.side .crew-list {
-		grid-template-columns: 1fr 1fr;
-		gap: 0 14px;
-	}
-
-	.side .crew-item {
-		padding: 6px 0;
-		border-bottom: none;
-		min-width: 0;
-	}
-
-	/* Under the overview, the side's blocks sit together as one Details
-	   section, each a small heading rather than a section of its own. */
-	@media (max-width: 1100px) {
-		.layout {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 0;
+	@media (max-width: 600px) {
+		.body {
+			--section-gap: 36px;
 		}
-
-		.side:has(.block) .details-head {
-			display: block;
-			margin-bottom: 16px;
-			font-size: 1.35rem;
-		}
-
-		.side .block {
-			margin-bottom: 22px;
-		}
-
-		.side .section-head {
-			min-height: 0;
-			margin-bottom: 8px;
-		}
-
-		.side .section-head h2 {
-			font-size: 0.78rem;
-			font-weight: 600;
-			letter-spacing: 0.04em;
-			text-transform: uppercase;
-			color: var(--text-faint);
-		}
-
-		.side .crew-list {
-			grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		}
-	}
-
-	.block {
-		margin-bottom: 44px;
 	}
 
 	.btn.small {
@@ -2042,6 +2200,142 @@
 		font-size: 1.05rem;
 		line-height: 1.65;
 		color: var(--text-dim);
+	}
+
+	/* Where it stands, first on the quiet line under the name. */
+	.state-chip {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 10px;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--line-strong);
+		background: var(--bg-elev);
+		color: var(--text);
+		font-size: 0.78rem;
+		font-weight: 650;
+		margin-right: 4px;
+	}
+
+	/* Related reads with the synopsis it follows, then the page's rhythm. */
+	.block:has(+ .related-line) {
+		margin-bottom: 14px;
+	}
+
+	.related-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 6px 14px;
+	}
+
+	.related-line .eyebrow {
+		font-size: 0.82rem;
+	}
+
+	.related-line ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 18px;
+	}
+
+	.related-line li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.9rem;
+	}
+
+	.related-line a {
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	/* The tools wrap under the heading before the word does: a phone broke
+	   "Episodes" after its seventh letter beside the order picker. */
+	#seasons > .section-head {
+		flex-wrap: wrap;
+	}
+
+	#seasons > .section-head h2 {
+		overflow-wrap: normal;
+	}
+
+	.episode-tools {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 8px;
+	}
+
+	.btn.tiny {
+		min-height: 26px;
+		width: 26px;
+		padding: 0;
+	}
+
+	/* Where to watch and who here has it, side by side under the watch order,
+	   each a section with its heading over its card. One alone keeps half the
+	   width, so the columns of the page stay where they are. */
+	.duo {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px 24px;
+		align-items: stretch;
+	}
+
+	.duo-part {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.region {
+		font-size: 0.84rem;
+		font-weight: 650;
+		color: var(--text-dim);
+	}
+
+	.mini-card {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 16px 18px;
+		min-width: 0;
+	}
+
+	.mini-card .providers {
+		gap: 14px 22px;
+	}
+
+	.nowhere {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--text-dim);
+		font-size: 0.92rem;
+	}
+
+	.attribution {
+		margin-top: auto;
+		padding-top: 14px;
+		font-size: 0.76rem;
+		color: var(--text-dim);
+		text-decoration: none;
+	}
+
+	.attribution:hover {
+		text-decoration: underline;
+	}
+
+	@media (max-width: 760px) {
+		.duo {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.providers {
@@ -2156,18 +2450,25 @@
 		line-height: 1.25;
 	}
 
+	/* Who made it, three across on a computer and two on a phone, with room
+	   to read each name and its job. */
 	.crew-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-		gap: 0 16px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 14px 24px;
 	}
 
 	.crew-item {
 		display: flex;
 		flex-direction: column;
-		padding: 9px 0;
-		border-bottom: 1px solid var(--line);
-		font-size: 0.88rem;
+		gap: 2px;
+		color: inherit;
+		text-decoration: none;
+		font-size: 0.9rem;
+		overflow-wrap: normal;
 	}
 
 	.crew-item:hover strong {
@@ -2175,59 +2476,69 @@
 	}
 
 	.crew-item span {
-		font-size: 0.75rem;
+		font-size: 0.8rem;
+		color: var(--text-dim);
 	}
 
-	/* Four marks and the count of the rest fit the side's width. */
+	.show-all {
+		margin-top: 16px;
+	}
+
 	.studio-row {
+		list-style: none;
+		margin: 0;
+		padding: 0;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 
-	/* Logos are drawn for white paper, often dark on transparent, so they sit
-	   on a light tile in every theme, as in Search. */
-	.studio-tile {
-		display: grid;
-		place-items: center;
-		width: 54px;
-		height: 38px;
-		padding: 5px;
-		overflow: hidden;
-		border-radius: var(--radius-sm);
-		background: #f6f4ec;
+	/* Every studio the same chip, 40 high: its logo on the light tile logos
+	   are drawn for (dark marks on transparent), else its name on the page's
+	   own surface, as the chips beside it. */
+	.studio-chip {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 40px;
+		min-width: 64px;
+		max-width: 200px;
+		padding: 6px 14px;
+		border-radius: var(--radius-pill);
 		border: 1px solid var(--line);
-		transition: transform var(--fast) var(--ease);
+		background: var(--bg-elev);
+		color: var(--text-dim);
+		font: inherit;
+		font-size: 0.8rem;
+		font-weight: 600;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
 	}
 
-	.studio-tile:hover {
-		transform: translateY(-1px);
+	.studio-chip:has(img) {
+		background: #f6f4ec;
 	}
 
-	/* Sized to the tile, so a tall logo shrinks instead of spilling out. */
-	.studio-tile img {
-		width: 100%;
+	.studio-chip:hover {
+		color: var(--text);
+		background: var(--bg-hover);
+	}
+
+	.studio-chip:has(img):hover {
+		background: #fff;
+	}
+
+	.studio-chip img {
+		width: auto;
+		max-width: 96px;
 		height: 100%;
-		min-height: 0;
 		object-fit: contain;
 	}
 
-	/* No logo: the name, small, on the page's own surface. */
-	.studio-tile.named,
-	.studio-tile.more-tiles {
-		width: auto;
-		max-width: 100%;
-		min-width: 38px;
-		padding: 0 10px;
-		background: var(--bg-elev-2);
-		color: var(--text);
-		font: inherit;
-		font-size: 0.78rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.studio-tile.named span {
+	.studio-chip span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -2265,8 +2576,24 @@
 		color: var(--text);
 	}
 
-	.details-head {
-		display: none;
+	/* Details: who made it beside the facts on a computer, one after the
+	   other on a phone; each group a small heading and room around it. */
+	.details-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		gap: 32px 56px;
+		align-items: start;
+	}
+
+	.details-made {
+		display: grid;
+		gap: 32px;
+		min-width: 0;
+	}
+
+	.details .eyebrow {
+		display: block;
+		margin-bottom: 12px;
 	}
 
 	.facts dl {
@@ -2277,14 +2604,19 @@
 	   whole, the value wraps. */
 	.fact {
 		display: grid;
-		grid-template-columns: 130px 1fr;
-		gap: 12px;
-		padding: 6px 0;
+		grid-template-columns: 130px minmax(0, 1fr);
+		gap: 16px;
+		padding: 7px 0;
+		border-bottom: 1px solid var(--line);
 		font-size: 0.88rem;
 	}
 
+	.fact:first-child {
+		padding-top: 0;
+	}
+
 	.fact dt {
-		color: var(--text-faint);
+		color: var(--text-dim);
 		overflow-wrap: normal;
 	}
 
@@ -2296,14 +2628,24 @@
 	.elsewhere {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.facts dl + .elsewhere {
-		margin-top: 14px;
+		margin-top: 20px;
+	}
+
+	@media (max-width: 860px) {
+		.details-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.crew-list {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 
 	.trailer {

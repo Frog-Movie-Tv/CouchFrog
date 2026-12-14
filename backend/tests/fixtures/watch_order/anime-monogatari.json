@@ -1,0 +1,994 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Monogatari",
+    "tmdb": "tv/46195",
+    "anime": true
+  },
+  "anilist": {
+    "start": 5081,
+    "nodes": {
+      "100815": {
+        "work": {
+          "id": 100815,
+          "type": "ANIME",
+          "format": "OVA",
+          "date": "2019-02-27",
+          "name": "Zoku Owarimonogatari",
+          "poster": "/anilist/media/anime/cover/large/bx100815-cZbnM9Bjth8W.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 6,
+        "duration": 26,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 20593,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-08-16",
+              "name": "Hanamonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx20593-ri6S0Qt3mFkv.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 21745,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-08-12",
+              "name": "Owarimonogatari Second Season",
+              "poster": "/anilist/media/anime/cover/large/bx21745-VrhhJjZNdBXV.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143749,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2014-09-17",
+              "name": "Zoku Owarimonogatari: End Tale (Cont.)",
+              "poster": "/anilist/media/manga/cover/large/bx143749-jflD8YHd3lv4.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 173533,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2024-07-06",
+              "name": "MONOGATARI Series: OFF & MONSTER Season",
+              "poster": "/anilist/media/anime/cover/large/bx173533-9DN3nHtT2FBm.png"
+            }
+          ]
+        ]
+      },
+      "195448": {
+        "work": {
+          "id": 195448,
+          "type": "ANIME",
+          "format": null,
+          "date": "2026-12-31",
+          "name": "MONOGATARI Series: OFF & MONSTER Season Wazamonogatari: Karen Ogre",
+          "poster": "/anilist/media/anime/cover/large/bx195448-tdRfXlBhpWF0.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 1,
+        "duration": null,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 173533,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2024-07-06",
+              "name": "MONOGATARI Series: OFF & MONSTER Season",
+              "poster": "/anilist/media/anime/cover/large/bx173533-9DN3nHtT2FBm.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143762,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2016-01-13",
+              "name": "Wazamonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx143762-zOXyh6Hu597F.jpg"
+            }
+          ]
+        ]
+      },
+      "11597": {
+        "work": {
+          "id": 11597,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2012-01-08",
+          "name": "Nisemonogatari",
+          "poster": "/anilist/media/anime/cover/large/bx11597-dcEqcn2ku4RN.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 11,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 5081,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2009-07-03",
+              "name": "Bakemonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx5081-9GocceQ5Z865.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 17074,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2013-07-07",
+              "name": "Monogatari Series Second Season",
+              "poster": "/anilist/media/anime/cover/large/bx17074-xMhVAZsEDH66.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21520,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2016-01-09",
+              "name": "Koyomimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx21520-nZKCr7PZrv7e.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 95265,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2012-09-27",
+              "name": "Nisemonogatari Anime Complete Guidebook",
+              "poster": "/anilist/media/manga/cover/large/bx95265-l8e2xf4W5iUy.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 102859,
+              "type": "ANIME",
+              "format": "MUSIC",
+              "date": "2012-02-01",
+              "name": "Naisho no Hanashi",
+              "poster": "/anilist/media/anime/cover/medium/102859-MSyxWnjaXVrg.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143703,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2008-09-01",
+              "name": "Nisemonogatari: Fake Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143703-nOs1h4qBtt61.jpg"
+            }
+          ]
+        ]
+      },
+      "173533": {
+        "work": {
+          "id": 173533,
+          "type": "ANIME",
+          "format": "ONA",
+          "date": "2024-07-06",
+          "name": "MONOGATARI Series: OFF & MONSTER Season",
+          "poster": "/anilist/media/anime/cover/large/bx173533-9DN3nHtT2FBm.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 14,
+        "duration": 23,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 96019,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2015-10-05",
+              "name": "Orokamonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx96019-YkPag7iKMXiF.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 100815,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2019-02-27",
+              "name": "Zoku Owarimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx100815-cZbnM9Bjth8W.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 180332,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2024-08-17",
+              "name": "MONOGATARI Series: OFF & MONSTER Season - A Cruel Fairy Tale: The Beautiful Princess",
+              "poster": "/anilist/media/anime/cover/medium/b180332-pbtkiF3TjfBQ.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143763,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2016-07-27",
+              "name": "Nademonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx143763-irFbWNzeLCGA.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143762,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2016-01-13",
+              "name": "Wazamonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx143762-zOXyh6Hu597F.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 100355,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2017-07-20",
+              "name": "Shinobumonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx100355-lHbqR36Ux6sU.png"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 183478,
+              "type": "ANIME",
+              "format": "MUSIC",
+              "date": "2024-09-14",
+              "name": "UNDEAD",
+              "poster": "/anilist/media/anime/cover/medium/b183478-sIXraXhUlase.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 195448,
+              "type": "ANIME",
+              "format": null,
+              "date": "2026-12-31",
+              "name": "MONOGATARI Series: OFF & MONSTER Season Wazamonogatari: Karen Ogre",
+              "poster": "/anilist/media/anime/cover/large/bx195448-tdRfXlBhpWF0.jpg"
+            }
+          ]
+        ]
+      },
+      "20593": {
+        "work": {
+          "id": 20593,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2014-08-16",
+          "name": "Hanamonogatari",
+          "poster": "/anilist/media/anime/cover/large/bx20593-ri6S0Qt3mFkv.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 5,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 100815,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2019-02-27",
+              "name": "Zoku Owarimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx100815-cZbnM9Bjth8W.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143721,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2011-03-29",
+              "name": "Hanamonogatari: Flower Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143721-WGmbYhb5HYYM.jpg"
+            }
+          ]
+        ]
+      },
+      "21745": {
+        "work": {
+          "id": 21745,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2017-08-12",
+          "name": "Owarimonogatari Second Season",
+          "poster": "/anilist/media/anime/cover/large/bx21745-VrhhJjZNdBXV.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 7,
+        "duration": 24,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 100815,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2019-02-27",
+              "name": "Zoku Owarimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx100815-cZbnM9Bjth8W.png"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 20918,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-12-31",
+              "name": "Tsukimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx20918-8Gp6nJpbjFgr.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143747,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2013-10-21",
+              "name": "Owarimonogatari: End Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143747-dxRIq37Odflm.jpg"
+            }
+          ]
+        ]
+      },
+      "21400": {
+        "work": {
+          "id": 21400,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2017-01-06",
+          "name": "Kizumonogatari Part 3: Reiketsu",
+          "poster": "/anilist/media/anime/cover/large/bx21400-38ykNo3j4xXo.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 1,
+        "duration": 82,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 21399,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2016-08-19",
+              "name": "Kizumonogatari Part 2: Nekketsu",
+              "poster": "/anilist/media/anime/cover/large/bx21399-VTAdAqc8u5AE.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 15689,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-12-31",
+              "name": "Nekomonogatari Black",
+              "poster": "/anilist/media/anime/cover/large/bx15689-1Na3FwWgGk8v.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143701,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2008-05-07",
+              "name": "Kizumonogatari: Wound Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143701-JltoJEa9GLAS.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 181970,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2024-01-12",
+              "name": "KIZUMONOGATARI -Koyomi Vamp-",
+              "poster": "/anilist/media/anime/cover/large/bx181970-dqNqPsJcBk5I.jpg"
+            }
+          ]
+        ]
+      },
+      "21262": {
+        "work": {
+          "id": 21262,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2015-10-04",
+          "name": "Owarimonogatari",
+          "poster": "/anilist/media/anime/cover/large/nx21262-jfbv9hvjymMW.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 12,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 17074,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2013-07-07",
+              "name": "Monogatari Series Second Season",
+              "poster": "/anilist/media/anime/cover/large/bx17074-xMhVAZsEDH66.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 20918,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2014-12-31",
+              "name": "Tsukimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx20918-8Gp6nJpbjFgr.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143747,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2013-10-21",
+              "name": "Owarimonogatari: End Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143747-dxRIq37Odflm.jpg"
+            }
+          ]
+        ]
+      },
+      "5081": {
+        "work": {
+          "id": 5081,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2009-07-03",
+          "name": "Bakemonogatari",
+          "poster": "/anilist/media/anime/cover/large/bx5081-9GocceQ5Z865.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 15,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 15689,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-12-31",
+              "name": "Nekomonogatari Black",
+              "poster": "/anilist/media/anime/cover/large/bx15689-1Na3FwWgGk8v.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 11597,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-01-08",
+              "name": "Nisemonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx11597-dcEqcn2ku4RN.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 44893,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2006-11-01",
+              "name": "Bakemonogatari: Monster Tale",
+              "poster": "/anilist/media/manga/cover/large/bx44893-aV0XRP0OfWf7.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21520,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2016-01-09",
+              "name": "Koyomimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx21520-nZKCr7PZrv7e.png"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 106495,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2015-04-01",
+              "name": "Nisekoimonogatari",
+              "poster": "/anilist/media/anime/cover/large/nx106495-gEnPvRaS5HoU.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 54499,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2010-10-27",
+              "name": "Bakemonogatari Anime Complete Guidebook",
+              "poster": "/anilist/media/manga/cover/medium/24499.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 101311,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2018-03-14",
+              "name": "Bakemonogatari",
+              "poster": "/anilist/media/manga/cover/large/bx101311-NOQuXK7eRHDm.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 143663,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2022-02-17",
+              "name": "Bakemonogatari PV",
+              "poster": "/anilist/media/anime/cover/medium/b143663-uhiYo1Yg6UA5.png"
+            }
+          ]
+        ]
+      },
+      "20918": {
+        "work": {
+          "id": 20918,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2014-12-31",
+          "name": "Tsukimonogatari",
+          "poster": "/anilist/media/anime/cover/large/bx20918-8Gp6nJpbjFgr.jpg"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 4,
+        "duration": 23,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 74227,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2012-09-26",
+              "name": "Tsukimonogatari: Possession Tale",
+              "poster": "/anilist/media/manga/cover/large/bx74227-mjLz68FCTTKT.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 99678,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2014-12-31",
+              "name": "Okitegami Kyouko no Bibouroku × Monogatari",
+              "poster": "/anilist/media/anime/cover/large/nx99678-XzEKfKzm2Gz4.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21520,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2016-01-09",
+              "name": "Koyomimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx21520-nZKCr7PZrv7e.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21745,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-08-12",
+              "name": "Owarimonogatari Second Season",
+              "poster": "/anilist/media/anime/cover/large/bx21745-VrhhJjZNdBXV.png"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 21262,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2015-10-04",
+              "name": "Owarimonogatari",
+              "poster": "/anilist/media/anime/cover/large/nx21262-jfbv9hvjymMW.jpg"
+            }
+          ]
+        ]
+      },
+      "9260": {
+        "work": {
+          "id": 9260,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2016-01-08",
+          "name": "Kizumonogatari Part 1: Tekketsu",
+          "poster": "/anilist/media/anime/cover/large/bx9260-cl7sczYOpTeW.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 1,
+        "duration": 64,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 21399,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2016-08-19",
+              "name": "Kizumonogatari Part 2: Nekketsu",
+              "poster": "/anilist/media/anime/cover/large/bx21399-VTAdAqc8u5AE.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143701,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2008-05-07",
+              "name": "Kizumonogatari: Wound Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143701-JltoJEa9GLAS.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 181970,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2024-01-12",
+              "name": "KIZUMONOGATARI -Koyomi Vamp-",
+              "poster": "/anilist/media/anime/cover/large/bx181970-dqNqPsJcBk5I.jpg"
+            }
+          ]
+        ]
+      },
+      "21399": {
+        "work": {
+          "id": 21399,
+          "type": "ANIME",
+          "format": "MOVIE",
+          "date": "2016-08-19",
+          "name": "Kizumonogatari Part 2: Nekketsu",
+          "poster": "/anilist/media/anime/cover/large/bx21399-VTAdAqc8u5AE.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 1,
+        "duration": 68,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 9260,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2016-01-08",
+              "name": "Kizumonogatari Part 1: Tekketsu",
+              "poster": "/anilist/media/anime/cover/large/bx9260-cl7sczYOpTeW.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21400,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-01-06",
+              "name": "Kizumonogatari Part 3: Reiketsu",
+              "poster": "/anilist/media/anime/cover/large/bx21400-38ykNo3j4xXo.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143701,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2008-05-07",
+              "name": "Kizumonogatari: Wound Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143701-JltoJEa9GLAS.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 181970,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2024-01-12",
+              "name": "KIZUMONOGATARI -Koyomi Vamp-",
+              "poster": "/anilist/media/anime/cover/large/bx181970-dqNqPsJcBk5I.jpg"
+            }
+          ]
+        ]
+      },
+      "15689": {
+        "work": {
+          "id": 15689,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2012-12-31",
+          "name": "Nekomonogatari Black",
+          "poster": "/anilist/media/anime/cover/large/bx15689-1Na3FwWgGk8v.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 4,
+        "duration": 27,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 5081,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2009-07-03",
+              "name": "Bakemonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx5081-9GocceQ5Z865.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 21400,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2017-01-06",
+              "name": "Kizumonogatari Part 3: Reiketsu",
+              "poster": "/anilist/media/anime/cover/large/bx21400-38ykNo3j4xXo.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143704,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2010-07-28",
+              "name": "Nekomonogatari: Cat Tale (Black)",
+              "poster": "/anilist/media/manga/cover/large/bx143704-K5nKk6xP3tJ1.jpg"
+            }
+          ]
+        ]
+      },
+      "17074": {
+        "work": {
+          "id": 17074,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2013-07-07",
+          "name": "Monogatari Series Second Season",
+          "poster": "/anilist/media/anime/cover/large/bx17074-xMhVAZsEDH66.png"
+        },
+        "source": "LIGHT_NOVEL",
+        "episodes": 26,
+        "duration": 26,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 11597,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2012-01-08",
+              "name": "Nisemonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx11597-dcEqcn2ku4RN.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53751,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2010-10-27",
+              "name": "Nekomonogatari: Cat Tale (White)",
+              "poster": "/anilist/media/manga/cover/large/bx53751-1PHRYYsVP2cE.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 21520,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2016-01-09",
+              "name": "Koyomimonogatari",
+              "poster": "/anilist/media/anime/cover/large/bx21520-nZKCr7PZrv7e.png"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 104434,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2016-09-22",
+              "name": "Koyomi History",
+              "poster": "/anilist/media/anime/cover/large/bx104434-6Pbe0XxAZp2S.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 21262,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2015-10-04",
+              "name": "Owarimonogatari",
+              "poster": "/anilist/media/anime/cover/large/nx21262-jfbv9hvjymMW.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143720,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2010-12-24",
+              "name": "Kabukimonogatari: Dandy Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143720-Q9NpXhNTAbCO.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143722,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2011-06-29",
+              "name": "Otorimonogatari: Decoy Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143722-yR4AjSj6MITF.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143724,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2011-09-28",
+              "name": "Onimonogatari: Demon Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143724-U38uLeLYaU3g.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 143726,
+              "type": "MANGA",
+              "format": "NOVEL",
+              "date": "2011-12-20",
+              "name": "Koimonogatari: Love Tale",
+              "poster": "/anilist/media/manga/cover/large/bx143726-oM6XdI2Ghb8b.jpg"
+            }
+          ]
+        ]
+      }
+    },
+    "places": {
+      "15689": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 0,
+        "offset": null
+      },
+      "173533": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 6,
+        "offset": null
+      },
+      "5081": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 1,
+        "offset": null
+      },
+      "11597": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 2,
+        "offset": null
+      },
+      "17074": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 3,
+        "offset": null
+      },
+      "20593": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 0,
+        "offset": null
+      },
+      "21262": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 4,
+        "offset": null
+      },
+      "21520": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 0,
+        "offset": 20
+      },
+      "20918": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 0,
+        "offset": null
+      },
+      "21745": {
+        "kind": "tv",
+        "tmdb_id": 46195,
+        "season": 5,
+        "offset": null
+      }
+    }
+  },
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [],
+  "universes": [],
+  "screens": {}
+}

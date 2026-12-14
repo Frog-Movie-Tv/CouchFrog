@@ -76,6 +76,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
                     index.rs is the books Frog has seen, which a search answers from first
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
+  src/watch_order/  a title's franchise in order: gather, decide (pure), relations, records, build
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
@@ -1371,15 +1372,63 @@ part you are about to touch; change it when the code changes.
   title); the request waits at most 1.5 s and otherwise answers what is
   kept with `pending`, and the page asks again at 2, 4, 8 and 16 s. The
   page's request hangs on the title's id alone, so a tick never resets it.
-  **Related** (`GET /api/t/{id}/related`, `anilist::anilist_for_title`,
-  `media::related`) is the anime's AniList relations (sequel, prequel,
-  parent, side story, spin-off, alternative, recap, compilation; anime
-  only), for any title AniList knows: its own AniList link, else
-  `anime_map` by TMDB id, else by IMDb id, which is how most films are
-  listed there (Redline has no TMDB id in it). When there is any it takes
-  the TMDB collection's place on the page. "Not an
+  The rest of a franchise is the watch order's (below). "Not an
   adaptation" keeps the pair as removed for good, for everyone. Goodreads
   and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
+- **Watch orders** (`backend/src/watch_order/`, `WatchOrderCard.svelte`,
+  `WatchOrderView.svelte`, `lib/watch-order.ts`). Where a title sits in its
+  franchise: a card under the synopsis (a few entries around it with your
+  progress, or in a big universe what to see first and what continues it)
+  and the whole order, a dialog over the page at `/t/{id}/order`, a page of
+  its own when opened there. Strict routing by kind: an anime (AniList's, or
+  a TMDB title `anime_map` links, or animated and Japanese) reads AniList's
+  relations and nothing else; a film or show TMDB's collection and
+  Wikidata's P155/P156 (follows, followed by), P179 (series), P8345 (media
+  franchise), P144/P4969 (based on, derivative) and P1434 (fictional
+  universe); manga and books are only ever source material. Two rules from
+  the owners: a work based on or remade from a screen work is never in its
+  order, only "Related" (Ghostbusters 2016 names the 1984 film as its
+  original; Metástasis is Breaking Bad's remake, not its spin-off, because
+  it shares no P8345 franchise), and an anthology (TMDB keyword or
+  Wikidata genre) has no order at all (Fargo: Related, Fargo 1996). A
+  universe is twelve or more titles under one P1434 universe or P179
+  series; a TMDB keyword that names one only proposes a title, which Wikidata
+  must also place there (X-Men '97 carries the MCU keyword and is not in it); its card shows a thread: earlier and later
+  titles whose top-billed characters the title shares (names folded,
+  cameos, voices of themselves and narrators left out; a show's from its
+  aggregate credits, only those in a few of its episodes, which is how
+  Hawkeye reaches Black Widow through Yelena), else its nearest neighbours. Shorts become extras, documentaries leave. Wikidata is
+  slow and stumbles, so nothing is asked on a page view: the page reads the
+  kept order and queues the title (`watch_order_due`); the worker
+  (`jobs`, "watch orders", every 5 s, two titles a run, four minutes at
+  most) gathers, decides and stores, and works an order out again after
+  seven days (thirty for a title with none), logging what a franchise grew
+  by. A member is always worked out from its order's seed
+  (`records::seed_of`): Dune: Prophecy alone finds nothing of Dune. A
+  provider that failed during a gather (`Gathered.shaky`) stores nothing
+  and the title is tried again the next day (`records::postpone`), so a
+  Wikidata stumble never reads as "no order" for a month. An AniList show
+  TMDB keeps as one title is several entries there: "you're here" is the
+  season you are on, and the others of that title are `this_title`, never
+  linked. Each Wikidata query is asked up to three times, and a kind with no
+  ids gets no VALUES branch: an empty one makes the service read every
+  title it has. `watch_order_override` (by hand only, no screen yet) leaves
+  an entry out, changes its role or story place, and wins over AniList,
+  Wikidata and TMDB, in that order of trust; with `scope` it holds in one
+  universe only (`wikidata:Q642878`, the MCU, leaves out the Netflix and ABC
+  Marvel shows, set 2026-12-14; Agent Carter and Cloak & Dagger
+  were left in for the owners to decide).
+  The title's own JSON carries its order (`watch_order`), so the card draws
+  with the page; the whole order is a chunk of its own, loaded when opened.
+  More like this leaves out the franchise. A show's episodes can also be
+  read in TMDB's other orders (`tmdb::episode_groups`, the Episodes
+  heading's order picker), apart from the franchise's. The
+  `watch_order_check` example prints what a title comes to
+  (`-- movie 438631`, or `tv` or `anilist` and an id) and, with
+  `--record <case>`, writes a fixture for `tests/watch_order.rs`, which runs
+  thirteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
+  Attack on Titan, One Piece, Fate, Monogatari, Ghostbusters, Black Mirror,
+  Fargo, Oppenheimer).
 - **Manga and anime search are ranked here** (`media::rank_named`): AniList
   answers by synonym and description too, so only what a title answers is
   kept, synonyms after titles, light novels left out. Search's Anime tab is
@@ -1387,7 +1436,11 @@ part you are about to touch; change it when the code changes.
   same AniList call as manga and characters), then whatever TMDB marks
   animated with Japanese as its language (`SearchItem.anime`), each once and
   out of Films and Shows. An anime the anime lists link to TMDB comes back
-  as TMDB's title, so the two answers meet as one card.
+  as TMDB's title, drawn with TMDB's name, poster and year
+  (`browse::as_tmdb_draws_it`, TMDB's plain detail kept a day, 1.2 s at
+  most), and every list gives a title Frog keeps its own id
+  (`annotate_library`), so the two answers meet as one card: Steins;Gate 0
+  was two.
 - **Ctrl K remembers** (`lib/recent.ts`): titles opened and words searched
   for, from the palette or the search page, in `localStorage` under the
   account's name, so the next person on the browser never sees them, and

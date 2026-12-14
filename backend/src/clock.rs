@@ -27,6 +27,13 @@ pub fn now() -> String {
     Utc::now().stamp()
 }
 
+/// A stored moment read back.
+pub fn parse(stamp: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(stamp)
+        .ok()
+        .map(|at| at.with_timezone(&Utc))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

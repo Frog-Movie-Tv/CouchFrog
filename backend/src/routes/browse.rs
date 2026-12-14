@@ -118,6 +118,7 @@ async fn anime(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         return Ok(Vec::new());
     }
     let mut found = anilist::media::anime_found(state, named, term).await?;
+    as_tmdb_draws_it(state, &mut found).await;
     crate::routes::search::listed(state, user_id, &mut found, term).await?;
     crate::quality::one_each(&mut found);
     crate::ranking::mark(&mut found, term);
@@ -125,6 +126,48 @@ async fn anime(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
         .into_iter()
         .map(|m| serde_json::to_value(m).unwrap_or(Value::Null))
         .collect())
+}
+
+/// How long AniList's anime wait for TMDB to say how its titles look.
+const FACES_WAIT: Duration = Duration::from_millis(1200);
+
+/// An AniList anime the anime lists link to a TMDB title is that title, so
+/// it is drawn as TMDB draws it: TMDB's name, poster and year, where
+/// AniList's cover and romaji name made a second card beside TMDB's own.
+/// AniList still says that it is anime and where it ranks, and its score
+/// and popularity stay what the listing rules judge it by. TMDB's plain
+/// detail is kept a day; past `FACES_WAIT` a card keeps AniList's look
+/// rather than hold the search up.
+async fn as_tmdb_draws_it(state: &AppState, found: &mut [SearchItem]) {
+    let asks = found.iter().map(|item| {
+        let ask = item
+            .tmdb_id
+            .filter(|_| matches!(item.kind.as_str(), "tv" | "movie"))
+            .map(|id| format!("/{}/{id}", item.kind));
+        async move {
+            match ask {
+                Some(path) => state
+                    .tmdb
+                    .get(&path, &[], chrono::Duration::hours(24))
+                    .await
+                    .ok(),
+                None => None,
+            }
+        }
+    });
+    let Ok(details) = timeout(FACES_WAIT, futures_util::future::join_all(asks)).await else {
+        tracing::debug!("TMDB was slow to draw AniList's anime; they keep AniList's look");
+        return;
+    };
+    for (item, detail) in found.iter_mut().zip(details) {
+        let Some(face) = detail.and_then(|d| SearchItem::from_value(&d, Some(&item.kind))) else {
+            continue;
+        };
+        item.name = face.name;
+        item.poster_path = face.poster_path.or(item.poster_path.take());
+        item.backdrop_path = face.backdrop_path.or(item.backdrop_path.take());
+        item.year = face.year.or(item.year);
+    }
 }
 
 /// Manga by name from AniList, marked with what is in the library already.

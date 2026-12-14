@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 12] = [
+const JOBS: [Job; 13] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -107,6 +107,10 @@ const JOBS: [Job; 12] = [
     Job {
         name: "events",
         run: |s| Box::pin(async move { events(&s).await }),
+    },
+    Job {
+        name: "watch orders",
+        run: |s| Box::pin(async move { watch_orders(&s).await }),
     },
     Job {
         name: "uptime",
@@ -213,6 +217,21 @@ async fn tick(state: &AppState) -> anyhow::Result<()> {
     fill_missing_episodes(state).await;
     refresh_airing_shows(state).await;
     Ok(())
+}
+
+/// A page view queues its title; this is how long it may wait to be taken
+/// up when nothing else is queued. One read of a small table.
+const WATCH_ORDER_TICK: Duration = Duration::from_secs(5);
+
+/// Watch orders pages asked for: soon after the asking while there are
+/// more, a quiet check otherwise.
+async fn watch_orders(state: &AppState) -> Next {
+    let done = crate::watch_order::build::work(state).await;
+    if done > 0 {
+        Some(Duration::from_secs(2))
+    } else {
+        Some(WATCH_ORDER_TICK)
+    }
 }
 
 async fn fill_logos(state: &AppState) -> Next {

@@ -1,0 +1,547 @@
+{
+  "seed": {
+    "kind": "movie",
+    "name": "Ghostbusters",
+    "tmdb": "movie/620",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": {
+    "id": 2980,
+    "name": "Ghostbusters Collection",
+    "parts": [
+      "movie/620",
+      "movie/2978",
+      "movie/425909",
+      "movie/967847"
+    ]
+  },
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q108745",
+      "tmdb": "movie/620",
+      "types": [
+        "film",
+        "fantasy film",
+        "comedy film",
+        "action film",
+        "comedy horror",
+        "adventure film",
+        "science fiction film",
+        "buddy film",
+        "monster film",
+        "ghost film"
+      ],
+      "follows": [],
+      "followed_by": [
+        {
+          "qid": "Q492214",
+          "tmdb": "movie/2978"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [
+        {
+          "qid": "Q471531",
+          "tmdb": "tv/4793"
+        },
+        {
+          "qid": "Q733938",
+          "tmdb": "tv/2286"
+        },
+        {
+          "qid": "Q61883088",
+          "tmdb": "movie/425909"
+        },
+        {
+          "qid": "Q113300586",
+          "tmdb": "movie/967847"
+        }
+      ],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": [
+        "Q101072371"
+      ]
+    },
+    {
+      "qid": "Q113300586",
+      "tmdb": "movie/967847",
+      "types": [
+        "film",
+        "ghost film"
+      ],
+      "follows": [
+        {
+          "qid": "Q61883088",
+          "tmdb": "movie/425909"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q108745",
+          "tmdb": "movie/620"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q20120108",
+      "tmdb": "movie/43074",
+      "types": [
+        "film",
+        "fantasy film",
+        "comedy horror",
+        "science fiction film",
+        "female buddy film",
+        "ghost film"
+      ],
+      "follows": [
+        {
+          "qid": "Q492214",
+          "tmdb": "movie/2978"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q61883088",
+          "tmdb": "movie/425909"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": [
+        "Q101072371"
+      ]
+    },
+    {
+      "qid": "Q471531",
+      "tmdb": "tv/4793",
+      "types": [
+        "comedy television series",
+        "animated television series",
+        "science fiction television series"
+      ],
+      "follows": [
+        {
+          "qid": "Q733938",
+          "tmdb": "tv/2286"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q108745",
+          "tmdb": "movie/620"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q492214",
+      "tmdb": "movie/2978",
+      "types": [
+        "film",
+        "fantasy film",
+        "comedy film",
+        "comedy horror",
+        "science fiction film",
+        "science fiction comedy",
+        "monster film",
+        "ghost film"
+      ],
+      "follows": [
+        {
+          "qid": "Q108745",
+          "tmdb": "movie/620"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q20120108",
+          "tmdb": "movie/43074"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": [
+        "Q101072371"
+      ]
+    },
+    {
+      "qid": "Q61883088",
+      "tmdb": "movie/425909",
+      "types": [
+        "film",
+        "comedy film",
+        "science fiction film",
+        "speculative fiction film",
+        "ghost film"
+      ],
+      "follows": [
+        {
+          "qid": "Q20120108",
+          "tmdb": "movie/43074"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q113300586",
+          "tmdb": "movie/967847"
+        }
+      ],
+      "based_on": [
+        {
+          "qid": "Q108745",
+          "tmdb": "movie/620"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": [
+        "Q101072371"
+      ]
+    },
+    {
+      "qid": "Q733938",
+      "tmdb": "tv/2286",
+      "types": [
+        "comedy television series",
+        "animated television series",
+        "science fiction television series"
+      ],
+      "follows": [],
+      "followed_by": [
+        {
+          "qid": "Q471531",
+          "tmdb": "tv/4793"
+        }
+      ],
+      "based_on": [
+        {
+          "qid": "Q108745",
+          "tmdb": "movie/620"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q2365168"
+      ],
+      "universes": [
+        "Q101072371"
+      ]
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/2978": {
+      "kind": "movie",
+      "tmdb_id": 2978,
+      "name": "Ghostbusters II",
+      "date": "1989-06-16",
+      "poster_path": "/iUZPi31KDP0n5ycpycEsvl51BdV.jpg",
+      "characters": [
+        "peter venkman",
+        "raymond stantz",
+        "dana barrett",
+        "egon spengler",
+        "winston zeddemore",
+        "louis tully",
+        "janine melnitz",
+        "janosz poha"
+      ],
+      "keywords": [
+        "new year's eve",
+        "new york city",
+        "painting",
+        "supernatural",
+        "halloween",
+        "ghostbuster",
+        "paranormal phenomena",
+        "slime",
+        "mythology",
+        "reincarnation",
+        "sequel",
+        "product placement",
+        "crude humor",
+        "single mother",
+        "paranormal investigation",
+        "old flame",
+        "courtroom",
+        "urban setting",
+        "book store",
+        "chrysler building",
+        "ghost",
+        "nostalgic",
+        "river of slime",
+        "revolving door",
+        "occult research",
+        "fighting supernatural",
+        "ghostbusters",
+        "monsters",
+        "absurd",
+        "amused"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/425909": {
+      "kind": "movie",
+      "tmdb_id": 425909,
+      "name": "Ghostbusters: Afterlife",
+      "date": "2021-11-18",
+      "poster_path": "/sg4xJaufDiQl7caFEskBtQXfD4x.jpg",
+      "characters": [
+        "phoebe",
+        "trevor",
+        "callie",
+        "grooberson",
+        "podcast",
+        "lucky",
+        "peter venkman",
+        "ray stantz"
+      ],
+      "keywords": [
+        "small town",
+        "afterlife",
+        "ghostbuster",
+        "nostalgia",
+        "sequel",
+        "ghost",
+        "nostalgic",
+        "aftercreditsstinger",
+        "duringcreditsstinger",
+        "dead grandfather",
+        "ancient evil",
+        "otherworldly beings",
+        "paranormal events",
+        "ghostbusters",
+        "excited"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/43074": {
+      "kind": "movie",
+      "tmdb_id": 43074,
+      "name": "Ghostbusters",
+      "date": "2016-07-14",
+      "poster_path": "/wJmWliwXIgZOCCVOcGRBhce7xPS.jpg",
+      "characters": [
+        "erin gilbert",
+        "abby yates",
+        "jillian holtzmann",
+        "patty tolan",
+        "kevin",
+        "rowan north",
+        "tour guide",
+        "ed mulgrave"
+      ],
+      "keywords": [
+        "female friendship",
+        "ghost hunting",
+        "reboot",
+        "ghost",
+        "aftercreditsstinger",
+        "duringcreditsstinger"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/620": {
+      "kind": "movie",
+      "tmdb_id": 620,
+      "name": "Ghostbusters",
+      "date": "1984-06-08",
+      "poster_path": "/7E8nLijS9AwwUEPu2oFYOVKhdFA.jpg",
+      "characters": [
+        "peter venkman",
+        "raymond stantz",
+        "dana barrett",
+        "egon spengler",
+        "louis tully",
+        "winston zeddemore",
+        "janine melnitz",
+        "walter peck"
+      ],
+      "keywords": [
+        "new york city",
+        "environmental protection agency (epa)",
+        "library",
+        "supernatural",
+        "halloween",
+        "ghostbuster",
+        "paranormal phenomena",
+        "loser",
+        "slime",
+        "gatekeeper",
+        "nerd",
+        "giant monster",
+        "haunting",
+        "hybrid",
+        "possession",
+        "mythology",
+        "horror spoof",
+        "paranormal investigation",
+        "urban setting",
+        "super power",
+        "receptionist",
+        "world trade center",
+        "ghost",
+        "nostalgic",
+        "duringcreditsstinger",
+        "fighting supernatural",
+        "satirical",
+        "ghostbusters",
+        "monsters",
+        "witty",
+        "amused",
+        "enchant"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/967847": {
+      "kind": "movie",
+      "tmdb_id": 967847,
+      "name": "Ghostbusters: Frozen Empire",
+      "date": "2024-03-20",
+      "poster_path": "/e1J2oNzSBdou01sUvriVuoYp0pJ.jpg",
+      "characters": [
+        "phoebe spengler",
+        "gary grooberson",
+        "callie spengler",
+        "trevor spengler",
+        "ray stantz",
+        "nadeem",
+        "hubert wartzki",
+        "lucky"
+      ],
+      "keywords": [
+        "new york city",
+        "supernatural",
+        "halloween",
+        "ghostbuster",
+        "sequel",
+        "teenage girl",
+        "ghost",
+        "duringcreditsstinger",
+        "research laboratory",
+        "evil force",
+        "ice",
+        "monsters",
+        "ancient artifact",
+        "frozen apocalypse",
+        "paranormal expert",
+        "young ghostbuster",
+        "spectral invasion",
+        "family teamwork"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/2286": {
+      "kind": "tv",
+      "tmdb_id": 2286,
+      "name": "The Real Ghostbusters",
+      "date": "1986-09-13",
+      "poster_path": "/kLquadlhGPfpKHkVNRgrq0tzHkL.jpg",
+      "characters": [
+        "egon spengler",
+        "peter venkman",
+        "ray stantz|slimer",
+        "janine melnitz",
+        "winston zeddemore",
+        "louis tully"
+      ],
+      "keywords": [
+        "new york city",
+        "slime",
+        "ghostbuster",
+        "halloween",
+        "paranormal",
+        "ghost hunting",
+        "paranormal investigation",
+        "ghost",
+        "based on movie",
+        "science fiction",
+        "monsters",
+        "spooky comedy",
+        "slimer"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": true
+    },
+    "tv/4793": {
+      "kind": "tv",
+      "tmdb_id": 4793,
+      "name": "Extreme Ghostbusters",
+      "date": "1997-09-01",
+      "poster_path": "/7E3jimDtr5oNNM3NGf8MP8So3yp.jpg",
+      "characters": [
+        "garrett miller",
+        "roland jackson",
+        "eduardo rivera",
+        "kylie griffin",
+        "egon spengler",
+        "janine melnitz",
+        "slimer"
+      ],
+      "keywords": [
+        "new york city",
+        "ghostbuster",
+        "halloween",
+        "college",
+        "cartoon",
+        "sequel",
+        "ghost",
+        "horror for children",
+        "children cartoon",
+        "monsters",
+        "next generation"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": true
+    }
+  }
+}
