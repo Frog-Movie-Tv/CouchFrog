@@ -9,7 +9,7 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Leopard Frog —
+## Upcoming — Mossy Frog —
 
 In progress.
 

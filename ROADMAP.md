@@ -4,8 +4,8 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 2.1.0 Rain Frog, at couchfrog.com.
-**Next:** Leopard Frog, from `main`.
+**Release:** 2.2.0 Leopard Frog, at couchfrog.com.
+**Next:** Mossy Frog, from `main`.
 
 ## Since 2.0 opened
 
