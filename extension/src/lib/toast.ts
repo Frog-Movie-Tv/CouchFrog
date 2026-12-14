@@ -26,12 +26,12 @@ button {
 	padding: 8px 12px; border-radius: 999px; border: 0;
 	background: rgba(255, 255, 255, 0.1); color: #f5f5f7;
 }
-button.primary { background: #3d9bff; color: #fff; }
+button.primary { background: #7060b5; color: #fff; }
 @media (prefers-color-scheme: light) {
 	.toast { background: rgba(250, 250, 253, 0.98); color: #111216; border-color: rgba(20, 24, 40, 0.1); }
 	button:not(.primary) { color: #111216; background: rgba(20, 24, 40, 0.06); }
 }
-button:focus-visible { outline: 2px solid #3d9bff; outline-offset: 2px; }
+button:focus-visible { outline: 2px solid #9580f2; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 `;

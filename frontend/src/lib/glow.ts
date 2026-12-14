@@ -6,7 +6,18 @@
  */
 
 export type Glow =
-	'theme' | 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'gold' | 'green' | 'teal' | 'off';
+	| 'theme'
+	| 'blue'
+	| 'violet'
+	| 'pink'
+	| 'red'
+	| 'orange'
+	| 'gold'
+	| 'green'
+	| 'teal'
+	| 'off'
+	/** One colour chosen in Appearance (`glowColour`), and two beside it. */
+	| 'custom';
 
 type Rgb = [number, number, number];
 
@@ -92,23 +103,78 @@ export const GLOWS: { id: Glow; label: string; colours: [Rgb, Rgb, Rgb] | null }
 const STRENGTH = { dark: [0.4, 0.3, 0.22], light: [0.5, 0.42, 0.36] } as const;
 
 export function isGlow(value: unknown): value is Glow {
-	return GLOWS.some((g) => g.id === value);
+	return value === 'custom' || GLOWS.some((g) => g.id === value);
+}
+
+/** A colour as `#rrggbb`, or null. */
+export function hex(value: unknown): string | null {
+	return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+}
+
+/**
+ * A chosen colour as a glow's three: itself, and its hue turned a little
+ * each way, as the ready-made glows are drawn.
+ */
+export function family(colour: string): [Rgb, Rgb, Rgb] | null {
+	const value = hex(colour);
+	if (!value) return null;
+	const [r, g, b] = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+	const max = Math.max(r, g, b);
+	const min = Math.min(r, g, b);
+	const light = (max + min) / 2;
+	const chroma = max - min;
+	const sat = chroma === 0 ? 0 : chroma / (1 - Math.abs(2 * light - 1));
+	let hue = 0;
+	if (chroma) {
+		if (max === r) hue = 60 * (((g - b) / chroma) % 6);
+		else if (max === g) hue = 60 * ((b - r) / chroma + 2);
+		else hue = 60 * ((r - g) / chroma + 4);
+	}
+	const turned = (by: number): Rgb => {
+		const h = (((hue + by) % 360) + 360) % 360;
+		const c = (1 - Math.abs(2 * light - 1)) * sat;
+		const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+		const m = light - c / 2;
+		const [r1, g1, b1] =
+			h < 60
+				? [c, x, 0]
+				: h < 120
+					? [x, c, 0]
+					: h < 180
+						? [0, c, x]
+						: h < 240
+							? [0, x, c]
+							: h < 300
+								? [x, 0, c]
+								: [c, 0, x];
+		return [r1, g1, b1].map((v) => Math.round((v + m) * 255)) as Rgb;
+	};
+	return [turned(0), turned(28), turned(-28)];
+}
+
+function coloursOf(glow: Glow | undefined, custom?: string): [Rgb, Rgb, Rgb] | null {
+	if (glow === 'custom') return custom ? family(custom) : null;
+	return GLOWS.find((g) => g.id === glow)?.colours ?? null;
 }
 
 /**
  * The three glows to draw, or null for the theme's own. "No glow" is three
  * transparent ones: the page's own colour, as AMOLED had it.
  */
-export function rooms(glow: Glow | undefined, tone: 'dark' | 'light'): string[] | null {
+export function rooms(
+	glow: Glow | undefined,
+	tone: 'dark' | 'light',
+	custom?: string
+): string[] | null {
 	if (glow === 'off') return ['transparent', 'transparent', 'transparent'];
-	const colours = GLOWS.find((g) => g.id === glow)?.colours;
+	const colours = coloursOf(glow, custom);
 	if (!colours) return null;
 	return colours.map(([r, g, b], i) => `rgba(${r}, ${g}, ${b}, ${STRENGTH[tone][i]})`);
 }
 
 /** A swatch for a glow: its three colours as they lie on the page. */
-export function swatch(glow: Glow): string | null {
-	const colours = GLOWS.find((g) => g.id === glow)?.colours;
+export function swatch(glow: Glow, custom?: string): string | null {
+	const colours = coloursOf(glow, custom);
 	if (!colours) return null;
 	const [a, b, c] = colours.map(([r, g, bl]) => `rgb(${r} ${g} ${bl})`);
 	return `radial-gradient(circle at 25% 20%, ${a}, transparent 70%), radial-gradient(circle at 85% 30%, ${b}, transparent 65%), radial-gradient(circle at 60% 100%, ${c}, transparent 70%), #111`;
@@ -134,4 +200,32 @@ export function moveTheme<T extends { theme?: unknown; glow?: unknown }>(saved: 
 	const out = { ...saved, theme: moved.theme };
 	if (moved.glow && !isGlow(saved.glow)) out.glow = moved.glow;
 	return out;
+}
+
+/** The default frost, 0 to 100 (Settings → Appearance → Frost). */
+/** How see-through a pane is, 0 (the theme's own glass) to 100. */
+export const CLEAR = 0;
+
+/** The fine grain that makes a pane or bar acrylic. A light page takes dark
+ *  specks and a little less of them. */
+export function acrylic(tone: 'dark' | 'light'): string {
+	const alpha = tone === 'dark' ? '0.124' : '0.090';
+	const ink = tone === 'dark' ? 1 : 0;
+	const svg =
+		`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'>` +
+		`<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/>` +
+		`<feColorMatrix values='0 0 0 0 ${ink} 0 0 0 0 ${ink} 0 0 0 0 ${ink} 0 0 0 ${alpha} 0'/></filter>` +
+		`<rect width='100%' height='100%' filter='url(#g)'/></svg>`;
+	return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
+}
+
+/**
+ * A pane's colour made clearer: at 0 the theme's own, at 100 a quarter as
+ * opaque, mixed with nothing so only its alpha falls. Null leaves the
+ * theme's colour alone.
+ */
+export function clearer(base: string, clear: number): string | null {
+	const t = Math.min(100, Math.max(0, Number.isFinite(clear) ? clear : CLEAR)) / 100;
+	if (t === 0 || !base.trim()) return null;
+	return `color-mix(in srgb, ${base.trim()} ${Math.round(100 - 75 * t)}%, transparent)`;
 }

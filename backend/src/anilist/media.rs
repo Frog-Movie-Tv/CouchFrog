@@ -510,6 +510,7 @@ pub fn episodes(media: &Value) -> Vec<EpisodeInfo> {
                 air_date,
                 runtime,
                 tmdb_vote: None,
+                episode_type: None,
             }
         })
         .collect()

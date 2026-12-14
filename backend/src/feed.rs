@@ -199,6 +199,7 @@ mod tests {
             season_number: episode.map(|e| e.0),
             episode_number: episode.map(|e| e.1),
             episode_name: episode.map(|e| e.2.to_string()),
+            episode_type: None,
             watched: false,
         }
     }

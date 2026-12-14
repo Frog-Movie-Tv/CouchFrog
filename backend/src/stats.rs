@@ -1064,9 +1064,203 @@ pub fn streaks(days: &[NaiveDate], today: NaiveDate) -> (Streak, Streak) {
     (longest, current)
 }
 
+// --- Rewind -------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+pub struct RewindQuery {
+    /// A calendar year; none for all time.
+    pub year: Option<i32>,
+    /// A month of `year`, 1 to 12.
+    pub month: Option<u32>,
+}
+
+/// One title of Rewind's Most watched.
+#[derive(Debug, Clone, Serialize, FromRow)]
+pub struct Watched {
+    pub id: i64,
+    pub kind: String,
+    pub name: String,
+    pub poster_path: Option<String>,
+    pub minutes: i64,
+    pub watches: i64,
+}
+
+/// One month of a year, for the year's bars.
+#[derive(Debug, Clone, Serialize)]
+pub struct Month {
+    pub month: u32,
+    pub minutes: i64,
+    pub episodes: i64,
+    pub films: i64,
+}
+
+/// What Rewind says about a span: its time, its counts and what took most
+/// of it; for a whole year, each month as well.
+#[derive(Debug, Clone, Serialize)]
+pub struct Rewind {
+    pub year: Option<i32>,
+    pub month: Option<u32>,
+    pub minutes: i64,
+    pub episodes: i64,
+    pub films: i64,
+    /// Days with something watched on them.
+    pub days: i64,
+    pub top: Vec<Watched>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub months: Vec<Month>,
+}
+
+/// The first day of a year or of one of its months, and the first day
+/// after it; none for all time or a month that is not one.
+pub fn span_days(year: Option<i32>, month: Option<u32>) -> Option<(NaiveDate, NaiveDate)> {
+    let year = year?;
+    match month {
+        None => Some((
+            NaiveDate::from_ymd_opt(year, 1, 1)?,
+            NaiveDate::from_ymd_opt(year + 1, 1, 1)?,
+        )),
+        Some(m) => {
+            let start = NaiveDate::from_ymd_opt(year, m, 1)?;
+            let end = if m == 12 {
+                NaiveDate::from_ymd_opt(year + 1, 1, 1)?
+            } else {
+                NaiveDate::from_ymd_opt(year, m + 1, 1)?
+            };
+            Some((start, end))
+        }
+    }
+}
+
+/// How many titles Most watched lists.
+const REWIND_TOP: i64 = 5;
+
+/// Midnight starting `day` where the account is, as a stored moment.
+fn local_midnight(zone: chrono_tz::Tz, day: NaiveDate) -> String {
+    use chrono::TimeZone;
+    let midnight = day.and_hms_opt(0, 0, 0).expect("midnight");
+    zone.from_local_datetime(&midnight)
+        .earliest()
+        .map(|t| t.with_timezone(&Utc))
+        .unwrap_or_else(|| Utc.from_utc_datetime(&midnight))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+/// (episodes, films, minutes, days) between two moments, or over everything.
+async fn rewind_counts(
+    pool: &SqlitePool,
+    user_id: i64,
+    bounds: Option<(&str, &str)>,
+) -> AppResult<(i64, i64, i64, i64)> {
+    Ok(sqlx::query_as(
+        "SELECT COUNT(w.episode_id),
+                COUNT(CASE WHEN w.episode_id IS NULL AND t.kind = 'movie' THEN 1 END),
+                COALESCE(SUM(COALESCE(e.runtime, t.runtime, 0)), 0),
+                COUNT(DISTINCT CASE WHEN w.undated = 0 THEN substr(w.watched_at, 1, 10) END)
+           FROM watch_event w
+           JOIN library_entry l ON l.user_id = w.user_id AND l.title_id = w.title_id
+           JOIN title t ON t.id = w.title_id
+           LEFT JOIN episode e ON e.id = w.episode_id
+          WHERE w.user_id = ?1
+            AND (?2 IS NULL OR (w.undated = 0 AND w.watched_at >= ?2 AND w.watched_at < ?3))",
+    )
+    .bind(user_id)
+    .bind(bounds.map(|b| b.0))
+    .bind(bounds.map(|b| b.1))
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Rewind for one account: all time, a year or a month of it, counted the
+/// way the rest of Stats counts (titles still in the library; a year or a
+/// month only from dated watches, all time from every one). Days begin at
+/// midnight where the account is.
+pub async fn rewind(
+    state: &AppState,
+    user_id: i64,
+    year: Option<i32>,
+    month: Option<u32>,
+) -> AppResult<Rewind> {
+    let pool = &state.pool;
+    let zone = crate::announce::time_zone(pool, user_id).await;
+    let month = month
+        .filter(|m| (1..=12).contains(m))
+        .filter(|_| year.is_some());
+    let span = span_days(year, month);
+    let bounds = span.map(|(a, b)| (local_midnight(zone, a), local_midnight(zone, b)));
+    let as_refs = bounds.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
+    let (episodes, films, minutes, days) = rewind_counts(pool, user_id, as_refs).await?;
+    let top: Vec<Watched> = sqlx::query_as(
+        "SELECT t.id, t.kind, t.name, t.poster_path,
+                COALESCE(SUM(COALESCE(e.runtime, t.runtime, 0)), 0) AS minutes,
+                COUNT(*) AS watches
+           FROM watch_event w
+           JOIN library_entry l ON l.user_id = w.user_id AND l.title_id = w.title_id
+           JOIN title t ON t.id = w.title_id
+           LEFT JOIN episode e ON e.id = w.episode_id
+          WHERE w.user_id = ?1
+            AND (?2 IS NULL OR (w.undated = 0 AND w.watched_at >= ?2 AND w.watched_at < ?3))
+          GROUP BY t.id
+          ORDER BY minutes DESC, watches DESC, t.name
+          LIMIT ?4",
+    )
+    .bind(user_id)
+    .bind(as_refs.map(|b| b.0))
+    .bind(as_refs.map(|b| b.1))
+    .bind(REWIND_TOP)
+    .fetch_all(pool)
+    .await?;
+    let mut months = Vec::new();
+    if let (Some(y), None) = (year, month) {
+        for m in 1..=12 {
+            let Some((a, b)) = span_days(Some(y), Some(m)) else {
+                continue;
+            };
+            let (from, to) = (local_midnight(zone, a), local_midnight(zone, b));
+            let (episodes, films, minutes, _) =
+                rewind_counts(pool, user_id, Some((&from, &to))).await?;
+            months.push(Month {
+                month: m,
+                minutes,
+                episodes,
+                films,
+            });
+        }
+    }
+    Ok(Rewind {
+        year,
+        month,
+        minutes,
+        episodes,
+        films,
+        days,
+        top,
+        months,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rewind_spans_a_year_or_one_of_its_months() {
+        let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        assert_eq!(
+            span_days(Some(2026), None),
+            Some((d(2026, 1, 1), d(2027, 1, 1)))
+        );
+        assert_eq!(
+            span_days(Some(2026), Some(12)),
+            Some((d(2026, 12, 1), d(2027, 1, 1)))
+        );
+        assert_eq!(
+            span_days(Some(2026), Some(2)),
+            Some((d(2026, 2, 1), d(2026, 3, 1)))
+        );
+        assert_eq!(span_days(None, Some(2)), None);
+        assert_eq!(span_days(Some(2026), Some(13)), None);
+    }
 
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()

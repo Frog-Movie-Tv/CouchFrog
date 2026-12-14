@@ -1,11 +1,11 @@
 //! The weekly digest: one notification on Monday morning in the account's
-//! zone, saying what it and its people watched over the week before and how
-//! much of what it follows airs in the week ahead.
+//! zone, saying what it watched and read over the week before: episodes,
+//! films, chapters, the time it took and the title watched most.
 //!
 //! Written once per account per week (`ref_key` `digest:{user}:{monday}`),
-//! and not at all for a week with nothing to say. Only dated watches count,
-//! like the diary. The people are those `store::shown_to` gives, so a
-//! private profile or a switched-off account is never named.
+//! and not at all for a week with nothing in it. Only dated watches count,
+//! like the diary. It is about the account alone: other people's watching
+//! is Activity's, and what airs is the Calendar's.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -23,35 +23,26 @@ use crate::state::AppState;
 /// The hour on Monday, in the account's zone, the digest goes out.
 pub const HOUR: u32 = 9;
 
-/// How many people are named before the rest are a number.
-const NAMED: usize = 3;
-
 /// Weeks already settled for an account since this process started, so a
 /// Monday's every minute is one look, not a week's worth of counting.
 static SETTLED: Mutex<Option<HashSet<(i64, NaiveDate)>>> = Mutex::new(None);
 
-/// One account's watching over a week.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+/// What one account watched and read over a week.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Week {
     pub episodes: i64,
     pub films: i64,
+    pub chapters: i64,
+    /// Runtime of what was watched, where it is known.
+    pub minutes: i64,
+    /// The title watched most, by watches: its id, name and poster.
+    pub top: Option<(i64, String, Option<String>)>,
 }
 
 impl Week {
     fn is_empty(&self) -> bool {
-        self.episodes == 0 && self.films == 0
+        self.episodes == 0 && self.films == 0 && self.chapters == 0
     }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Digest {
-    pub mine: Week,
-    /// Other people by name, most watched first.
-    pub people: Vec<(String, Week)>,
-    /// Episodes of what the account follows airing in the week ahead.
-    pub ahead: i64,
-    /// The show the first of them belongs to.
-    pub first: Option<String>,
 }
 
 /// The Monday a digest is for, when one is due at `now` in `zone`: from
@@ -66,48 +57,35 @@ fn count(n: i64, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn watched(w: &Week) -> String {
-    match (w.episodes, w.films) {
-        (e, 0) => count(e, "episode", "episodes"),
-        (0, f) => count(f, "film", "films"),
-        (e, f) => format!(
-            "{} and {}",
-            count(e, "episode", "episodes"),
-            count(f, "film", "films")
-        ),
+/// "6h 20m", "45m", "3h".
+pub fn duration(minutes: i64) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => format!("{m}m"),
+        (h, 0) => format!("{h}h"),
+        (h, m) => format!("{h}h {m}m"),
     }
 }
 
-/// What the digest says, or nothing for a week with nothing in it.
-pub fn words(d: &Digest) -> Option<String> {
+/// The week's figures in one short line, or nothing for an empty week:
+/// "9 episodes · 1 film · 6h 20m".
+pub fn words(w: &Week) -> Option<String> {
+    if w.is_empty() {
+        return None;
+    }
     let mut parts = Vec::new();
-    if !d.mine.is_empty() {
-        parts.push(format!("You watched {}.", watched(&d.mine)));
+    if w.episodes > 0 {
+        parts.push(count(w.episodes, "episode", "episodes"));
     }
-    let shown: Vec<&(String, Week)> = d.people.iter().filter(|(_, w)| !w.is_empty()).collect();
-    for (name, w) in shown.iter().take(NAMED) {
-        parts.push(format!("{name} watched {}.", watched(w)));
+    if w.films > 0 {
+        parts.push(count(w.films, "film", "films"));
     }
-    if shown.len() > NAMED {
-        let rest = shown.len() - NAMED;
-        parts.push(format!(
-            "{rest} more {} watched something too.",
-            if rest == 1 { "person" } else { "people" }
-        ));
+    if w.chapters > 0 {
+        parts.push(count(w.chapters, "chapter", "chapters"));
     }
-    if d.ahead > 0 {
-        let first = d
-            .first
-            .as_deref()
-            .map(|name| format!(", starting with {name}"))
-            .unwrap_or_default();
-        parts.push(format!(
-            "{} of what you follow {} this week{first}.",
-            count(d.ahead, "episode", "episodes"),
-            if d.ahead == 1 { "airs" } else { "air" }
-        ));
+    if w.minutes > 0 {
+        parts.push(duration(w.minutes));
     }
-    (!parts.is_empty()).then(|| parts.join(" "))
+    Some(parts.join(" · "))
 }
 
 /// The moment a day in `zone` starts, as Frog stores moments.
@@ -120,70 +98,60 @@ fn start_of(day: NaiveDate, zone: Tz) -> String {
         .stamp()
 }
 
-async fn week_of(pool: &SqlitePool, user_id: i64, from: &str, to: &str) -> AppResult<Week> {
-    let (episodes, films): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(w.episode_id),
-                COUNT(CASE WHEN w.episode_id IS NULL AND t.kind = 'movie' THEN 1 END)
-           FROM watch_event w JOIN title t ON t.id = w.title_id
-          WHERE w.user_id = ? AND w.undated = 0 AND w.watched_at >= ? AND w.watched_at < ?",
-    )
-    .bind(user_id)
-    .bind(from)
-    .bind(to)
-    .fetch_one(pool)
-    .await?;
-    Ok(Week { episodes, films })
-}
-
-/// Everything the digest for the week starting `monday` says.
+/// Everything the digest for the week before `monday` says.
 pub async fn gather(
     pool: &SqlitePool,
     user_id: i64,
     monday: NaiveDate,
     zone: Tz,
-) -> AppResult<Digest> {
+) -> AppResult<Week> {
     let (from, to) = (
         start_of(monday - Duration::days(7), zone),
         start_of(monday, zone),
     );
-    let mine = week_of(pool, user_id, &from, &to).await?;
-    let mut people = Vec::new();
-    for person in crate::store::shown_to(pool, user_id).await? {
-        let week = week_of(pool, person.id, &from, &to).await?;
-        if !week.is_empty() {
-            let name = person
-                .shown
-                .display_name
-                .clone()
-                .unwrap_or_else(|| person.shown.username.clone());
-            people.push((name, week));
-        }
-    }
-    people.sort_by_key(|(name, w)| (-(w.episodes + w.films), name.clone()));
-
-    // Episodes of what is followed airing this week, the first by day.
-    let ahead: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT t.name
-           FROM episode e
-           JOIN title t ON t.id = e.title_id
-           JOIN library_entry l ON l.title_id = t.id AND l.user_id = ?1
-          WHERE t.kind = 'tv' AND {followed} AND e.season_number > 0
-            AND e.air_date >= ?2 AND e.air_date < ?3
-          ORDER BY e.air_date, COALESCE(e.air_at, ''), t.name",
-        followed = crate::release::FOLLOWED
-    )))
+    let (episodes, films, minutes): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(w.episode_id),
+                COUNT(CASE WHEN w.episode_id IS NULL AND t.kind = 'movie' THEN 1 END),
+                COALESCE(SUM(CASE WHEN w.episode_id IS NOT NULL THEN COALESCE(e.runtime, 0)
+                                  WHEN t.kind = 'movie' THEN COALESCE(t.runtime, 0)
+                                  ELSE 0 END), 0)
+           FROM watch_event w
+           JOIN title t ON t.id = w.title_id
+           LEFT JOIN episode e ON e.id = w.episode_id
+          WHERE w.user_id = ? AND w.undated = 0 AND w.watched_at >= ? AND w.watched_at < ?",
+    )
     .bind(user_id)
-    .bind(monday.to_string())
-    .bind((monday + Duration::days(7)).to_string())
-    .fetch_all(pool)
+    .bind(&from)
+    .bind(&to)
+    .fetch_one(pool)
     .await?;
-    let first = ahead.first().map(|(name,)| name.clone());
-    let ahead = ahead.len() as i64;
-    Ok(Digest {
-        mine,
-        people,
-        ahead,
-        first,
+    let (chapters,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM chapter_read WHERE user_id = ? AND read_at >= ? AND read_at < ?",
+    )
+    .bind(user_id)
+    .bind(&from)
+    .bind(&to)
+    .fetch_one(pool)
+    .await?;
+    let top: Option<(i64, String, Option<String>)> = sqlx::query_as(
+        "SELECT t.id, t.name, t.poster_path
+           FROM watch_event w JOIN title t ON t.id = w.title_id
+          WHERE w.user_id = ? AND w.undated = 0 AND w.watched_at >= ? AND w.watched_at < ?
+          GROUP BY t.id
+          ORDER BY COUNT(*) DESC, MAX(w.watched_at) DESC, t.name
+          LIMIT 1",
+    )
+    .bind(user_id)
+    .bind(&from)
+    .bind(&to)
+    .fetch_optional(pool)
+    .await?;
+    Ok(Week {
+        episodes,
+        films,
+        chapters,
+        minutes,
+        top,
     })
 }
 
@@ -232,17 +200,32 @@ pub async fn run(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
             settle(user_id, monday);
             continue;
         }
-        let digest = gather(&state.pool, user_id, monday, zone).await?;
-        if let Some(body) = words(&digest) {
+        let week = gather(&state.pool, user_id, monday, zone).await?;
+        if let Some(body) = words(&week) {
+            let top = week
+                .top
+                .as_ref()
+                .map(|(id, name, poster)| json!({ "id": id, "name": name, "poster_path": poster }));
             let event = inbox::Event {
                 kind: inbox::DIGEST,
-                payload: json!({ "body": body }),
+                payload: json!({
+                    "body": body,
+                    "episodes": week.episodes,
+                    "films": week.films,
+                    "chapters": week.chapters,
+                    "minutes": week.minutes,
+                    "top": top,
+                }),
                 ref_key: Some(key),
                 ..Default::default()
             };
+            let said = match &week.top {
+                Some((_, name, _)) => format!("{body}\nMost watched: {name}"),
+                None => body,
+            };
             let push = json!({
                 "title": "Your week",
-                "body": body,
+                "body": said,
                 "url": "/notifications",
                 "tag": "frog-digest",
             });
@@ -285,54 +268,22 @@ mod tests {
     }
 
     #[test]
-    fn a_week_is_said_in_one_short_line() {
-        let d = Digest {
-            mine: Week {
-                episodes: 5,
-                films: 1,
-            },
-            people: vec![
-                (
-                    "Sam".into(),
-                    Week {
-                        episodes: 3,
-                        films: 0,
-                    },
-                ),
-                (
-                    "Ana".into(),
-                    Week {
-                        episodes: 0,
-                        films: 1,
-                    },
-                ),
-            ],
-            ahead: 4,
-            first: Some("Dark".into()),
-        };
-        assert_eq!(
-            words(&d).unwrap(),
-            "You watched 5 episodes and 1 film. Sam watched 3 episodes. Ana watched 1 film. \
-             4 episodes of what you follow air this week, starting with Dark."
-        );
-    }
-
-    #[test]
-    fn many_people_end_in_a_number_and_an_empty_week_says_nothing() {
+    fn a_week_is_its_figures_in_one_short_line() {
         let w = Week {
-            episodes: 1,
-            films: 0,
+            episodes: 9,
+            films: 1,
+            chapters: 0,
+            minutes: 380,
+            top: None,
         };
-        let d = Digest {
-            people: ["A", "B", "C", "D", "E"]
-                .iter()
-                .map(|n| (n.to_string(), w))
-                .collect(),
+        assert_eq!(words(&w).unwrap(), "9 episodes · 1 film · 6h 20m");
+        let read = Week {
+            chapters: 1,
             ..Default::default()
         };
-        assert!(words(&d)
-            .unwrap()
-            .ends_with("2 more people watched something too."));
-        assert_eq!(words(&Digest::default()), None);
+        assert_eq!(words(&read).unwrap(), "1 chapter");
+        assert_eq!(words(&Week::default()), None);
+        assert_eq!(duration(45), "45m");
+        assert_eq!(duration(120), "2h");
     }
 }

@@ -384,9 +384,25 @@ impl Tmdb {
             Some(detail) => detail,
             None => self.stale(&key).await?,
         };
+        let mut detail = detail;
         let has_cast = detail["credits"]["cast"]
             .as_array()
             .is_some_and(|cast| !cast.is_empty());
+        if kind != "movie" && has_cast {
+            // The episode counts come from the whole run's credits, kept
+            // apart; a show not read again since they were asked has none.
+            let run_key = self.cache_key(&format!("/tv/{id}/aggregate_credits"), &[]);
+            let run = match self.cached(&run_key).await {
+                Some(run) => Some(run),
+                None => self.stale(&run_key).await,
+            };
+            if let Some(run) = run {
+                count_episodes(
+                    &mut detail,
+                    run["cast"].as_array().map_or(&[], Vec::as_slice),
+                );
+            }
+        }
         (kind == "movie" || has_cast).then_some((detail, current))
     }
 
@@ -409,23 +425,23 @@ impl Tmdb {
             .await?;
         // A show's credits are its latest season only, and for many anime
         // that season lists nobody. The whole run's cast is in
-        // aggregate_credits; without it the show has no cast at all.
-        let empty = detail["credits"]["cast"]
-            .as_array()
-            .is_none_or(|cast| cast.is_empty());
-        if empty {
-            let whole_run = self
-                .get(
-                    &format!("/tv/{id}/aggregate_credits"),
-                    &[],
-                    Duration::hours(ttl::TV_HOURS),
-                )
-                .await;
-            if let Ok(whole_run) = whole_run {
-                let cast: Vec<Value> = whole_run["cast"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
+        // aggregate_credits: it fills a cast that came up empty, and says
+        // how many episodes each person is in ("28 eps." on the page).
+        let whole_run = self
+            .get(
+                &format!("/tv/{id}/aggregate_credits"),
+                &[],
+                Duration::hours(ttl::TV_HOURS),
+            )
+            .await;
+        if let Ok(whole_run) = whole_run {
+            let run: &[Value] = whole_run["cast"].as_array().map_or(&[], Vec::as_slice);
+            let empty = detail["credits"]["cast"]
+                .as_array()
+                .is_none_or(|cast| cast.is_empty());
+            if empty {
+                let cast: Vec<Value> = run
+                    .iter()
                     .take(60)
                     .map(|c| {
                         let mut c = c.clone();
@@ -436,6 +452,8 @@ impl Tmdb {
                 if !cast.is_empty() {
                     detail["credits"]["cast"] = Value::Array(cast);
                 }
+            } else {
+                count_episodes(&mut detail, run);
             }
         }
         Ok(detail)
@@ -646,5 +664,21 @@ impl Tmdb {
             .to_vec();
 
         Ok((content_type, bytes))
+    }
+}
+
+/// Each billed person's episode count, from the whole run's credits, on the
+/// detail's cast (`total_episode_count`, which `models::cast` reads).
+fn count_episodes(detail: &mut Value, run: &[Value]) {
+    let episodes: std::collections::HashMap<i64, i64> = run
+        .iter()
+        .filter_map(|c| Some((c["id"].as_i64()?, c["total_episode_count"].as_i64()?)))
+        .collect();
+    if let Some(cast) = detail["credits"]["cast"].as_array_mut() {
+        for c in cast.iter_mut() {
+            if let Some(n) = c["id"].as_i64().and_then(|id| episodes.get(&id)) {
+                c["total_episode_count"] = Value::from(*n);
+            }
+        }
     }
 }

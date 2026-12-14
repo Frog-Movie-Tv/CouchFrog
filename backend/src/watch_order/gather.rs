@@ -531,7 +531,8 @@ fn keys_of(rows: &[Value]) -> Vec<String> {
 
 /// The universes a title is in: a TMDB keyword many titles share that names
 /// a universe, and Wikidata's fictional universe (P1434). The two are one
-/// universe when both are there.
+/// universe when both are there. A small one (Game of Thrones and House of
+/// the Dragon in Westeros) is kept too: `decide` makes it a franchise.
 async fn universes(
     state: &AppState,
     shaky: &AtomicBool,
@@ -543,7 +544,7 @@ async fn universes(
     let seed_wd = g.wikidata.iter().find(|w| w.tmdb.as_ref() == Some(&seed));
     for u in seed_wd.map(|w| w.universes.clone()).unwrap_or_default() {
         let members = members(state, shaky, "P1434|wdt:P179", &BTreeSet::from([u.clone()])).await;
-        if members.len() < super::decide::UNIVERSE_MIN || members.len() > UNIVERSE_MOST {
+        if members.len() < 2 || members.len() > UNIVERSE_MOST {
             continue;
         }
         let name = label(state, &u)
@@ -555,6 +556,8 @@ async fn universes(
             members,
         });
     }
+    // The biggest first: a keyword extends that one.
+    found.sort_by_key(|u| std::cmp::Reverse(u.members.len()));
     let keywords = detail["keywords"]["keywords"]
         .as_array()
         .or_else(|| detail["keywords"]["results"].as_array())
@@ -792,8 +795,8 @@ async fn anime(
 
 /// One anime's relations, kept a week like AniList's other answers.
 async fn relations_of(state: &AppState, id: i64) -> AppResult<Option<Node>> {
-    // 2: with how long an episode runs.
-    let key = format!("anilist:relations:2:{id}");
+    // 3: with how long each relation runs, which tells an advert.
+    let key = format!("anilist:relations:3:{id}");
     let cached: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
             .bind(&key)

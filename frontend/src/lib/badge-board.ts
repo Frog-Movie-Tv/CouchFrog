@@ -29,6 +29,8 @@ export interface BadgeCard {
 	progress: { have: number; need: number } | null;
 	/** For one made here: what earns it on its own. */
 	condition: BadgeCondition | null;
+	/** On a ladder's card once a step is held: the next step, and how near. */
+	ahead: { name: string; progress: { have: number; need: number } | null } | null;
 }
 
 export const GROUPS: { id: BadgeGroup; label: string; about: string }[] = [
@@ -145,7 +147,8 @@ export function cards(board: BadgeBoard): BadgeCard[] {
 		day: heldDay(b),
 		held: b,
 		progress: null,
-		condition: b.condition ?? null
+		condition: b.condition ?? null,
+		ahead: null
 	}));
 	const locked = board.locked.map((b: LockedBadge): BadgeCard => ({
 		id: b.id,
@@ -164,10 +167,53 @@ export function cards(board: BadgeBoard): BadgeCard[] {
 		day: null,
 		held: null,
 		progress: b.progress,
-		condition: b.condition ?? null
+		condition: b.condition ?? null,
+		ahead: null
 	}));
 	return [...earned, ...locked];
 }
+
+/**
+ * What the board lists: each ladder as one card, its highest step held (or
+ * its first, before any), and no event badge until it is earned, since what
+ * an event will be is the event's to say.
+ */
+export function climbed(all: BadgeCard[]): BadgeCard[] {
+	const steps = new Map<string, BadgeCard[]>();
+	for (const c of all) {
+		if (c.ladder == null || c.step == null) continue;
+		const list = steps.get(c.ladder) ?? [];
+		list.push(c);
+		steps.set(c.ladder, list);
+	}
+	const out: BadgeCard[] = [];
+	const placed = new Set<string>();
+	for (const c of all) {
+		if (c.group === 'events' && !c.earned) continue;
+		if (c.ladder == null || c.step == null) {
+			out.push(c);
+			continue;
+		}
+		if (placed.has(c.ladder)) continue;
+		placed.add(c.ladder);
+		const ladder = [...(steps.get(c.ladder) ?? [])].sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
+		const held = ladder.filter((s) => s.earned).at(-1);
+		if (!held) {
+			out.push(ladder[0] ?? c);
+			continue;
+		}
+		const next = ladder.find((s) => !s.earned && (s.step ?? 0) > (held.step ?? 0));
+		out.push({
+			...held,
+			ahead: next ? { name: next.name, progress: next.progress } : null
+		});
+	}
+	return out;
+}
+
+/** Event badges nobody has shown yet: left out of the board and its total. */
+export const secret = (all: BadgeCard[]) =>
+	all.filter((c) => c.group === 'events' && !c.earned).length;
 
 /** How far along a card is: 1 for earned, 0 to 1 for one counted in steps. */
 export function share(card: BadgeCard): number {
@@ -192,7 +238,8 @@ export function narrow(all: BadgeCard[], { show, group, query }: Narrow): BadgeC
 	const words = fold(query).split(/\s+/).filter(Boolean);
 	return all.filter((c) => {
 		if (show === 'earned' && !c.earned) return false;
-		if (show === 'locked' && c.earned) return false;
+		// A ladder with steps still to climb is still to come as well.
+		if (show === 'locked' && c.earned && !c.ahead) return false;
 		if (group !== 'all' && c.group !== group) return false;
 		if (!words.length) return true;
 		const text = fold(

@@ -141,18 +141,13 @@
 		min-width: 0;
 	}
 
-	/* Each shelf's light washes up the wall from its lit edge. */
+	/* No wash up the wall: drawn per cell it stopped where the titles did,
+	   a box behind them on a light page. */
 	.cell {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
 		padding-top: 30px;
-		background: linear-gradient(
-				to top,
-				color-mix(in srgb, var(--shelf-lit, var(--accent)) 12%, transparent),
-				transparent 55%
-			)
-			top / 100% calc(100% - 66px) no-repeat;
 	}
 
 	.book {
@@ -212,15 +207,11 @@
 		height: calc(var(--size) * 1.05);
 		margin-top: calc(var(--size) * 0.45);
 		border-radius: 8px 8px 2px 2px;
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 55%, #000),
-			color-mix(in srgb, var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg))) 85%, #fff) 45%,
-			var(--glow, color-mix(in srgb, var(--text) 34%, var(--bg)))
-		);
+		/* The shelf's own material, never a colour of its own. */
+		background: var(--shelf-top, var(--line-strong));
 		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.35),
-			0 10px 20px -8px rgb(0 0 0 / 0.8);
+			inset 0 1px 0 var(--shine),
+			0 10px 20px -10px rgb(0 0 0 / 0.45);
 	}
 
 	/* Each cell carries its piece of the shelf; side by side they read as one,
@@ -231,6 +222,30 @@
 		margin-top: 0;
 	}
 
+	/* The plank is one set of layers, drawn the same under a title and on
+	   the stretch that runs past the row to its edges, so no seam shows
+	   where one ends: a catch of light, the top, the shelf's lit edge, the
+	   face, and a darker lip along the bottom. No shadow: shadows of pieces
+	   laid side by side darken where they meet. */
+	.ledge,
+	.first .ledge::before,
+	.last .ledge::after {
+		background:
+			linear-gradient(var(--shine), var(--shine)) top / 100% 1px no-repeat,
+			var(--shelf-top, var(--line-strong)) top / 100% 8px no-repeat,
+			linear-gradient(
+					color-mix(in srgb, var(--shelf-lit, var(--accent)) 45%, transparent),
+					color-mix(in srgb, var(--shelf-lit, var(--accent)) 45%, transparent)
+				)
+				0 8px / 100% 2px no-repeat,
+			linear-gradient(
+					color-mix(in srgb, var(--text) 14%, transparent),
+					color-mix(in srgb, var(--text) 14%, transparent)
+				)
+				bottom / 100% 2px no-repeat,
+			var(--shelf-face, var(--bg-elev-2)) bottom / 100% calc(100% - 8px) no-repeat;
+	}
+
 	.first .ledge::before,
 	.last .ledge::after {
 		content: '';
@@ -238,10 +253,6 @@
 		top: 0;
 		bottom: 0;
 		width: 2000px;
-		background:
-			var(--shelf-top, none) top / 100% 8px no-repeat,
-			var(--shelf-face, var(--bg-elev-2)) bottom / 100% calc(100% - 8px) no-repeat;
-		box-shadow: 0 18px 28px -16px rgb(0 0 0 / 0.6);
 	}
 
 	.first .ledge::before {
@@ -254,30 +265,23 @@
 
 	.top {
 		height: 8px;
-		background: var(--shelf-top, var(--line-strong));
-		box-shadow: inset 0 1px 0 var(--shine);
 	}
 
 	.front {
 		position: relative;
 		display: flex;
-		min-height: 58px;
+		/* One height for every shelf, whatever its names say: a long name or
+		   "371 episodes left" never pushes the plank down. */
+		height: 58px;
 		padding: 7px 6px 8px;
-		background: var(--shelf-face, var(--bg-elev-2));
-		box-shadow: 0 18px 28px -16px rgb(0 0 0 / 0.6);
 	}
 
-	/* The lit edge along the shelf, as on the Shelves page. */
-	.front::before {
+	/* A smart shelf's glint runs along the lit edge. */
+	.sheen .front::before {
 		content: '';
 		position: absolute;
 		inset: 0 0 auto;
 		height: 2px;
-		background: var(--shelf-lit, var(--accent));
-		opacity: 0.4;
-	}
-
-	.sheen .front::before {
 		background: linear-gradient(
 			90deg,
 			transparent 0 38%,
@@ -327,6 +331,13 @@
 		white-space: nowrap;
 	}
 
+	.card > span {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.card em {
 		font-style: normal;
 	}
@@ -348,8 +359,8 @@
 	   `Ledge.svelte` draws it), with its titles' names under it, so an opened
 	   shelf looks as it did in the bookcase. */
 	@media (max-width: 720px) {
-		.cell {
-			background-size: 100% calc(100% - 52px);
+		.ledge {
+			background: none;
 		}
 
 		.first .ledge::before,

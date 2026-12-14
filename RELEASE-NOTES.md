@@ -24,8 +24,61 @@ In progress.
   the order you need them: the story, where it sits, where to watch,
   episodes, cast, trailers, then the details, grouped, with the key crew
   first.
+- **Tick from Home.** Continue watching marks the next episode with one
+  tap, and says how many are left and when you last watched.
+- **Episode ratings at a glance.** A show's page has a grid of every
+  episode's score by season, with your watched ones marked, and a row per
+  season with how far you are and its average.
+- **Rewind.** Your year in review, from Stats: pick a year, then a month,
+  for the hours, the episodes and films and what took most of it, with
+  your year's picture to save and share.
+- **Acrylic.** Every see-through pane and bar has a fine frosted grain, and
+  Settings → Appearance makes the panes as clear as you like.
+- **A new accent.** Buttons, links and highlights are a soft violet.
 
 ### Improvements
+
+- Home has a Coming up column beside Continue watching on a wide screen.
+- A title's page says how many people here keep it, are watching it now and
+  have finished it.
+- Premieres and finales are marked on a show's episodes, in the Calendar and
+  on Airing.
+- Episodes sit in two columns on a wide screen.
+- The cast shows how many episodes each actor is in.
+- Library posters say how many new episodes are out and what is next, and a
+  New chip shows only the shows with new episodes.
+- Trending starts with this week's top ten, ranked.
+- The Calendar's agenda reads by day: Tonight, Tomorrow, then the days of
+  the week.
+- Your week is only about you: what you watched and what you watched most.
+- A badge that climbs, such as films watched, is one card at its highest
+  step, with how far there is to the next; a new step is announced as the
+  badge going up. Event badges stay a surprise until they are earned.
+- Glow takes any colour from the colour picker, beside the ready-made ones.
+- On a phone, a tablet or a computer that can install it, a note offers to
+  put the app on the home screen, with the steps for your browser, on Home
+  once you have come back a few times. Settings → Connections has it too.
+- A long show lists five seasons around where you are, with the rest one
+  tap away, and its episode ratings scroll in a box of their own. Ratings
+  can be hidden again, and stay as you left them.
+- Watched episodes in the ratings stand out in the accent.
+- Coming up has more room beside Continue watching.
+- Library posters' labels are smaller, and New sits beside the statuses as
+  a switch that narrows whichever one you pick.
+- Based on lists a story once, by its first book in a series, with other
+  films and shows made from it under Also adapted as.
+- A small universe of a few titles joins the watch order, and adverts and
+  promotional clips are left out.
+- A watch order shows within seconds the first time a title is opened, and
+  opens as a sheet lit by the title's poster, with how far you are and
+  the order drawn as a path.
+- The Events page says when events are hidden from Home, with a button to
+  bring them back, and fits a phone.
+- The browser extension wears the new logo and accent.
+- Settings → Home can hide every event, with its reminders; so can an
+  event's own menu.
+- Shelves keep one height, however long a title's name.
+- Theme names stand on their own, and the notification settings say less.
 
 - A show's episodes can be read in other orders, such as DVD or absolute
   numbering, from the Episodes heading.
@@ -44,6 +97,13 @@ In progress.
 
 - An anime appears once in search, with the name and poster it has
   everywhere else.
+- The New chip in the Library no longer disappears after picking another
+  status.
+- Shelves look right on light themes.
+- The Calendar on a phone is no longer blurred.
+- The Library's heading no longer runs under its buttons on a phone.
+- Based on no longer lists the same book twice, a foreign edition, or a
+  book a film was never made from.
 
 ## [2.1.0] — Rain Frog — 2026-12-12
 

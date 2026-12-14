@@ -188,7 +188,8 @@
 			onclick={add}
 		>
 			<Icon name="plus" size={16} />
-			{#if out}Add<span class="roomy">&nbsp;to library</span>{:else}Add to Watchlist{/if}
+			<!-- One flex item, so the button's gap never falls inside the words. -->
+			{#if out}<span>Add <span class="roomy">to library</span></span>{:else}Add to Watchlist{/if}
 			{#if !tap && out}<Icon name="chevron-down" size={14} />{/if}
 		</button>
 		{#if out}

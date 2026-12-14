@@ -2,7 +2,8 @@
  * What the watch order card and view draw, from what `/api/t/{id}/watch-order`
  * answers. Pure, so `tests/watch-order.test.mjs` runs it without a page.
  */
-import type { Franchise, OrderEntry, OrderForm, SearchItem } from './types';
+import { sameTitle, type TitleRef } from './titles';
+import type { Franchise, Kind, OrderEntry, OrderForm, SearchItem, SourceMaterial } from './types';
 
 /** The word under an entry on the card: yours, in that order. */
 export type Mark = 'here' | 'watched' | 'next' | null;
@@ -134,17 +135,33 @@ export function progress(f: Franchise): number {
 }
 
 /** The one line under the card for what hangs off the main line and what it came from. */
-export function besideLine(f: Franchise): { extras: string[]; source: string | null } {
-	const extras = f.entries
-		.filter((e) => e.role === 'spin-off' || e.role === 'special')
-		.map((e) => e.name);
-	const source = f.source_material[0];
+/** A franchise's source as a reference to link, by its manga or book id. */
+export function sourceRef(s: SourceMaterial): TitleRef & { name: string; year: number | null } {
+	const kind: Kind = s.anilist_id ? 'manga' : 'book';
 	return {
-		extras: extras.slice(0, 2),
-		source: source
-			? `${source.name} (${source.form}${source.year ? `, ${source.year}` : ''})`
-			: null
+		id: s.id ?? undefined,
+		kind,
+		anilist_id: s.anilist_id,
+		openlibrary_id: s.openlibrary_id,
+		name: s.name,
+		year: s.year
 	};
+}
+
+/** Whether a title is one of a franchise's entries. */
+export function inOrder(f: Franchise | null | undefined, t: TitleRef): boolean {
+	if (!f) return false;
+	return f.entries.some((e) =>
+		sameTitle(
+			{
+				id: e.id ?? undefined,
+				kind: e.kind as Kind,
+				tmdb_id: e.tmdb_id ?? undefined,
+				anilist_id: e.anilist_id ?? undefined
+			},
+			t
+		)
+	);
 }
 
 /** Each row the full view lists, in the order chosen; recaps go to their own group. */

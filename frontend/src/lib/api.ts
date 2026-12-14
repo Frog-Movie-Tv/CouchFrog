@@ -4,6 +4,9 @@ import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
 	TitleMerge,
+	Rewind,
+	Keepers,
+	ScoreSeason,
 	AdminBadge,
 	BadgeCondition,
 	BadgeUpload,
@@ -217,6 +220,8 @@ export interface LibraryAnswer {
 	counts: Partial<Record<Status, number>>;
 	/** Every genre in the library, whatever is filtered. */
 	genres: string[];
+	/** Your own library only: how many have new episodes (the New chip). */
+	fresh?: number;
 }
 
 export interface LibraryQuery {
@@ -228,6 +233,8 @@ export interface LibraryQuery {
 	q?: string;
 	favourite?: boolean;
 	rewatched?: boolean;
+	/** Your own library only, answered in the browser: shows with new episodes. */
+	fresh?: boolean;
 	sort?: 'added' | 'updated' | 'name' | 'rating' | 'release' | 'last_watched';
 	order?: 'asc' | 'desc';
 	limit?: number;
@@ -534,6 +541,8 @@ export const api = {
 	titleBackdrops: (kind: Kind, tmdbId: number) =>
 		get<{ backdrops: string[] }>(`/api/search/backdrops/${kind}/${tmdbId}`),
 	scores: (id: number) => get<TitleScores>(`/api/t/${id}/scores`),
+	keepers: (id: number) => get<Keepers>(`/api/t/${id}/keepers`),
+	episodeScores: (id: number) => get<{ seasons: ScoreSeason[] }>(`/api/t/${id}/episode-scores`),
 	trending: (list: 'trending' | 'top' = 'trending', page = 1) =>
 		get<{ results: SearchItem[]; next_page?: number | null }>(
 			`/api/discover/trending${qs({ list: list === 'top' ? 'top' : undefined, page: page > 1 ? page : undefined })}`
@@ -566,13 +575,20 @@ export const api = {
 		),
 	activity: () => get<{ items: ActivityItem[] }>('/api/home/activity'),
 
-	events: () => get<{ events: EventSummary[] }>('/api/events'),
+	events: () => get<{ events: EventSummary[]; all_hidden?: boolean }>('/api/events'),
 	event: (slug: string) => get<EventPage>(`/api/events/${encodeURIComponent(slug)}`),
 	/** Off Home and no reminders; the page stays. */
 	hideEvent: (slug: string) =>
 		send<{ hidden: boolean }>('PUT', `/api/events/${encodeURIComponent(slug)}/hidden`, {}),
 	showEvent: (slug: string) =>
 		send<{ hidden: boolean }>('DELETE', `/api/events/${encodeURIComponent(slug)}/hidden`),
+	/** Every event, now and to come, off Home and quiet; or all back. */
+	hideAllEvents: (hidden: boolean) =>
+		send<{ all_hidden: boolean }>(
+			hidden ? 'PUT' : 'DELETE',
+			'/api/events-hidden',
+			hidden ? {} : undefined
+		),
 	/** The confetti played here; `first` is false when another device played it. */
 	eventSeen: (slug: string) =>
 		send<{ first: boolean }>('POST', `/api/events/${encodeURIComponent(slug)}/seen`, {}),
@@ -704,6 +720,9 @@ export const api = {
 		get<AiringDay>(`/api/airing/day${qs({ ...filters, date, offset, tz: viewerZone() })}`),
 	fullStats: (year?: number) => get<FullStats>(`/api/stats${qs({ year })}`),
 	/** Days, streaks and people for the titles a pick on Stats keeps. */
+	/** All time, a year, or a month of one. */
+	rewind: (year?: number, month?: number) =>
+		get<Rewind>(`/api/stats/rewind${year ? `?year=${year}${month ? `&month=${month}` : ''}` : ''}`),
 	statsNarrow: (
 		half: 'watching' | 'manga' | 'books',
 		ids: number[],

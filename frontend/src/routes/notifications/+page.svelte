@@ -7,6 +7,7 @@
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import LoadMore from '#lib/components/LoadMore.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
 	import { relativeDate } from '#lib/format';
@@ -244,6 +245,27 @@
 
 	const unread = $derived(items.some((i) => !i.read) || inbox.unread > 0);
 
+	/** A Monday note's figures, for the ones that carry them. */
+	function week(n: Notice) {
+		const p = (n.payload ?? {}) as Record<string, unknown>;
+		if (n.kind !== 'digest' || typeof p.episodes !== 'number') return null;
+		const num = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : 0);
+		const figures: { n: string; label: string }[] = [];
+		const add = (count: number, one: string, many: string) => {
+			if (count > 0) figures.push({ n: String(count), label: count === 1 ? one : many });
+		};
+		add(num('episodes'), 'episode', 'episodes');
+		add(num('films'), 'film', 'films');
+		add(num('chapters'), 'chapter', 'chapters');
+		const minutes = num('minutes');
+		if (minutes > 0) {
+			const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+			figures.push({ n: h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`, label: 'watched' });
+		}
+		const top = p.top as { id: number; name: string; poster_path: string | null } | null;
+		return { figures, top: top && typeof top.name === 'string' ? top : null };
+	}
+
 	/** What one line says, and where it leads. */
 	function line(n: Notice): { text: string; detail?: string; href: string | null; icon: IconName } {
 		const who = n.actor ? personName(n.actor) : 'Someone';
@@ -269,11 +291,17 @@
 				if (p.earned) {
 					const count = typeof p.count === 'number' ? p.count : 1;
 					const names = Array.isArray(p.names) ? (p.names as string[]) : [];
+					// Steps up a ladder: the same badge, climbing.
+					const up = typeof p.up === 'number' ? p.up : 0;
 					return {
 						text:
 							count === 1
-								? `You earned ${text('name') ?? 'a badge'}`
-								: `You earned ${count} badges`,
+								? up
+									? `Your badge went up to ${text('name') ?? 'its next step'}`
+									: `You earned ${text('name') ?? 'a badge'}`
+								: up === count
+									? `${count} of your badges went up`
+									: `You earned ${count} badges`,
 						detail: count === 1 ? undefined : names.join(', '),
 						href: text('username')
 							? `/people/${encodeURIComponent(text('username')!)}/badges`
@@ -329,8 +357,9 @@
 			case 'digest':
 				return {
 					text: 'Your week',
-					detail: text('body'),
-					href: '/activity',
+					// A week written before its figures were kept says it in words.
+					detail: week(n) ? undefined : text('body'),
+					href: '/stats',
 					icon: 'calendar'
 				};
 		}
@@ -413,7 +442,7 @@
 			<Empty
 				art="rest"
 				title="Nothing yet"
-				hint="New episodes, recommendations and badges show up here. Recommend a title from its page."
+				hint="New episodes, badges and recommendations land here."
 			>
 				<a class="btn primary" href="/library">Open library</a>
 			</Empty>
@@ -424,6 +453,7 @@
 					<ul class="list-pane notices">
 						{#each group.items as n (n.id)}
 							{@const said = line(n)}
+							{@const figures = week(n)}
 							<li
 								class:unread={!n.read}
 								class:moving={swiping?.id === n.id && swiping.sideways}
@@ -446,8 +476,10 @@
 								}}
 							>
 								<svelte:element this={said.href ? 'a' : 'div'} class="notice" href={said.href}>
-									<span class="art">
-										{#if n.kind === 'badge' && typeof n.payload?.picture === 'string'}
+									<span class="art" class:mark={n.kind === 'digest'}>
+										{#if n.kind === 'digest'}
+											<Logo size={30} />
+										{:else if n.kind === 'badge' && typeof n.payload?.picture === 'string'}
 											<img class="badge-art" src={n.payload.picture} alt="" loading="lazy" />
 										{:else if n.title?.poster_path}
 											<img src={img(n.title.poster_path, 'w92')} alt="" loading="lazy" />
@@ -460,6 +492,21 @@
 									<span class="words">
 										<strong>{said.text}</strong>
 										{#if said.detail}<span class="detail">{said.detail}</span>{/if}
+										{#if figures}
+											<span class="figures">
+												{#each figures.figures as f (f.label)}
+													<span class="figure"><b>{f.n}</b> {f.label}</span>
+												{/each}
+											</span>
+											{#if figures.top}
+												<span class="top">
+													{#if figures.top.poster_path}
+														<img src={img(figures.top.poster_path, 'w92')} alt="" loading="lazy" />
+													{/if}
+													<span>Most watched <b>{figures.top.name}</b></span>
+												</span>
+											{/if}
+										{/if}
 									</span>
 									<time class="faint" datetime={n.created_at}>{relativeDate(n.created_at)}</time>
 								</svelte:element>
@@ -541,6 +588,7 @@
 		position: relative;
 		touch-action: pan-y;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 	}
 
 	.notices li.moving {
@@ -646,6 +694,57 @@
 	.detail {
 		font-size: 0.8rem;
 		color: var(--text-dim);
+	}
+
+	/* The Monday note: the mascot, then the week's figures as a row of
+	   small tiles and the title watched most. */
+	.art.mark {
+		background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev-2));
+	}
+
+	.figures {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 6px;
+	}
+
+	.figure {
+		padding: 4px 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-pill);
+		background: var(--bg-elev-2);
+		font-size: 0.78rem;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.figure b {
+		color: var(--text);
+		font-weight: 700;
+	}
+
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 8px;
+		font-size: 0.8rem;
+		color: var(--text-dim);
+		min-width: 0;
+	}
+
+	.top img {
+		flex: none;
+		width: 22px;
+		height: 33px;
+		border-radius: 4px;
+		object-fit: cover;
+	}
+
+	.top b {
+		color: var(--text);
+		font-weight: 600;
 	}
 
 	time {

@@ -58,7 +58,7 @@
 	import { titleMenu } from '#lib/menus';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import { plural, relativeDate, runtime, year } from '#lib/format';
+	import { episodeCode, plural, relativeDate, runtime, year } from '#lib/format';
 	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -112,6 +112,8 @@
 	let term = $state(start.get('q') ?? '');
 	let favourite = $state(start.has('favourite'));
 	let rewatched = $state(start.has('rewatched'));
+	/** Shows with episodes out this week and not watched: your own library only. */
+	let fresh = $state(start.has('new'));
 	let sort = $state<Sort>(startSort);
 	let order = $state<Order>(orderFrom(start, startSort));
 
@@ -137,9 +139,36 @@
 	const kindChosen = $derived(kind !== 'all');
 	const counts = $derived(answer?.counts ?? {});
 	const everyStatus = $derived(Object.values(counts).reduce((n, c) => n + (c ?? 0), 0));
+	/** The New chip: your own films and shows, once something is new or it is on. */
+	const freshCount = $derived(answer && 'fresh' in answer ? (answer.fresh ?? 0) : 0);
+	// Offered while anything at all is new, so choosing another status never
+	// takes the chip away; its number is what that status holds.
+	const freshAll = $derived(
+		answer && 'freshAll' in answer ? Number(answer.freshAll ?? freshCount) : freshCount
+	);
+	const offersNew = $derived(!owner && !books && (freshAll > 0 || fresh));
+
+	/** A show's corner: new this week, else what is left to watch while watching it. */
+	function tagOf(item: SharedItem): string | null {
+		if (owner || item.kind !== 'tv') return null;
+		const own = item as LibraryItem;
+		if ((own.new_episodes ?? 0) > 0) return `${own.new_episodes} new`;
+		const left = item.total_episodes - item.watched_episodes;
+		return item.entry?.status === 'watching' && left > 0 ? `${left} left` : null;
+	}
+
+	/** "17/28 · Next S02E05" under a show you are part way through. */
+	function whereOf(item: SharedItem): string | null {
+		if (owner || item.kind !== 'tv' || item.total_episodes <= 0 || item.watched_episodes <= 0)
+			return null;
+		const own = item as LibraryItem;
+		const count = `${item.watched_episodes}/${item.total_episodes}`;
+		const next = own.next_episode;
+		return next ? `${count} · Next ${episodeCode(next.season, next.episode)}` : count;
+	}
 
 	const filtered = $derived(
-		status !== 'all' || kindChosen || genre !== '' || name !== '' || favourite || rewatched
+		status !== 'all' || kindChosen || genre !== '' || name !== '' || favourite || rewatched || fresh
 	);
 
 	/** Nothing in it yet, and nothing filtered: no filters to offer over an empty page. */
@@ -147,8 +176,9 @@
 
 	/** How many filters are on, for the mobile button's badge. */
 	const activeCount = $derived(
-		[status !== 'all', kindChosen, genre !== '', name !== '', favourite, rewatched].filter(Boolean)
-			.length
+		[status !== 'all', kindChosen, genre !== '', name !== '', favourite, rewatched, fresh].filter(
+			Boolean
+		).length
 	);
 
 	/** The library holds what is watched; the bookshelf what is read. */
@@ -214,6 +244,7 @@
 		if (name) pairs.push(['q', name]);
 		if (favourite) pairs.push(['favourite', '1']);
 		if (rewatched) pairs.push(['rewatched', '1']);
+		if (fresh && !owner) pairs.push(['new', '1']);
 		if (sort !== 'added') pairs.push(['sort', sort]);
 		if (order !== naturalOrder(sort)) pairs.push(['order', order]);
 		const text = new URLSearchParams(pairs).toString();
@@ -229,6 +260,7 @@
 			q: name || undefined,
 			favourite: favourite || undefined,
 			rewatched: rewatched || undefined,
+			fresh: (!owner && fresh) || undefined,
 			sort,
 			order
 		};
@@ -312,6 +344,7 @@
 		term = params.get('q') ?? '';
 		favourite = params.has('favourite');
 		rewatched = params.has('rewatched');
+		fresh = params.has('new');
 		sort = SORTS.find((s) => s === params.get('sort')) ?? 'added';
 		order = orderFrom(params, sort);
 	});
@@ -424,6 +457,7 @@
 		term = '';
 		favourite = false;
 		rewatched = false;
+		fresh = false;
 	}
 
 	function chooseSort(value: string) {
@@ -562,8 +596,8 @@
 		</div>
 		<div class="head-tools">
 			{#if !owner && items.length && !editing}
-				<button class="btn ghost" onclick={() => (editing = true)}>
-					<Icon name="pencil" size={15} /> Edit
+				<button class="btn ghost edit" aria-label="Edit" onclick={() => (editing = true)}>
+					<Icon name="pencil" size={15} /> <span class="edit-word">Edit</span>
 				</button>
 			{/if}
 			<div class="menu-wrap" class:gone={owner || books}>
@@ -655,6 +689,18 @@
 					</button>
 				{/each}
 			</div>
+			{#if offersNew}
+				<button
+					class="chip new-toggle"
+					class:on={fresh}
+					aria-pressed={fresh}
+					onclick={() => (fresh = !fresh)}
+				>
+					<Icon name="sparkle" size={15} />
+					New
+					{#if freshCount}<span class="n">{freshCount}</span>{/if}
+				</button>
+			{/if}
 
 			<div class="tools">
 				<label class="find">
@@ -746,6 +792,18 @@
 							{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 						</button>
 					{/each}
+					{#if offersNew}
+						<button
+							class="chip"
+							class:on={fresh}
+							aria-pressed={fresh}
+							onclick={() => (fresh = !fresh)}
+						>
+							<Icon name="sparkle" size={15} />
+							New
+							{#if freshCount}<span class="n">{freshCount}</span>{/if}
+						</button>
+					{/if}
 				</div>
 
 				<label class="field">
@@ -856,6 +914,8 @@
 					total={item.total_episodes}
 					rewatches={item.rewatches}
 					together={item.watched_with}
+					tag={tagOf(item)}
+					where={whereOf(item)}
 				/>
 			{/each}
 		</Grid>
@@ -1036,6 +1096,30 @@
 		color: var(--text);
 	}
 
+	/* On a phone both halves and the tools share one line: the names come
+	   down a size and Edit keeps only its pencil, so nothing runs under. */
+	@media (max-width: 520px) {
+		.halves {
+			gap: 14px;
+		}
+
+		.halves a {
+			font-size: 1.55rem;
+		}
+
+		.lib-title {
+			flex: none;
+		}
+
+		.edit-word {
+			display: none;
+		}
+
+		.edit {
+			padding-inline: 11px;
+		}
+	}
+
 	.total {
 		font-size: 0.95rem;
 		font-weight: 600;
@@ -1054,7 +1138,9 @@
 		margin-bottom: 28px;
 	}
 
+	/* The chips keep their width; the tools wrap under them first. */
 	.status-filter {
+		flex: 0 0 auto;
 		overflow-x: auto;
 		scrollbar-width: none;
 		max-width: 100%;
@@ -1064,7 +1150,9 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		flex: 1 1 360px;
+		/* As wide as its own tools: when they and the chips do not fit
+		   side by side, they go under, never over the chips. */
+		flex: 1 0 auto;
 		justify-content: flex-end;
 		min-width: 0;
 	}
@@ -1194,9 +1282,35 @@
 	}
 
 	.chip .n {
-		font-size: 0.74rem;
-		opacity: 0.75;
+		font-size: 0.7rem;
+		opacity: 0.7;
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* New is a switch beside the statuses, not one of them: it narrows
+	   whichever status is chosen. */
+	.new-toggle {
+		flex: none;
+		/* Beside the statuses it narrows, the tools after. */
+		margin-right: auto;
+		margin-left: -8px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 7px 13px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-pill);
+		background: var(--bg-elev);
+		color: var(--text-dim);
+		font-size: 0.84rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.new-toggle.on {
+		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+		background: var(--accent-soft);
+		color: var(--text);
 	}
 
 	.btn.on {
@@ -1339,6 +1453,7 @@
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 	}
 
 	.list a:hover {
@@ -1430,6 +1545,7 @@
 		border-radius: 50%;
 		border: 2px solid var(--line-strong);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--accent-ink);
 	}
 

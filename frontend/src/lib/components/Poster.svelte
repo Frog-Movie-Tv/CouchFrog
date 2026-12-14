@@ -43,6 +43,10 @@
 		together?: Mate[];
 		/** The picture alone, for a shelf whose edge carries the words. */
 		bare?: boolean;
+		/** A word on the picture's corner: "1 new", "2 to watch". */
+		tag?: string | null;
+		/** Where you are in it, under the name: "17/28 · Next S02E05". */
+		where?: string | null;
 		/**
 		 * One of the first cards of a list that is the page: its picture is
 		 * asked for at once, ahead of the rest. A lazy picture waits for
@@ -72,6 +76,8 @@
 		menu,
 		together = [],
 		bare = false,
+		tag = null,
+		where = null,
 		first = false,
 		...rest
 	}: Props = $props();
@@ -178,6 +184,10 @@
 			<span class="score"><Score value={rating} /></span>
 		{/if}
 
+		{#if tag && selected === undefined}
+			<span class="tag" class:fresh={tag.endsWith('new')}>{tag}</span>
+		{/if}
+
 		{#if progress > 0 && progress < 100 && show.showProgress}
 			<div class="progress"><i style:width="{progress}%"></i></div>
 		{/if}
@@ -208,6 +218,9 @@
 						>
 					{/if}
 				</span>
+			{/if}
+			{#if where && show.showProgress}
+				<span class="where">{where}</span>
 			{/if}
 			{#if together.length}
 				<span class="with" title={withLine(together)}>
@@ -400,6 +413,40 @@
 		background: rgba(10, 10, 14, 0.8);
 		border: 1px solid rgba(255, 255, 255, 0.14);
 		color: #fff;
+	}
+
+	/* New episodes, or what is left: top left, out of the kind's corner. */
+	.tag {
+		position: absolute;
+		top: 6px;
+		left: 6px;
+		padding: 1px 6px;
+		border-radius: var(--radius-pill);
+		font-size: 0.62rem;
+		font-weight: 650;
+		line-height: 1.5;
+		letter-spacing: 0.01em;
+		background: rgba(10, 10, 14, 0.55);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+		color: #fff;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.tag.fresh {
+		background: var(--accent);
+		border-color: transparent;
+		color: var(--accent-ink);
+	}
+
+	.where {
+		overflow: hidden;
+		font-size: 0.74rem;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.progress {

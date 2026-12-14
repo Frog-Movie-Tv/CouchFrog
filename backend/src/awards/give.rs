@@ -206,11 +206,14 @@ pub async fn settle(
     for e in &given {
         let mut evidence = serde_json::to_value(&e.evidence).unwrap_or_else(|_| json!({}));
         evidence["run"] = json!(run);
+        // A ladder's next step takes the place of the one below it, worn
+        // beside the name or not as that one was.
+        let below = below_on_ladder(pool, user_id, &e.key, &id_of).await?;
         sqlx::query(
             "INSERT INTO badge_award (user_id, badge_id, awarded_at, awarded_by, shown, position,
                                       earned_on, evidence, rule_version)
-             VALUES (?1, ?2, ?3, NULL, 1,
-                     COALESCE((SELECT MAX(position) FROM badge_award WHERE user_id = ?1), -1) + 1,
+             VALUES (?1, ?2, ?3, NULL, COALESCE(?7, 1),
+                     COALESCE(?8, (SELECT MAX(position) FROM badge_award WHERE user_id = ?1) + 1, 0),
                      ?4, ?5, ?6)
              ON CONFLICT (user_id, badge_id) DO NOTHING",
         )
@@ -220,24 +223,55 @@ pub async fn settle(
         .bind(e.on.to_string())
         .bind(evidence.to_string())
         .bind(RULE_VERSION)
+        .bind(below.map(|b| b.0))
+        .bind(below.map(|b| b.1))
         .execute(pool)
         .await?;
         out.given.push(e.key.clone());
     }
     if !given.is_empty() {
-        // The badge's own words: an event's are only in its row.
-        let mut told: Vec<(String, String)> = Vec::new();
+        // A ladder is one badge that climbs: only its highest new step is
+        // told, and as a step up when a lower one was already held.
+        let step_of = |key: &str| catalogue::get(key).and_then(|c| c.step.as_ref());
+        let mut held_top: HashMap<&str, usize> = HashMap::new();
+        for r in held.iter().filter(|r| automatic(r)) {
+            if let Some(step) = r.1.as_deref().and_then(step_of) {
+                let top = held_top.entry(step.ladder.as_str()).or_insert(step.index);
+                *top = (*top).max(step.index);
+            }
+        }
+        let mut given_top: HashMap<&str, usize> = HashMap::new();
         for e in &given {
+            if let Some(step) = step_of(&e.key) {
+                let top = given_top.entry(step.ladder.as_str()).or_insert(step.index);
+                *top = (*top).max(step.index);
+            }
+        }
+        let mut told: Vec<Told> = Vec::new();
+        let mut first = None;
+        for e in &given {
+            let up = match step_of(&e.key) {
+                Some(step) if given_top.get(step.ladder.as_str()) != Some(&step.index) => continue,
+                Some(step) => held_top
+                    .get(step.ladder.as_str())
+                    .is_some_and(|had| *had < step.index),
+                None => false,
+            };
+            // The badge's own words: an event's are only in its row.
             let row: Option<(String, Option<String>)> =
                 sqlx::query_as("SELECT name, description FROM badge WHERE id = ?")
                     .bind(id_of[&e.key])
                     .fetch_optional(pool)
                     .await?;
             if let Some((name, about)) = row {
-                told.push((name, about.unwrap_or_default()));
+                first.get_or_insert(id_of[&e.key]);
+                told.push(Told {
+                    name,
+                    about: about.unwrap_or_default(),
+                    up,
+                });
             }
         }
-        let first = given.first().and_then(|e| id_of.get(&e.key)).copied();
         tell(state, user_id, run, &told, first).await?;
     }
     Ok(out)
@@ -288,7 +322,11 @@ pub async fn settle_custom(
         .execute(pool)
         .await?;
         first.get_or_insert(badge.id);
-        told.push((badge.name, badge.description.unwrap_or_default()));
+        told.push(Told {
+            name: badge.name,
+            about: badge.description.unwrap_or_default(),
+            up: false,
+        });
     }
     if !told.is_empty() {
         tell(state, user_id, run, &told, first).await?;
@@ -296,27 +334,83 @@ pub async fn settle_custom(
     Ok(())
 }
 
+/// How the highest step held below `key` on its ladder is worn: (shown,
+/// position), or none when `key` is on no ladder or nothing below is held.
+async fn below_on_ladder(
+    pool: &SqlitePool,
+    user_id: i64,
+    key: &str,
+    id_of: &HashMap<String, i64>,
+) -> AppResult<Option<(bool, i64)>> {
+    let Some(step) = catalogue::get(key).and_then(|c| c.step.as_ref()) else {
+        return Ok(None);
+    };
+    let lower: Vec<i64> = catalogue::ladder(&step.ladder)
+        .filter(|c| c.step.as_ref().is_some_and(|s| s.index < step.index))
+        .filter_map(|c| id_of.get(&c.key).copied())
+        .collect();
+    for id in lower.into_iter().rev() {
+        let worn: Option<(bool, i64)> = sqlx::query_as(
+            "SELECT shown, position FROM badge_award WHERE user_id = ? AND badge_id = ?",
+        )
+        .bind(user_id)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+        if worn.is_some() {
+            return Ok(worn);
+        }
+    }
+    Ok(None)
+}
+
 pub fn ref_key(user_id: i64, run: i64) -> String {
     format!("badges:{user_id}:{run}")
 }
 
-/// One notification for a run, however many it gave, as (name, about),
-/// drawn with the first badge's own picture.
+/// A badge a run tells about.
+struct Told {
+    name: String,
+    about: String,
+    /// A ladder's next step, where a lower one was held.
+    up: bool,
+}
+
+/// What a run's notification says: "You earned Film Buff", "Your badge went
+/// up to Film Buff", or the count when there are several.
+fn headline(told: &[Told]) -> (String, String) {
+    match told {
+        [one] if one.up => (
+            format!("Your badge went up to {}", one.name),
+            one.about.clone(),
+        ),
+        [one] => (format!("You earned {}", one.name), one.about.clone()),
+        many => {
+            let names: Vec<&str> = many.iter().map(|t| t.name.as_str()).collect();
+            let title = if many.iter().all(|t| t.up) {
+                format!("{} of your badges went up", many.len())
+            } else {
+                format!("You earned {} badges", many.len())
+            };
+            (title, names.join(", "))
+        }
+    }
+}
+
+/// One notification for a run, however many it gave, drawn with the first
+/// badge's own picture.
 async fn tell(
     state: &AppState,
     user_id: i64,
     run: i64,
-    given: &[(String, String)],
+    given: &[Told],
     first: Option<i64>,
 ) -> AppResult<()> {
-    let names: Vec<&str> = given.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<&str> = given.iter().map(|t| t.name.as_str()).collect();
     let username = crate::badges::holder_name(&state.pool, user_id)
         .await?
         .unwrap_or_default();
-    let (title, body) = match names.as_slice() {
-        [one] => (format!("You earned {one}"), given[0].1.clone()),
-        many => (format!("You earned {} badges", many.len()), many.join(", ")),
-    };
+    let (title, body) = headline(given);
     let picture = match first {
         Some(id) => crate::badges::held_picture(&state.pool, user_id, &username, id).await?,
         None => None,
@@ -338,6 +432,8 @@ async fn tell(
                 "earned": true,
                 "count": names.len(),
                 "name": names.first(),
+                // Steps up a ladder, which the page words as "went up".
+                "up": given.iter().filter(|t| t.up).count(),
                 "names": names,
                 "username": username,
                 "picture": picture,
@@ -351,4 +447,36 @@ async fn tell(
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn told(name: &str, up: bool) -> Told {
+        Told {
+            name: name.into(),
+            about: format!("About {name}"),
+            up,
+        }
+    }
+
+    #[test]
+    fn a_step_up_a_ladder_says_it_went_up() {
+        assert_eq!(
+            headline(&[told("Film Buff", true)]).0,
+            "Your badge went up to Film Buff"
+        );
+        assert_eq!(
+            headline(&[told("Night Owl", false)]).0,
+            "You earned Night Owl"
+        );
+        assert_eq!(
+            headline(&[told("Film Buff", true), told("Binger", true)]).0,
+            "2 of your badges went up"
+        );
+        let (title, body) = headline(&[told("Film Buff", true), told("Night Owl", false)]);
+        assert_eq!(title, "You earned 2 badges");
+        assert_eq!(body, "Film Buff, Night Owl");
+    }
 }

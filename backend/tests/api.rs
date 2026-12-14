@@ -385,7 +385,8 @@ async fn the_weekly_digest_is_written_once_and_names_the_week() {
     let written = digests().await;
     assert_eq!(written.len(), 1, "once a week");
     let payload: Value = serde_json::from_str(&written[0].0).unwrap();
-    assert_eq!(payload["body"], json!("You watched 1 film."));
+    assert_eq!(payload["body"], json!("1 film"));
+    assert_eq!(payload["top"]["name"], json!("A Film"));
 }
 
 #[tokio::test]

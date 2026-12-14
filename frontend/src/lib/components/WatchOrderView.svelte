@@ -40,6 +40,13 @@
 	const here = $derived(f.entries.findIndex((e) => e.current));
 	const showThread = $derived(universe && !!thread && tab === 'thread');
 	const summary = $derived(standing(f).join(' · '));
+	/** The main line's progress, for the bar under the heading. */
+	const mains = $derived(f.entries.filter((e) => e.role === 'main'));
+	const seen = $derived(mains.filter((e) => e.watched).length);
+	/** The header is lit by this title's poster, or the order's first. */
+	const glowArt = $derived(
+		(f.entries[here]?.poster_path ?? f.entries.find((e) => e.poster_path)?.poster_path) || null
+	);
 
 	let list: HTMLElement | undefined = $state();
 
@@ -128,7 +135,12 @@
 		data-mark={mark}
 		aria-current={e.current ? 'page' : undefined}
 	>
-		<span class="num">{e.role === 'main' && !universe ? (e.number ?? '') : ''}</span>
+		<span class="stop" aria-hidden={mark === 'watched' ? undefined : true}>
+			{#if mark === 'watched'}<Icon
+					name="check"
+					size={12}
+				/>{:else if e.role === 'main' && !universe}{e.number ?? ''}{/if}
+		</span>
 		{#if e.poster_path}
 			<img
 				class="art"
@@ -155,10 +167,7 @@
 		</span>
 		<span class="state">
 			{#if mark}
-				<span class="mark">
-					{#if mark === 'watched'}<span class="tick"><Icon name="check" size={10} /></span>{/if}
-					{MARK_LABEL[mark]}
-				</span>
+				<span class="mark">{MARK_LABEL[mark]}</span>
 			{:else if e.in_library}
 				<span class="mark" data-status={e.in_library}>
 					<Icon name={STATUS_ICON[e.in_library]} size={13} />
@@ -178,9 +187,13 @@
 		onpointerup={pullEnd}
 		onpointercancel={pullEnd}
 	>
+		{#if modal && glowArt}
+			<div class="glow" style:--art="url({img(glowArt, 'w342')})" aria-hidden="true"></div>
+		{/if}
 		{#if modal}<div class="handle" aria-hidden="true"></div>{/if}
 		<div class="title-row">
 			<div class="titles">
+				<span class="kicker">{universe ? 'Universe' : 'Watch order'}</span>
 				<h2 id="order-title">{f.name}</h2>
 				<p>{summary}</p>
 			</div>
@@ -190,6 +203,18 @@
 				</button>
 			{/if}
 		</div>
+
+		{#if mains.length > 1}
+			<div
+				class="progress"
+				role="img"
+				aria-label="{seen} of {mains.length} watched"
+				style:--done={seen / mains.length}
+			>
+				<i></i>
+				<span>{seen}/{mains.length}</span>
+			</div>
+		{/if}
 
 		{#if (universe && thread) || f.story || (hasExtras && !showThread)}
 			<div class="controls">
@@ -289,7 +314,7 @@
 				{#each f.source_material as s (s.name + s.form)}
 					{@const href = sourceHref(s)}
 					<li class="row source">
-						<span class="num"></span>
+						<span class="stop"></span>
 						<span class="art book" aria-hidden="true"><Icon name="book-open" size={16} /></span>
 						<span class="text">
 							{#if href}<a class="name" {href}>{s.name}</a>{:else}<span class="name">{s.name}</span
@@ -356,8 +381,63 @@
 	}
 
 	.top {
+		position: relative;
+		isolation: isolate;
 		flex: none;
-		padding: 20px 20px 0;
+		padding: 22px 22px 6px;
+	}
+
+	/* The title's own poster, blurred into light behind the heading and
+	   fading into the sheet. */
+	.glow {
+		position: absolute;
+		inset: -40px -40px 0;
+		z-index: -1;
+		background: var(--art) center 30% / cover;
+		filter: blur(34px) saturate(1.5);
+		opacity: 0.5;
+		mask-image: linear-gradient(to bottom, #000 30%, transparent);
+		-webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+		pointer-events: none;
+	}
+
+	.kicker {
+		display: block;
+		margin-bottom: 2px;
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+
+	.progress {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 12px;
+		font-size: 0.74rem;
+		font-weight: 650;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.progress i {
+		position: relative;
+		flex: 1;
+		height: 4px;
+		overflow: hidden;
+		border-radius: var(--radius-pill);
+		background: var(--bg-hover);
+	}
+
+	.progress i::after {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: calc(var(--done) * 100%);
+		border-radius: inherit;
+		background: var(--accent);
 	}
 
 	.title-row {
@@ -372,7 +452,8 @@
 	}
 
 	.top h2 {
-		font-size: 1.35rem;
+		font-size: 1.5rem;
+		letter-spacing: -0.02em;
 	}
 
 	.top p {
@@ -398,15 +479,20 @@
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 6px 20px 20px;
+		padding: 8px 14px 18px;
 	}
 
 	.eyebrow {
-		margin: 18px 0 2px;
-		font-size: 0.84rem;
+		margin: 18px 8px 4px;
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--text-faint);
 	}
 
-	/* Rows ruled like the episode list: no box per row, a hairline between. */
+	/* The order is a path: each title a stop on one line, numbered, ticked
+	   once watched, the one you are on lit. */
 	.rows {
 		list-style: none;
 		margin: 0;
@@ -414,39 +500,89 @@
 	}
 
 	.row {
+		position: relative;
 		display: grid;
-		grid-template-columns: 2.2ch 36px minmax(0, 1fr) auto;
+		grid-template-columns: 26px 40px minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 12px;
-		padding: 8px 4px;
-		border-bottom: 1px solid var(--line);
+		gap: 14px;
+		padding: 8px 10px;
+		border-radius: 14px;
 		scroll-margin: 40px;
+		transition: background var(--fast) var(--ease);
 	}
 
-	.rows > .row:last-child {
-		border-bottom: none;
+	.row:hover {
+		background: var(--bg-hover);
 	}
 
-	.num {
-		text-align: right;
-		font-size: 0.86rem;
-		font-weight: 650;
+	/* The line between stops, through the middle of each number. */
+	.row::before {
+		content: '';
+		position: absolute;
+		left: 22px;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		background: var(--line-strong);
+	}
+
+	.rows > .row:first-child::before {
+		top: 50%;
+	}
+
+	.rows > .row:last-child::before {
+		bottom: 50%;
+	}
+
+	.rows > .row:only-child::before {
+		content: none;
+	}
+
+	.stop {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		border: 2px solid var(--line-strong);
+		background: var(--bg-float);
+		font-size: 0.74rem;
+		font-weight: 750;
 		font-variant-numeric: tabular-nums;
 		color: var(--text-dim);
 	}
 
+	.row.extra .stop {
+		width: 14px;
+		height: 14px;
+		justify-self: center;
+	}
+
+	.row[data-mark='watched'] .stop {
+		border-color: transparent;
+		background: color-mix(in srgb, var(--accent) 30%, var(--bg-float));
+		color: var(--text);
+	}
+
+	.row[data-mark='next'] .stop {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
 	.art {
 		display: block;
-		width: 36px;
-		height: 54px;
-		border-radius: 5px;
+		width: 40px;
+		height: 60px;
+		border-radius: 7px;
 		object-fit: cover;
 		background: var(--bg-hover);
+		box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.45);
 	}
 
 	.row.extra .art {
-		width: 30px;
-		height: 45px;
+		width: 32px;
+		height: 48px;
 		justify-self: end;
 	}
 
@@ -506,24 +642,26 @@
 		color: var(--text-dim);
 	}
 
-	.tick {
-		display: inline-grid;
-		place-items: center;
-		width: 15px;
-		height: 15px;
-		border-radius: 50%;
-		background: var(--accent);
+	/* Where you are: its stop filled, a soft ground with an edge of the
+	   accent, and the label as a pill, so a long order shows it at once. */
+	.row[data-mark='here'] {
+		background: var(--accent-soft);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+	}
+
+	.row[data-mark='here'] .stop {
+		border-color: transparent;
+		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
 		color: var(--accent-ink);
 	}
 
-	/* Where you are is the accent along the row: its number, its name's
-	   label and a soft ground, so a long order shows it at a glance. */
-	.row[data-mark='here'] {
-		background: var(--accent-soft);
+	.row[data-mark='here'] .mark {
+		padding: 3px 10px;
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+		color: var(--accent-ink);
 	}
 
-	.row[data-mark='here'] .num,
-	.row[data-mark='here'] .mark,
 	.row[data-mark='next'] .mark {
 		color: var(--accent);
 	}
@@ -575,7 +713,7 @@
 	}
 
 	details .rows {
-		border-top: 1px solid var(--line);
+		padding-bottom: 6px;
 	}
 
 	/* The page at /t/{id}/order: the same order with the page as its ground. */
@@ -597,6 +735,7 @@
 	}
 
 	.handle {
+		display: none;
 		width: 42px;
 		height: 4px;
 		border-radius: var(--radius-pill);
@@ -605,6 +744,10 @@
 	}
 
 	@media (max-width: 600px) {
+		.handle {
+			display: block;
+		}
+
 		.dialog {
 			top: auto;
 			bottom: 0;
@@ -631,14 +774,19 @@
 		}
 
 		.row {
-			grid-template-columns: 2.2ch 32px minmax(0, 1fr);
-			gap: 4px 10px;
-			min-height: 56px;
+			grid-template-columns: 26px 34px minmax(0, 1fr);
+			gap: 4px 12px;
+			min-height: 60px;
+			padding: 6px 8px;
+		}
+
+		.row::before {
+			left: 20px;
 		}
 
 		.art {
-			width: 32px;
-			height: 48px;
+			width: 34px;
+			height: 51px;
 		}
 
 		.state {

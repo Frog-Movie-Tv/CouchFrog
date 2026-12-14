@@ -7,6 +7,7 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
+	import { episodeMark } from '#lib/episode-mark';
 	import { NOW } from '#lib/when.svelte';
 	import type {
 		EpisodeView,
@@ -496,6 +497,7 @@
 					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = episodeCode(ep.season_number, ep.episode_number)}
+						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="ep-row" class:watched={ep.watched} class:future={unaired(ep)}>
 							<button
 								class="check row-check hit"
@@ -510,6 +512,7 @@
 							</button>
 							<span class="code">{ep.episode_number}</span>
 							<div class="row-body">
+								{#if mark}<span class="mark">{mark}</span>{/if}
 								<span class="name">
 									{ep.name ?? 'Untitled'}
 									{#if ep.watch_count > 1}<span class="times-inline">×{ep.watch_count}</span>{/if}
@@ -554,6 +557,7 @@
 					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = episodeCode(ep.season_number, ep.episode_number)}
+						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="episode" class:watched={ep.watched} class:future={unaired(ep)}>
 							<div class="still" class:blurred={blurStill(ep)}>
 								{#if ep.still_path}
@@ -578,6 +582,7 @@
 							</div>
 
 							<div class="body">
+								{#if mark}<span class="mark">{mark}</span>{/if}
 								<div class="line">
 									<span class="code">{code}</span>
 									<span class="name">{ep.name ?? 'Untitled'}</span>
@@ -672,6 +677,7 @@
 		border: 1px solid var(--line-strong);
 		border-radius: 50%;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 		box-shadow: var(--shadow-2);
 		cursor: pointer;
@@ -1071,6 +1077,37 @@
 	.soon {
 		color: var(--accent);
 		font-weight: 600;
+	}
+
+	/* Premiere and finale, over the episode's name. */
+	.mark {
+		display: block;
+		font-size: 0.66rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: color-mix(in srgb, var(--glow, var(--accent)) 75%, var(--text));
+	}
+
+	/* A wide screen: two columns of episodes, each its still on the left
+	   with the tick on it and the words beside. */
+	@media (min-width: 900px) {
+		.episodes {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px 18px;
+		}
+
+		.episode {
+			display: grid;
+			grid-template-columns: 168px minmax(0, 1fr);
+			align-items: center;
+			gap: 14px;
+			padding: 8px;
+			border: 1px solid var(--line);
+			border-radius: var(--radius);
+			background: var(--bg-elev);
+			background-image: var(--grain);
+		}
 	}
 
 	.note-btn {

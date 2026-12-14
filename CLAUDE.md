@@ -78,6 +78,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/watch_order/  a title's franchise in order: gather, decide (pure), relations, records, build
   src/bookshelf.rs  whether an account's Bookshelf shows
+  src/keepers.rs    who here keeps a title, and a show's episode scores by season
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
@@ -822,6 +823,56 @@ part you are about to touch; change it when the code changes.
   (`current()` in `lib/settings.svelte.ts`): the menu's place that held
   Airing or the Diary becomes Activity's, a tab or landing page goes where
   its page went, and hiding either hides nothing.
+- **Home ticks the next episode** (`ContinueCard`'s tick, `menus::nextEntry`,
+  the same action as the title page's), and beside Continue watching on a
+  screen 1100 px and wider stands Coming up, read from `this_week`, which
+  then takes This week's place. A card says how many are left and when it
+  was last watched. Library cards say what is new (`LibraryItem.new_episodes`,
+  released in the last seven days and unwatched, `ItemFacts.fresh`) and
+  what is next (`next_episode`, after the furthest watched); the New chip
+  is `narrow`'s `fresh`, counted like a status.
+- **A title's page reads two things apart** so it never waits on them:
+  `/t/{id}/keepers` (how many here keep it, watch it, finished it, counting
+  only accounts others may see and never a private entry) and
+  `/t/{id}/episode-scores` (TMDB's score per episode, by season, with the
+  viewer's watches; the grid stays folded past 300 episodes). Cast episode
+  counts come from TMDB's aggregate credits, now always asked for a show
+  and cached like the rest (`tmdb::count_episodes`).
+- **A ladder is one badge on the Badges tab** (`badge-board.ts`'s `climbed`):
+  its highest step held, with the next step's progress, or its first step
+  before any. Each step is still its own award, so totals, the detail's
+  ladder and Administration are unchanged. A run that gives a ladder's next
+  step tells only its highest one, as "Your badge went up to …" when a lower
+  one was held (`give::headline`, payload `up`), and the new step takes the
+  lower one's place and its beside-the-name choice (`below_on_ladder`). An
+  event badge not yet earned is left off the board and its total (`secret`):
+  what an event will be is the event's to say.
+- **Your week is only yours** (`digest.rs`): episodes, films, chapters, the
+  time they took and the most watched title, nothing about other people or
+  what airs.
+- **Rewind** (`stats::rewind`, `YearInReview`, opened by Stats' "{year} in
+  review") is one year, or one month of it (`?year=&month=`), from the first
+  of the month or year where the account is, counted as Stats counts:
+  titles still in the library, dated watches only. A whole year also
+  answers its twelve months for the bars; the picture to save is drawn
+  again for the year chosen.
+- **Installing the app** (`lib/install.svelte.ts`, `install-way.ts`,
+  `InstallGuide`). The layout catches `beforeinstallprompt` as the app starts
+  and holds it; from the third visit the guide offers Install, or the
+  steps for the browser it is in (`installWay`), on Home only
+  (`comesItself`): elsewhere it sat over the Library's edit bar, and the
+  Playwright edit-mode test is what caught it. Any browser on iOS (Share →
+  Add to Home Screen), Safari on a Mac (File → Add to Dock), Android's
+  browsers without a prompt (the menu's Install or Add to Home screen), and
+  a Chromium computer with no prompt yet (the address bar's install icon,
+  offered only from Settings, since such a computer usually cannot).
+  Nothing shows when the app is already installed or the browser cannot
+  install (Firefox on a computer). Dismissed is for good, on that browser;
+  Settings → Connections (`InstallApp`) opens it whenever asked.
+- **Every event can be hidden at once** (`app_setting` `events_hidden`,
+  `/api/events-hidden`): Settings → Home or an event hero's menu. Home then
+  has no event and no event reminder is sent; the Events page still lists
+  them, under a note that they are hidden, with a button to show them.
 - **Shelves have one place on Home**, the Your shelves row. A shelf used to be
   able to add a row of its own, which showed it twice; saved layouts lose those
   rows as they load (`introduceRows`).
@@ -856,7 +907,9 @@ part you are about to touch; change it when the code changes.
   read from `app.css`): text, dim and faint text at 4.5:1 on the page, and
   the accent's ink at 3:1, the bar for bold button labels, since an accent
   bright enough to read as text on a dark page cannot also hold 4.5 under
-  white. Glass's blue went from #3d9bff to #3893fa for it.
+  white. Glass's blue went from #3d9bff to #3893fa for it, and in 2.2 the
+  accent became violet (#9580f2 on Glass, #6246ea on Glass Light, chosen by
+  the owner over the blue); status colours kept their blues.
 - **Themes are tokens only, five of them** (Glass, Glass Light, Pond, Ember,
   Aurora). Each block also answers to `data-theme-preview`, which is how
   `ThemePreview` draws a theme as itself inside another. Aurora's light
@@ -988,9 +1041,9 @@ part you are about to touch; change it when the code changes.
   open eyes have them (`LIDS`); a new one with open eyes needs its line
   there, and never under reduced motion.
 - **A filled button deepens its accent** (`--accent-deepen`, `.btn.primary`
-  and `.chip.on` in `app.css`). Glass's blue is as bright as it is to read
-  as text on the dark page, which leaves white on it at 3:1; a fifth deeper
-  a label reads at 4.6:1. Themes with dark ink set 0%, and so does anything
+  and `.chip.on` in `app.css`). Glass's violet is as bright as it is to
+  read as text on the dark page, which leaves white on it at 3.2:1; a
+  quarter deeper a label reads at 5.2:1. Themes with dark ink set 0%, and so does anything
   that brings an accent with its own ink (a profile's colour, a poster's).
   `tests/profile-colours.test.mjs` holds every theme's label to 4.5.
 - **AniList's covers are fitted and heavy PNGs kept as JPEGs**
@@ -1392,14 +1445,23 @@ part you are about to touch; change it when the code changes.
   it shares no P8345 franchise), and an anthology (TMDB keyword or
   Wikidata genre) has no order at all (Fargo: Related, Fargo 1996). A
   universe is twelve or more titles under one P1434 universe or P179
-  series; a TMDB keyword that names one only proposes a title, which Wikidata
-  must also place there (X-Men '97 carries the MCU keyword and is not in it); its card shows a thread: earlier and later
+  series; a smaller one (two to eleven, such as Game of Thrones, House of
+  the Dragon and A Knight of the Seven Kingdoms) is not a universe but joins
+  the chain as a franchise. A TMDB keyword that names one only proposes a
+  title, which Wikidata must also place there (X-Men '97 carries the MCU
+  keyword and is not in it). AniList's adverts (three minutes or less in
+  all) are left out, and an ALTERNATIVE film beside a TV or ONA series is a
+  recap ("Retells the series"). A universe's card shows a thread: earlier and later
   titles whose top-billed characters the title shares (names folded,
   cameos, voices of themselves and narrators left out; a show's from its
   aggregate credits, only those in a few of its episodes, which is how
   Hawkeye reaches Black Widow through Yelena), else its nearest neighbours. Shorts become extras, documentaries leave. Wikidata is
-  slow and stumbles, so nothing is asked on a page view: the page reads the
-  kept order and queues the title (`watch_order_due`); the worker
+  slow and stumbles, so a page view never waits on it: the page reads the
+  kept order, and a title with nothing kept is worked out at once in a task
+  of its own (`build::start`, one at a time per title through
+  `AppState.ordering`; about 8 s for Code 8 from nothing, where waiting
+  behind the queue took minutes), while the card asks again every 2 s.
+  Anything else due is queued (`watch_order_due`); the worker
   (`jobs`, "watch orders", every 5 s, two titles a run, four minutes at
   most) gathers, decides and stores, and works an order out again after
   seven days (thirty for a title with none), logging what a franchise grew
@@ -1502,7 +1564,10 @@ part you are about to touch; change it when the code changes.
   `release-please.yml`, since a tag made with `GITHUB_TOKEN` starts no
   workflow. Playwright's own Chromium will not start on the owner's Windows
   machine ("side-by-side configuration"); `E2E_CHANNEL=msedge` runs the suite
-  in Edge there, and CI uses Chromium.
+  in Edge there, and CI uses Chromium. The popup and settings open with the site's
+  own logo (`extension/public/logo.svg`, `logo-light.svg`, `mark.svg`),
+  which the frontend's `npm run icons` writes there with the store icons,
+  and its tokens (`lib/theme.css`) follow the site's accent.
 
 ## Decided against
 

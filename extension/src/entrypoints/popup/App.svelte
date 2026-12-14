@@ -2,6 +2,7 @@
 	import { NAME } from '../../lib/brand.ts';
 	import { browser } from 'wxt/browser';
 	import { ask } from '../../lib/ask.ts';
+	import Logo from '../../lib/Logo.svelte';
 	import Pip from '../../lib/Pip.svelte';
 	import { label } from '../../lib/queue.ts';
 	import * as store from '../../lib/storage.ts';
@@ -108,9 +109,8 @@
 
 <main>
 	<header>
-		<Pip size={30} />
 		<div class="who">
-			<strong>{NAME}</strong>
+			<Logo height={24} />
 			{#if me}<span class="faint">{me.username}</span>{/if}
 		</div>
 		<button class="btn ghost small" onclick={() => browser.runtime.openOptionsPage()}
@@ -304,7 +304,13 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
+		gap: 2px;
 		line-height: 1.2;
+	}
+
+	.who span {
+		padding-left: 33px;
+		font-size: 12px;
 	}
 
 	.small {

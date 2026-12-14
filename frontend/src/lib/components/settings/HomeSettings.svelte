@@ -12,9 +12,28 @@
 	} from '#lib/settings.svelte';
 	import { moved, sortable } from '#lib/sortable';
 	import { toasts } from '#lib/toast.svelte';
+	import { api } from '#lib/api';
 
 	/** Home and menus: where Frog opens, the rows on Home, and the navigation. */
 	const s = $derived(settings.current);
+
+	/** Events on Home and their reminders: the account's, kept on the server. */
+	let eventsShown = $state<boolean | null>(null);
+	void api
+		.events()
+		.then((r) => (eventsShown = !r.all_hidden))
+		.catch(() => {});
+
+	async function setEvents(on: boolean) {
+		const before = eventsShown;
+		eventsShown = on;
+		try {
+			await api.hideAllEvents(!on);
+		} catch (e) {
+			eventsShown = before;
+			toasts.error(e);
+		}
+	}
 
 	/** The order while a row is being dragged; saved once it is let go. */
 	let rowDraft = $state<string[] | null>(null);
@@ -155,6 +174,20 @@
 				onchange={(v) => settings.set('heroStyle', v as HeroStyle)}
 			/>
 		</div>
+
+		<label class="row">
+			<span class="label">
+				<strong>Events</strong>
+				<span class="faint">Countdowns to big releases, and their reminders</span>
+			</span>
+			<input
+				type="checkbox"
+				class="toggle-switch"
+				checked={eventsShown ?? true}
+				disabled={eventsShown === null}
+				onchange={(e) => setEvents(e.currentTarget.checked)}
+			/>
+		</label>
 	</div>
 
 	<h3 class="sub">Home rows</h3>

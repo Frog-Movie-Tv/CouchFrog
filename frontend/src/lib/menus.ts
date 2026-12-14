@@ -5,7 +5,7 @@ import { reachable } from './people.svelte';
 import { recommendTitle } from './recommend';
 import { watchShowWith } from './together';
 import { episodeCode } from './format';
-import type { MenuEntry, MenuSource } from './menu.svelte';
+import type { MenuEntry, MenuItem, MenuSource } from './menu.svelte';
 import { titleHref, type TitleRef } from './titles';
 import { session } from './session.svelte';
 import { signIn } from './sign-in.svelte';
@@ -161,12 +161,13 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 	return entries;
 }
 
-/** The next episode watched, or the next chapter read, from the card. */
-function nextEntry(
+/** The next episode watched, or the next chapter read, from the card: the
+ *  menu's entry, and Home's round tick, which runs the same thing. */
+export function nextEntry(
 	t: MenuTitle,
 	progress: TitleMenuContext['progress'],
 	changed: () => unknown
-): MenuEntry | null {
+): MenuItem | null {
 	if (!progress || !t.id) return null;
 	const id = t.id;
 	if (isReading(t.kind)) {

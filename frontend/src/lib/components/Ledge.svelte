@@ -27,7 +27,7 @@
 		);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			0 16px 22px -10px rgb(0 0 0 / 0.75);
+			0 16px 22px -12px rgb(0 0 0 / 0.45);
 	}
 
 	.ledge::after {

@@ -96,3 +96,36 @@ export function prettyDate(date: string | null | undefined): string {
 	if (Number.isNaN(d.getTime())) return '';
 	return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** The hour of a moment where the viewer is, 0 to 23. */
+function localHour(moment: Date): number {
+	const hour = new Intl.DateTimeFormat('en-GB', {
+		hour: '2-digit',
+		hourCycle: 'h23',
+		timeZone: viewerZone()
+	}).format(moment);
+	return Number(hour) % 24;
+}
+
+/** From five in the evening, today is tonight. */
+const EVENING = 17;
+
+/**
+ * How near a day or a moment is, as a tag or a heading says it: "Tonight",
+ * "Today", "Tomorrow", "In 3 days", up to a week; null further off or
+ * before yesterday, where the date itself reads better. A moment is tonight
+ * by its own hour, a bare day by the hour it is now.
+ */
+export function soon(at: string, now: Date = new Date()): string | null {
+	const days = daysFrom(at, now);
+	if (days === null) return null;
+	if (days === 0) {
+		const timed = !/^\d{4}-\d{2}-\d{2}$/.test(at);
+		const hour = localHour(timed ? new Date(at) : now);
+		return hour >= EVENING ? 'Tonight' : 'Today';
+	}
+	if (days === 1) return 'Tomorrow';
+	if (days === -1) return 'Yesterday';
+	if (days > 1 && days < 7) return `In ${days} days`;
+	return null;
+}

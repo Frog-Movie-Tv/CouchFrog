@@ -1,7 +1,7 @@
 import { browser } from '$app/env';
 import { chooseZone } from './day';
 import type { ScoreFormat } from './format';
-import { moveTheme, rooms, type Glow } from './glow';
+import { CLEAR, acrylic, clearer, moveTheme, rooms, type Glow } from './glow';
 import { toasts } from './toast.svelte';
 import type { Status } from './types';
 import { NAME } from '#lib/brand';
@@ -29,14 +29,14 @@ export const THEMES: {
 		label: 'Glass',
 		hint: 'The default',
 		tone: 'dark',
-		swatches: ['#05060b', '#2a3b6e', '#3893fa']
+		swatches: ['#05060b', '#2a3b6e', '#9580f2']
 	},
 	{
 		id: 'glass-light',
 		label: 'Glass Light',
 		hint: 'Frosted, in daylight',
 		tone: 'light',
-		swatches: ['#eef1f7', '#ffffff', '#0a6fe0']
+		swatches: ['#eef1f7', '#ffffff', '#6246ea']
 	},
 	{
 		id: 'pond',
@@ -76,6 +76,10 @@ export interface Settings {
 	theme: ThemeName;
 	/** The light behind the page in a colour of its own, on any theme. */
 	glow?: Glow;
+	/** The colour a `custom` glow is drawn from, as `#rrggbb`. */
+	glowColour?: string;
+	/** How see-through the panes are, 0 (the theme's own glass) to 100. */
+	clear?: number;
 	mascot: MascotName;
 
 	scoreFormat: ScoreFormat;
@@ -480,10 +484,18 @@ class SettingsStore {
 
 		const style = root.style;
 		// A glow of its own, over the theme's three.
-		const glows = rooms(s.glow, tone);
+		const glows = rooms(s.glow, tone, s.glowColour);
 		for (const [i, name] of ['--room-1', '--room-2', '--room-3'].entries()) {
 			if (glows) style.setProperty(name, glows[i]);
 			else style.removeProperty(name);
+		}
+		// Acrylic: the grain on every pane and bar, and panes as clear as
+		// chosen, from the theme's own pane colour read with nothing inline.
+		style.setProperty('--grain', acrylic(tone));
+		for (const name of ['--bg-elev', '--bg-elev-2']) {
+			style.removeProperty(name);
+			const pane = clearer(getComputedStyle(root).getPropertyValue(name), s.clear ?? CLEAR);
+			if (pane) style.setProperty(name, pane);
 		}
 		// Not --poster-min itself: an inline value would beat the phone size.
 		style.setProperty('--poster-size', `${s.posterSize}px`);

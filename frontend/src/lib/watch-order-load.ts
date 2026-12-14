@@ -9,8 +9,10 @@ import type { WatchOrder } from './types';
 const kept = new Map<number, { at: number; order: WatchOrder }>();
 /** Long enough that opening the order after the page asks nothing again. */
 const KEEP_MS = 5 * 60_000;
-/** About three minutes of asking: 2, 4, 8 seconds, then every 15. */
-const MOST_TRIES = 14;
+/** About three minutes of asking: every 2 seconds for the first 20, which
+ *  is when a first look usually lands, then every 15. */
+const QUICK_TRIES = 10;
+const MOST_TRIES = 20;
 
 export function watchOrderOf(titleId: number, answer: (order: WatchOrder) => void): () => void {
 	let gone = false;
@@ -28,10 +30,10 @@ export function watchOrderOf(titleId: number, answer: (order: WatchOrder) => voi
 				if (gone) return;
 				if (!order.pending) kept.set(titleId, { at: Date.now(), order });
 				answer(order);
-				// A first look can take the worker a minute or two (Wikidata is slow),
-				// so it keeps asking, every 15 seconds once past the first few.
+				// A first look takes Wikidata a few seconds, now and then much
+				// longer, so it keeps asking, every 15 seconds once past the first.
 				if (order.pending && tries++ < MOST_TRIES) {
-					timer = setTimeout(() => ask(Math.min(wait * 2, 15_000)), wait);
+					timer = setTimeout(() => ask(tries < QUICK_TRIES ? 2000 : 15_000), wait);
 				}
 			})
 			.catch(() => {

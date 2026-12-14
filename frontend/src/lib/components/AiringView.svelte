@@ -17,6 +17,7 @@
 	import { viewerZone } from '#lib/day';
 	import { failure, type Failure } from '#lib/failure';
 	import { airTime, clockTime, episodeCode, plural } from '#lib/format';
+	import { episodeMark } from '#lib/episode-mark';
 	import { titleHref } from '#lib/titles';
 	import type { AiringDay, AiringFilters, AiringItem } from '#lib/types';
 
@@ -357,6 +358,10 @@
 						<h2 class="part">{part.name}</h2>
 						<ul>
 							{#each part.items as item (`${item.kind}${item.tmdb_id}`)}
+								{@const mark =
+									item.kind === 'tv'
+										? episodeMark(item.season, item.episode, item.episode_type)
+										: null}
 								<li>
 									<a
 										class="item"
@@ -376,6 +381,7 @@
 												<strong class="name">{item.name}</strong>
 												{#if item.in_list}<span class="mine">In your list</span>{/if}
 											</span>
+											{#if mark}<span class="mark">{mark}</span>{/if}
 											{#if item.kind === 'movie'}
 												<span class="line faint">
 													Film · {item.release_type === 4 ? 'Digital' : 'In cinemas'}
@@ -462,6 +468,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		box-shadow: inset 0 1px 0 var(--shine);
 		overflow: hidden;
 	}
@@ -559,6 +566,7 @@
 	.days button.on {
 		border-left-color: var(--accent);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text);
 	}
 
@@ -631,6 +639,7 @@
 		border: 1px solid var(--line);
 		border-left: 3px solid var(--line);
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		transition:
 			border-color var(--fast) var(--ease),
 			opacity var(--fast) var(--ease);
@@ -809,5 +818,14 @@
 		.days button.on {
 			border-color: var(--accent);
 		}
+	}
+
+	/* Premiere and finale, under the show's name. */
+	.mark {
+		font-size: 0.64rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: color-mix(in srgb, var(--glow, var(--accent)) 75%, var(--text));
 	}
 </style>

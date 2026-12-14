@@ -756,6 +756,11 @@
 						: true
 		)
 	);
+	/** Trending's first ten, ranked in a row of their own above the rest. */
+	const RANKED = 10;
+	const ranked = $derived(
+		list === 'trending' && trendingShown.length > RANKED ? trendingShown.slice(0, RANKED) : []
+	);
 	/** Where a search that found nothing on this tab did find something:
 	 *  from Films or Shows that is Anime first, which is where a title
 	 *  watched like a show most often turns out to be. */
@@ -1195,8 +1200,21 @@
 								>
 							</div>
 						</div>
+						{#if ranked.length}
+							<!-- The week's ten, each over its place in big outlined figures. -->
+							<Rail title="Top 10 this week" width="236px">
+								{#each ranked as item, i (titleKey(item))}
+									<div class="ranked">
+										<span class="rank" aria-hidden="true">{i + 1}</span>
+										<div class="ranked-card">{@render titleCard(item, i < 6)}</div>
+									</div>
+								{/each}
+							</Rail>
+						{/if}
 						<Grid>
-							{#each trendingShown as item (titleKey(item))}{@render titleCard(item)}{/each}
+							{#each trendingShown.slice(ranked.length) as item (titleKey(item))}{@render titleCard(
+									item
+								)}{/each}
 						</Grid>
 						<LoadMore
 							more={!!trendingNext}
@@ -1488,6 +1506,7 @@
 		padding: 0 10px 0 20px;
 		margin-bottom: 18px;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
 		box-shadow: var(--shadow-2);
@@ -1544,6 +1563,37 @@
 
 	.result {
 		position: relative;
+	}
+
+	/* A place in the week's ten: the figure stands behind the card's left
+	   edge, outlined so the poster in front stays the thing you read. */
+	.ranked {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		padding-left: 72px;
+	}
+
+	.rank {
+		position: absolute;
+		left: 0;
+		bottom: 52px;
+		z-index: 0;
+		font-size: 9rem;
+		font-weight: 900;
+		line-height: 0.8;
+		letter-spacing: -0.06em;
+		color: transparent;
+		-webkit-text-stroke: 3px color-mix(in srgb, var(--text) 55%, transparent);
+		user-select: none;
+		pointer-events: none;
+	}
+
+	.ranked-card {
+		position: relative;
+		z-index: 1;
+		flex: 1;
+		min-width: 0;
 	}
 
 	/* Top left: a title not in the library has no status label there, and

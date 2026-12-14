@@ -121,6 +121,10 @@ export interface LibraryItem {
 	watched_with?: Mate[];
 	/** The name and original name, folded, for the library's own filter. */
 	search_name?: string;
+	/** Out in the last week and not watched yet. Only on your own library. */
+	new_episodes?: number;
+	/** The episode after the furthest one watched, when it is out. */
+	next_episode?: { season: number; episode: number } | null;
 }
 
 /** Someone a title was watched with. */
@@ -211,6 +215,34 @@ export interface CastMember {
 	character: string | null;
 	profile_path: string | null;
 	order: number;
+	/** For a show, how many of its episodes they are in. */
+	episodes?: number;
+}
+
+/** How many accounts here keep a title, watch it now and have finished it. */
+export interface Keepers {
+	kept: number;
+	watching: number;
+	finished: number;
+}
+
+/** One episode of the ratings grid. */
+export interface ScoreCell {
+	episode: number;
+	name: string | null;
+	/** TMDB's score out of ten. */
+	score: number | null;
+	aired: boolean;
+	watched: boolean;
+}
+
+/** One season of the ratings grid, and its row under it. */
+export interface ScoreSeason {
+	season: number;
+	episodes: ScoreCell[];
+	aired: number;
+	watched: number;
+	average: number | null;
 }
 
 export interface CrewMember {
@@ -264,6 +296,8 @@ export interface EpisodeView {
 	air_date: string | null;
 	runtime: number | null;
 	tmdb_vote: number | null;
+	/** TMDB's `finale` or `mid_season`; a premiere is its first episode. */
+	episode_type?: string | null;
 	watched: boolean;
 	watch_count: number;
 	/** The latest watch, so an untick can be taken back exactly. */
@@ -490,6 +524,8 @@ export interface EpisodeOrder {
 export interface Adaptations {
 	based_on: SearchItem[];
 	adapted_as: SearchItem[];
+	/** For a film or show: the other films and shows made from its source. */
+	also?: SearchItem[];
 	/** Still being looked up: ask again shortly. */
 	pending?: boolean;
 }
@@ -1451,6 +1487,8 @@ export interface AiringItem {
 	season: number;
 	episode: number;
 	episode_name: string | null;
+	/** TMDB's `finale` or `mid_season`. */
+	episode_type?: string | null;
 	/** TMDB's day. */
 	air_date: string;
 	/** The moment, UTC, when it is known. */
@@ -1629,4 +1667,25 @@ export interface NoticeKinds {
 export interface NoticeWants extends NoticeKinds {
 	email: NoticeKinds;
 	mail: boolean;
+}
+
+/** Rewind: a year, a month of it, or all time (`stats::rewind`). */
+export interface Rewind {
+	year: number | null;
+	month: number | null;
+	minutes: number;
+	episodes: number;
+	films: number;
+	/** Days with something watched. */
+	days: number;
+	top: {
+		id: number;
+		kind: Kind;
+		name: string;
+		poster_path: string | null;
+		minutes: number;
+		watches: number;
+	}[];
+	/** For a whole year: each month. */
+	months?: { month: number; minutes: number; episodes: number; films: number }[];
 }

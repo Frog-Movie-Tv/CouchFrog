@@ -234,6 +234,7 @@
 		padding: 0 16px;
 		margin: 16px 0 20px;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		border: 1px solid var(--line-strong);
 		border-radius: var(--radius-pill);
 		box-shadow: inset 0 1px 0 var(--shine);

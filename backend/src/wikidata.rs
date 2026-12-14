@@ -2,9 +2,12 @@
 //!
 //! Wikidata says a film is "based on" (P144) a work, and gives the film its
 //! TMDB id (P4947 for films, P4983 for shows) and the work its Open Library
-//! id (P648) or AniList manga id (P8731). That is all that is read here: a
-//! pair of ids, never a name or picture, which come from TMDB, Open Library
-//! and AniList as everywhere else.
+//! id (P648) or AniList manga id (P8731). What is read here is ids, and a
+//! work's English name and author only to find it at Open Library when
+//! Wikidata gives no id (a series, such as A Song of Ice and Fire, whose
+//! first volume is taken instead, or a work with no Open Library id at all)
+//! or to check the one it gives. Pictures and the names shown come from
+//! TMDB, Open Library and AniList as everywhere else.
 //!
 //! The query service is public and keyless. It asks for a descriptive
 //! User-Agent and allows each caller about a minute of query time a minute,
@@ -30,6 +33,18 @@ pub enum Source {
     /// An Open Library work (`OL…W`) or edition (`OL…M`), as written there.
     OpenLibrary(String),
     AniListManga(i64),
+    /// A work Wikidata gives no id for: found at Open Library by its name.
+    Named,
+}
+
+/// A source with the name and author Wikidata gives its work, which check an
+/// Open Library id (Wikidata can point at another language's copy) and find
+/// a work it gives no id for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub source: Source,
+    pub name: Option<String>,
+    pub author: Option<String>,
 }
 
 /// A film or show by its TMDB id.
@@ -104,40 +119,122 @@ pub fn sources_query(screen: &Screen) -> String {
     } else {
         "P4983"
     };
+    // A series has no id of its own, but its volumes do: the first of them
+    // (by its number in the series, else the earliest) stands for it. Comics
+    // other than manga, characters and teams (the Avengers) and companies
+    // (Marvel Comics) are what a film draws on, not a book it was made from:
+    // Open Library has only unrelated books by those names.
     format!(
-        "SELECT ?ol ?manga WHERE {{
+        "SELECT ?work ?ol ?manga ?name ?author ?part ?partOl ?ord ?date WHERE {{
            ?screen wdt:{property} \"{id}\" ; wdt:P144 ?work .
+           FILTER (EXISTS {{ ?work wdt:P8731 [] }} || NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q1004 }})
+           FILTER NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q14897293 }}
+           FILTER NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q43229 }}
            OPTIONAL {{ ?work wdt:P648 ?ol }}
            OPTIONAL {{ ?work wdt:P8731 ?manga }}
-         }} LIMIT 40",
+           OPTIONAL {{ ?work rdfs:label ?name FILTER (lang(?name) = \"en\") }}
+           OPTIONAL {{ ?work wdt:P50 ?a . ?a rdfs:label ?author FILTER (lang(?author) = \"en\") }}
+           OPTIONAL {{
+             ?work p:P527 ?st . ?st ps:P527 ?part . ?part wdt:P648 ?partOl .
+             OPTIONAL {{ ?st pq:P1545 ?ord }}
+             OPTIONAL {{ ?part wdt:P577 ?date }}
+           }}
+         }} LIMIT 120",
         id = screen.tmdb_id
     )
 }
 
 /// What a film or show was made from: books by their Open Library ids, manga
-/// by their AniList ids.
-pub async fn sources_of(state: &AppState, screen: &Screen) -> AppResult<Vec<Source>> {
+/// by their AniList ids, and a work with neither by its name.
+pub async fn sources_of(state: &AppState, screen: &Screen) -> AppResult<Vec<Found>> {
     let rows = select(state, &sources_query(screen)).await?;
     Ok(read_sources(&rows))
 }
 
-/// `sources_of`'s rows, each source once.
-pub fn read_sources(rows: &[Value]) -> Vec<Source> {
-    let mut out: Vec<Source> = Vec::new();
+fn open_library(key: &str) -> Option<Source> {
+    (key.starts_with("OL") && (key.ends_with('W') || key.ends_with('M')))
+        .then(|| Source::OpenLibrary(key.to_string()))
+}
+
+/// `sources_of`'s rows, each source once: a work's own ids, else its first
+/// volume's, else its name.
+pub fn read_sources(rows: &[Value]) -> Vec<Found> {
+    // Rows in the order the works first come.
+    let mut works: Vec<&str> = Vec::new();
     for row in rows {
-        let found = [
-            value(row, "ol")
-                .filter(|k| k.starts_with("OL") && (k.ends_with('W') || k.ends_with('M')))
-                .map(|k| Source::OpenLibrary(k.to_string())),
-            value(row, "manga")
-                .and_then(|m| m.parse().ok())
-                .filter(|m: &i64| *m > 0)
-                .map(Source::AniListManga),
-        ];
-        for s in found.into_iter().flatten() {
-            if !out.contains(&s) {
-                out.push(s);
+        let work = value(row, "work").unwrap_or("");
+        if !works.contains(&work) {
+            works.push(work);
+        }
+    }
+    let mut out: Vec<Found> = Vec::new();
+    let push = |found: Found, out: &mut Vec<Found>| {
+        if found.source == Source::Named || !out.iter().any(|f| f.source == found.source) {
+            out.push(found);
+        }
+    };
+    for work in works {
+        let rows: Vec<&Value> = rows
+            .iter()
+            .filter(|r| value(r, "work").unwrap_or("") == work)
+            .collect();
+        let name = rows
+            .iter()
+            .find_map(|r| value(r, "name"))
+            .map(str::to_string);
+        let author = rows
+            .iter()
+            .find_map(|r| value(r, "author"))
+            .map(str::to_string);
+        let found = |source| Found {
+            source,
+            name: name.clone(),
+            author: author.clone(),
+        };
+        let mut own: Vec<Source> = Vec::new();
+        for row in &rows {
+            let ids = [
+                value(row, "ol").and_then(open_library),
+                value(row, "manga")
+                    .and_then(|m| m.parse().ok())
+                    .filter(|m: &i64| *m > 0)
+                    .map(Source::AniListManga),
+            ];
+            for id in ids.into_iter().flatten() {
+                if !own.contains(&id) {
+                    own.push(id);
+                }
             }
+        }
+        if !own.is_empty() {
+            for id in own {
+                push(found(id), &mut out);
+            }
+            continue;
+        }
+        // The first volume: numbered one, else the lowest number, else the
+        // earliest published.
+        let first = rows
+            .iter()
+            .filter_map(|r| {
+                let id = value(r, "partOl").and_then(open_library)?;
+                let ord = value(r, "ord").and_then(|o| o.trim().parse::<u32>().ok());
+                let date = value(r, "date").unwrap_or("9999").to_string();
+                Some((ord.unwrap_or(u32::MAX), date, id))
+            })
+            .min_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        if let Some((_, _, id)) = first {
+            // The volume's own name is Open Library's to give.
+            push(
+                Found {
+                    source: id,
+                    name: None,
+                    author: author.clone(),
+                },
+                &mut out,
+            );
+        } else if name.is_some() {
+            push(found(Source::Named), &mut out);
         }
     }
     out
@@ -242,21 +339,61 @@ mod tests {
     #[test]
     fn a_films_sources_are_read_once_each() {
         let rows = [
-            row(&[("ol", "OL893415W")]),
-            row(&[("ol", "OL893415W")]),
-            row(&[("ol", "OL995215M")]),
-            row(&[("ol", "OLnonsense")]),
-            row(&[("manga", "30013")]),
+            row(&[("work", "Q1"), ("ol", "OL893415W"), ("name", "Dune")]),
+            row(&[("work", "Q1"), ("ol", "OL893415W")]),
+            row(&[("work", "Q2"), ("ol", "OL995215M")]),
+            row(&[("work", "Q3"), ("ol", "OLnonsense")]),
+            row(&[("work", "Q4"), ("manga", "30013")]),
             row(&[]),
         ];
+        let sources: Vec<Source> = read_sources(&rows).into_iter().map(|f| f.source).collect();
         assert_eq!(
-            read_sources(&rows),
+            sources,
             vec![
                 Source::OpenLibrary("OL893415W".into()),
                 Source::OpenLibrary("OL995215M".into()),
                 Source::AniListManga(30013),
             ]
         );
+        assert_eq!(read_sources(&rows)[0].name.as_deref(), Some("Dune"));
+    }
+
+    #[test]
+    fn a_series_stands_by_its_first_volume_and_a_bare_work_by_its_name() {
+        // A Song of Ice and Fire: no id, five volumes numbered.
+        let rows = [
+            row(&[
+                ("work", "Q45875"),
+                ("name", "A Song of Ice and Fire"),
+                ("author", "George R. R. Martin"),
+                ("partOl", "OL1955906W"),
+                ("ord", "5"),
+            ]),
+            row(&[("work", "Q45875"), ("partOl", "OL257939W"), ("ord", "2")]),
+            row(&[("work", "Q45875"), ("partOl", "OL257943W"), ("ord", "1")]),
+        ];
+        let found = read_sources(&rows);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].source, Source::OpenLibrary("OL257943W".into()));
+        assert_eq!(found[0].author.as_deref(), Some("George R. R. Martin"));
+        // The Witcher: volumes without numbers, the earliest first.
+        let rows = [
+            row(&[("work", "Q1"), ("partOl", "OL2W"), ("date", "1993-01-01")]),
+            row(&[("work", "Q1"), ("partOl", "OL1W"), ("date", "1992-01-01")]),
+        ];
+        assert_eq!(
+            read_sources(&rows)[0].source,
+            Source::OpenLibrary("OL1W".into())
+        );
+        // The 100: a book series with no id anywhere.
+        let rows = [row(&[
+            ("work", "Q16547557"),
+            ("name", "The 100"),
+            ("author", "Kass Morgan"),
+        ])];
+        let found = read_sources(&rows);
+        assert_eq!(found[0].source, Source::Named);
+        assert_eq!(found[0].name.as_deref(), Some("The 100"));
     }
 
     #[test]

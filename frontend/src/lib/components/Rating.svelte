@@ -357,6 +357,7 @@
 		border-radius: var(--radius-sm);
 		border: 1px solid transparent;
 		background: var(--bg-elev);
+		background-image: var(--grain);
 		color: var(--text-dim);
 		font-size: 0.8rem;
 		font-weight: 600;

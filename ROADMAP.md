@@ -97,6 +97,18 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   Carter and Cloak & Dagger stay in the MCU's order; Wikidata places them
   there and the scoped leave-out list does not name them.
 
+- **Install on a real phone.** The install guide was checked with a stand-in
+  offer in a desktop browser only; try it on Android Chrome and on an
+  iPhone. If Chrome ever offers before the app has started listening, catch
+  `beforeinstallprompt` in `app.html` instead (its script hash is in
+  `vite.config.ts`).
+- **Acrylic menus and sheets.** Panes and bars have the grain; menus, sheets
+  and dialogs (`--bg-float`) stay solid. Blurring them needs the blur on a
+  layer behind each one, since a blur on the menu itself holds any Select
+  opened inside it to its box.
+- **Someone else's library** shows no "new" or "next" on its posters:
+  `SharedItem` has neither field.
+
 ## Known issues
 
 - **chrono and chrono-tz are marked unmaintained** (RUSTSEC-2026-0543,

@@ -3,7 +3,6 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import type { Franchise } from '#lib/types';
 	import {
-		besideLine,
 		cardEntries,
 		entryHref,
 		FORM_LABEL,
@@ -23,7 +22,6 @@
 	const universe = $derived(f.shape === 'universe');
 	const bits = $derived(standing(f));
 	const shown = $derived(universe ? [] : cardEntries(f));
-	const beside = $derived(besideLine(f));
 	const share = $derived(progress(f));
 	const thread = $derived(f.thread);
 </script>
@@ -121,10 +119,8 @@
 			</ol>
 		{/if}
 
-		<div class="foot" class:lone={universe || !beside.source}>
-			{#if !universe && beside.source}
-				<p class="beside">Based on {beside.source}</p>
-			{/if}
+		<!-- What it was made from is on the page's Related line, linked. -->
+		<div class="foot lone">
 			<button class="btn ghost small open" onclick={onopen}>
 				<Icon name="list" size={15} />
 				{universe ? 'Full order' : 'View watch order'}
@@ -313,12 +309,6 @@
 		justify-content: space-between;
 		gap: 8px 16px;
 		flex-wrap: wrap;
-	}
-
-	.beside {
-		font-size: 0.84rem;
-		color: var(--text-dim);
-		min-width: 0;
 	}
 
 	/* A phone: the row scrolls sideways, each entry most of the width, so
