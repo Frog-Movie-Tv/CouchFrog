@@ -89,6 +89,14 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   phone and a desktop, in all five themes, for spacing, type sizes, button
   styles and empty, loading and error states.
 
+- **Watch orders, by hand.** `watch_order_override` fixes a wrong entry
+  (leave out, role, story place) but has no screen yet: add one to
+  Administration. Where to watch reads `FROG_REGION` for everyone; let an
+  account choose its country. Arcs inside a long show (One Piece's) are not
+  modelled: they would need a table of their own. Decide whether Agent
+  Carter and Cloak & Dagger stay in the MCU's order; Wikidata places them
+  there and the scoped leave-out list does not name them.
+
 ## Known issues
 
 - **chrono and chrono-tz are marked unmaintained** (RUSTSEC-2026-0543,

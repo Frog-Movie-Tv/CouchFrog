@@ -68,6 +68,7 @@ pub mod transfer;
 pub mod tvmaze;
 pub mod two_factor;
 pub mod uptime;
+pub mod watch_order;
 pub mod wikidata;
 
 pub use state::AppState;

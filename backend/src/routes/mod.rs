@@ -267,7 +267,9 @@ pub fn router(state: AppState) -> Router {
         .route("/t/{id}", get(titles::detail_by_id))
         .route("/t/{id}/scores", get(titles::scores))
         .route("/t/{id}/more", get(titles::more))
-        .route("/t/{id}/related", get(titles::related))
+        .route("/t/{id}/watch-order", get(titles::watch_order))
+        .route("/t/{id}/episode-orders", get(titles::episode_orders))
+        .route("/t/{id}/episode-orders/{group}", get(titles::episode_order))
         .route("/t/{id}/chapters", put(titles::set_chapters))
         .route(
             "/t/{id}/adaptations",

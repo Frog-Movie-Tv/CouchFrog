@@ -184,10 +184,11 @@
 			class="btn primary"
 			disabled={saving}
 			aria-haspopup={tap || !out ? undefined : 'menu'}
+			aria-label={out ? 'Add to library' : undefined}
 			onclick={add}
 		>
 			<Icon name="plus" size={16} />
-			{out ? 'Add to library' : 'Add to Watchlist'}
+			{#if out}Add<span class="roomy">&nbsp;to library</span>{:else}Add to Watchlist{/if}
 			{#if !tap && out}<Icon name="chevron-down" size={14} />{/if}
 		</button>
 		{#if out}
@@ -253,5 +254,12 @@
 	.btn.icon.on {
 		color: var(--bad);
 		border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+	}
+
+	/* A narrow phone's row also holds the shelf and the note: "Add" says it. */
+	@media (max-width: 400px) {
+		.roomy {
+			display: none;
+		}
 	}
 </style>

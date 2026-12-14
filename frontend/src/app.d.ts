@@ -1,4 +1,11 @@
 declare global {
+	namespace App {
+		interface PageState {
+			/** The title page's watch order is open over it, at `/t/{id}/order`. */
+			watchOrder?: boolean;
+		}
+	}
+
 	/**
 	 * Back on Android, and Esc, as a request to close what is on top
 	 * (`lib/layers.svelte.ts`). Chromium has it; TypeScript's DOM types do not yet.

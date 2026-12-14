@@ -1,0 +1,162 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Fargo",
+    "tmdb": "tv/60622",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q15931555",
+      "tmdb": "tv/60622",
+      "types": [
+        "psychological thriller",
+        "comedy drama",
+        "television series",
+        "crime television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q222720",
+          "tmdb": "movie/275"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [],
+      "universes": [
+        "Q28146474"
+      ]
+    },
+    {
+      "qid": "Q222720",
+      "tmdb": "movie/275",
+      "types": [
+        "film",
+        "drama film",
+        "comedy film",
+        "film noir",
+        "action film",
+        "comedy drama",
+        "crime film",
+        "mystery film",
+        "neo-noir",
+        "thriller film",
+        "black comedy film",
+        "suspense film",
+        "crime thriller film",
+        "police procedural film",
+        "crime drama film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [
+        {
+          "qid": "Q15931555",
+          "tmdb": "tv/60622"
+        }
+      ],
+      "series": [],
+      "franchises": [],
+      "universes": [
+        "Q28146474"
+      ]
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/275": {
+      "kind": "movie",
+      "tmdb_id": 275,
+      "name": "Fargo",
+      "date": "1996-03-08",
+      "poster_path": "/rt7cpEr1uP6RTZykBFhBTcRaKvG.jpg",
+      "characters": [
+        "marge gunderson",
+        "jerry lundegaard",
+        "carl showalter",
+        "gaear grimsrud",
+        "wade gustafson",
+        "norm gunderson",
+        "jean lundegaard",
+        "lou"
+      ],
+      "keywords": [
+        "salesclerk",
+        "unsociability",
+        "police",
+        "cheating",
+        "ransom",
+        "winter",
+        "kidnapping",
+        "minnesota",
+        "dark comedy",
+        "north dakota",
+        "money",
+        "murder",
+        "police officer",
+        "car dealership",
+        "woodchipper",
+        "macabre",
+        "false history",
+        "neo-noir",
+        "complex",
+        "minneapolis, minnesota",
+        "absurd",
+        "hilarious",
+        "straightforward"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/60622": {
+      "kind": "tv",
+      "tmdb_id": 60622,
+      "name": "Fargo",
+      "date": "2014-04-15",
+      "poster_path": "/a3VW6khsyUVKrG0GBCWFG3NzWPX.jpg",
+      "characters": [
+        "dorothy dot lyon",
+        "lorraine lyon",
+        "wayne lyon",
+        "gator tillman",
+        "north dakota deputy witt farr",
+        "minnesota police deputy indira olmstead",
+        "ole munch",
+        "scotty lyon"
+      ],
+      "keywords": [
+        "detective",
+        "minnesota",
+        "winter",
+        "deputy",
+        "north dakota",
+        "anthology",
+        "dark comedy",
+        "criminal",
+        "police officer",
+        "psychotic",
+        "murder investigation",
+        "based on movie",
+        "neo-noir",
+        "absurd",
+        "violence",
+        "baffled",
+        "compassionate",
+        "disgusted"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

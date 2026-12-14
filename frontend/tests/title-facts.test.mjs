@@ -2,7 +2,14 @@
 // Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeName, factRows, isbnWritten, money, released } from '../src/lib/title-facts.ts';
+import {
+	codeName,
+	factRows,
+	isbnWritten,
+	money,
+	released,
+	studiosBesides
+} from '../src/lib/title-facts.ts';
 
 const none = {
 	original_name: null,
@@ -110,4 +117,48 @@ test('a book says who published it and its number', () => {
 	assert.deepEqual(released({ ...book, release_date: '2021-01-01' }), ['Published', '2021']);
 	// Anything that is not thirteen digits is shown as it came.
 	assert.equal(isbnWritten('080442957X'), '080442957X');
+});
+
+test('the hero chip says where a title stands now', async () => {
+	const { releaseChip, nowhereLine } = await import('../src/lib/title-facts.ts');
+	const film = (release_date) => ({
+		kind: 'movie',
+		release_date,
+		last_air_date: null,
+		tmdb_status: null
+	});
+	const today = '2026-12-13';
+	assert.equal(releaseChip(film('2026-12-18'), today, false, false), 'Coming soon');
+	assert.equal(releaseChip(film('2026-11-20'), today, false, false), 'In cinemas');
+	assert.equal(releaseChip(film('2026-11-20'), today, true, false), null);
+	assert.equal(releaseChip(film('2019-05-01'), today, false, false), null);
+	const show = (fields) => ({
+		kind: 'tv',
+		release_date: '2020-01-01',
+		last_air_date: null,
+		tmdb_status: 'Returning Series',
+		...fields
+	});
+	assert.equal(releaseChip(show({ tmdb_status: 'Ended' }), today, false, false), 'Ended');
+	assert.equal(releaseChip(show({ tmdb_status: 'Canceled' }), today, false, true), 'Ended');
+	assert.equal(releaseChip(show({}), today, false, true), 'Airing');
+	assert.equal(releaseChip(show({ last_air_date: '2026-12-06' }), today, false, false), 'Airing');
+	assert.equal(releaseChip(show({ last_air_date: '2025-03-01' }), today, false, false), null);
+	assert.equal(releaseChip({ ...film('2020-01-01'), kind: 'manga' }, today, false, false), null);
+	assert.equal(nowhereLine(film('2026-11-20'), today), 'In cinemas');
+	assert.equal(nowhereLine(film('2027-03-01'), today), 'Not streaming yet');
+});
+
+test('a studio that is also the network is named once, under Information', () => {
+	const studios = [
+		{ id: 1, name: 'Netflix' },
+		{ id: 2, name: 'Upside Down Pictures' },
+		{ id: 3, name: 'HBO Films' }
+	];
+	const networks = [{ name: 'netflix' }, { name: 'HBO' }];
+	assert.deepEqual(
+		studiosBesides(studios, networks).map((s) => s.id),
+		[2, 3]
+	);
+	assert.equal(studiosBesides(studios, []).length, 3);
 });

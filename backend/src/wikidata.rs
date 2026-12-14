@@ -51,7 +51,7 @@ async fn turn() {
 }
 
 /// One query's rows, each a map from variable to value.
-async fn select(state: &AppState, query: &str) -> AppResult<Vec<Value>> {
+pub(crate) async fn select(state: &AppState, query: &str) -> AppResult<Vec<Value>> {
     turn().await;
     let res = state
         .http
@@ -77,7 +77,7 @@ async fn select(state: &AppState, query: &str) -> AppResult<Vec<Value>> {
         .unwrap_or_default())
 }
 
-fn value<'a>(row: &'a Value, name: &str) -> Option<&'a str> {
+pub(crate) fn value<'a>(row: &'a Value, name: &str) -> Option<&'a str> {
     row[name]["value"].as_str()
 }
 

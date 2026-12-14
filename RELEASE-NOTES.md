@@ -13,6 +13,38 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Highlights
+
+- **Watch orders.** A title in a franchise shows where it sits: which part
+  it is, what you have watched, what is up next and what it was based on.
+  The whole order opens from there, in release or story order, with
+  spin-offs, specials and recaps you can skip set apart. In a big universe
+  it follows the story thread: what to see first and where it continues.
+- **A calmer title page.** One column with room between its sections, in
+  the order you need them: the story, where it sits, where to watch,
+  episodes, cast, trailers, then the details, grouped, with the key crew
+  first.
+
+### Improvements
+
+- A show's episodes can be read in other orders, such as DVD or absolute
+  numbering, from the Episodes heading.
+- A title's page says whether it is in cinemas, airing or ended.
+- Every title's page has a note, one tap from the top.
+- Every studio is shown the same way, logo or name, and a show's network is
+  no longer listed among them.
+- More like this leaves out the rest of the title's own franchise.
+- A remake or a work based on another film or show is linked from its page,
+  never placed in that one's order.
+- Search shows only what answers the words typed now, never the last
+  search's results while the new ones load.
+- On a phone, the bars are easier to read over a scrolling page.
+
+### Fixes
+
+- An anime appears once in search, with the name and poster it has
+  everywhere else.
+
 ## [2.1.0] — Rain Frog — 2026-12-12
 
 A few improvements and fixes.

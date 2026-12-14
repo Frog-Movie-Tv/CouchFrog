@@ -1,0 +1,88 @@
+{
+  "seed": {
+    "kind": "movie",
+    "name": "Oppenheimer",
+    "tmdb": "movie/872585",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q108839994",
+      "tmdb": "movie/872585",
+      "types": [
+        "film",
+        "drama film",
+        "biographical film",
+        "epic film",
+        "thriller film",
+        "historical film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q4744748",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [],
+      "universes": []
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/872585": {
+      "kind": "movie",
+      "tmdb_id": 872585,
+      "name": "Oppenheimer",
+      "date": "2023-07-19",
+      "poster_path": "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+      "characters": [
+        "j robert oppenheimer",
+        "kitty oppenheimer",
+        "leslie groves",
+        "lewis strauss",
+        "jean tatlock",
+        "ernest lawrence",
+        "boris pash",
+        "david hill"
+      ],
+      "keywords": [
+        "husband wife relationship",
+        "based on novel or book",
+        "atomic bomb",
+        "patriotism",
+        "new mexico",
+        "world war ii",
+        "atomic bomb test",
+        "physics",
+        "biography",
+        "based on true story",
+        "antisemitism",
+        "interrogation",
+        "guilt",
+        "historical event",
+        "nuclear weapons",
+        "communism",
+        "red scare",
+        "mccarthyism",
+        "top secret project",
+        "moral dilemma",
+        "usa politics",
+        "1940s",
+        "20th century",
+        "manhattan project",
+        "los alamos"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

@@ -1,0 +1,410 @@
+{
+  "seed": {
+    "kind": "movie",
+    "name": "John Wick",
+    "tmdb": "movie/245891",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": {
+    "id": 404609,
+    "name": "John Wick Collection",
+    "parts": [
+      "movie/245891",
+      "movie/324552",
+      "movie/458156",
+      "movie/603692"
+    ]
+  },
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q121862910",
+      "tmdb": "movie/1457759",
+      "types": [
+        "film project"
+      ],
+      "follows": [
+        {
+          "qid": "Q80322358",
+          "tmdb": "movie/603692"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q106544377"
+      ],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q15732802",
+      "tmdb": "movie/245891",
+      "types": [
+        "film",
+        "action film",
+        "thriller film",
+        "crime thriller film"
+      ],
+      "follows": [],
+      "followed_by": [
+        {
+          "qid": "Q21451640",
+          "tmdb": "movie/324552"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q106544377"
+      ],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q21451640",
+      "tmdb": "movie/324552",
+      "types": [
+        "film",
+        "action film",
+        "splatter film",
+        "crime film",
+        "neo-noir",
+        "thriller film",
+        "vigilante film"
+      ],
+      "follows": [
+        {
+          "qid": "Q15732802",
+          "tmdb": "movie/245891"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q52951815",
+          "tmdb": "movie/458156"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q106544377"
+      ],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q52951815",
+      "tmdb": "movie/458156",
+      "types": [
+        "film",
+        "action film",
+        "neo-noir",
+        "thriller film",
+        "vigilante film"
+      ],
+      "follows": [
+        {
+          "qid": "Q21451640",
+          "tmdb": "movie/324552"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q80322358",
+          "tmdb": "movie/603692"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q106544377"
+      ],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q80322358",
+      "tmdb": "movie/603692",
+      "types": [
+        "film",
+        "action film",
+        "adventure film",
+        "crime film",
+        "neo-noir",
+        "action thriller"
+      ],
+      "follows": [
+        {
+          "qid": "Q52951815",
+          "tmdb": "movie/458156"
+        }
+      ],
+      "followed_by": [
+        {
+          "qid": "Q121862910",
+          "tmdb": "movie/1457759"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q106544377"
+      ],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q84713105",
+      "tmdb": "movie/541671",
+      "types": [
+        "film",
+        "action film",
+        "neo-noir",
+        "action thriller"
+      ],
+      "follows": [
+        {
+          "qid": "Q80322358",
+          "tmdb": "movie/603692"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q29554576"
+      ],
+      "universes": []
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/1457759": {
+      "kind": "movie",
+      "tmdb_id": 1457759,
+      "name": "John Wick: Chapter 5",
+      "date": null,
+      "poster_path": null,
+      "characters": [
+        "john wick"
+      ],
+      "keywords": [],
+      "listable": false,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/245891": {
+      "kind": "movie",
+      "tmdb_id": 245891,
+      "name": "John Wick",
+      "date": "2014-10-16",
+      "poster_path": "/wXqWR7dHncNRbxoEGybEy7QTe9h.jpg",
+      "characters": [
+        "john wick",
+        "viggo tarasov",
+        "iosef tarasov",
+        "marcus",
+        "avi",
+        "ms perkins",
+        "gregori",
+        "victor"
+      ],
+      "keywords": [
+        "hitman",
+        "bratva (russian mafia)",
+        "gangster",
+        "secret organization",
+        "revenge",
+        "murder",
+        "dog",
+        "retired",
+        "widower"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/324552": {
+      "kind": "movie",
+      "tmdb_id": 324552,
+      "name": "John Wick: Chapter 2",
+      "date": "2017-02-08",
+      "poster_path": "/hXWBc0ioZP3cN4zCu6SN3YHXZVO.jpg",
+      "characters": [
+        "john wick",
+        "cassian",
+        "bowery king",
+        "santino d antonio",
+        "ares",
+        "charon",
+        "abram tarasov",
+        "helen wick"
+      ],
+      "keywords": [
+        "martial arts",
+        "assassin",
+        "rome, italy",
+        "hitman",
+        "roof",
+        "secret organization",
+        "sequel",
+        "revenge",
+        "shootout",
+        "dog",
+        "code of honor",
+        "handshake",
+        "hand to hand combat",
+        "neo-noir",
+        "guns",
+        "dark",
+        "roof-top",
+        "precision shooting",
+        "continental hotel"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/458156": {
+      "kind": "movie",
+      "tmdb_id": 458156,
+      "name": "John Wick: Chapter 3 - Parabellum",
+      "date": "2019-05-15",
+      "poster_path": "/ziEuG1essDuWuC5lpWUaw1uXY2O.jpg",
+      "characters": [
+        "john wick",
+        "sofia",
+        "winston",
+        "bowery king",
+        "zero",
+        "the adjudicator",
+        "charon",
+        "the director"
+      ],
+      "keywords": [
+        "new york city",
+        "martial arts",
+        "bratva (russian mafia)",
+        "casablanca, morocco",
+        "secret society",
+        "secret organization",
+        "black humor",
+        "sahara desert",
+        "sequel",
+        "organized crime",
+        "one man army",
+        "code of honor",
+        "hand to hand combat",
+        "consequences",
+        "professional assassin",
+        "baba yaga",
+        "dog man friendship",
+        "continental hotel"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/541671": {
+      "kind": "movie",
+      "tmdb_id": 541671,
+      "name": "Ballerina",
+      "date": "2025-06-04",
+      "poster_path": "/2VUmvqsHb6cEtdfscEA6fqqVzLg.jpg",
+      "characters": [
+        "eve",
+        "john wick",
+        "winston",
+        "the director",
+        "the chancellor",
+        "lena",
+        "ella",
+        "tatiana"
+      ],
+      "keywords": [
+        "assassin",
+        "tattoo",
+        "grenade",
+        "austria",
+        "training",
+        "female protagonist",
+        "female assassin",
+        "spin off",
+        "flamethrower",
+        "burning",
+        "hunted",
+        "burning building",
+        "ballerina",
+        "gun fight",
+        "vengeance",
+        "knocked unconscious",
+        "sisters",
+        "brutal violence"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/603692": {
+      "kind": "movie",
+      "tmdb_id": 603692,
+      "name": "John Wick: Chapter 4",
+      "date": "2023-03-21",
+      "poster_path": "/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg",
+      "characters": [
+        "john wick",
+        "caine",
+        "marquis",
+        "winston",
+        "bowery king",
+        "charon",
+        "harbinger",
+        "shimazu"
+      ],
+      "keywords": [
+        "new york city",
+        "martial arts",
+        "berlin, germany",
+        "paris, france",
+        "hitman",
+        "sequel",
+        "organized crime",
+        "osaka, japan",
+        "code of honor",
+        "blindness",
+        "aftercreditsstinger",
+        "hunted",
+        "hand to hand combat",
+        "consequences",
+        "professional assassin",
+        "neo-noir",
+        "japanese mafia",
+        "japan style",
+        "continental hotel"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

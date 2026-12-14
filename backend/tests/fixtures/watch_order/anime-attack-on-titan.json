@@ -1,0 +1,688 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Attack on Titan",
+    "tmdb": "tv/1429",
+    "anime": true
+  },
+  "anilist": {
+    "start": 16498,
+    "nodes": {
+      "16498": {
+        "work": {
+          "id": 16498,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2013-04-07",
+          "name": "Attack on Titan",
+          "poster": "/anilist/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 25,
+        "duration": 24,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 20691,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2014-11-22",
+              "name": "Attack on Titan Part I: Crimson Bow and Arrow",
+              "poster": "/anilist/media/anime/cover/large/bx20691-dnv0rkpbgBDJ.png"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 20692,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2015-06-27",
+              "name": "Attack on Titan Part II: Wings of Freedom",
+              "poster": "/anilist/media/anime/cover/large/bx20692-fSDEpfDtDg9u.png"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 20958,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-04-01",
+              "name": "Attack on Titan Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx20958-HuFJyr54Mmir.jpg"
+            }
+          ],
+          [
+            "SPIN_OFF",
+            {
+              "id": 21281,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2015-10-04",
+              "name": "Attack on Titan: Junior High",
+              "poster": "/anilist/media/anime/cover/medium/b21281-GwCKcZii6fVf.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 18397,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2013-12-09",
+              "name": "Attack on Titan OVA",
+              "poster": "/anilist/media/anime/cover/large/bx18397-AnpwhLkSjYL1.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 119113,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2020-07-17",
+              "name": "Attack on Titan ~Chronicle~",
+              "poster": "/anilist/media/anime/cover/large/bx119113-IzVI5oZ0og8O.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 20811,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2014-12-09",
+              "name": "Attack on Titan: No Regrets",
+              "poster": "/anilist/media/anime/cover/large/bx20811-IvXLdxZkYNcP.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 99634,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2017-12-08",
+              "name": "Attack on Titan: Lost Girls",
+              "poster": "/anilist/media/anime/cover/large/nx99634-9u4hdvWwmC2s.png"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 19391,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2013-07-17",
+              "name": "Attack on Titan Picture Drama",
+              "poster": "/anilist/media/anime/cover/medium/19391.jpg"
+            }
+          ],
+          [
+            "CHARACTER",
+            {
+              "id": 143391,
+              "type": "ANIME",
+              "format": "ONA",
+              "date": "2020-03-08",
+              "name": "Chiyuki no Fashion Check",
+              "poster": "/anilist/media/anime/cover/large/bx143391-iFj8UKciDab3.png"
+            }
+          ]
+        ]
+      },
+      "20958": {
+        "work": {
+          "id": 20958,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2017-04-01",
+          "name": "Attack on Titan Season 2",
+          "poster": "/anilist/media/anime/cover/large/bx20958-HuFJyr54Mmir.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 12,
+        "duration": 25,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 16498,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2013-04-07",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 99147,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-07-23",
+              "name": "Attack on Titan Season 3",
+              "poster": "/anilist/media/anime/cover/large/bx99147-AiPDD8cwlCfi.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 100465,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2018-01-13",
+              "name": "Attack on Titan: The Roar of Awakening",
+              "poster": "/anilist/media/anime/cover/large/nx100465-ivKS0RqXg5dI.png"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 110640,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2017-04-17",
+              "name": "Attack on Skytree",
+              "poster": "/anilist/media/anime/cover/large/bx110640-6ZwfImpCejgN.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 119113,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2020-07-17",
+              "name": "Attack on Titan ~Chronicle~",
+              "poster": "/anilist/media/anime/cover/large/bx119113-IzVI5oZ0og8O.jpg"
+            }
+          ]
+        ]
+      },
+      "104578": {
+        "work": {
+          "id": 104578,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2019-04-29",
+          "name": "Attack on Titan Season 3 Part 2",
+          "poster": "/anilist/media/anime/cover/large/bx104578-k61nx3LPjvgd.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 10,
+        "duration": 24,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 99147,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2018-07-23",
+              "name": "Attack on Titan Season 3",
+              "poster": "/anilist/media/anime/cover/large/bx99147-AiPDD8cwlCfi.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 110277,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2020-12-07",
+              "name": "Attack on Titan Final Season",
+              "poster": "/anilist/media/anime/cover/large/bx110277-sKUNXAsWMNFw.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 119113,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2020-07-17",
+              "name": "Attack on Titan ~Chronicle~",
+              "poster": "/anilist/media/anime/cover/large/bx119113-IzVI5oZ0og8O.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 120257,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2019-07-24",
+              "name": "Shingeki no Kyojin: Chimi Kyara Gekijou - Rivai-han Part 2",
+              "poster": "/anilist/media/anime/cover/large/bx120257-eerywzUJdLzy.jpg"
+            }
+          ]
+        ]
+      },
+      "162314": {
+        "work": {
+          "id": 162314,
+          "type": "ANIME",
+          "format": "SPECIAL",
+          "date": "2023-11-05",
+          "name": "Attack on Titan Final Season THE FINAL CHAPTERS Special 2",
+          "poster": "/anilist/media/anime/cover/large/bx162314-qIWdAAFtvY8J.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 1,
+        "duration": 85,
+        "edges": [
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "PREQUEL",
+            {
+              "id": 146984,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2023-03-04",
+              "name": "Attack on Titan Final Season THE FINAL CHAPTERS Special 1",
+              "poster": "/anilist/media/anime/cover/large/bx146984-GXrLeT6vQqyP.jpg"
+            }
+          ]
+        ]
+      },
+      "110277": {
+        "work": {
+          "id": 110277,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2020-12-07",
+          "name": "Attack on Titan Final Season",
+          "poster": "/anilist/media/anime/cover/large/bx110277-sKUNXAsWMNFw.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 16,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 104578,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2019-04-29",
+              "name": "Attack on Titan Season 3 Part 2",
+              "poster": "/anilist/media/anime/cover/large/bx104578-k61nx3LPjvgd.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 131681,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2022-01-10",
+              "name": "Attack on Titan Final Season Part 2",
+              "poster": "/anilist/media/anime/cover/large/bx131681-5ooUqvqNtee1.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 139754,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2021-07-07",
+              "name": "Attack On Titan: The Final Season Specials",
+              "poster": "/anilist/media/anime/cover/large/bx139754-tws6cBmwEWPF.jpg"
+            }
+          ]
+        ]
+      },
+      "131681": {
+        "work": {
+          "id": 131681,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2022-01-10",
+          "name": "Attack on Titan Final Season Part 2",
+          "poster": "/anilist/media/anime/cover/large/bx131681-5ooUqvqNtee1.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 12,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 110277,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2020-12-07",
+              "name": "Attack on Titan Final Season",
+              "poster": "/anilist/media/anime/cover/large/bx110277-sKUNXAsWMNFw.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 146984,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2023-03-04",
+              "name": "Attack on Titan Final Season THE FINAL CHAPTERS Special 1",
+              "poster": "/anilist/media/anime/cover/large/bx146984-GXrLeT6vQqyP.jpg"
+            }
+          ]
+        ]
+      },
+      "20811": {
+        "work": {
+          "id": 20811,
+          "type": "ANIME",
+          "format": "OVA",
+          "date": "2014-12-09",
+          "name": "Attack on Titan: No Regrets",
+          "poster": "/anilist/media/anime/cover/large/bx20811-IvXLdxZkYNcP.jpg"
+        },
+        "source": "VISUAL_NOVEL",
+        "episodes": 2,
+        "duration": 28,
+        "edges": [
+          [
+            "SEQUEL",
+            {
+              "id": 16498,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2013-04-07",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg"
+            }
+          ],
+          [
+            "ALTERNATIVE",
+            {
+              "id": 85199,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2013-09-28",
+              "name": "Attack on Titan: No Regrets",
+              "poster": "/anilist/media/manga/cover/large/bx85199-IzuYa59zXTBN.jpg"
+            }
+          ]
+        ]
+      },
+      "146984": {
+        "work": {
+          "id": 146984,
+          "type": "ANIME",
+          "format": "SPECIAL",
+          "date": "2023-03-04",
+          "name": "Attack on Titan Final Season THE FINAL CHAPTERS Special 1",
+          "poster": "/anilist/media/anime/cover/large/bx146984-GXrLeT6vQqyP.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 1,
+        "duration": 61,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 131681,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2022-01-10",
+              "name": "Attack on Titan Final Season Part 2",
+              "poster": "/anilist/media/anime/cover/large/bx131681-5ooUqvqNtee1.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 162314,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2023-11-05",
+              "name": "Attack on Titan Final Season THE FINAL CHAPTERS Special 2",
+              "poster": "/anilist/media/anime/cover/large/bx162314-qIWdAAFtvY8J.jpg"
+            }
+          ]
+        ]
+      },
+      "99147": {
+        "work": {
+          "id": 99147,
+          "type": "ANIME",
+          "format": "TV",
+          "date": "2018-07-23",
+          "name": "Attack on Titan Season 3",
+          "poster": "/anilist/media/anime/cover/large/bx99147-AiPDD8cwlCfi.jpg"
+        },
+        "source": "MANGA",
+        "episodes": 12,
+        "duration": 24,
+        "edges": [
+          [
+            "PREQUEL",
+            {
+              "id": 20958,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2017-04-01",
+              "name": "Attack on Titan Season 2",
+              "poster": "/anilist/media/anime/cover/large/bx20958-HuFJyr54Mmir.jpg"
+            }
+          ],
+          [
+            "ADAPTATION",
+            {
+              "id": 53390,
+              "type": "MANGA",
+              "format": "MANGA",
+              "date": "2009-09-09",
+              "name": "Attack on Titan",
+              "poster": "/anilist/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg"
+            }
+          ],
+          [
+            "SEQUEL",
+            {
+              "id": 104578,
+              "type": "ANIME",
+              "format": "TV",
+              "date": "2019-04-29",
+              "name": "Attack on Titan Season 3 Part 2",
+              "poster": "/anilist/media/anime/cover/large/bx104578-k61nx3LPjvgd.jpg"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 108942,
+              "type": "ANIME",
+              "format": "SPECIAL",
+              "date": "2018-10-17",
+              "name": "Shingeki no Kyojin: Chimi Kyara Gekijou - Rivai-han",
+              "poster": "/anilist/media/anime/cover/large/bx108942-UdPtw4CZUQmC.jpg"
+            }
+          ],
+          [
+            "SUMMARY",
+            {
+              "id": 119113,
+              "type": "ANIME",
+              "format": "MOVIE",
+              "date": "2020-07-17",
+              "name": "Attack on Titan ~Chronicle~",
+              "poster": "/anilist/media/anime/cover/large/bx119113-IzVI5oZ0og8O.jpg"
+            }
+          ],
+          [
+            "SIDE_STORY",
+            {
+              "id": 99634,
+              "type": "ANIME",
+              "format": "OVA",
+              "date": "2017-12-08",
+              "name": "Attack on Titan: Lost Girls",
+              "poster": "/anilist/media/anime/cover/large/nx99634-9u4hdvWwmC2s.png"
+            }
+          ],
+          [
+            "OTHER",
+            {
+              "id": 150005,
+              "type": "ANIME",
+              "format": "MUSIC",
+              "date": "2018-09-19",
+              "name": "Akatsuki no Requiem",
+              "poster": "/anilist/media/anime/cover/large/bx150005-UtZolKDmDpP7.jpg"
+            }
+          ]
+        ]
+      }
+    },
+    "places": {
+      "110277": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 4,
+        "offset": null
+      },
+      "131681": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 4,
+        "offset": 16
+      },
+      "21281": {
+        "kind": "tv",
+        "tmdb_id": 63510,
+        "season": 1,
+        "offset": null
+      },
+      "146984": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 4,
+        "offset": 28
+      },
+      "16498": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 1,
+        "offset": null
+      },
+      "18397": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 0,
+        "offset": null
+      },
+      "100465": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 0,
+        "offset": null
+      },
+      "99147": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 3,
+        "offset": null
+      },
+      "104578": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 3,
+        "offset": 12
+      },
+      "20958": {
+        "kind": "tv",
+        "tmdb_id": 1429,
+        "season": 2,
+        "offset": null
+      }
+    }
+  },
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [],
+  "universes": [],
+  "screens": {}
+}

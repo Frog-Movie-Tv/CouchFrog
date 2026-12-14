@@ -1,0 +1,308 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Breaking Bad",
+    "tmdb": "tv/1396",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q1079",
+      "tmdb": "tv/1396",
+      "types": [
+        "drama television series",
+        "television series",
+        "crime television series",
+        "black comedy television series",
+        "thriller television series",
+        "contemporary western film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [
+        {
+          "qid": "Q14925221",
+          "tmdb": "tv/60059"
+        },
+        {
+          "qid": "Q17057981",
+          "tmdb": "tv/72812"
+        }
+      ],
+      "series": [],
+      "franchises": [
+        "Q113461786"
+      ],
+      "universes": [
+        "Q113650881"
+      ]
+    },
+    {
+      "qid": "Q113953335",
+      "tmdb": "tv/158704",
+      "types": [
+        "comedy",
+        "animated television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q14925221",
+          "tmdb": "tv/60059"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q113461786"
+      ],
+      "universes": [
+        "Q113650881"
+      ]
+    },
+    {
+      "qid": "Q14925221",
+      "tmdb": "tv/60059",
+      "types": [
+        "tragedy",
+        "legal drama",
+        "television series",
+        "crime television series",
+        "drama fiction"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q1079",
+          "tmdb": "tv/1396"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q113461786"
+      ],
+      "universes": [
+        "Q113650881"
+      ]
+    },
+    {
+      "qid": "Q17057981",
+      "tmdb": "tv/72812",
+      "types": [
+        "police film",
+        "television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q1079",
+          "tmdb": "tv/1396"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [],
+      "universes": []
+    },
+    {
+      "qid": "Q61741521",
+      "tmdb": "movie/559969",
+      "types": [
+        "film",
+        "drama film",
+        "crime film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q1079",
+          "tmdb": "tv/1396"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q113461786"
+      ],
+      "universes": [
+        "Q113650881"
+      ]
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/559969": {
+      "kind": "movie",
+      "tmdb_id": 559969,
+      "name": "El Camino: A Breaking Bad Movie",
+      "date": "2019-10-11",
+      "poster_path": "/ePXuKdXZuJx8hHMNr2yM4jY2L7Z.jpg",
+      "characters": [
+        "jesse",
+        "todd",
+        "skinny pete",
+        "badger",
+        "neil",
+        "old joe",
+        "casey",
+        "lou"
+      ],
+      "keywords": [
+        "new mexico",
+        "drugs",
+        "meth lab",
+        "albuquerque, new mexico",
+        "crystal meth",
+        "based on tv series",
+        "methamphetamine"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/1396": {
+      "kind": "tv",
+      "tmdb_id": 1396,
+      "name": "Breaking Bad",
+      "date": "2008-01-20",
+      "poster_path": "/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+      "characters": [
+        "walter white",
+        "jesse pinkman",
+        "skyler white",
+        "walter white jr",
+        "hank schrader",
+        "marie schrader",
+        "saul goodman",
+        "mike ehrmantraut"
+      ],
+      "keywords": [
+        "new mexico",
+        "drug dealer",
+        "narcissism",
+        "psychopath",
+        "terminal illness",
+        "outlaw",
+        "dark comedy",
+        "cancer",
+        "tragedy",
+        "drugs",
+        "criminal",
+        "meth lab",
+        "drug lord",
+        "high school teacher",
+        "dea agent",
+        "neo-western",
+        "albuquerque, new mexico",
+        "criminal lawyer",
+        "hard",
+        "fall from grace",
+        "cartel",
+        "mexican cartel",
+        "crystal meth",
+        "dark",
+        "methamphetamine",
+        "thriller",
+        "violent"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/158704": {
+      "kind": "tv",
+      "tmdb_id": 158704,
+      "name": "Better Call Saul Presents: Slippin' Jimmy",
+      "date": "2022-05-23",
+      "poster_path": "/wSeVvdVWUMnANCyhn963T99HPhF.jpg",
+      "characters": [
+        "jimmy mcgill",
+        "marco pasternak"
+      ],
+      "keywords": [
+        "prequel",
+        "spin off",
+        "adult animation",
+        "based on movie",
+        "based on tv series"
+      ],
+      "listable": true,
+      "short": true,
+      "documentary": false,
+      "animated": true
+    },
+    "tv/60059": {
+      "kind": "tv",
+      "tmdb_id": 60059,
+      "name": "Better Call Saul",
+      "date": "2015-02-08",
+      "poster_path": "/fC2HDm5t0kHl7mTm7jxMR31b7by.jpg",
+      "characters": [
+        "jimmy mcgill",
+        "mike ehrmantraut",
+        "kim wexler",
+        "lalo salamanca",
+        "gus fring"
+      ],
+      "keywords": [
+        "new mexico",
+        "moral conflict",
+        "crooked lawyer",
+        "prequel",
+        "romance",
+        "dark comedy",
+        "family relationships",
+        "tragedy",
+        "lawyer",
+        "brother against brother",
+        "spin off",
+        "neo-western",
+        "albuquerque, new mexico",
+        "criminal lawyer",
+        "fall from grace",
+        "neo-noir",
+        "mexican cartel",
+        "legal drama",
+        "gritty",
+        "offbeat"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/72812": {
+      "kind": "tv",
+      "tmdb_id": 72812,
+      "name": "Metástasis",
+      "date": "2014-06-12",
+      "poster_path": "/pZh2WhyOwvqmfLHs9U6sxfSJTNB.jpg",
+      "characters": [
+        "walter blanco",
+        "jose miguel rosas",
+        "saul bueno",
+        "henry navarro",
+        "mario arboleda",
+        "tuco salamanca",
+        "diego maldonado",
+        "lidia barrera"
+      ],
+      "keywords": [],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

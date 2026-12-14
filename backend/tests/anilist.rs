@@ -2429,8 +2429,9 @@ async fn an_anilist_only_show_is_a_title_like_any_other() {
         json!("/anilist/link/icon/5-cr.png")
     );
     assert_eq!(page["seasons"][0]["episode_count"], json!(4));
-    assert_eq!(page["collection"]["parts"][0]["anilist_id"], json!(99629));
-    assert_eq!(page["collection"]["parts"][0]["tmdb_id"], Value::Null);
+    // Its franchise is the watch order's, sent with the page and worked out
+    // behind it: nothing yet on a first look.
+    assert_eq!(page["watch_order"]["franchise"], Value::Null);
     assert_eq!(
         page["recommendations"][0]["tmdb_id"],
         json!(95479),

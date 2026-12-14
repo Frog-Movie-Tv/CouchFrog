@@ -1,7 +1,6 @@
 use crate::clock::Stamp;
 use axum::extract::{Path, Query, State};
 use axum::Json;
-use chrono::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -124,29 +123,15 @@ async fn detail_of(
     let anilist_only = external.primary == Some("anilist");
     let item = store::build_item(&state.pool, user_id, row).await?;
 
-    let collection = match item.title.collection_id {
-        Some(cid) => collection_parts(state, user_id, cid).await.ok(),
-        // A show TMDB keeps no collection for may still be where a film
-        // collection began; never long, since the page waits on it.
-        None if kind == "tv" && !anilist_only => {
-            let (owned, name) = (state.clone(), item.title.name.clone());
-            let look =
-                tokio::spawn(
-                    async move { crate::franchise::collection_of_show(&owned, &name).await },
-                );
-            match tokio::time::timeout(FRANCHISE_WAIT, look).await {
-                Ok(Ok(Some(cid))) => collection_parts(state, user_id, cid).await.ok(),
-                _ => None,
-            }
+    // Where it sits in its franchise, with the page, so the card draws with
+    // everything else and nothing moves when it comes. A fault here never
+    // costs the page: the card asks again on its own.
+    let watch_order = match crate::watch_order::build::for_page(state, user_id, title_id).await {
+        Ok(order) => order,
+        Err(e) => {
+            tracing::debug!(title_id, error = %e, "watch order left out of the page");
+            Value::Null
         }
-        // AniList's related works, the franchise of a title TMDB lacks.
-        None if anilist_only => {
-            let mut parts = models::related(&raw, "related", 24);
-            parts.sort_by_key(|p| p.year.unwrap_or(9999));
-            crate::routes::search::annotate_library(state, user_id, &mut parts).await?;
-            (!parts.is_empty()).then(|| json!({ "id": 0, "name": "Related", "parts": parts }))
-        }
-        None => None,
     };
 
     // An AniList-only title TMDB has since found: the page goes there.
@@ -196,7 +181,7 @@ async fn detail_of(
         "seasons": models::seasons(&raw),
         "recommendations": models::related(&raw, "recommendations", 18),
         "similar": models::related(&raw, "similar", 18),
-        "collection": collection,
+        "watch_order": watch_order,
         "next_up": next_up,
         "ratings": if kind == "tv" {
             serde_json::to_value(
@@ -212,60 +197,6 @@ async fn detail_of(
         "authors": raw.get("authors").cloned().unwrap_or(json!([])),
         "editions": raw.get("editions").cloned(),
     })))
-}
-
-/// How long a title page waits on TMDB to name a franchise's shows. The
-/// lookup runs on without the page when it takes longer, so its answer is
-/// cached for the next visit instead of being thrown away and asked again.
-const FRANCHISE_WAIT: std::time::Duration = std::time::Duration::from_millis(700);
-
-/// Films in the same franchise, and the shows by its name, in release order:
-/// the watch order that is defensible without hand-maintained lists.
-async fn collection_parts(state: &AppState, user_id: i64, collection_id: i64) -> AppResult<Value> {
-    let raw = state
-        .tmdb
-        .get(
-            &format!("/collection/{collection_id}"),
-            &[],
-            Duration::hours(24 * 7),
-        )
-        .await?;
-
-    let parts: Vec<SearchItem> = raw
-        .get("parts")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|p| SearchItem::from_value(p, Some("movie")))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // The shows of the same franchise, which TMDB never puts in a collection.
-    let name = models::str_at(&raw, "name").unwrap_or_default();
-    let owned = state.clone();
-    let look = tokio::spawn(async move { crate::franchise::shows_of(&owned, &name).await });
-    let mut shows = match tokio::time::timeout(FRANCHISE_WAIT, look).await {
-        Ok(Ok(shows)) => shows,
-        _ => Vec::new(),
-    };
-    shows.retain(|show| crate::franchise::fits(show, &parts));
-    // A show joins by its name alone, so it must also be worth listing
-    // anywhere: Heat (1995) found three unrelated shows called HEAT, with
-    // two, seven and no votes. The films are TMDB's own word and stay.
-    crate::routes::search::listed(state, user_id, &mut shows, "").await?;
-    let mut parts = models::unique_items(parts.into_iter().chain(shows).collect());
-    parts.sort_by_key(|p| p.year.unwrap_or(9999));
-    crate::routes::search::annotate_library(state, user_id, &mut parts).await?;
-
-    Ok(json!({
-        "id": collection_id,
-        "name": models::str_at(&raw, "name"),
-        "overview": models::str_at(&raw, "overview"),
-        "poster_path": models::str_at(&raw, "poster_path"),
-        "backdrop_path": models::str_at(&raw, "backdrop_path"),
-        "parts": parts,
-    }))
 }
 
 /// Episodes of one season, merged with my watches, ratings and notes.
@@ -729,68 +660,61 @@ pub async fn adaptations(
     Ok(Json(json!(found)))
 }
 
-/// The rest of an anime's franchise from AniList: sequels, prequels, side
-/// stories and films, for any title AniList knows, Redline's film included.
-/// Asked apart from the page so the page never waits on AniList; empty when
-/// AniList is not reached.
-pub async fn related(
+/// A title's watch order: its franchise in order with the viewer's status on
+/// each, what is up next, and its Related links. Kept, never worked out
+/// here: `pending` while the worker has it.
+pub async fn watch_order(
     viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    let externals = catalog::externals(&state.pool, title_id).await?;
-    let media_id = match state.config.anilist {
-        Some(_) => crate::anilist::anilist_for_title(&state.pool, &externals).await?,
-        None => None,
+    Ok(Json(
+        crate::watch_order::build::for_page(&state, viewer.user_id(), title_id).await?,
+    ))
+}
+
+/// The orders a show could be watched in besides TMDB's own (a DVD order,
+/// a production order), each with its episodes by TMDB's numbers.
+pub async fn episode_orders(
+    _: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    let Some(ExternalId::Tmdb { kind, id }) = catalog::primary(&state.pool, title_id).await? else {
+        return Ok(Json(json!({ "orders": [] })));
     };
-    let Some(media_id) = media_id else {
-        return Ok(Json(json!({ "results": [] })));
-    };
-    let found = match crate::anilist::media::related(&state, media_id).await {
-        Ok(found) => found,
-        Err(e) => {
-            tracing::info!(title_id, error = %e, "related not read from AniList");
-            Vec::new()
-        }
-    };
-    let this = SearchItem {
-        kind: catalog::get_title(&state.pool, title_id).await?.kind,
-        tmdb_id: externals.tmdb.as_ref().map(|t| t.id),
-        anilist_id: Some(media_id),
-        ..SearchItem::default()
-    };
-    // A show's seasons are separate anime on AniList and one show on TMDB,
-    // so each title comes once, under the first relation that names it.
-    let mut items: Vec<SearchItem> = Vec::new();
-    let mut relations: Vec<String> = Vec::new();
-    for (relation, value) in found {
-        let Some(item) = SearchItem::from_value(&value, None) else {
-            continue;
-        };
-        if item.same_as(&this) || crate::sift::adult(&item) {
-            continue;
-        }
-        if items.iter().any(|i| i.same_as(&item)) || items.len() >= 24 {
-            continue;
-        }
-        items.push(item);
-        relations.push(relation);
+    if kind != "tv" {
+        return Ok(Json(json!({ "orders": [] })));
     }
-    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut items).await?;
-    let mut results: Vec<(Option<i32>, Value)> = items
-        .into_iter()
-        .zip(relations)
-        .map(|(item, relation)| {
-            let year = item.year;
-            let mut v = json!(item);
-            v["relation"] = json!(relation);
-            (year, v)
-        })
-        .collect();
-    results.sort_by_key(|(year, _)| year.unwrap_or(9999));
     Ok(Json(json!({
-        "results": results.into_iter().map(|(_, v)| v).collect::<Vec<_>>()
+        "orders": crate::tmdb::episode_groups::orders(&state, id).await?
     })))
+}
+
+/// One of those orders: its parts and their episodes.
+pub async fn episode_order(
+    viewer: Viewer,
+    State(state): State<AppState>,
+    Path((title_id, group)): Path<(i64, String)>,
+) -> AppResult<Json<Value>> {
+    let Some(ExternalId::Tmdb { kind, id }) = catalog::primary(&state.pool, title_id).await? else {
+        return Err(AppError::NotFound("no such order".into()));
+    };
+    if kind != "tv" {
+        return Err(AppError::NotFound("no such order".into()));
+    }
+    let mut order = crate::tmdb::episode_groups::order(&state, id, &group).await?;
+    let seen = store::watched_pairs(&state.pool, viewer.user_id(), title_id).await?;
+    for part in order["parts"].as_array_mut().into_iter().flatten() {
+        for e in part["episodes"].as_array_mut().into_iter().flatten() {
+            let at = (
+                e["season"].as_i64().unwrap_or(-1),
+                e["episode"].as_i64().unwrap_or(-1),
+            );
+            e["watched"] = json!(seen.contains(&at));
+        }
+    }
+    Ok(Json(order))
 }
 
 #[derive(Deserialize)]

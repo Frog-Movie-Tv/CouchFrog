@@ -294,15 +294,6 @@ export interface NextUp {
 	air_at?: string | null;
 }
 
-export interface Collection {
-	id: number;
-	name: string | null;
-	overview: string | null;
-	poster_path: string | null;
-	backdrop_path: string | null;
-	parts: SearchItem[];
-}
-
 /** What a title's page says about the title itself (`tmdb::facts`). */
 export interface TitleFacts {
 	/** The name it was made under, when that is not the name shown. */
@@ -359,7 +350,8 @@ export interface TitleDetail {
 	seasons: SeasonSummary[];
 	recommendations: SearchItem[];
 	similar: SearchItem[];
-	collection: Collection | null;
+	/** Where it sits in its franchise, sent with the page (`/api/t/{id}/watch-order` again later). */
+	watch_order?: WatchOrder | null;
 	next_up: NextUp | null;
 	/** Shows only: what can be rated, season by season (or AniList part by part). */
 	ratings?: RatingUnit[];
@@ -385,6 +377,115 @@ export interface TitleDetail {
 	others?: OtherWatcher[];
 }
 
+/** What a franchise entry is, as the watch order badges it. */
+export type OrderForm = 'film' | 'series' | 'ova' | 'ona' | 'special';
+/** Main entries are numbered; the rest are extras, and recaps are safe to skip. */
+export type OrderRole = 'main' | 'spin-off' | 'special' | 'recap';
+
+/** One film, show, season or anime in a franchise, with the viewer's word on it. */
+export interface OrderEntry {
+	kind: string;
+	tmdb_id: number | null;
+	anilist_id: number | null;
+	/** Frog's title, when Frog keeps it. */
+	id: number | null;
+	name: string;
+	poster_path: string | null;
+	date: string | null;
+	year: number | null;
+	form: OrderForm;
+	role: OrderRole;
+	/** Its place on the main line in release order; extras have none. */
+	number: number | null;
+	story: number | null;
+	note: string | null;
+	/** The viewer's status for it, when it is in their library. */
+	in_library: Status | null;
+	watched: boolean;
+	/** Where you are on this page's title. */
+	current: boolean;
+	/** Part of this page's title (a season of the same show): drawn, never linked. */
+	this_title?: boolean;
+}
+
+/** A book, manga or novel a franchise was made from. */
+export interface SourceMaterial {
+	name: string;
+	form: string;
+	year: number | null;
+	anilist_id?: number;
+	openlibrary_id?: number;
+	id: number | null;
+}
+
+/** Indexes into `entries`: what to see around this title in a big universe. */
+export interface StoryThread {
+	watch_first: number[];
+	continues_in: number[];
+	/** Nothing shares its characters: these are only its neighbours. */
+	nearest: boolean;
+}
+
+export interface Franchise {
+	name: string;
+	/** A chain of sequels and spin-offs, or a whole universe in release order. */
+	shape: 'chain' | 'universe';
+	origin: 'anilist' | 'wikidata' | 'tmdb';
+	entries: OrderEntry[];
+	/** Indexes into `entries`, in each order. */
+	release: number[];
+	story: number[] | null;
+	up_next: { release: number | null; story: number | null };
+	thread: StoryThread | null;
+	source_material: SourceMaterial[];
+	mains: number;
+	extras: number;
+	watched_mains: number;
+}
+
+/** A screen work this title is linked to but never ordered with. */
+export interface RelatedScreen {
+	relation: 'based-on' | 'adapted-as' | 'remake-of';
+	kind: Kind;
+	tmdb_id: number;
+	name: string;
+	date: string | null;
+	year: number | null;
+	poster_path: string | null;
+	id: number | null;
+	in_library: Status | null;
+}
+
+export interface WatchOrder {
+	/** Still being worked out: ask again shortly. */
+	pending: boolean;
+	franchise: Franchise | null;
+	related: RelatedScreen[];
+}
+
+/** One of TMDB's other ways to order a show's episodes. */
+export interface EpisodeOrderSummary {
+	id: string;
+	name: string;
+	kind: string;
+	parts: number | null;
+	episodes: number | null;
+}
+
+export interface EpisodeOrder {
+	parts: {
+		name: string;
+		episodes: {
+			season: number;
+			episode: number;
+			name: string | null;
+			air_date: string | null;
+			still_path: string | null;
+			watched: boolean;
+		}[];
+	}[];
+}
+
 /** A book or manga and the films and shows made from it, either way round. */
 export interface Adaptations {
 	based_on: SearchItem[];
@@ -392,9 +493,6 @@ export interface Adaptations {
 	/** Still being looked up: ask again shortly. */
 	pending?: boolean;
 }
-
-/** One of an anime's relations on AniList, as `/api/t/{id}/related` gives it. */
-export type RelatedItem = SearchItem & { relation: string };
 
 export interface Bookshelf {
 	count: number;

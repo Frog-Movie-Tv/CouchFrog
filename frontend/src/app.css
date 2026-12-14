@@ -1032,6 +1032,18 @@ nav.tabs[aria-label='Sections'] {
 	view-transition-name: frog-tabs;
 }
 
+/* A jump to a section (a title's #seasons) lands below the floating bar,
+   and on a phone above its tabs, never under either. */
+html {
+	scroll-padding-top: calc(var(--header-h) + 12px);
+}
+
+@media (max-width: 760px) {
+	html {
+		scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
+	}
+}
+
 /* The bar and the phone's tabs are not part of the page that changes: left in
    its picture they faded and rose with it on every click. Named, only their
    new, live picture is drawn, so the capsule inside can slide while the page
