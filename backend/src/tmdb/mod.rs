@@ -370,6 +370,36 @@ impl Tmdb {
         ]
     }
 
+    /// Mark a show's detail as past its time, so the next read asks TMDB,
+    /// and falls back on it only if TMDB cannot answer. For the worker's
+    /// show refresh: kept twelve hours, a page's copy was what the refresh
+    /// read, and a new episode reached Frog (and its notification) up to a
+    /// day late.
+    pub async fn expire_tv(&self, id: i64) {
+        self.expire(&self.cache_key(&format!("/tv/{id}"), &self.tv_params()))
+            .await;
+    }
+
+    /// `expire_tv` for these seasons of a show.
+    pub async fn expire_seasons(&self, id: i64, seasons: &[i64]) {
+        for s in seasons {
+            self.expire(&self.cache_key(&format!("/tv/{id}/season/{s}"), &[]))
+                .await;
+        }
+    }
+
+    async fn expire(&self, key: &str) {
+        let now = Utc::now().stamp();
+        let _ = sqlx::query(
+            "UPDATE tmdb_cache SET expires_at = ? WHERE cache_key = ? AND expires_at > ?",
+        )
+        .bind(&now)
+        .bind(key)
+        .bind(&now)
+        .execute(&self.inner.pool)
+        .await;
+    }
+
     /// A film or show's detail as last fetched, and whether it is still
     /// current, without going to TMDB. A cast that came up empty is left to
     /// `tv`, which fills it from the whole run.

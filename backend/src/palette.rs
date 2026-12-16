@@ -163,7 +163,7 @@ mod tests {
         let c = u32::from_str_radix(&p.accent[1..], 16).unwrap();
         let (h, _, _) = rgb_to_hsl((c >> 16) as u8, (c >> 8) as u8, c as u8);
         assert!(
-            h < 25.0 || h > 340.0,
+            !(25.0..=340.0).contains(&h),
             "expected a red accent, got {}",
             p.accent
         );

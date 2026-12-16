@@ -1044,14 +1044,20 @@ pub async fn upsert_episodes(
     title_id: i64,
     episodes: &[EpisodeInfo],
 ) -> AppResult<()> {
+    // When this listing learned each day (`dated_at`): an episode listed or
+    // dated after it aired is still announced (`crate::announce`).
+    let now = Utc::now().stamp();
     let mut tx = pool.begin().await?;
     for e in episodes {
         sqlx::query(
             "INSERT INTO episode (title_id, season_number, episode_number, tmdb_episode_id,
                                   name, overview, still_path, air_date, runtime, tmdb_vote,
-                                  episode_type)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  episode_type, dated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (title_id, season_number, episode_number) DO UPDATE SET
+                dated_at = CASE WHEN episode.air_source IN ('tvmaze', 'anilist')
+                                     OR episode.air_date IS excluded.air_date
+                                THEN episode.dated_at ELSE excluded.dated_at END,
                 tmdb_episode_id = excluded.tmdb_episode_id,
                 name = excluded.name,
                 overview = excluded.overview,
@@ -1082,6 +1088,7 @@ pub async fn upsert_episodes(
         .bind(e.runtime)
         .bind(e.tmdb_vote)
         .bind(&e.episode_type)
+        .bind(&now)
         .execute(&mut *tx)
         .await?;
     }
@@ -1151,6 +1158,50 @@ pub async fn sync_all_seasons(state: &AppState, title_id: i64, detail: &Value) -
         .map(|s| s.season_number)
         .collect();
     sync_seasons(state, title_id, &all).await
+}
+
+/// The seasons whose episodes can still change: the last two regular
+/// seasons TMDB lists, because a season announced with nothing in it yet
+/// can stand after the one airing. Older seasons are read as kept.
+pub fn live_seasons(seasons: &[models::SeasonSummary]) -> Vec<i64> {
+    let mut regular: Vec<i64> = seasons
+        .iter()
+        .map(|s| s.season_number)
+        .filter(|&n| n > 0)
+        .collect();
+    regular.sort_unstable();
+    regular.dedup();
+    let from = regular.len().saturating_sub(2);
+    regular.split_off(from)
+}
+
+/// A show read again by the worker, straight from its provider: the detail
+/// and the seasons that can still change are asked of TMDB whatever was kept
+/// from a page view, so a new episode, or a day TMDB moved, is here within
+/// one refresh. Fails only when nothing answered.
+pub async fn refresh_show(state: &AppState, title_id: i64) -> AppResult<()> {
+    let source = primary(&state.pool, title_id).await?;
+    let detail = match &source {
+        Some(source @ ExternalId::Tmdb { id, .. }) => {
+            state.tmdb.expire_tv(*id).await;
+            let (found, detail) = ensure(state, source).await?;
+            if found != title_id {
+                return Err(AppError::Other(anyhow::anyhow!(
+                    "title {title_id}'s provider names title {found}"
+                )));
+            }
+            if only_kept(&detail) {
+                return Err(AppError::Other(anyhow::anyhow!(
+                    "no provider answered for title {title_id}"
+                )));
+            }
+            let live = live_seasons(&models::seasons(&detail));
+            state.tmdb.expire_seasons(*id, &live).await;
+            detail
+        }
+        _ => load_answered(state, title_id).await?.1,
+    };
+    sync_all_seasons(state, title_id, &detail).await
 }
 
 /// Pull these seasons of a show into the local episode table.
