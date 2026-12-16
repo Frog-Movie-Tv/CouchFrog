@@ -270,7 +270,11 @@
 		if (status === 'completed') {
 			answer = await whenWatched.ask(
 				it.name,
-				it.kind === 'tv' ? 'Every aired episode' : 'Marked as watched',
+				it.kind === 'tv'
+					? 'Every aired episode'
+					: isReading(it.kind)
+						? 'Marked as read'
+						: 'Marked as watched',
 				{ film: it.kind === 'movie', reading: isReading(it.kind) }
 			);
 			if (!answer) return;

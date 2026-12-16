@@ -314,7 +314,9 @@
 		if (item.kind === 'tv' && item.season_count) {
 			bits.push(`${item.season_count} season${item.season_count === 1 ? '' : 's'}`);
 		}
-		if (item.kind === 'tv' && item.episode_count) bits.push(`${item.episode_count} episodes`);
+		if (item.kind === 'tv' && item.episode_count) {
+			bits.push(`${item.episode_count} episode${item.episode_count === 1 ? '' : 's'}`);
+		}
 		if (item.tmdb_status && item.kind === 'tv' && !chip) bits.push(item.tmdb_status);
 		if (item.kind === 'book') {
 			if (item.pages) bits.push(`${item.pages} pages`);
@@ -1069,7 +1071,7 @@
 						<strong>{o.display_name ?? o.username}</strong>
 						<span class="what" data-status={o.status}>
 							<Icon name={STATUS_ICON[o.status]} size={12} />
-							{statusLabel(o.status)}
+							{statusLabel(o.status, item?.kind)}
 							{#if o.rating !== null}
 								· <Icon name="star" size={11} filled />
 								<Score value={o.rating} />
@@ -1428,7 +1430,9 @@
 									maxlength="2000"
 									autofocus={noting}
 									aria-label="Your note on {item.name}"
-									placeholder="What stayed with you, who you watched it with, where you left off."
+									placeholder={isReading(item.kind)
+										? 'What stayed with you, where you left off.'
+										: 'What stayed with you, who you watched it with, where you left off.'}
 									value={noteText}
 									oninput={(e) => (noteDraft = e.currentTarget.value)}
 									onkeydown={(e) => {
@@ -2238,11 +2242,6 @@
 		.body {
 			--section-gap: 36px;
 		}
-	}
-
-	.btn.small {
-		padding: 7px 13px;
-		font-size: 0.8rem;
 	}
 
 	.overview {

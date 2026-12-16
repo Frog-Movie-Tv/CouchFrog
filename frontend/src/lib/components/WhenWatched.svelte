@@ -66,7 +66,9 @@
 			{
 				id: 'unknown',
 				label: "I don't know",
-				hint: 'Counted as watched, left out of the diary',
+				hint: pending?.reading
+					? 'Counted as read, left out of the diary'
+					: 'Counted as watched, left out of the diary',
 				icon: 'eye-off'
 			}
 		]
@@ -121,7 +123,7 @@
 		aria-labelledby="when-title"
 		transition:fly={{ y: 16, duration: 180 }}
 	>
-		<h2 id="when-title">When did you watch this?</h2>
+		<h2 id="when-title">When did you {pending.reading ? 'read' : 'watch'} this?</h2>
 		<p class="muted">{pending.title} · {pending.detail}</p>
 
 		<div class="options" role="radiogroup" aria-labelledby="when-title">
@@ -142,7 +144,11 @@
 		{#if mode === 'date'}
 			<div class="date">
 				<span>Date</span>
-				<DatePicker label="Date watched" max={today} bind:value={date} />
+				<DatePicker
+					label={pending.reading ? 'Date read' : 'Date watched'}
+					max={today}
+					bind:value={date}
+				/>
 			</div>
 		{/if}
 

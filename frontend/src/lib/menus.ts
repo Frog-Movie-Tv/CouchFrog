@@ -227,10 +227,11 @@ async function setStatus(t: MenuTitle, status: Status, changed: () => unknown) {
 				title_ids: ids,
 				...NOW
 			});
+			const seen = isReading(t.kind) ? 'read' : 'watched';
 			const said = skipped
-				? `Marked ${t.name} watched. ${skipped} not out yet.`
+				? `Marked ${t.name} ${seen}. ${skipped} not out yet.`
 				: marked
-					? `Marked ${t.name} watched`
+					? `Marked ${t.name} ${seen}`
 					: `Moved ${t.name} to ${statusLabel(status, t.kind)}`;
 			toasts.undoable(said, async () => {
 				await api.bulk({ action: 'unmark', entries: before });

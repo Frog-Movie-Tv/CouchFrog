@@ -120,8 +120,6 @@
 
 	.btn.small {
 		flex: none;
-		padding: 7px 13px;
-		font-size: 0.8rem;
 	}
 
 	@media (max-width: 600px) {

@@ -233,7 +233,7 @@
 			title="Nothing scheduled"
 			hint="Follow a show and its episodes appear here as they are announced."
 		>
-			<a class="btn primary" href="/search">Find a show</a>
+			<a class="btn primary" href="/search?type=shows">Find a show</a>
 		</Empty>
 	{:else if view === 'month'}
 		<div class="layout">

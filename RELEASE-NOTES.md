@@ -13,6 +13,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Fixes
+
+- **Books and manga read as read, everywhere.** The Bookshelf's edit bar,
+  its list, the status filters in Search, the people here on a title's
+  page, Compare, imports and the AniList list all say Reading and Plan to
+  read, and marking a book done says read.
+- **One size of small button,** and one red for what cannot be undone.
+- **Empty pages lead somewhere.** A page that could not load offers Try
+  again, Find a book opens a search for books, and the diary and profiles
+  say what belongs there.
+
 ## [2.2.0] — Leopard Frog — 2026-12-14
 
 Every franchise in order, a calmer title page, and your year in review.

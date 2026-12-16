@@ -358,11 +358,6 @@
 		overflow: hidden;
 	}
 
-	.btn.small {
-		padding: 6px 12px;
-		font-size: 0.78rem;
-	}
-
 	.credit {
 		display: flex;
 		flex-direction: column;

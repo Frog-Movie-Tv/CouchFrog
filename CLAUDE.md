@@ -256,6 +256,12 @@ each with its own throwaway database.
   primitives in `app.css` (`.segmented`, `.list-pane`, `.card`, …), never in
   rules keyed on `data-theme`. A menu, sheet or dialog fills with `--bg-float`.
 - Dropdowns use `Select.svelte`, not native `<select>`.
+- Buttons are `.btn` with `primary`, `ghost`, `small`, `danger` (red words) or
+  `danger-fill` (the last step of something that cannot be undone), all in
+  `app.css`. A component never gives `.btn.small` a size of its own.
+- A status or verb on something that may be read goes through its kind:
+  `statusLabel(status, kind)`, never `statusLabel(status)` where the title is
+  known, and "read" beside "watched" (`isReading`).
 - Destructive actions use `toasts.undoable(…)`, not a confirm dialog.
 - Empty states use `Empty` with `art`, a short title and one clear action.
 - Every route sets `<svelte:head><title>{pageTitle('Name')}</title></svelte:head>`

@@ -63,7 +63,7 @@
 		<!-- Where they are in each title, the way AniList lists what someone
 		     is watching or reading: what comes next and how far through. -->
 		<section class="block">
-			<h2>{heading}</h2>
+			<div class="section-head"><h2>{heading}</h2></div>
 			<ul class="watching">
 				{#each list as card (card.id)}
 					{@const src = img(card.poster_path, 'w185')}
@@ -127,7 +127,7 @@
 
 		{#if profile.pinned.length}
 			<section class="block">
-				<h2>Pinned</h2>
+				<div class="section-head"><h2>Pinned</h2></div>
 				<div class="pins">
 					{#each profile.pinned as card (card.id)}
 						<Poster
@@ -146,7 +146,7 @@
 		{@render underWay('Reading now', profile.reading ?? [])}
 
 		{#if !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
-			<Empty art="rest" title="Nothing watched yet" />
+			<Empty art="rest" title="Nothing here yet" />
 		{/if}
 
 		<div class="rails">
@@ -221,11 +221,6 @@
 
 	.block {
 		margin-bottom: 32px;
-	}
-
-	h2 {
-		font-size: 1.1rem;
-		margin: 0 0 12px;
 	}
 
 	/* Fixed widths, as on every rail: one pin never stretches across. */

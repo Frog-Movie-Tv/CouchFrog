@@ -792,11 +792,6 @@
 		min-width: 0;
 	}
 
-	.btn.small {
-		padding: 7px 13px;
-		font-size: 0.8rem;
-	}
-
 	/* Every row of the review in one pane, hairlines between them. */
 	.rows {
 		list-style: none;
