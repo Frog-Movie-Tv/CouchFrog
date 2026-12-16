@@ -150,8 +150,9 @@ impl Why {
 }
 
 /// Forms that are not a book to read.
-const NOT_BOOKS: [&str; 12] = [
+const NOT_BOOKS: [&str; 13] = [
     "videorecording",
+    "stationery",
     "dvd",
     "blu ray",
     "vhs",
@@ -602,6 +603,47 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     None
 }
 
+/// Subjects that file a book as made around another work: criticism of it,
+/// a guide to it, the book of its film.
+const AROUND_SUBJECTS: [&str; 8] = [
+    "history and criticism",
+    "in literature",
+    "criticism and interpretation",
+    "study guides",
+    "handbooks manuals",
+    "film adaptations",
+    "film and video adaptations",
+    "motion pictures",
+];
+
+/// Whether a subject names a work in brackets, by its author or as a film:
+/// "Kite runner (Hosseini, Khaled)", "Hunger Games (Motion picture)",
+/// "Hunger Games (Series : Collins, Suzanne)". A book filed so is about
+/// that work. "Middle Earth (Imaginary place)" names no work.
+fn names_a_work(subject: &str) -> bool {
+    let Some((_, inside)) = subject.split_once('(') else {
+        return false;
+    };
+    let inside = inside.split(')').next().unwrap_or(inside).to_lowercase();
+    inside.contains(',')
+        || ["motion picture", "film", "television", "series"]
+            .iter()
+            .any(|w| inside.contains(w))
+}
+
+/// Whether a book's record says it is made around another work (its
+/// subjects) or prints it through a self-publishing house. Alone that says
+/// little: criticism is literature, and people self-publish novels. Under
+/// the name of a book read far more, by somebody else, it says the book is
+/// that one's tie-in or a copy of it (`without_namesakes`).
+pub fn around(book: &Book<'_>) -> bool {
+    let subjects: Vec<String> = book.subjects.iter().map(|s| spaced(s)).collect();
+    let publishers: Vec<String> = book.publishers.iter().map(|p| spaced(p)).collect();
+    says(&subjects, &AROUND_SUBJECTS)
+        || book.subjects.iter().any(|s| names_a_work(s))
+        || says(&publishers, &SELF_PUBLISHING)
+}
+
 /// Words that say which printing, not which book.
 const EDITION_WORDS: [&str; 22] = [
     "edition",
@@ -790,8 +832,9 @@ fn says_set(left: &[String]) -> bool {
 /// What a book made around a book adds to its name: the guide to the film,
 /// the game, the cookbook. Read as whole phrases in what the name has
 /// beyond the book's own.
-const AROUND: [&str; 32] = [
+const AROUND: [&str; 33] = [
     "journal",
+    "guidebook",
     "workbook",
     "summary",
     "analysis",
@@ -970,6 +1013,45 @@ fn without_sets_of_listed(items: &mut Vec<SearchItem>, names: &[Listed]) {
     });
 }
 
+/// Books under a listed book's own name, or that name and more, by
+/// somebody else, whose record says they are made around another work or
+/// printed by anyone who pays (`around`), when the listed book is read
+/// `FAR_BETTER_READ` times as much. The name said nothing: "the lord of the
+/// rings" listed two movie guides called *The Lord of the Rings*, "the kite
+/// runner" its screenplay and a study guide, "atomic habits" a copy by Phil
+/// Graham; their subjects (*Lord of the rings (Tolkien, J.R.R.)*, *Kite
+/// runner (Motion picture)*) and their houses did. A book by somebody else
+/// whose record says nothing of the kind stays: it is another book of that
+/// name. Only a name of two words or more counts for a longer one.
+fn without_namesakes(items: &mut Vec<SearchItem>, names: &[Listed]) {
+    let last_name = |i: &SearchItem| i.authors.first().and_then(|a| text::words(a).pop());
+    items.retain(|i| {
+        if i.in_library.is_some() || !i.around {
+            return true;
+        }
+        let name = text::words(&i.name);
+        let bare = match name.split_first() {
+            Some((first, rest))
+                if !rest.is_empty() && matches!(first.as_str(), "the" | "a" | "an") =>
+            {
+                rest
+            }
+            _ => &name[..],
+        };
+        let own = last_name(i);
+        let readers = i.popularity.unwrap_or(0.0).max(1.0);
+        !names.iter().any(|(other, author, others_readers)| {
+            let somebody_else = match (&own, author) {
+                (Some(own), Some(author)) => !same_author(own, author),
+                _ => true,
+            };
+            let named = bare == &other[..] || name == *other;
+            let holds = other.len() >= 2 && beyond(&name, other).is_some();
+            somebody_else && (named || holds) && *others_readers >= readers * FAR_BETTER_READ
+        })
+    });
+}
+
 /// How many times as much a book of one word has to be read before a
 /// longer name that holds it is taken to be about it.
 const FAR_BETTER_READ: f64 = 20.0;
@@ -1028,6 +1110,7 @@ pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
     });
     without_books_about(items);
     without_sets_of_listed(items, &names);
+    without_namesakes(items, &names);
     one_per_work(items);
 }
 

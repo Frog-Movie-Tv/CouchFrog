@@ -30,25 +30,26 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   time, which the no-runtime-CDN rule and the CSP both refuse today. The
   owners decide whether a click-to-load viewer is worth that exception;
   until then the page links to Google Books.
-- **Search:** forgive a typo ("intersteller"): TMDB and Open Library match
-  whole words only, so it needs a second ask with the nearest known name.
-  Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
+- **Search:** forgive a typo in a film, show, anime or manga name
+  ("intersteller"): TMDB and AniList match whole words only. Books are put
+  right from the words Frog's book index knows (`index::spelled`); the
+  others need a list of known names to do the same, such as the titles
+  Frog keeps and Airing's shows. Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
   Library's `offset`); they stop at the first today. Link a book's card to
   its film in the list itself, not only on the two pages.
-- **A series' name lists its books.** "mistborn" finds Mistborn and not The
-  Well of Ascension, whose name does not hold the word. Open Library's
-  search has no series field; Wikidata's "part of the series" (P179) on
-  the first book is the likely source.
 - **Books Open Library files under another name** are not found by the
   name on the cover: Septology is "Other Name" there, The Discomfort of
   Evening is "Discomfort of the Evening". An English edition's title is
   already read; these need the work's other titles or a second ask.
-- **A tie-in with the book's own name** still stands under it: "the lord of
-  the rings" lists two movie guides called The Lord of the Rings, "the
-  hunger games" a film companion of that name, "the kite runner" its
-  screenplay and a study guide, and "atomic habits" a copy by Phil Graham.
-  The name says nothing; the publisher or the subjects might, and neither
-  is on the search item yet.
+- **A namesake with nothing on its record** still stands under the book:
+  Henry Rivers' The Kite Runner and Jennifer Lawrence's The Hunger Games
+  carry no subject or publisher that says what they are. Their few logs
+  against the book's thousands are all there is to go on, and a real book
+  by someone else under the same name looks the same.
+- **A series Wikidata does not know** stays unlisted under its name. Open
+  Library's own series field covers the big ones, and Wikidata is asked
+  about the books a search lists; a series neither names is found only by
+  its books' own names.
 - **A book's year and author are Open Library's, right or wrong.** It Ends
   With Us reads 2012 and A Little Life 2008, and a translator is sometimes
   listed as the author. A second source for the first year (the earliest

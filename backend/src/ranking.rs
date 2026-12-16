@@ -27,6 +27,12 @@
 //! Kuang's *Babel* as "Babel : Or the Necessity of Violence": somebody's
 //! unread book of exactly the name typed stood above each.
 //!
+//! A book also answers by its series (`SearchItem.series`, Open Library's
+//! or Wikidata's), one tier under the same words as its own name, and the
+//! books a series name answered take their places in the series' order
+//! (`series_in_order`): "mistborn" lists *The Final Empire*, *The Well of
+//! Ascension* and *The Hero of Ages*, in that order.
+//!
 //! Pure, on plain values. Each search route marks its items (`mark`) and the
 //! page merges the lists by that number as they arrive.
 
@@ -103,15 +109,40 @@ fn closeness_of(item: &SearchItem, typed: &[String]) -> Closeness {
     if item.kind != "book" {
         return close;
     }
+    close = close.min(own_closeness(item, typed));
+    close.min(series_closeness(item, typed).map_or(Closeness::Loose, |(_, c)| c))
+}
+
+/// How closely a book's own name answers, whole or before its subtitle.
+fn own_closeness(item: &SearchItem, typed: &[String]) -> Closeness {
     let before_colon = item.name.split(':').next().unwrap_or(&item.name);
-    for name in [item.name.as_str(), before_colon] {
-        let words = text::words(name);
-        let bare = without_article(&words).join(" ");
-        close = close
-            .min(text::closeness(name, typed))
-            .min(text::closeness(&bare, without_article(typed)));
-    }
-    close
+    name_closeness(&item.name, typed).min(name_closeness(before_colon, typed))
+}
+
+/// How closely one name answers, with and without its article.
+fn name_closeness(name: &str, typed: &[String]) -> Closeness {
+    let words = text::words(name);
+    let bare = without_article(&words).join(" ");
+    text::closeness(name, typed).min(text::closeness(&bare, without_article(typed)))
+}
+
+/// The series of a book that best answers the words, and what that is
+/// worth: a tier under the same words as the book's own name, so *The
+/// Hunger Games* comes before *Catching Fire* for "the hunger games", and
+/// both before a book that only holds the words.
+fn series_closeness<'a>(item: &'a SearchItem, typed: &[String]) -> Option<(&'a str, Closeness)> {
+    item.series
+        .iter()
+        .map(|s| (s.name.as_str(), name_closeness(&s.name, typed)))
+        .filter(|(_, c)| *c < Closeness::Loose)
+        .min_by_key(|(_, c)| *c)
+        .map(|(name, c)| {
+            let lower = match c {
+                Closeness::Exact => Closeness::Starts,
+                _ => Closeness::AllWords,
+            };
+            (name, lower)
+        })
 }
 
 /// How well one result answers the words typed (`text::words` of them).
@@ -172,6 +203,51 @@ pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
         if let (true, Some(rank)) = (namesake, item.rank.as_mut()) {
             *rank -= points(Closeness::Exact) - points(Closeness::Starts);
         }
+    }
+}
+
+/// The books a series name answered, in the series' order: they keep the
+/// places their scores gave them in the list, and take them first book
+/// first. "the hunger games" listed *Mockingjay* before *Catching Fire*,
+/// which fewer have logged. A book whose own name answers better than its
+/// series (*The Hunger Games* itself) keeps its place. Call after `mark`.
+pub fn series_in_order(items: &mut [SearchItem], term: &str) {
+    let typed = text::words(term);
+    let mut done: Vec<String> = Vec::new();
+    loop {
+        // The next series that answers, and the books it answered for.
+        let found = items.iter().find_map(|i| {
+            let (name, close) = series_closeness(i, &typed)?;
+            (close <= own_closeness(i, &typed) && !done.iter().any(|d| d == name))
+                .then(|| name.to_string())
+        });
+        let Some(series) = found else {
+            return;
+        };
+        let members: Vec<usize> = (0..items.len())
+            .filter(|&at| {
+                let i = &items[at];
+                series_closeness(i, &typed).is_some_and(|(name, close)| {
+                    name == series && close <= own_closeness(i, &typed)
+                })
+            })
+            .collect();
+        let place = |at: usize| {
+            items[at]
+                .series
+                .iter()
+                .find(|s| s.name == series)
+                .and_then(|s| s.place)
+                .unwrap_or(f64::MAX)
+        };
+        let mut by_place = members.clone();
+        by_place.sort_by(|a, b| place(*a).total_cmp(&place(*b)));
+        let mut ranks: Vec<Option<f64>> = members.iter().map(|at| items[*at].rank).collect();
+        ranks.sort_by(|a, b| b.unwrap_or(0.0).total_cmp(&a.unwrap_or(0.0)));
+        for (at, rank) in by_place.into_iter().zip(ranks) {
+            items[at].rank = rank;
+        }
+        done.push(series);
     }
 }
 
@@ -335,5 +411,65 @@ mod tests {
         let rank = items[0].rank.unwrap();
         assert!(rank > 1000.0);
         assert_eq!((rank * 10.0).fract(), 0.0);
+    }
+
+    fn in_series(name: &str, readers: f64, series: &str, place: Option<f64>) -> SearchItem {
+        SearchItem {
+            series: vec![crate::tmdb::models::SeriesPlace {
+                name: series.into(),
+                place,
+            }],
+            ..book(name, readers)
+        }
+    }
+
+    #[test]
+    fn a_series_name_lists_its_books_in_their_order() {
+        let mut items = vec![
+            in_series("Mockingjay", 4000.0, "The Hunger Games", Some(3.0)),
+            book("The Hunger Games Cookbook", 30.0),
+            in_series("Catching Fire", 3000.0, "The Hunger Games", Some(2.0)),
+            in_series("The Hunger Games", 8700.0, "The Hunger Games", Some(1.0)),
+            in_series(
+                "The Ballad of Songbirds and Snakes",
+                900.0,
+                "The Hunger Games",
+                None,
+            ),
+            in_series(
+                "Sunrise on the Reaping",
+                500.0,
+                "The Hunger Games",
+                Some(5.0),
+            ),
+        ];
+        mark(&mut items, "the hunger games");
+        series_in_order(&mut items, "the hunger games");
+        items.sort_by(|a, b| b.rank.unwrap_or(0.0).total_cmp(&a.rank.unwrap_or(0.0)));
+        let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "The Hunger Games",
+                "Catching Fire",
+                "Mockingjay",
+                "Sunrise on the Reaping",
+                "The Ballad of Songbirds and Snakes",
+                "The Hunger Games Cookbook",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_series_answers_under_a_book_of_that_name() {
+        let typed = text::words("dune");
+        let named = book("Dune", 10.0);
+        let member = in_series("Children of Dune", 10.0, "Dune Chronicles", Some(3.0));
+        let loose = book("The Road to Dune", 10.0);
+        assert!(score(&named, &typed) > score(&member, &typed));
+        assert!(score(&member, &typed) >= score(&loose, &typed));
+        // A series name that only shares a word lifts nothing.
+        let other = in_series("Chapterhouse", 10.0, "The Spice Wars", None);
+        assert_eq!(series_closeness(&other, &typed), None);
     }
 }

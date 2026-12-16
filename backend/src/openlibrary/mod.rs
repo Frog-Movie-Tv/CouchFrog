@@ -19,6 +19,7 @@
 //! works have no description.
 
 pub mod index;
+pub mod series;
 pub mod subjects;
 
 use crate::timing::Timed;
@@ -47,7 +48,8 @@ const KEEP_DAYS: i64 = 7;
 const FIELDS: &str = "key,title,author_name,author_key,first_publish_year,cover_i,\
     number_of_pages_median,subject,ratings_average,ratings_count,readinglog_count,\
     edition_count,language,editions,editions.key,editions.title,editions.language,\
-    editions.cover_i,editions.isbn,editions.publisher,editions.format,editions.edition_name";
+    editions.cover_i,editions.isbn,editions.publisher,editions.format,editions.edition_name,\
+    series_name,series_position";
 
 /// Results a search asks for. Open Library ranks them itself, and the book
 /// meant is not always near the top: Cormac McCarthy's *The Passenger* was
@@ -634,7 +636,28 @@ pub fn as_item(doc: &Value) -> Option<Value> {
         "popularity": doc["readinglog_count"].as_f64().or_else(|| doc["edition_count"].as_f64()),
         "authors": authors,
         "left_out": crate::literature::judge(&as_book(doc)).map(crate::literature::Why::as_str),
+        "around": crate::literature::around(&as_book(doc)),
+        "series": series_of(doc),
     }))
+}
+
+/// The series a work is part of and its place in each: Open Library's own
+/// (`series_name`, `series_position`, side by side), and what Wikidata
+/// says where Open Library says nothing (`series::attach` writes it into the
+/// same fields).
+fn series_of(doc: &Value) -> Value {
+    let names = strings(&doc["series_name"]);
+    let places = strings(&doc["series_position"]);
+    let mut out: Vec<Value> = Vec::new();
+    for (at, name) in names.iter().enumerate() {
+        let name = name.trim();
+        if name.is_empty() || out.iter().any(|s| s["name"] == name) {
+            continue;
+        }
+        let place = places.get(at).and_then(|p| p.trim().parse::<f64>().ok());
+        out.push(json!({ "name": name, "place": place }));
+    }
+    Value::Array(out)
 }
 
 /// A field that is one string or a list of them, as the strings it holds.
@@ -799,6 +822,19 @@ async fn work_doc(state: &AppState, work: i64) -> AppResult<Option<Value>> {
     Ok(found.and_then(|f| f["docs"].as_array().and_then(|d| d.first()).cloned()))
 }
 
+/// Several works as search documents, in one call, for the index
+/// (`series::look_up`). Not kept in the cache: the index is where they go.
+pub(crate) async fn docs_of_works(state: &AppState, works: &[i64]) -> AppResult<Vec<Value>> {
+    let mut docs = Vec::new();
+    for chunk in works.chunks(50) {
+        let keys: Vec<String> = chunk.iter().map(|w| format!("/works/OL{w}W")).collect();
+        let q = format!("key:({})", keys.join(" OR "));
+        let found = get(state, &search_path(&q, chunk.len()), &Asker(None)).await?;
+        docs.extend(docs_of(found));
+    }
+    Ok(docs)
+}
+
 /// The work a work now is: Open Library merges copies of a work into one
 /// and leaves the old key pointing on (Dune's `OL893527W` leads through
 /// `OL893415W` to `OL893414W`), and a search knows only the last. Wikidata
@@ -900,7 +936,7 @@ fn forms(term: &str) -> Vec<String> {
 }
 
 fn search_key(form: &str) -> String {
-    format!("search:4:{form}")
+    format!("search:5:{form}")
 }
 
 fn docs_of(found: Option<Value>) -> Vec<Value> {

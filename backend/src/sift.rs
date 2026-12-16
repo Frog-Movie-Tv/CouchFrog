@@ -263,9 +263,17 @@ const SMALL_WORDS: [&str; 6] = ["a", "an", "and", "of", "the", "to"];
 
 /// Whether a book answers what was typed: every word of it is in the book's
 /// name or its authors' names ("dune herbert", "rowling"), the last one
-/// perhaps still being typed.
+/// perhaps still being typed, or in the name of a series it is part of.
 fn book_answers(item: &SearchItem, typed: &[String]) -> bool {
     if text::closeness(&item.name, typed) <= Closeness::AllWords {
+        return true;
+    }
+    // A book of the series named: "mistborn", *The Well of Ascension*.
+    if item
+        .series
+        .iter()
+        .any(|s| text::closeness(&s.name, typed) <= Closeness::AllWords)
+    {
         return true;
     }
     let mut said = text::words(&item.name);
@@ -296,6 +304,13 @@ pub fn books_named(items: &mut Vec<SearchItem>, term: &str) {
     items.retain(|i| i.in_library.is_some() || book_answers(i, &typed));
 }
 
+/// Whether any book in a list answers the words typed (`book_answers`).
+/// When none does, the words are likely misspelt.
+pub fn any_book_answers(items: &[SearchItem], term: &str) -> bool {
+    let typed = text::words(term);
+    items.iter().any(|i| book_answers(i, &typed))
+}
+
 /// `keep` over a list, for a search by name.
 pub fn sift(items: &mut Vec<SearchItem>, term: &str) {
     let typed = text::words(term);
@@ -314,6 +329,8 @@ mod tests {
             openlibrary_id: None,
             authors: Vec::new(),
             left_out: None,
+            around: false,
+            series: Vec::new(),
             rank: None,
             id: None,
             name: name.into(),

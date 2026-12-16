@@ -800,6 +800,97 @@ async fn a_providers_day_outlasts_a_tmdb_refresh() {
     );
 }
 
+/// Frog notes when it learned each episode's day: as the episode is first
+/// listed, and again when TMDB moves it, never on a refresh that changes
+/// nothing, nor while TVmaze or AniList owns the day. Announcing an episode
+/// TMDB listed after it aired reads it.
+#[tokio::test]
+async fn an_episode_keeps_when_its_day_was_learned() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = frog::db::connect(&url_in(&dir)).await.unwrap();
+    sqlx::query("INSERT INTO title (id, kind, name, genres_json) VALUES (1, 'tv', 'Show', '[]')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let tmdb = |episode: i64, day: Option<&str>| frog::tmdb::models::EpisodeInfo {
+        season_number: 1,
+        episode_number: episode,
+        tmdb_episode_id: None,
+        name: None,
+        overview: None,
+        still_path: None,
+        air_date: day.map(str::to_string),
+        runtime: None,
+        tmdb_vote: None,
+        episode_type: None,
+    };
+    let dated = |pool: sqlx::SqlitePool| async move {
+        sqlx::query_as::<_, (i64, Option<String>)>(
+            "SELECT episode_number, dated_at FROM episode ORDER BY episode_number",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    catalog::upsert_episodes(
+        &pool,
+        1,
+        &[tmdb(1, Some("2026-11-01")), tmdb(2, None), tmdb(3, None)],
+    )
+    .await
+    .unwrap();
+    let first = dated(pool.clone()).await;
+    assert!(first.iter().all(|(_, at)| at.is_some()), "{first:?}");
+
+    // Mark them long known, as rows from before the column are, and let
+    // TVmaze own the third episode's day.
+    sqlx::query("UPDATE episode SET dated_at = 'then'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE episode SET air_date = '2026-11-14', air_source = 'tvmaze' WHERE episode_number = 3",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    catalog::upsert_episodes(
+        &pool,
+        1,
+        &[
+            tmdb(1, Some("2026-11-01")),
+            tmdb(2, Some("2026-11-08")),
+            tmdb(3, Some("2026-11-15")),
+        ],
+    )
+    .await
+    .unwrap();
+    let after = dated(pool.clone()).await;
+    assert_eq!(after[0].1.as_deref(), Some("then"), "same day, nothing new");
+    assert_ne!(after[1].1.as_deref(), Some("then"), "TMDB gave it a day");
+    assert_eq!(after[2].1.as_deref(), Some("then"), "TVmaze's day stands");
+}
+
+/// The worker reads a show's last two regular seasons from TMDB itself:
+/// the one airing, and one announced after it with nothing in it yet.
+#[test]
+fn the_seasons_that_can_still_change_are_the_last_two() {
+    let season = |n: i64| frog::tmdb::models::SeasonSummary {
+        season_number: n,
+        name: format!("Season {n}"),
+        episode_count: 10,
+        poster_path: None,
+        air_date: None,
+        overview: None,
+    };
+    let live =
+        |ns: &[i64]| catalog::live_seasons(&ns.iter().map(|&n| season(n)).collect::<Vec<_>>());
+    assert_eq!(live(&[0, 1, 2, 3]), [2, 3]);
+    assert_eq!(live(&[3, 1, 2]), [2, 3]);
+    assert_eq!(live(&[0, 1]), [1]);
+    assert!(live(&[0]).is_empty());
+}
+
 /// What a show airs next is for anyone on its page: the day the title was
 /// read with, the listed episode's own day and moment when Frog lists it,
 /// and nothing once that day is behind us.
