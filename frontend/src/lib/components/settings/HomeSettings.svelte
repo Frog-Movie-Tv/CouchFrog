@@ -369,11 +369,6 @@
 		align-items: center;
 	}
 
-	.btn.small {
-		padding: 6px 12px;
-		font-size: 0.8rem;
-	}
-
 	.builder {
 		list-style: none;
 		padding: 0;

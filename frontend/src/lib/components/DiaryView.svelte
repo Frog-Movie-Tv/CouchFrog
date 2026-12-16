@@ -230,10 +230,10 @@
 	{:else if !entries.length}
 		<Empty
 			art="rest"
-			title="Nothing watched yet"
+			title="Your diary is empty"
 			hint={undated
 				? `${plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.`
-				: 'Tick an episode or mark a film watched and it will show up here.'}
+				: 'Tick an episode, mark a film watched or read a chapter, and it shows up here.'}
 		>
 			<a class="btn primary" href="/library">Open library</a>
 		</Empty>

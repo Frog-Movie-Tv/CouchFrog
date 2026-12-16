@@ -149,7 +149,7 @@ await page.waitForTimeout(800);
 console.log('\n== "I don\'t know" stays out of the diary ==');
 await page.goto(`${BASE}/activity?view=diary`);
 await page.waitForTimeout(800);
-check('the diary lists nothing', (await page.getByText('Nothing watched yet').count()) === 1);
+check('the diary lists nothing', (await page.getByText('Your diary is empty').count()) === 1);
 const note = await page.getByText(/without a date are counted/).textContent();
 check(
 	'it says how many undated watches exist',
@@ -208,7 +208,7 @@ check(
 await dialog.getByRole('radio', { name: /I don't know/ }).click();
 await dialog.locator('.btn.primary').click();
 await page.waitForTimeout(1200);
-check('the diary is empty again', (await page.getByText('Nothing watched yet').count()) === 1);
+check('the diary is empty again', (await page.getByText('Your diary is empty').count()) === 1);
 
 const progress = await (await page.request.get(`${BASE}/api/t/${showId}`)).json();
 check(
