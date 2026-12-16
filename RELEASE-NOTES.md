@@ -24,6 +24,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   name it searched for above the results.
 - Guides, screenplays and copies by someone else that share a book's name
   no longer stand under the book itself.
+- **A book looks like a book.** Its page shows the whole cover, turned
+  to show its spine, on a ledge like the one on your Bookshelf, on a phone
+  as well.
 
 ## [2.2.0] — Leopard Frog — 2026-12-14
 

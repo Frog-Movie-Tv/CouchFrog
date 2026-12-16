@@ -7,6 +7,7 @@
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import DatePicker from '#lib/components/DatePicker.svelte';
@@ -1126,7 +1127,11 @@
 			: undefined}
 		style:--page-shade={accent?.shade ?? 'var(--bg)'}
 	>
-		<header class="hero" class:pictured={!!item.backdrop_path}>
+		<header
+			class="hero"
+			class:pictured={!!item.backdrop_path}
+			class:bound={item.kind === 'book' && !item.backdrop_path}
+		>
 			{#if item.backdrop_path}
 				<!-- A phone takes the smaller picture: the large one was 300 kB
 				     for a screen 412 across. -->
@@ -1161,11 +1166,23 @@
 			<div class="veil" aria-hidden="true"></div>
 
 			<div class="hero-inner">
-				<div class="poster-slot" style:view-transition-name="poster-t{item.id}">
-					{#if item.poster_path}
-						<img src={img(item.poster_path, 'w342')} alt="Poster for {item.name}" />
-					{/if}
-				</div>
+				{#if item.kind === 'book'}
+					<!-- A book is a book: its whole cover and its spine, on a ledge. -->
+					<div class="book-slot" style:view-transition-name="poster-t{item.id}">
+						<BookCover
+							src={img(item.poster_path, 'w342')}
+							name={item.name}
+							pages={item.pages}
+							chapters={item.total_episodes}
+						/>
+					</div>
+				{:else}
+					<div class="poster-slot" style:view-transition-name="poster-t{item.id}">
+						{#if item.poster_path}
+							<img src={img(item.poster_path, 'w342')} alt="Poster for {item.name}" />
+						{/if}
+					</div>
+				{/if}
 
 				<div class="hero-text">
 					{#if item.logo_path}
@@ -2023,6 +2040,21 @@
 		height: 100%;
 		object-fit: cover;
 		display: block;
+	}
+
+	/* A book stands where a poster would; its own box keeps room for the
+	   spine it turns to show. */
+	.book-slot {
+		flex: none;
+		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms backwards;
+	}
+
+	/* Behind a book, its cover is only colour: stretched across the page it
+	   read as the cover zoomed in, which a book's whole cover beside it no
+	   longer needs. */
+	.hero.bound .wash {
+		filter: blur(56px) saturate(1.5) brightness(0.75);
+		opacity: 0.7;
 	}
 
 	.hero-text {
@@ -2960,6 +2992,10 @@
 			width: 150px;
 		}
 
+		.book-slot :global(.book) {
+			--w: 150px;
+		}
+
 		.hero {
 			padding-top: calc(var(--header-h) + 120px);
 		}
@@ -2975,6 +3011,26 @@
 
 		.hero {
 			padding-top: calc(var(--header-h) + 150px);
+		}
+
+		/* A book keeps its cover, over its words: nothing else on the page
+		   says it is a book. */
+		.hero.bound {
+			padding-top: calc(var(--header-h) + 28px);
+		}
+
+		.hero.bound .hero-inner {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 22px;
+		}
+
+		.book-slot {
+			align-self: center;
+		}
+
+		.book-slot :global(.book) {
+			--w: 138px;
 		}
 
 		/* The picture, the logo and every control on the first screen. */
