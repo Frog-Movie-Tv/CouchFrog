@@ -1,7 +1,9 @@
 //! The book rules against what Open Library really answered.
 //!
 //! Each file in `fixtures/books` is one search as Open Library gave it on
-//! 2026-12-11, with the fields Frog asks for (ISBN lists cut to two). A
+//! 2026-12-11, with the fields Frog asks for (ISBN lists cut to two); the
+//! five recorded on 2026-12-16 also carry Open Library's series fields, and
+//! their subjects are cut to thirty. A
 //! search is run the way the route runs it, without a database: the
 //! provider's list, the literature rules, then the names that answer. No
 //! call is made: the answers are read from disk.
@@ -258,4 +260,119 @@ fn a_book_named_with_a_number_answers_the_number() {
         "{:?}",
         names(&found)
     );
+}
+
+/// What a search lists, ranked and in order, as the route answers it.
+fn ranked(found: serde_json::Value, term: &str) -> Vec<SearchItem> {
+    let mut found = frog::openlibrary::items(&found);
+    frog::literature::screen(&mut found, term);
+    frog::sift::books_named(&mut found, term);
+    frog::ranking::mark(&mut found, term);
+    frog::ranking::humble_namesakes(&mut found, term);
+    frog::ranking::series_in_order(&mut found, term);
+    found.sort_by(|a, b| b.rank.unwrap_or(0.0).total_cmp(&a.rank.unwrap_or(0.0)));
+    found
+}
+
+fn by(items: &[SearchItem], name: &str, author: &str) -> bool {
+    items
+        .iter()
+        .any(|i| i.name.eq_ignore_ascii_case(name) && i.authors.iter().any(|a| a == author))
+}
+
+/// Recorded on 2026-12-16, with Open Library's series fields. A book of
+/// the same name by somebody else, filed as a companion or a film tie-in,
+/// is not the book.
+#[test]
+fn a_tie_in_with_the_books_own_name_goes() {
+    let rings = ranked(recorded("the-lord-of-the-rings"), "the lord of the rings");
+    assert_eq!(rings[0].authors, ["J.R.R. Tolkien"], "{:?}", names(&rings));
+    for (name, author) in [
+        ("The Lord of the Rings", "Brian Sibley"),
+        ("The Lord of the Rings", "Jude Fisher"),
+    ] {
+        assert!(!by(&rings, name, author), "{author}: {:?}", names(&rings));
+    }
+    assert!(
+        rings
+            .iter()
+            .all(|i| i.authors.iter().all(|a| a.contains("Tolkien"))),
+        "{:?}",
+        names(&rings)
+    );
+
+    let games = ranked(recorded("the-hunger-games"), "the hunger games");
+    assert_eq!(games[0].authors, ["Suzanne Collins"], "{:?}", names(&games));
+    assert!(
+        !by(&games, "The Hunger Games", "Kate Egan"),
+        "{:?}",
+        names(&games)
+    );
+    assert_eq!(any_named(&games, &["catching fire", "philosophy"]), None);
+
+    let kite = ranked(recorded("the-kite-runner"), "the kite runner");
+    assert_eq!(kite[0].authors, ["Khaled Hosseini"], "{:?}", names(&kite));
+    assert!(
+        !by(&kite, "The Kite Runner", "David Benioff"),
+        "{:?}",
+        names(&kite)
+    );
+    assert!(
+        kite.iter()
+            .all(|i| !i.authors.iter().any(|a| a == "Harold Bloom")),
+        "{:?}",
+        names(&kite)
+    );
+
+    let habits = ranked(recorded("atomic-habits"), "atomic habits");
+    assert_eq!(habits[0].authors, ["James Clear"], "{:?}", names(&habits));
+    assert!(
+        !by(&habits, "Atomic Habits", "Phil GRAHAM"),
+        "{:?}",
+        names(&habits)
+    );
+}
+
+/// A series' name lists its books in their order, under the book that
+/// carries the name itself.
+#[test]
+fn a_series_name_lists_its_books_in_order() {
+    let rings = ranked(recorded("the-lord-of-the-rings"), "the lord of the rings");
+    let first: Vec<&str> = rings.iter().take(4).map(|i| i.name.as_str()).collect();
+    assert_eq!(
+        first,
+        [
+            "The Lord of the Rings",
+            "The Fellowship of the Ring",
+            "The Two Towers",
+            "The Return of the King"
+        ],
+        "{:?}",
+        names(&rings)
+    );
+
+    // Open Library files no series for Mistborn; Wikidata's is written on
+    // the documents the way `openlibrary::series::attach` writes it.
+    let mut mistborn = recorded("mistborn");
+    for doc in mistborn["docs"].as_array_mut().unwrap() {
+        let place = match doc["key"].as_str() {
+            Some("/works/OL5738148W") => "1",
+            Some("/works/OL5738150W") => "2",
+            Some("/works/OL5738154W") => "3",
+            _ => continue,
+        };
+        doc["series_name"] = serde_json::json!(["Mistborn"]);
+        doc["series_position"] = serde_json::json!([place]);
+    }
+    let found = ranked(mistborn, "mistborn");
+    let first: Vec<&str> = found.iter().take(3).map(|i| i.name.as_str()).collect();
+    assert_eq!(
+        first,
+        ["Mistborn", "The Well of Ascension", "The Hero of Ages"],
+        "{:?}",
+        names(&found)
+    );
+    // Without the series, the name answered only the first book.
+    let alone = ranked(recorded("mistborn"), "mistborn");
+    assert!(!alone.iter().any(|i| i.name == "The Well of Ascension"));
 }

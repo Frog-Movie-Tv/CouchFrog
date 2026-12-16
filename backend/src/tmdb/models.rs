@@ -108,10 +108,30 @@ pub struct SearchItem {
     /// to act on once it knows what is on the bookshelf. Never sent.
     #[serde(default, skip_serializing)]
     pub left_out: Option<String>,
+    /// For a book: the record files it as made around another work (a
+    /// film's book, criticism, a guide), or a self-publishing house prints
+    /// it. Under a far better read book's name it is that book's tie-in or
+    /// a copy (`literature::screen`). Never sent.
+    #[serde(default, skip_serializing)]
+    pub around: bool,
+    /// For a book: the series it is part of, and where in each, from Open
+    /// Library or Wikidata. "mistborn" answers *The Well of Ascension*,
+    /// whose own name does not hold the word.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<SeriesPlace>,
     /// How well it answers a search, on one scale for every source
     /// (`ranking::score`); the page merges its lists by it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rank: Option<f64>,
+}
+
+/// A book's series and its place there ("2" for the second book), when
+/// the source gives one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SeriesPlace {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<f64>,
 }
 
 impl SearchItem {
@@ -181,6 +201,11 @@ impl SearchItem {
             genre_ids,
             in_library: None,
             left_out: str_at(v, "left_out"),
+            around: v.get("around").and_then(Value::as_bool) == Some(true),
+            series: v
+                .get("series")
+                .and_then(|s| serde_json::from_value(s.clone()).ok())
+                .unwrap_or_default(),
             rank: None,
             anime,
             countries: v
