@@ -172,7 +172,7 @@
 			<Empty
 				art="rest"
 				title="Find your people"
-				hint="Search for someone by name and follow them. What they watch shows up in Activity."
+				hint="Search for someone by name and follow them. What they watch and read shows up in Activity."
 			/>
 		{:else if nobody}
 			<Empty

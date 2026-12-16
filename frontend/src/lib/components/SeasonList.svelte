@@ -891,12 +891,6 @@
 		gap: 8px;
 	}
 
-	.btn.small {
-		min-height: 34px;
-		padding: 0 14px;
-		font-size: 0.82rem;
-	}
-
 	.wait {
 		font-size: 0.78rem;
 	}

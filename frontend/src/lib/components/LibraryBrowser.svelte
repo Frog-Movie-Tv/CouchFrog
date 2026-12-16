@@ -858,9 +858,13 @@
 	{:else if failed && !items.length}
 		<Empty
 			art="failed"
-			title={owner ? 'Could not load this library' : 'Could not load your library'}
-			hint="The server did not answer. Try again."
-		/>
+			title={owner
+				? `Could not load this ${books ? 'bookshelf' : 'library'}`
+				: `Could not load your ${books ? 'bookshelf' : 'library'}`}
+			hint="The server did not answer."
+		>
+			<button class="btn primary" onclick={changed}>Try again</button>
+		</Empty>
 	{:else if !items.length}
 		<Empty
 			art={filtered ? 'search' : 'rest'}
@@ -882,9 +886,9 @@
 			{#if filtered}
 				<button class="btn" onclick={reset}>Clear filters</button>
 			{:else if !owner && books}
-				<a class="btn primary" href="/search">Find a book</a>
+				<a class="btn primary" href="/search?type=books">Find a book</a>
 			{:else if !owner}
-				<a class="btn primary" href="/search">Find something to watch</a>
+				<a class="btn primary" href="/search">Find something</a>
 				<a class="btn ghost" href="/import">
 					<Icon name="upload" size={16} />
 					Import a library
@@ -997,7 +1001,7 @@
 						<th>Status</th>
 						<th>Progress</th>
 						<th>Rating</th>
-						<th>Last watched</th>
+						<th>{books ? 'Last read' : 'Last watched'}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -1038,6 +1042,7 @@
 			onselectall={selectAll}
 			ondone={stopEditing}
 			onchanged={changed}
+			{books}
 		/>
 	{/if}
 </div>

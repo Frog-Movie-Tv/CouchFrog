@@ -44,7 +44,7 @@
 				<span class="faint">Start again with nothing tracked</span>
 			</span>
 			{#if !open}
-				<button class="btn ghost small danger-text" onclick={() => (open = true)}>Empty…</button>
+				<button class="btn ghost small danger" onclick={() => (open = true)}>Empty…</button>
 			{/if}
 		</div>
 
@@ -79,7 +79,7 @@
 
 				<div class="actions">
 					<button class="btn ghost" onclick={close} disabled={busy}>Keep my library</button>
-					<button class="btn danger-btn" onclick={clearLibrary} disabled={!ready || busy}>
+					<button class="btn danger-fill" onclick={clearLibrary} disabled={!ready || busy}>
 						{busy ? 'Emptying…' : 'Empty it for good'}
 					</button>
 				</div>
@@ -119,12 +119,6 @@
 
 	.btn.small {
 		flex: none;
-		padding: 7px 13px;
-		font-size: 0.8rem;
-	}
-
-	.danger-text {
-		color: var(--bad);
 	}
 
 	.confirm {
@@ -151,22 +145,6 @@
 		flex-wrap: wrap;
 		gap: 9px;
 		align-items: center;
-	}
-
-	.danger-btn {
-		background: var(--bad);
-		border-color: transparent;
-		color: var(--bad-ink);
-	}
-
-	.danger-btn:hover:not(:disabled) {
-		filter: brightness(1.08);
-	}
-
-	.danger-btn:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-		filter: none;
 	}
 
 	code {

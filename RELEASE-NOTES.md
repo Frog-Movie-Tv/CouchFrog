@@ -11,11 +11,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-### Fixes
-
-- New episodes reach you sooner, including ones listed only after they air,
-  and a show that had ended tells you when it comes back.
-
 ### Improvements
 
 - **A series' name finds its books.** Search "mistborn" or "the lord of
@@ -29,6 +24,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - On a phone, a title's status says its word in full, and on the narrowest
   phones its arrow stays inside the button. A note is in the … menu there.
 - On a phone, an episode's name has two lines beside its picture.
+
+### Fixes
+
+- New episodes reach you sooner, including ones listed only after they air,
+  and a show that had ended tells you when it comes back.
+- **Books and manga read as read, everywhere.** The Bookshelf's edit bar,
+  its list, the status filters in Search, the people here on a title's
+  page, Compare, imports and the AniList list all say Reading and Plan to
+  read, and marking a book done says read.
+- **One size of small button,** and one red for what cannot be undone.
+- **Empty pages lead somewhere.** A page that could not load offers Try
+  again, Find a book opens a search for books, and the diary and profiles
+  say what belongs there.
 
 ## [2.2.0] — Leopard Frog — 2026-12-14
 
