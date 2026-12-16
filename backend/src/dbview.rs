@@ -38,7 +38,6 @@ pub const HIDDEN: &[(&str, &str, Hide)] = &[
     ("app_user", "totp_pending", Hide::Secret),
     ("session", "token_hash", Hide::Secret),
     ("api_token", "token_hash", Hide::Secret),
-    ("invite", "code_hash", Hide::Secret),
     ("password_reset", "code_hash", Hide::Secret),
     ("email_verification", "code_hash", Hide::Secret),
     ("recovery_code", "code_hash", Hide::Secret),

@@ -19,7 +19,6 @@ pub struct EpisodeView {
     pub info: EpisodeInfo,
     pub watched: bool,
     pub watch_count: i64,
-    pub rating: Option<f64>,
     pub notes: Option<String>,
     /// When the latest watch was, so taking back an untick restores it.
     pub watched_at: Option<String>,
@@ -231,16 +230,15 @@ pub async fn season(
             let found = states
                 .iter()
                 .find(|row| row.0 == info.season_number && row.1 == info.episode_number);
-            let (rating, notes, count, at, undated, air_at) = match found {
-                Some((_, _, r, n, c, at, u, air_at)) => (
-                    *r,
+            let (notes, count, at, undated, air_at) = match found {
+                Some((_, _, n, c, at, u, air_at)) => (
                     n.clone(),
                     *c,
                     at.clone(),
                     u.unwrap_or(false),
                     air_at.clone(),
                 ),
-                None => (None, None, 0, None, false, None),
+                None => (None, 0, None, false, None),
             };
             EpisodeView {
                 info,
@@ -249,7 +247,6 @@ pub async fn season(
                 watch_count: count,
                 watched_at: at,
                 undated,
-                rating,
                 notes,
             }
         })

@@ -237,8 +237,8 @@ type DiaryGroupRow = (
     Option<f64>,
 );
 
-/// (season, episode, name, rating, rewatch)
-type DiaryEpisodeRow = (i64, i64, Option<String>, Option<f64>, i64);
+/// (season, episode, name, rewatch)
+type DiaryEpisodeRow = (i64, i64, Option<String>, i64);
 
 /// Everything watched and read, newest first, one entry per title per day.
 ///
@@ -314,17 +314,15 @@ pub async fn diary(
             Vec::new()
         } else {
             sqlx::query_as(
-                "SELECT e.season_number, e.episode_number, e.name, CAST(NULL AS REAL), w.is_rewatch
+                "SELECT e.season_number, e.episode_number, e.name, w.is_rewatch
                    FROM watch_event w
                    JOIN episode e ON e.id = w.episode_id
-                   LEFT JOIN episode_state s ON s.episode_id = e.id AND s.user_id = ?
                   WHERE w.user_id = ?
                     AND w.title_id = ?
                     AND w.undated = 0
                     AND substr(w.watched_at, 1, 10) = ?
                   ORDER BY e.season_number, e.episode_number",
             )
-            .bind(user_id)
             .bind(user_id)
             .bind(title_id)
             .bind(&day)
@@ -354,11 +352,10 @@ pub async fn diary(
             "chapters": chapters.into_iter().map(|c| c.0).collect::<Vec<_>>(),
             "episodes": episodes
                 .into_iter()
-                .map(|(s, e, ep_name, ep_rating, ep_rewatch)| json!({
+                .map(|(s, e, ep_name, ep_rewatch)| json!({
                     "season_number": s,
                     "episode_number": e,
                     "name": ep_name,
-                    "rating": ep_rating,
                     "rewatch": ep_rewatch == 1,
                 }))
                 .collect::<Vec<_>>(),

@@ -26,7 +26,7 @@ pub struct EntryRecord {
     #[sqlx(skip)]
     #[serde(default)]
     pub watches: Vec<WatchRecord>,
-    /// Its episodes' ratings and notes, likewise.
+    /// Its episodes' notes, likewise.
     #[sqlx(skip)]
     #[serde(default)]
     pub episode_notes: Vec<EpisodeNoteRecord>,
@@ -77,7 +77,6 @@ pub struct WatchRecord {
 pub struct EpisodeNoteRecord {
     pub season: i64,
     pub episode: i64,
-    pub rating: Option<f64>,
     pub notes: Option<String>,
     pub updated_at: String,
 }
@@ -150,7 +149,7 @@ pub async fn held_watches(
     }
     let notes = sqlx::query_as::<_, EpisodeNoteRecord>(
         "SELECT e.season_number AS season, e.episode_number AS episode,
-                CAST(NULL AS REAL) AS rating, s.notes, s.updated_at
+                s.notes, s.updated_at
            FROM episode_state s
            JOIN episode e ON e.id = s.episode_id
           WHERE s.user_id = ? AND e.title_id = ?",

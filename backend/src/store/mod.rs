@@ -1719,12 +1719,11 @@ mod order_tests {
     }
 }
 
-/// (season, episode, my rating, my notes, number of watches,
+/// (season, episode, my notes, number of watches,
 ///  latest watch time, whether that watch is undated, air moment)
 pub type EpisodeStateRow = (
     i64,
     i64,
-    Option<f64>,
     Option<String>,
     i64,
     Option<String>,
@@ -1732,7 +1731,7 @@ pub type EpisodeStateRow = (
     Option<String>,
 );
 
-/// One season's episodes as one account has them: ratings, notes, watches.
+/// One season's episodes as one account has them: notes, watches.
 pub async fn season_states(
     pool: &SqlitePool,
     user_id: i64,
@@ -1742,7 +1741,6 @@ pub async fn season_states(
     Ok(sqlx::query_as(
         "SELECT e.season_number,
                 e.episode_number,
-                CAST(NULL AS REAL),
                 s.notes,
                 (SELECT COUNT(*) FROM watch_event w
                   WHERE w.user_id = ?1 AND w.episode_id = e.id),

@@ -303,7 +303,6 @@ export interface EpisodeView {
 	/** The latest watch, so an untick can be taken back exactly. */
 	watched_at: string | null;
 	undated: boolean;
-	rating: number | null;
 	notes: string | null;
 	/** The moment it comes out, when the time is known. */
 	air_at?: string | null;

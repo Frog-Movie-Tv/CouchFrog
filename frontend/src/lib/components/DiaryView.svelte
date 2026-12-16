@@ -20,7 +20,6 @@
 		season_number: number;
 		episode_number: number;
 		name: string | null;
-		rating: number | null;
 		rewatch: boolean;
 	}
 
@@ -298,8 +297,6 @@
 
 									{#if (entry.film || isReading(entry.kind)) && entry.rating !== null}
 										<span class="score"><Score value={entry.rating} /></span>
-									{:else if entry.episodes.length === 1 && entry.episodes[0].rating !== null}
-										<span class="score"><Score value={entry.episodes[0].rating} /></span>
 									{/if}
 
 									<button
@@ -318,9 +315,6 @@
 											<li>
 												<span class="code">{episodeCode(ep.season_number, ep.episode_number)}</span>
 												<span class="ep-name">{ep.name ?? 'Untitled'}</span>
-												{#if ep.rating !== null}
-													<span class="score small"><Score value={ep.rating} /></span>
-												{/if}
 											</li>
 										{/each}
 									</ul>
@@ -511,10 +505,6 @@
 		font-weight: 650;
 		font-size: 0.95rem;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.score.small {
-		font-size: 0.82rem;
 	}
 
 	.icon-btn {
