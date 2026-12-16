@@ -691,13 +691,15 @@ async fn a_book_seen_before_answers_at_once_without_asking_open_library() {
     assert_eq!(first["pending"], json!(true), "{first}");
 }
 
-/// Ask for the whole answer until nothing more is coming.
+/// Ask for the whole answer until nothing more is coming. Open Library is
+/// asked once a second for the whole process, so a test beside another that
+/// asks it too waits its turn: ten seconds, not three.
 async fn settled(h: &Harness, path: &str) -> Value {
     let mut tries = 0;
     loop {
         let (_, found, _) = h.send("GET", path, None, None).await;
         tries += 1;
-        if found["pending"] != json!(true) || tries == 10 {
+        if found["pending"] != json!(true) || tries == 33 {
             return found;
         }
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -768,6 +770,7 @@ async fn a_series_name_finds_its_books_in_order() {
             .iter()
             .filter_map(|b| b["name"].as_str())
             .collect();
+        assert!(names.len() >= 2, "{path}: {found}");
         assert_eq!(names[..2], ["Fourth Wing", "Iron Flame"], "{path}: {found}");
         assert_eq!(
             found["books"][0]["series"][0]["name"],
