@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
 
@@ -42,7 +43,9 @@
 			<span class="faint">Something new happened while you were out.</span>
 		</span>
 		<a class="btn primary small" href="/whats-new">See what changed</a>
-		<button class="close" aria-label="Dismiss" onclick={dismiss}>×</button>
+		<button class="close hit" aria-label="Dismiss" onclick={dismiss}
+			><Icon name="x" size={16} /></button
+		>
 	</div>
 {/if}
 
@@ -79,18 +82,14 @@
 		font-size: 0.76rem;
 	}
 
-	.btn.small {
-		padding: 7px 13px;
-		font-size: 0.8rem;
-	}
-
 	.close {
+		display: grid;
+		place-items: center;
 		background: none;
 		border: none;
 		color: var(--text-faint);
-		font-size: 1.2rem;
 		cursor: pointer;
-		padding: 0 4px;
+		padding: 4px;
 	}
 
 	.close:hover {

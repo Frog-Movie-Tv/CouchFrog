@@ -621,19 +621,4 @@
 			margin-left: 0;
 		}
 	}
-
-	.small {
-		padding: 6px 12px;
-		font-size: 0.82rem;
-	}
-
-	.danger {
-		color: var(--bad);
-	}
-
-	.danger-fill {
-		background: var(--bad);
-		border-color: transparent;
-		color: #fff;
-	}
 </style>

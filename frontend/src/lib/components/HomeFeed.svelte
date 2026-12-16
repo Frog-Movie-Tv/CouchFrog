@@ -244,7 +244,10 @@
 				hint="Add a film or show and this page fills with what to watch next."
 			>
 				<a class="btn primary" href="/search">Find something</a>
-				<a class="btn ghost" href="/import">Import a library</a>
+				<a class="btn ghost" href="/import">
+					<Icon name="upload" size={16} />
+					Import a library
+				</a>
 			</Empty>
 		</div>
 	{/if}

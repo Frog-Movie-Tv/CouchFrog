@@ -470,9 +470,9 @@
 			hint="Count the chapters you read and they show up here."
 		>
 			{#if half === 'books'}
-				<a class="btn primary" href="/search">Find a book</a>
+				<a class="btn primary" href="/search?type=books">Find a book</a>
 			{:else}
-				<a class="btn primary" href="/search">Find a manga</a>
+				<a class="btn primary" href="/search?type=manga">Find a manga</a>
 			{/if}
 		</Empty>
 	{:else}

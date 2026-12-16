@@ -111,11 +111,6 @@
 		gap: 6px;
 	}
 
-	.btn.small {
-		padding: 7px 13px;
-		font-size: 0.8rem;
-	}
-
 	.close {
 		display: grid;
 		place-items: center;

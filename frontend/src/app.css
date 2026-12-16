@@ -775,6 +775,28 @@ kbd,
 	color: var(--accent);
 }
 
+/* The one smaller size, for a button beside other things in a row. */
+.btn.small {
+	min-height: 34px;
+	padding: 6px 13px;
+	gap: 6px;
+	font-size: 0.8rem;
+}
+
+/* What cannot be taken back: red words, and red throughout for the last step. */
+.btn.danger {
+	color: var(--bad);
+}
+.btn.danger-fill {
+	background: var(--bad);
+	border-color: transparent;
+	color: var(--bad-ink);
+}
+.btn.danger-fill:hover:not(:disabled) {
+	background: var(--bad);
+	filter: brightness(1.08);
+}
+
 .btn:disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
@@ -1168,7 +1190,8 @@ html[data-zoom] ::view-transition-group(root) {
 		min-height: 44px;
 	}
 
-	.btn {
+	.btn,
+	.btn.small {
 		min-height: 44px;
 		min-width: 44px;
 	}

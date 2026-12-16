@@ -8,7 +8,15 @@
 	import Select from '#lib/components/Select.svelte';
 	import { plural, relativeDate } from '#lib/format';
 	import { toasts } from '#lib/toast.svelte';
-	import type { AniListEntry, AniListStatus, Kind, SearchItem, SeasonSummary } from '#lib/types';
+	import type {
+		AniListEntry,
+		AniListStatus,
+		Kind,
+		SearchItem,
+		SeasonSummary,
+		Status
+	} from '#lib/types';
+	import { statusLabel } from '#lib/types';
 
 	/** Below this, an automatic match is shown as one to check. Matches the server. */
 	const CONFIDENT = 70;
@@ -352,13 +360,13 @@
 		'your choice': 'Your choice'
 	};
 
-	const STATUSES: Record<string, string> = {
-		CURRENT: 'Watching',
-		REPEATING: 'Rewatching',
-		COMPLETED: 'Completed',
-		PLANNING: 'Planning',
-		PAUSED: 'Paused',
-		DROPPED: 'Dropped'
+	/** AniList's statuses as Frog's, so a row reads in the words the library uses. */
+	const STATUSES: Record<string, Status> = {
+		CURRENT: 'watching',
+		COMPLETED: 'completed',
+		PLANNING: 'planned',
+		PAUSED: 'paused',
+		DROPPED: 'dropped'
 	};
 
 	/** What AniList says about it: format, length, and how far you are. */
@@ -366,11 +374,15 @@
 		const manga = isManga(entry);
 		const bits = [entry.format?.replace('_', ' ') ?? 'Anime'];
 		if (entry.episodes) bits.push(plural(entry.episodes, manga ? 'chapter' : 'episode'));
-		const state = entry.status
-			? manga && entry.status === 'CURRENT'
-				? 'Reading'
+		const state = !entry.status
+			? null
+			: entry.status === 'REPEATING'
+				? manga
+					? 'Rereading'
+					: 'Rewatching'
 				: STATUSES[entry.status]
-			: null;
+					? statusLabel(STATUSES[entry.status], manga ? 'manga' : 'tv')
+					: null;
 		if (state) {
 			const total = entry.episodes ? ` of ${entry.episodes}` : '';
 			bits.push(
@@ -780,11 +792,11 @@
 	}
 
 	.label .faint,
-	.small {
+	.faint.small {
 		font-size: 0.82rem;
 	}
 
-	.small {
+	.faint.small {
 		margin: 0;
 	}
 

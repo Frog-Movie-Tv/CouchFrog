@@ -324,11 +324,6 @@
 		overflow: hidden;
 	}
 
-	.btn.small {
-		padding: 6px 12px;
-		font-size: 0.8rem;
-	}
-
 	.tools {
 		display: flex;
 		flex-wrap: wrap;

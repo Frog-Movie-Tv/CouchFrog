@@ -17,9 +17,14 @@
 		ondone: () => void;
 		/** Something changed: read the list again, and start a fresh selection. */
 		onchanged: () => void | Promise<void>;
+		/** The Bookshelf: what is in it is read, and says so. */
+		books?: boolean;
 	}
 
-	let { chosen, shown, onselectall, ondone, onchanged }: Props = $props();
+	let { chosen, shown, onselectall, ondone, onchanged, books = false }: Props = $props();
+
+	/** A status in the words of what is on screen: a reader's on the Bookshelf. */
+	const named = (s: Status) => statusLabel(s, books ? 'book' : null);
 
 	let busy = $state(false);
 	let menu = $state<'status' | 'shelf' | null>(null);
@@ -75,7 +80,7 @@
 	}
 
 	function saidOfMarking(marked: number, skipped: number): string {
-		const done = `Marked ${plural(marked, 'title')} watched`;
+		const done = `Marked ${plural(marked, 'title')} ${books ? 'read' : 'watched'}`;
 		return skipped ? `${done}. ${skipped} not out yet.` : done;
 	}
 
@@ -106,7 +111,7 @@
 		}
 		await act(async () => {
 			const { before } = await api.bulk({ action: 'status', status, title_ids: ids });
-			undoable(`Moved ${naming} to ${statusLabel(status)}`, before);
+			undoable(`Moved ${naming} to ${named(status)}`, before);
 		});
 	}
 
@@ -162,7 +167,12 @@
 	}}
 />
 
-<div class="bar" role="toolbar" aria-label="Edit your library" bind:clientHeight={height}>
+<div
+	class="bar"
+	role="toolbar"
+	aria-label={books ? 'Edit your bookshelf' : 'Edit your library'}
+	bind:clientHeight={height}
+>
 	<div class="top">
 		<strong class="count" aria-live="polite">{chosen.length} selected</strong>
 		<button class="link" disabled={!shown} onclick={onselectall}>
@@ -173,7 +183,7 @@
 
 	<div class="actions">
 		<button class="act" disabled={none} onclick={markWatched}>
-			<Icon name="check" size={19} /><span>Watched</span>
+			<Icon name="check" size={19} /><span>{books ? 'Read' : 'Watched'}</span>
 		</button>
 
 		<div class="has-menu">
@@ -191,7 +201,7 @@
 					{#each STATUSES as s (s)}
 						<button role="menuitem" data-status={s} onclick={() => setStatus(s)}>
 							<Icon name={STATUS_ICON[s]} size={16} />
-							{statusLabel(s)}
+							{named(s)}
 						</button>
 					{/each}
 				</div>
