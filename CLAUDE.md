@@ -615,8 +615,7 @@ part you are about to touch; change it when the code changes.
   and a season can be given instead. Every event looks like Doomsday's:
   the title's backdrop and logo, the countdown, its accent (the backdrop's
   colour, or `event.accent`). There is no watch-first list any more
-  (decided 2026-12-10, too much work per event); `event_title` is read by
-  nothing and goes in a later release. Zero is midnight on the release day
+  (decided 2026-12-10, too much work per event). Zero is midnight on the release day
   where each person is (01:00 where a zone skips midnight), unless a moment
   is pinned; the day is checked every six hours. It is on Home from 45
   days before to 7 after (`SHOWS_FROM_DAYS`, `ENDS_AFTER_DAYS`), taking the
@@ -766,8 +765,7 @@ part you are about to touch; change it when the code changes.
   (`profiles::listed`), whom they follow first. A
   recommendation or "watched with" needs both ways. The migration that
   opened sign-up made everyone already here follow everyone else. Invite
-  links are gone; `/join?code=…` lands on sign-up, and the `invite` table
-  stays until a later release drops it. Each page is served with a head of
+  links are gone; `/join?code=…` lands on sign-up. Each page is served with a head of
   its own (`seo::head_for`: a title's name, picture and JSON-LD), written
   between the `<!-- brand -->` markers of `index.html`; with no `APP_URL`
   every response says noindex and robots.txt refuses everything.

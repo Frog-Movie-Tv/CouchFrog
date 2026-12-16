@@ -1,6 +1,7 @@
 //! An installation from before the AniList overhaul, with data in it, brought
 //! up to date the way a running Frog is: nothing is lost, and old episode
-//! ratings become season ratings only where that is unambiguous.
+//! ratings become season ratings only where that is unambiguous. Episode
+//! ratings themselves are gone after that (`202612161100_drop_retired`).
 
 use std::borrow::Cow;
 use std::str::FromStr;
@@ -97,14 +98,39 @@ async fn an_older_database_migrates_without_losing_anything() {
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM library_entry").await, 3);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM watch_event").await, 4);
     assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM episode_state").await,
+        7,
+        "every episode's row is still there"
+    );
+    assert_eq!(
         count(
             &pool,
-            "SELECT COUNT(*) FROM episode_state WHERE rating IS NOT NULL"
+            "SELECT COUNT(*) FROM episode_state WHERE notes = 'great'"
         )
         .await,
-        7,
-        "every old episode rating is still there"
+        1,
+        "an episode's note is kept"
     );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM pragma_table_info('episode_state') WHERE name = 'rating'"
+        )
+        .await,
+        0,
+        "episodes are not rated any more"
+    );
+    for gone in ["invite", "event_title"] {
+        assert_eq!(
+            count(
+                &pool,
+                &format!("SELECT COUNT(*) FROM sqlite_master WHERE name = '{gone}'")
+            )
+            .await,
+            0,
+            "{gone} is dropped"
+        );
+    }
     let notes: (Option<f64>, Option<String>) = sqlx::query_as(
         "SELECT rating, notes FROM library_entry WHERE user_id = 1 AND title_id = 1",
     )
@@ -129,7 +155,7 @@ async fn an_older_database_migrates_without_losing_anything() {
             (1, 2, 1, 85.0),
             (2, 1, 1, 40.0),
         ],
-        "season 2 disagreed and stays as episode ratings; the anime season \
+        "season 2 disagreed and is not carried over; the anime season \
          keeps AniList's score rather than an episode's"
     );
 

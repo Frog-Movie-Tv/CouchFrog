@@ -1,8 +1,7 @@
 //! Every statement on `event`, `event_hidden` and `event_seen`, and the
 //! account's switch that hides every event (`app_setting` `events_hidden`). `event` is
 //! shared, like a title; hiding and the confetti played are each account's
-//! own and always name it. `event_title`, the watch-first list events once
-//! had, is read by nothing and goes in a later release.
+//! own and always name it.
 
 use crate::clock::Stamp;
 use chrono::{DateTime, NaiveDate, Utc};

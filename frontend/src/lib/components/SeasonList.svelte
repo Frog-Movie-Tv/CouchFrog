@@ -17,7 +17,6 @@
 		SeasonSummary
 	} from '#lib/types';
 	import Rating from './Rating.svelte';
-	import Score from './Score.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	/** How many episodes an opened season shows before "Show all". */
@@ -268,7 +267,6 @@
 		noteFor = null;
 		try {
 			await api.setEpisodeState(titleId, ep.season_number, ep.episode_number, {
-				rating: ep.rating,
 				notes: trimmed
 			});
 			toasts.push('Note saved');
@@ -354,14 +352,6 @@
 		return !!detail?.episodes.length && detail.episodes.every((e) => e.watched);
 	}
 </script>
-
-<!-- A rating an episode was given before seasons were rated instead: kept,
-     shown, and no longer changed here. -->
-{#snippet oldRating(ep: EpisodeView)}
-	{#if ep.rating !== null}
-		<span class="ep-score" title="Your rating for this episode"><Score value={ep.rating} /></span>
-	{/if}
-{/snippet}
 
 <div class="seasons">
 	{#if ordered.length > 1}
@@ -516,7 +506,6 @@
 								<span class="name">
 									{ep.name ?? 'Untitled'}
 									{#if ep.watch_count > 1}<span class="times-inline">×{ep.watch_count}</span>{/if}
-									{@render oldRating(ep)}
 								</span>
 								{#if ep.overview && !blurStill(ep)}
 									<p class="overview">{ep.overview}</p>
@@ -586,7 +575,6 @@
 								<div class="line">
 									<span class="code">{code}</span>
 									<span class="name">{ep.name ?? 'Untitled'}</span>
-									{@render oldRating(ep)}
 								</div>
 								<div class="sub">
 									{#if unaired(ep)}
@@ -814,14 +802,6 @@
 
 	.ep-row .note-btn {
 		margin-top: 2px;
-	}
-
-	.ep-score {
-		margin-left: 6px;
-		font-size: 0.72rem;
-		font-weight: 650;
-		color: var(--text-dim);
-		white-space: nowrap;
 	}
 
 	.times-inline {

@@ -846,7 +846,7 @@ export const api = {
 		titleId: number,
 		season: number,
 		episode: number,
-		state: { rating: number | null; notes: string | null }
+		state: { notes: string | null }
 	) => send<{ ok: true }>('PUT', `/api/t/${titleId}/episodes/${season}/${episode}/state`, state)
 };
 

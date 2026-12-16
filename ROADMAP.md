@@ -23,8 +23,6 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
-- **Drop retired tables and columns** in the release after 2.0: `invite`,
-  `episode_state.rating`, `airing_state.shows`, `event_title`.
 - **Read a preview on a book's page.** Google's embedded viewer opens a
   book by ISBN without a key, but it loads a script from google.com at run
   time, which the no-runtime-CDN rule and the CSP both refuse today. The
@@ -112,5 +110,3 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   piece of work, wherever dates and zones are read.
 - **The database file does not shrink.** SQLite reuses freed pages; a
   `VACUUM` with the instance stopped gives the space back.
-- **One AniList test is flaky.** `a_tmdb_outage_is_retried_not_left_for_the_person`
-  races other tests over account 1's sync flag; it passes on a rerun.

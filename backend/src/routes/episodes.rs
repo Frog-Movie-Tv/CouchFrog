@@ -178,10 +178,8 @@ pub async fn set_show_watched(
 
 #[derive(Deserialize)]
 pub struct EpisodeStateBody {
-    /// Episodes are no longer rated: seasons are. Accepted from older
-    /// clients and ignored; a rating already stored stays as it was.
-    #[allow(dead_code)]
-    pub rating: Option<f64>,
+    /// Episodes are not rated, seasons are; a `rating` an older client
+    /// still sends is ignored with any other unknown field.
     pub notes: Option<String>,
 }
 

@@ -3243,8 +3243,8 @@ async fn seed_owner_history(h: &Harness) {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO episode_state (user_id, episode_id, rating, notes, updated_at)
-         VALUES (1, 1, 80.0, 'a private note', '2026-01-03')",
+        "INSERT INTO episode_state (user_id, episode_id, notes, updated_at)
+         VALUES (1, 1, 'a private note', '2026-01-03')",
     )
     .execute(&h.state.pool)
     .await
