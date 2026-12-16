@@ -88,6 +88,21 @@ fn fourth_wing() -> Value {
     })
 }
 
+fn iron_flame() -> Value {
+    json!({
+        "key": "/works/OL35000000W",
+        "title": "Iron Flame",
+        "author_name": ["Rebecca Yarros"],
+        "author_key": ["OL7825177A"],
+        "first_publish_year": 2023,
+        "cover_i": 14500000,
+        "subject": ["Fantasy", "Romance"],
+        "readinglog_count": 80,
+        "edition_count": 8,
+        "language": ["eng"]
+    })
+}
+
 async fn search(
     State(heard): State<Asked>,
     Query(q): Query<HashMap<String, String>>,
@@ -96,6 +111,9 @@ async fn search(
     heard.lock().unwrap().push(format!("search:{asked}"));
     // A German work that must never come back.
     let german = json!({ "key": "/works/OL5W", "title": "Kein Buch", "language": ["ger"] });
+    if asked.contains("OL35000000W") {
+        return Json(json!({ "docs": [iron_flame()] }));
+    }
     if asked.contains("OL29226517W") {
         return Json(json!({ "docs": [fourth_wing()] }));
     }
@@ -127,7 +145,23 @@ async fn sparql(
     let query = q.get("query").cloned().unwrap_or_default();
     asked.lock().unwrap().push(query.clone());
     let literal = |v: &str| json!({ "type": "literal", "value": v });
-    let rows = if query.contains("P4947 \"671\"") {
+    let uri = |v: &str| json!({ "type": "uri", "value": v });
+    let rows = if query.contains("COUNT(DISTINCT ?member)") && query.contains("\"OL29226517W\"") {
+        // The series the book is part of.
+        vec![json!({
+            "series": uri("http://www.wikidata.org/entity/Q120000000"),
+            "label": literal("The Empyrean"),
+            "size": literal("2")
+        })]
+    } else if query.contains("wd:Q120000000") {
+        // Its books, in order.
+        vec![
+            json!({ "series": uri("http://www.wikidata.org/entity/Q120000000"),
+                    "ol": literal("OL29226517W"), "place": literal("1") }),
+            json!({ "series": uri("http://www.wikidata.org/entity/Q120000000"),
+                    "ol": literal("OL35000000W"), "place": literal("2") }),
+        ]
+    } else if query.contains("P4947 \"671\"") {
         // What the film is based on.
         vec![json!({ "ol": literal("OL29226517W") })]
     } else if query.contains("\"OL29226517W\"") {
@@ -654,4 +688,89 @@ async fn a_book_seen_before_answers_at_once_without_asking_open_library() {
         "{first}"
     );
     assert_eq!(first["pending"], json!(true), "{first}");
+}
+
+/// Ask for the whole answer until nothing more is coming.
+async fn settled(h: &Harness, path: &str) -> Value {
+    let mut tries = 0;
+    loop {
+        let (_, found, _) = h.send("GET", path, None, None).await;
+        tries += 1;
+        if found["pending"] != json!(true) || tries == 10 {
+            return found;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_misspelt_name_is_put_right_by_the_books_kept_here() {
+    let h = Harness::new().await;
+    let found = settled(&h, "/api/search/books?q=books%20of%20jacob").await;
+    assert_eq!(
+        found["books"][0]["name"],
+        json!("The Books of Jacob"),
+        "{found}"
+    );
+    assert_eq!(found.get("spelled"), None, "{found}");
+
+    // A letter wrong: nothing answers the words, so the kept words answer.
+    for path in [
+        "/api/search/books?q=books%20of%20jakob&kept=1",
+        "/api/search/books?q=bokks%20of%20jacob",
+    ] {
+        let found = settled(&h, path).await;
+        assert_eq!(found["spelled"], json!("books of jacob"), "{path}: {found}");
+        assert_eq!(
+            found["books"][0]["name"],
+            json!("The Books of Jacob"),
+            "{path}: {found}"
+        );
+    }
+
+    // A word nothing here is close to is left as typed.
+    let found = settled(&h, "/api/search/books?q=septology").await;
+    assert_eq!(found["books"], json!([]), "{found}");
+    assert_eq!(found.get("spelled"), None, "{found}");
+}
+
+#[tokio::test]
+async fn a_series_name_finds_its_books_in_order() {
+    let h = Harness::new().await;
+    // Open Library files no series for Fourth Wing: once a search lists it,
+    // Wikidata is asked, and the series' other book is kept as well.
+    let found = settled(&h, "/api/search/books?q=fourth%20wing").await;
+    assert_eq!(found["books"][0]["name"], json!("Fourth Wing"), "{found}");
+    let mut tries = 0;
+    let kept = loop {
+        let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM book_series")
+            .fetch_one(&h.state.pool)
+            .await
+            .unwrap();
+        tries += 1;
+        if count == 2 || tries == 20 {
+            break count;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    };
+    assert_eq!(kept, 2);
+
+    // The series' name lists both, first book first, from what is kept.
+    for path in [
+        "/api/search/books?q=the%20empyrean&kept=1",
+        "/api/search/books?q=empyrean",
+    ] {
+        let found = settled(&h, path).await;
+        let names: Vec<&str> = found["books"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|b| b["name"].as_str())
+            .collect();
+        assert_eq!(names[..2], ["Fourth Wing", "Iron Flame"], "{path}: {found}");
+        assert_eq!(
+            found["books"][0]["series"][0]["name"],
+            json!("The Empyrean")
+        );
+    }
 }

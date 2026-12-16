@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 14] = [
+const JOBS: [Job; 15] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -119,6 +119,10 @@ const JOBS: [Job; 14] = [
     Job {
         name: "books",
         run: |s| Box::pin(async move { read_books_ahead(&s).await }),
+    },
+    Job {
+        name: "book series",
+        run: |s| Box::pin(async move { read_series_ahead(&s).await }),
     },
     Job {
         name: "indexnow",
@@ -475,6 +479,16 @@ async fn read_books_ahead(state: &AppState) -> Next {
         return None;
     }
     Some(crate::openlibrary::index::fill_or_wait(state).await)
+}
+
+/// Ask Wikidata which series the books in the index are part of, where
+/// Open Library does not say (`openlibrary::series`). Not on an instance
+/// that is not set up, as above.
+async fn read_series_ahead(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() {
+        return None;
+    }
+    Some(crate::openlibrary::series::fill_or_wait(state).await)
 }
 
 async fn credits(state: &AppState) -> Next {

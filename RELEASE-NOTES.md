@@ -13,6 +13,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- **A series' name finds its books.** Search "mistborn" or "the lord of
+  the rings" and the books of the series follow the first, in their order.
+- **A typo still finds the book.** "mistbron" lists Mistborn, with the
+  name it searched for above the results.
+- Guides, screenplays and copies by someone else that share a book's name
+  no longer stand under the book itself.
+
 ## [2.2.0] — Leopard Frog — 2026-12-14
 
 Every franchise in order, a calmer title page, and your year in review.

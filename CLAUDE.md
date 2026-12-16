@@ -74,6 +74,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres;
                     index.rs is the books Frog has seen, which a search answers from first
+                    and puts a misspelt name right from; series.rs is what series they are in
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
   src/watch_order/  a title's franchise in order: gather, decide (pure), relations, records, build
@@ -1248,6 +1249,37 @@ part you are about to touch; change it when the code changes.
   Books as the catalogue was looked at for 2.0 and left: its terms forbid
   reordering, filtering and keeping its results, which is what search here
   does, and it answers a server without a key with 429.
+- **A book search knows series, typos and namesakes** (`openlibrary/series.rs`,
+  `index::spelled`, `literature::without_namesakes`; recorded searches of
+  2026-12-16 in `tests/literature.rs`). A series' name lists its books in
+  their order under the book that carries the name ("the lord of the
+  rings": the whole, then The Fellowship of the Ring, The Two Towers, The
+  Return of the King), each a tier below its own name
+  (`ranking::series_closeness`), the series' places handed out among the ranks its
+  members already earned (`series_in_order`). Open Library's `series_name`
+  and `series_position` come first and are never written over; it has
+  them for the big series (Harry Potter, The Hunger Games, Dune) and not
+  for Mistborn, Stormlight or The Wheel of Time. For the rest, the books a
+  search lists without one (eight at most, once each every 60 days,
+  `book_series_seen`) are asked of Wikidata behind the answer: P179 and its
+  P1545 place, series of 2 to 60 books only, so a publisher's line is never
+  one; its books missing from the index are fetched by key and kept, and
+  the worker asks about the index's best read books ahead, forty a minute.
+  The series' words go in the index's `names`, so its name finds every
+  book. A misspelt name is put right only when no book answers the words
+  as typed: each word that is not a word the index knows (the last may be
+  a beginning) takes the nearest one, one edit for four to six letters and
+  two from seven, a doubled letter counting half, the best read word first,
+  so "the hobit" is The Hobbit and not habit; three letters or fewer and
+  anything with a digit stay. The words are read once every six hours
+  (`AppState.book_words`), so a book kept since answers a typo only after
+  that; the answer says `spelled` and the Books tab says what it searched
+  for. A book of the same name as a much better read one (twenty times)
+  goes when it is by someone else and its record says it is about another
+  work: a criticism, study-guide, film-adaptation or handbook subject, a
+  subject that names a work in brackets, or a self-publishing house
+  (`literature::around`). Henry Rivers' The Kite Runner says none of that
+  and stays (ROADMAP).
 - **A title's Information comes from what the page already asked for**
   (`tmdb/facts.rs`, `lib/title-facts.ts`). TMDB's detail carried the
   original name, language, countries, networks, budget, revenue and
