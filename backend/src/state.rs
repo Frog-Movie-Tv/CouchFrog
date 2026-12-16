@@ -46,6 +46,12 @@ pub struct AppState {
     /// here rather than in a static: an account's id is only unique within
     /// one database, and the tests run many databases in one process.
     pub anilist_syncing: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
+    /// The words kept books are found by, which a misspelt book search is
+    /// put right with (`openlibrary::index::spelled`).
+    pub book_words: Arc<crate::openlibrary::index::Words>,
+    /// Set while a search's books are being asked about their series, so
+    /// two searches a second apart never ask about the same books.
+    pub series_looking: Arc<std::sync::atomic::AtomicBool>,
     /// The status page's picture of the services Frog reads from, kept by
     /// the worker and read by `/status.json`.
     pub uptime: Arc<crate::uptime::Board>,
@@ -76,6 +82,8 @@ impl AppState {
             looking_up: Arc::default(),
             ordering: Arc::default(),
             anilist_syncing: Arc::default(),
+            book_words: Arc::default(),
+            series_looking: Arc::default(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
                 .user_agent(crate::brand::USER_AGENT)

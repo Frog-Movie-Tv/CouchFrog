@@ -553,9 +553,11 @@ export const api = {
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
-	 *  Open Library is asked too. `pending` says more is on its way. */
+	 *  Open Library is asked too. `pending` says more is on its way, and
+	 *  `spelled` names the words the books answer when nothing answered the
+	 *  words typed. */
 	searchBooks: (q: string, signal?: AbortSignal, kept = false) =>
-		get<{ books: SearchItem[]; pending?: boolean }>(
+		get<{ books: SearchItem[]; pending?: boolean; spelled?: string }>(
 			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
 			signal
 		),

@@ -2029,6 +2029,154 @@ async fn new_episodes_and_films_are_announced_once_when_they_come_out() {
     assert_eq!(names(&due(at(12, 0)).await), ["Back Again"]);
 }
 
+/// The worker's show refresh asks TMDB again rather than reading what a page
+/// view kept for twelve hours: the detail and the seasons it names are past
+/// their time, and every other answer is left alone.
+#[tokio::test]
+async fn a_show_refresh_reads_past_what_was_kept() {
+    let h = Harness::new().await;
+    let pool = &h.state.pool;
+    let tv = "/tv/77?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,content_ratings,keywords&include_image_language=en,null,ja";
+    let keys = [
+        tv,
+        "/tv/77/season/1?lang=en-US",
+        "/tv/77/season/2?lang=en-US",
+        "/tv/78/season/2?lang=en-US",
+    ];
+    for key in keys {
+        sqlx::query(
+            "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
+             VALUES (?, '{\"credits\":{\"cast\":[{\"id\":1}]}}', '2026-01-01T00:00:00Z',
+                     '2099-01-01T00:00:00Z')",
+        )
+        .bind(key)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    assert_eq!(h.state.tmdb.kept("tv", 77).await.map(|k| k.1), Some(true));
+
+    h.state.tmdb.expire_tv(77).await;
+    h.state.tmdb.expire_seasons(77, &[2]).await;
+
+    assert_eq!(
+        h.state.tmdb.kept("tv", 77).await.map(|k| k.1),
+        Some(false),
+        "kept, but no longer current"
+    );
+    let mut current = Vec::new();
+    for key in keys {
+        let (expires,): (String,) =
+            sqlx::query_as("SELECT expires_at FROM tmdb_cache WHERE cache_key = ?")
+                .bind(key)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        current.push(expires.starts_with("2099"));
+    }
+    assert_eq!(current, [false, true, false, true]);
+}
+
+/// TMDB often lists an episode, or gives it its day, only after it aired,
+/// and the refresh may meet it a day later still. It is announced when Frog
+/// learns of it if it came out in the last week, for a show already listed
+/// and followed; a show listed or followed for the first time announces
+/// nothing it already had.
+#[tokio::test]
+async fn an_episode_listed_after_it_aired_is_still_announced() {
+    use chrono::TimeZone;
+    let h = Harness::new().await;
+    an_owner(&h).await;
+    let pool = &h.state.pool;
+    let noon = chrono::Utc
+        .with_ymd_and_hms(2026, 10, 26, 12, 0, 0)
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO title_seed (kind, tmdb_id, name) VALUES
+            ('tv', 1, 'Listed Late'), ('tv', 2, 'Just Added'), ('tv', 3, 'First Listing')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let (late, added, first) = (
+        h.tid("tv", 1).await,
+        h.tid("tv", 2).await,
+        h.tid("tv", 3).await,
+    );
+    for (title, added_at) in [
+        (late, "2026-09-01T00:00:00Z"),
+        (added, "2026-10-26T09:30:00Z"),
+        (first, "2026-09-01T00:00:00Z"),
+    ] {
+        sqlx::query(
+            "INSERT INTO library_entry (user_id, title_id, status, notify, added_at, updated_at)
+             VALUES (1, ?, 'watching', 1, ?, ?)",
+        )
+        .bind(title)
+        .bind(added_at)
+        .bind(added_at)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    let learned = "2026-10-26T10:00:00Z";
+    for (title, episode, day, dated_at) in [
+        // Listed long ago: what makes the show one Frog already knew.
+        (late, 1, "2026-10-15", None),
+        // Out on Thursday, listed this morning: told.
+        (late, 2, "2026-10-22", Some(learned)),
+        // Out three weeks ago: too old to call new.
+        (late, 3, "2026-10-05", Some(learned)),
+        // Learned two days ago and not told then: past the day and a half.
+        (late, 4, "2026-10-23", Some("2026-10-24T10:00:00Z")),
+        // Not out yet.
+        (late, 5, "2026-10-29", Some(learned)),
+        (added, 1, "2026-10-15", None),
+        (added, 2, "2026-10-23", Some(learned)),
+        (first, 1, "2026-10-15", Some(learned)),
+        (first, 2, "2026-10-23", Some(learned)),
+    ] {
+        sqlx::query(
+            "INSERT INTO episode (title_id, season_number, episode_number, air_date, dated_at)
+             VALUES (?, 1, ?, ?, ?)",
+        )
+        .bind(title)
+        .bind(episode)
+        .bind(day)
+        .bind(dated_at)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    let due = frog::announce::due(pool, 1, noon, chrono_tz::UTC)
+        .await
+        .unwrap();
+    let told: Vec<(&str, Vec<i64>)> = due
+        .iter()
+        .map(|a| {
+            (
+                a.name.as_str(),
+                a.episodes.iter().map(|e| e.1).collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    assert_eq!(told, [("Listed Late", vec![2])]);
+
+    // Told once.
+    frog::announce::run(&h.state, noon).await.unwrap();
+    let again = frog::announce::due(pool, 1, noon + chrono::Duration::minutes(1), chrono_tz::UTC)
+        .await
+        .unwrap();
+    assert!(again.is_empty(), "{again:?}");
+    let (lines,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM notification WHERE user_id = 1 AND kind = 'episode'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(lines, 1);
+}
+
 #[tokio::test]
 async fn a_show_can_be_muted_from_its_library_entry() {
     let h = Harness::new().await;

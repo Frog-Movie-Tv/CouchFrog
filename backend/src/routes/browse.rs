@@ -208,6 +208,26 @@ pub async fn books(
         return Ok(Json(json!({ "books": [] })));
     }
     let user_id = viewer.user_id();
+    let (found, pending) = books_for(&state, user_id, term, &q).await?;
+    // Nothing answers the words as typed: they are likely misspelt.
+    if !crate::sift::any_book_answers(&found, term) {
+        if let Some((spelled, found)) = respelled(&state, user_id, term).await? {
+            return Ok(Json(
+                json!({ "books": found, "pending": pending, "spelled": spelled }),
+            ));
+        }
+    }
+    Ok(Json(json!({ "books": found, "pending": pending })))
+}
+
+/// The books for a name as typed, and whether Open Library is still being
+/// asked behind them (`books`).
+async fn books_for(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    q: &BooksQuery,
+) -> AppResult<(Vec<SearchItem>, bool)> {
     let kept = match crate::openlibrary::index::named(&state.pool, term).await {
         Ok(kept) => kept,
         Err(e) => {
@@ -215,49 +235,80 @@ pub async fn books(
             Vec::new()
         }
     };
-    let asked = crate::openlibrary::kept_search(&state, term).await?;
+    let asked = crate::openlibrary::kept_search(state, term).await?;
     if matches!(q.kept.as_deref(), Some("1" | "true")) {
         let pending = asked.is_none();
         let docs = merged(asked.unwrap_or_default(), kept);
-        let found = shown(&state, user_id, term, docs, None).await?;
-        return Ok(Json(json!({ "books": found, "pending": pending })));
+        let found = shown(state, user_id, term, docs, None).await?;
+        return Ok((found, pending));
     }
     if let Some(asked) = asked {
-        let named = manga_named(&state, term, MANGA_FOR_BOOKS).await;
-        let found = shown(&state, user_id, term, merged(asked, kept), named).await?;
-        return Ok(Json(json!({ "books": found })));
+        let named = manga_named(state, term, MANGA_FOR_BOOKS).await;
+        let found = shown(state, user_id, term, merged(asked, kept), named).await?;
+        return Ok((found, false));
     }
     if !kept.is_empty() {
         // Open Library is asked behind this answer, and kept.
-        let asking = asking_books(&state, term, user_id);
-        let named = manga_named(&state, term, MANGA_FOR_BOOKS_NOW).await;
-        let found = shown(&state, user_id, term, kept.clone(), named).await?;
+        let asking = asking_books(state, term, user_id);
+        let named = manga_named(state, term, MANGA_FOR_BOOKS_NOW).await;
+        let found = shown(state, user_id, term, kept.clone(), named).await?;
         if !found.is_empty() {
-            return Ok(Json(json!({ "books": found, "pending": true })));
+            return Ok((found, true));
         }
         // Nothing kept answers after all: wait as for a name never seen.
         let (asked, named) = tokio::join!(
             waited(asking, term),
-            manga_named(&state, term, MANGA_FOR_BOOKS)
+            manga_named(state, term, MANGA_FOR_BOOKS)
         );
         let Some(asked) = asked? else {
-            return Ok(Json(json!({ "books": [], "pending": true })));
+            return Ok((Vec::new(), true));
         };
-        let found = shown(&state, user_id, term, merged(asked, kept), named).await?;
-        return Ok(Json(json!({ "books": found })));
+        let found = shown(state, user_id, term, merged(asked, kept), named).await?;
+        return Ok((found, false));
     }
     // Open Library lists manga too, often a card a volume: those are
     // AniList's, and go to Manga. Its name search is kept a day, so this is
     // most often the answer `more` already had.
     let (asked, named) = tokio::join!(
-        waited(asking_books(&state, term, user_id), term),
-        manga_named(&state, term, MANGA_FOR_BOOKS)
+        waited(asking_books(state, term, user_id), term),
+        manga_named(state, term, MANGA_FOR_BOOKS)
     );
     let Some(asked) = asked? else {
-        return Ok(Json(json!({ "books": [], "pending": true })));
+        return Ok((Vec::new(), true));
     };
-    let found = shown(&state, user_id, term, asked, named).await?;
-    Ok(Json(json!({ "books": found })))
+    let found = shown(state, user_id, term, asked, named).await?;
+    Ok((found, false))
+}
+
+/// The books for the name with its misspelt words put right by the words
+/// the index knows, and that name, when anything answers it. Only what is
+/// kept here is read: Open Library is never asked for a name nobody typed.
+async fn respelled(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+) -> AppResult<Option<(String, Vec<SearchItem>)>> {
+    let spelled =
+        match crate::openlibrary::index::spelled(&state.pool, &state.book_words, term).await {
+            Ok(Some(spelled)) => spelled,
+            Ok(None) => return Ok(None),
+            Err(e) => {
+                tracing::warn!(error = %e, "book index words not read");
+                return Ok(None);
+            }
+        };
+    let kept = crate::openlibrary::index::named(&state.pool, &spelled).await?;
+    let asked = crate::openlibrary::kept_search(state, &spelled).await?;
+    let docs = merged(asked.unwrap_or_default(), kept);
+    if docs.is_empty() {
+        return Ok(None);
+    }
+    let named = manga_named(state, &spelled, MANGA_FOR_BOOKS_NOW).await;
+    let found = shown(state, user_id, &spelled, docs, named).await?;
+    if !crate::sift::any_book_answers(&found, &spelled) {
+        return Ok(None);
+    }
+    Ok(Some((spelled, found)))
 }
 
 /// AniList's answer for a name when it comes within `wait`, to tell which
@@ -287,6 +338,12 @@ async fn shown(
     docs: Vec<Value>,
     named: Option<Value>,
 ) -> AppResult<Vec<SearchItem>> {
+    let mut docs = docs;
+    // The series Wikidata knows, and the other books of one named.
+    if let Err(e) = crate::openlibrary::series::attach(&state.pool, term, &mut docs).await {
+        tracing::warn!(error = %e, "book series not read");
+    }
+    crate::openlibrary::series::look_up_soon(state, &docs);
     let mut found = crate::openlibrary::listed(&docs);
     let mut manga = match named {
         Some(named) => anilist::media::manga_found(state, &named, term)
@@ -311,6 +368,7 @@ async fn shown(
     crate::quality::books_without_manga(&mut found, &manga);
     crate::ranking::mark(&mut found, term);
     crate::ranking::humble_namesakes(&mut found, term);
+    crate::ranking::series_in_order(&mut found, term);
     // Two sources in one list have no order of their own: the best answer
     // first, and for equals the order they came in.
     found.sort_by(|a, b| {

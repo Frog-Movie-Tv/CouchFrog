@@ -1,4 +1,5 @@
-//! Wikidata: which film or show was made from which book or manga.
+//! Wikidata: which film or show was made from which book or manga, and
+//! which books make up a series Open Library does not know.
 //!
 //! Wikidata says a film is "based on" (P144) a work, and gives the film its
 //! TMDB id (P4947 for films, P4983 for shows) and the work its Open Library
@@ -323,10 +324,222 @@ pub fn read_screens(rows: &[Value]) -> Vec<Screen> {
     out
 }
 
+/// A series Wikidata names a book part of (P179), with its English name and
+/// how many works it holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Series {
+    /// Its item, `Q` and digits.
+    pub id: String,
+    pub name: String,
+    pub size: i64,
+}
+
+/// A book of a series, by its Open Library work, and its place there
+/// (P1545, "series ordinal") when Wikidata gives one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Member {
+    pub series: String,
+    pub work: i64,
+    pub place: Option<f64>,
+}
+
+/// An Open Library work key as a number: `OL5738148W` is 5738148.
+fn work_number(key: &str) -> Option<i64> {
+    key.strip_prefix("OL")?.strip_suffix('W')?.parse().ok()
+}
+
+/// An item's id from its address: `http://www.wikidata.org/entity/Q268100`
+/// is `Q268100`, and anything that is not `Q` and digits is nothing.
+fn item_id(uri: &str) -> Option<String> {
+    let id = uri.rsplit('/').next()?;
+    (id.len() > 1 && id.starts_with('Q') && id[1..].chars().all(|c| c.is_ascii_digit()))
+        .then(|| id.to_string())
+}
+
+/// The query for the series these works are part of: each series' English
+/// name and how many works it holds, so a publisher's line of thousands is
+/// known before its books are asked for.
+pub fn series_query(works: &[i64]) -> Option<String> {
+    if works.is_empty() {
+        return None;
+    }
+    let keys: Vec<String> = works.iter().map(|w| format!("\"OL{w}W\"")).collect();
+    Some(format!(
+        "SELECT ?series ?label (COUNT(DISTINCT ?member) AS ?size) WHERE {{
+           VALUES ?ol {{ {} }}
+           ?work wdt:P648 ?ol ; wdt:P179 ?series .
+           ?series rdfs:label ?label . FILTER(LANG(?label) = \"en\")
+           ?member wdt:P179 ?series .
+         }} GROUP BY ?series ?label",
+        keys.join(" ")
+    ))
+}
+
+/// `series_query`'s rows, each series once.
+pub fn read_series(rows: &[Value]) -> Vec<Series> {
+    let mut out: Vec<Series> = Vec::new();
+    for row in rows {
+        let (Some(id), Some(name)) = (value(row, "series").and_then(item_id), value(row, "label"))
+        else {
+            continue;
+        };
+        let size = value(row, "size").and_then(|s| s.parse().ok()).unwrap_or(0);
+        if !out.iter().any(|s| s.id == id) {
+            out.push(Series {
+                id,
+                name: name.trim().to_string(),
+                size,
+            });
+        }
+    }
+    out
+}
+
+/// The query for every book of these series that has an Open Library work,
+/// with its place.
+pub fn members_query(series: &[Series]) -> Option<String> {
+    let ids: Vec<String> = series
+        .iter()
+        .filter_map(|s| item_id(&s.id))
+        .map(|id| format!("wd:{id}"))
+        .collect();
+    if ids.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "SELECT ?series ?ol ?place WHERE {{
+           VALUES ?series {{ {} }}
+           ?member p:P179 ?st . ?st ps:P179 ?series .
+           ?member wdt:P648 ?ol .
+           FILTER(STRSTARTS(?ol, \"OL\") && STRENDS(?ol, \"W\"))
+           OPTIONAL {{ ?st pq:P1545 ?place }}
+         }}",
+        ids.join(" ")
+    ))
+}
+
+/// `members_query`'s rows, each work once in each series.
+pub fn read_members(rows: &[Value]) -> Vec<Member> {
+    let mut out: Vec<Member> = Vec::new();
+    for row in rows {
+        let (Some(series), Some(work)) = (
+            value(row, "series").and_then(item_id),
+            value(row, "ol").and_then(work_number),
+        ) else {
+            continue;
+        };
+        let place = value(row, "place").and_then(|p| p.trim().parse::<f64>().ok());
+        match out
+            .iter_mut()
+            .find(|m| m.series == series && m.work == work)
+        {
+            // A work listed twice keeps the place it has.
+            Some(kept) => kept.place = kept.place.or(place),
+            None => out.push(Member {
+                series,
+                work,
+                place,
+            }),
+        }
+    }
+    out
+}
+
+/// The series these works are part of that hold at most `most` works, and
+/// every book of them that has an Open Library work. Two queries.
+pub async fn series_of(
+    state: &AppState,
+    works: &[i64],
+    most: i64,
+) -> AppResult<(Vec<Series>, Vec<Member>)> {
+    let Some(query) = series_query(works) else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    let series: Vec<Series> = read_series(&select(state, &query).await?)
+        .into_iter()
+        .filter(|s| s.size >= 2 && s.size <= most)
+        .collect();
+    let Some(query) = members_query(&series) else {
+        return Ok((series, Vec::new()));
+    };
+    let members = read_members(&select(state, &query).await?);
+    Ok((series, members))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_series_and_its_books_are_read_by_their_ids() {
+        let rows = [
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("label", "Mistborn"),
+                ("size", "7"),
+            ]),
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("label", "Mistborn"),
+                ("size", "7"),
+            ]),
+            // Not an item: nothing.
+            row(&[("series", "http://example.org/x"), ("label", "X")]),
+        ];
+        assert_eq!(
+            read_series(&rows),
+            [Series {
+                id: "Q268100".into(),
+                name: "Mistborn".into(),
+                size: 7
+            }]
+        );
+        let rows = [
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("ol", "OL5738150W"),
+                ("place", "2"),
+            ]),
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("ol", "OL5738150W"),
+            ]),
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("ol", "OL16597059W"),
+            ]),
+            // An edition is not a work.
+            row(&[
+                ("series", "http://www.wikidata.org/entity/Q268100"),
+                ("ol", "OL123M"),
+            ]),
+        ];
+        assert_eq!(
+            read_members(&rows),
+            [
+                Member {
+                    series: "Q268100".into(),
+                    work: 5738150,
+                    place: Some(2.0)
+                },
+                Member {
+                    series: "Q268100".into(),
+                    work: 16597059,
+                    place: None
+                },
+            ]
+        );
+        let query = series_query(&[5738148]).unwrap();
+        assert!(query.contains("\"OL5738148W\""), "{query}");
+        assert!(series_query(&[]).is_none());
+        let query = members_query(&read_series(&[row(&[
+            ("series", "http://www.wikidata.org/entity/Q268100"),
+            ("label", "Mistborn"),
+        ])]))
+        .unwrap();
+        assert!(query.contains("wd:Q268100"), "{query}");
+    }
 
     fn row(pairs: &[(&str, &str)]) -> Value {
         let mut r = json!({});
