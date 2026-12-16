@@ -1161,6 +1161,16 @@
 			height: 30px;
 		}
 
+		/* Beside its still, a name has room for two lines and little width:
+		   on one line most were a word and an ellipsis. */
+		.episode .name {
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
+			white-space: normal;
+		}
+
 		.ep-row {
 			grid-template-columns: auto 2.4ch minmax(0, 1fr) auto;
 		}

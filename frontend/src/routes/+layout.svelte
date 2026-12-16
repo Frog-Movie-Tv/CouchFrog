@@ -59,9 +59,15 @@
 	// The server's copy of the page, for readers without scripts: the app
 	// draws the page itself from here.
 	document.getElementById('prerender')?.remove();
-	if (!splash?.classList.contains('front')) splash?.remove();
+	// A title's page came with its backdrop under the mark: the page lets it
+	// go once its own is drawn (`lib/held.ts`), and this is only in case it
+	// never is.
+	const heldByTitle = !!splash?.classList.contains('title');
+	if (!splash?.classList.contains('front') && !heldByTitle) splash?.remove();
 	$effect(() => {
-		if (checked) splash?.remove();
+		if (!checked) return;
+		if (!heldByTitle) splash?.remove();
+		else setTimeout(() => splash?.remove(), 8000);
 	});
 	const shortcut = paletteKey(navigator.platform);
 	let palette: CommandPalette | undefined = $state();

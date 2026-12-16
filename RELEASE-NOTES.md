@@ -22,6 +22,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **A book looks like a book.** Its page shows the whole cover, turned
   to show its spine, on a ledge like the one on your Bookshelf, on a phone
   as well.
+- A title's page shows its picture as soon as it arrives, well before the
+  rest of the page, and its logo comes with it.
+- On a phone, a title's status says its word in full, and on the narrowest
+  phones its arrow stays inside the button. A note is in the … menu there.
+- On a phone, an episode's name has two lines beside its picture.
 
 ### Fixes
 

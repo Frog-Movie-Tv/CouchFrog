@@ -591,6 +591,7 @@ async fn page(
             let mut block = crate::seo::render(&head);
             if head.found {
                 block.push_str(&crate::seo::first_asks(uri.path(), signed_in));
+                block.push_str(&crate::seo::first_pictures(&head));
             } else {
                 status = axum::http::StatusCode::NOT_FOUND;
             }
@@ -606,6 +607,8 @@ async fn page(
             }
             if head.found && uri.path() == "/" && !signed_in {
                 crate::seo::front_heading(&html)
+            } else if head.found {
+                crate::seo::title_backdrop(&html, &head)
             } else {
                 html
             }
