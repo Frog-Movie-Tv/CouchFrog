@@ -68,6 +68,26 @@
 			#splash.front .front-title {
 				font-family: Front, var(--font-display);
 			}
+			/* A title's page: the server writes its backdrop in under the mark
+			   (seo.rs), placed and cut as the title page's hero draws it, and
+			   the page draws its own over it (lib/held.ts). */
+			#splash.title .backdrop {
+				position: absolute;
+				inset: 0 0 auto;
+				width: 100%;
+				height: 78vh;
+				object-fit: cover;
+				object-position: center 18%;
+				mask-image: linear-gradient(to top, transparent 0, #000 36%);
+			}
+			#splash.title > :not(.backdrop) {
+				position: relative;
+			}
+			@media (max-width: 600px) {
+				#splash.title .backdrop {
+					height: 58vh;
+				}
+			}
 			/* The page's content as the server wrote it (prerender.rs), for
 			   whatever reads the HTML alone: out of sight while the scripts
 			   load, removed by the layout as it starts. */

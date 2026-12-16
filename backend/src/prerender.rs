@@ -66,12 +66,19 @@ async fn title(pool: &SqlitePool, id: i64) -> AppResult<Option<String>> {
     }
     let _ = write!(h, "<p>{}</p>", escape(&facts.join(" · ")));
     if let Some(p) = t.poster_path.as_deref().filter(|p| p.starts_with('/')) {
-        let _ = write!(
-            h,
+        let poster = format!(
             "<img src=\"/img/w342{}\" alt=\"{} poster\" width=\"342\" height=\"513\" />",
             escape(p),
             escape(&t.name)
         );
+        // A title with a backdrop draws no poster in its hero, so a browser
+        // with scripts would fetch this one for nothing, beside the pictures
+        // the first screen waits on. Without scripts it is shown as before.
+        if t.backdrop_path.as_deref().is_some_and(|b| !b.is_empty()) {
+            let _ = write!(h, "<noscript>{poster}</noscript>");
+        } else {
+            h.push_str(&poster);
+        }
     }
     if let Some(text) = t
         .overview

@@ -147,12 +147,17 @@ pub struct Head {
     pub follow: bool,
     /// False when there is no such page or title: answered 404.
     pub found: bool,
+    /// A title's backdrop and logo, as the app asks for them: what its
+    /// first screen is drawn with (`first_pictures`, `title_backdrop`).
+    pub backdrop: Option<String>,
+    pub logo: Option<String>,
 }
 
-/// (kind, name, overview, poster, backdrop, release day, quality tier)
+/// (kind, name, overview, poster, backdrop, logo, release day, quality tier)
 type TitleHead = (
     String,
     String,
+    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -175,6 +180,8 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         index: app.is_some() && is_open(path),
         follow: false,
         found: drawn(path),
+        backdrop: None,
+        logo: None,
     };
     if !is_open(path) || !head.found {
         head.canonical = None;
@@ -218,15 +225,22 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
     }
     if let Some(Some(id)) = title_id {
         let row: Option<TitleHead> = sqlx::query_as(
-            "SELECT kind, name, overview, poster_path, backdrop_path, release_date, quality_tier
+            "SELECT kind, name, overview, poster_path, backdrop_path, logo_path, release_date,
+                    quality_tier
                FROM title WHERE id = ? AND merged_into IS NULL",
         )
         .bind(id)
         .fetch_optional(pool)
         .await?;
-        if let Some((kind, title, overview, poster, backdrop, released, tier)) = row {
+        if let Some((kind, title, overview, poster, backdrop, logo, released, tier)) = row {
             head.title = title_line(&title, released.as_deref());
             head.description = title_description(&kind, &title, overview.as_deref());
+            // Only the title's own page draws its hero; its watch order, at
+            // `/t/{id}/order`, does not.
+            if title_page(path) {
+                head.backdrop = backdrop.clone().filter(|p| !p.is_empty());
+                head.logo = logo.filter(|p| !p.is_empty());
+            }
             let picture = backdrop.or(poster.clone());
             if let (Some(app), Some(p)) = (app, picture.filter(|p| p.starts_with('/'))) {
                 head.image = Some(format!("{app}/img/w780{p}"));
@@ -632,6 +646,12 @@ pub fn render(head: &Head) -> String {
     out
 }
 
+/// Whether a path is a title's own page, `/t/{id}`.
+fn title_page(path: &str) -> bool {
+    path.strip_prefix("/t/")
+        .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// What a page's first screen asks the server for, as preload lines for
 /// its head. The app asks the same addresses once its scripts have run;
 /// asked for by the page itself, the answers are waiting by then, the way
@@ -643,9 +663,7 @@ pub fn render(head: &Head) -> String {
 /// `signed_in` is whether a session cookie came with the request, read or
 /// not: one that has run out asks for `/api/home` once and is refused.
 pub fn first_asks(path: &str, signed_in: bool) -> String {
-    let title = path
-        .strip_prefix("/t/")
-        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+    let title = path.strip_prefix("/t/").filter(|_| title_page(path));
     let ask = match (path, title) {
         ("/", _) if signed_in => "/api/home".to_string(),
         ("/", _) => "/api/front".to_string(),
@@ -659,8 +677,69 @@ pub fn first_asks(path: &str, signed_in: bool) -> String {
     )
 }
 
+/// A picture's address as the app writes it (`img` in `lib/api.ts`).
+fn picture(size: &str, path: &str) -> String {
+    let slash = if path.starts_with('/') { "" } else { "/" };
+    escape(&format!("/img/{size}{slash}{path}"))
+}
+
+/// The backdrop's choice of sizes, exactly as the title page's hero offers
+/// it, so the browser takes the same file for both and asks for it once.
+fn backdrop_sizes(path: &str) -> String {
+    format!(
+        "{} 780w, {} 1280w",
+        picture("w780", path),
+        picture("w1280", path)
+    )
+}
+
+/// A title's backdrop and logo, asked for with the page. The app names
+/// them only once it has the title, after every script: on a phone that
+/// left the largest picture on the page until last.
+pub fn first_pictures(head: &Head) -> String {
+    let mut out = String::new();
+    if let Some(backdrop) = &head.backdrop {
+        out.push_str(&format!(
+            "<link rel=\"preload\" as=\"image\" imagesrcset=\"{}\" imagesizes=\"100vw\" \
+             fetchpriority=\"high\" />\n",
+            backdrop_sizes(backdrop)
+        ));
+    }
+    if let Some(logo) = &head.logo {
+        out.push_str(&format!(
+            "<link rel=\"preload\" as=\"image\" href=\"{}\" fetchpriority=\"high\" />\n",
+            picture("w500", logo)
+        ));
+    }
+    out
+}
+
 /// The page's waiting mark, as `app.html` writes it.
 const WAITING: &str = "<div id=\"splash\" aria-hidden=\"true\">";
+
+/// A title's page as it arrives: its backdrop under the waiting mark,
+/// placed where the hero draws it (`#splash.title` in `app.html`). The page
+/// takes over from it once its own copy is ready (`lib/held.ts`), so the
+/// largest picture is drawn as soon as it is here rather than after every
+/// script. A title without a backdrop, or a page without the mark, is left
+/// as it is.
+pub fn title_backdrop(html: &str, head: &Head) -> String {
+    let Some(backdrop) = &head.backdrop else {
+        return html.to_string();
+    };
+    let Some(at) = html.find(WAITING) else {
+        return html.to_string();
+    };
+    let inside = at + WAITING.len();
+    format!(
+        "{}<div id=\"splash\" class=\"title\" aria-hidden=\"true\"><img class=\"backdrop\" \
+         src=\"{}\" srcset=\"{}\" sizes=\"100vw\" alt=\"\" fetchpriority=\"high\" />{}",
+        &html[..at],
+        picture("w1280", backdrop),
+        backdrop_sizes(backdrop),
+        &html[inside..]
+    )
+}
 
 /// The front page as a visitor gets it: its heading is in the page
 /// itself, under the mark, where the app's own will stand. A visitor's
@@ -833,6 +912,36 @@ mod tests {
         );
         // A page built some other way is served as it is.
         assert_eq!(front_heading("<body></body>"), "<body></body>");
+    }
+
+    #[test]
+    fn a_titles_page_brings_its_backdrop_and_asks_for_its_logo() {
+        let page = "<body><div id=\"splash\" aria-hidden=\"true\"><img alt=\"\" /></div></body>";
+        let head = Head {
+            backdrop: Some("/b&d.jpg".into()),
+            logo: Some("/logo.png".into()),
+            found: true,
+            ..Head::default()
+        };
+        let out = title_backdrop(page, &head);
+        assert!(out.starts_with(
+            "<body><div id=\"splash\" class=\"title\" aria-hidden=\"true\"><img class=\"backdrop\" \
+             src=\"/img/w1280/b&amp;d.jpg\" srcset=\"/img/w780/b&amp;d.jpg 780w, \
+             /img/w1280/b&amp;d.jpg 1280w\" sizes=\"100vw\""
+        ));
+        assert!(out.ends_with("<img alt=\"\" /></div></body>"));
+        // The same choice in the head, so the picture is asked for once.
+        let asks = first_pictures(&head);
+        assert!(asks.contains(
+            "imagesrcset=\"/img/w780/b&amp;d.jpg 780w, /img/w1280/b&amp;d.jpg 1280w\" \
+             imagesizes=\"100vw\""
+        ));
+        assert!(asks.contains("href=\"/img/w500/logo.png\""));
+        // Nothing to draw, nothing written.
+        let bare = Head::default();
+        assert_eq!(title_backdrop(page, &bare), page);
+        assert_eq!(first_pictures(&bare), "");
+        assert_eq!(title_backdrop("<body></body>", &head), "<body></body>");
     }
 
     #[test]

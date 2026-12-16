@@ -62,13 +62,12 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   development laptop sees the page uncompressed (the antivirus), over
   HTTP/1.1, and counts a fresh browser's first frames as the page
   blocking. See "What Lighthouse on this laptop cannot say" in CLAUDE.md.
-- **A title's page draws its largest picture last.** Its logo or backdrop
-  is asked for only once the app has the title, so the largest paint on a
-  phone profile is 5.5 s where the front page's is 3.3. The server knows
-  the title's backdrop when it writes the page's head (`seo::head_for`):
-  name it there as an image preload, and write the title's name into the
-  page the way the front page's heading is (`seo::front_heading`). Home
-  is the same for its hero, but only an account sees Home.
+- **Home draws its hero's picture last.** A title's page now arrives with
+  its backdrop (`seo::title_backdrop`); Home's featured picture is still
+  asked for only once the app has `/api/home`. The server could name the
+  first featured title's backdrop the same way for a signed-in page. A
+  title with no backdrop (most books) also still draws its largest thing,
+  the name or the logo, only after the scripts.
 - **The first layout of a page takes 55 ms on a laptop** whatever is on
   it (177 or 1,003 boxes made no difference), four times that as a phone
   profile counts it. Not yet known why: the 113 kB of styles the page

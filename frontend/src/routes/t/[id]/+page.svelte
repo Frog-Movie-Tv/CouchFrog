@@ -27,6 +27,7 @@
 	import { inFranchise, inOrder, sourceRef } from '#lib/watch-order';
 	import { forgetWatchOrder, keepWatchOrder, watchOrderOf } from '#lib/watch-order-load';
 	import { failure, idParam, type Failure } from '#lib/failure';
+	import { held, letGo, takeOver } from '#lib/held';
 	import { localDay } from '#lib/day';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import {
@@ -72,6 +73,15 @@
 
 	/** Frog's id for the title: the page's own address. */
 	const titleId = $derived(idParam(page.params.id));
+
+	/** The server drew this page's backdrop already: the hero's takes its
+	 *  place without coming in, which would show the picture twice. */
+	const backdropHeld = held();
+	// A page that ends up drawing no backdrop has nothing to take over with.
+	$effect(() => {
+		if (!loading && !detail?.item.backdrop_path) letGo();
+	});
+	$effect(() => letGo);
 
 	$effect(() => {
 		const it = detail?.item;
@@ -602,13 +612,19 @@
 		if (reachable.recommend) {
 			out.push({ label: 'Recommend', icon: 'share', run: () => recommendTitle(t) });
 		}
-		// A phone has no room for the shelf button beside the rest.
+		// A phone has no room for the shelf and note buttons beside the rest,
+		// and the status needs it to say its word.
 		if (window.matchMedia(SHEET_QUERY).matches) {
 			out.push({
 				label: 'Add to shelf',
 				icon: 'layers',
 				// After the menu's own click has finished closing things.
 				run: () => void setTimeout(() => shelfPicker?.show(), 0)
+			});
+			out.push({
+				label: savedNote ? 'Edit your note' : 'Add a note',
+				icon: 'pencil',
+				run: () => void setTimeout(openNote, 0)
 			});
 		}
 		return out;
@@ -1135,6 +1151,8 @@
 				<img
 					class="backdrop"
 					class:under={ambientPlaying}
+					class:held={backdropHeld}
+					use:takeOver
 					src={img(item.backdrop_path, 'w1280')}
 					srcset="{img(item.backdrop_path, 'w780')} 780w, {img(item.backdrop_path, 'w1280')} 1280w"
 					sizes="100vw"
@@ -1912,6 +1930,22 @@
 		   the page begins. */
 		mask-image: linear-gradient(to top, transparent 0, #000 36%);
 		animation: backdrop-in 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+	}
+
+	/* Already on screen when the page started (`lib/held.ts`). */
+	.backdrop.held {
+		animation: none;
+	}
+
+	/* What the page lays over it comes in instead, rather than at once. */
+	.backdrop.held ~ .veil {
+		animation: veil-in 600ms ease backwards;
+	}
+
+	@keyframes veil-in {
+		from {
+			opacity: 0;
+		}
 	}
 
 	/* The trailer behind the hero: cut to cover like the picture, faded the
@@ -3023,8 +3057,14 @@
 			min-width: 0;
 		}
 
-		.actions :global(.track .add) {
+		.actions :global(.track .add),
+		.actions :global(.track .note-button) {
 			display: none;
+		}
+
+		/* Narrower than a status word: its icon says it (Select.svelte). */
+		.actions :global(.track > .select) {
+			container: select / inline-size;
 		}
 
 		.overview.clamped {

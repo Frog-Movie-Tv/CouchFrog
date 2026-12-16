@@ -215,6 +215,22 @@
 		transition: border-color var(--fast) var(--ease);
 	}
 
+	.trigger > :global(svg) {
+		flex: none;
+	}
+
+	/* A row that names its select a container (`container: select`) and
+	   leaves it too little room for a word: the icon and the arrow only. */
+	@container select (max-width: 116px) {
+		.current {
+			display: none;
+		}
+
+		.trigger {
+			justify-content: center;
+		}
+	}
+
 	.trigger:hover {
 		border-color: var(--accent);
 	}
@@ -237,6 +253,9 @@
 
 	.current {
 		flex: 1;
+		/* Shrinks to its ellipsis, so the arrow beside it never leaves the
+		   button, however little room the row gives it. */
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		text-align: start;

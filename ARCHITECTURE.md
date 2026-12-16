@@ -259,7 +259,9 @@ answered 404 with noindex; a title's canonical address is `/t/{id}` whichever
 address opened it. `prerender` writes the main content of a title, a
 visitor's front page and Calendar into the same HTML, as plain markup with
 real links, for crawlers that do not run scripts; the layout removes it as
-the app starts. `indexnow` tells search engines which titles are new or
+the app starts. A title's page also arrives with its backdrop drawn under
+the waiting mark (`seo::title_backdrop`), which the page's hero takes over
+(`lib/held.ts`). `indexnow` tells search engines which titles are new or
 changed: `catalog` notes them, the worker sends them together every five
 minutes, and only in production (`INDEXNOW_KEY` and a live `APP_URL`).
 

@@ -1409,6 +1409,23 @@ part you are about to touch; change it when the code changes.
   metric on the front page: first paint 2.7 s to 1.8, largest paint 4.5 s
   to 3.3, and the main thread's own work on opening it from about 600 ms
   to 320 (a trace in Edge, not Lighthouse).
+- **A title's page arrives with its backdrop** (`seo::title_backdrop`,
+  `seo::first_pictures`, `lib/held.ts`, `#splash.title` in `app.html`).
+  The server writes the backdrop into the waiting mark, with the very
+  `srcset` and `sizes` the hero uses, cut and placed as the hero draws it,
+  and names it and the logo in the head at high priority. The hero's own
+  backdrop is drawn over it without its entrance (`.backdrop.held`), and
+  the mark goes once that copy is decoded (`takeOver`); a page that draws
+  no backdrop lets it go at once, and the layout after 8 s in any case.
+  Chrome counts an image that fades in from opacity 0 as painted only when
+  its animation ends, and one that fades in under a `mask-image` never:
+  the hero's backdrop never counted, so the logo, fading in once every
+  script had run, was the page's largest paint. On Lighthouse's phone
+  profile (2026-12-16, a seeded film, three runs) the largest paint went
+  from 5.1 s to 2.7 to 3.2 s and the score from 77–79 to 91–96. With a
+  backdrop, the prerendered poster is inside `<noscript>`: the hero shows
+  none, and a lazy picture in the clipped `#prerender` is fetched anyway.
+  Only `/t/{id}` gets either, never `/t/{id}/order`.
 - **What Lighthouse on this laptop cannot say.** Three things here are
   the machine's and not the site's, found on 2026-12-12. Kaspersky
   unpacks every page served over plain HTTP to write its script in, so
