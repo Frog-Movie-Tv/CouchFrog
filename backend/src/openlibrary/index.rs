@@ -366,6 +366,11 @@ async fn lexicon(pool: &SqlitePool, words: &Words) -> AppResult<std::sync::Arc<L
         rows.iter()
             .map(|(names, readers)| (names.as_str(), *readers)),
     ));
+    // An empty index is a new instance whose first books are on their way:
+    // kept for six hours, it would put no name right until then.
+    if rows.is_empty() {
+        return Ok(lexicon);
+    }
     if let Ok(mut kept) = words.0.write() {
         *kept = Some((std::time::Instant::now(), lexicon.clone()));
     }
