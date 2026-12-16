@@ -100,7 +100,7 @@
 			value={row.incoming.status ?? 'completed'}
 			label="Status"
 			compact
-			options={STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+			options={STATUSES.map((s) => ({ value: s, label: statusLabel(s, row.chosen?.kind) }))}
 			onchange={(v) => onstatus(row, v as Status)}
 		/>
 	</div>

@@ -115,7 +115,7 @@ test('an empty home and library explain themselves instead of showing blank grid
 	await page.goto('/library');
 	await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
 	await expect(page.getByText('Your library is empty')).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Find something to watch' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Find something', exact: true })).toBeVisible();
 });
 
 test('every page names itself in the browser tab', async ({ page }) => {
@@ -323,7 +323,7 @@ test('calendar and diary load and explain themselves when empty', async ({ page 
 		await expect(page).toHaveURL(/\/activity\?view=diary$/);
 		await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Diary', pressed: true })).toBeVisible();
-		await expect(page.getByText('Nothing watched yet')).toBeVisible();
+		await expect(page.getByText('Your diary is empty')).toBeVisible();
 	}
 });
 

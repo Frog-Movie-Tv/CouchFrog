@@ -119,10 +119,6 @@
 		{ value: '80', label: '8+' },
 		{ value: '90', label: '9+' }
 	];
-	const WHERE: { id: Status | 'none'; label: string }[] = [
-		{ id: 'none', label: 'Not in my library' },
-		...STATUSES.map((s) => ({ id: s, label: statusLabel(s) }))
-	];
 
 	// The query, the tab and the filters live in the address, so Back from a
 	// title lands on the same results and a search can be shared as a link.
@@ -131,6 +127,14 @@
 	const parts = (v: string | null) => (v ? v.split(',').filter(Boolean) : []);
 	let term = $state(start.get('q') ?? '');
 	let tab = $state<Tab>(TABS.find((t) => t.id === start.get('type'))?.id ?? 'all');
+	/** "In my library", each status in the words of the tab: a reader's on Manga and Books. */
+	const WHERE = $derived<{ id: Status | 'none'; label: string }[]>([
+		{ id: 'none', label: 'Not in my library' },
+		...STATUSES.map((s) => ({
+			id: s,
+			label: statusLabel(s, tab === 'manga' ? 'manga' : tab === 'books' ? 'book' : null)
+		}))
+	]);
 	let genres = $state<string[]>(parts(start.get('genres')));
 	let fromYear = $state<number | null>(year(start.get('from')));
 	let toYear = $state<number | null>(year(start.get('to')));
@@ -430,8 +434,13 @@
 	}
 
 	/** A tab that needs a name, pressed before one is typed: the box asks for it. */
-	let askingFor = $state<string | null>(null);
-	let waitingTab = $state<Tab | null>(null);
+	// A link to a tab found by name, with no name yet (an empty Bookshelf's
+	// "Find a book"), asks for one the way pressing that tab does.
+	const linkedTab = start.get('q') ? null : TABS.find((t) => t.id === start.get('type'));
+	const linkedByName =
+		linkedTab && !['all', 'movies', 'shows', 'anime'].includes(linkedTab.id) ? linkedTab : null;
+	let askingFor = $state<string | null>(linkedByName?.label.toLowerCase() ?? null);
+	let waitingTab = $state<Tab | null>(linkedByName?.id ?? null);
 
 	function choose(t: Tab) {
 		if (!q && byName(t)) {
@@ -877,8 +886,8 @@
 				<button
 					class="q secondary"
 					disabled={adding === key}
-					title={isReading(item.kind) ? 'Mark as reading' : 'Mark as watching'}
-					aria-label="Mark {item.name} as {isReading(item.kind) ? 'reading' : 'watching'}"
+					title={isReading(item.kind) ? 'Start reading' : 'Start watching'}
+					aria-label="{isReading(item.kind) ? 'Start reading' : 'Start watching'} {item.name}"
 					onclick={(e) => add(item, e.currentTarget, e, 'watching')}
 				>
 					<Icon name="play" size={13} filled />
@@ -1228,7 +1237,7 @@
 					{:else if asking}
 						<Spinner label="Searching" />
 					{:else if !trendingLoading}
-						<Empty art="search" title="Find something to watch" hint="Start typing." />
+						<Empty art="search" title="Find something" hint="Start typing." />
 					{/if}
 				</div>
 			{:else if nothing}
@@ -1287,7 +1296,7 @@
 							</button>
 						</Empty>
 					{:else}
-						<Empty art="search" title="Nothing here" hint="Try All, or another name." />
+						<Empty art="search" title="Nothing found" hint="Try All, or another name." />
 					{/if}
 				{/if}
 			{:else if tab === 'anime'}

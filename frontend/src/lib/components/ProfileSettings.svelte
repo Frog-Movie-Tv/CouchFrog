@@ -1131,7 +1131,7 @@
 		line-height: 1.3;
 	}
 
-	.small {
+	.faint.small {
 		font-size: 0.8rem;
 	}
 </style>

@@ -262,7 +262,7 @@
 		font: inherit;
 	}
 
-	.small {
+	.faint.small {
 		margin: 0;
 		font-size: 0.85rem;
 	}

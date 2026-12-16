@@ -103,11 +103,11 @@
 									</span>
 									<span class="side">
 										<b><Score value={b.mine.rating} empty="—" /></b>
-										<span class="faint">{statusLabel(b.mine.status)}</span>
+										<span class="faint">{statusLabel(b.mine.status, b.title.kind)}</span>
 									</span>
 									<span class="side">
 										<b><Score value={b.theirs.rating} empty="—" /></b>
-										<span class="faint">{statusLabel(b.theirs.status)}</span>
+										<span class="faint">{statusLabel(b.theirs.status, b.title.kind)}</span>
 									</span>
 								</a>
 							</li>

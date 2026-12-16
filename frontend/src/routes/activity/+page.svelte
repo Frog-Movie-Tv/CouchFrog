@@ -159,9 +159,13 @@
 			art="rest"
 			title="Nothing yet"
 			hint={who === 'following'
-				? 'What the people you follow watch shows here.'
-				: `What you and everyone on ${NAME} watch shows here.`}
-		/>
+				? 'What the people you follow watch and read shows here.'
+				: `What you and everyone on ${NAME} watch and read shows here.`}
+		>
+			{#if who === 'following'}
+				<a class="btn primary" href="/people">Find people</a>
+			{/if}
+		</Empty>
 	{:else}
 		{#each days as group (group.day)}
 			{@const d = dayName(group.items[0].at)}

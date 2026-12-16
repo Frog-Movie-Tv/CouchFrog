@@ -149,7 +149,15 @@
 <ProfileShell tab="badges">
 	{#snippet children(profile)}
 		{#if failed}
-			<Empty art="rest" title="Badges could not be loaded" />
+			<Empty art="failed" title="Badges could not be loaded" hint="The server did not answer.">
+				<button
+					class="btn primary"
+					onclick={() => {
+						failed = false;
+						void load(username);
+					}}>Try again</button
+				>
+			</Empty>
 		{:else if board === null}
 			<Spinner label="Loading badges" />
 		{:else}
