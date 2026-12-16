@@ -24,9 +24,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   name it searched for above the results.
 - Guides, screenplays and copies by someone else that share a book's name
   no longer stand under the book itself.
-
-### Improvements
-
 - A title's page shows its picture as soon as it arrives, well before the
   rest of the page, and its logo comes with it.
 - On a phone, a title's status says its word in full, and on the narrowest
