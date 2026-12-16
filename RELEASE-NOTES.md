@@ -11,11 +11,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-### Fixes
-
-- New episodes reach you sooner, including ones listed only after they air,
-  and a show that had ended tells you when it comes back.
-
 ### Improvements
 
 - **A series' name finds its books.** Search "mistborn" or "the lord of
@@ -27,6 +22,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixes
 
+- New episodes reach you sooner, including ones listed only after they air,
+  and a show that had ended tells you when it comes back.
 - **Books and manga read as read, everywhere.** The Bookshelf's edit bar,
   its list, the status filters in Search, the people here on a title's
   page, Compare, imports and the AniList list all say Reading and Plan to
