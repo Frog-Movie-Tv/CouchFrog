@@ -568,8 +568,18 @@ part you are about to touch; change it when the code changes.
   announced whatever its status, Completed included: a finished show's new
   season used to wait for a status refresh, and a day-only episode missed
   its day. Shows with an episode due a day either side of today are read
-  from TMDB every two hours, first, the rest every six
-  (`jobs::refresh_airing_shows`). A new follower is told once per
+  from TMDB every two hours, first, the rest every six, and ended or
+  cancelled ones once a week so a revival is found
+  (`jobs::refresh_airing_shows`, forty a half hour). The refresh asks TMDB
+  itself (`catalog::refresh_show` expires the kept detail and the last two
+  seasons, `live_seasons`): it used to read the twelve-hour copy a page view
+  kept, so a new episode reached Frog up to a day late. TMDB often lists an
+  episode, or gives it its day, only after it airs; `episode.dated_at` is
+  when Frog learned the day, and such an episode is announced within 36
+  hours of that if it came out in the last week (`announce::LISTED_LATE`),
+  only for a show listed and followed an hour before, so adding or importing
+  a show announces nothing it already had. One account failing in
+  `announce::run` no longer stops the rest. A new follower is told once per
   pair for good (ref_key `follow:{follower}:{followed}`, `follows::tell_followed`),
   so following again never tells twice. The bell's
   number (`lib/inbox.svelte.ts`) is read on load, on focus and every three

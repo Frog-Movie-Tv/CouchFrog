@@ -9,6 +9,12 @@
 //! was watched, and not when it is more than a day and a half late, which is
 //! what a server that was off would otherwise send in a burst.
 //!
+//! TMDB often lists an episode, or gives it its day, only after it aired.
+//! Such an episode is announced when Frog learns of it (`episode.dated_at`,
+//! within the same day and a half) if it came out in the last week, but only
+//! for a show that was listed here and followed before: a show just added or
+//! imported announces nothing it already had.
+//!
 //! The worker asks every minute (`crate::jobs`); `due` decides and
 //! `Announcement::payload` is what the notification says.
 
@@ -22,8 +28,12 @@ use crate::airtime::stamp;
 use crate::error::AppResult;
 use crate::state::AppState;
 
-/// The latest an announcement still goes out after its moment.
+/// The latest an announcement still goes out after its moment, or after
+/// Frog learned of an episode that was listed late.
 const LATE_HOURS: i64 = 36;
+
+/// How long ago an episode listed late may have come out and still be told.
+const LISTED_LATE_DAYS: i64 = 7;
 
 /// `app_setting` key holding the account's IANA zone ("Europe/Brussels").
 pub const TIME_ZONE_KEY: &str = "time_zone";
@@ -92,6 +102,20 @@ type EpisodeRow = (
 /// (title id, film, backdrop, poster)
 type FilmRow = (i64, String, Option<String>, Option<String>);
 
+/// SQL condition: episode `e`, which account `l` follows, came out in the
+/// last week (`?6` to `?4`, and by `?2` when it has a moment) and Frog
+/// learned its day since `?3`. Only for a show that had other episodes listed
+/// an hour before that, followed by then, so that listing a show for the first
+/// time (adding it, an import) announces none of what it already had.
+const LISTED_LATE: &str = "(e.dated_at > ?3
+      AND e.air_date BETWEEN ?6 AND ?4
+      AND (e.air_at IS NULL OR e.air_at <= ?2)
+      AND l.added_at < strftime('%Y-%m-%dT%H:%M:%SZ', e.dated_at, '-1 hour')
+      AND EXISTS (SELECT 1 FROM episode o
+                   WHERE o.title_id = e.title_id AND o.id <> e.id
+                     AND (o.dated_at IS NULL
+                          OR o.dated_at < strftime('%Y-%m-%dT%H:%M:%SZ', e.dated_at, '-1 hour'))))";
+
 /// What is due for one account at `now`, in its zone `zone`.
 pub async fn due(
     pool: &SqlitePool,
@@ -102,6 +126,7 @@ pub async fn due(
     let today: NaiveDate = now.with_timezone(&zone).date_naive();
     let yesterday = today - chrono::Duration::days(1);
     let since = stamp(now - chrono::Duration::hours(LATE_HOURS));
+    let week_ago = today - chrono::Duration::days(LISTED_LATE_DAYS);
 
     let rows: Vec<EpisodeRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, t.id, t.name, t.backdrop_path, e.still_path, t.poster_path,
@@ -114,7 +139,8 @@ pub async fn due(
             AND l.notify = 1
             AND e.season_number > 0
             AND ((e.air_at IS NOT NULL AND e.air_at <= ?2 AND e.air_at > ?3)
-                 OR (e.air_at IS NULL AND e.air_date IN (?4, ?5)))
+                 OR (e.air_at IS NULL AND e.air_date IN (?4, ?5))
+                 OR {listed_late})
             AND NOT EXISTS (
                   SELECT 1 FROM push_sent p
                    WHERE p.user_id = ?1 AND p.episode_id = e.id)
@@ -122,13 +148,15 @@ pub async fn due(
                   SELECT 1 FROM watch_event w
                    WHERE w.user_id = ?1 AND w.episode_id = e.id)
           ORDER BY t.name, e.season_number, e.episode_number",
-        followed = crate::release::FOLLOWED
+        followed = crate::release::FOLLOWED,
+        listed_late = LISTED_LATE,
     )))
     .bind(user_id)
     .bind(stamp(now))
     .bind(&since)
     .bind(today.to_string())
     .bind(yesterday.to_string())
+    .bind(week_ago.to_string())
     .fetch_all(pool)
     .await?;
 
@@ -248,63 +276,74 @@ pub async fn run(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
         .fetch_all(&state.pool)
         .await?;
 
+    // One account's failure (a push service answering nonsense, a bad
+    // row) is logged and left for the next minute; it never keeps everyone
+    // after it in the list from being told.
     for (user_id,) in accounts {
-        let due_now = {
-            let zone = time_zone(&state.pool, user_id).await;
-            due(&state.pool, user_id, now, zone).await?
-        };
-        if due_now.is_empty() {
-            continue;
+        if let Err(e) = announce_to(state, user_id, now).await {
+            tracing::warn!(user_id, error = %e, "notifications for an account failed");
         }
-        let wanted = crate::inbox::wants(&state.pool, user_id)
-            .await?
-            .allows(crate::inbox::EPISODE);
-        let devices = crate::push::devices(&state.pool, user_id).await?;
-        for a in due_now {
-            if wanted {
-                let event = a.event();
-                if crate::inbox::record(&state.pool, user_id, &event).await? {
-                    crate::inbox::email(state, user_id, &event, &a.payload());
+    }
+    Ok(())
+}
+
+/// `run` for one account.
+async fn announce_to(state: &AppState, user_id: i64, now: DateTime<Utc>) -> AppResult<()> {
+    let due_now = {
+        let zone = time_zone(&state.pool, user_id).await;
+        due(&state.pool, user_id, now, zone).await?
+    };
+    if due_now.is_empty() {
+        return Ok(());
+    }
+    let wanted = crate::inbox::wants(&state.pool, user_id)
+        .await?
+        .allows(crate::inbox::EPISODE);
+    let devices = crate::push::devices(&state.pool, user_id).await?;
+    for a in due_now {
+        if wanted {
+            let event = a.event();
+            if crate::inbox::record(&state.pool, user_id, &event).await? {
+                crate::inbox::email(state, user_id, &event, &a.payload());
+            }
+            if devices > 0 {
+                let result = crate::push::broadcast(state, user_id, &a.payload()).await?;
+                // Nobody reached, because the network is down or the only
+                // device is still settling: push again next time.
+                if result.sent == 0 && (result.failed > 0 || result.settling > 0) {
+                    continue;
                 }
-                if devices > 0 {
-                    let result = crate::push::broadcast(state, user_id, &a.payload()).await?;
-                    // Nobody reached, because the network is down or the only
-                    // device is still settling: push again next time.
-                    if result.sent == 0 && (result.failed > 0 || result.settling > 0) {
-                        continue;
-                    }
-                }
             }
-            let sent_at = Utc::now().stamp();
-            if a.film {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO push_sent_title (user_id, title_id, sent_at)
-                     VALUES (?, ?, ?)",
-                )
-                .bind(user_id)
-                .bind(a.title_id)
-                .bind(&sent_at)
-                .execute(&state.pool)
-                .await?;
-            }
-            for id in &a.episode_ids {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO push_sent (user_id, episode_id, sent_at)
-                     VALUES (?, ?, ?)",
-                )
-                .bind(user_id)
-                .bind(id)
-                .bind(&sent_at)
-                .execute(&state.pool)
-                .await?;
-            }
-            tracing::info!(
-                user_id,
-                title = %a.name,
-                episodes = a.episode_ids.len(),
-                "announced"
-            );
         }
+        let sent_at = Utc::now().stamp();
+        if a.film {
+            sqlx::query(
+                "INSERT OR IGNORE INTO push_sent_title (user_id, title_id, sent_at)
+                     VALUES (?, ?, ?)",
+            )
+            .bind(user_id)
+            .bind(a.title_id)
+            .bind(&sent_at)
+            .execute(&state.pool)
+            .await?;
+        }
+        for id in &a.episode_ids {
+            sqlx::query(
+                "INSERT OR IGNORE INTO push_sent (user_id, episode_id, sent_at)
+                     VALUES (?, ?, ?)",
+            )
+            .bind(user_id)
+            .bind(id)
+            .bind(&sent_at)
+            .execute(&state.pool)
+            .await?;
+        }
+        tracing::info!(
+            user_id,
+            title = %a.name,
+            episodes = a.episode_ids.len(),
+            "announced"
+        );
     }
     Ok(())
 }

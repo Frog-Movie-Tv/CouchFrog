@@ -11,7 +11,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-In progress.
+### Fixes
+
+- New episodes reach you sooner, including ones listed only after they air,
+  and a show that had ended tells you when it comes back.
 
 ## [2.2.0] — Leopard Frog — 2026-12-14
 
