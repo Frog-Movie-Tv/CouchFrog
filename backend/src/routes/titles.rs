@@ -29,7 +29,7 @@ pub struct EpisodeView {
 
 /// A title as a provider's address names it: `movie/550` and `tv/1399` are
 /// TMDB's, `anilist/21` AniList's, `openlibrary/82563` Open Library's
-/// work `OL82563W`. `tv/-21` is how an AniList-only title was
+/// work `OL82563W`, `hardcover/382620` Hardcover's book. `tv/-21` is how an AniList-only title was
 /// addressed before Frog had ids of its own, and still finds it.
 pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
     match kind {
@@ -37,6 +37,7 @@ pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
         "movie" | "tv" if id < 0 => Ok(ExternalId::AniList(-id)),
         "anilist" if id > 0 => Ok(ExternalId::AniList(id)),
         "openlibrary" if id > 0 => Ok(ExternalId::OpenLibrary(id)),
+        "hardcover" if id > 0 => Ok(ExternalId::Hardcover(id)),
         _ => Err(AppError::NotFound("no such title".into())),
     }
 }

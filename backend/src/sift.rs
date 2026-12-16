@@ -327,6 +327,7 @@ mod tests {
             tmdb_id: Some(1),
             anilist_id: None,
             openlibrary_id: None,
+            hardcover_id: None,
             authors: Vec::new(),
             left_out: None,
             around: false,

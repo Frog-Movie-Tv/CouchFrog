@@ -8,6 +8,7 @@ export interface TitleRef {
 	tmdb_id?: number | null;
 	anilist_id?: number | null;
 	openlibrary_id?: number | null;
+	hardcover_id?: number | null;
 }
 
 /**
@@ -20,6 +21,7 @@ export function titleHref(t: TitleRef): string | null {
 	if (t.kind && t.tmdb_id) return `/title/${t.kind}/${t.tmdb_id}`;
 	if (t.anilist_id) return `/title/anilist/${t.anilist_id}`;
 	if (t.openlibrary_id) return `/title/openlibrary/${t.openlibrary_id}`;
+	if (t.hardcover_id) return `/title/hardcover/${t.hardcover_id}`;
 	return null;
 }
 
@@ -28,6 +30,7 @@ export function sameTitle(a: TitleRef, b: TitleRef): boolean {
 	if (a.id && b.id) return a.id === b.id;
 	if (a.tmdb_id && b.tmdb_id) return a.kind === b.kind && a.tmdb_id === b.tmdb_id;
 	if (a.openlibrary_id && b.openlibrary_id) return a.openlibrary_id === b.openlibrary_id;
+	if (a.hardcover_id && b.hardcover_id) return a.hardcover_id === b.hardcover_id;
 	return !!a.anilist_id && a.anilist_id === b.anilist_id;
 }
 
@@ -36,5 +39,6 @@ export function titleKey(t: TitleRef): string {
 	if (t.id) return `t${t.id}`;
 	if (t.tmdb_id) return `${t.kind}${t.tmdb_id}`;
 	if (t.openlibrary_id) return `b${t.openlibrary_id}`;
+	if (t.hardcover_id) return `h${t.hardcover_id}`;
 	return `a${t.anilist_id ?? ''}`;
 }

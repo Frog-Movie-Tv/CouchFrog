@@ -175,6 +175,8 @@ export interface SearchItem {
 	anilist_id?: number | null;
 	/** Open Library's work, for a book. */
 	openlibrary_id?: number | null;
+	/** Hardcover's book, for a book found there. */
+	hardcover_id?: number | null;
 	/** Who wrote a book. */
 	authors?: string[];
 	/** Frog's id, when the title is in your library. */
@@ -347,6 +349,19 @@ export interface TitleFacts {
 	publisher?: string | null;
 	isbn?: string | null;
 	editions?: number | null;
+	/** The series a book belongs to, and where in it. */
+	series?: {
+		name: string;
+		position: number | null;
+		/** Its books in reading order, one for each place, from Hardcover. */
+		books: {
+			hardcover_id: number;
+			name: string;
+			position: number;
+			year: number | null;
+			poster_path: string;
+		}[];
+	} | null;
 }
 
 /** Somewhere else to read about a title. */
@@ -396,7 +411,8 @@ export interface TitleDetail {
 		anilist: number[];
 		imdb: string[];
 		openlibrary?: number[];
-		primary: 'tmdb' | 'anilist' | 'openlibrary' | null;
+		hardcover?: number[];
+		primary: 'tmdb' | 'anilist' | 'openlibrary' | 'hardcover' | null;
 	};
 	/** A book's authors, by name. */
 	authors?: string[];

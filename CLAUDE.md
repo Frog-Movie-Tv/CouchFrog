@@ -18,7 +18,7 @@ when it ships. How things work lives here, under **How things work**.
 
 - **Zero cost.** No paid APIs, no AI/LLM features, no services that need a card,
   no runtime CDNs (fonts and icons are bundled). TMDB's free key, and the free
-  MDBList and fanart.tv keys (both optional), are the only credentials. AniList,
+  MDBList, fanart.tv and Hardcover keys (all optional), are the only credentials. AniList,
   TVmaze, Open Library and Wikidata are read without one. If something would cost money, say so and
   leave it out.
 - **TMDB is the source of truth for what exists.** Which shows and episodes
@@ -978,12 +978,17 @@ part you are about to touch; change it when the code changes.
   nothing. Only that shelf's books are named for the view transition; naming
   every poster on the page made each navigation slow. A shelf's sort and the
   bookcase's filter live in the address.
-  A book's own page stands it on that ledge too (`BookCover.svelte`): the
+  A book's own page draws its cover as the book (`BookCover.svelte`): the
   whole cover at its own shape, read from the picture as it loads, since a
-  2:3 crop zoomed most covers in, turned 30 degrees so the spine shows, as
-  thick as the Bookshelf draws it (`readWidth`). The 3D needs
-  `preserve-3d`, so nothing on the book may carry a `filter`, which
-  flattens it. Films, shows and manga keep their poster.
+  2:3 crop zoomed most covers in, turned so its block of pages shows, as
+  thick as its page count says, in a light of its cover's colour
+  (`.book-light`) instead of a stretched copy of the cover. The owner chose
+  this over the ledge version on 2026-12-16. The 3D needs `preserve-3d`, so
+  nothing on the book may carry a `filter`, which flattens it. Films,
+  shows and manga keep their poster. A Hardcover book also lists its
+  series in reading order under the description, one book per place
+  (`hardcover::series_books`: Hardcover files every edition, translation
+  and audio drama under a series).
 - **Administration → Database is read only and keeps secrets back**
   (`backend/src/dbview.rs`). A new column named with hash, secret, token,
   key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
@@ -1528,6 +1533,24 @@ part you are about to touch; change it when the code changes.
   back let YouTube's play button show through. It loops 3 s before the end
   (`AMBIENT_LOOP`, from the player's `infoDelivery` times), so the end
   screen and its replay button never come.
+- **Hardcover comes before Open Library for books** (`hardcover.rs`), only
+  with `HARDCOVER_TOKEN` set. A book search asks Hardcover first (its search
+  forgives typos and knows series and other titles) and falls to the Open
+  Library path below when Hardcover lists nothing, fails or takes longer
+  than `BOOKS_WAIT`. A book opened from it is primary `hardcover` (its book
+  id), with its ISBNs as aliases and, behind the call, its Open Library work
+  found by ISBN (for the film links). A Hardcover book whose ISBN Frog
+  already keeps is that title: books kept before stay Open Library's.
+  Answers are kept a week in the shared cache (`hardcover:`). Its rules for
+  a public site: only totals named as Hardcover's (score, readers), never
+  reviews, lists or libraries; covers are uploaded by its users, so About
+  says where to ask for a takedown.
+  **If books from Hardcover ever stop or look wrong, suspect Hardcover
+  first:** its API is in beta, may change without notice and may reset
+  keys. The log says "Hardcover refused the key" (a new key fixes it) or
+  "Hardcover refused a query" (a field was renamed: compare `BOOK` and
+  `SEARCH` in `hardcover.rs` with docs.hardcover.app). Search still works
+  meanwhile, from Open Library.
 - **Books** (`openlibrary/`, `adaptations.rs`, `bookshelf.rs`,
   `LibraryBrowser` with `books`). Open Library's works, English only: a
   work counts when it has an English edition, or lists no language and has

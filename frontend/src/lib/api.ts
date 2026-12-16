@@ -751,7 +751,7 @@ export const api = {
 		send<Adaptations>('DELETE', `/api/t/${titleId}/adaptations${qs({ provider, key })}`),
 
 	/** A title as a provider names it (`tv/1399`, `anilist/21`): opens it, and the answer carries Frog's id. */
-	titleAt: (kind: Kind | 'anilist' | 'openlibrary', id: number) =>
+	titleAt: (kind: Kind | 'anilist' | 'openlibrary' | 'hardcover', id: number) =>
 		get<TitleDetail>(`/api/titles/${kind}/${id}`),
 	/** A title by Frog's id. Everything below goes by it too. */
 	title: (titleId: number) =>
@@ -872,5 +872,6 @@ export async function frogId(t: TitleRef): Promise<number> {
 	if (t.kind && t.tmdb_id) return (await api.titleAt(t.kind, t.tmdb_id)).item.id;
 	if (t.anilist_id) return (await api.titleAt('anilist', t.anilist_id)).item.id;
 	if (t.openlibrary_id) return (await api.titleAt('openlibrary', t.openlibrary_id)).item.id;
+	if (t.hardcover_id) return (await api.titleAt('hardcover', t.hardcover_id)).item.id;
 	throw new Error('That title cannot be found.');
 }

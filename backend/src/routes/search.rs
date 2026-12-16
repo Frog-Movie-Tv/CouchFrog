@@ -666,6 +666,10 @@ async fn from_library(
                     Some(ExternalId::OpenLibrary(w)) => Some(w),
                     _ => None,
                 },
+                hardcover_id: match source {
+                    Some(ExternalId::Hardcover(b)) => Some(b),
+                    _ => None,
+                },
                 authors: Vec::new(),
                 left_out: None,
                 around: false,
@@ -791,6 +795,10 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 },
                 openlibrary_id: match source {
                     Some(ExternalId::OpenLibrary(w)) => Some(w),
+                    _ => None,
+                },
+                hardcover_id: match source {
+                    Some(ExternalId::Hardcover(b)) => Some(b),
                     _ => None,
                 },
                 authors: Vec::new(),
@@ -982,6 +990,7 @@ mod tests {
             tmdb_id: Some(popularity as i64 + votes),
             anilist_id: None,
             openlibrary_id: None,
+            hardcover_id: None,
             authors: Vec::new(),
             left_out: None,
             around: false,

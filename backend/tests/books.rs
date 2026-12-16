@@ -216,6 +216,7 @@ impl Harness {
                 covers_url: base.clone(),
                 wikidata_url: format!("{base}/sparql"),
                 contact: None,
+                hardcover: None,
             },
             turnstile: None,
             extension_releases: "http://127.0.0.1:9".into(),

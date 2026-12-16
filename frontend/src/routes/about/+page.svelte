@@ -217,11 +217,17 @@
 		</p>
 		<p class="muted">
 			Books come from
+			<a href="https://hardcover.app" target="_blank" rel="noreferrer noopener">Hardcover</a> and
 			<a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener">Open Library</a>,
 			and what a film or show was based on from
 			<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
 			Manga and anime relations come from
 			<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>.
+		</p>
+		<p class="muted">
+			Book covers are uploaded by the readers of those sites. If a picture shown here is yours and
+			you want it taken down, write to the address on the <a href="/privacy">Privacy</a> page and we remove
+			it.
 		</p>
 		<p class="muted">
 			Scores from other sites come from

@@ -1,21 +1,27 @@
+<!--
+	A book's cover as the book itself: the cover on the front, its pages along
+	the side, a shadow under it. It turns in when the page opens and towards
+	the reader under the pointer. How thick it is follows its pages.
+-->
 <script lang="ts">
-	import { readWidth } from '#lib/books';
-	import Ledge from './Ledge.svelte';
-
 	interface Props {
-		/** The cover, already an address. */
 		src: string | null;
+		srcset?: string;
 		name: string;
-		/** How long the book is: its spine is as thick as the Bookshelf draws it. */
+		author?: string | null;
 		pages?: number | null;
-		chapters?: number;
 	}
 
-	let { src, name, pages = null, chapters = 0 }: Props = $props();
+	let { src, srcset, name, author = null, pages = null }: Props = $props();
+
+	/** A paperback of 100 pages is a thin book, one of 1,000 a brick. */
+	const thick = $derived(Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18))));
+
+	let failed = $state(false);
 
 	/** A cover's own shape, read once it loads: a hardback is not a
-	 *  paperback, and cutting either to 2:3 is what zoomed the old cover in.
-	 *  Held between a slim paperback's and a square picture book's. */
+	 *  paperback, and cutting either to 2:3 zoomed the cover in. Held
+	 *  between a slim paperback's and a square picture book's. */
 	let ratio = $state(2 / 3);
 
 	function measure(e: Event) {
@@ -23,191 +29,231 @@
 		if (!pic.naturalWidth || !pic.naturalHeight) return;
 		ratio = Math.min(1, Math.max(0.55, pic.naturalWidth / pic.naturalHeight));
 	}
-
-	/** The Bookshelf's spine, as a share of a cover, so the hero's book reads
-	 *  as thick next to its cover as it does on the shelf. */
-	const depth = $derived(readWidth(pages, chapters) / 150);
 </script>
 
-<!-- A book standing on a ledge, turned a little so its spine shows: the
-     cover whole, never cut to a poster's shape, and its back as the Shelves
-     page and the Bookshelf draw it. -->
-<div class="book" style:--ratio={ratio} style:--depth={depth}>
-	<div class="body">
-		<span class="spine" style:background-image={src ? `url(${src})` : undefined} aria-hidden="true">
-			<span class="t">{name}</span>
-		</span>
-		<span class="front">
-			{#if src}
-				<img {src} alt="Cover of {name}" onload={measure} />
+<div class="book" style:--thick="{thick}px" style:--ratio={ratio}>
+	<span class="floor" aria-hidden="true"></span>
+	<div class="turn">
+		<div class="front">
+			{#if src && !failed}
+				<img
+					{src}
+					{srcset}
+					sizes="240px"
+					alt="Cover of {name}"
+					onload={measure}
+					onerror={() => (failed = true)}
+				/>
 			{:else}
-				<span class="blank">{name}</span>
+				<!-- No cover: a plain cloth one with the name set on it. -->
+				<div class="plain">
+					<span class="plain-name">{name}</span>
+					{#if author}<span class="plain-author">{author}</span>{/if}
+				</div>
 			{/if}
-		</span>
+			<span class="hinge" aria-hidden="true"></span>
+			<span class="sheen" aria-hidden="true"></span>
+		</div>
+		<span class="pages" aria-hidden="true"></span>
+		<span class="back" aria-hidden="true"></span>
 	</div>
-	<Ledge />
 </div>
 
 <style>
 	.book {
-		/* The cover's width; the page sets it, smaller on a phone. */
-		--w: 200px;
-		--d: calc(var(--w) * var(--depth));
-		width: calc(var(--w) + 28px);
-		display: grid;
-		justify-items: center;
-		perspective: 1300px;
-	}
-
-	/* Over the ledge: the turn brings the near corner forward onto its edge. */
-	.body {
 		position: relative;
-		z-index: 1;
-		width: var(--w);
-		height: calc(var(--w) / var(--ratio));
+		width: 100%;
+		aspect-ratio: var(--ratio);
+		perspective: 1600px;
+		perspective-origin: 30% 50%;
+	}
+
+	.turn {
+		position: absolute;
+		inset: 0;
 		transform-style: preserve-3d;
-		/* Turned so the spine faces out, and stood back by its own depth so
-		   the turn does not lift it off the ledge. */
-		transform: translateX(calc(var(--d) * 0.35)) rotateY(30deg);
-		transform-origin: 50% 100%;
-		/* No filter here: a filter flattens the book into one picture. */
-		transition: transform 600ms var(--spring);
+		transform: rotateY(-24deg) rotateX(3deg);
+		transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+		animation: turn-in 1100ms cubic-bezier(0.16, 0.9, 0.22, 1) 60ms backwards;
 	}
 
-	.book:hover .body {
-		transform: translateX(calc(var(--d) * 0.2)) rotateY(18deg);
+	.book:hover .turn {
+		transform: rotateY(-8deg) rotateX(1deg) translateZ(18px);
 	}
 
-	/* ---- the front ---- */
-	.front {
+	@keyframes turn-in {
+		from {
+			opacity: 0;
+			transform: rotateY(-78deg) rotateX(6deg) translateX(-40px);
+		}
+		40% {
+			opacity: 1;
+		}
+	}
+
+	.front,
+	.back {
 		position: absolute;
 		inset: 0;
 		border-radius: 2px 6px 6px 2px;
-		overflow: hidden;
-		background: var(--bg-elev-2);
-		box-shadow: 0 26px 40px -18px rgb(0 0 0 / 0.8);
-		/* Its own face, a hair in front of the spine's edge, so the two
-		   never flicker where they meet. */
-		transform: translateZ(0.5px);
 	}
 
-	.front img,
-	.front .blank {
+	.front {
+		overflow: hidden;
+		transform: translateZ(calc(var(--thick) / 2));
+		background: var(--bg-elev-2);
+		box-shadow:
+			inset 0 0 0 1px rgb(255 255 255 / 0.06),
+			0 1px 1px rgb(0 0 0 / 0.2);
+	}
+
+	.front img {
 		display: block;
 		width: 100%;
 		height: 100%;
-		object-fit: fill;
+		object-fit: cover;
 	}
 
-	.front .blank {
-		display: grid;
-		place-items: center;
-		padding: 14px;
-		text-align: center;
-		font-weight: 650;
-		color: var(--text-dim);
-	}
-
-	/* The hinge where a cover bends, a shadow and a line of light down its
-	   left edge; a sheen across the board. */
-	.front::after {
-		content: '';
+	/* Where the cover bends at the spine: a crease of shadow, then a line of
+	   light, as on a real paperback. */
+	.hinge {
 		position: absolute;
-		inset: 0;
+		inset: 0 auto 0 0;
+		width: 7%;
+		background: linear-gradient(
+			to right,
+			rgb(0 0 0 / 0.38),
+			rgb(255 255 255 / 0.16) 38%,
+			rgb(0 0 0 / 0.12) 62%,
+			transparent
+		);
 		pointer-events: none;
-		border-radius: inherit;
+	}
+
+	/* Light that crosses the cover once as the book turns in, and again
+	   whenever the pointer comes to it. */
+	.sheen {
+		position: absolute;
+		inset: -10% -60%;
+		background: linear-gradient(
+			105deg,
+			transparent 40%,
+			rgb(255 255 255 / 0.22) 48%,
+			rgb(255 255 255 / 0.05) 54%,
+			transparent 60%
+		);
+		transform: translateX(-70%);
+		animation: sweep 1600ms ease-out 700ms backwards;
+		pointer-events: none;
+	}
+
+	.book:hover .sheen {
+		animation: sweep 1100ms ease-out;
+	}
+
+	@keyframes sweep {
+		from {
+			transform: translateX(-70%);
+		}
+		to {
+			transform: translateX(70%);
+		}
+	}
+
+	/* The block of pages along the open side, turned to face sideways. */
+	.pages {
+		position: absolute;
+		top: 1.2%;
+		bottom: 1.2%;
+		left: calc(100% - var(--thick) / 2 - 3px);
+		width: var(--thick);
+		transform: rotateY(90deg);
 		background:
 			linear-gradient(
-				90deg,
-				rgb(0 0 0 / 0.38),
-				rgb(255 255 255 / 0.16) 2.2%,
-				rgb(0 0 0 / 0.14) 4.5%,
-				transparent 8%
+				to right,
+				rgb(0 0 0 / 0.28),
+				transparent 18%,
+				transparent 82%,
+				rgb(0 0 0 / 0.2)
 			),
-			linear-gradient(115deg, rgb(255 255 255 / 0.1), transparent 42%);
-		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.2),
-			inset 0 0 0 1px rgb(255 255 255 / 0.06);
+			repeating-linear-gradient(to right, #f3ecdc 0 1px, #ddd3bd 1px 2px);
 	}
 
-	/* ---- the spine: the Shelves page's and the Bookshelf's ---- */
-	.spine {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: calc(var(--d) * -1);
-		width: var(--d);
-		border-radius: 3px 0 0 3px;
-		background-color: var(--bg-elev-2);
-		background-size: cover;
-		background-position: center;
-		/* Folded back from the cover's left edge. */
-		transform-origin: 100% 50%;
-		transform: rotateY(-90deg);
-		overflow: hidden;
+	.back {
+		transform: translateZ(calc(var(--thick) / -2));
+		background: color-mix(in oklab, var(--poster-accent, #333) 40%, #111);
 	}
 
-	/* Turned away from the light, so a shade darker than the cover. */
-	.spine::before {
-		content: '';
+	/* Its shadow on the surface it stands on, nearer as it turns to you. */
+	.floor {
 		position: absolute;
-		inset: 0;
+		left: 6%;
+		right: -2%;
+		bottom: -7%;
+		height: 9%;
+		border-radius: 50%;
+		background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+		filter: blur(6px);
+		transition:
+			transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			opacity 700ms;
+		animation: floor-in 1100ms ease-out 60ms backwards;
+	}
+
+	.book:hover .floor {
+		transform: scaleX(0.92) translateY(4px);
+		opacity: 0.8;
+	}
+
+	@keyframes floor-in {
+		from {
+			opacity: 0;
+			transform: scaleX(0.4);
+		}
+	}
+
+	.plain {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		height: 100%;
+		padding: 14% 12% 12% 16%;
 		background:
-			linear-gradient(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.22)),
-			linear-gradient(
-				180deg,
-				transparent 9%,
-				rgb(255 255 255 / 0.3) 9% calc(9% + 1px),
-				transparent calc(9% + 1px) calc(88% - 1px),
-				rgb(255 255 255 / 0.3) calc(88% - 1px) 88%,
-				transparent 88%
-			),
-			linear-gradient(
-				90deg,
-				rgb(0 0 0 / 0.75),
-				rgb(0 0 0 / 0.35) 22%,
-				rgb(255 255 255 / 0.08) 45%,
-				rgb(0 0 0 / 0.35) 70%,
-				rgb(0 0 0 / 0.8)
-			);
+			radial-gradient(120% 80% at 20% 0, rgb(255 255 255 / 0.12), transparent 60%),
+			color-mix(in oklab, var(--poster-accent, #5b4a8b) 70%, #1a1a1a);
+		color: #f6f1e6;
+		font-family: var(--font-display);
 	}
 
-	.t {
-		position: absolute;
-		left: 50%;
-		top: 13%;
-		bottom: 15%;
-		translate: -50% 0;
-		max-width: calc(100% - 4px);
-		overflow: hidden;
-		writing-mode: vertical-rl;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		padding: 5px 1px;
-		border-radius: 3px;
-		background: rgb(0 0 0 / 0.5);
-		color: rgb(255 255 255 / 0.95);
-		text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
-		font-size: clamp(0.56rem, calc(var(--d) * 0.32), 0.78rem);
-		font-weight: 700;
+	.plain-name {
+		font-size: 1.35rem;
+		font-weight: 600;
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+	}
+
+	.plain-author {
+		font-size: 0.85rem;
 		letter-spacing: 0.08em;
-		line-height: 1;
 		text-transform: uppercase;
-	}
-
-	/* The ledge a little wider than the book, as on a shelf. */
-	.book :global(.ledge) {
-		justify-self: stretch;
-		margin: 0;
+		opacity: 0.8;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.body {
+		.turn,
+		.sheen,
+		.floor,
+		.book:hover .sheen {
+			animation: none;
+		}
+
+		.turn,
+		.floor {
 			transition: none;
 		}
 
-		.book:hover .body {
-			transform: translateX(calc(var(--d) * 0.35)) rotateY(30deg);
+		.book:hover .turn {
+			transform: rotateY(-24deg) rotateX(3deg);
 		}
 	}
 </style>
