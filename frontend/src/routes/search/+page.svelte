@@ -183,6 +183,9 @@
 	let resultsFor = $state<string | null>(null);
 	let moreFor = $state<string | null>(null);
 	let booksFor = $state<string | null>(null);
+	/** The words the books answer when they are not the words typed: a
+	 *  name misspelt, put right on the server. */
+	let booksSpelled = $state<string | null>(null);
 	let adding = $state<string | null>(null);
 	let input: HTMLInputElement | undefined = $state();
 
@@ -311,8 +314,9 @@
 		booksReady = false;
 		booksPending = false;
 		let again: ReturnType<typeof setTimeout> | undefined;
-		const show = (found: SearchItem[]) => {
+		const show = (found: SearchItem[], spelled?: string) => {
 			books = uniqueBy(found, titleKey);
+			booksSpelled = spelled ?? null;
 			booksFor = q;
 		};
 		const done = () => {
@@ -329,11 +333,11 @@
 					if (res.pending && tries < BOOKS_AGAIN.length) {
 						booksPending = true;
 						// Never an empty list over the kept books already shown.
-						if (res.books.length) show(res.books);
+						if (res.books.length) show(res.books, res.spelled);
 						again = setTimeout(() => ask(tries + 1), BOOKS_AGAIN[tries]);
 						return;
 					}
-					show(res.books);
+					show(res.books, res.spelled);
 					done();
 				})
 				.catch((e) => {
@@ -352,7 +356,7 @@
 				.then((res) => {
 					// The whole answer may have come first: it stands.
 					if (mine !== booksToken || booksReady) return;
-					if (res.books.length || !res.pending) show(res.books);
+					if (res.books.length || !res.pending) show(res.books, res.spelled);
 					if (!res.pending) {
 						clearTimeout(timer);
 						done();
@@ -1312,6 +1316,7 @@
 					{#each manga as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 			{:else if tab === 'books'}
+				{#if booksSpelled}<p class="faint spelled">Showing books for “{booksSpelled}”</p>{/if}
 				<Grid>
 					{#each booksShown as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
@@ -1754,6 +1759,10 @@
 		color: var(--text-dim);
 		font-family: var(--font-display);
 		font-size: 1.8rem;
+	}
+
+	.spelled {
+		margin: 0 0 0.75rem;
 	}
 
 	.still {

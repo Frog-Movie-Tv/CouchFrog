@@ -36,8 +36,9 @@ const ROOM: i64 = 60_000;
 /// Words a name is not looked up by.
 const SMALL_WORDS: [&str; 6] = ["a", "an", "and", "of", "the", "to"];
 
-/// The words a book is found by: its name, its English edition's name and
-/// its authors', folded, each once, with a space at each end and between.
+/// The words a book is found by: its name, its English edition's name, its
+/// authors' and its series', folded, each once, with a space at each end
+/// and between.
 fn names_of(doc: &Value) -> String {
     let mut said: Vec<String> = Vec::new();
     let mut add = |s: &str| {
@@ -61,6 +62,12 @@ fn names_of(doc: &Value) -> String {
     for author in doc["author_name"].as_array().into_iter().flatten() {
         if let Some(a) = author.as_str() {
             add(a);
+        }
+    }
+    // "the hunger games" finds *Catching Fire*.
+    for series in doc["series_name"].as_array().into_iter().flatten() {
+        if let Some(s) = series.as_str() {
+            add(s);
         }
     }
     format!(" {} ", said.join(" "))
@@ -163,6 +170,218 @@ pub async fn named(pool: &SqlitePool, term: &str) -> AppResult<Vec<Value>> {
         .into_iter()
         .filter_map(|(doc,)| crate::tmdb::unpack(&doc))
         .collect())
+}
+
+/// The kept documents of these works, those the index holds.
+pub async fn docs(pool: &SqlitePool, works: &[i64]) -> AppResult<Vec<Value>> {
+    if works.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Only `?` marks are put together here; every work is bound.
+    let marks = vec!["?"; works.len()].join(", ");
+    let sql = format!("SELECT doc FROM book_index WHERE work IN ({marks}) ORDER BY readers DESC");
+    let mut query = sqlx::query_as::<_, (Vec<u8>,)>(sqlx::AssertSqlSafe(sql));
+    for work in works {
+        query = query.bind(work);
+    }
+    Ok(query
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .filter_map(|(doc,)| crate::tmdb::unpack(&doc))
+        .collect())
+}
+
+/// Of these works, the ones the index does not hold.
+pub async fn missing(pool: &SqlitePool, works: &[i64]) -> AppResult<Vec<i64>> {
+    let mut out = Vec::new();
+    for work in works {
+        let held: Option<(i64,)> = sqlx::query_as("SELECT work FROM book_index WHERE work = ?")
+            .bind(work)
+            .fetch_optional(pool)
+            .await?;
+        if held.is_none() && !out.contains(work) {
+            out.push(*work);
+        }
+    }
+    Ok(out)
+}
+
+/// How long the words the index knows are kept in memory before they are
+/// read again.
+const WORDS_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Every word a kept book is found by, with the most logs of a book that
+/// holds it, by length: what a misspelt word is put right with.
+pub struct Lexicon {
+    by_length: Vec<Vec<(String, i64)>>,
+    known: std::collections::HashSet<String>,
+}
+
+impl Lexicon {
+    /// From names as the index keeps them (`names_of`) and their readers.
+    pub fn from_names<'a>(rows: impl IntoIterator<Item = (&'a str, i64)>) -> Self {
+        let mut most: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for (names, readers) in rows {
+            for word in names.split_whitespace() {
+                let best = most.entry(word.to_string()).or_insert(readers);
+                *best = (*best).max(readers);
+            }
+        }
+        let mut by_length: Vec<Vec<(String, i64)>> = Vec::new();
+        for (word, readers) in &most {
+            let length = word.chars().count();
+            if by_length.len() <= length {
+                by_length.resize(length + 1, Vec::new());
+            }
+            by_length[length].push((word.clone(), *readers));
+        }
+        Lexicon {
+            by_length,
+            known: most.into_keys().collect(),
+        }
+    }
+
+    /// Whether a word is known, or starts one when it may still be typed.
+    fn knows(&self, word: &str, may_go_on: bool) -> bool {
+        self.known.contains(word) || (may_go_on && self.known.iter().any(|k| k.starts_with(word)))
+    }
+
+    /// The known word nearest to a misspelt one, most read first among
+    /// equals, or `None` when none is near enough.
+    fn nearest(&self, word: &str) -> Option<&str> {
+        let typed: Vec<char> = word.chars().collect();
+        let most = match typed.len() {
+            0..=3 => return None,
+            4..=6 => 1.0,
+            _ => 2.0,
+        };
+        let mut best: Option<(f32, i64, &str)> = None;
+        let lengths = typed.len().saturating_sub(2)..=typed.len() + 2;
+        for length in lengths {
+            for (known, readers) in self.by_length.get(length).into_iter().flatten() {
+                let Some(apart) = apart(&typed, known, most) else {
+                    continue;
+                };
+                let better = match best {
+                    None => true,
+                    Some((d, r, _)) => apart < d || (apart == d && *readers > r),
+                };
+                if better {
+                    best = Some((apart, *readers, known.as_str()));
+                }
+            }
+        }
+        best.map(|(_, _, known)| known)
+    }
+}
+
+/// How far apart a typed word and a known one are: letters added, dropped,
+/// changed or swapped with their neighbour, each 1, but a letter typed once
+/// where it is doubled, or twice where it is single, only half ("hobit" is
+/// nearer *Hobbit* than *Habit*). `None` past `most`.
+fn apart(typed: &[char], known: &str, most: f32) -> Option<f32> {
+    let known: Vec<char> = known.chars().collect();
+    let (n, m) = (typed.len(), known.len());
+    let mut d = vec![vec![0.0f32; m + 1]; n + 1];
+    let doubled = |w: &[char], at: usize| at >= 2 && w[at - 1] == w[at - 2];
+    for i in 1..=n {
+        d[i][0] = d[i - 1][0] + if doubled(typed, i) { 0.5 } else { 1.0 };
+    }
+    for j in 1..=m {
+        d[0][j] = d[0][j - 1] + if doubled(&known, j) { 0.5 } else { 1.0 };
+    }
+    for i in 1..=n {
+        let mut row_best = f32::MAX;
+        for j in 1..=m {
+            let change = if typed[i - 1] == known[j - 1] {
+                0.0
+            } else {
+                1.0
+            };
+            let mut here = (d[i - 1][j - 1] + change)
+                .min(d[i - 1][j] + if doubled(typed, i) { 0.5 } else { 1.0 })
+                .min(d[i][j - 1] + if doubled(&known, j) { 0.5 } else { 1.0 });
+            if i > 1 && j > 1 && typed[i - 1] == known[j - 2] && typed[i - 2] == known[j - 1] {
+                here = here.min(d[i - 2][j - 2] + 1.0);
+            }
+            d[i][j] = here;
+            row_best = row_best.min(here);
+        }
+        if row_best > most {
+            return None;
+        }
+    }
+    (d[n][m] <= most).then_some(d[n][m])
+}
+
+/// The words typed with each one the index does not know put right, or
+/// `None` when every word is known or none could be put right. The last
+/// word counts as known when a known word starts with it. A word of three
+/// letters or fewer, or with a digit, is left as typed.
+pub fn respell(typed: &[String], lexicon: &Lexicon) -> Option<Vec<String>> {
+    let mut changed = false;
+    let mut out = Vec::with_capacity(typed.len());
+    for (at, word) in typed.iter().enumerate() {
+        let last = at + 1 == typed.len();
+        if word.chars().any(|c| c.is_ascii_digit()) || lexicon.knows(word, last) {
+            out.push(word.clone());
+            continue;
+        }
+        match lexicon.nearest(word) {
+            Some(known) => {
+                out.push(known.to_string());
+                changed = true;
+            }
+            None => out.push(word.clone()),
+        }
+    }
+    changed.then_some(out)
+}
+
+/// The words the index knows, as last read (`AppState.book_words`). Kept
+/// on the state rather than in a static, because the tests run many
+/// databases in one process.
+#[derive(Default)]
+pub struct Words(std::sync::RwLock<Option<(std::time::Instant, std::sync::Arc<Lexicon>)>>);
+
+/// The words the index knows, read again every `WORDS_FOR`.
+async fn lexicon(pool: &SqlitePool, words: &Words) -> AppResult<std::sync::Arc<Lexicon>> {
+    if let Ok(kept) = words.0.read() {
+        if let Some((at, lexicon)) = kept.as_ref() {
+            if at.elapsed() < WORDS_FOR {
+                return Ok(lexicon.clone());
+            }
+        }
+    }
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT names, readers FROM book_index
+         UNION ALL
+         SELECT s.names, COALESCE(i.readers, 0) FROM book_series s
+         LEFT JOIN book_index i ON i.work = s.work",
+    )
+    .fetch_all(pool)
+    .await?;
+    let lexicon = std::sync::Arc::new(Lexicon::from_names(
+        rows.iter()
+            .map(|(names, readers)| (names.as_str(), *readers)),
+    ));
+    if let Ok(mut kept) = words.0.write() {
+        *kept = Some((std::time::Instant::now(), lexicon.clone()));
+    }
+    Ok(lexicon)
+}
+
+/// A name with its misspelt words put right by the words the index knows
+/// ("mistbron" is "mistborn", "the hunger gmaes" "the hunger games"), or
+/// `None` when there is nothing to put right.
+pub async fn spelled(pool: &SqlitePool, words: &Words, term: &str) -> AppResult<Option<String>> {
+    let typed = text::words(term);
+    if typed.is_empty() {
+        return Ok(None);
+    }
+    let lexicon = lexicon(pool, words).await?;
+    Ok(respell(&typed, &lexicon).map(|words| words.join(" ")))
 }
 
 /// How many books the index holds.
@@ -335,6 +554,36 @@ mod tests {
         // An answer that counts nothing is Open Library giving up, not the end.
         assert!(!past_the_end(1, 0));
         assert!(!past_the_end(7, 0));
+    }
+
+    #[test]
+    fn a_misspelt_word_is_put_right_by_the_books_people_read() {
+        let lexicon = Lexicon::from_names([
+            (" mistborn the final empire brandon sanderson ", 1630),
+            (" the hobbit j r r tolkien ", 5549),
+            (" atomic habits james clear ", 68058),
+            (" harry potter and the philosopher s stone rowling ", 25454),
+            (" the hunger games suzanne collins ", 8719),
+            (" interstellar kip thorne ", 400),
+            (" potters field ", 3),
+        ]);
+        let put_right = |term: &str| respell(&text::words(term), &lexicon).map(|w| w.join(" "));
+        assert_eq!(put_right("mistbron").as_deref(), Some("mistborn"));
+        assert_eq!(
+            put_right("the hunger gmaes").as_deref(),
+            Some("the hunger games")
+        );
+        assert_eq!(put_right("intersteller").as_deref(), Some("interstellar"));
+        assert_eq!(put_right("harry poter").as_deref(), Some("harry potter"));
+        // A letter typed once where it is doubled is nearer than another
+        // letter, however much more Atomic Habits is read.
+        assert_eq!(put_right("the hobit").as_deref(), Some("the hobbit"));
+        // Known words, a word still being typed, short words: nothing.
+        assert_eq!(put_right("the hobbit"), None);
+        assert_eq!(put_right("harry pot"), None);
+        assert_eq!(put_right("teh"), None);
+        // Too far from anything known.
+        assert_eq!(put_right("septology"), None);
     }
 
     #[test]

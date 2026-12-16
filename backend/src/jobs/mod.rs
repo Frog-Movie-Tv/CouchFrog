@@ -67,7 +67,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 14] = [
+const JOBS: [Job; 15] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -119,6 +119,10 @@ const JOBS: [Job; 14] = [
     Job {
         name: "books",
         run: |s| Box::pin(async move { read_books_ahead(&s).await }),
+    },
+    Job {
+        name: "book series",
+        run: |s| Box::pin(async move { read_series_ahead(&s).await }),
     },
     Job {
         name: "indexnow",
@@ -477,6 +481,16 @@ async fn read_books_ahead(state: &AppState) -> Next {
     Some(crate::openlibrary::index::fill_or_wait(state).await)
 }
 
+/// Ask Wikidata which series the books in the index are part of, where
+/// Open Library does not say (`openlibrary::series`). Not on an instance
+/// that is not set up, as above.
+async fn read_series_ahead(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() {
+        return None;
+    }
+    Some(crate::openlibrary::series::fill_or_wait(state).await)
+}
+
 async fn credits(state: &AppState) -> Next {
     backfill_credits_once(state).await;
     backfill_origins_once(state).await;
@@ -678,9 +692,13 @@ pub async fn backfill_credits_once(state: &AppState) -> usize {
     done
 }
 
-/// Re-sync shows that are still producing episodes and that I am part-way
-/// through. Six hours between refreshes is well inside TMDB's rate limits even
-/// with a few hundred shows.
+/// Shows read again per housekeeping tick (every thirty minutes): 80 an
+/// hour keeps a few hundred followed shows inside their six hours.
+const REFRESH_BATCH: i64 = 40;
+
+/// Read again the shows people follow, from TMDB itself (`catalog::refresh_show`).
+/// Six hours between refreshes is well inside TMDB's rate limits even with a
+/// few hundred shows.
 async fn refresh_airing_shows(state: &AppState) {
     if !state.tmdb.is_configured() {
         return;
@@ -688,9 +706,12 @@ async fn refresh_airing_shows(state: &AppState) {
 
     // Every six hours, and every two for a show with an episode due around
     // now, which go first: an episode's day or moment often settles only in
-    // its last hours, and its notification waits on it.
+    // its last hours, and its notification waits on it. A show TMDB calls
+    // ended or cancelled is read once a week, so a revival's new season is
+    // still found, and announced, without anyone opening its page.
     let cutoff = (Utc::now() - chrono::Duration::hours(6)).stamp();
     let soon_cutoff = (Utc::now() - chrono::Duration::hours(2)).stamp();
+    let ended_cutoff = (Utc::now() - chrono::Duration::days(7)).stamp();
     let rows: Vec<(i64,)> = sqlx::query_as(
         "SELECT DISTINCT t.id
            FROM library_entry l
@@ -701,30 +722,28 @@ async fn refresh_airing_shows(state: &AppState) {
              ON soon.title_id = t.id
           WHERE t.kind = 'tv'
             AND l.status IN ('watching', 'paused', 'planned', 'completed')
-            AND COALESCE(t.tmdb_status, '') NOT IN ('Ended', 'Canceled')
-            AND (COALESCE(t.refreshed_at, '') < ?1
-                 OR (soon.title_id IS NOT NULL AND COALESCE(t.refreshed_at, '') < ?2))
+            AND (COALESCE(t.refreshed_at, '') < ?3
+                 OR (COALESCE(t.tmdb_status, '') NOT IN ('Ended', 'Canceled')
+                     AND (COALESCE(t.refreshed_at, '') < ?1
+                          OR (soon.title_id IS NOT NULL
+                              AND COALESCE(t.refreshed_at, '') < ?2))))
           ORDER BY soon.title_id IS NULL, COALESCE(t.refreshed_at, '')
-          LIMIT 20",
+          LIMIT ?4",
     )
     .bind(&cutoff)
     .bind(&soon_cutoff)
+    .bind(&ended_cutoff)
+    .bind(REFRESH_BATCH)
     .fetch_all(&state.pool)
     .await
     .unwrap_or_default();
 
     for (title_id,) in rows {
         // From whichever provider the show comes from: TMDB, or AniList.
-        match catalog::load_answered(state, title_id).await {
-            Ok((_, detail)) => {
-                if let Err(e) = catalog::sync_all_seasons(state, title_id, &detail).await {
-                    tracing::warn!(title_id, error = %e, "season refresh failed");
-                    continue;
-                }
-                // New episodes out, or a season ended: everyone with the show
-                // gets the status that now fits.
-                reconcile_everyone(state, title_id).await;
-            }
+        match catalog::refresh_show(state, title_id).await {
+            // New episodes out, or a season ended: everyone with the show
+            // gets the status that now fits.
+            Ok(()) => reconcile_everyone(state, title_id).await,
             Err(e) => tracing::warn!(title_id, error = %e, "show refresh failed"),
         }
     }
