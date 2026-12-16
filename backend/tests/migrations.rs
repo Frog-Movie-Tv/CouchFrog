@@ -1,7 +1,7 @@
 //! An installation from before the AniList overhaul, with data in it, brought
 //! up to date the way a running Frog is: nothing is lost, and old episode
 //! ratings become season ratings only where that is unambiguous. Episode
-//! ratings themselves are gone after that (`202612161000_drop_retired`).
+//! ratings themselves are gone after that (`202612161100_drop_retired`).
 
 use std::borrow::Cow;
 use std::str::FromStr;
