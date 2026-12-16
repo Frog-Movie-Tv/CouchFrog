@@ -978,6 +978,12 @@ part you are about to touch; change it when the code changes.
   nothing. Only that shelf's books are named for the view transition; naming
   every poster on the page made each navigation slow. A shelf's sort and the
   bookcase's filter live in the address.
+  A book's own page stands it on that ledge too (`BookCover.svelte`): the
+  whole cover at its own shape, read from the picture as it loads, since a
+  2:3 crop zoomed most covers in, turned 30 degrees so the spine shows, as
+  thick as the Bookshelf draws it (`readWidth`). The 3D needs
+  `preserve-3d`, so nothing on the book may carry a `filter`, which
+  flattens it. Films, shows and manga keep their poster.
 - **Administration → Database is read only and keeps secrets back**
   (`backend/src/dbview.rs`). A new column named with hash, secret, token,
   key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
