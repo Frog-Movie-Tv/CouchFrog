@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.3.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.2.0...v2.3.0) (2026-12-17)
+
+
+### Features
+
+* **books:** a book's page shows its whole cover with a spine ([#188](https://github.com/Frog-Movie-Tv/CouchFrog/issues/188)) ([df7149a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/df7149a82ec56f005c074f967fdfe80f21203637))
+* **books:** Hardcover first for books, and a book's page drawn as a book ([#189](https://github.com/Frog-Movie-Tv/CouchFrog/issues/189)) ([844120c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/844120c5e6ecafb9db78185fcd146164d450e6e5))
+* **books:** series names, typo tolerance and tie-ins in book search ([#183](https://github.com/Frog-Movie-Tv/CouchFrog/issues/183)) ([62bf78a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/62bf78aa4d9a1dd6c2f6254d47763d06eb355e50))
+
+
+### Fixes
+
+* **notifications:** announce episodes TMDB lists late, and read shows fresh ([#182](https://github.com/Frog-Movie-Tv/CouchFrog/issues/182)) ([501bd23](https://github.com/Frog-Movie-Tv/CouchFrog/commit/501bd23a399c2b738a812c0230813d1d5ed8aae0))
+* say read for what is read, one small button, and empty states that lead somewhere ([#185](https://github.com/Frog-Movie-Tv/CouchFrog/issues/185)) ([659313d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/659313dbbe1f8b8011f8fb40cd37d3b4b954a052))
+
+
+### Performance
+
+* **title:** draw a title's backdrop first, and fix its phone layout ([#187](https://github.com/Frog-Movie-Tv/CouchFrog/issues/187)) ([d5ea751](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d5ea75101dcd80154076fed7b7f1ca9e779a4b17))
+
 ## [2.2.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.1.0...v2.2.0) (2026-12-14)
 
 
