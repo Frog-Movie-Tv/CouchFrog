@@ -11,6 +11,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
+In progress.
+
+## [2.3.0] — Mossy Frog — 2026-12-17
+
+A few improvements and fixes.
+
 ### Improvements
 
 - **A series' name finds its books.** Search "mistborn" or "the lord of
@@ -1812,6 +1818,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.3.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.2.0
 [2.1.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.1.0
 [2.0.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.0.0
