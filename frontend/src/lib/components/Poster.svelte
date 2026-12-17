@@ -82,16 +82,32 @@
 		...rest
 	}: Props = $props();
 
+	/**
+	 * Asked for by its one address, with no sizes to choose from. A browser
+	 * can say a picture failed while it was still choosing between sizes,
+	 * before it asked for any (Safari did, for every lazy picture with
+	 * `sizes="auto"`), so a first failure only drops the choice and asks
+	 * again; the second one is the picture's own.
+	 */
+	let plain = $state(false);
+
 	const src = $derived(img(posterPath, size));
 	// The same picture a size down beside it, and the browser takes the one
 	// its card and screen need: a phone's card is 104 across, where the
 	// larger picture was three times the bytes for nothing seen. Data saver
 	// has chosen the smaller one already.
 	const srcset = $derived(
-		size === 'w342' && posterPath && !settings.current.dataSaver
+		size === 'w342' && posterPath && !settings.current.dataSaver && !plain
 			? `${img(posterPath, 'w185')} 185w, ${img(posterPath, 'w342')} 342w`
 			: undefined
 	);
+	/**
+	 * How wide a card is drawn: about a third of a phone's screen, and never
+	 * past 180 on anything wider. Written out, not `sizes="auto"`: Safari
+	 * takes `auto` on a lazy picture as a failed one, and every card below
+	 * the first row then drew its name instead of its cover.
+	 */
+	const CARD_SIZES = '(max-width: 640px) 30vw, 180px';
 	const fallback = $derived(posterPath ? null : img(fallbackPath, 'w780'));
 	const progress = $derived(total > 0 ? Math.min(100, (watched / total) * 100) : 0);
 	const scored = $derived(
@@ -116,6 +132,11 @@
 
 	/** A picture that will not come (a cover Open Library has lost). */
 	let failed = $state(false);
+
+	function missed() {
+		if (srcset) plain = true;
+		else failed = true;
+	}
 
 	/** One the browser already has (Back, a second visit) shows at once. */
 	function known(node: HTMLImageElement) {
@@ -150,7 +171,7 @@
 			<img
 				{src}
 				{srcset}
-				sizes={srcset ? (first ? '(max-width: 640px) 45vw, 180px' : 'auto, 180px') : undefined}
+				sizes={srcset ? (first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES) : undefined}
 				alt=""
 				loading={first ? 'eager' : 'lazy'}
 				fetchpriority={first ? 'high' : undefined}
@@ -159,7 +180,7 @@
 				class:loaded
 				use:known
 				onload={() => (loaded = true)}
-				onerror={() => (failed = true)}
+				onerror={missed}
 			/>
 		{:else if fallback}
 			<img class="cropped" src={fallback} alt="" loading="lazy" decoding="async" />
