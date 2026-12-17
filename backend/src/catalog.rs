@@ -47,6 +47,9 @@ pub enum ExternalId {
     Imdb(String),
     /// An Open Library work, by the number in its key (`OL82563W` is 82563).
     OpenLibrary(i64),
+    /// A Hardcover book, by its id: a book's provider when this Frog has
+    /// Hardcover's key and found it there.
+    Hardcover(i64),
     /// An ISBN-13, for finding a book an import names that way.
     Isbn(String),
 }
@@ -65,6 +68,7 @@ impl ExternalId {
             ExternalId::AniList(_) => "anilist",
             ExternalId::Imdb(_) => "imdb",
             ExternalId::OpenLibrary(_) => "openlibrary",
+            ExternalId::Hardcover(_) => "hardcover",
             ExternalId::Isbn(_) => "isbn",
         }
     }
@@ -76,6 +80,7 @@ impl ExternalId {
             ExternalId::AniList(id) => id.to_string(),
             ExternalId::Imdb(id) => id.clone(),
             ExternalId::OpenLibrary(id) => format!("OL{id}W"),
+            ExternalId::Hardcover(id) => id.to_string(),
             ExternalId::Isbn(isbn) => isbn.clone(),
         }
     }
@@ -99,6 +104,9 @@ impl ExternalId {
                     .parse()
                     .ok()
                     .filter(|n: &i64| *n > 0)?,
+            )),
+            "hardcover" => Some(ExternalId::Hardcover(
+                key.parse().ok().filter(|n: &i64| *n > 0)?,
             )),
             "isbn" => crate::openlibrary::isbn13(key).map(ExternalId::Isbn),
             _ => None,
@@ -125,8 +133,11 @@ pub struct Externals {
     /// Open Library's works, by the number in their key.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub openlibrary: Vec<i64>,
+    /// Hardcover's books, by their id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hardcover: Vec<i64>,
     /// The provider the metadata comes from: "tmdb", "anilist",
-    /// "openlibrary", or none.
+    /// "openlibrary", "hardcover", or none.
     pub primary: Option<&'static str>,
 }
 
@@ -155,6 +166,8 @@ impl Externals {
                 self.openlibrary.push(id)
             }
             ExternalId::OpenLibrary(_) => {}
+            ExternalId::Hardcover(id) if !self.hardcover.contains(&id) => self.hardcover.push(id),
+            ExternalId::Hardcover(_) => {}
             // Only for finding a book; nothing shows them.
             ExternalId::Isbn(_) => {}
         }
@@ -359,8 +372,9 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
         ExternalId::Tmdb { kind, id: tmdb_id } => ensure_tmdb(state, id, kind, *tmdb_id).await,
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
         ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
+        ExternalId::Hardcover(book) => ensure_hardcover(state, *book).await,
         ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(format!(
-            "{} reads titles from TMDB, AniList or Open Library.",
+            "{} reads titles from TMDB, AniList, Open Library or Hardcover.",
             crate::brand::NAME
         ))),
     }
@@ -572,6 +586,110 @@ async fn ensure_openlibrary(state: &AppState, work: i64) -> AppResult<(i64, Valu
         }
     }
     Ok((title_id, detail))
+}
+
+/// A book from Hardcover, in TMDB's shape (`hardcover::detail`). A book
+/// Frog already keeps under one of its ISBNs (from Open Library, before
+/// Hardcover was asked) is that title: Hardcover's id is linked to it and
+/// it stays Open Library's. Hardcover out of reach, a book Frog has opens
+/// with what it kept.
+async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)> {
+    let pool = &state.pool;
+    let asked = ExternalId::Hardcover(book);
+    let existing = find_exact(pool, &asked).await?;
+    let detail = match crate::hardcover::detail(state, book).await {
+        Ok(detail) => detail,
+        Err(e) => {
+            let Some(title_id) = existing else {
+                return Err(e);
+            };
+            if matches!(e, AppError::NotFound(_)) {
+                mark_gone(pool, &asked).await?;
+            }
+            tracing::debug!(book, error = %e, "Hardcover detail unavailable; using what is kept");
+            let row = get_title(pool, title_id).await?;
+            return Ok((title_id, kept_detail(&row)));
+        }
+    };
+    // A Hardcover id linked to a book Open Library describes only finds it:
+    // Hardcover's answer does not rewrite that title.
+    if let Some(title_id) = existing {
+        if !matches!(
+            primary(pool, title_id).await?,
+            Some(ExternalId::Hardcover(_))
+        ) {
+            return Ok((title_id, detail));
+        }
+    }
+    // A book Hardcover merged into another is that other one.
+    let id = match detail["id"].as_i64() {
+        Some(other) if other != book => ExternalId::Hardcover(other),
+        _ => asked.clone(),
+    };
+    let isbns = crate::openlibrary::isbns(&detail);
+    let mut conn = pool.acquire().await?;
+    if existing.is_none() && find_exact(pool, &id).await?.is_none() {
+        for isbn in &isbns {
+            let Some(title_id) = find(pool, &ExternalId::Isbn(isbn.clone())).await? else {
+                continue;
+            };
+            for alias in [&id, &asked] {
+                if let Err(e) = link(&mut conn, title_id, alias, false).await {
+                    tracing::debug!(title_id, error = %e, "Hardcover id not linked");
+                }
+            }
+            return Ok((title_id, detail));
+        }
+    }
+    let core = TitleCore::from_detail("book", &detail)
+        .ok_or_else(|| AppError::Other(anyhow::anyhow!("Hardcover gave a book no name")))?;
+    let title_id = keep(state, &id, &core, &detail).await?;
+    if id != asked {
+        if let Err(e) = link(&mut conn, title_id, &asked, false).await {
+            tracing::debug!(title_id, error = %e, "merged Hardcover id not linked");
+        }
+    }
+    crate::quality::record(pool, title_id, &crate::quality::Facts::from_book(&detail)).await?;
+    for isbn in &isbns {
+        if let Err(e) = link(&mut conn, title_id, &ExternalId::Isbn(isbn.clone()), false).await {
+            tracing::debug!(title_id, isbn, error = %e, "ISBN not linked");
+        }
+    }
+    drop(conn);
+    open_library_twin(state, title_id, isbns);
+    Ok((title_id, detail))
+}
+
+/// Link a Hardcover book to its Open Library work, found by ISBN, behind
+/// the call: the films made from a book are found through Open Library's
+/// ids (`adaptations`). A book with no such work simply has no film link.
+fn open_library_twin(state: &AppState, title_id: i64, isbns: Vec<String>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        let has_one: Option<(i64,)> = sqlx::query_as(
+            "SELECT 1 FROM title_external WHERE title_id = ? AND provider = 'openlibrary'",
+        )
+        .bind(title_id)
+        .fetch_optional(&state.pool)
+        .await
+        .ok()
+        .flatten();
+        if has_one.is_some() {
+            return;
+        }
+        for isbn in isbns.iter().take(3) {
+            let Ok(Some(work)) = crate::openlibrary::work_of_isbn(&state, isbn).await else {
+                continue;
+            };
+            let Ok(mut conn) = state.pool.acquire().await else {
+                return;
+            };
+            if let Err(e) = link(&mut conn, title_id, &ExternalId::OpenLibrary(work), false).await {
+                tracing::debug!(title_id, work, error = %e, "Open Library work not linked");
+            }
+            return;
+        }
+    });
 }
 
 /// The most chapters a book's count may say.

@@ -34,7 +34,8 @@
 		error = null;
 		// AniList-only titles once had negative ids here; they still open.
 		const id = /^-?\d{1,12}$/.test(idText) ? Number(idText) : 0;
-		const known = k === 'movie' || k === 'tv' || k === 'anilist' || k === 'openlibrary';
+		const known =
+			k === 'movie' || k === 'tv' || k === 'anilist' || k === 'openlibrary' || k === 'hardcover';
 		if (!known || id === 0 || (k === 'anilist' && id < 0)) {
 			error = {
 				missing: true,
@@ -45,7 +46,10 @@
 			return;
 		}
 		try {
-			const detail = await api.titleAt(k as 'movie' | 'tv' | 'anilist' | 'openlibrary', id);
+			const detail = await api.titleAt(
+				k as 'movie' | 'tv' | 'anilist' | 'openlibrary' | 'hardcover',
+				id
+			);
 			if (mine !== token) return;
 			await goto(`/t/${detail.item.id}`, { replaceState: true });
 		} catch (e) {

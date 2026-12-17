@@ -27,6 +27,7 @@ pub mod feed;
 pub mod follows;
 pub mod franchise;
 pub mod genres;
+pub mod hardcover;
 pub mod home;
 pub mod images;
 pub mod inbox;

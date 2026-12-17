@@ -68,6 +68,9 @@ pub struct BookSources {
     /// requests (`FROG_CONTACT`). Open Library lets a caller that names one
     /// ask three times as often. Optional: without it Frog asks once a second.
     pub contact: Option<String>,
+    /// Hardcover, asked before Open Library when its free key is set
+    /// (`HARDCOVER_TOKEN`). Without it books come from Open Library alone.
+    pub hardcover: Option<Hardcover>,
 }
 
 impl BookSources {
@@ -77,6 +80,7 @@ impl BookSources {
             covers_url: env_or("OPENLIBRARY_COVERS_URL", "https://covers.openlibrary.org"),
             wikidata_url: env_or("WIKIDATA_SPARQL_URL", "https://query.wikidata.org/sparql"),
             contact: env_opt("FROG_CONTACT"),
+            hardcover: Hardcover::from_env(),
         }
     }
 
@@ -87,7 +91,44 @@ impl BookSources {
             covers_url: "http://127.0.0.1:9".into(),
             wikidata_url: "http://127.0.0.1:9".into(),
             contact: None,
+            hardcover: None,
         }
+    }
+}
+
+/// A personal key from a Hardcover account (Settings, Hardcover API), free.
+/// Sent as a header, so it is in no address and no log.
+#[derive(Clone)]
+pub struct Hardcover {
+    pub token: String,
+    /// Its GraphQL endpoint; only tests point it elsewhere.
+    pub api_url: String,
+    /// Where its covers are served from.
+    pub assets_url: String,
+}
+
+impl Hardcover {
+    fn from_env() -> Option<Self> {
+        // Hardcover shows the key with "Bearer " in front; either is taken.
+        let token = env_opt("HARDCOVER_TOKEN")?;
+        let token = token
+            .strip_prefix("Bearer ")
+            .unwrap_or(&token)
+            .trim()
+            .to_string();
+        (!token.is_empty()).then(|| Self {
+            token,
+            api_url: env_or("HARDCOVER_API_URL", "https://api.hardcover.app/v1/graphql"),
+            assets_url: env_or("HARDCOVER_ASSETS_URL", "https://assets.hardcover.app"),
+        })
+    }
+}
+
+impl std::fmt::Debug for Hardcover {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Hardcover")
+            .field("api_url", &self.api_url)
+            .finish_non_exhaustive()
     }
 }
 

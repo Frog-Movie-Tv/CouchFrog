@@ -141,6 +141,10 @@ export function factRows(
 	}
 	if (facts.budget) out.push(['Budget', money(facts.budget)]);
 	if (facts.revenue) out.push(['Box office', money(facts.revenue)]);
+	if (facts.series) {
+		const at = facts.series.position;
+		out.push(['Series', at ? `${facts.series.name}, book ${at}` : facts.series.name]);
+	}
 	if (facts.publisher) out.push(['Publisher', facts.publisher]);
 	if (facts.editions) out.push(['Editions', String(facts.editions)]);
 	if (facts.isbn) out.push(['ISBN', isbnWritten(facts.isbn)]);

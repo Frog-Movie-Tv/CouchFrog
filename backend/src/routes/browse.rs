@@ -188,6 +188,9 @@ async fn manga(state: &AppState, user_id: i64, term: &str, named: &Value) -> App
 /// own request: Open Library is slower than TMDB, and the rest of a search
 /// does not wait for it.
 ///
+/// With Hardcover's key, Hardcover answers first (`from_hardcover`), and
+/// all that follows is only for a name it has no books for.
+///
 /// The books Frog keeps (`openlibrary::index`) answer first, in
 /// milliseconds. When Open Library has answered this name in the last week
 /// the two are one list and that is all. Otherwise it is asked behind the
@@ -208,7 +211,24 @@ pub async fn books(
         return Ok(Json(json!({ "books": [] })));
     }
     let user_id = viewer.user_id();
+    let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
+    // Hardcover not yet asked about this name: the page asks again.
+    let mut hardcover_unasked = false;
+    if crate::hardcover::enabled(&state) {
+        match from_hardcover(&state, user_id, term, kept_only).await {
+            Some(found) => return Ok(Json(json!({ "books": found }))),
+            None if kept_only => {
+                hardcover_unasked = crate::hardcover::kept_search(&state, term)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_none();
+            }
+            None => {}
+        }
+    }
     let (found, pending) = books_for(&state, user_id, term, &q).await?;
+    let pending = pending || hardcover_unasked;
     // Nothing answers the words as typed: they are likely misspelt.
     if !crate::sift::any_book_answers(&found, term) {
         if let Some((spelled, found)) = respelled(&state, user_id, term).await? {
@@ -311,6 +331,58 @@ async fn respelled(
     Ok(Some((spelled, found)))
 }
 
+/// Hardcover's books for a name, listed as Open Library's are, when it has
+/// any to list. `None` sends the search on to Open Library: nothing found,
+/// an error (a reset key, a changed API), or no answer within `BOOKS_WAIT`;
+/// a slow search goes on behind and is kept for the next ask. With
+/// `kept_only` Hardcover is not asked, only last week's answer read.
+async fn from_hardcover(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    kept_only: bool,
+) -> Option<Vec<SearchItem>> {
+    let (docs, named) = if kept_only {
+        let docs = crate::hardcover::kept_search(state, term)
+            .await
+            .ok()
+            .flatten()?;
+        (docs, None)
+    } else {
+        let (owned, typed) = (state.clone(), term.to_string());
+        let asking = tokio::spawn(async move { crate::hardcover::search(&owned, &typed).await });
+        // AniList is asked beside it, to tell which books are manga.
+        let (asked, named) = tokio::join!(
+            timeout(BOOKS_WAIT, asking),
+            manga_named(state, term, MANGA_FOR_BOOKS)
+        );
+        match asked {
+            Ok(Ok(Ok(docs))) => (docs, named),
+            Ok(Ok(Err(e))) => {
+                tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
+                return None;
+            }
+            Ok(Err(e)) => {
+                tracing::warn!(error = %e, "Hardcover search stopped");
+                return None;
+            }
+            Err(_) => {
+                tracing::info!("Hardcover search slow; Open Library is asked");
+                return None;
+            }
+        }
+    };
+    let found = crate::hardcover::listed(&docs);
+    let found = match shown_items(state, user_id, term, found, named).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::warn!(error = %e, "Hardcover's books not listed");
+            return None;
+        }
+    };
+    (!found.is_empty()).then_some(found)
+}
+
 /// AniList's answer for a name when it comes within `wait`, to tell which
 /// books are manga.
 async fn manga_named(state: &AppState, term: &str, wait: Duration) -> Option<Value> {
@@ -344,7 +416,19 @@ async fn shown(
         tracing::warn!(error = %e, "book series not read");
     }
     crate::openlibrary::series::look_up_soon(state, &docs);
-    let mut found = crate::openlibrary::listed(&docs);
+    let found = crate::openlibrary::listed(&docs);
+    shown_items(state, user_id, term, found, named).await
+}
+
+/// Book cards, from either source, as a search lists them: what is no book
+/// left out, manga given to Manga, the best answer first.
+async fn shown_items(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    mut found: Vec<SearchItem>,
+    named: Option<Value>,
+) -> AppResult<Vec<SearchItem>> {
     let mut manga = match named {
         Some(named) => anilist::media::manga_found(state, &named, term)
             .await

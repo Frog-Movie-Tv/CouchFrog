@@ -14,6 +14,7 @@
 	const MAIN = [
 		'anilist',
 		'openlibrary',
+		'hardcover',
 		'imdb',
 		'tomatoes',
 		'metacritic',
@@ -26,6 +27,7 @@
 	const NAMES: Record<string, string> = {
 		anilist: 'AniList',
 		openlibrary: 'Open Library',
+		hardcover: 'Hardcover',
 		imdb: 'IMDb',
 		tomatoes: 'Rotten Tomatoes',
 		metacritic: 'Metacritic',
@@ -135,6 +137,12 @@
 						<svg viewBox="-40 -40 336 336" width="22" height="22">
 							<rect x="-40" y="-40" width="336" height="336" rx="60" fill="#e2dcc5" />
 							<path d={BOOKS} fill="#3a2f1d" />
+						</svg>
+					{:else if s.source === 'hardcover'}
+						<!-- No mark of Hardcover's own: the books, on a plain tile. -->
+						<svg viewBox="-40 -40 336 336" width="22" height="22">
+							<rect x="-40" y="-40" width="336" height="336" rx="60" fill="#4c3f8f" />
+							<path d={BOOKS} fill="#fff" />
 						</svg>
 					{:else if s.source === 'tmdb'}
 						<svg viewBox="-2 -2 28 28" width="22" height="22">

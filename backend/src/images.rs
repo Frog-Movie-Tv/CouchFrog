@@ -203,6 +203,30 @@ pub async fn cached_image(
         }
         return Ok(found);
     }
+    // Book covers from Hardcover, by their path on its picture host. Its
+    // readers upload them, so a picture that is no cover is refused, as
+    // Open Library's are.
+    if let Some(rest) = trimmed.strip_prefix("hardcover/") {
+        if rest.is_empty() || rest.contains("..") {
+            return Err(AppError::BadRequest("bad image path".into()));
+        }
+        let base = state
+            .config
+            .books
+            .hardcover
+            .as_ref()
+            .map_or("https://assets.hardcover.app", |h| h.assets_url.as_str());
+        let found = remote_image(
+            state,
+            &format!("hardcover/{rest}"),
+            &format!("{}/{rest}", base.trim_end_matches('/')),
+        )
+        .await?;
+        if !cover_shaped(&found.1) {
+            return Err(AppError::NotFound("no such picture".into()));
+        }
+        return Ok(found);
+    }
     // Title logos from fanart.tv, for titles TMDB has none for.
     if let Some(rest) = trimmed.strip_prefix("fanart/") {
         if rest.is_empty() || rest.contains("..") {

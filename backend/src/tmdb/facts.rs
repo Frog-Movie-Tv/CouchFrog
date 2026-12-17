@@ -45,6 +45,29 @@ pub struct Facts {
     pub isbn: Option<String>,
     /// How many editions of a book are listed, when more than one.
     pub editions: Option<i64>,
+    /// The series a book belongs to and where in it, as Hardcover knows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub series: Option<Series>,
+}
+
+/// A book's series: "The Empyrean", book 1.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct Series {
+    pub name: String,
+    /// Its place, when it has one: 1, 2, or 1.5 for a novella between.
+    pub position: Option<f64>,
+    /// The series' books in reading order, this one among them.
+    pub books: Vec<SeriesBook>,
+}
+
+/// One book of a series, as its card on the page needs it.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct SeriesBook {
+    pub hardcover_id: i64,
+    pub name: String,
+    pub position: f64,
+    pub year: Option<i64>,
+    pub poster_path: String,
 }
 
 /// The countries TMDB names at most on a page; a co-production of nine reads
@@ -172,6 +195,28 @@ pub fn facts(v: &Value, name: &str) -> Facts {
             .and_then(Value::as_str)
             .map(str::to_string),
         editions: i64_at(v, "editions").filter(|n| *n > 1),
+        series: str_at(&v["series"], "name")
+            .filter(|n| !n.trim().is_empty())
+            .map(|name| Series {
+                name,
+                position: v["series"]["position"].as_f64().filter(|p| *p > 0.0),
+                books: v["series"]["books"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|b| {
+                        Some(SeriesBook {
+                            hardcover_id: b["hardcover_id"].as_i64().filter(|id| *id > 0)?,
+                            name: str_at(b, "name")?,
+                            position: b["position"].as_f64()?,
+                            year: i64_at(b, "year"),
+                            // Only Frog's own picture paths; never an address.
+                            poster_path: str_at(b, "poster_path")
+                                .filter(|p| p.starts_with("/hardcover/"))?,
+                        })
+                    })
+                    .collect(),
+            }),
     }
 }
 
@@ -215,6 +260,14 @@ pub fn links(v: &Value, kind: &str, external: &Externals) -> Vec<Link> {
         out.push(Link {
             site: "AniList",
             url: format!("https://anilist.co/{section}/{id}"),
+        });
+    }
+    if let Some(slug) = str_at(v, "hardcover_slug")
+        .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+    {
+        out.push(Link {
+            site: "Hardcover",
+            url: format!("https://hardcover.app/books/{slug}"),
         });
     }
     if let Some(work) = external.openlibrary.first() {
@@ -283,6 +336,30 @@ mod tests {
         // An ISBN that is not thirteen digits is never put in an address.
         let odd = json!({ "isbns": ["978059313520X&q=1"] });
         assert!(links(&odd, "book", &Externals::default()).is_empty());
+    }
+
+    #[test]
+    fn a_book_from_hardcover_says_its_series_and_links_to_it() {
+        let v = json!({
+            "series": { "name": "The Empyrean", "position": 1.0 },
+            "hardcover_slug": "fourth-wing"
+        });
+        let said = facts(&v, "Fourth Wing");
+        assert_eq!(
+            said.series,
+            Some(Series {
+                name: "The Empyrean".into(),
+                position: Some(1.0),
+                books: Vec::new(),
+            })
+        );
+        let found = links(&v, "book", &Externals::default());
+        assert_eq!(found[0].site, "Hardcover");
+        assert_eq!(found[0].url, "https://hardcover.app/books/fourth-wing");
+        // A slug that is not one never goes into an address.
+        let odd = json!({ "hardcover_slug": "x?y=1" });
+        assert!(links(&odd, "book", &Externals::default()).is_empty());
+        assert_eq!(facts(&json!({ "series": null }), "x").series, None);
     }
 
     #[test]

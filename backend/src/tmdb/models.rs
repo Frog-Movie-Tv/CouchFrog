@@ -74,6 +74,9 @@ pub struct SearchItem {
     /// Open Library's work, for a book: the number in its key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub openlibrary_id: Option<i64>,
+    /// Hardcover's book, for a book found there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardcover_id: Option<i64>,
     /// Who wrote a book, for telling two of the same name apart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<String>,
@@ -163,11 +166,14 @@ impl SearchItem {
         // AniList's and Open Library's answers come in TMDB's shape, marked
         // as theirs.
         let raw_id = i64_at(v, "id")?;
-        let (tmdb_id, anilist_id, openlibrary_id) = match str_at(v, "source").as_deref() {
+        let source = str_at(v, "source");
+        let (tmdb_id, anilist_id, openlibrary_id) = match source.as_deref() {
             Some("anilist") => (None, Some(raw_id), None),
             Some("openlibrary") => (None, None, Some(raw_id)),
+            Some("hardcover") => (None, None, None),
             _ => (Some(raw_id), None, None),
         };
+        let hardcover_id = (source.as_deref() == Some("hardcover")).then_some(raw_id);
         let genre_ids: Vec<i64> = v
             .get("genre_ids")
             .and_then(Value::as_array)
@@ -180,6 +186,7 @@ impl SearchItem {
             tmdb_id,
             anilist_id,
             openlibrary_id,
+            hardcover_id,
             authors: v
                 .get("authors")
                 .and_then(Value::as_array)
@@ -227,7 +234,7 @@ impl SearchItem {
             (Some(id), _, _) => Some(crate::catalog::ExternalId::tmdb(&self.kind, id)),
             (None, Some(id), _) => Some(crate::catalog::ExternalId::AniList(id)),
             (None, None, Some(work)) => Some(crate::catalog::ExternalId::OpenLibrary(work)),
-            (None, None, None) => None,
+            (None, None, None) => self.hardcover_id.map(crate::catalog::ExternalId::Hardcover),
         }
     }
 
@@ -238,6 +245,9 @@ impl SearchItem {
                 (Some(a), Some(b)) => a == b,
                 (None, None) if self.openlibrary_id.is_some() => {
                     self.openlibrary_id == other.openlibrary_id
+                }
+                (None, None) if self.hardcover_id.is_some() => {
+                    self.hardcover_id == other.hardcover_id
                 }
                 (None, None) => self.anilist_id.is_some() && self.anilist_id == other.anilist_id,
                 _ => false,
@@ -655,7 +665,10 @@ pub fn key_crew(v: &Value) -> Vec<CrewMember> {
                         id: i64_at(c, "id")?,
                         name: str_at(c, "name")?,
                         // A book's are who wrote it.
-                        job: if str_at(v, "source").as_deref() == Some("openlibrary") {
+                        job: if matches!(
+                            str_at(v, "source").as_deref(),
+                            Some("openlibrary" | "hardcover")
+                        ) {
                             "Author".into()
                         } else {
                             "Creator".into()

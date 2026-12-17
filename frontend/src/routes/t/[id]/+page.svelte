@@ -305,9 +305,10 @@
 	const scores = $derived.by<TitleScore[]>(() => {
 		if (outside?.ratings.length) return outside.ratings;
 		if (!item?.tmdb_vote) return [];
+		const primary = detail?.external?.primary;
 		const source =
-			detail?.external?.primary === 'openlibrary'
-				? 'openlibrary'
+			primary === 'openlibrary' || primary === 'hardcover'
+				? primary
 				: detail?.anilist_only
 					? 'anilist'
 					: 'tmdb';
@@ -330,7 +331,10 @@
 		}
 		if (item.tmdb_status && item.kind === 'tv' && !chip) bits.push(item.tmdb_status);
 		if (item.kind === 'book') {
-			if (item.pages) bits.push(`${item.pages} pages`);
+			if (item.pages) {
+				bits.push(`${item.pages.toLocaleString()} pages`);
+				bits.push(readingTime(item.pages));
+			}
 			if (item.episode_count) {
 				bits.push(`${item.episode_count} chapter${item.episode_count === 1 ? '' : 's'}`);
 			}
@@ -404,6 +408,28 @@
 
 	/** The page's Information: a line only where there is something to say. */
 	const facts = $derived(item ? factRows(item, detail?.facts, comingNext) : []);
+
+	/** A book's page: its cover drawn as the book, its series named over
+	 *  its name and listed in reading order under the description. */
+	const isBook = $derived(item?.kind === 'book');
+	const series = $derived(detail?.facts?.series ?? null);
+	/** Its place as written: 1.5 is a novella between the first two. */
+	const place = (at: number) => (Number.isInteger(at) ? String(at) : at.toFixed(1));
+	const seriesLine = $derived.by(() => {
+		if (!series) return null;
+		return series.position ? `${series.name}, book ${place(series.position)}` : series.name;
+	});
+	/** Its other books, when Hardcover lists more than this one. */
+	const seriesBooks = $derived((series?.books ?? []).length > 1 ? (series?.books ?? []) : []);
+
+	/** About how long a book takes: some 300 words a page, read at 250 a minute. */
+	function readingTime(pages: number): string {
+		const hours = Math.round((pages * 1.2) / 60);
+		return hours < 1
+			? 'Under an hour to read'
+			: `About ${hours} hour${hours === 1 ? '' : 's'} to read`;
+	}
+
 	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	/** More like this never lists the title's own franchise: the watch order has it. */
@@ -1145,11 +1171,7 @@
 			: undefined}
 		style:--page-shade={accent?.shade ?? 'var(--bg)'}
 	>
-		<header
-			class="hero"
-			class:pictured={!!item.backdrop_path}
-			class:bound={item.kind === 'book' && !item.backdrop_path}
-		>
+		<header class="hero" class:pictured={!!item.backdrop_path} class:book={isBook}>
 			{#if item.backdrop_path}
 				<!-- A phone takes the smaller picture: the large one was 300 kB
 				     for a screen 412 across. -->
@@ -1164,6 +1186,10 @@
 					alt=""
 					fetchpriority="high"
 				/>
+			{:else if isBook}
+				<!-- A book is lit by its cover's colour, on paper: its cover is
+				     drawn as the book itself, not stretched behind it. -->
+				<div class="book-light" aria-hidden="true"></div>
 			{:else if item.poster_path}
 				<!-- No picture of its own: its poster, blurred, gives the page its colour. -->
 				<img class="wash" src={img(item.poster_path, 'w92')} alt="" />
@@ -1186,23 +1212,21 @@
 			<div class="veil" aria-hidden="true"></div>
 
 			<div class="hero-inner">
-				{#if item.kind === 'book'}
-					<!-- A book is a book: its whole cover and its spine, on a ledge. -->
-					<div class="book-slot" style:view-transition-name="poster-t{item.id}">
+				<div class="poster-slot" style:view-transition-name="poster-t{item.id}">
+					{#if isBook}
 						<BookCover
 							src={img(item.poster_path, 'w342')}
+							srcset={item.poster_path
+								? `${img(item.poster_path, 'w342')} 342w, ${img(item.poster_path, 'w500')} 500w`
+								: undefined}
 							name={item.name}
+							author={detail.authors?.[0] ?? null}
 							pages={item.pages}
-							chapters={item.total_episodes}
 						/>
-					</div>
-				{:else}
-					<div class="poster-slot" style:view-transition-name="poster-t{item.id}">
-						{#if item.poster_path}
-							<img src={img(item.poster_path, 'w342')} alt="Poster for {item.name}" />
-						{/if}
-					</div>
-				{/if}
+					{:else if item.poster_path}
+						<img src={img(item.poster_path, 'w342')} alt="Poster for {item.name}" />
+					{/if}
+				</div>
 
 				<div class="hero-text">
 					{#if item.logo_path}
@@ -1216,6 +1240,15 @@
 							/>
 						</h1>
 					{:else}
+						{#if isBook && seriesLine}
+							<!-- Its place in the series; with the series' books listed below,
+							     a click goes to them. -->
+							{#if seriesBooks.length}
+								<a class="eyebrow series-line" href="#series">{seriesLine}</a>
+							{:else}
+								<span class="eyebrow series-line">{seriesLine}</span>
+							{/if}
+						{/if}
 						<h1>{item.name}</h1>
 					{/if}
 
@@ -1498,6 +1531,27 @@
 					</section>
 				{/if}
 			</Later>
+
+			<!-- Outside Later: the series line over the name scrolls here, so it
+			     is on the page from the start. -->
+			{#if seriesBooks.length && series}
+				<section class="block" id="series">
+					<Rail title={series.name}>
+						{#each seriesBooks as book (book.hardcover_id)}
+							<Poster
+								kind="book"
+								ref={{ hardcover_id: book.hardcover_id }}
+								name={book.name}
+								posterPath={book.poster_path}
+								year={book.year}
+								note={book.position === series.position
+									? 'This book'
+									: `Book ${place(book.position)}`}
+							/>
+						{/each}
+					</Rail>
+				</section>
+			{/if}
 
 			<Later room="300px">
 				{#if item.kind === 'tv' && detail.seasons.length}
@@ -2078,21 +2132,6 @@
 		height: 100%;
 		object-fit: cover;
 		display: block;
-	}
-
-	/* A book stands where a poster would; its own box keeps room for the
-	   spine it turns to show. */
-	.book-slot {
-		flex: none;
-		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms backwards;
-	}
-
-	/* Behind a book, its cover is only colour: stretched across the page it
-	   read as the cover zoomed in, which a book's whole cover beside it no
-	   longer needs. */
-	.hero.bound .wash {
-		filter: blur(56px) saturate(1.5) brightness(0.75);
-		opacity: 0.7;
 	}
 
 	.hero-text {
@@ -3025,10 +3064,6 @@
 			width: 150px;
 		}
 
-		.book-slot :global(.book) {
-			--w: 150px;
-		}
-
 		.hero {
 			padding-top: calc(var(--header-h) + 120px);
 		}
@@ -3044,26 +3079,6 @@
 
 		.hero {
 			padding-top: calc(var(--header-h) + 150px);
-		}
-
-		/* A book keeps its cover, over its words: nothing else on the page
-		   says it is a book. */
-		.hero.bound {
-			padding-top: calc(var(--header-h) + 28px);
-		}
-
-		.hero.bound .hero-inner {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 22px;
-		}
-
-		.book-slot {
-			align-self: center;
-		}
-
-		.book-slot :global(.book) {
-			--w: 138px;
 		}
 
 		/* The picture, the logo and every control on the first screen. */
@@ -3165,5 +3180,157 @@
 		border: 0;
 		padding: 0;
 		cursor: pointer;
+	}
+
+	/* --- A book's page ----------------------------------------------------
+	   A book has no wide picture of its own, so its page is not built on one:
+	   the cover stands as the book, in a light taken from its colour, on a
+	   paper grain. The words are set in a book face. */
+	.hero.book {
+		--book-glow: var(--poster-accent, var(--accent));
+		padding: calc(var(--header-h) + 48px) var(--page-pad) 40px;
+		background: linear-gradient(
+			var(--page-shade) 0,
+			color-mix(in srgb, var(--page-shade) 70%, transparent) 55%,
+			transparent
+		);
+		overflow: clip;
+	}
+
+	.book-light {
+		position: absolute;
+		inset: 0;
+		z-index: -2;
+		pointer-events: none;
+		background:
+			radial-gradient(
+				38% 62% at 18% 52%,
+				color-mix(in oklab, var(--book-glow) 46%, transparent),
+				transparent 72%
+			),
+			radial-gradient(
+				46% 54% at 88% 8%,
+				color-mix(in oklab, var(--book-glow) 22%, transparent),
+				transparent 70%
+			);
+		mask-image: linear-gradient(to top, transparent 0, #000 30%);
+		animation:
+			light-in 1400ms ease-out backwards,
+			light-drift 22s ease-in-out 1400ms infinite alternate;
+	}
+
+	/* Paper: a fine grain over the light, so it reads as a surface, not a
+	   gradient on a screen. */
+	.book-light::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		opacity: 0.09;
+		mix-blend-mode: overlay;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	}
+
+	@keyframes light-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes light-drift {
+		to {
+			transform: translate3d(3%, -2%, 0) scale(1.06);
+		}
+	}
+
+	.hero.book .hero-inner {
+		align-items: center;
+		gap: clamp(32px, 5vw, 72px);
+		min-height: 420px;
+	}
+
+	.hero.book .poster-slot {
+		width: clamp(190px, 19vw, 250px);
+		aspect-ratio: auto;
+		overflow: visible;
+		border-radius: 0;
+		box-shadow: none;
+		background: none;
+		animation: none;
+		/* Room for its pages, which turn out to the right. */
+		margin: 8px 18px 22px 8px;
+	}
+
+	.hero.book .hero-text {
+		gap: 14px;
+		max-width: 720px;
+	}
+
+	/* Its place in the series, over the name: the app's own label, a link
+	   when the series is listed below. */
+	.series-line {
+		align-self: flex-start;
+		color: var(--text-dim);
+		text-decoration: none;
+	}
+
+	/* Reached from the series line: its heading clears the top bar. */
+	#series {
+		scroll-margin-top: calc(var(--header-h) + 24px);
+	}
+
+	a.series-line:hover {
+		color: var(--text);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	:global(:root[data-tone='light']) .book-light::after {
+		opacity: 0.14;
+		mix-blend-mode: multiply;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.book-light {
+			animation: none;
+		}
+	}
+
+	@media (max-width: 860px) {
+		.hero.book .hero-inner {
+			min-height: 0;
+		}
+
+		.hero.book .poster-slot {
+			width: 170px;
+		}
+	}
+
+	/* A phone: the book stands above its name, in the middle, since it is
+	   the only picture the page has. */
+	@media (max-width: 600px) {
+		.hero.book {
+			padding-top: calc(var(--header-h) + 28px);
+		}
+
+		.hero.book .hero-inner {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 26px;
+		}
+
+		.hero.book .poster-slot {
+			display: block;
+			align-self: center;
+			width: 150px;
+			margin: 6px 16px 14px 0;
+		}
+
+		.book-light {
+			background: radial-gradient(
+				70% 40% at 50% 22%,
+				color-mix(in oklab, var(--book-glow) 46%, transparent),
+				transparent 72%
+			);
+		}
 	}
 </style>

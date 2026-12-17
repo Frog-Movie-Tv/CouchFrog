@@ -19,9 +19,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   name it searched for above the results.
 - Guides, screenplays and copies by someone else that share a book's name
   no longer stand under the book itself.
-- **A book looks like a book.** Its page shows the whole cover, turned
-  to show its spine, on a ledge like the one on your Bookshelf, on a phone
-  as well.
+- **A book looks like a book.** Its page shows the whole cover as a book,
+  in the light of its own colours, with its place in a series over its
+  name, how long it takes to read, and the rest of the series in order.
+- **Books from Hardcover.** Book search asks Hardcover first, and Open
+  Library when Hardcover has nothing. A book's page shows Hardcover's
+  score and links to it.
 - A title's page shows its picture as soon as it arrives, well before the
   rest of the page, and its logo comes with it.
 - On a phone, a title's status says its word in full, and on the narrowest

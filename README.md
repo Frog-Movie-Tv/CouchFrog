@@ -89,7 +89,7 @@ work on the code, start with [ARCHITECTURE.md](ARCHITECTURE.md).
 <sub>
 Made by Frog: <a href="https://github.com/MihCons">Mihai Constantin</a>
 and <a href="https://github.com/zschaeken">Zjef Schaeken</a>. MIT licensed.<br>
-Data from TMDB, AniList, TVmaze, Open Library and Wikidata.
+Data from TMDB, AniList, TVmaze, Hardcover, Open Library and Wikidata.
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 </sub>
 </div>
