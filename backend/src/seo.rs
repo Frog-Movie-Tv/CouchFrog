@@ -151,6 +151,9 @@ pub struct Head {
     /// first screen is drawn with (`first_pictures`, `title_backdrop`).
     pub backdrop: Option<String>,
     pub logo: Option<String>,
+    /// A book's cover: its page draws the cover as the book, and has no
+    /// backdrop to arrive with.
+    pub cover: Option<String>,
 }
 
 /// (kind, name, overview, poster, backdrop, logo, release day, quality tier)
@@ -182,6 +185,7 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         found: drawn(path),
         backdrop: None,
         logo: None,
+        cover: None,
     };
     if !is_open(path) || !head.found {
         head.canonical = None;
@@ -240,6 +244,9 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
             if title_page(path) {
                 head.backdrop = backdrop.clone().filter(|p| !p.is_empty());
                 head.logo = logo.filter(|p| !p.is_empty());
+                if kind == "book" && head.backdrop.is_none() {
+                    head.cover = poster.clone().filter(|p| !p.is_empty());
+                }
             }
             let picture = backdrop.or(poster.clone());
             if let (Some(app), Some(p)) = (app, picture.filter(|p| p.starts_with('/'))) {
@@ -711,8 +718,22 @@ pub fn first_pictures(head: &Head) -> String {
             picture("w500", logo)
         ));
     }
+    // The same choice of sizes as `BookCover` on the title page, or the
+    // browser would ask for the cover twice.
+    if let Some(cover) = &head.cover {
+        out.push_str(&format!(
+            "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 342w, {} 500w\" \
+             imagesizes=\"{BOOK_COVER_SIZES}\" fetchpriority=\"high\" />\n",
+            picture("w342", cover),
+            picture("w500", cover)
+        ));
+    }
     out
 }
+
+/// How wide a book's page draws its cover, as the page itself says it
+/// (`routes/t/[id]/+page.svelte`, `BookCover`'s `sizes`).
+const BOOK_COVER_SIZES: &str = "(max-width: 600px) 120px, (max-width: 860px) 170px, 250px";
 
 /// The page's waiting mark, as `app.html` writes it.
 const WAITING: &str = "<div id=\"splash\" aria-hidden=\"true\">";
@@ -937,6 +958,17 @@ mod tests {
              imagesizes=\"100vw\""
         ));
         assert!(asks.contains("href=\"/img/w500/logo.png\""));
+        // A book's page has no backdrop: its cover is asked for instead.
+        let book = Head {
+            cover: Some("/hardcover/edition/1/c.jpg".into()),
+            found: true,
+            ..Head::default()
+        };
+        assert!(first_pictures(&book).contains(
+            "imagesrcset=\"/img/w342/hardcover/edition/1/c.jpg 342w, \
+             /img/w500/hardcover/edition/1/c.jpg 500w\" \
+             imagesizes=\"(max-width: 600px) 120px, (max-width: 860px) 170px, 250px\""
+        ));
         // Nothing to draw, nothing written.
         let bare = Head::default();
         assert_eq!(title_backdrop(page, &bare), page);

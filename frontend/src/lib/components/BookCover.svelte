@@ -10,9 +10,11 @@
 		name: string;
 		author?: string | null;
 		pages?: number | null;
+		/** How wide it is drawn, for choosing between `srcset`'s pictures. */
+		sizes?: string;
 	}
 
-	let { src, srcset, name, author = null, pages = null }: Props = $props();
+	let { src, srcset, name, author = null, pages = null, sizes = '240px' }: Props = $props();
 
 	/** A paperback of 100 pages is a thin book, one of 1,000 a brick. */
 	const thick = $derived(Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18))));
@@ -24,24 +26,35 @@
 	 *  between a slim paperback's and a square picture book's. */
 	let ratio = $state(2 / 3);
 
-	function measure(e: Event) {
-		const pic = e.currentTarget as HTMLImageElement;
+	function shape(pic: HTMLImageElement) {
 		if (!pic.naturalWidth || !pic.naturalHeight) return;
 		ratio = Math.min(1, Math.max(0.55, pic.naturalWidth / pic.naturalHeight));
+	}
+
+	/** A cover the browser already has is there before its `load` is heard. */
+	function known(pic: HTMLImageElement) {
+		if (pic.complete) shape(pic);
 	}
 </script>
 
 <div class="book" style:--thick="{thick}px" style:--ratio={ratio}>
 	<span class="floor" aria-hidden="true"></span>
+	<!-- The pages first and the cover last: drawn in that order the cover is
+	     on top even where a browser flattens the book instead of turning it.
+	     A back cover, never in sight at these angles, was drawn over the
+	     front there and left a blank slab. -->
 	<div class="turn">
+		<span class="pages" aria-hidden="true"></span>
 		<div class="front">
 			{#if src && !failed}
 				<img
 					{src}
 					{srcset}
-					sizes="240px"
+					sizes={srcset ? sizes : undefined}
 					alt="Cover of {name}"
-					onload={measure}
+					fetchpriority="high"
+					use:known
+					onload={(e) => shape(e.currentTarget as HTMLImageElement)}
 					onerror={() => (failed = true)}
 				/>
 			{:else}
@@ -54,8 +67,6 @@
 			<span class="hinge" aria-hidden="true"></span>
 			<span class="sheen" aria-hidden="true"></span>
 		</div>
-		<span class="pages" aria-hidden="true"></span>
-		<span class="back" aria-hidden="true"></span>
 	</div>
 </div>
 
@@ -74,31 +85,25 @@
 		transform-style: preserve-3d;
 		transform: rotateY(-24deg) rotateX(3deg);
 		transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
-		animation: turn-in 1100ms cubic-bezier(0.16, 0.9, 0.22, 1) 60ms backwards;
+		animation: turn-in 800ms cubic-bezier(0.16, 0.9, 0.22, 1) backwards;
 	}
 
 	.book:hover .turn {
 		transform: rotateY(-8deg) rotateX(1deg) translateZ(18px);
 	}
 
+	/* It turns in from a little further round; it is never faded out, so
+	   the cover is on screen from the first frame. */
 	@keyframes turn-in {
 		from {
-			opacity: 0;
-			transform: rotateY(-78deg) rotateX(6deg) translateX(-40px);
+			transform: rotateY(-52deg) rotateX(5deg) translateX(-18px);
 		}
-		40% {
-			opacity: 1;
-		}
-	}
-
-	.front,
-	.back {
-		position: absolute;
-		inset: 0;
-		border-radius: 2px 6px 6px 2px;
 	}
 
 	.front {
+		position: absolute;
+		inset: 0;
+		border-radius: 2px 6px 6px 2px;
 		overflow: hidden;
 		transform: translateZ(calc(var(--thick) / 2));
 		background: var(--bg-elev-2);
@@ -143,7 +148,7 @@
 			transparent 60%
 		);
 		transform: translateX(-70%);
-		animation: sweep 1600ms ease-out 700ms backwards;
+		animation: sweep 1400ms ease-out 500ms backwards;
 		pointer-events: none;
 	}
 
@@ -179,11 +184,6 @@
 			repeating-linear-gradient(to right, #f3ecdc 0 1px, #ddd3bd 1px 2px);
 	}
 
-	.back {
-		transform: translateZ(calc(var(--thick) / -2));
-		background: color-mix(in oklab, var(--poster-accent, #333) 40%, #111);
-	}
-
 	/* Its shadow on the surface it stands on, nearer as it turns to you. */
 	.floor {
 		position: absolute;
@@ -197,7 +197,7 @@
 		transition:
 			transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
 			opacity 700ms;
-		animation: floor-in 1100ms ease-out 60ms backwards;
+		animation: floor-in 800ms ease-out backwards;
 	}
 
 	.book:hover .floor {

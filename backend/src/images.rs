@@ -205,7 +205,9 @@ pub async fn cached_image(
     }
     // Book covers from Hardcover, by their path on its picture host. Its
     // readers upload them, so a picture that is no cover is refused, as
-    // Open Library's are.
+    // Open Library's are. Hardcover keeps a cover in one size, as it was
+    // uploaded (250 kB is common, a megabyte not rare), so it is made as
+    // wide as what asked for it: a row of a series' books was megabytes.
     if let Some(rest) = trimmed.strip_prefix("hardcover/") {
         if rest.is_empty() || rest.contains("..") {
             return Err(AppError::BadRequest("bad image path".into()));
@@ -216,12 +218,12 @@ pub async fn cached_image(
             .hardcover
             .as_ref()
             .map_or("https://assets.hardcover.app", |h| h.assets_url.as_str());
-        let found = remote_image(
-            state,
-            &format!("hardcover/{rest}"),
-            &format!("{}/{rest}", base.trim_end_matches('/')),
-        )
-        .await?;
+        let key = format!("hardcover/{rest}");
+        let url = format!("{}/{rest}", base.trim_end_matches('/'));
+        let found = match cover_width(size) {
+            Some(width) => fitted(state, &key, &url, width).await?,
+            None => remote_image(state, &key, &url).await?,
+        };
         if !cover_shaped(&found.1) {
             return Err(AppError::NotFound("no such picture".into()));
         }
@@ -328,18 +330,44 @@ fn fit_width(size: &str) -> Option<u32> {
     }
 }
 
-/// One of AniList's covers, made as wide as the card that shows it and kept
-/// under a key of its own (`…@342`). The cover as AniList sends it is used
-/// when it is already kept, and is not kept for this.
+/// The width a size asks for, for a host that keeps a cover in one size
+/// only (Hardcover). The two widest sizes take the cover as it is.
+fn cover_width(size: &str) -> Option<u32> {
+    match size {
+        "w92" => Some(92),
+        "w154" => Some(154),
+        "w185" => Some(185),
+        "w300" => Some(300),
+        "w342" => Some(342),
+        "w500" => Some(500),
+        "w780" => Some(780),
+        _ => None,
+    }
+}
+
+/// One of AniList's covers, made as wide as the card that shows it.
 async fn fitted_cover(state: &AppState, path: &str, width: u32) -> AppResult<(String, Vec<u8>)> {
     let url = anilist_url(path)?;
-    let key = format!("anilist{path}@{width}");
+    fitted(state, &format!("anilist{path}"), &url, width).await
+}
+
+/// A cover made `width` wide and kept under a key of its own (`…@342`).
+/// The cover as its host sends it is used when it is already kept under
+/// `key`, and is not kept for this.
+async fn fitted(
+    state: &AppState,
+    key: &str,
+    url: &str,
+    width: u32,
+) -> AppResult<(String, Vec<u8>)> {
+    let whole = key;
+    let key = format!("{whole}@{width}");
     if let Some(found) = hit(&state.pool, &key).await? {
         return Ok(found);
     }
-    let (content_type, bytes) = match hit(&state.pool, &format!("anilist{path}")).await? {
-        Some(whole) => whole,
-        None => fetch_remote(state, &url).await?,
+    let (content_type, bytes) = match hit(&state.pool, whole).await? {
+        Some(kept) => kept,
+        None => fetch_remote(state, url).await?,
     };
     let (kept_type, kept) = (content_type.clone(), bytes.clone());
     let (content_type, bytes) =

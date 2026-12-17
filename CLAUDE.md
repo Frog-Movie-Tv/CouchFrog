@@ -984,11 +984,27 @@ part you are about to touch; change it when the code changes.
   thick as its page count says, in a light of its cover's colour
   (`.book-light`) instead of a stretched copy of the cover. The owner chose
   this over the ledge version on 2026-12-16. The 3D needs `preserve-3d`, so
-  nothing on the book may carry a `filter`, which flattens it. Films,
-  shows and manga keep their poster. A Hardcover book also lists its
-  series in reading order under the description, one book per place
-  (`hardcover::series_books`: Hardcover files every edition, translation
-  and audio drama under a series).
+  nothing on the book may carry a `filter`, which flattens it. The book is
+  only two faces, the pages first and the cover last in the markup, and
+  never fades in: where a browser flattens it (Playwright's WebKit does)
+  the cover is still what is drawn on top. A back cover, out of sight at
+  these angles, was drawn over the front there. Films,
+  shows and manga keep their poster. A book's hero is a grid of its own
+  (`.hero.book`): the book, then its name, buttons and description in one
+  column, then its Information as a panel where the screen is 1100 wide
+  or more, and under both, two across, on a tablet. A book has no Details
+  section. On a phone the words leave their column (`display: contents`)
+  so the name, author and score stand beside the book and the rest runs
+  the screen's width; the fourth row beside the book is `1fr`, or the
+  book's height was spread between the lines. The server names the cover
+  in the page's head (`seo::first_pictures`, `Head.cover`) with the very
+  `sizes` `BookCover` is given, so keep the two the same. A Hardcover
+  book also lists its series in reading order under the hero, one book
+  per place (`hardcover::series_books`: Hardcover files every edition,
+  translation and audio drama under a series). Playwright's WebKit on
+  Windows draws no 3D at all, so check the turned book in Chromium
+  (`chromium.launch({ channel: 'msedge' })`) and layout and pictures in
+  WebKit.
 - **Administration → Database is read only and keeps secrets back**
   (`backend/src/dbview.rs`). A new column named with hash, secret, token,
   key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
@@ -1147,9 +1163,16 @@ part you are about to touch; change it when the code changes.
   asked for at `w154`, `w185`, `w300` or `w342` is made that wide and kept
   under its own key (`anilist/…@342`, about a fifth of the weight); the
   cover as AniList sends it is not kept for that. A card offers its poster
-  at `w185` and `w342` (`Poster.svelte`, `srcset` with `sizes="auto"`), and
-  the browser takes the one its width and screen need: a phone's card is
-  104 across. Any other PNG over `HEAVY_PNG` with nothing
+  at `w185` and `w342` (`Poster.svelte`, `srcset` with its `sizes` written
+  out), and the browser takes the one its width and screen need: a phone's
+  card is 104 across. Never `sizes="auto"`: Safari takes it on a lazy
+  picture as a failed one and fires `error` before asking for anything,
+  so on iPhones every card under the first row drew its name instead of
+  its cover (2.3.0). A card's first `error` now only drops the `srcset`
+  and asks again by `src`. Hardcover keeps a cover in one size, as it was
+  uploaded (up to 865 kB in the dev cache), so its covers are fitted the
+  same way, at every size up to `w780` (`images::fitted`, key
+  `hardcover/…@342`). Any other PNG over `HEAVY_PNG` with nothing
   see-through in it becomes a JPEG when it is fetched, and one kept from
   before the first time it is asked for again (`LOOKED_AT` keeps that to
   once per run). Logos keep their transparency and are left alone. The work

@@ -11,7 +11,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-In progress.
+### Fixes
+
+- Covers show in every row on an iPhone and an iPad.
+- **A book's page on a phone and a tablet.** The book stands beside its
+  name, with its description and details under it.
+- A book's description and details sit with the book, on every screen.
+- A book's page opens faster, and so does a row of book covers.
 
 ## [2.3.0] — Mossy Frog — 2026-12-17
 

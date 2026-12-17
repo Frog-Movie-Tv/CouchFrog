@@ -431,6 +431,18 @@
 	}
 
 	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
+
+	/** Whether a book's description runs past the lines it is given: only
+	 *  then is there a More to press. Measured, since how much fits depends
+	 *  on the column's width. */
+	let blurbCut = $state(false);
+
+	function cut(node: HTMLElement) {
+		const check = () => (blurbCut = node.scrollHeight > node.clientHeight + 1);
+		const seen = new ResizeObserver(check);
+		seen.observe(node);
+		return { destroy: () => seen.disconnect() };
+	}
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	/** More like this never lists the title's own franchise: the watch order has it. */
 	const recommendations = $derived(
@@ -1219,6 +1231,7 @@
 							srcset={item.poster_path
 								? `${img(item.poster_path, 'w342')} 342w, ${img(item.poster_path, 'w500')} 500w`
 								: undefined}
+							sizes="(max-width: 600px) 120px, (max-width: 860px) 170px, 250px"
 							name={item.name}
 							author={detail.authors?.[0] ?? null}
 							pages={item.pages}
@@ -1378,13 +1391,54 @@
 							{/if}
 						</p>
 					{/if}
+
+					{#if isBook && item.overview}
+						<!-- What the book is about, with the book: under its name and
+						     its buttons, as on the back of its cover. -->
+						<div class="blurb">
+							<p class:clamped={!overviewOpen} use:cut>{item.overview}</p>
+							{#if blurbCut && !overviewOpen}
+								<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+							{/if}
+						</div>
+					{/if}
 				</div>
+
+				{#if isBook && (facts.length || links.length)}
+					<!-- A book's facts stand beside it: it has no crew or studios to
+					     share a Details section with. -->
+					<aside class="book-facts" aria-labelledby="book-facts-title">
+						<h2 class="eyebrow" id="book-facts-title">Information</h2>
+						{#if facts.length}
+							<dl>
+								{#each facts as [label, value] (label)}
+									<div class="fact">
+										<dt>{label}</dt>
+										<dd>{value}</dd>
+									</div>
+								{/each}
+							</dl>
+						{/if}
+						{#if links.length}
+							<ul class="elsewhere" aria-label="{item.name} elsewhere">
+								{#each links as link (link.site)}
+									<li>
+										<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+											{link.site}
+											<Icon name="external" size={12} />
+										</a>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</aside>
+				{/if}
 			</div>
 		</header>
 
 		<div class="page body">
 			<Later>
-				{#if item.overview}
+				{#if item.overview && !isBook}
 					<section class="block">
 						<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
 						{#if !overviewOpen && item.overview.length > 260}
@@ -1743,7 +1797,7 @@
 			<Later room="300px">
 				<!-- Who made it and the facts of it: reference, so it comes last but one,
 				     in groups with room between them. -->
-				{#if crew.length || shownStudios.length || facts.length || links.length}
+				{#if !isBook && (crew.length || shownStudios.length || facts.length || links.length)}
 					<section class="block details" aria-labelledby="details-title">
 						<div class="section-head"><h2 id="details-title">Details</h2></div>
 						<div class="details-grid">
@@ -3188,7 +3242,7 @@
 	   paper grain. The words are set in a book face. */
 	.hero.book {
 		--book-glow: var(--poster-accent, var(--accent));
-		padding: calc(var(--header-h) + 48px) var(--page-pad) 40px;
+		padding: calc(var(--header-h) + 48px) var(--page-pad) 24px;
 		background: linear-gradient(
 			var(--page-shade) 0,
 			color-mix(in srgb, var(--page-shade) 70%, transparent) 55%,
@@ -3242,13 +3296,25 @@
 		}
 	}
 
+	/* Three across on a computer: the book, what it is and is about, and
+	   its facts. Everything starts at the same height, so the page reads as
+	   one spread rather than a picture with words under it. */
 	.hero.book .hero-inner {
-		align-items: center;
-		gap: clamp(32px, 5vw, 72px);
-		min-height: 420px;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) minmax(260px, 330px);
+		grid-template-areas: 'cover words facts';
+		align-items: start;
+		gap: 32px clamp(28px, 4vw, 64px);
+		min-height: 0;
+	}
+
+	.hero.book .hero-inner:not(:has(.book-facts)) {
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-areas: 'cover words';
 	}
 
 	.hero.book .poster-slot {
+		grid-area: cover;
 		width: clamp(190px, 19vw, 250px);
 		aspect-ratio: auto;
 		overflow: visible;
@@ -3257,12 +3323,83 @@
 		background: none;
 		animation: none;
 		/* Room for its pages, which turn out to the right. */
-		margin: 8px 18px 22px 8px;
+		margin: 6px 18px 22px 8px;
 	}
 
 	.hero.book .hero-text {
+		grid-area: words;
 		gap: 14px;
-		max-width: 720px;
+		max-width: 70ch;
+		padding-bottom: 0;
+	}
+
+	/* A name beside a book, not over a picture: sized to its column. */
+	.hero.book h1 {
+		font-size: clamp(2.1rem, 3.7vw, 3.5rem);
+		line-height: 1.05;
+	}
+
+	/* The description belongs to the book: a hairline under the buttons,
+	   then its words, in the same column as its name. */
+	.blurb {
+		margin-top: 10px;
+		padding-top: 18px;
+		border-top: 1px solid var(--line);
+	}
+
+	.blurb p {
+		font-size: 1.02rem;
+		line-height: 1.65;
+		color: var(--text-dim);
+		white-space: pre-line;
+	}
+
+	/* Cut short, its paragraphs run on: an empty line between two of them
+	   could be the last line shown, with only the dots on it. */
+	.blurb p.clamped {
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-line-clamp: 7;
+		line-clamp: 7;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	.blurb .more-text {
+		display: inline-block;
+		margin-top: 8px;
+	}
+
+	.book-facts {
+		grid-area: facts;
+		min-width: 0;
+		padding: 18px 20px 20px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--bg-elev) 58%, transparent);
+		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms backwards;
+	}
+
+	.book-facts .eyebrow {
+		display: block;
+		margin: 0 0 12px;
+	}
+
+	.book-facts dl {
+		margin: 0;
+	}
+
+	.book-facts .fact {
+		grid-template-columns: 92px minmax(0, 1fr);
+		gap: 12px;
+	}
+
+	.book-facts .fact:last-child {
+		border-bottom: 0;
+	}
+
+	.book-facts dl + .elsewhere {
+		margin-top: 14px;
 	}
 
 	/* Its place in the series, over the name: the app's own label, a link
@@ -3295,9 +3432,34 @@
 		}
 	}
 
-	@media (max-width: 860px) {
+	/* A tablet, or a narrow window: the book beside its words, the facts
+	   under both, two across. */
+	@media (max-width: 1099px) {
 		.hero.book .hero-inner {
-			min-height: 0;
+			grid-template-columns: auto minmax(0, 1fr);
+			grid-template-areas:
+				'cover words'
+				'facts facts';
+		}
+
+		.book-facts dl {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0 40px;
+		}
+
+		.book-facts .fact:first-child {
+			padding-top: 7px;
+		}
+
+		.book-facts .fact:last-child {
+			border-bottom: 1px solid var(--line);
+		}
+	}
+
+	@media (max-width: 860px) {
+		.hero.book {
+			padding-top: calc(var(--header-h) + 32px);
 		}
 
 		.hero.book .poster-slot {
@@ -3305,30 +3467,111 @@
 		}
 	}
 
-	/* A phone: the book stands above its name, in the middle, since it is
-	   the only picture the page has. */
+	/* A phone keeps the computer's shape: the book on the left, its name,
+	   author and score beside it, then everything else the screen's width.
+	   The words step out of their column (`display: contents`) so each can
+	   take its own place in the grid. */
 	@media (max-width: 600px) {
 		.hero.book {
-			padding-top: calc(var(--header-h) + 28px);
+			padding: calc(var(--header-h) + 22px) var(--page-pad) 8px;
 		}
 
-		.hero.book .hero-inner {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 26px;
+		.hero.book .hero-inner,
+		.hero.book .hero-inner:not(:has(.book-facts)) {
+			grid-template-columns: auto minmax(0, 1fr);
+			/* The last row beside the book is elastic: it takes whatever the
+			   book is taller than the words by, so the lines above stay
+			   together instead of being spread down its height. */
+			grid-template-rows: repeat(3, auto) 1fr;
+			grid-template-areas: none;
+			gap: 0 4px;
 		}
 
 		.hero.book .poster-slot {
 			display: block;
-			align-self: center;
-			width: 150px;
-			margin: 6px 16px 14px 0;
+			grid-area: auto;
+			grid-column: 1;
+			grid-row: 1 / span 4;
+			width: 116px;
+			margin: 4px 22px 18px 2px;
 		}
 
+		.hero.book .hero-text {
+			display: contents;
+		}
+
+		.hero.book .hero-text > :global(*) {
+			grid-column: 1 / -1;
+			margin-top: 14px;
+		}
+
+		.hero.book .hero-text > .series-line,
+		.hero.book .hero-text > h1,
+		.hero.book .hero-text > .byline {
+			grid-column: 2;
+			margin-top: 0;
+			margin-bottom: 8px;
+		}
+
+		.hero.book .hero-text > :global(.scores) {
+			grid-column: 2;
+			grid-row: 4;
+			align-self: start;
+			margin-top: 2px;
+		}
+
+		.hero.book .hero-text > .series-line {
+			font-size: 0.8rem;
+			margin-bottom: 6px;
+		}
+
+		.hero.book h1 {
+			font-size: clamp(1.45rem, 6.4vw, 1.9rem);
+			line-height: 1.1;
+		}
+
+		.hero.book .hero-text > .meta {
+			margin-top: 0;
+		}
+
+		.blurb {
+			padding-top: 16px;
+		}
+
+		.blurb p {
+			font-size: 0.98rem;
+			line-height: 1.6;
+		}
+
+		.blurb p.clamped {
+			-webkit-line-clamp: 6;
+			line-clamp: 6;
+		}
+
+		.book-facts {
+			grid-area: auto;
+			grid-column: 1 / -1;
+			margin-top: 22px;
+			padding: 16px 16px 18px;
+		}
+
+		.book-facts dl {
+			display: block;
+		}
+
+		.book-facts .fact:first-child {
+			padding-top: 0;
+		}
+
+		.book-facts .fact:last-child {
+			border-bottom: 0;
+		}
+
+		/* One light, behind the book where it stands. */
 		.book-light {
 			background: radial-gradient(
-				70% 40% at 50% 22%,
-				color-mix(in oklab, var(--book-glow) 46%, transparent),
+				90% 46% at 14% 20%,
+				color-mix(in oklab, var(--book-glow) 44%, transparent),
 				transparent 72%
 			);
 		}
