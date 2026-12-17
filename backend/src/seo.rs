@@ -196,31 +196,15 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         head.follow = true;
     }
 
-    let mut title_id = path
+    let title_id = path
         .strip_prefix("/t/")
         .and_then(|rest| rest.split('/').next())
         .map(|id| id.parse::<i64>().ok());
-    // A provider's address (`/title/movie/603`) opens Frog's own page, so it
-    // reads as that page, and names it as the one to index.
-    if let Some(rest) = path.strip_prefix("/title/") {
-        let mut parts = rest.split('/');
-        if let (Some(kind), Some(tmdb)) = (parts.next(), parts.next()) {
-            let kind = if kind == "movie" { "movie" } else { "tv" };
-            let found: Option<(i64,)> = sqlx::query_as(
-                "SELECT t.id FROM title_external x JOIN title t ON t.id = x.title_id
-                  WHERE x.provider = 'tmdb' AND x.external_id = ? AND t.kind = ?
-                    AND t.merged_into IS NULL",
-            )
-            .bind(tmdb)
-            .bind(kind)
-            .fetch_optional(pool)
-            .await?;
-            match found {
-                Some((id,)) => title_id = Some(Some(id)),
-                // Not kept here yet: the page fetches it, but has nothing to say now.
-                None => head.index = false,
-            }
-        }
+    // A provider's address (`/title/movie/603`) is answered with a move to
+    // Frog's own page when the title is kept (`moved`); one not kept yet is
+    // opened by the page, which has nothing to say before it has.
+    if path.starts_with("/title/") {
+        head.index = false;
     }
     if let Some(None) = title_id {
         head.found = false;
@@ -435,6 +419,61 @@ const PAGE_HEADS: &[(&str, &str, &str)] = &[
 
 fn numeric(rest: &str) -> Option<i64> {
     rest.split('/').next()?.parse().ok()
+}
+
+/// Where a page that has moved lives now: a provider's address
+/// (`/title/movie/603`, `/title/anilist/21`) for a title Frog keeps, and a
+/// title merged into another (`/t/{old}`), both to `/t/{id}` with whatever
+/// followed the id. The page answers with a permanent move there, so a
+/// crawler reads the title's own page, with its words, instead of a page
+/// that moves itself once its scripts run.
+pub async fn moved(pool: &SqlitePool, path: &str) -> AppResult<Option<String>> {
+    use crate::catalog::ExternalId;
+    let id = |raw: &str| raw.parse::<i64>().ok().filter(|n| *n > 0);
+    if let Some(rest) = path.strip_prefix("/title/") {
+        let mut parts = rest.splitn(3, '/');
+        let (Some(kind), Some(Some(n))) = (parts.next(), parts.next().map(id)) else {
+            return Ok(None);
+        };
+        let external = match kind {
+            "movie" | "tv" => ExternalId::tmdb(kind, n),
+            "anilist" => ExternalId::AniList(n),
+            "openlibrary" => ExternalId::OpenLibrary(n),
+            "hardcover" => ExternalId::Hardcover(n),
+            _ => return Ok(None),
+        };
+        let tail = parts.next().map(|t| format!("/{t}")).unwrap_or_default();
+        return Ok(crate::catalog::find(pool, &external)
+            .await?
+            .map(|title| format!("/t/{title}{}", tail.trim_end_matches('/'))));
+    }
+    if let Some(rest) = path.strip_prefix("/t/") {
+        let (raw, tail) = rest.split_once('/').unwrap_or((rest, ""));
+        let Some(old) = id(raw) else {
+            return Ok(None);
+        };
+        let mut now = old;
+        for _ in 0..crate::catalog::MAX_MERGE_HOPS {
+            let next: Option<(Option<i64>,)> =
+                sqlx::query_as("SELECT merged_into FROM title WHERE id = ?")
+                    .bind(now)
+                    .fetch_optional(pool)
+                    .await?;
+            match next {
+                Some((Some(n),)) if n != now => now = n,
+                _ => break,
+            }
+        }
+        if now != old {
+            let tail = if tail.is_empty() {
+                String::new()
+            } else {
+                format!("/{tail}")
+            };
+            return Ok(Some(format!("/t/{now}{tail}")));
+        }
+    }
+    Ok(None)
 }
 
 /// "Name (2014) · CouchFrog", or without the year when there is none: never

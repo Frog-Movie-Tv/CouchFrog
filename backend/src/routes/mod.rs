@@ -581,6 +581,19 @@ async fn page(
     let Ok(html) = tokio::fs::read_to_string(&index).await else {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
+    // A provider's address for a kept title, or a merged title: the page
+    // lives at the title's own address, and a crawler should read it there.
+    match crate::seo::moved(&state.pool, uri.path()).await {
+        Ok(Some(to)) => {
+            let to = match uri.query() {
+                Some(q) => format!("{to}?{q}"),
+                None => to,
+            };
+            return axum::response::Redirect::permanent(&to).into_response();
+        }
+        Ok(None) => {}
+        Err(e) => tracing::warn!(error = %e, "page move not read"),
+    }
     let app = crate::brand::links().app.as_deref();
     // No such page or title: the app still draws its not-found page, but the
     // answer says 404, so nothing indexes it as a page.

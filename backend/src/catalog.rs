@@ -33,7 +33,7 @@ use crate::text;
 use crate::tmdb::models::{self, EpisodeInfo, TitleCore};
 
 /// How many `merged_into` steps `find` follows before giving up on a cycle.
-const MAX_MERGE_HOPS: usize = 8;
+pub(crate) const MAX_MERGE_HOPS: usize = 8;
 
 /// A title as one provider knows it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
