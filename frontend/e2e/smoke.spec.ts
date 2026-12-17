@@ -3088,6 +3088,19 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	// Nothing written for them.
 	expect(watchesOf(project, name, 9701)).toBe(0);
 
+	// The film's own page says it, and is where it is said on the day itself.
+	await page.goto(`/t/${entry.id}`);
+	await expect(page.locator('.with-line')).toHaveText(`With ${name}`);
+	const alone = diary.entries.find((e: { title: string }) => e.title === 'Alone Film');
+	await page.goto(`/t/${alone.id}`);
+	await page.locator('.with-line', { hasText: 'Watched with' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByText(name, { exact: true }).click();
+	await picker.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText(`Watched with ${name}`)).toBeVisible();
+	await expect(page.locator('.with-line')).toHaveText(`With ${name}`);
+	expect(watchesOf(project, name, 9702)).toBe(0);
+
 	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
 	const theirs = await context.newPage();
 	await theirs.goto('/notifications');

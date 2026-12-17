@@ -962,11 +962,13 @@ textarea.input {
 /* A heading that stays put while its list scrolls under it (Diary, Activity,
    the Calendar's days): a strip of the bars' fill, so the list never reads
    through it. */
+/* Solid, not the bars' glass: it has no blur behind it, and the rows that
+   scroll under it showed through its words. */
 .sticky-head {
 	position: sticky;
 	top: var(--header-h);
 	z-index: 5;
-	background: var(--bg-bar);
+	background: var(--bg-float);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	box-shadow: inset 0 1px 0 var(--shine);

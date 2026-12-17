@@ -948,6 +948,15 @@
 		flex: 1 0 auto;
 	}
 
+	/* Under 360 across (the narrowest phones, or a larger one zoomed in) the
+	   name no longer fits beside search, the bell and you, or beside Sign in
+	   and Sign up: the last button was cut off. The mascot stands for it. */
+	@media (max-width: 359px) {
+		.brand :global(.word) {
+			display: none;
+		}
+	}
+
 	@media (max-width: 1100px) {
 		.links a {
 			padding: 0 11px;
@@ -959,8 +968,8 @@
 			display: none;
 		}
 
-		/* The name fits beside search and you down to 320px, but not beside a
-		   warning as well: then the mascot stands for it. */
+		/* The name fits beside search, the bell and you down to 360px, but
+		   not beside a warning as well: then the mascot stands for it. */
 		.bar:has(.right .warn) .brand :global(.word) {
 			display: none;
 		}

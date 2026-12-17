@@ -54,34 +54,38 @@
 	<p class="keepers">
 		<span class="where">On {NAME}</span>
 		{#each chips as chip (chip)}
-			<span class="chip">{chip}</span>
+			<span class="count">{chip}</span>
 		{/each}
 	</p>
 {/if}
 
 <style>
+	/* Words, not capsules: nothing here can be pressed, and in capsules they
+	   read as three more buttons over the real ones. */
 	.keepers {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
+		gap: 2px 6px;
 		margin: 2px 0 0;
-		font-size: 0.78rem;
+		font-size: 0.8rem;
 	}
 
 	.where {
-		margin-right: 2px;
 		color: var(--text-faint);
 		font-weight: 600;
 	}
 
-	.chip {
-		padding: 3px 10px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
+	.count {
 		color: var(--text-dim);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+	}
+
+	.count + .count::before {
+		content: '·';
+		content: '·' / '';
+		margin-right: 6px;
+		color: var(--text-faint);
 	}
 </style>

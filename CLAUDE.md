@@ -605,7 +605,11 @@ part you are about to touch; change it when the code changes.
   watches are found by owner, title and day rather than by row id, because
   an undo puts a watch back as a new row; `WatchRecord.with` carries the
   names through undo. Off in Settings (`Wants::together`) takes an account
-  out of everyone's picker.
+  out of everyone's picker. Marking a film watched asks nothing since
+  2.3.0, so a film's company is said afterwards: on its page
+  (`together.ts`'s `watchedFilmWith`, the line under the buttons on the day
+  it was watched and the "…" menu any day after, for its last dated watch)
+  or on the Diary's entry. Both are `PUT /api/diary/with`.
 - **Events** (`backend/src/events/`, `EventHero.svelte`,
   `AdminEvents.svelte`). A countdown on Home to one title's release. An
   administrator makes one in Administration → Events by picking a film or
@@ -1345,6 +1349,18 @@ part you are about to touch; change it when the code changes.
   day already behind us is not shown. Crew has an order of its own
   (`models::CREDITED`), because TMDB lists crew by department and a
   composer could stand before the director.
+- **A title's hero is few buttons and plain words** (`routes/t/[id]`,
+  `KeepersLine.svelte`, `EpisodeBoard.svelte`). The shelf and the note are
+  icons at every size (on a phone they are in the "…" menu), and who keeps
+  a title here is a line of words, never capsules: nothing there can be
+  pressed. The facts under the name carry their dot in their own left
+  margin, which the line's edge clips (`.meta-flow`), so a wrapped line
+  never starts or ends with one. Under 760 px the picture's shade comes up
+  from the bottom, since the words run its whole width there, and the small
+  words over a picture keep a text shadow. A show's season progress rows
+  stand in only where the episode ratings grid is not drawn; the grid
+  already says what is watched. Under 360 px the top bar shows the mascot
+  without the name.
 - **A title's page keeps its shape while it loads** (`routes/t/[id]`). The
   waiting page is as tall as the screen (`.waiting`), or the footer stood in
   view and was pushed away when the title came; and the logo's heading is as

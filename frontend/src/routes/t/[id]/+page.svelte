@@ -50,7 +50,7 @@
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { recommendTitle } from '#lib/recommend';
-	import { watchShowWith, withLine } from '#lib/together';
+	import { watchedFilmWith, watchShowWith, withLine } from '#lib/together';
 	import type {
 		Companion,
 		LibraryItem,
@@ -87,7 +87,13 @@
 	$effect(() => {
 		const it = detail?.item;
 		companions = [];
-		if (!it || it.kind !== 'tv' || !it.entry || !reachable.together) return;
+		if (!it || !it.entry || !reachable.together) return;
+		if (it.kind === 'movie') {
+			// A film's come with the page: who it was watched with, newest first.
+			companions = (it.watched_with ?? []).map((m) => ({ ...m, avatar: false }));
+			return;
+		}
+		if (it.kind !== 'tv') return;
 		const id = it.id;
 		void api
 			.togetherOf(id)
@@ -642,10 +648,14 @@
 			out.push({
 				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
 				icon: 'users',
-				run: async () => {
-					const now = await watchShowWith(t, companions);
-					if (now) companions = now;
-				}
+				run: sayWith
+			});
+		}
+		if (filmDay && reachable.together) {
+			out.push({
+				label: companions.length ? 'Who you watched it with…' : 'Watched with…',
+				icon: 'users',
+				run: sayWith
 			});
 		}
 		if (reachable.recommend) {
@@ -875,6 +885,36 @@
 
 	/** When it was started and finished, and how often watched again. */
 	const history = $derived(detail?.history ?? null);
+
+	/**
+	 * The day a film was last watched, when the diary has one. Marking a film
+	 * watched asks nothing, so who it was with is said here, of that day.
+	 */
+	const filmDay = $derived(
+		item?.kind === 'movie' && item.entry ? (item.last_watched_at?.slice(0, 10) ?? null) : null
+	);
+	/** Watched today: the page offers to say who with, while it is fresh. */
+	const justWatched = $derived(
+		!!filmDay && !!reachable.together && filmDay === new Date().toISOString().slice(0, 10)
+	);
+
+	/** Who a show is being watched with, or who a film was watched with. */
+	async function sayWith() {
+		const t = item;
+		if (!t) return;
+		if (t.kind === 'movie') {
+			if (!filmDay) return;
+			const now = await watchedFilmWith(t, filmDay, companions);
+			if (!now) return;
+			companions = now;
+			if (detail && detail.item.id === t.id) {
+				detail = { ...detail, item: { ...detail.item, watched_with: now } };
+			}
+			return;
+		}
+		const now = await watchShowWith(t, companions);
+		if (now) companions = now;
+	}
 	const others = $derived(uniqueBy(detail?.others ?? [], (o) => o.username));
 
 	function times(n: number): string {
@@ -1288,12 +1328,20 @@
 						</p>
 					{/if}
 
+					<!-- Each fact carries its dot in its own left margin, which the
+					     line's edge cuts off: no line starts or ends with one. -->
 					<div class="meta">
-						{#if chip}<span class="state-chip">{chip}</span>{/if}
-						{#each metaLine as bit, i (bit)}
-							{#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}
-							<span>{bit}</span>
-						{/each}
+						<div class="meta-flow">
+							{#if chip || metaLine.length}
+								<span class="lead">
+									{#if chip}<span class="state-chip">{chip}</span>{/if}
+									{metaLine[0] ?? ''}
+								</span>
+							{/if}
+							{#each metaLine.slice(1) as bit (bit)}
+								<span>{bit}</span>
+							{/each}
+						</div>
 					</div>
 
 					<Scores {scores} />
@@ -1302,6 +1350,8 @@
 					<!-- Status, rating, favourite and shelves at hand; everything else,
 					     Remove last, behind the "…". -->
 					<div class="actions">
+						<!-- The shelf and the note are icons beside the rest: named, each
+						     was as wide as the status, and the row read as six buttons. -->
 						<TrackControls
 							{item}
 							onchange={updateItem}
@@ -1330,17 +1380,16 @@
 						{/if}
 					</div>
 
-					{#if companions.length}
+					{#if companions.length || justWatched}
 						<button
 							class="with-line hit"
-							title="Who you are watching it with"
-							onclick={async () => {
-								const now = await watchShowWith(item, companions);
-								if (now) companions = now;
-							}}
+							title={item.kind === 'movie'
+								? 'Who you watched it with'
+								: 'Who you are watching it with'}
+							onclick={sayWith}
 						>
 							<Icon name="users" size={14} />
-							{withLine(companions)}
+							{companions.length ? withLine(companions) : 'Watched with…'}
 						</button>
 					{/if}
 
@@ -2162,6 +2211,20 @@
 		mask-image: linear-gradient(to top, transparent 0, #000 28%);
 	}
 
+	/* On a phone the words run the picture's whole width, not its left
+	   third: the shade comes up from under them instead of in from the side,
+	   or the end of a line stood on the bright half of the picture. */
+	@media (max-width: 760px) {
+		.veil {
+			background: linear-gradient(
+				to top,
+				color-mix(in srgb, var(--veil) 90%, transparent) 0,
+				color-mix(in srgb, var(--veil) 70%, transparent) 40%,
+				transparent 76%
+			);
+		}
+	}
+
 	.hero-inner {
 		max-width: 1440px;
 		margin: 0 auto;
@@ -2253,15 +2316,53 @@
 	}
 
 	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 8px;
+		overflow: hidden;
 		font-size: 0.88rem;
 		color: var(--text-dim);
 	}
 
-	.dot {
+	/* Over a picture the small words keep an edge of their own: the shade
+	   under them cannot be dark everywhere a picture is bright. */
+	.hero.pictured .meta,
+	.hero.pictured .tagline,
+	.hero.pictured :global(.keepers) {
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.55),
+			0 0 14px rgb(0 0 0 / 0.45);
+	}
+
+	:global(:root[data-tone='light']) .hero.pictured .meta,
+	:global(:root[data-tone='light']) .hero.pictured .tagline,
+	:global(:root[data-tone='light']) .hero.pictured :global(.keepers) {
+		text-shadow: none;
+	}
+
+	.hero.pictured .meta .state-chip {
+		text-shadow: none;
+	}
+
+	.meta-flow {
+		--gap: 18px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		row-gap: 4px;
+		margin-left: calc(-1 * var(--gap));
+	}
+
+	.meta-flow > span {
+		position: relative;
+		padding-left: var(--gap);
+	}
+
+	.meta-flow > span:not(.lead)::before {
+		content: '·';
+		/* Said by nothing that reads the page aloud, where that is known. */
+		content: '·' / '';
+		position: absolute;
+		left: 0;
+		width: var(--gap);
+		text-align: center;
 		color: var(--text-faint);
 	}
 
@@ -3159,9 +3260,11 @@
 			display: none;
 		}
 
-		.actions :global(.btn:has(.label)) {
-			width: 42px;
-			padding: 0;
+		/* As wide as the screen, not as its longest line of words: the row
+		   of buttons under them was as short as the facts happened to be,
+		   and a status lost its last letters for it. */
+		.hero-text {
+			width: 100%;
 		}
 
 		/* One row: the status takes what is left, then rating, favourite and
@@ -3203,6 +3306,16 @@
 		.more-text {
 			display: inline;
 		}
+	}
+
+	/* The shelf button is its icon at every size; its name is its label. */
+	.actions :global(.add .btn .label) {
+		display: none;
+	}
+
+	.actions :global(.btn:has(.label)) {
+		width: 42px;
+		padding: 0;
 	}
 
 	/* Who a show is being watched with: a line, not a control, until tapped. */

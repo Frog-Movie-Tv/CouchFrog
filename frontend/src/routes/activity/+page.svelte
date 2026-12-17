@@ -239,6 +239,14 @@
 			0 10px 26px -18px rgb(0 0 0 / 0.7);
 	}
 
+	/* A touch screen blurs less (`--frost`), which let the cards' words show
+	   through the capsule: there it is solid. */
+	@media (pointer: coarse) {
+		.day-head:global([data-stuck]) {
+			background: var(--bg-float);
+		}
+	}
+
 	.cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

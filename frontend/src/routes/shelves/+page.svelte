@@ -170,7 +170,8 @@
 					{#if arranging}<Icon name="check" size={16} /> Done{:else}<Icon name="grip" size={16} /> Arrange{/if}
 				</button>
 			{/if}
-			{#if !arranging}
+			<!-- With no shelf yet the page's own invitation is the one button. -->
+			{#if !arranging && (loading || failed || shelves.length > 0)}
 				<button class="btn primary" onclick={() => (creating = true)}>
 					<Icon name="plus" size={16} /> New shelf
 				</button>

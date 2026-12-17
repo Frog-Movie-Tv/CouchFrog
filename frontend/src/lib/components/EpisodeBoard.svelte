@@ -148,38 +148,42 @@
 			{/if}
 		{/if}
 
-		<ul class="rows">
-			{#each shownSeasons as s (s.season)}
-				{@const out = Math.max(s.aired, 0)}
-				<li>
-					<span class="sname">Season {s.season}</span>
-					<span
-						class="bar"
-						role="img"
-						aria-label="{s.watched} of {out || s.episodes.length} watched"
-					>
-						<i style:width="{out ? Math.min(100, (s.watched / out) * 100) : 0}%"></i>
-					</span>
-					<span class="count">{s.watched}/{out || s.episodes.length}</span>
-					<span class="savg">
-						{#if s.average !== null}
-							<Icon name="star" size={12} filled />
-							{s.average.toFixed(1)}
+		<!-- The grid already says what is watched and each season's average:
+		     the rows stand in for it only where it is not drawn. -->
+		{#if !showGrid}
+			<ul class="rows">
+				{#each shownSeasons as s (s.season)}
+					{@const out = Math.max(s.aired, 0)}
+					<li>
+						<span class="sname">Season {s.season}</span>
+						<span
+							class="bar"
+							role="img"
+							aria-label="{s.watched} of {out || s.episodes.length} watched"
+						>
+							<i style:width="{out ? Math.min(100, (s.watched / out) * 100) : 0}%"></i>
+						</span>
+						<span class="count">{s.watched}/{out || s.episodes.length}</span>
+						<span class="savg">
+							{#if s.average !== null}
+								<Icon name="star" size={12} filled />
+								{s.average.toFixed(1)}
+							{/if}
+						</span>
+						{#if out > 0 && s.watched >= out}
+							<span class="done" aria-label="Season watched"><Icon name="check" size={13} /></span>
+						{:else}
+							<span class="done empty" aria-hidden="true"></span>
 						{/if}
-					</span>
-					{#if out > 0 && s.watched >= out}
-						<span class="done" aria-label="Season watched"><Icon name="check" size={13} /></span>
-					{:else}
-						<span class="done empty" aria-hidden="true"></span>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if seasons.length > FEW + 1}
-			<button class="link-button more" onclick={() => (allSeasons = !allSeasons)}>
-				{allSeasons ? 'Fewer seasons' : `All ${seasons.length} seasons`}
-				<Icon name={allSeasons ? 'chevron-up' : 'chevron-down'} size={12} />
-			</button>
+					</li>
+				{/each}
+			</ul>
+			{#if seasons.length > FEW + 1}
+				<button class="link-button more" onclick={() => (allSeasons = !allSeasons)}>
+					{allSeasons ? 'Fewer seasons' : `All ${seasons.length} seasons`}
+					<Icon name={allSeasons ? 'chevron-up' : 'chevron-down'} size={12} />
+				</button>
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -386,9 +390,10 @@
 		color: var(--bg);
 	}
 
+	/* Its place is kept and nothing is drawn: an empty ring read as a tick
+	   to press. */
 	.done.empty {
 		background: none;
-		border: 1.5px solid var(--line-strong);
 	}
 
 	@media (max-width: 600px) {
