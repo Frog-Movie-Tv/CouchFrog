@@ -794,7 +794,10 @@ part you are about to touch; change it when the code changes.
 - **Titles are Frog's** (`backend/src/catalog.rs`,
   `docs/CATALOG-IDENTITY.md`). `title.id` is the identity; provider ids are
   rows in `title_external`. `/t/{id}` is a title's page and API; a
-  provider's address opens it and moves there. Seed and verify scripts open
+  provider's address opens it and moves there. When the title is kept, the
+  server answers that address with a permanent move to `/t/{id}`, and a
+  merged title's old `/t/{id}` the same (`seo::moved`): a crawler never
+  runs the page's scripts on a noindexed page, so the title was never reached. Seed and verify scripts open
   titles by TMDB address first (`titleApi` in each), and SQL-written fixtures
   add their `title_external` row (`backend/tests/common`'s `title_seed`).
 - **Backups leave the server, for thirty days.** Every nightly and pre-update backup is

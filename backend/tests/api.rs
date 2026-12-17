@@ -9706,6 +9706,68 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
 }
 
+/// A provider's address for a title Frog keeps, and a title merged into
+/// another, move for good to the title's own page, so a crawler reads that
+/// page instead of one that moves itself once its scripts run.
+#[tokio::test]
+async fn a_provider_address_and_a_merged_title_move_to_the_title() {
+    let h = Harness::new().await;
+    let built = h._dir.path().join("static");
+    std::fs::create_dir_all(&built).unwrap();
+    std::fs::write(
+        built.join("index.html"),
+        "<!doctype html><head><!-- brand: x -->\n<title>old</title>\n<!-- /brand --></head><body></body>",
+    )
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES
+            (1, 'movie', 11, 'Pond'), (2, 'tv', 11, 'Lily'), (3, 'tv', 13, 'Reed'),
+            (4, 'tv', -21, 'Tadpole')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE title SET merged_into = 2 WHERE id = 3")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let router = h.router();
+    let ask = |path: &'static str| {
+        let router = router.clone();
+        async move {
+            let req = Request::builder().uri(path).body(Body::empty()).unwrap();
+            let res = router.oneshot(req).await.unwrap();
+            let to = res
+                .headers()
+                .get("location")
+                .map(|v| v.to_str().unwrap().to_string());
+            (res.status(), to)
+        }
+    };
+
+    // TMDB's ids are per kind: the film and the show with id 11 are apart.
+    for (path, to) in [
+        ("/title/movie/11", "/t/1"),
+        ("/title/tv/11", "/t/2"),
+        ("/title/anilist/21", "/t/4"),
+        ("/title/tv/13?season=2", "/t/2?season=2"),
+        ("/t/3", "/t/2"),
+        ("/t/3/order", "/t/2/order"),
+    ] {
+        let (status, location) = ask(path).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{path}");
+        assert_eq!(location.as_deref(), Some(to), "{path}");
+    }
+    // Not kept yet: the page opens it, and its head asks to stay unlisted.
+    let (status, location) = ask("/title/movie/12").await;
+    assert_eq!((status, location), (StatusCode::OK, None));
+    for path in ["/t/1", "/title/book/11", "/title/movie/x"] {
+        let (status, location) = ask(path).await;
+        assert_ne!(status, StatusCode::PERMANENT_REDIRECT, "{path}");
+        assert_eq!(location, None, "{path}");
+    }
+}
+
 /// A title kept private leaves Activity, the profile and the taste match for
 /// everyone else, and stays whole for its owner. The kinds an account keeps
 /// out of activity leave it for others only.
