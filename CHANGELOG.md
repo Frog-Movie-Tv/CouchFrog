@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.2](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.1...v2.3.2) (2026-12-17)
+
+
+### Features
+
+* **search:** books and manga stand apart from films, drawn as books ([39baea0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/39baea08c80fd926c4b4929076e08d62e40efbf8))
+* **search:** books and manga stand apart from films, drawn as books ([e2071e2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e2071e2806e2953a9a087fa00848f7a71f33c1ea))
+
+
+### Chores
+
+* release 2.3.2 ([4df9435](https://github.com/Frog-Movie-Tv/CouchFrog/commit/4df9435680d587984a1c6d80c8ae3292ed53d062))
+
 ## [2.3.1](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.0...v2.3.1) (2026-12-17)
 
 
