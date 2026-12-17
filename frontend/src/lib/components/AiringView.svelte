@@ -134,6 +134,10 @@
 	});
 
 	const anyFilter = $derived(list !== 'all' || !!kind || !!genre || !!search);
+	/* On a phone the kinds, the search and the genre wait behind Filters:
+	   shown, they were two more rows between the week and what is on. */
+	let filtersOpen = $state(false);
+	const folded = $derived((kind ? 1 : 0) + (genre ? 1 : 0) + (search ? 1 : 0));
 	const nothing = $derived(!!week && week.days.every((d) => d.total === 0));
 	const weekTotal = $derived((week?.days ?? []).reduce((n, d) => n + d.total, 0));
 
@@ -261,10 +265,20 @@
 <!-- Everything on TMDB this week, Calendar's Airing view. -->
 <div class="airing">
 	<div class="airing-head">
-		<div>
+		<div class="lead">
 			<p class="sub">
 				{week?.ready && weekTotal ? `${weekName} · ${plural(weekTotal, 'title')} on air` : weekName}
 			</p>
+			<button
+				class="fold hit"
+				aria-expanded={filtersOpen}
+				aria-controls="airing-filters"
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<Icon name="filter" size={14} />
+				Filters
+				{#if folded}<span class="count">{folded}</span>{/if}
+			</button>
 		</div>
 		<div class="controls">
 			{#if session.authenticated}
@@ -292,7 +306,7 @@
 		</div>
 	</div>
 
-	<div class="filters">
+	<div class="filters" id="airing-filters" class:open={filtersOpen}>
 		<div class="segmented" role="group" aria-label="Kind">
 			{#each KINDS as option (option.value)}
 				<button class="chip" class:on={kind === option.value} onclick={() => (kind = option.value)}>
@@ -459,6 +473,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
+	}
+
+	/* Only a phone folds its filters. */
+	.fold {
+		display: none;
 	}
 
 	/* Previous, the week, next: one capsule. */
@@ -751,9 +770,58 @@
 		}
 	}
 
-	/* A phone: three rows of controls, not five. Whose shows beside the
-	   week; the search beside the genre; the kinds under them. */
+	/* A phone: two rows of controls before the days. The week's line with
+	   Filters; whose shows beside the week. Opened, Filters adds the search
+	   beside the genre and the kinds under them. */
 	@media (max-width: 760px) {
+		.airing-head {
+			margin-bottom: 16px;
+		}
+
+		.lead {
+			flex: 1 1 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+		}
+
+		.fold {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-height: 30px;
+			padding: 0 12px;
+			border: 1px solid var(--line);
+			border-radius: var(--radius-pill);
+			background: var(--bg-elev);
+			color: var(--text-dim);
+			font-size: 0.82rem;
+			font-weight: 600;
+			cursor: pointer;
+		}
+
+		.fold[aria-expanded='true'] {
+			border-color: var(--line-strong);
+			color: var(--text);
+		}
+
+		.fold .count {
+			display: inline-grid;
+			place-items: center;
+			min-width: 18px;
+			height: 18px;
+			padding: 0 5px;
+			border-radius: var(--radius-pill);
+			background: var(--accent);
+			color: var(--accent-ink);
+			font-size: 0.7rem;
+		}
+
+		.filters:not(.open) {
+			display: none;
+		}
+
 		.controls {
 			width: 100%;
 			flex-wrap: nowrap;

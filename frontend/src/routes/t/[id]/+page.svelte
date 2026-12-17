@@ -50,7 +50,7 @@
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { recommendTitle } from '#lib/recommend';
-	import { watchShowWith, withLine } from '#lib/together';
+	import { watchedFilmWith, watchShowWith, withLine } from '#lib/together';
 	import type {
 		Companion,
 		LibraryItem,
@@ -87,7 +87,13 @@
 	$effect(() => {
 		const it = detail?.item;
 		companions = [];
-		if (!it || it.kind !== 'tv' || !it.entry || !reachable.together) return;
+		if (!it || !it.entry || !reachable.together) return;
+		if (it.kind === 'movie') {
+			// A film's come with the page: who it was watched with, newest first.
+			companions = (it.watched_with ?? []).map((m) => ({ ...m, avatar: false }));
+			return;
+		}
+		if (it.kind !== 'tv') return;
 		const id = it.id;
 		void api
 			.togetherOf(id)
@@ -431,6 +437,18 @@
 	}
 
 	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
+
+	/** Whether a book's description runs past the lines it is given: only
+	 *  then is there a More to press. Measured, since how much fits depends
+	 *  on the column's width. */
+	let blurbCut = $state(false);
+
+	function cut(node: HTMLElement) {
+		const check = () => (blurbCut = node.scrollHeight > node.clientHeight + 1);
+		const seen = new ResizeObserver(check);
+		seen.observe(node);
+		return { destroy: () => seen.disconnect() };
+	}
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	/** More like this never lists the title's own franchise: the watch order has it. */
 	const recommendations = $derived(
@@ -630,10 +648,14 @@
 			out.push({
 				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
 				icon: 'users',
-				run: async () => {
-					const now = await watchShowWith(t, companions);
-					if (now) companions = now;
-				}
+				run: sayWith
+			});
+		}
+		if (filmDay && reachable.together) {
+			out.push({
+				label: companions.length ? 'Who you watched it with…' : 'Watched with…',
+				icon: 'users',
+				run: sayWith
 			});
 		}
 		if (reachable.recommend) {
@@ -863,6 +885,36 @@
 
 	/** When it was started and finished, and how often watched again. */
 	const history = $derived(detail?.history ?? null);
+
+	/**
+	 * The day a film was last watched, when the diary has one. Marking a film
+	 * watched asks nothing, so who it was with is said here, of that day.
+	 */
+	const filmDay = $derived(
+		item?.kind === 'movie' && item.entry ? (item.last_watched_at?.slice(0, 10) ?? null) : null
+	);
+	/** Watched today: the page offers to say who with, while it is fresh. */
+	const justWatched = $derived(
+		!!filmDay && !!reachable.together && filmDay === new Date().toISOString().slice(0, 10)
+	);
+
+	/** Who a show is being watched with, or who a film was watched with. */
+	async function sayWith() {
+		const t = item;
+		if (!t) return;
+		if (t.kind === 'movie') {
+			if (!filmDay) return;
+			const now = await watchedFilmWith(t, filmDay, companions);
+			if (!now) return;
+			companions = now;
+			if (detail && detail.item.id === t.id) {
+				detail = { ...detail, item: { ...detail.item, watched_with: now } };
+			}
+			return;
+		}
+		const now = await watchShowWith(t, companions);
+		if (now) companions = now;
+	}
 	const others = $derived(uniqueBy(detail?.others ?? [], (o) => o.username));
 
 	function times(n: number): string {
@@ -1219,6 +1271,7 @@
 							srcset={item.poster_path
 								? `${img(item.poster_path, 'w342')} 342w, ${img(item.poster_path, 'w500')} 500w`
 								: undefined}
+							sizes="(max-width: 600px) 120px, (max-width: 860px) 170px, 250px"
 							name={item.name}
 							author={detail.authors?.[0] ?? null}
 							pages={item.pages}
@@ -1275,12 +1328,20 @@
 						</p>
 					{/if}
 
+					<!-- Each fact carries its dot in its own left margin, which the
+					     line's edge cuts off: no line starts or ends with one. -->
 					<div class="meta">
-						{#if chip}<span class="state-chip">{chip}</span>{/if}
-						{#each metaLine as bit, i (bit)}
-							{#if i > 0}<span class="dot" aria-hidden="true">·</span>{/if}
-							<span>{bit}</span>
-						{/each}
+						<div class="meta-flow">
+							{#if chip || metaLine.length}
+								<span class="lead">
+									{#if chip}<span class="state-chip">{chip}</span>{/if}
+									{metaLine[0] ?? ''}
+								</span>
+							{/if}
+							{#each metaLine.slice(1) as bit (bit)}
+								<span>{bit}</span>
+							{/each}
+						</div>
 					</div>
 
 					<Scores {scores} />
@@ -1289,6 +1350,8 @@
 					<!-- Status, rating, favourite and shelves at hand; everything else,
 					     Remove last, behind the "…". -->
 					<div class="actions">
+						<!-- The shelf and the note are icons beside the rest: named, each
+						     was as wide as the status, and the row read as six buttons. -->
 						<TrackControls
 							{item}
 							onchange={updateItem}
@@ -1317,17 +1380,16 @@
 						{/if}
 					</div>
 
-					{#if companions.length}
+					{#if companions.length || justWatched}
 						<button
 							class="with-line hit"
-							title="Who you are watching it with"
-							onclick={async () => {
-								const now = await watchShowWith(item, companions);
-								if (now) companions = now;
-							}}
+							title={item.kind === 'movie'
+								? 'Who you watched it with'
+								: 'Who you are watching it with'}
+							onclick={sayWith}
 						>
 							<Icon name="users" size={14} />
-							{withLine(companions)}
+							{companions.length ? withLine(companions) : 'Watched with…'}
 						</button>
 					{/if}
 
@@ -1378,13 +1440,54 @@
 							{/if}
 						</p>
 					{/if}
+
+					{#if isBook && item.overview}
+						<!-- What the book is about, with the book: under its name and
+						     its buttons, as on the back of its cover. -->
+						<div class="blurb">
+							<p class:clamped={!overviewOpen} use:cut>{item.overview}</p>
+							{#if blurbCut && !overviewOpen}
+								<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+							{/if}
+						</div>
+					{/if}
 				</div>
+
+				{#if isBook && (facts.length || links.length)}
+					<!-- A book's facts stand beside it: it has no crew or studios to
+					     share a Details section with. -->
+					<aside class="book-facts" aria-labelledby="book-facts-title">
+						<h2 class="eyebrow" id="book-facts-title">Information</h2>
+						{#if facts.length}
+							<dl>
+								{#each facts as [label, value] (label)}
+									<div class="fact">
+										<dt>{label}</dt>
+										<dd>{value}</dd>
+									</div>
+								{/each}
+							</dl>
+						{/if}
+						{#if links.length}
+							<ul class="elsewhere" aria-label="{item.name} elsewhere">
+								{#each links as link (link.site)}
+									<li>
+										<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+											{link.site}
+											<Icon name="external" size={12} />
+										</a>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</aside>
+				{/if}
 			</div>
 		</header>
 
 		<div class="page body">
 			<Later>
-				{#if item.overview}
+				{#if item.overview && !isBook}
 					<section class="block">
 						<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
 						{#if !overviewOpen && item.overview.length > 260}
@@ -1743,7 +1846,7 @@
 			<Later room="300px">
 				<!-- Who made it and the facts of it: reference, so it comes last but one,
 				     in groups with room between them. -->
-				{#if crew.length || shownStudios.length || facts.length || links.length}
+				{#if !isBook && (crew.length || shownStudios.length || facts.length || links.length)}
 					<section class="block details" aria-labelledby="details-title">
 						<div class="section-head"><h2 id="details-title">Details</h2></div>
 						<div class="details-grid">
@@ -2108,6 +2211,20 @@
 		mask-image: linear-gradient(to top, transparent 0, #000 28%);
 	}
 
+	/* On a phone the words run the picture's whole width, not its left
+	   third: the shade comes up from under them instead of in from the side,
+	   or the end of a line stood on the bright half of the picture. */
+	@media (max-width: 760px) {
+		.veil {
+			background: linear-gradient(
+				to top,
+				color-mix(in srgb, var(--veil) 90%, transparent) 0,
+				color-mix(in srgb, var(--veil) 70%, transparent) 40%,
+				transparent 76%
+			);
+		}
+	}
+
 	.hero-inner {
 		max-width: 1440px;
 		margin: 0 auto;
@@ -2199,15 +2316,53 @@
 	}
 
 	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 8px;
+		overflow: hidden;
 		font-size: 0.88rem;
 		color: var(--text-dim);
 	}
 
-	.dot {
+	/* Over a picture the small words keep an edge of their own: the shade
+	   under them cannot be dark everywhere a picture is bright. */
+	.hero.pictured .meta,
+	.hero.pictured .tagline,
+	.hero.pictured :global(.keepers) {
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.55),
+			0 0 14px rgb(0 0 0 / 0.45);
+	}
+
+	:global(:root[data-tone='light']) .hero.pictured .meta,
+	:global(:root[data-tone='light']) .hero.pictured .tagline,
+	:global(:root[data-tone='light']) .hero.pictured :global(.keepers) {
+		text-shadow: none;
+	}
+
+	.hero.pictured .meta .state-chip {
+		text-shadow: none;
+	}
+
+	.meta-flow {
+		--gap: 18px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		row-gap: 4px;
+		margin-left: calc(-1 * var(--gap));
+	}
+
+	.meta-flow > span {
+		position: relative;
+		padding-left: var(--gap);
+	}
+
+	.meta-flow > span:not(.lead)::before {
+		content: '·';
+		/* Said by nothing that reads the page aloud, where that is known. */
+		content: '·' / '';
+		position: absolute;
+		left: 0;
+		width: var(--gap);
+		text-align: center;
 		color: var(--text-faint);
 	}
 
@@ -3105,9 +3260,11 @@
 			display: none;
 		}
 
-		.actions :global(.btn:has(.label)) {
-			width: 42px;
-			padding: 0;
+		/* As wide as the screen, not as its longest line of words: the row
+		   of buttons under them was as short as the facts happened to be,
+		   and a status lost its last letters for it. */
+		.hero-text {
+			width: 100%;
 		}
 
 		/* One row: the status takes what is left, then rating, favourite and
@@ -3151,6 +3308,16 @@
 		}
 	}
 
+	/* The shelf button is its icon at every size; its name is its label. */
+	.actions :global(.add .btn .label) {
+		display: none;
+	}
+
+	.actions :global(.btn:has(.label)) {
+		width: 42px;
+		padding: 0;
+	}
+
 	/* Who a show is being watched with: a line, not a control, until tapped. */
 	.with-line {
 		display: inline-flex;
@@ -3188,7 +3355,7 @@
 	   paper grain. The words are set in a book face. */
 	.hero.book {
 		--book-glow: var(--poster-accent, var(--accent));
-		padding: calc(var(--header-h) + 48px) var(--page-pad) 40px;
+		padding: calc(var(--header-h) + 48px) var(--page-pad) 24px;
 		background: linear-gradient(
 			var(--page-shade) 0,
 			color-mix(in srgb, var(--page-shade) 70%, transparent) 55%,
@@ -3242,13 +3409,25 @@
 		}
 	}
 
+	/* Three across on a computer: the book, what it is and is about, and
+	   its facts. Everything starts at the same height, so the page reads as
+	   one spread rather than a picture with words under it. */
 	.hero.book .hero-inner {
-		align-items: center;
-		gap: clamp(32px, 5vw, 72px);
-		min-height: 420px;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) minmax(260px, 330px);
+		grid-template-areas: 'cover words facts';
+		align-items: start;
+		gap: 32px clamp(28px, 4vw, 64px);
+		min-height: 0;
+	}
+
+	.hero.book .hero-inner:not(:has(.book-facts)) {
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-areas: 'cover words';
 	}
 
 	.hero.book .poster-slot {
+		grid-area: cover;
 		width: clamp(190px, 19vw, 250px);
 		aspect-ratio: auto;
 		overflow: visible;
@@ -3257,12 +3436,83 @@
 		background: none;
 		animation: none;
 		/* Room for its pages, which turn out to the right. */
-		margin: 8px 18px 22px 8px;
+		margin: 6px 18px 22px 8px;
 	}
 
 	.hero.book .hero-text {
+		grid-area: words;
 		gap: 14px;
-		max-width: 720px;
+		max-width: 70ch;
+		padding-bottom: 0;
+	}
+
+	/* A name beside a book, not over a picture: sized to its column. */
+	.hero.book h1 {
+		font-size: clamp(2.1rem, 3.7vw, 3.5rem);
+		line-height: 1.05;
+	}
+
+	/* The description belongs to the book: a hairline under the buttons,
+	   then its words, in the same column as its name. */
+	.blurb {
+		margin-top: 10px;
+		padding-top: 18px;
+		border-top: 1px solid var(--line);
+	}
+
+	.blurb p {
+		font-size: 1.02rem;
+		line-height: 1.65;
+		color: var(--text-dim);
+		white-space: pre-line;
+	}
+
+	/* Cut short, its paragraphs run on: an empty line between two of them
+	   could be the last line shown, with only the dots on it. */
+	.blurb p.clamped {
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-line-clamp: 7;
+		line-clamp: 7;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	.blurb .more-text {
+		display: inline-block;
+		margin-top: 8px;
+	}
+
+	.book-facts {
+		grid-area: facts;
+		min-width: 0;
+		padding: 18px 20px 20px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--bg-elev) 58%, transparent);
+		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms backwards;
+	}
+
+	.book-facts .eyebrow {
+		display: block;
+		margin: 0 0 12px;
+	}
+
+	.book-facts dl {
+		margin: 0;
+	}
+
+	.book-facts .fact {
+		grid-template-columns: 92px minmax(0, 1fr);
+		gap: 12px;
+	}
+
+	.book-facts .fact:last-child {
+		border-bottom: 0;
+	}
+
+	.book-facts dl + .elsewhere {
+		margin-top: 14px;
 	}
 
 	/* Its place in the series, over the name: the app's own label, a link
@@ -3295,9 +3545,34 @@
 		}
 	}
 
-	@media (max-width: 860px) {
+	/* A tablet, or a narrow window: the book beside its words, the facts
+	   under both, two across. */
+	@media (max-width: 1099px) {
 		.hero.book .hero-inner {
-			min-height: 0;
+			grid-template-columns: auto minmax(0, 1fr);
+			grid-template-areas:
+				'cover words'
+				'facts facts';
+		}
+
+		.book-facts dl {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0 40px;
+		}
+
+		.book-facts .fact:first-child {
+			padding-top: 7px;
+		}
+
+		.book-facts .fact:last-child {
+			border-bottom: 1px solid var(--line);
+		}
+	}
+
+	@media (max-width: 860px) {
+		.hero.book {
+			padding-top: calc(var(--header-h) + 32px);
 		}
 
 		.hero.book .poster-slot {
@@ -3305,30 +3580,111 @@
 		}
 	}
 
-	/* A phone: the book stands above its name, in the middle, since it is
-	   the only picture the page has. */
+	/* A phone keeps the computer's shape: the book on the left, its name,
+	   author and score beside it, then everything else the screen's width.
+	   The words step out of their column (`display: contents`) so each can
+	   take its own place in the grid. */
 	@media (max-width: 600px) {
 		.hero.book {
-			padding-top: calc(var(--header-h) + 28px);
+			padding: calc(var(--header-h) + 22px) var(--page-pad) 8px;
 		}
 
-		.hero.book .hero-inner {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 26px;
+		.hero.book .hero-inner,
+		.hero.book .hero-inner:not(:has(.book-facts)) {
+			grid-template-columns: auto minmax(0, 1fr);
+			/* The last row beside the book is elastic: it takes whatever the
+			   book is taller than the words by, so the lines above stay
+			   together instead of being spread down its height. */
+			grid-template-rows: repeat(3, auto) 1fr;
+			grid-template-areas: none;
+			gap: 0 4px;
 		}
 
 		.hero.book .poster-slot {
 			display: block;
-			align-self: center;
-			width: 150px;
-			margin: 6px 16px 14px 0;
+			grid-area: auto;
+			grid-column: 1;
+			grid-row: 1 / span 4;
+			width: 116px;
+			margin: 4px 22px 18px 2px;
 		}
 
+		.hero.book .hero-text {
+			display: contents;
+		}
+
+		.hero.book .hero-text > :global(*) {
+			grid-column: 1 / -1;
+			margin-top: 14px;
+		}
+
+		.hero.book .hero-text > .series-line,
+		.hero.book .hero-text > h1,
+		.hero.book .hero-text > .byline {
+			grid-column: 2;
+			margin-top: 0;
+			margin-bottom: 8px;
+		}
+
+		.hero.book .hero-text > :global(.scores) {
+			grid-column: 2;
+			grid-row: 4;
+			align-self: start;
+			margin-top: 2px;
+		}
+
+		.hero.book .hero-text > .series-line {
+			font-size: 0.8rem;
+			margin-bottom: 6px;
+		}
+
+		.hero.book h1 {
+			font-size: clamp(1.45rem, 6.4vw, 1.9rem);
+			line-height: 1.1;
+		}
+
+		.hero.book .hero-text > .meta {
+			margin-top: 0;
+		}
+
+		.blurb {
+			padding-top: 16px;
+		}
+
+		.blurb p {
+			font-size: 0.98rem;
+			line-height: 1.6;
+		}
+
+		.blurb p.clamped {
+			-webkit-line-clamp: 6;
+			line-clamp: 6;
+		}
+
+		.book-facts {
+			grid-area: auto;
+			grid-column: 1 / -1;
+			margin-top: 22px;
+			padding: 16px 16px 18px;
+		}
+
+		.book-facts dl {
+			display: block;
+		}
+
+		.book-facts .fact:first-child {
+			padding-top: 0;
+		}
+
+		.book-facts .fact:last-child {
+			border-bottom: 0;
+		}
+
+		/* One light, behind the book where it stands. */
 		.book-light {
 			background: radial-gradient(
-				70% 40% at 50% 22%,
-				color-mix(in oklab, var(--book-glow) 46%, transparent),
+				90% 46% at 14% 20%,
+				color-mix(in oklab, var(--book-glow) 44%, transparent),
 				transparent 72%
 			);
 		}

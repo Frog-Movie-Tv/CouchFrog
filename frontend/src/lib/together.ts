@@ -34,6 +34,39 @@ export async function watchShowWith(
 	}
 }
 
+/**
+ * Say who a film was watched with, of the day it was watched: the same as a
+ * diary day's. Marking a film watched asks nothing, so its page is where
+ * this is said. Answers the new list.
+ */
+export async function watchedFilmWith(
+	title: { id: number; name: string },
+	day: string,
+	current: Pick<Mate, 'id'>[]
+): Promise<Companion[] | null> {
+	const chosen = await peoplePicker.ask({
+		heading: `Watched ${title.name} with`,
+		purpose: 'together',
+		picked: current.map((c) => c.id),
+		confirm: 'Save',
+		allowNone: true
+	});
+	if (!chosen) return null;
+	try {
+		const { with: now } = await api.setDiaryWith({
+			title_id: title.id,
+			day,
+			film: true,
+			with: chosen.ids
+		});
+		toasts.push(now.length ? `Watched with ${namesOf(now)}` : 'Watched alone');
+		return now;
+	} catch (e) {
+		toasts.error(e);
+		return null;
+	}
+}
+
 /** "With Sam", "With Sam and Alex". */
 export function withLine(people: Pick<Mate, 'username' | 'display_name'>[]): string {
 	return people.length ? `With ${namesOf(people)}` : '';

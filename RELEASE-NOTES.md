@@ -11,7 +11,31 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-In progress.
+### Fixes
+
+- Covers show in every row on an iPhone and an iPad.
+- **A book's page on a phone and a tablet.** The book stands beside its
+  name, with its description and details under it.
+- A book's description and details sit with the book, on every screen.
+- A book's page opens faster, and so does a row of book covers.
+- **Say who you watched a film with, on its page.** On the day you watch
+  it the question stands under the buttons, and any day after it is in
+  the "…" menu.
+- A title's facts read clearly over a bright picture on a phone, and no
+  line of them ends in a stray dot.
+- A title's buttons are fewer: the shelf and the note are icons beside
+  the rest, and who keeps it here is a quiet line.
+- A show's seasons are listed once, where its episode ratings show.
+- The top bar and the Library's heading fit the narrowest phones.
+- A day's heading in Activity and a month's in the Diary cover what
+  scrolls under them.
+- "View more" stays on one line beside a long row name.
+- An empty Shelves page asks once for a new shelf.
+- The buttons on Home's hero are the size of every other button on a
+  phone.
+- **Airing on a phone starts with what is on.** Search, genre and kind
+  are behind Filters, which counts the ones you set.
+- Rate your library keeps the score, and Undo and Skip, on the screen.
 
 ## [2.3.0] — Mossy Frog — 2026-12-17
 

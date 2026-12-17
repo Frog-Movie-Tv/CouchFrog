@@ -605,7 +605,11 @@ part you are about to touch; change it when the code changes.
   watches are found by owner, title and day rather than by row id, because
   an undo puts a watch back as a new row; `WatchRecord.with` carries the
   names through undo. Off in Settings (`Wants::together`) takes an account
-  out of everyone's picker.
+  out of everyone's picker. Marking a film watched asks nothing since
+  2.3.0, so a film's company is said afterwards: on its page
+  (`together.ts`'s `watchedFilmWith`, the line under the buttons on the day
+  it was watched and the "…" menu any day after, for its last dated watch)
+  or on the Diary's entry. Both are `PUT /api/diary/with`.
 - **Events** (`backend/src/events/`, `EventHero.svelte`,
   `AdminEvents.svelte`). A countdown on Home to one title's release. An
   administrator makes one in Administration → Events by picking a film or
@@ -653,6 +657,9 @@ part you are about to touch; change it when the code changes.
   hour and reads "Usually 09:00": a habit, never shown as its time and never
   announced. Broadcasters and the Chinese and Indian streamers vary show to
   show and are left out.
+  On a phone the search, the genre and the kinds wait behind a Filters
+  button beside the week's line (`filtersOpen`, with a count of those set),
+  so the days start two rows higher; whose shows and the week stay out.
 
 - **Ratings** (`backend/src/ratings.rs`) sit in `title_rating` on Frog's own
   title, matched only by provider id. MDBList's free tier is 1,000 requests a
@@ -984,11 +991,27 @@ part you are about to touch; change it when the code changes.
   thick as its page count says, in a light of its cover's colour
   (`.book-light`) instead of a stretched copy of the cover. The owner chose
   this over the ledge version on 2026-12-16. The 3D needs `preserve-3d`, so
-  nothing on the book may carry a `filter`, which flattens it. Films,
-  shows and manga keep their poster. A Hardcover book also lists its
-  series in reading order under the description, one book per place
-  (`hardcover::series_books`: Hardcover files every edition, translation
-  and audio drama under a series).
+  nothing on the book may carry a `filter`, which flattens it. The book is
+  only two faces, the pages first and the cover last in the markup, and
+  never fades in: where a browser flattens it (Playwright's WebKit does)
+  the cover is still what is drawn on top. A back cover, out of sight at
+  these angles, was drawn over the front there. Films,
+  shows and manga keep their poster. A book's hero is a grid of its own
+  (`.hero.book`): the book, then its name, buttons and description in one
+  column, then its Information as a panel where the screen is 1100 wide
+  or more, and under both, two across, on a tablet. A book has no Details
+  section. On a phone the words leave their column (`display: contents`)
+  so the name, author and score stand beside the book and the rest runs
+  the screen's width; the fourth row beside the book is `1fr`, or the
+  book's height was spread between the lines. The server names the cover
+  in the page's head (`seo::first_pictures`, `Head.cover`) with the very
+  `sizes` `BookCover` is given, so keep the two the same. A Hardcover
+  book also lists its series in reading order under the hero, one book
+  per place (`hardcover::series_books`: Hardcover files every edition,
+  translation and audio drama under a series). Playwright's WebKit on
+  Windows draws no 3D at all, so check the turned book in Chromium
+  (`chromium.launch({ channel: 'msedge' })`) and layout and pictures in
+  WebKit.
 - **Administration → Database is read only and keeps secrets back**
   (`backend/src/dbview.rs`). A new column named with hash, secret, token,
   key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
@@ -1147,9 +1170,16 @@ part you are about to touch; change it when the code changes.
   asked for at `w154`, `w185`, `w300` or `w342` is made that wide and kept
   under its own key (`anilist/…@342`, about a fifth of the weight); the
   cover as AniList sends it is not kept for that. A card offers its poster
-  at `w185` and `w342` (`Poster.svelte`, `srcset` with `sizes="auto"`), and
-  the browser takes the one its width and screen need: a phone's card is
-  104 across. Any other PNG over `HEAVY_PNG` with nothing
+  at `w185` and `w342` (`Poster.svelte`, `srcset` with its `sizes` written
+  out), and the browser takes the one its width and screen need: a phone's
+  card is 104 across. Never `sizes="auto"`: Safari takes it on a lazy
+  picture as a failed one and fires `error` before asking for anything,
+  so on iPhones every card under the first row drew its name instead of
+  its cover (2.3.0). A card's first `error` now only drops the `srcset`
+  and asks again by `src`. Hardcover keeps a cover in one size, as it was
+  uploaded (up to 865 kB in the dev cache), so its covers are fitted the
+  same way, at every size up to `w780` (`images::fitted`, key
+  `hardcover/…@342`). Any other PNG over `HEAVY_PNG` with nothing
   see-through in it becomes a JPEG when it is fetched, and one kept from
   before the first time it is asked for again (`LOOKED_AT` keeps that to
   once per run). Logos keep their transparency and are left alone. The work
@@ -1322,6 +1352,18 @@ part you are about to touch; change it when the code changes.
   day already behind us is not shown. Crew has an order of its own
   (`models::CREDITED`), because TMDB lists crew by department and a
   composer could stand before the director.
+- **A title's hero is few buttons and plain words** (`routes/t/[id]`,
+  `KeepersLine.svelte`, `EpisodeBoard.svelte`). The shelf and the note are
+  icons at every size (on a phone they are in the "…" menu), and who keeps
+  a title here is a line of words, never capsules: nothing there can be
+  pressed. The facts under the name carry their dot in their own left
+  margin, which the line's edge clips (`.meta-flow`), so a wrapped line
+  never starts or ends with one. Under 760 px the picture's shade comes up
+  from the bottom, since the words run its whole width there, and the small
+  words over a picture keep a text shadow. A show's season progress rows
+  stand in only where the episode ratings grid is not drawn; the grid
+  already says what is watched. Under 360 px the top bar shows the mascot
+  without the name.
 - **A title's page keeps its shape while it loads** (`routes/t/[id]`). The
   waiting page is as tall as the screen (`.waiting`), or the footer stood in
   view and was pushed away when the title came; and the logo's heading is as
@@ -1677,6 +1719,12 @@ part you are about to touch; change it when the code changes.
   Measured on 2026-11-17 with 611 titles (release build, 450 of them copies
   of real titles without episodes): the whole library answers in 92–117 ms
   (112 kB) and dealing takes under 1 ms, so reading it whole stays.
+  The pile's height is the screen less what stands around it (`.table`:
+  480 px on a computer, 470 on a phone, both measured 2026-12-17), so the
+  deck is never scrolled to be used. When the bar, the heading or the tabs
+  change height, measure again: the numbers had drifted by 60 px and Undo
+  and Skip sat under the tabs. A phone under about 700 px tall keeps the
+  score and slider in view and Undo and Skip a short scroll away.
 - **New Home rows** reach saved layouts once, through `homeRowsSeen` in
   `lib/settings.svelte.ts`. Add the id to `HOME_ROWS` and to the default list.
 

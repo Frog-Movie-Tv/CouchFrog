@@ -139,10 +139,13 @@
 		}
 	}
 
+	/* The heading wraps, never the link beside it. */
 	.tools {
+		flex: none;
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		white-space: nowrap;
 	}
 
 	.arrows {

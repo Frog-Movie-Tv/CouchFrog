@@ -776,9 +776,11 @@
 	   always on screen: the deck is never scrolled to be used. */
 	/* The cards under the top one sit up to two places lower (`placed`), so
 	   the pile keeps that much room under it for the stars and buttons. */
+	/* 480 is what stands around the pile on a computer, measured: with 420
+	   Undo and Skip were under the screen's edge at 800 px tall. */
 	.table {
 		position: relative;
-		height: clamp(300px, calc(100dvh - 420px), 560px);
+		height: clamp(300px, calc(100dvh - 480px), 560px);
 		margin-bottom: 46px;
 	}
 
@@ -1199,23 +1201,34 @@
 		gap: 12px;
 	}
 
+	/* A phone: what stands around the pile was measured at 455 px with the
+	   bar, the heading, the scores, Undo and Skip and the tabs, so 470 here.
+	   The 450 before went with a taller heading, and Undo and Skip sat under
+	   the tabs on every phone. On the shortest
+	   screens the pile keeps 236 px, which leaves the score and its slider
+	   above the tabs and Undo and Skip one short scroll away. */
 	@media (max-width: 600px) {
 		.page-head {
 			flex-wrap: nowrap;
 			align-items: center;
+			margin-bottom: 14px;
 		}
 
 		.page-head h1 {
-			font-size: 1.5rem;
+			font-size: 1.35rem;
+		}
+
+		.sub {
+			margin-top: 2px;
 		}
 
 		.table {
-			height: clamp(270px, calc(100dvh - 450px), 520px);
+			height: clamp(236px, calc(100dvh - 470px), 520px);
 			margin-bottom: 42px;
 		}
 
 		.progress {
-			margin-bottom: 16px;
+			margin-bottom: 12px;
 		}
 
 		.body {

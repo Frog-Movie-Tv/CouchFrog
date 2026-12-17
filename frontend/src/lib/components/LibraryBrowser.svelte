@@ -1103,6 +1103,22 @@
 
 	/* On a phone both halves and the tools share one line: the names come
 	   down a size and Edit keeps only its pencil, so nothing runs under. */
+	/* The narrowest phones (320 across, or a larger one zoomed in): one size
+	   further down, or the "…" was pushed off the screen. */
+	@media (max-width: 360px) {
+		.lib-head .halves {
+			gap: 10px;
+		}
+
+		.lib-head .halves a {
+			font-size: 1.3rem;
+		}
+
+		.head-tools {
+			gap: 6px;
+		}
+	}
+
 	@media (max-width: 520px) {
 		.halves {
 			gap: 14px;

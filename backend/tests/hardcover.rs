@@ -168,6 +168,19 @@ async fn ol_isbn(State(sites): State<Sites>, Path(isbn): Path<String>) -> Respon
     StatusCode::NOT_FOUND.into_response()
 }
 
+/// A cover as a reader uploaded it: far larger than any card.
+async fn cover(State(sites): State<Sites>) -> Response {
+    sites.heard("hardcover:cover".into());
+    let mut picture = image::RgbImage::new(1200, 1800);
+    for (x, y, pixel) in picture.enumerate_pixels_mut() {
+        *pixel = image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8]);
+    }
+    let mut bytes = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 90);
+    picture.write_with_encoder(encoder).unwrap();
+    ([(axum::http::header::CONTENT_TYPE, "image/jpeg")], bytes).into_response()
+}
+
 struct Harness {
     state: AppState,
     sites: Sites,
@@ -182,6 +195,7 @@ impl Harness {
             .route("/search.json", get(ol_search))
             .route("/works/{key}", get(ol_work))
             .route("/isbn/{isbn}", get(ol_isbn))
+            .route("/edition/7/cover.jpg", get(cover))
             .with_state(sites.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -360,4 +374,35 @@ async fn a_book_hardcover_does_not_have_is_not_found() {
     let h = Harness::new().await;
     let (status, _) = h.get("/api/titles/hardcover/999").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_cover_comes_as_wide_as_it_was_asked_for() {
+    let h = Harness::new().await;
+    let ask = |path: &'static str| {
+        let state = h.state.clone();
+        async move {
+            let req = Request::builder().uri(path).body(Body::empty()).unwrap();
+            let res = frog::routes::router(state).oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{path}");
+            res.into_body().collect().await.unwrap().to_bytes()
+        }
+    };
+    let small = ask("/img/w185/hardcover/edition/7/cover.jpg").await;
+    let card = image::load_from_memory(&small).unwrap();
+    assert_eq!((card.width(), card.height()), (185, 277));
+
+    let whole = ask("/img/original/hardcover/edition/7/cover.jpg").await;
+    assert_eq!(image::load_from_memory(&whole).unwrap().width(), 1200);
+    assert!(
+        small.len() * 10 < whole.len(),
+        "{} of {}",
+        small.len(),
+        whole.len()
+    );
+
+    // Kept at that width: asked for again, Hardcover is not.
+    let before = h.sites.asked("hardcover:cover");
+    ask("/img/w185/hardcover/edition/7/cover.jpg").await;
+    assert_eq!(h.sites.asked("hardcover:cover"), before);
 }
