@@ -31,6 +31,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   scrolls under them.
 - "View more" stays on one line beside a long row name.
 - An empty Shelves page asks once for a new shelf.
+- The buttons on Home's hero are the size of every other button on a
+  phone.
 
 ## [2.3.0] — Mossy Frog — 2026-12-17
 

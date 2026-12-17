@@ -955,6 +955,19 @@
 			max-height: 120px;
 		}
 
+		/* A phone's hero is the whole screen wide: its buttons are the size
+		   of every other button there, not a television's. */
+		.hero-actions {
+			gap: 8px;
+		}
+
+		.hero-actions .btn.primary,
+		.hero-actions .btn.on-picture {
+			min-height: 44px;
+			padding: 0 18px;
+			font-size: 0.9rem;
+		}
+
 		.controls {
 			left: 0;
 			right: 0;
