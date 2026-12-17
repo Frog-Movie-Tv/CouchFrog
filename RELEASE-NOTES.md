@@ -33,6 +33,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - An empty Shelves page asks once for a new shelf.
 - The buttons on Home's hero are the size of every other button on a
   phone.
+- **Airing on a phone starts with what is on.** Search, genre and kind
+  are behind Filters, which counts the ones you set.
+- Rate your library keeps the score, and Undo and Skip, on the screen.
 
 ## [2.3.0] — Mossy Frog — 2026-12-17
 

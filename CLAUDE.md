@@ -657,6 +657,9 @@ part you are about to touch; change it when the code changes.
   hour and reads "Usually 09:00": a habit, never shown as its time and never
   announced. Broadcasters and the Chinese and Indian streamers vary show to
   show and are left out.
+  On a phone the search, the genre and the kinds wait behind a Filters
+  button beside the week's line (`filtersOpen`, with a count of those set),
+  so the days start two rows higher; whose shows and the week stay out.
 
 - **Ratings** (`backend/src/ratings.rs`) sit in `title_rating` on Frog's own
   title, matched only by provider id. MDBList's free tier is 1,000 requests a
@@ -1716,6 +1719,12 @@ part you are about to touch; change it when the code changes.
   Measured on 2026-11-17 with 611 titles (release build, 450 of them copies
   of real titles without episodes): the whole library answers in 92–117 ms
   (112 kB) and dealing takes under 1 ms, so reading it whole stays.
+  The pile's height is the screen less what stands around it (`.table`:
+  480 px on a computer, 470 on a phone, both measured 2026-12-17), so the
+  deck is never scrolled to be used. When the bar, the heading or the tabs
+  change height, measure again: the numbers had drifted by 60 px and Undo
+  and Skip sat under the tabs. A phone under about 700 px tall keeps the
+  score and slider in view and Undo and Skip a short scroll away.
 - **New Home rows** reach saved layouts once, through `homeRowsSeen` in
   `lib/settings.svelte.ts`. Add the id to `HOME_ROWS` and to the default list.
 
