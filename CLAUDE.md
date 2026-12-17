@@ -710,7 +710,7 @@ part you are about to touch; change it when the code changes.
   as one word (`run_together`), since TMDB finds "likeme" only by that.
   Open Library is asked in plain words (`openlibrary::plain`): its search
   is Solr's, and a colon, bracket or quote in a name answered nothing.
-- **Search's All is one list, ranked in one place** (`ranking.rs`,
+- **Search's All is ranked in one place, and stands in parts** (`ranking.rs`,
   `lib/search-merge.ts`). TMDB, AniList and Open Library are still asked
   apart, so a slow one never holds the others, but each route marks its
   items with `ranking::score` (`SearchItem.rank`): the name first (the
@@ -729,6 +729,21 @@ part you are about to touch; change it when the code changes.
   which is TMDB's own time. From `results` the list takes films and shows
   only: a book or manga Frog already keeps comes back there too, and would
   be a second card beside its own source's.
+  Since 2026-12-17 what is read stands apart from what is watched (the
+  owner's call: a mark in a card's corner did not tell a book from a film).
+  Films, shows and anime are the ranked grid, "Films and shows"; books and
+  manga are each a row of twelve with See all, drawn as books (`Poster`'s
+  `book`, `BookCover`'s `card`: the title page's book, thinner, still until
+  the pointer or the keyboard comes, standing on the lower edge of a
+  poster's 2:3 room so covers of different shapes share one shelf). The
+  Books and Manga tabs draw the same cards in a grid. `partOrder` puts
+  first the part that holds the best named title, so a book searched by
+  its name opens the page and "dune" still opens with the film; after the
+  2.5 s the parts on screen stand and a late one goes under them. With a
+  row under it the grid opens with twelve cards (`TOP_BRIEF`), not thirty,
+  decided in the same step so cards never leave under someone scrolling.
+  The book's class as a card is `.listed`: `.card` is `app.css`'s panel,
+  and it drew a border round every book.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
@@ -1593,6 +1608,12 @@ part you are about to touch; change it when the code changes.
   "Hardcover refused a query" (a field was renamed: compare `BOOK` and
   `SEARCH` in `hardcover.rs` with docs.hardcover.app). Search still works
   meanwhile, from Open Library.
+  **A book that is missing on the live site: check the key is on the
+  server first.** On 2026-12-17 production answered every book from Open
+  Library (no `hardcover_id` on any result of `/api/search/books`), and
+  This Immortal Heart, out in 2026, could not be found: Open Library keeps
+  it with no cover, and a book search lists only works with one. The key
+  goes in `/opt/frog/production/.env`.
 - **Books** (`openlibrary/`, `adaptations.rs`, `bookshelf.rs`,
   `LibraryBrowser` with `books`). Open Library's works, English only: a
   work counts when it has an English edition, or lists no language and has

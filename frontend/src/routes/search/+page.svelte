@@ -3,7 +3,7 @@
 	import { sameTitle, titleHref, titleKey } from '#lib/titles';
 	import { untrack } from 'svelte';
 	import { address, keepInAddress } from '#lib/address';
-	import { settle } from '#lib/search-merge';
+	import { partOrder, settle } from '#lib/search-merge';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, frogId, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
@@ -674,11 +674,13 @@
 	});
 	const asking = $derived(!!q || filterCount > 0);
 
-	// --- All: one list, best first, whoever answered -----------------------
+	// --- All: what is watched, and what is read, each in its part ----------
 	// The server marks every title on one scale (`rank`), and the sources
-	// answer apart. Films and shows are drawn the moment TMDB answers, as
-	// they always were; AniList's and Open Library's answers are placed by
-	// `settle`, which keeps the first rows still and ranks the rest.
+	// answer apart. Films, shows and anime are one list, best first: drawn
+	// the moment TMDB answers, with AniList's anime placed by `settle`,
+	// which keeps the first rows still and ranks the rest. Books and manga
+	// each stand in a row of their own, drawn as books, and `partOrder`
+	// puts the part that holds the named title first.
 	/** How long after typing pauses a late answer may still rearrange what
 	 *  is under the first rows. After it, someone may be scrolling. */
 	const TOP_SETTLES = 2500;
@@ -686,6 +688,9 @@
 	const TOP_STILL = 12;
 	/** Cards the list opens with; Show more brings the rest. */
 	const TOP_FIRST = 30;
+	/** And with a row of books or manga standing under it: the grid is long
+	 *  and a row is short, so two rows on a wide screen and then the row. */
+	const TOP_BRIEF = 12;
 	let calm = $state(false);
 	let topOpen = $state(false);
 	$effect(() => {
@@ -696,7 +701,8 @@
 		const timer = setTimeout(() => (calm = true), MORE_PAUSE + TOP_SETTLES);
 		return () => clearTimeout(timer);
 	});
-	/** Every title found for these words, by any source that has answered. */
+	/** Every film, show and anime found for these words, by any source
+	 *  that has answered. */
 	const everyTitle = $derived.by(() => {
 		const out: SearchItem[] = [];
 		if (resultsFor === q) {
@@ -708,11 +714,13 @@
 			}
 		}
 		if (q && moreFor === q) {
-			out.push(...(more.anime ?? []).filter((i) => fits(i, 'anime')), ...manga);
+			out.push(...(more.anime ?? []).filter((i) => fits(i, 'anime')));
 		}
-		if (q && booksFor === q) out.push(...booksShown);
 		return out;
 	});
+	/** Books and manga found for these words, for their rows in All. */
+	const allBooks = $derived(q && booksFor === q ? booksShown : []);
+	const allManga = $derived(q && moreFor === q ? manga : []);
 	const allIn = $derived(
 		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
 	);
@@ -736,7 +744,43 @@
 			topFor = words;
 		});
 	});
-	const topShown = $derived(topFor !== q ? [] : topOpen ? top : top.slice(0, TOP_FIRST));
+	let topBrief = $state(false);
+	const topOpens = $derived(topBrief ? TOP_BRIEF : TOP_FIRST);
+	const topShown = $derived(topFor !== q ? [] : topOpen ? top : top.slice(0, topOpens));
+
+	type PartId = 'watch' | 'books' | 'manga';
+	const inPart = (id: PartId) =>
+		id === 'watch' ? (topFor === q ? top : []) : id === 'books' ? allBooks : allManga;
+	let standing = $state<PartId[]>([]);
+	let standingFor = $state<string | null>(null);
+	$effect(() => {
+		const words = q;
+		const still = calm;
+		// A sort other than Best match ranks nothing, so the usual order stands.
+		const byRank = sort === 'best';
+		const best = (items: SearchItem[]) =>
+			items.length ? (byRank ? Math.max(...items.map((i) => i.rank ?? 0)) : 0) : null;
+		const found = (['watch', 'books', 'manga'] as PartId[]).map((id) => ({
+			id,
+			best: best(inPart(id))
+		}));
+		untrack(() => {
+			const fresh = standingFor !== words;
+			const next = partOrder(fresh ? [] : standing, found, still) as PartId[];
+			// How much of the grid opens is settled with the order, and stands
+			// with it: cards do not leave under someone who is scrolling.
+			if (fresh || !still) {
+				const at = next.indexOf('watch');
+				topBrief = at !== -1 && at < next.length - 1;
+			}
+			standing = next;
+			standingFor = words;
+		});
+	});
+	/** The parts to draw now: never one whose answers have just gone. */
+	const partsNow = $derived(
+		(standingFor === q ? standing : []).filter((id) => inPart(id).length > 0)
+	);
 
 	/** Manga, people, characters and studios are found by name; filters
 	 *  alone only find films, shows and anime. */
@@ -860,7 +904,8 @@
 	<div class="result">
 		<Poster
 			{first}
-			kindBadge
+			book={isReading(item.kind)}
+			kindBadge={!isReading(item.kind)}
 			menu={menuOf(item)}
 			kind={item.kind}
 			ref={item}
@@ -960,6 +1005,17 @@
 	{:else if id === 'people' && !moreReadyNow}
 		<RailSkeleton />
 	{/if}
+{/snippet}
+
+{#snippet shelf(id: 'books' | 'manga')}
+	{@const items = id === 'books' ? allBooks : allManga}
+	{#snippet more12()}{@render seeAll(id)}{/snippet}
+	<Rail title={id === 'books' ? 'Books' : 'Manga'} action={items.length > 12 ? more12 : undefined}>
+		{#each items.slice(0, 12) as item, i (titleKey(item))}{@render titleCard(
+				item,
+				i < FIRST
+			)}{/each}
+	</Rail>
 {/snippet}
 
 {#snippet showMore()}
@@ -1250,29 +1306,35 @@
 				/>
 			{:else if tab === 'all'}
 				{#if personFirst}{@render section('people', 'People')}{/if}
-				{#if topShown.length}
-					<section class="top" aria-label="Titles">
-						<Grid>
-							{#each topShown.slice(0, FIRST) as item (titleKey(item))}
-								{@render titleCard(item, true)}
-							{/each}
-							{#each eights(topShown) as group, at (at)}
-								<Later>
-									{#each group as item (titleKey(item))}{@render titleCard(item)}{/each}
-								</Later>
-							{/each}
-						</Grid>
-						{#if !topOpen && top.length > TOP_FIRST}
-							<div class="more-row">
-								<button class="btn" onclick={() => (topOpen = true)}>
-									Show all {top.length} titles
-								</button>
-							</div>
-						{:else}
-							{@render showMore()}
-						{/if}
-					</section>
-				{:else if loading || !allIn}
+				{#each partsNow as part (part)}
+					{#if part !== 'watch'}
+						{@render shelf(part)}
+					{:else}
+						<section class="top" aria-labelledby="watch-part">
+							<div class="section-head"><h2 id="watch-part">Films and shows</h2></div>
+							<Grid>
+								{#each topShown.slice(0, FIRST) as item (titleKey(item))}
+									{@render titleCard(item, true)}
+								{/each}
+								{#each eights(topShown) as group, at (at)}
+									<Later>
+										{#each group as item (titleKey(item))}{@render titleCard(item)}{/each}
+									</Later>
+								{/each}
+							</Grid>
+							{#if !topOpen && top.length > topOpens}
+								<div class="more-row">
+									<button class="btn" onclick={() => (topOpen = true)}>
+										Show all {top.length} titles
+									</button>
+								</div>
+							{:else}
+								{@render showMore()}
+							{/if}
+						</section>
+					{/if}
+				{/each}
+				{#if !partsNow.length && (loading || !allIn)}
 					<Spinner label="Searching" />
 				{/if}
 				{#if booksPending && !counts.books}<p class="faint still">Books still loading…</p>{/if}

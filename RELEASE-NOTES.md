@@ -13,6 +13,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- Search keeps films and shows, books and manga apart, each under its own
+  heading. The one that holds the title you named comes first.
+- Books and manga in search are drawn as books: the cover on the front, its
+  pages along the side.
+
 ## [2.3.1] — Mossy Frog — 2026-12-17
 
 A few improvements and fixes.

@@ -8,6 +8,9 @@
  * `ranked` puts what has arrived in order, and `settle` decides where a
  * late answer goes once a list is already on screen.
  *
+ * What is watched and what is read stand apart on the page (films and
+ * shows, books, manga), and `partOrder` says which part comes first.
+ *
  * Plain functions on keys and numbers, so the tests run them without a page.
  */
 
@@ -82,4 +85,34 @@ export function settle(shown: string[], found: Placed[], still = Infinity): stri
 		return [...head, ...under, ...rest.filter((key) => !onScreen[key])];
 	}
 	return [...head, ...rest];
+}
+
+/** One part of All: films and shows, books or manga. */
+export interface Part {
+	id: string;
+	/** Its best answer's rank, or null while it has none to show. */
+	best: number | null;
+}
+
+/**
+ * The parts of All that have something to show, in the order they stand.
+ *
+ * `parts` come in their usual order, films and shows first. A part that
+ * holds the title that was named (`NAMED`) goes ahead of those that only
+ * hold words in common, the better name first: a book searched by its name
+ * is the first thing on the page, and "dune" still opens with the film.
+ *
+ * `still` is for once someone may be scrolling: the parts on screen
+ * (`shown`) keep their places, and one that answers late goes under them.
+ */
+export function partOrder(shown: string[], parts: Part[], still = false): string[] {
+	const there = parts.filter((p) => p.best !== null);
+	const named = there
+		.filter((p) => (p.best ?? 0) >= NAMED)
+		.sort((a, b) => (b.best ?? 0) - (a.best ?? 0));
+	const rest = there.filter((p) => (p.best ?? 0) < NAMED);
+	const now = [...named, ...rest].map((p) => p.id);
+	if (!still) return now;
+	const kept = shown.filter((id) => now.includes(id));
+	return [...kept, ...now.filter((id) => !kept.includes(id))];
 }

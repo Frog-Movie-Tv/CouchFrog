@@ -2,6 +2,9 @@
 	A book's cover as the book itself: the cover on the front, its pages along
 	the side, a shadow under it. It turns in when the page opens and towards
 	the reader under the pointer. How thick it is follows its pages.
+
+	As a `card` it is the same book in a list of many: thinner, standing still
+	until the pointer comes, its picture asked for only near the screen.
 -->
 <script lang="ts">
 	interface Props {
@@ -12,14 +15,41 @@
 		pages?: number | null;
 		/** How wide it is drawn, for choosing between `srcset`'s pictures. */
 		sizes?: string;
+		/** One of many in a list: small, still, and no words of its own. */
+		card?: boolean;
+		/** A card in a list's first row: its picture is asked for at once. */
+		first?: boolean;
 	}
 
-	let { src, srcset, name, author = null, pages = null, sizes = '240px' }: Props = $props();
+	let {
+		src,
+		srcset,
+		name,
+		author = null,
+		pages = null,
+		sizes = '240px',
+		card = false,
+		first = false
+	}: Props = $props();
 
-	/** A paperback of 100 pages is a thin book, one of 1,000 a brick. */
-	const thick = $derived(Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18))));
+	/** A paperback of 100 pages is a thin book, one of 1,000 a brick. A card
+	 *  is a third as wide as the page's book, and as much thinner. */
+	const thick = $derived(
+		card ? 13 : Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18)))
+	);
 
 	let failed = $state(false);
+	let loaded = $state(false);
+
+	/** Asked for by its one address after a first failure: a browser can
+	 *  call a picture failed while still choosing between `srcset`'s sizes
+	 *  (Safari did, for lazy pictures), before it asked for any. */
+	let single = $state(false);
+
+	function missed() {
+		if (srcset && !single) single = true;
+		else failed = true;
+	}
 
 	/** A cover's own shape, read once it loads: a hardback is not a
 	 *  paperback, and cutting either to 2:3 zoomed the cover in. Held
@@ -28,7 +58,11 @@
 
 	function shape(pic: HTMLImageElement) {
 		if (!pic.naturalWidth || !pic.naturalHeight) return;
-		ratio = Math.min(1, Math.max(0.55, pic.naturalWidth / pic.naturalHeight));
+		loaded = true;
+		// In a list every book stands in a slot of 2:3, so a card is never
+		// taller than that; a slimmer cover loses a sliver at its sides.
+		const slimmest = card ? 2 / 3 : 0.55;
+		ratio = Math.min(1, Math.max(slimmest, pic.naturalWidth / pic.naturalHeight));
 	}
 
 	/** A cover the browser already has is there before its `load` is heard. */
@@ -37,7 +71,7 @@
 	}
 </script>
 
-<div class="book" style:--thick="{thick}px" style:--ratio={ratio}>
+<div class="book" class:listed={card} style:--thick="{thick}px" style:--ratio={ratio}>
 	<span class="floor" aria-hidden="true"></span>
 	<!-- The pages first and the cover last: drawn in that order the cover is
 	     on top even where a browser flattens the book instead of turning it.
@@ -47,15 +81,23 @@
 		<span class="pages" aria-hidden="true"></span>
 		<div class="front">
 			{#if src && !failed}
+				{#if card && !loaded}
+					<!-- A slow cover leaves the card saying which book it is. -->
+					<div class="plain waiting" aria-hidden="true">
+						<span class="plain-name">{name}</span>
+					</div>
+				{/if}
 				<img
 					{src}
-					{srcset}
-					sizes={srcset ? sizes : undefined}
-					alt="Cover of {name}"
-					fetchpriority="high"
+					srcset={single ? undefined : srcset}
+					sizes={srcset && !single ? sizes : undefined}
+					alt={card ? '' : `Cover of ${name}`}
+					loading={card && !first ? 'lazy' : 'eager'}
+					fetchpriority={card && !first ? undefined : 'high'}
+					decoding={card ? 'async' : undefined}
 					use:known
 					onload={(e) => shape(e.currentTarget as HTMLImageElement)}
-					onerror={() => (failed = true)}
+					onerror={missed}
 				/>
 			{:else}
 				<!-- No cover: a plain cloth one with the name set on it. -->
@@ -239,6 +281,83 @@
 		opacity: 0.8;
 	}
 
+	/* --- As a card in a list ------------------------------------------- */
+
+	.listed {
+		perspective: 1100px;
+	}
+
+	/* Many stand side by side, so none turns in or shines on arriving; the
+	   one under the pointer, or held by the keyboard, turns to the reader. */
+	.listed .turn {
+		transform: rotateY(-21deg) rotateX(2deg);
+		transition-duration: 420ms;
+		animation: none;
+	}
+
+	.listed .sheen,
+	.listed .floor {
+		animation: none;
+	}
+
+	.listed .floor {
+		bottom: -5%;
+		height: 7%;
+		filter: blur(4px);
+		transition-duration: 420ms;
+	}
+
+	.listed:hover .turn,
+	:global(a:is(:hover, :focus-visible)) .listed .turn {
+		transform: rotateY(-7deg) rotateX(1deg) translateZ(6px);
+	}
+
+	.listed:hover .sheen,
+	:global(a:is(:hover, :focus-visible)) .listed .sheen {
+		animation: sweep 900ms ease-out;
+	}
+
+	.listed .plain {
+		padding: 14% 10% 12% 15%;
+	}
+
+	.listed .plain-name {
+		font-size: 0.86rem;
+		line-height: 1.2;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 5;
+		line-clamp: 5;
+		overflow: hidden;
+	}
+
+	.listed .plain-author {
+		font-size: 0.6rem;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+
+	/* Under the cover, and only once it has kept you waiting. */
+	.plain.waiting {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		animation: cover-waits 260ms ease-out 500ms forwards;
+	}
+
+	.listed img {
+		position: relative;
+	}
+
+	@keyframes cover-waits {
+		to {
+			opacity: 1;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.turn,
 		.sheen,
@@ -254,6 +373,21 @@
 
 		.book:hover .turn {
 			transform: rotateY(-24deg) rotateX(3deg);
+		}
+
+		.listed:hover .turn,
+		:global(a:is(:hover, :focus-visible)) .listed .turn {
+			transform: rotateY(-21deg) rotateX(2deg);
+		}
+
+		.listed:hover .sheen,
+		:global(a:is(:hover, :focus-visible)) .listed .sheen,
+		.plain.waiting {
+			animation: none;
+		}
+
+		.plain.waiting {
+			opacity: 1;
 		}
 	}
 </style>
