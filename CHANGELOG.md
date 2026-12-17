@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.3.1](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.0...v2.3.1) (2026-12-17)
+
+
+### Fixes
+
+* **books:** a book's page on phones and tablets, with its description beside the book ([fef8a03](https://github.com/Frog-Movie-Tv/CouchFrog/commit/fef8a03a9e4824473800f546702ce04e82e8f554))
+* **home:** the hero's buttons at the normal size on a phone ([6003f8f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/6003f8facf20831d530a76adb798d65782bdf643))
+* **phone:** Airing starts with what is on, and Rate keeps its controls on screen ([72c9efe](https://github.com/Frog-Movie-Tv/CouchFrog/commit/72c9efe96d9697c1aad6e152576061fecfb5f570))
+* **posters:** covers load on iPhones and iPads again ([d295e4b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d295e4b9e54fb56a3052239ce8926881d3e94eea))
+* **titles:** say who a film was watched with, and a calmer title page on phones ([232bdfd](https://github.com/Frog-Movie-Tv/CouchFrog/commit/232bdfd05948fc0cbfa7b2f0b20cac7bf42f36a2))
+
 ## [2.3.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.2.0...v2.3.0) (2026-12-17)
 
 
