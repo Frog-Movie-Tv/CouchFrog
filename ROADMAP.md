@@ -105,6 +105,12 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## Known issues
 
+- **A book that is not out yet is not found without Hardcover.** Open
+  Library keeps such a book (This Immortal Heart, 2026) with no cover, no
+  language and no readers, and a book search lists only works with a cover.
+  With `HARDCOVER_TOKEN` set it is found. Listing a coverless work that is
+  named exactly and new would need an exception in `sift`, `literature`
+  and the book index.
 - **chrono and chrono-tz are marked unmaintained** (RUSTSEC-2026-0543,
   RUSTSEC-2026-0555). No fixed release exists; moving off them is its own
   piece of work, wherever dates and zones are read.

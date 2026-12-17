@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NAMED, ranked, settle } from '../src/lib/search-merge.ts';
+import { NAMED, partOrder, ranked, settle } from '../src/lib/search-merge.ts';
 
 const at = (key, rank) => ({ key, rank });
 
@@ -93,4 +93,41 @@ test('a named title that comes late joins the rows that stand', () => {
 	const shown = ['f1', 'f2', 'f3'];
 	const found = [at('f1', NAMED + 200), at('f2', 400), at('f3', 300), at('book', NAMED + 100)];
 	assert.deepEqual(settle(shown, found, 2), ['f1', 'book', 'f2', 'f3']);
+});
+
+const part = (id, best) => ({ id, best });
+
+test('films and shows come first when nothing was named', () => {
+	const parts = [part('watch', 640), part('books', 910), part('manga', 300)];
+	assert.deepEqual(partOrder([], parts), ['watch', 'books', 'manga']);
+});
+
+test('a part with nothing to show is left out', () => {
+	const parts = [part('watch', null), part('books', 400), part('manga', null)];
+	assert.deepEqual(partOrder([], parts), ['books']);
+});
+
+test('the part that holds the named title comes first', () => {
+	const parts = [part('watch', 420), part('books', NAMED + 60), part('manga', null)];
+	assert.deepEqual(partOrder([], parts), ['books', 'watch']);
+});
+
+test('two named parts stand by rank, and equal ones in their usual order', () => {
+	const dune = [part('watch', NAMED + 261), part('books', NAMED + 250), part('manga', 80)];
+	assert.deepEqual(partOrder([], dune), ['watch', 'books', 'manga']);
+	const onePiece = [part('watch', NAMED + 90), part('books', 10), part('manga', NAMED + 200)];
+	assert.deepEqual(partOrder([], onePiece), ['manga', 'watch', 'books']);
+	const level = [part('watch', NAMED), part('books', NAMED), part('manga', NAMED)];
+	assert.deepEqual(partOrder([], level), ['watch', 'books', 'manga']);
+});
+
+test('once the page stands, a late part goes under what is shown', () => {
+	const parts = [part('watch', 420), part('books', NAMED + 60), part('manga', 90)];
+	// While the answers still come in, the named book takes the top.
+	assert.deepEqual(partOrder(['watch'], parts), ['books', 'watch', 'manga']);
+	// After that nothing on screen moves.
+	assert.deepEqual(partOrder(['watch'], parts, true), ['watch', 'books', 'manga']);
+	// A part that lost its answers leaves, and the rest keep their order.
+	const fewer = [part('watch', null), part('books', NAMED + 60), part('manga', 90)];
+	assert.deepEqual(partOrder(['watch', 'manga', 'books'], fewer, true), ['manga', 'books']);
 });

@@ -2,6 +2,7 @@
 	import { img } from '#lib/api';
 	import Score from './Score.svelte';
 	import Icon from './Icon.svelte';
+	import BookCover from './BookCover.svelte';
 	import { formatScore } from '#lib/format';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { morph as opened } from '#lib/morph.svelte';
@@ -54,6 +55,12 @@
 		 * page is judged by.
 		 */
 		first?: boolean;
+		/**
+		 * Drawn as the book it is (`BookCover`), for a list where what is
+		 * read stands apart from what is watched. The book carries nothing
+		 * on its cover: no badge, score, tag, bar or tick.
+		 */
+		book?: boolean;
 	}
 
 	let {
@@ -79,6 +86,7 @@
 		tag = null,
 		where = null,
 		first = false,
+		book = false,
 		...rest
 	}: Props = $props();
 
@@ -158,67 +166,81 @@
 	}}
 	{...rest}
 >
-	<div class="art" class:picked={selected}>
-		{#if src && !failed}
-			{#if !loaded}
-				<!-- A slow picture (a book's cover takes Open Library a second or
+	{#if book}
+		<div class="shelved">
+			<BookCover
+				card
+				{first}
+				{src}
+				{srcset}
+				sizes={first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES}
+				{name}
+				author={note}
+			/>
+		</div>
+	{:else}
+		<div class="art" class:picked={selected}>
+			{#if src && !failed}
+				{#if !loaded}
+					<!-- A slow picture (a book's cover takes Open Library a second or
 				     two) leaves the card saying what it is, not an empty box. -->
-				<div class="placeholder waiting" aria-hidden="true">
+					<div class="placeholder waiting" aria-hidden="true">
+						<Icon name={KIND_ICON[kind]} size={26} />
+						<span>{name}</span>
+					</div>
+				{/if}
+				<img
+					{src}
+					{srcset}
+					sizes={srcset ? (first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES) : undefined}
+					alt=""
+					loading={first ? 'eager' : 'lazy'}
+					fetchpriority={first ? 'high' : undefined}
+					decoding="async"
+					class="art-img"
+					class:loaded
+					use:known
+					onload={() => (loaded = true)}
+					onerror={missed}
+				/>
+			{:else if fallback}
+				<img class="cropped" src={fallback} alt="" loading="lazy" decoding="async" />
+			{:else}
+				<!-- No artwork anywhere: a drawn card rather than an empty box. -->
+				<div class="placeholder">
 					<Icon name={KIND_ICON[kind]} size={26} />
 					<span>{name}</span>
 				</div>
 			{/if}
-			<img
-				{src}
-				{srcset}
-				sizes={srcset ? (first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES) : undefined}
-				alt=""
-				loading={first ? 'eager' : 'lazy'}
-				fetchpriority={first ? 'high' : undefined}
-				decoding="async"
-				class="art-img"
-				class:loaded
-				use:known
-				onload={() => (loaded = true)}
-				onerror={missed}
-			/>
-		{:else if fallback}
-			<img class="cropped" src={fallback} alt="" loading="lazy" decoding="async" />
-		{:else}
-			<!-- No artwork anywhere: a drawn card rather than an empty box. -->
-			<div class="placeholder">
-				<Icon name={KIND_ICON[kind]} size={26} />
-				<span>{name}</span>
-			</div>
-		{/if}
 
-		{#if kindBadge}
-			<!-- Film or show as a mark in the corner, so the picture keeps its
+			{#if kindBadge}
+				<!-- Film or show as a mark in the corner, so the picture keeps its
 			     face and the words stay under it. -->
-			<span class="kind" title={KIND_LABEL[kind]}>
-				<Icon name={KIND_ICON[kind]} size={12} />
-				<span class="sr">{KIND_LABEL[kind]}</span>
-			</span>
-		{/if}
+				<span class="kind" title={KIND_LABEL[kind]}>
+					<Icon name={KIND_ICON[kind]} size={12} />
+					<span class="sr">{KIND_LABEL[kind]}</span>
+				</span>
+			{/if}
 
-		{#if scored && show.showRating}
-			<span class="score"><Score value={rating} /></span>
-		{/if}
+			{#if scored && show.showRating}
+				<span class="score"><Score value={rating} /></span>
+			{/if}
 
-		{#if tag && selected === undefined}
-			<span class="tag" class:fresh={tag.endsWith('new')}>{tag}</span>
-		{/if}
+			{#if tag && selected === undefined}
+				<span class="tag" class:fresh={tag.endsWith('new')}>{tag}</span>
+			{/if}
 
-		{#if progress > 0 && progress < 100 && show.showProgress}
-			<div class="progress"><i style:width="{progress}%"></i></div>
-		{/if}
+			{#if progress > 0 && progress < 100 && show.showProgress}
+				<div class="progress"><i style:width="{progress}%"></i></div>
+			{/if}
 
-		{#if selected !== undefined}
-			<span class="tick" class:on={selected} aria-hidden="true">
-				{#if selected}<Icon name="check" size={15} />{/if}
-			</span>
-		{/if}
-	</div>
+			{#if selected !== undefined}
+				<span class="tick" class:on={selected} aria-hidden="true">
+					{#if selected}<Icon name="check" size={15} />{/if}
+				</span>
+			{/if}
+		</div>
+	{/if}
 
 	{#if !bare}
 		<div class="meta">
@@ -281,6 +303,16 @@
 		box-shadow:
 			0 24px 50px -18px rgba(0, 0, 0, 0.75),
 			0 0 0 1px var(--line-strong);
+	}
+
+	/* A book stands in the room a poster takes, on its lower edge, so a row
+	   of covers of different shapes reads as books on one shelf. */
+	.shelved {
+		display: flex;
+		align-items: flex-end;
+		aspect-ratio: 2 / 3;
+		/* Its shadow falls a little under it, clear of the name. */
+		margin-bottom: 6px;
 	}
 
 	.art-img {
