@@ -13,6 +13,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+## [2.3.2] — Mossy Frog — 2026-12-17
+
+A few improvements and fixes.
+
 ### Improvements
 
 - Search keeps films and shows, books and manga apart, each under its own
@@ -1855,6 +1859,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.3.2]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.2
 [2.3.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.1
 [2.3.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.2.0
