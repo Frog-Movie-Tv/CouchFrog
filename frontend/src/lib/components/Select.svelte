@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
+	import { dropFrom } from '#lib/onscreen';
+	import { portal } from '#lib/portal';
 	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Option {
@@ -22,9 +24,40 @@
 		label: string;
 		compact?: boolean;
 		full?: boolean;
+		/** Drawn in the field when the chosen option has no icon of its own. */
+		icon?: IconName;
+		/** A sort's direction, offered as the menu's last two rows. */
+		order?: 'asc' | 'desc';
+		onorder?: (order: 'asc' | 'desc') => void;
+		/** What the two directions are called for this sort ("A to Z"). */
+		orderLabels?: { desc: string; asc: string };
+		/** Which direction is listed first: the sort's own, A to Z for names. */
+		orderFirst?: 'asc' | 'desc';
 	}
 
-	let { value, options, onchange, label, compact = false, full = false }: Props = $props();
+	let {
+		value,
+		options,
+		onchange,
+		label,
+		compact = false,
+		full = false,
+		icon,
+		order,
+		onorder,
+		orderLabels = { desc: 'Newest first', asc: 'Oldest first' },
+		orderFirst = 'desc'
+	}: Props = $props();
+
+	type Row = { kind: 'option'; option: Option } | { kind: 'order'; order: 'asc' | 'desc' };
+	const rows = $derived<Row[]>([
+		...options.map((option) => ({ kind: 'option' as const, option })),
+		...(order && onorder
+			? (orderFirst === 'asc' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
+					(o) => ({ kind: 'order' as const, order: o })
+				)
+			: [])
+	]);
 
 	let open = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
@@ -36,11 +69,18 @@
 	let trigger: HTMLButtonElement | undefined = $state();
 	let list: HTMLUListElement | undefined = $state();
 	let cursor = $state(0);
+	/**
+	 * Inside a panel (the filters, a dialog) the list opens in place, under
+	 * its field, and the panel scrolls; anywhere else it floats over the page
+	 * as a menu, so opening it moves nothing.
+	 */
+	let floating = $state(true);
 
 	const current = $derived(options.find((o) => o.value === value) ?? options[0]);
 
 	function toggle() {
 		open = !open;
+		if (open) floating = !root?.closest('[role="dialog"]');
 		if (open)
 			cursor = Math.max(
 				0,
@@ -54,23 +94,37 @@
 		if (option.value !== value) onchange(option.value);
 	}
 
+	function choose(row: Row) {
+		if (row.kind === 'option') return pick(row.option);
+		open = false;
+		trigger?.focus();
+		if (row.order !== order) onorder?.(row.order);
+	}
+
+	const chosen = (row: Row) =>
+		row.kind === 'option' ? row.option.value === value : row.order === order;
+
 	/**
-	 * The list opens in place, under its field, and pushes what follows down:
-	 * nothing it sits in can cut it off, and inside a sheet it scrolls with the
-	 * sheet. It is about six rows tall and scrolls inside past that, opened
-	 * where the chosen row is.
+	 * Opened where the chosen row is. In place, it is about six rows tall and
+	 * a field near the foot of the screen brings its list into view; floating,
+	 * `dropFrom` sizes it to the screen.
 	 */
 	function opened(node: HTMLUListElement) {
-		const chosen = node.querySelector<HTMLElement>('[aria-selected="true"]');
-		if (chosen) node.scrollTop = chosen.offsetTop - node.clientHeight / 2 + chosen.offsetHeight / 2;
-		// A field near the foot of the screen brings its list into view.
-		requestAnimationFrame(() => node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+		const at = () => {
+			const on = node.querySelector<HTMLElement>('[aria-selected="true"]');
+			if (on) node.scrollTop = on.offsetTop - node.clientHeight / 2 + on.offsetHeight / 2;
+		};
+		at();
+		requestAnimationFrame(() => {
+			at();
+			if (!floating) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		});
 	}
 
 	/** The row under the keyboard stays in sight as it moves. */
 	$effect(() => {
 		if (!open || !list) return;
-		list.children[cursor]?.scrollIntoView({ block: 'nearest' });
+		list.querySelectorAll('[role="option"]')[cursor]?.scrollIntoView({ block: 'nearest' });
 	});
 
 	function onKey(event: KeyboardEvent) {
@@ -89,13 +143,13 @@
 			open = false;
 		} else if (event.key === 'ArrowDown') {
 			event.preventDefault();
-			cursor = (cursor + 1) % options.length;
+			cursor = (cursor + 1) % rows.length;
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault();
-			cursor = (cursor - 1 + options.length) % options.length;
+			cursor = (cursor - 1 + rows.length) % rows.length;
 		} else if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
-			pick(options[cursor]);
+			choose(rows[cursor]);
 		} else if (event.key === 'Tab') {
 			open = false;
 		}
@@ -104,14 +158,59 @@
 
 <svelte:window
 	onclick={(e) => {
-		if (open && root && !root.contains(e.target as Node)) open = false;
+		if (!open) return;
+		const t = e.target as Node;
+		if (root?.contains(t) || list?.contains(t)) return;
+		open = false;
 	}}
 />
 
-<div class="select" class:compact class:full class:open bind:this={root}>
+{#snippet rowsOf()}
+	{#each rows as row, i (row.kind === 'option' ? 'o' + row.option.value : 'd' + row.order)}
+		{#if row.kind === 'order' && row.order === orderFirst}
+			<li class="rule" role="presentation"></li>
+		{/if}
+		<li role="presentation">
+			<button
+				type="button"
+				class="option"
+				class:on={chosen(row)}
+				class:cursor={i === cursor}
+				role="option"
+				aria-selected={chosen(row)}
+				onmouseenter={() => (cursor = i)}
+				onclick={() => choose(row)}
+			>
+				{#if row.kind === 'option'}
+					{#if row.option.icon}<span class="tone" style:color={row.option.tone}
+							><Icon name={row.option.icon} size={16} /></span
+						>{/if}
+					<span class="text">
+						{row.option.label}
+						{#if row.option.hint}<small>{row.option.hint}</small>{/if}
+					</span>
+					{#if row.option.count != null}<span class="count"
+							>{row.option.count.toLocaleString()}</span
+						>{/if}
+				{:else}
+					<span class="tone"
+						><Icon name={row.order === 'desc' ? 'arrow-down' : 'arrow-up'} size={15} /></span
+					>
+					<span class="text">{orderLabels[row.order]}</span>
+				{/if}
+				{#if floating}<span class="tick" aria-hidden="true"
+						>{#if chosen(row)}<Icon name="check" size={15} />{/if}</span
+					>{/if}
+			</button>
+		</li>
+	{/each}
+{/snippet}
+
+<div class="select" class:compact class:full class:open={open && !floating} bind:this={root}>
 	<button
 		type="button"
 		class="trigger"
+		class:lit={open}
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -122,12 +221,12 @@
 	>
 		{#if current?.icon}<span class="tone" style:color={current.tone}
 				><Icon name={current.icon} size={16} /></span
-			>{/if}
+			>{:else if icon}<span class="tone lead"><Icon name={icon} size={16} /></span>{/if}
 		<span class="current">{current?.label ?? ''}</span>
 		<span class="arrow"><Icon name="chevron-down" size={15} /></span>
 	</button>
 
-	{#if open}
+	{#if open && !floating}
 		<ul
 			class="list"
 			bind:this={list}
@@ -137,33 +236,28 @@
 			tabindex="-1"
 			onkeydown={onKey}
 		>
-			{#each options as option, i (option.value)}
-				<li>
-					<button
-						type="button"
-						class="option"
-						class:on={option.value === value}
-						class:cursor={i === cursor}
-						role="option"
-						aria-selected={option.value === value}
-						onmouseenter={() => (cursor = i)}
-						onclick={() => pick(option)}
-					>
-						{#if option.icon}<span class="tone" style:color={option.tone}
-								><Icon name={option.icon} size={16} /></span
-							>{/if}
-						<span class="text">
-							{option.label}
-							{#if option.hint}<small>{option.hint}</small>{/if}
-						</span>
-						{#if option.count != null}<span class="count">{option.count.toLocaleString()}</span
-							>{/if}
-					</button>
-				</li>
-			{/each}
+			{@render rowsOf()}
 		</ul>
 	{/if}
 </div>
+
+{#if open && floating}
+	<!-- Over the page, at the end of it: nothing it sits in can cut it off. -->
+	<div class="layer" data-popup use:portal>
+		<ul
+			class="list menu"
+			bind:this={list}
+			use:dropFrom={{ anchor: trigger, away: () => (open = false) }}
+			use:opened
+			role="listbox"
+			aria-label={label}
+			tabindex="-1"
+			onkeydown={onKey}
+		>
+			{@render rowsOf()}
+		</ul>
+	</div>
+{/if}
 
 <style>
 	.tone {
@@ -219,8 +313,16 @@
 	}
 
 	.trigger:hover,
-	.open .trigger {
+	.trigger.lit {
 		border-color: var(--accent);
+	}
+
+	.trigger.lit .arrow {
+		rotate: 180deg;
+	}
+
+	.lead {
+		color: var(--text-dim);
 	}
 
 	/* A row that names its select a container (`container: select`) and
@@ -256,7 +358,8 @@
 		text-align: start;
 	}
 
-	/* About six rows, then it scrolls; the half row at its foot says there is more. */
+	/* In place: about six rows, then it scrolls; the half row at its foot
+	   says there is more. */
 	.list {
 		list-style: none;
 		margin: 0;
@@ -303,6 +406,53 @@
 		font-weight: 600;
 	}
 
+	.rule {
+		height: 1px;
+		margin: 4px 8px;
+		background: var(--line);
+	}
+
+	/* Floating: a menu over the page, as tall as its rows up to what the
+	   screen has room for (dropFrom), the chosen row ticked. */
+	.layer {
+		position: relative;
+		z-index: var(--layer-popup);
+	}
+
+	.menu {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: max-content;
+		min-width: 0;
+		max-height: 440px;
+		padding: 5px;
+		border-radius: var(--radius-sm);
+		background: var(--bg-float);
+		border: 1px solid var(--line-strong);
+		box-shadow:
+			inset 0 1px 0 var(--shine),
+			var(--shadow-3);
+		animation: drop 160ms var(--ease) backwards;
+	}
+
+	.menu:global([data-up='true']) {
+		animation-name: rise;
+	}
+
+	.menu .option.on {
+		background: none;
+		color: var(--text);
+	}
+
+	.tick {
+		flex: none;
+		display: inline-flex;
+		width: 15px;
+		margin-left: 6px;
+		color: var(--accent);
+	}
+
 	.text {
 		flex: 1;
 		display: flex;
@@ -334,8 +484,22 @@
 			min-height: 40px;
 		}
 
-		.list {
+		.list:not(.menu) {
 			max-height: calc(6.5 * 42px);
+		}
+	}
+
+	@keyframes drop {
+		from {
+			opacity: 0;
+			translate: 0 -6px;
+		}
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 6px;
 		}
 	}
 
@@ -347,7 +511,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.list {
+		.list,
+		.menu {
 			animation: none;
 		}
 	}

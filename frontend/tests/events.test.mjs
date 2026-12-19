@@ -31,7 +31,7 @@ test('the label says where and when, then that it is out', () => {
 		label({ opens: 'season', day: '2026-12-16' }, false),
 		'Event · New season 16 December'
 	);
-	assert.equal(label({ opens: 'cinemas', day: '2026-12-16' }, true), 'Out now · In cinemas');
+	assert.equal(label({ opens: 'cinemas', day: '2026-12-16' }, true), 'In cinemas');
 });
 
 test('the hero says only where and when before zero', () => {

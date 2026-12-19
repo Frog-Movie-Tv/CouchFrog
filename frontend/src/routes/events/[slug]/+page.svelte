@@ -293,11 +293,20 @@
 	}
 
 	.label {
-		font-size: 0.82rem;
-		font-weight: 800;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--event-accent);
+		display: inline-flex;
+		align-items: center;
+		width: fit-content;
+		padding: 3px 11px;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--line-strong);
+		background: color-mix(in srgb, var(--bg) 45%, transparent);
+		backdrop-filter: var(--frost);
+		color: var(--text);
+		font-size: 0.8rem;
+		font-weight: 650;
+		letter-spacing: 0;
+		text-transform: none;
+		text-shadow: none;
 	}
 
 	.name-link {

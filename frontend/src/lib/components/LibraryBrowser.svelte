@@ -251,6 +251,15 @@
 		{ value: 'release', label: 'Release date' }
 	]);
 
+	/** What the two directions are called for the sort chosen. */
+	const orderLabels = $derived(
+		sort === 'name'
+			? { asc: 'A to Z', desc: 'Z to A' }
+			: sort === 'rating'
+				? { desc: 'Highest first', asc: 'Lowest first' }
+				: { desc: 'Newest first', asc: 'Oldest first' }
+	);
+
 	/** The address these filters have, leaving out whatever is at its default. */
 	function search(): string {
 		const pairs: [string, string][] = [];
@@ -698,7 +707,7 @@
 	<!-- Desktop: one bar. Mobile: one button into a sheet. -->
 	{#if !bare}
 		<div class="toolbar">
-			<div class="segmented status-filter" role="group" aria-label="Status filter">
+			<div class="chips status-filter" role="group" aria-label="Status filter">
 				<button class="chip" class:on={status === 'all'} onclick={() => (status = 'all')}>
 					All
 					{#if everyStatus}<span class="n">{everyStatus}</span>{/if}
@@ -710,19 +719,20 @@
 						{#if counts[s]}<span class="n">{counts[s]}</span>{/if}
 					</button>
 				{/each}
+				{#if offersNew}
+					<span class="strip-rule" aria-hidden="true"></span>
+					<button
+						class="chip new-toggle"
+						class:on={fresh}
+						aria-pressed={fresh}
+						onclick={() => (fresh = !fresh)}
+					>
+						<Icon name="sparkle" size={15} />
+						New episodes
+						{#if freshCount}<span class="dot">{freshCount}</span>{/if}
+					</button>
+				{/if}
 			</div>
-			{#if offersNew}
-				<button
-					class="chip new-toggle"
-					class:on={fresh}
-					aria-pressed={fresh}
-					onclick={() => (fresh = !fresh)}
-				>
-					<Icon name="sparkle" size={15} />
-					New
-					{#if freshCount}<span class="n">{freshCount}</span>{/if}
-				</button>
-			{/if}
 
 			<div class="tools">
 				<label class="find">
@@ -737,16 +747,17 @@
 					/>
 				</label>
 
-				<Select label="Sort by" value={sort} options={sortOptions} onchange={chooseSort} />
-
-				<button
-					class="btn ghost icon-only"
-					aria-label="Reverse order"
-					title="Reverse order"
-					onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}
-				>
-					<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
-				</button>
+				<Select
+					label="Sort by"
+					icon="sort"
+					value={sort}
+					options={sortOptions}
+					onchange={chooseSort}
+					{order}
+					onorder={(o) => (order = o)}
+					{orderLabels}
+					orderFirst={naturalOrder(sort)}
+				/>
 
 				<div class="pop-wrap" bind:this={popWrap}>
 					<button
@@ -850,17 +861,18 @@
 				<div class="sheet-fields">
 					<div class="field sort-field">
 						<span>Sort</span>
-						<div class="sort-line">
-							<Select full label="Sort" value={sort} options={sortOptions} onchange={chooseSort} />
-							<button
-								class="btn icon-only"
-								aria-label={order === 'desc' ? 'Descending' : 'Ascending'}
-								title={order === 'desc' ? 'Descending' : 'Ascending'}
-								onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}
-							>
-								<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
-							</button>
-						</div>
+						<Select
+							full
+							label="Sort"
+							icon="sort"
+							value={sort}
+							options={sortOptions}
+							onchange={chooseSort}
+							{order}
+							onorder={(o) => (order = o)}
+							{orderLabels}
+							orderFirst={naturalOrder(sort)}
+						/>
 					</div>
 
 					{@render filterFields()}
@@ -1194,32 +1206,31 @@
 		white-space: nowrap;
 	}
 
-	/* One glass bar: the statuses on the left, the rest on the right. */
+	/* Two rows under the heading: the statuses, with New at their end, and
+	   under them the search, the sort and the rest of the filters. */
 	.toolbar {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 10px 16px;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 12px;
 		margin-bottom: 28px;
 	}
 
-	/* The chips keep their width; the tools wrap under them first. */
 	.status-filter {
-		flex: 0 0 auto;
-		overflow-x: auto;
-		scrollbar-width: none;
-		max-width: 100%;
+		align-items: center;
+	}
+
+	.strip-rule {
+		width: 1px;
+		height: 20px;
+		margin: 0 4px;
+		background: var(--line-strong);
 	}
 
 	.tools {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		/* As wide as its own tools: when they and the chips do not fit
-		   side by side, they go under, never over the chips. */
-		flex: 1 0 auto;
-		justify-content: flex-end;
 		min-width: 0;
 	}
 
@@ -1227,7 +1238,7 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		flex: 0 1 240px;
+		flex: 1 1 auto;
 		min-width: 140px;
 		color: var(--text-faint);
 	}
@@ -1241,7 +1252,7 @@
 	.find .input {
 		width: 100%;
 		padding: 9px 12px 9px 34px;
-		border-radius: var(--radius-pill);
+		border-radius: var(--radius-btn);
 		font-size: 0.86rem;
 	}
 
@@ -1350,30 +1361,34 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* New is a switch beside the statuses, not one of them: it narrows
-	   whichever status is chosen. */
+	/* New is a switch at the end of the statuses, not one of them: it
+	   narrows whichever status is chosen, so it has a dashed ring of its own
+	   and its count stands in the accent. */
 	.new-toggle {
-		flex: none;
-		/* Beside the statuses it narrows, the tools after. */
-		margin-right: auto;
-		margin-left: -8px;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 7px 13px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
-		color: var(--text-dim);
-		font-size: 0.84rem;
-		font-weight: 600;
-		cursor: pointer;
+		border-style: dashed;
+		border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+		color: var(--text);
+	}
+
+	.new-toggle .dot {
+		display: inline-grid;
+		place-items: center;
+		min-width: 19px;
+		height: 19px;
+		padding: 0 6px;
+		border-radius: 7px;
+		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+		color: var(--accent-ink);
+		font-size: 0.72rem;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.new-toggle.on {
-		border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-		background: var(--accent-soft);
-		color: var(--text);
+		border-style: solid;
+	}
+
+	.new-toggle.on .dot {
+		background: color-mix(in srgb, var(--accent-ink) 22%, transparent);
 	}
 
 	.btn.on {

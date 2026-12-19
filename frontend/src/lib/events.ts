@@ -43,7 +43,7 @@ export function opening(e: Pick<EventSummary, 'opens' | 'day'>): string {
 /** The small line over the title. */
 export function label(e: Pick<EventSummary, 'opens' | 'day'>, out: boolean): string {
 	const where = OPENS[e.opens] ?? OPENS.cinemas;
-	return out ? `Out now · ${where}` : `Event · ${opening(e)}`;
+	return out ? where : `Event · ${opening(e)}`;
 }
 
 /** Whether the moment has come for this account. */

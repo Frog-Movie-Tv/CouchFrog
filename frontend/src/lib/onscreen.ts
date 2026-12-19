@@ -100,6 +100,76 @@ export function anchorTo(node: HTMLElement, anchor: HTMLElement | undefined) {
 }
 
 /**
+ * Places a `position: fixed` menu under its field, left edges lined up, on a
+ * phone as on a computer (never a sheet from the foot of the screen). It is
+ * as tall as its rows up to `tallest`, and never runs off the screen: past
+ * the room under the field it opens above when there is more room there,
+ * and otherwise shrinks to the room it has and scrolls inside. The phone's
+ * tab bar counts as the foot of the screen. It follows the field through
+ * scrolling and closes (`away`) once the field has left the screen.
+ */
+export function dropFrom(
+	node: HTMLElement,
+	{
+		anchor,
+		tallest = 440,
+		away
+	}: { anchor: HTMLElement | undefined; tallest?: number; away?: () => void }
+) {
+	const pad = 8;
+	const gap = 6;
+	const place = () => {
+		if (!anchor) return;
+		const a = anchor.getBoundingClientRect();
+		const view = window.visualViewport?.height ?? window.innerHeight;
+		const tabs = document.querySelector<HTMLElement>("nav.tabs[aria-label='Sections']");
+		const tabTop = tabs && tabs.offsetParent ? tabs.getBoundingClientRect().top : view;
+		const foot = Math.min(view, tabTop) - pad;
+		if (a.bottom < 0 || a.top > foot) {
+			away?.();
+			return;
+		}
+		node.style.minWidth = `${Math.round(a.width)}px`;
+		node.style.maxWidth = `${Math.round(window.innerWidth - 2 * pad)}px`;
+		// The whole list's height, however much of it is shown now.
+		const natural = Math.min(node.scrollHeight + 2, tallest);
+		const below = foot - (a.bottom + gap);
+		const above = a.top - gap - pad;
+		const up = natural > below && above > below;
+		const height = Math.min(natural, up ? above : below);
+		const width = node.getBoundingClientRect().width;
+		const left = Math.min(Math.max(pad, a.left), window.innerWidth - pad - width);
+		node.style.maxHeight = `${Math.floor(height)}px`;
+		node.style.left = `${Math.round(Math.max(pad, left))}px`;
+		node.style.top = `${Math.round(up ? a.top - gap - height : a.bottom + gap)}px`;
+		node.dataset.up = up ? 'true' : 'false';
+	};
+	// The menu's own scrolling moves nothing.
+	const onScroll = (e: Event) => {
+		if (!node.contains(e.target as Node)) place();
+	};
+	place();
+	const frame = requestAnimationFrame(place);
+	window.addEventListener('resize', place);
+	window.addEventListener('scroll', onScroll, true);
+	window.visualViewport?.addEventListener('resize', place);
+	return {
+		update(next: { anchor: HTMLElement | undefined; tallest?: number; away?: () => void }) {
+			anchor = next.anchor;
+			tallest = next.tallest ?? 440;
+			away = next.away;
+			place();
+		},
+		destroy() {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('resize', place);
+			window.removeEventListener('scroll', onScroll, true);
+			window.visualViewport?.removeEventListener('resize', place);
+		}
+	};
+}
+
+/**
  * Whether a click landed in something a control opened (a dropdown, a date,
  * a score, a colour, `data-popup` on its layer). Those live at the end of the
  * page, outside whatever opened them, so a sheet, a menu or a picker that

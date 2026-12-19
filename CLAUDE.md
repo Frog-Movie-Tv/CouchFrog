@@ -256,15 +256,31 @@ each with its own throwaway database.
 - A theme is only tokens. Shape and layout live in components and the shared
   primitives in `app.css` (`.segmented`, `.list-pane`, `.card`, …), never in
   rules keyed on `data-theme`. A menu, sheet or dialog fills with `--bg-float`.
-- Dropdowns use `Select.svelte`, not native `<select>`. What a control opens
-  (Select, Rating, DatePicker, ColourPicker, AddToShelf) moves to the end of
-  the page and draws on `--layer-popup` (320, over every sheet and dialog,
-  which stop at 301), never in place: inside a sheet it was cut off or ran
-  past its edge. Its layer carries `data-popup`, and anything that closes
-  on a click elsewhere asks `inPopup` first (`lib/onscreen.ts`).
+- Dropdowns use `Select.svelte`, not native `<select>`. Inside a panel
+  (anything with `role="dialog"`: the filters, a sheet) its list opens in
+  place under the field, about six rows, with each choice's `count`, and
+  the panel scrolls (the owner's pick, 2026-12-19). Anywhere else it is a
+  menu over the page, the chosen row ticked (`dropFrom` in
+  `lib/onscreen.ts`): beside its field on a phone too, never a sheet from
+  the foot, up to 440 px tall, above the field when there is more room
+  there, and never past the screen or the phone's tab bar. A sort's
+  direction is the menu's last two rows (`order`, `orderLabels`), not an
+  arrow button. What the other controls open (Rating, DatePicker,
+  ColourPicker, AddToShelf) and Select's menu move to the end of the page
+  and draw on `--layer-popup` (320, over every sheet and dialog, which stop
+  at 301). Their layer carries `data-popup`, and anything that closes on a
+  click elsewhere asks `inPopup` first (`lib/onscreen.ts`).
+- A status is a solid label (`.status-tag` in `app.css`): filled with its
+  `--status` colour, words in `--status-ink` (`--status-on`, or the ink
+  `accent.ts` picks for a colour someone chose). On a card it stands on
+  the cover's lower left.
+- The accent follows Settings → Appearance's glow (`lib/glow.ts`'s
+  `glowColour`), made readable on the theme by `lib/accent.ts`'s
+  `accentFrom`, which keeps the hue and moves only the lightness.
 - Buttons are `.btn` with `primary`, `ghost`, `small`, `danger` (red words) or
   `danger-fill` (the last step of something that cannot be undone), all in
-  `app.css`. A component never gives `.btn.small` a size of its own.
+  `app.css`: one filled button where there is a main action, the rest thin
+  rings, rounded squares (`--radius-btn`), as are chips. A component never gives `.btn.small` a size of its own.
 - A status or verb on something that may be read goes through its kind:
   `statusLabel(status, kind)`, never `statusLabel(status)` where the title is
   known, and "read" beside "watched" (`isReading`).

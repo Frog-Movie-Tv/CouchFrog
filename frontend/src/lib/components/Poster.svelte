@@ -230,6 +230,30 @@
 				<span class="tag" class:fresh={tag.endsWith('new')}>{tag}</span>
 			{/if}
 
+			<!-- Where it stands in your library, on the cover's foot, so the
+			     words under the cover are the name and how far along. -->
+			{#if status && show.showBadge && selected === undefined}
+				<span
+					title={statusLabel(status, kind)}
+					class="state status-tag"
+					class:landed
+					class:above={progress > 0 && progress < 100 && show.showProgress}
+					class:beside-score={scored && show.showRating}
+					data-status={status}
+				>
+					<Icon name={STATUS_ICON[status]} size={12} /><span class="state-word"
+						>{statusLabel(status, kind)}</span
+					>
+					{#if rewatches > 0}
+						<span
+							class="again"
+							title={rewatches === 1 ? 'Watched again' : `Watched again ${rewatches} times`}
+							>· <Icon name="repeat" size={11} />{rewatches}×</span
+						>
+					{/if}
+				</span>
+			{/if}
+
 			{#if progress > 0 && progress < 100 && show.showProgress}
 				<div class="progress"><i style:width="{progress}%"></i></div>
 			{/if}
@@ -248,20 +272,6 @@
 			{#if note}
 				<span class="year">{note}{year && show.showYear ? ` · ${year}` : ''}</span>
 			{:else if year && show.showYear}<span class="year">{year}</span>{/if}
-			<!-- Where it stands in your library, in words under its name, so
-		     nothing covers the picture. -->
-			{#if status && show.showBadge}
-				<span class="state status-tag" class:landed data-status={status}>
-					<Icon name={STATUS_ICON[status]} size={12} />{statusLabel(status, kind)}
-					{#if rewatches > 0}
-						<span
-							class="again"
-							title={rewatches === 1 ? 'Watched again' : `Watched again ${rewatches} times`}
-							>· <Icon name="repeat" size={11} />{rewatches}×</span
-						>
-					{/if}
-				</span>
-			{/if}
 			{#if where && show.showProgress}
 				<span class="where">{where}</span>
 			{/if}
@@ -284,6 +294,7 @@
 
 	.art {
 		position: relative;
+		container: cover / inline-size;
 		aspect-ratio: 2 / 3;
 		border-radius: var(--radius-sm);
 		overflow: hidden;
@@ -561,10 +572,34 @@
 		}
 	}
 
-	/* The status is a solid label (`.status-tag` in app.css), a little
-	   apart from the name and year above it. */
+	/* The status is a solid label (`.status-tag` in app.css) on the cover's
+	   lower left, clear of the progress line, beside the score on the right. */
 	.state {
-		margin-top: 4px;
+		position: absolute;
+		left: 7px;
+		bottom: 7px;
+		max-width: calc(100% - 14px);
+		overflow: hidden;
+		white-space: nowrap;
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+	}
+
+	.state.above {
+		bottom: 10px;
+	}
+
+	.state-word {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* A narrow cover with a score in its other corner keeps the label's
+	   icon and colour only; its name is the label's title. */
+	@container cover (max-width: 150px) {
+		.state.beside-score .state-word,
+		.state.beside-score .again {
+			display: none;
+		}
 	}
 
 	.with {

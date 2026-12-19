@@ -384,23 +384,23 @@
 	}
 
 	/* Home's hero label, with the event's colour as a single dot. */
+	/* Where it stands, as the title page says it: a quiet label on the
+	   picture ("In cinemas", or when it opens). */
 	.hero-label {
 		display: inline-flex;
 		align-items: center;
-		gap: 9px;
-		font-size: 1rem;
-		font-weight: 700;
+		width: fit-content;
+		padding: 3px 11px;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--line-strong);
+		background: color-mix(in srgb, var(--bg) 45%, transparent);
+		backdrop-filter: var(--frost);
 		color: var(--text);
-		text-shadow: 0 1px 10px rgb(0 0 0 / 0.45);
-	}
-
-	.hero-label::before {
-		content: '';
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--event-accent);
-		box-shadow: 0 0 12px var(--event-accent);
+		font-size: 0.8rem;
+		font-weight: 650;
+		letter-spacing: 0;
+		text-transform: none;
+		text-shadow: none;
 	}
 
 	.name-link {

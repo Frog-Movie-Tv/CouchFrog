@@ -555,13 +555,13 @@ kbd,
 	gap: 7px;
 }
 
-/* A chip is a button's ring in a pill: the chosen one is filled. */
+/* A chip is a button's ring, the buttons' rounded square: the chosen one is filled. */
 .chip {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	padding: 6px 13px;
-	border-radius: var(--radius-pill);
+	padding: 6px 12px;
+	border-radius: var(--radius-btn);
 	border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line-strong));
 	background: transparent;
 	color: var(--text-dim);
@@ -1250,17 +1250,12 @@ html[data-zoom] ::view-transition-group(root) {
 	color: var(--status);
 }
 
-/* A list opens in place under its field (`Select.svelte`), and the row it
+/* Inside a panel a list opens in place under its field (`Select.svelte`), and the row it
    sits in grows: its words stay level with the field rather than float to
    the middle of the taller row. Every row's own style says centre, so this
    one has to win over all of them. */
 :has(> .select.open) {
 	align-items: flex-start !important;
-}
-
-/* In a settings row, level with the words in the field, which sit inside its padding. */
-.list-pane .row:has(> .select.open) > :not(.select, button, a, input, label, .btn) {
-	padding-top: 8px;
 }
 
 /* A status as a label (on a card, a row, a page): filled with its colour,
