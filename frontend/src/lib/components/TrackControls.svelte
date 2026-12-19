@@ -181,7 +181,7 @@
 <div class="track">
 	{#if !tracked}
 		<button
-			class="btn primary"
+			class="btn primary add-first"
 			disabled={saving}
 			aria-haspopup={tap || !out ? undefined : 'menu'}
 			aria-label={out ? 'Add to library' : undefined}
@@ -189,12 +189,20 @@
 		>
 			<Icon name="plus" size={16} />
 			<!-- One flex item, so the button's gap never falls inside the words. -->
-			{#if out}<span>Add <span class="roomy">to library</span></span>{:else}Add to Watchlist{/if}
+			{#if out}<span class="words">Add <span class="roomy">to library</span></span>{:else}<span
+					class="words">Add to Watchlist</span
+				>{/if}
 			{#if !tap && out}<Icon name="chevron-down" size={14} />{/if}
 		</button>
 		{#if out}
-			<button class="btn" disabled={saving} onclick={() => save({ status: 'watching' })}>
-				{isReading(kind) ? 'Start reading' : 'Start watching'}
+			<button
+				class="btn start"
+				disabled={saving}
+				aria-label={isReading(kind) ? 'Start reading' : 'Start watching'}
+				onclick={() => save({ status: 'watching' })}
+			>
+				<Icon name={isReading(kind) ? 'book-open' : 'play'} size={16} />
+				<span class="words">{isReading(kind) ? 'Start reading' : 'Start watching'}</span>
 			</button>
 		{/if}
 	{:else}
@@ -257,8 +265,44 @@
 		border-color: color-mix(in srgb, var(--bad) 50%, transparent);
 	}
 
-	/* A narrow phone's row also holds the shelf and the note: "Add" says it. */
-	@media (max-width: 400px) {
+	/* The icons stay inside the button however little room it has; the
+	   words give way instead. */
+	.add-first,
+	.start {
+		min-width: 0;
+	}
+
+	.add-first > :global(svg),
+	.start > :global(svg) {
+		flex: none;
+	}
+
+	.words {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* A phone's row (the title page makes the track a container there) also
+	   holds the shelf, the note and Share: Start goes down to its icon, and
+	   then "Add" says it. */
+	@container track (max-width: 330px) {
+		.start {
+			flex: none;
+			width: 42px;
+			padding: 0;
+		}
+
+		.start .words {
+			display: none;
+		}
+
+		.add-first {
+			flex: 1;
+		}
+	}
+
+	@container track (max-width: 225px) {
 		.roomy {
 			display: none;
 		}

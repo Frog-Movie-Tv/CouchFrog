@@ -63,7 +63,9 @@
 <style>
 	.guide {
 		position: fixed;
-		z-index: 45;
+		/* Over the page, under the phone's More sheet and its scrim (38 and
+		   39 in the layout): an open menu covered nothing of it before. */
+		z-index: 37;
 		right: 20px;
 		bottom: calc(20px + env(safe-area-inset-bottom));
 		width: min(420px, calc(100vw - 24px));

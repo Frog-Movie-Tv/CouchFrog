@@ -468,7 +468,13 @@
 	const style = $derived(settings.current.cardStyle);
 
 	/** Wider than a phone: the bookshelf stands its titles on shelves. */
-	let wide = $state(typeof window !== 'undefined' && window.innerWidth > 760);
+	// Asked of a media query, not `innerWidth`: reading that forces a layout,
+	// and it runs while a profile's tab swaps pages, when the page is briefly
+	// too short to hold where the reader was, so the browser threw them to
+	// the top.
+	let wide = $state(
+		typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches
+	);
 	$effect(() => {
 		const query = window.matchMedia('(min-width: 761px)');
 		const update = () => (wide = query.matches);
@@ -774,8 +780,27 @@
 		<div class="scrim" onclick={() => (sheetOpen = false)}></div>
 		<div class="sheet" role="dialog" aria-modal="true" aria-label="Filters">
 			<div class="handle" aria-hidden="true"></div>
+			<div class="sheet-head">
+				<h2>Filters</h2>
+				{#if filtered}
+					<button class="btn ghost" onclick={reset}>Clear all</button>
+				{/if}
+			</div>
 			<div class="sheet-body">
-				<div class="chips" role="group" aria-label="Status filter">
+				<label class="sheet-find">
+					<Icon name="search" size={16} />
+					<input
+						class="input"
+						placeholder="Filter by name"
+						aria-label="Filter by name"
+						bind:value={term}
+						enterkeyhint="search"
+						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					/>
+				</label>
+
+				<!-- One row that scrolls sideways, not three that fill the sheet. -->
+				<div class="chips sheet-statuses" role="group" aria-label="Status filter">
 					<button class="chip" class:on={status === 'all'} onclick={() => (status = 'all')}>
 						All
 						{#if everyStatus}<span class="n">{everyStatus}</span>{/if}
@@ -806,37 +831,29 @@
 					{/if}
 				</div>
 
-				<label class="field">
-					<span>Name</span>
-					<input
-						class="input"
-						placeholder="Filter by name"
-						bind:value={term}
-						enterkeyhint="search"
-						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-					/>
-				</label>
+				<div class="sheet-fields">
+					<div class="field sort-field">
+						<span>Sort</span>
+						<div class="sort-line">
+							<Select full label="Sort" value={sort} options={sortOptions} onchange={chooseSort} />
+							<button
+								class="btn icon-only"
+								aria-label={order === 'desc' ? 'Descending' : 'Ascending'}
+								title={order === 'desc' ? 'Descending' : 'Ascending'}
+								onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}
+							>
+								<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
+							</button>
+						</div>
+					</div>
 
-				<div class="field">
-					<span>Sort</span>
-					<Select full label="Sort" value={sort} options={sortOptions} onchange={chooseSort} />
+					{@render filterFields()}
 				</div>
-
-				<div class="sheet-row">
-					<button class="btn ghost" onclick={() => (order = order === 'desc' ? 'asc' : 'desc')}>
-						<Icon name={order === 'desc' ? 'arrow-down' : 'arrow-up'} />
-						{order === 'desc' ? 'Descending' : 'Ascending'}
-					</button>
-				</div>
-
-				{@render filterFields()}
-
-				<div class="sheet-row">
-					<button class="btn ghost" onclick={reset}>Clear all</button>
-					<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
-						Show {plural(total, 'title')}
-					</button>
-				</div>
+			</div>
+			<div class="sheet-foot">
+				<button class="btn primary grow" onclick={() => (sheetOpen = false)}>
+					Show {plural(total, 'title')}
+				</button>
 			</div>
 		</div>
 	{/if}
@@ -1394,11 +1411,101 @@
 		margin: 10px auto 4px;
 	}
 
+	.sheet-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 40px;
+		padding: 0 18px;
+	}
+
+	.sheet-head h2 {
+		margin: 0;
+		font-size: 1.05rem;
+	}
+
 	.sheet-body {
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		padding: 10px 18px 6px;
+		padding: 8px 18px 14px;
+	}
+
+	.sheet-find {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+
+	.sheet-find > :global(svg) {
+		position: absolute;
+		left: 14px;
+		color: var(--text-faint);
+		pointer-events: none;
+	}
+
+	.sheet-find .input {
+		padding-left: 40px;
+	}
+
+	/* Every status on one line, the sheet's edges letting it run on. */
+	.sheet-statuses {
+		display: flex;
+		flex-wrap: nowrap;
+		gap: 8px;
+		margin: 0 -18px;
+		padding: 2px 18px 4px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		scroll-padding-inline: 18px;
+	}
+
+	.sheet-statuses::-webkit-scrollbar {
+		display: none;
+	}
+
+	.sheet-statuses > .chip {
+		flex: none;
+	}
+
+	/* Sort across the top, then type and genre side by side, then the two
+	   switches: the sheet reads in four short rows. */
+	.sheet-fields {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 12px 10px;
+	}
+
+	.sheet-fields > :global(.sort-field),
+	.sheet-fields > :global(.sheet-row) {
+		grid-column: 1 / -1;
+	}
+
+	.sort-line {
+		display: flex;
+		gap: 8px;
+	}
+
+	.sort-line > :global(.select) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.btn.icon-only {
+		flex: none;
+		width: 42px;
+		padding: 0;
+	}
+
+	.sheet-foot {
+		position: sticky;
+		bottom: calc(-14px - env(safe-area-inset-bottom));
+		display: flex;
+		padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+		margin-bottom: calc(-14px - env(safe-area-inset-bottom));
+		background: var(--bg-float);
+		border-top: 1px solid var(--line);
 	}
 
 	.sheet-row {

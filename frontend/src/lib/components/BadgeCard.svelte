@@ -288,4 +288,11 @@
 			display: none;
 		}
 	}
+
+	/* Over the phone's tab bar, where the toasts stand too. */
+	@media (max-width: 760px) {
+		.wrap {
+			bottom: calc(78px + env(safe-area-inset-bottom));
+		}
+	}
 </style>

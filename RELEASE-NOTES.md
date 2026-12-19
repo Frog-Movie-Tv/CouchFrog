@@ -32,6 +32,8 @@ In progress.
 - Top 10 this week stands every poster on one line, and the 10 is easier to
   read.
 - People, Characters and Studios appear in Search once you type a name.
+- On a phone, the library's filters fit in half the screen, and a title's
+  Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the
   title's own picture, with the name and how much was watched up front.
 - The status page also follows Hardcover, MDBList, fanart.tv and
@@ -42,6 +44,10 @@ In progress.
 
 ### Fixes
 
+- A profile's Library and Bookshelf tabs keep your place on a phone.
+- The transparency slider in Settings holds still while you drag it.
+- The phone's More menu and the badge card sit clear of the install tip and
+  the tab bar.
 - Pressing Next episode before the new one starts playing no longer logs
   it as watched in the browser extension.
 

@@ -7,6 +7,15 @@ export const SHEET_QUERY = '(max-width: 600px)';
  * element that drops down, as `use:onScreen`; `use:onScreen={false}` for one
  * that stays a dropdown on a phone as well.
  */
+/** The nearest box around `node` that scrolls, and so clips what runs past it. */
+function clipping(node: HTMLElement): HTMLElement | null {
+	for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
+		const { overflowY } = getComputedStyle(el);
+		if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') return el;
+	}
+	return null;
+}
+
 export function onScreen(node: HTMLElement, sheet = true) {
 	const fit = () => {
 		node.style.translate = '';
@@ -20,10 +29,19 @@ export function onScreen(node: HTMLElement, sheet = true) {
 		if (r.right > window.innerWidth - pad) dx = window.innerWidth - pad - r.right;
 		if (r.left + dx < pad) dx = pad - r.left;
 		if (dx) node.style.translate = `${Math.round(dx)}px 0`;
-		const roomAbove = r.top - r.height - (node.offsetParent?.getBoundingClientRect().height ?? 0);
-		if (r.bottom > window.innerHeight - pad && roomAbove > pad) {
+		// The edges that count are the window's, or those of a scrolling box
+		// it sits in (a sheet), which cuts off whatever runs past them.
+		const box = clipping(node)?.getBoundingClientRect();
+		const top = Math.max(0, box?.top ?? 0);
+		const bottom = Math.min(window.innerHeight, box?.bottom ?? Infinity);
+		const roomAbove =
+			r.top - r.height - (node.offsetParent?.getBoundingClientRect().height ?? 0) - top;
+		if (r.bottom > bottom - pad && roomAbove > pad) {
 			node.style.top = 'auto';
 			node.style.bottom = 'calc(100% + 6px)';
+		} else if (box && r.bottom > bottom - pad) {
+			// No room above either: the box scrolls to show it.
+			node.scrollIntoView({ block: 'nearest' });
 		}
 	};
 	const frame = requestAnimationFrame(fit);

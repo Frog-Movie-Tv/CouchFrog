@@ -102,11 +102,12 @@
 	<label class="see-through">
 		<span class="label">
 			<strong>Transparency</strong>
-			<span class="faint"
-				>{(s.clear ?? CLEAR) === 0
-					? 'As the theme has it'
-					: 'How much shows through the glass'}</span
-			>
+			<!-- Both lines hold their room, so the slider never moves while it is
+			     dragged through zero. -->
+			<span class="faint says">
+				<span class:shown={(s.clear ?? CLEAR) === 0}>As the theme has it</span>
+				<span class:shown={(s.clear ?? CLEAR) !== 0}>How much shows through the glass</span>
+			</span>
 		</span>
 		<input
 			type="range"
@@ -255,10 +256,9 @@
 	}
 
 	.see-through {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(140px, 260px);
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px 20px;
 		margin-bottom: 14px;
 		padding: 16px 20px;
@@ -276,8 +276,28 @@
 		font-size: 0.82rem;
 	}
 
+	.says {
+		display: grid;
+	}
+
+	.says > span {
+		grid-area: 1 / 1;
+		visibility: hidden;
+	}
+
+	.says > .shown {
+		visibility: visible;
+	}
+
 	.see-through input {
-		flex: 0 1 260px;
+		width: 100%;
+		margin: 0;
+	}
+
+	@media (max-width: 600px) {
+		.see-through {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.glow .label {

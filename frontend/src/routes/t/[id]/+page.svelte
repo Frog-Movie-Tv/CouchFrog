@@ -3278,6 +3278,7 @@
 			flex-wrap: nowrap;
 			min-width: 0;
 			gap: 8px;
+			container: track / inline-size;
 		}
 
 		.actions :global(.track > .select) {
