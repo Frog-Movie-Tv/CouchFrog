@@ -35,8 +35,9 @@ pub async fn resolve(
     Ok(Json(json!(found)))
 }
 
-/// Mark a film or episode watched, as its page's tick would. Never a
-/// rewatch, and the same watch twice within hours writes once.
+/// Mark a film or episode watched, as its page's tick would. A rewatch
+/// only when the body says `rewatch`, and the same watch twice within hours
+/// writes once.
 pub async fn log(
     auth: TokenAuth,
     State(state): State<AppState>,

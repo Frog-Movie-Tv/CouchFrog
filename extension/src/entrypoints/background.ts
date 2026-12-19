@@ -8,7 +8,7 @@
 import { browser, type Browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { frog, FrogError } from '../lib/frog.ts';
-import { sittingKey, watched, type VideoSample } from '../lib/playback.ts';
+import { playedHere, sittingKey, watched, type VideoSample } from '../lib/playback.ts';
 import { backoff, due, label, outcome } from '../lib/queue.ts';
 import { domainOf, learn, preferenceOf } from '../lib/rules.ts';
 import { switchSite, watching } from '../lib/sites.ts';
@@ -61,9 +61,24 @@ interface Tab {
 	/** This sitting has been logged, or asked about, already. */
 	acted: boolean;
 	progress: number | null;
+	/** Where this sitting was first seen, for what it is now. */
+	from: number | null;
+	/** The player went on from what the page showed before (the address
+	 *  moved, or the page names something else): it counts only once it has
+	 *  played on from `from` (`playedHere`), since a site that moves to the
+	 *  next episode before its new player loads leaves the old one near its
+	 *  end. */
+	carried: boolean;
+	/** The sitting that played when the address last moved. */
+	before: string | null;
+	/** What was logged or asked about, so another title or episode on the
+	 *  same player starts over. */
+	actedOn: string | null;
 	logId: number | null;
 	/** Frog said this sitting's film or episode was already watched. */
 	seen: boolean;
+	/** What was found watched already, for the toast's Rewatch. */
+	seenLog: { c: Candidate; season: number | null; episode: number | null } | null;
 	pendingId: string | null;
 }
 
@@ -87,8 +102,13 @@ function tabOf(id: number): Tab {
 			state: 'idle',
 			acted: false,
 			progress: null,
+			from: null,
+			carried: false,
+			before: null,
+			actedOn: null,
 			logId: null,
 			seen: false,
+			seenLog: null,
 			pendingId: null
 		};
 		tabs.set(id, t);
@@ -200,7 +220,25 @@ async function refresh(tabId: number) {
 			const names = clues.map((c) => c.name).filter(Boolean) as string[];
 			if (!names.some((n) => namesAgree(n, m.name))) m.confidence = 'likely';
 		}
+		const before = t.resolution?.match;
 		t.resolution = answer;
+		// The page names another title or episode while the same player goes
+		// on: what it played before was about the other one, so it starts
+		// again here. More clues about the same episode change nothing.
+		if (t.sitting && before && m && matchKey(before) !== matchKey(m)) {
+			t.carried = true;
+			t.from = null;
+		}
+		// Another title or episode on the same player (a site that keeps one
+		// player for a whole season) is a sitting of its own.
+		if (t.acted && t.actedOn && m && t.actedOn !== matchKey(m)) {
+			t.acted = false;
+			t.actedOn = null;
+			t.logId = null;
+			t.seen = false;
+			t.seenLog = null;
+			t.pendingId = null;
+		}
 		t.state = t.logId
 			? 'logged'
 			: t.seen
@@ -245,7 +283,11 @@ async function onReport(
 		if (sitting !== t.sitting) {
 			// Something new plays: a new episode, or the episode after its ad.
 			t.sitting = sitting;
+			t.from = v.position;
+			t.carried = sitting === t.before;
+			t.before = null;
 			t.acted = false;
+			t.actedOn = null;
 			t.logId = null;
 			t.seen = false;
 			t.pendingId = null;
@@ -256,6 +298,9 @@ async function onReport(
 			browser.tabs.sendMessage(tabId, { type: 'collect' }).catch(() => {});
 		}
 		t.progress = v.duration > 0 ? Math.min(v.position / v.duration, 1) : null;
+		// A seek back before where it was first seen moves the start with it.
+		if (t.playing === frameId && (t.from == null || v.position < t.from)) t.from = v.position;
+		if (t.carried && v.position < (t.from ?? 0) + 1 && v.position < 5) t.carried = false;
 	}
 	if (msg.report || v) await refresh(tabId);
 
@@ -264,12 +309,19 @@ async function onReport(
 		t.playing === frameId &&
 		!t.acted &&
 		t.state !== 'resolving' &&
+		(!t.carried || playedHere(t.from, v.position)) &&
 		watched(v.position, v.duration, v.ended, s.threshold)
 	) {
 		t.acted = true;
+		const m = t.resolution?.match;
+		t.actedOn = m ? matchKey(m) : null;
 		await decide(tabId);
 	}
 }
+
+/** Which film or episode a match is, to tell another one apart. */
+const matchKey = (m: Match) =>
+	`${m.title_id ?? m.tmdb?.kind + ':' + m.tmdb?.id}|${m.season ?? ''}|${m.episode ?? ''}`;
 
 /** The moment it counts as watched: log it, or ask. */
 async function decide(tabId: number) {
@@ -315,7 +367,9 @@ async function logMatch(
 	c: Candidate,
 	season: number | null,
 	episode: number | null,
-	teach: boolean
+	teach: boolean,
+	/** Asked for on the "already watched" toast; never decided here. */
+	rewatch = false
 ) {
 	const t = tabOf(tabId);
 	const what = label(c.name, season, episode);
@@ -330,7 +384,8 @@ async function logMatch(
 		label: what,
 		tries: 0,
 		next: Date.now(),
-		tab: tabId
+		tab: tabId,
+		rewatch: rewatch || undefined
 	};
 	await store.saveQueue([...(await store.queue()), pending]);
 	t.acted = true;
@@ -351,22 +406,33 @@ async function logMatch(
 
 	const result = await send(pending);
 	if (result.ok && result.seen) {
-		// Already watched: Frog keeps no rewatch from a browser.
+		// Already watched: Frog adds a rewatch from a browser only when asked.
 		t.logId = null;
 		t.seen = true;
+		t.seenLog = { c, season, episode };
 		t.pendingId = null;
 		t.state = 'seen';
 		await toast(
 			tabId,
 			`Already watched ${what}`,
-			[{ label: 'OK', action: 'dismiss' }],
+			[
+				{ label: 'Rewatch', action: 'rewatch' },
+				{ label: 'OK', action: 'dismiss', primary: true }
+			],
 			UNDO_SECONDS
 		);
 	} else if (result.ok) {
 		t.logId = result.logId;
+		t.seen = false;
+		t.seenLog = null;
 		t.pendingId = null;
 		t.state = 'logged';
-		await toast(tabId, `Logged ${what}`, [{ label: 'Undo', action: 'undo' }], UNDO_SECONDS);
+		await toast(
+			tabId,
+			rewatch ? `Logged a rewatch of ${what}` : `Logged ${what}`,
+			[{ label: 'Undo', action: 'undo' }],
+			UNDO_SECONDS
+		);
 	} else if (result.outcome === 'refused') {
 		await toast(
 			tabId,
@@ -402,7 +468,8 @@ async function send(p: Pending): Promise<Sent> {
 			kind: p.kind,
 			season: p.season,
 			episode: p.episode,
-			watched_at: p.watched_at
+			watched_at: p.watched_at,
+			rewatch: p.rewatch
 		});
 		result = { ok: true, logId: answer.log_id, seen: !!answer.seen };
 	} catch (e) {
@@ -566,6 +633,10 @@ export default defineBackground(() => {
 			toasts.delete(msg.toast);
 			if (tab == null) return;
 			if (msg.action === 'undo') void undo(tab).then(() => toast(tab, 'Undone', [], 3));
+			if (msg.action === 'rewatch') {
+				const was = tabs.get(tab)?.seenLog;
+				if (was) void logMatch(tab, was.c, was.season, was.episode, false, true);
+			}
 			if (msg.action === 'log') {
 				const m = tabs.get(tab)?.resolution?.match;
 				if (m) void logMatch(tab, m, m.season, m.episode, true);
@@ -595,6 +666,9 @@ export default defineBackground(() => {
 				t.resolveKey = null;
 				t.resolution = null;
 				t.state = 'idle';
+				// The player may go on under the new address (a site that moves
+				// to the next episode first): known again, it is carried over.
+				t.before = t.sitting ?? t.before;
 				t.sitting = null;
 				t.acted = false;
 				void badge(tabId);

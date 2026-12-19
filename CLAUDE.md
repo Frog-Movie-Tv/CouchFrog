@@ -843,7 +843,11 @@ part you are about to touch; change it when the code changes.
   key is ready on its database alone (`"tmdb": null`). Both answer 503 when
   not. The status page and the API guide are static pages Caddy serves on
   their own names, so the status page still answers when the app is down;
-  it reads `/status.json`, which the `uptime` job fills. They wear the
+  it reads `/status.json`, which the `uptime` job fills, checking every
+  provider Frog reads (`uptime::PROBES`: TMDB, AniList, TVmaze, Open
+  Library, Wikidata, Hardcover, MDBList, fanart.tv and Cloudflare
+  Turnstile) at an address that needs no key, where a 400 or 401 still
+  counts as up. They wear the
   app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
   writes their logo, icon and the brand.json name (`data-brand` spans,
   `application-name`, which their scripts read). `STATUS_URL` and `API_URL`
@@ -1805,10 +1809,14 @@ part you are about to touch; change it when the code changes.
   and nothing else (`tokens::TokenAuth`, and
   `Auth` answers a bearer token with 403); a log is the title page's tick
   (`release::after_watch`), idempotent per token for six hours
-  (`extension_log`), and never a rewatch: a film or episode already watched
-  (or a film already Completed) answers `seen` and writes nothing, since
-  playing something again in a browser is as often a check or a scene shown
-  to someone. Releases attach it under fixed names (`frog-extension-firefox.xpi`,
+  (`extension_log`), and never a rewatch unasked: a film or episode already
+  watched (or a film already Completed) answers `seen` and writes nothing,
+  since playing something again in a browser is as often a check or a
+  scene shown to someone; the toast then offers Rewatch, which sends the
+  same log with `rewatch`. A player carried over from what the page showed
+  before (the address moved in place, or the page names another episode)
+  counts only after a minute more of play (`playback::playedHere`), which
+  is what stopped movy.sx's Next episode logging the next one at once. Releases attach it under fixed names (`frog-extension-firefox.xpi`,
   `frog-extension-chrome.zip`, `updates.json`), so `releases/latest/download`
   is always the newest: Settings → Connections links there and Firefox's
   `update_url` reads it. Frog serves the Firefox file itself as

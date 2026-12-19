@@ -32,6 +32,16 @@ In progress.
 - Top 10 this week stands every poster on one line, and the 10 is easier to
   read.
 - People, Characters and Studios appear in Search once you type a name.
+- The status page also follows Hardcover, MDBList, fanart.tv and
+  Cloudflare Turnstile.
+- The browser extension's note wears the new logo.
+- When the browser extension finds something already watched, Rewatch on
+  its note logs it again.
+
+### Fixes
+
+- Pressing Next episode before the new one starts playing no longer logs
+  it as watched in the browser extension.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

@@ -5,7 +5,9 @@
 
 import type { ToastAction } from './types.ts';
 
-const FROG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><ellipse cx="32" cy="38" rx="25" ry="20" fill="#6cc46b"/><circle cx="19" cy="20" r="12" fill="#6cc46b"/><circle cx="45" cy="20" r="12" fill="#6cc46b"/><circle cx="19" cy="20" r="8" fill="#fbfaf1"/><circle cx="45" cy="20" r="8" fill="#fbfaf1"/><circle cx="20.2" cy="21" r="4.2" fill="#11231a"/><circle cx="43.8" cy="21" r="4.2" fill="#11231a"/><polyline points="23,41.5 28,45 32,46 36,45 41,41.5" fill="none" stroke="#2c6b40" stroke-width="3" stroke-linecap="round"/></svg>`;
+// The mascot as the site draws it: `npm run icons` in the frontend writes
+// this file, so the toast never keeps an old logo.
+import FROG from '../../public/mark.svg?raw';
 
 const CSS = `
 :host { all: initial; }
@@ -64,6 +66,11 @@ export function showToast(
 	card.setAttribute('role', 'status');
 	// Parsed as SVG, never as HTML, so a page that enforces Trusted Types has nothing to refuse.
 	const mark = new DOMParser().parseFromString(FROG, 'image/svg+xml').documentElement;
+	mark.setAttribute('width', '28');
+	mark.setAttribute('height', '28');
+	mark.setAttribute('aria-hidden', 'true');
+	mark.removeAttribute('role');
+	mark.style.flex = 'none';
 	card.append(document.importNode(mark, true));
 	const span = document.createElement('span');
 	span.className = 'text';

@@ -63,6 +63,8 @@ export const frog = {
 			season?: number;
 			episode?: number;
 			watched_at: string;
+			/** Only from the toast's Rewatch: write it though it was watched. */
+			rewatch?: boolean;
 		}
 	) =>
 		call<{

@@ -66,7 +66,10 @@ When a video plays, the extension looks at the biggest one that is actually
 playing and at least three minutes long, in the page or in any of its frames,
 inside open shadow roots too. Shorter videos are trailers, clips and ads, and
 a pre-roll ad that hands its player to the episode starts a new sitting, so
-the ad never counts.
+the ad never counts. A player that goes on under a new address, or while the
+page starts naming another episode (a site that moves to the next episode
+before its new player loads), counts only once it has played another minute
+from there: the last seconds of the previous episode never log the next one.
 
 At 90% (Settings → Logging changes it), or when the video ends:
 
@@ -82,8 +85,8 @@ A log is the same as ticking the episode on its page in Frog: the show joins
 your library as Watching, finishes when its last episode does, and the watch
 reaches the diary. The same episode from the same browser within six hours is
 one watch. A film or episode you have already watched is left as it was: the
-extension says so and writes nothing, so a rewatch is only ever added by hand
-in Frog. If Frog cannot be reached, the watch waits in the extension and is
+extension says so and writes nothing, and its card offers **Rewatch**, which
+logs it again as a rewatch; nothing else adds one. If Frog cannot be reached, the watch waits in the extension and is
 sent when Frog is back; nothing is dropped. The popup shows what is waiting.
 
 The toolbar badge says what it thinks is playing: `S2E7` or `Film`, green

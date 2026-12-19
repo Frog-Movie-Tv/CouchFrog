@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backoff, due, label, outcome } from '../src/lib/queue.ts';
-import { counts, pick, sittingKey, watched, type VideoSample } from '../src/lib/playback.ts';
+import {
+	counts,
+	pick,
+	playedHere,
+	sittingKey,
+	watched,
+	type VideoSample
+} from '../src/lib/playback.ts';
 import {
 	checkRule,
 	cleanDomain,
@@ -124,6 +131,15 @@ test('an ad handing over to the episode starts a new sitting', () => {
 	assert.notEqual(ad, episode);
 	assert.notEqual(episode, swapped);
 	assert.equal(episode, sittingKey(video({ src: 'blob:x', duration: 2701 })));
+});
+
+test('a sitting counts only once it has played on from where it was first seen', () => {
+	// Next episode pressed at the credits: the page names the new episode
+	// while the old player, at 95%, plays its last seconds.
+	assert.ok(!playedHere(2565, 2580), 'leftover of the last player');
+	assert.ok(!playedHere(null, 2580), 'not seen yet');
+	assert.ok(playedHere(0, 2430), 'watched from the start');
+	assert.ok(playedHere(2400, 2470), 'resumed near the end and played on');
 });
 
 test('it counts as watched past the threshold or at the end', () => {
