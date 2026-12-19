@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { anchorTo, onScreen, SHEET_QUERY } from '#lib/onscreen';
+	import { anchorTo, SHEET_QUERY } from '#lib/onscreen';
 	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Option {
@@ -26,8 +26,6 @@
 	let { value, options, onchange, label, compact = false, full = false }: Props = $props();
 
 	let open = $state(false);
-	/** Inside a dialog or sheet: a dropdown there too, never a sheet over a sheet. */
-	let nested = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
 	backCloses(
 		() => open,
@@ -41,7 +39,6 @@
 	const current = $derived(options.find((o) => o.value === value) ?? options[0]);
 
 	function toggle() {
-		nested = !!root?.parentElement?.closest('[role="dialog"]');
 		open = !open;
 		if (open)
 			cursor = Math.max(
@@ -58,19 +55,19 @@
 	/**
 	 * The menu moves to the end of the page while open, so nothing it sits in
 	 * can cut it off: a settings pane rounds its corners by hiding what runs
-	 * past them, and a menu left inside one lost its last choices. On a
-	 * computer it is then placed under its button and follows it; on a phone
-	 * it is a sheet over everything, placed by its own CSS. Inside a dialog it
-	 * stays where it is.
+	 * past them, and a menu left inside one lost its last choices. Inside a
+	 * sheet or dialog too: one left in place there ran past the sheet's edge
+	 * or was cut off by it. On a computer it is then placed under its button
+	 * and follows it; on a phone it is a sheet over everything, a dialog
+	 * included, placed by its own CSS (`--layer-popup`).
 	 */
-	function lift(node: HTMLElement, inPlace: boolean) {
-		if (inPlace) return;
+	function lift(node: HTMLElement) {
 		document.body.appendChild(node);
 		return { destroy: () => node.remove() };
 	}
 
-	function place(node: HTMLElement, inPlace: boolean) {
-		return inPlace ? onScreen(node, false) : anchorTo(node, trigger);
+	function place(node: HTMLElement) {
+		return anchorTo(node, trigger);
 	}
 
 	/** On a phone, the sheet: its own CSS places it. */
@@ -87,6 +84,8 @@
 
 		if (event.key === 'Escape') {
 			event.preventDefault();
+			// Only the menu closes, not the sheet or dialog it was opened from.
+			event.stopPropagation();
 			open = false;
 		} else if (event.key === 'ArrowDown') {
 			event.preventDefault();
@@ -129,15 +128,14 @@
 	</button>
 
 	{#if open}
-		<div class="layer" use:lift={nested}>
+		<div class="layer" data-popup use:lift>
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="scrim" class:nested onclick={() => (open = false)}></div>
+			<div class="scrim" onclick={() => (open = false)}></div>
 			<ul
 				class="menu"
-				class:nested
-				class:lifted={!nested && !isSheet()}
+				class:lifted={!isSheet()}
 				bind:this={menu}
-				use:place={nested}
+				use:place
 				role="listbox"
 				aria-label={label}
 				tabindex="-1"
@@ -285,7 +283,7 @@
 	/* Moved to the end of the page (see `lift`), pinned to its button by `anchorTo`. */
 	.menu.lifted {
 		position: fixed;
-		z-index: 200;
+		z-index: var(--layer-popup);
 		top: 0;
 		left: 0;
 		right: auto;
@@ -345,18 +343,18 @@
 	}
 
 	@media (max-width: 600px) {
-		.scrim:not(.nested) {
+		.scrim {
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 199;
+			z-index: var(--layer-popup-scrim);
 			background: rgb(0 0 0 / 0.45);
 			animation: scrim-in 160ms ease backwards;
 		}
 
-		.menu:not(.nested) {
+		.menu {
 			position: fixed;
-			z-index: 200;
+			z-index: var(--layer-popup);
 			top: auto;
 			left: 10px;
 			right: 10px;

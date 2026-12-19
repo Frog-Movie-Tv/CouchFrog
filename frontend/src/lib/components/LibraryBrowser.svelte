@@ -35,6 +35,7 @@
 </script>
 
 <script lang="ts">
+	import { inPopup } from '#lib/onscreen';
 	import { NAME } from '#lib/brand';
 	import { backCloses } from '#lib/layers.svelte';
 	import { bookshelf } from '#lib/bookshelf.svelte';
@@ -209,7 +210,12 @@
 	$effect(() => {
 		if (!sheetOpen || !popWrap) return;
 		const away = (e: PointerEvent) => {
-			if (popWrap && !popWrap.contains(e.target as Node) && window.innerWidth > 760) {
+			if (
+				popWrap &&
+				!popWrap.contains(e.target as Node) &&
+				!inPopup(e.target) &&
+				window.innerWidth > 760
+			) {
 				sheetOpen = false;
 			}
 		};

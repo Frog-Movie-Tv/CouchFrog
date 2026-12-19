@@ -142,7 +142,7 @@
 	/* Placed by `anchorTo` under its button, inside the window. */
 	.menu {
 		position: fixed;
-		z-index: 70;
+		z-index: var(--layer-popup);
 		left: 0;
 		top: 0;
 		min-width: 220px;
@@ -211,13 +211,13 @@
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 199;
+			z-index: var(--layer-popup-scrim);
 			background: rgb(0 0 0 / 0.45);
 			animation: scrim-in 160ms ease backwards;
 		}
 
 		.menu {
-			z-index: 200;
+			z-index: var(--layer-popup);
 			inset: auto 0 0 0;
 			min-width: 0;
 			max-width: none;

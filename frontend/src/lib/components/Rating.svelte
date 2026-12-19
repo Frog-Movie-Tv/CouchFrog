@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { onScreen, SHEET_QUERY } from '#lib/onscreen';
+	import { inPopup, SHEET_QUERY } from '#lib/onscreen';
 	import { formatScore, fromDisplay, scale, toDisplay } from '#lib/format';
 	import { settings } from '#lib/settings.svelte';
 	import { sliding } from '#lib/score-entry';
@@ -23,7 +23,6 @@
 
 	let open = $state(false);
 	/** Inside a dialog or sheet: a dropdown there too, never a sheet over a sheet. */
-	let nested = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
 	backCloses(
 		() => open,
@@ -53,7 +52,8 @@
 
 	function onWindowClick(event: MouseEvent) {
 		const target = event.target as Node;
-		if (open && root && !root.contains(target) && !pop?.contains(target)) open = false;
+		if (open && root && !root.contains(target) && !pop?.contains(target) && !inPopup(target))
+			open = false;
 	}
 
 	/**
@@ -62,15 +62,11 @@
 	 * left inside one ended under the tab bar with its last scores cut off.
 	 * On a computer it sits under the button, or over it when there is no
 	 * room below; on a phone it is a sheet above the tab bar (see the CSS).
-	 * Inside a dialog it stays where it is, a dropdown, kept on screen.
+	 * Inside a sheet or dialog as well, over it: left in place there it was
+	 * cut off by the sheet's edge.
 	 */
-	function lift(node: HTMLElement, inPlace: boolean) {
+	function lift(node: HTMLElement) {
 		const menu = node.querySelector<HTMLElement>('.pop');
-		if (inPlace) {
-			if (!menu) return;
-			const kept = onScreen(menu, false);
-			return { destroy: () => kept.destroy() };
-		}
 		document.body.appendChild(node);
 		const place = () => {
 			if (!menu || !root || window.matchMedia(SHEET_QUERY).matches) return;
@@ -135,10 +131,7 @@
 		aria-expanded={open}
 		aria-label={value === null ? 'Rate this' : `Rated ${label}`}
 		title={value === null ? 'Rate this' : `Rated ${label}`}
-		onclick={() => {
-			nested = !!root?.parentElement?.closest('[role="dialog"]');
-			open = !open;
-		}}
+		onclick={() => (open = !open)}
 	>
 		{#if format === 'star5' && value !== null}
 			<span class="meter"><Stars value={shown ?? 0} size={14} /></span>
@@ -154,13 +147,11 @@
 
 	{#if open}
 		<div class="hold">
-			<div class="layer" use:lift={nested}>
+			<div class="layer" data-popup use:lift>
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="scrim" class:nested onclick={() => (open = false)}></div>
+				<div class="scrim" onclick={() => (open = false)}></div>
 				<div
-					class="pop"
-					class:nested
-					class:lifted={!nested}
+					class="pop lifted"
 					bind:this={pop}
 					role={picked ? 'menu' : 'dialog'}
 					aria-label="Choose a rating"
@@ -317,7 +308,7 @@
 	/* Held at the top of the page (see `lift`): placed against the window. */
 	.pop.lifted {
 		position: fixed;
-		z-index: 200;
+		z-index: var(--layer-popup);
 		top: auto;
 		right: auto;
 		max-height: calc(100dvh - 16px);
@@ -398,18 +389,18 @@
 	}
 
 	@media (max-width: 600px) {
-		.scrim:not(.nested) {
+		.scrim {
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 199;
+			z-index: var(--layer-popup-scrim);
 			background: rgb(0 0 0 / 0.45);
 			animation: scrim-in 160ms ease backwards;
 		}
 
-		.pop:not(.nested) {
+		.pop.lifted {
 			position: fixed;
-			z-index: 200;
+			z-index: var(--layer-popup);
 			top: auto;
 			left: 10px;
 			right: 10px;

@@ -256,7 +256,12 @@ each with its own throwaway database.
 - A theme is only tokens. Shape and layout live in components and the shared
   primitives in `app.css` (`.segmented`, `.list-pane`, `.card`, …), never in
   rules keyed on `data-theme`. A menu, sheet or dialog fills with `--bg-float`.
-- Dropdowns use `Select.svelte`, not native `<select>`.
+- Dropdowns use `Select.svelte`, not native `<select>`. What a control opens
+  (Select, Rating, DatePicker, ColourPicker, AddToShelf) moves to the end of
+  the page and draws on `--layer-popup` (320, over every sheet and dialog,
+  which stop at 301), never in place: inside a sheet it was cut off or ran
+  past its edge. Its layer carries `data-popup`, and anything that closes
+  on a click elsewhere asks `inPopup` first (`lib/onscreen.ts`).
 - Buttons are `.btn` with `primary`, `ghost`, `small`, `danger` (red words) or
   `danger-fill` (the last step of something that cannot be undone), all in
   `app.css`. A component never gives `.btn.small` a size of its own.

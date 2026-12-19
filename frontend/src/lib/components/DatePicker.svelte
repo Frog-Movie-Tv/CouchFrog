@@ -31,7 +31,7 @@
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
 	import { backCloses } from '#lib/layers.svelte';
-	import { anchorTo } from '#lib/onscreen';
+	import { anchorTo, inPopup } from '#lib/onscreen';
 	import { portal } from '#lib/portal';
 	import { prettyDate } from '#lib/format';
 	import Icon from './Icon.svelte';
@@ -233,7 +233,7 @@
 <svelte:window
 	onpointerdown={(e) => {
 		const t = e.target as Node;
-		if (open && !trigger?.contains(t) && !layer?.contains(t)) close(false);
+		if (open && !trigger?.contains(t) && !layer?.contains(t) && !inPopup(t)) close(false);
 	}}
 />
 
@@ -257,7 +257,7 @@
 
 {#if open}
 	<!-- Out on <body>: a pane or a dialog clips what overflows it. -->
-	<div class="layer" bind:this={layer} use:portal>
+	<div class="layer" data-popup bind:this={layer} use:portal>
 		<div class="scrim" aria-hidden="true" onpointerdown={() => close()}></div>
 		<div
 			class="panel"
@@ -453,7 +453,7 @@
 
 	.panel {
 		position: fixed;
-		z-index: 320;
+		z-index: var(--layer-popup);
 		width: 292px;
 		display: flex;
 		flex-direction: column;
@@ -662,7 +662,7 @@
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 319;
+			z-index: var(--layer-popup-scrim);
 			background: rgb(0 0 0 / 0.45);
 		}
 

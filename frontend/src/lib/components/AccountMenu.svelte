@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { onScreen } from '#lib/onscreen';
+	import { inPopup, onScreen } from '#lib/onscreen';
 	import { goto } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
@@ -44,7 +44,7 @@
 
 <svelte:window
 	onclick={(e) => {
-		if (open && root && !root.contains(e.target as Node)) open = false;
+		if (open && root && !root.contains(e.target as Node) && !inPopup(e.target)) open = false;
 	}}
 	onkeydown={(e) => {
 		if (open && e.key === 'Escape') open = false;

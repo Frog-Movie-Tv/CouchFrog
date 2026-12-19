@@ -96,6 +96,11 @@
 	--radius-sm: 14px;
 	--radius-lg: 30px;
 	--radius-pill: 999px;
+	/* What a control opens (a dropdown, a score, a date, a colour, a shelf):
+	   over every page, sheet and dialog (those stop at 301), since it can be
+	   opened from inside any of them. */
+	--layer-popup: 320;
+	--layer-popup-scrim: 319;
 
 	--gap: 16px;
 	--page-pad: 32px;

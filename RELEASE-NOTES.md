@@ -44,6 +44,9 @@ In progress.
 
 ### Fixes
 
+- A list, score, date or colour opened inside the filters, a sheet or a
+  dialog shows whole and on top, and choosing in it leaves what opened it
+  open.
 - A profile's Library and Bookshelf tabs keep your place on a phone.
 - The transparency slider in Settings holds still while you drag it.
 - The phone's More menu and the badge card sit clear of the install tip and
