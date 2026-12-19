@@ -234,6 +234,9 @@ export interface LibraryAnswer {
 	genres: string[];
 	/** Your own library only: how many have new episodes (the New chip). */
 	fresh?: number;
+	/** Your own library only, counted here: what each kind and genre would show. */
+	kindCounts?: Record<string, number>;
+	genreCounts?: Record<string, number>;
 }
 
 export interface LibraryQuery {

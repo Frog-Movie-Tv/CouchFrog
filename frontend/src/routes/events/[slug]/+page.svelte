@@ -15,7 +15,7 @@
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import type { EventPage, TitleDetail } from '#lib/types';
-	import { statusLabel } from '#lib/types';
+	import { STATUS_ICON, statusLabel } from '#lib/types';
 
 	const slug = $derived(page.params.slug ?? '');
 
@@ -210,9 +210,16 @@
 							<li>
 								<Avatar src={p.who.avatar} name={personName(p.who)} size={34} />
 								<span class="who">{p.me ? 'You' : personName(p.who)}</span>
-								<span class="small"
-									>{p.status ? statusLabel(p.status, e.title.kind) : 'Not yet'}</span
-								>
+								{#if p.status}
+									<span class="status-tag" data-status={p.status}
+										><Icon name={STATUS_ICON[p.status]} size={12} />{statusLabel(
+											p.status,
+											e.title.kind
+										)}</span
+									>
+								{:else}
+									<span class="small">Not yet</span>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -322,15 +329,13 @@
 	.actions .btn.primary {
 		min-height: 46px;
 		padding: 0 24px;
-		background: var(--text);
-		color: var(--bg);
 	}
 
 	.actions .btn.on-picture {
 		min-height: 46px;
 		background: color-mix(in srgb, var(--bg) 46%, transparent);
 		backdrop-filter: var(--frost);
-		border-color: var(--line-strong);
+		border-color: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
 		color: var(--text);
 	}
 

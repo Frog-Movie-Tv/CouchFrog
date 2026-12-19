@@ -183,8 +183,8 @@
 	);
 
 	/** The library holds what is watched; the bookshelf what is read. */
-	const kindOptions = $derived(
-		books
+	const kindOptions = $derived.by(() => {
+		const options = books
 			? [
 					{ value: 'all', label: 'Everything' },
 					{ value: 'manga', label: 'Manga' },
@@ -194,8 +194,13 @@
 					{ value: 'all', label: 'Everything' },
 					{ value: 'movie', label: 'Films' },
 					{ value: 'tv', label: 'Shows' }
-				]
-	);
+				];
+		// Counted only where the whole library is here (your own).
+		const by = answer && 'kindCounts' in answer ? answer.kindCounts : undefined;
+		if (!by) return options;
+		const every = Object.values(by).reduce((n, c) => n + c, 0);
+		return options.map((o) => ({ ...o, count: o.value === 'all' ? every : (by[o.value] ?? 0) }));
+	});
 
 	/** A status in the words of what is shown: a reader's on the bookshelf. */
 	const labelOf = (s: Status) => statusLabel(s, kind === 'all' ? (books ? 'manga' : null) : kind);
@@ -223,14 +228,19 @@
 		return () => window.removeEventListener('pointerdown', away, true);
 	});
 
-	const genreOptions = $derived([
-		{ value: '', label: 'Any genre' },
-		// A link can name a genre this library no longer has; it still reads true.
-		...[...new Set([...(answer?.genres ?? []), ...(genre ? [genre] : [])])].map((g) => ({
-			value: g,
-			label: g
-		}))
-	]);
+	const genreOptions = $derived(
+		[
+			{ value: '', label: 'Any genre' },
+			// A link can name a genre this library no longer has; it still reads true.
+			...[...new Set([...(answer?.genres ?? []), ...(genre ? [genre] : [])])].map((g) => ({
+				value: g,
+				label: g
+			}))
+		].map((o) => {
+			const by = answer && 'genreCounts' in answer ? answer.genreCounts : undefined;
+			return by ? { ...o, count: by[o.value] ?? 0 } : o;
+		})
+	);
 
 	const sortOptions = $derived([
 		{ value: 'added', label: 'Recently added' },
@@ -973,9 +983,14 @@
 						<strong>{item.name}</strong>
 						<span class="faint">
 							{year(item.release_date)}
-							{#if item.entry?.status}· {statusLabel(item.entry.status, item.kind)}{/if}
 							{#if item.watched_with?.length}· {withLine(item.watched_with)}{/if}
 						</span>
+						{#if item.entry?.status}<span class="status-tag" data-status={item.entry.status}
+								><Icon name={STATUS_ICON[item.entry.status]} size={12} />{statusLabel(
+									item.entry.status,
+									item.kind
+								)}</span
+							>{/if}
 					</div>
 				</a>
 			{/each}
@@ -1038,7 +1053,14 @@
 							<td><a href={titleHref(item)} {...pickable(item.id)}>{item.name}</a></td>
 							<td class="num">{year(item.release_date)}</td>
 							<td>{KIND_LABEL[item.kind]}</td>
-							<td>{item.entry ? statusLabel(item.entry.status, item.kind) : '—'}</td>
+							<td>
+								{#if item.entry}<span class="status-tag" data-status={item.entry.status}
+										><Icon name={STATUS_ICON[item.entry.status]} size={12} />{statusLabel(
+											item.entry.status,
+											item.kind
+										)}</span
+									>{:else}—{/if}
+							</td>
 							<td class="num">
 								{item.total_episodes > 0 ? `${item.watched_episodes}/${item.total_episodes}` : '—'}
 							</td>
@@ -1259,22 +1281,19 @@
 		position: relative;
 	}
 
-	.chip[data-status].on::after {
-		content: '';
-		position: absolute;
-		left: 12px;
-		right: 12px;
-		bottom: 2px;
-		height: 2px;
-		border-radius: 2px;
+	/* The chosen status is drawn as its label: filled with its colour. */
+	.chip[data-status].on {
 		background: var(--status);
+		color: var(--status-ink);
+		box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--status) 70%, transparent);
+	}
+
+	.chip[data-status].on > :global(.icon) {
+		color: inherit;
 	}
 
 	.chip[data-status].on .n {
-		padding: 0 6px;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--status) 22%, transparent);
-		opacity: 1;
+		opacity: 0.8;
 	}
 
 	.head-tools {
@@ -1477,10 +1496,11 @@
 
 	/* Sort across the top, then type and genre side by side, then the two
 	   switches: the sheet reads in four short rows. */
+	/* One field to a row: a list opens under its field, the sheet's width. */
 	.sheet-fields {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 12px 10px;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
 	}
 
 	.sheet-fields > :global(.sort-field),

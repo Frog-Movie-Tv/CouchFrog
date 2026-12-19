@@ -1,7 +1,8 @@
 import { browser } from '$app/env';
 import { chooseZone } from './day';
 import type { ScoreFormat } from './format';
-import { CLEAR, clearer, moveTheme, rooms, type Glow } from './glow';
+import { accentFrom, inkFor, isHex } from './accent';
+import { CLEAR, clearer, glowColour, moveTheme, rooms, type Glow } from './glow';
 import { toasts } from './toast.svelte';
 import type { Status } from './types';
 import { NAME } from '#lib/brand';
@@ -499,11 +500,32 @@ class SettingsStore {
 		// Not --poster-min itself: an inline value would beat the phone size.
 		style.setProperty('--poster-size', `${s.posterSize}px`);
 
-		// A status recoloured keeps its colour whatever the theme.
+		// A glow of one's own colours the accent too: filled buttons, rings,
+		// chips and where you are, matched to read on this theme's page.
+		const ACCENT = ['--accent', '--accent-ink', '--accent-soft', '--accent-deepen'];
+		for (const name of ACCENT) style.removeProperty(name);
+		const lit = glowColour(s.glow, s.glowColour);
+		if (lit) {
+			const page = getComputedStyle(root).getPropertyValue('--bg').trim();
+			const bg = isHex(page) ? page : tone === 'dark' ? '#05060b' : '#f4f4f8';
+			const made = accentFrom(lit, tone, bg);
+			style.setProperty('--accent', made.accent);
+			style.setProperty('--accent-ink', made.ink);
+			style.setProperty('--accent-soft', made.soft);
+			style.setProperty('--accent-deepen', '0%');
+		}
+
+		// A status recoloured keeps its colour whatever the theme, with the
+		// ink that reads on it for its label.
 		for (const status of ['watching', 'completed', 'planned', 'paused', 'dropped'] as const) {
 			const value = s.statusColors?.[status];
-			if (value && /^#[0-9a-f]{6}$/i.test(value)) style.setProperty(`--status-${status}`, value);
-			else style.removeProperty(`--status-${status}`);
+			if (value && isHex(value)) {
+				style.setProperty(`--status-${status}`, value);
+				style.setProperty(`--status-${status}-ink`, inkFor(value));
+			} else {
+				style.removeProperty(`--status-${status}`);
+				style.removeProperty(`--status-${status}-ink`);
+			}
 		}
 
 		applyFavicon(s.mascot);

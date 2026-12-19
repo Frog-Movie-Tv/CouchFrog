@@ -32,6 +32,9 @@ In progress.
 - Top 10 this week stands every poster on one line, and the 10 is easier to
   read.
 - People, Characters and Studios appear in Search once you type a name.
+- Lists open in place under their field and say how many titles each
+  choice leaves, statuses are solid labels in their own colour, and buttons
+  are a filled one and thin rings, coloured by the glow you choose.
 - On a phone, the library's filters fit in half the screen, and a title's
   Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the

@@ -446,10 +446,8 @@
 	.hero-actions .btn.primary {
 		min-height: 50px;
 		padding: 0 28px;
-		background: var(--text);
-		color: var(--bg);
 		font-size: 1rem;
-		box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+		box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
 	}
 
 	.hero-actions .btn.on-picture {
@@ -457,7 +455,7 @@
 		padding: 0 22px;
 		background: color-mix(in srgb, var(--bg) 46%, transparent);
 		backdrop-filter: var(--frost);
-		border-color: var(--line-strong);
+		border-color: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
 		color: var(--text);
 		font-size: 1rem;
 	}

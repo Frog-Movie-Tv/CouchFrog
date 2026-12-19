@@ -66,7 +66,7 @@
 						>
 						<span class="body">
 							<strong>{t.name}</strong>
-							<span class="faint status">{statusLabel(t.status, t.kind)}</span>
+							<span class="status-tag" data-status={t.status}>{statusLabel(t.status, t.kind)}</span>
 							{#if t.seasons.length}
 								<span class="seasons">
 									{#each t.seasons as s (`${s.season}-${s.first_episode}`)}
@@ -156,10 +156,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	.status {
-		font-size: 0.78rem;
 	}
 
 	.seasons {

@@ -420,7 +420,7 @@
 							{#if rec.note}<p class="note">“{rec.note}”</p>{/if}
 							<div class="answer">
 								{#if rec.title.status}
-									<span class="pill" data-status={rec.title.status}>
+									<span class="pill status-tag" data-status={rec.title.status}>
 										{statusLabel(rec.title.status, rec.title.kind)}
 									</span>
 								{:else}

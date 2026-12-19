@@ -169,7 +169,7 @@
 			{#if mark}
 				<span class="mark">{MARK_LABEL[mark]}</span>
 			{:else if e.in_library}
-				<span class="mark" data-status={e.in_library}>
+				<span class="status-tag" data-status={e.in_library}>
 					<Icon name={STATUS_ICON[e.in_library]} size={13} />
 					{statusLabel(e.in_library)}
 				</span>

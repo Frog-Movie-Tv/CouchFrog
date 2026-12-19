@@ -1164,9 +1164,11 @@
 					<Avatar src={o.avatar} name={o.display_name ?? o.username} size={36} />
 					<span class="who">
 						<strong>{o.display_name ?? o.username}</strong>
-						<span class="what" data-status={o.status}>
-							<Icon name={STATUS_ICON[o.status]} size={12} />
-							{statusLabel(o.status, item?.kind)}
+						<span class="what">
+							<span class="status-tag" data-status={o.status}>
+								<Icon name={STATUS_ICON[o.status]} size={12} />
+								{statusLabel(o.status, item?.kind)}
+							</span>
 							{#if o.rating !== null}
 								· <Icon name="star" size={11} filled />
 								<Score value={o.rating} />
@@ -3187,8 +3189,10 @@
 
 	.what {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 5px;
+		margin-top: 2px;
 		font-size: 0.76rem;
 		color: var(--text-dim);
 	}

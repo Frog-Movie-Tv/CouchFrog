@@ -251,7 +251,7 @@
 			<!-- Where it stands in your library, in words under its name, so
 		     nothing covers the picture. -->
 			{#if status && show.showBadge}
-				<span class="state" class:landed data-status={status}>
+				<span class="state status-tag" class:landed data-status={status}>
 					<Icon name={STATUS_ICON[status]} size={12} />{statusLabel(status, kind)}
 					{#if rewatches > 0}
 						<span
@@ -561,16 +561,10 @@
 		}
 	}
 
+	/* The status is a solid label (`.status-tag` in app.css), a little
+	   apart from the name and year above it. */
 	.state {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: var(--text-dim);
+		margin-top: 4px;
 	}
 
 	.with {
@@ -593,6 +587,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 3px;
-		color: var(--text-faint);
+		opacity: 0.75;
 	}
 </style>

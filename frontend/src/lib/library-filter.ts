@@ -29,6 +29,9 @@ export interface Narrowed {
 	counts: Partial<Record<Status, number>>;
 	/** Every genre in the half, whatever is filtered. */
 	genres: string[];
+	/** What each kind and each genre would show with the other filters as they are. */
+	kindCounts: Record<string, number>;
+	genreCounts: Record<string, number>;
 	/** How many of what the status shows have new episodes: the New chip. */
 	fresh: number;
 	/** How many have new episodes under any status: whether New is offered. */
@@ -84,10 +87,18 @@ function sortValue(item: LibraryItem, sort: LibrarySort): string | number | null
 	}
 }
 
-/** Everything but the status, which the counts must not narrow by. */
-function passes(item: LibraryItem, f: LibraryFilters, term: string): boolean {
-	if (f.kind && item.kind !== f.kind) return false;
-	if (f.genre && !item.genres.includes(f.genre)) return false;
+/**
+ * Everything but the status, which the counts must not narrow by; `skip`
+ * leaves out one more, for that filter's own counts.
+ */
+function passes(
+	item: LibraryItem,
+	f: LibraryFilters,
+	term: string,
+	skip?: 'kind' | 'genre'
+): boolean {
+	if (skip !== 'kind' && f.kind && item.kind !== f.kind) return false;
+	if (skip !== 'genre' && f.genre && !item.genres.includes(f.genre)) return false;
 	if (term && !searchable(item).includes(term)) return false;
 	if (f.favourite && !item.entry?.favourite) return false;
 	if (f.rewatched && !(item.rewatches > 0)) return false;
@@ -99,13 +110,24 @@ export function narrow(all: LibraryItem[], f: LibraryFilters): Narrowed {
 	const counts: Partial<Record<Status, number>> = {};
 	const items: LibraryItem[] = [];
 	const genres = new Set<string>();
+	const kindCounts: Record<string, number> = {};
+	const genreCounts: Record<string, number> = {};
 	let fresh = 0;
 	let freshAll = 0;
 	for (const item of all) {
 		for (const g of item.genres) genres.add(g);
-		if (!passes(item, f, term)) continue;
 		const status = item.entry?.status;
 		const isNew = (item.new_episodes ?? 0) > 0;
+		// A kind or genre counts what choosing it would show: the status, New
+		// and every other filter as they are.
+		if ((!f.status || status === f.status) && (!f.fresh || isNew)) {
+			if (passes(item, f, term, 'kind')) kindCounts[item.kind] = (kindCounts[item.kind] ?? 0) + 1;
+			if (passes(item, f, term, 'genre')) {
+				genreCounts[''] = (genreCounts[''] ?? 0) + 1;
+				for (const g of item.genres) genreCounts[g] = (genreCounts[g] ?? 0) + 1;
+			}
+		}
+		if (!passes(item, f, term)) continue;
 		// The New chip narrows like a filter, never the status counts.
 		if (!f.fresh || isNew) {
 			if (status) counts[status] = (counts[status] ?? 0) + 1;
@@ -132,6 +154,8 @@ export function narrow(all: LibraryItem[], f: LibraryFilters): Narrowed {
 		items,
 		counts,
 		genres: [...genres].sort((a, b) => nocase(a, b)),
+		kindCounts,
+		genreCounts,
 		fresh,
 		freshAll
 	};
