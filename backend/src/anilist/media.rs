@@ -858,6 +858,40 @@ pub async fn search_manga(state: &AppState, term: &str) -> AppResult<Vec<SearchI
     Ok(out)
 }
 
+/// Manga for Search before anything is typed: what is trending on AniList
+/// now, or the best rated (`top`). Kept a day like any AniList answer.
+pub async fn manga_list(state: &AppState, top: bool) -> AppResult<Vec<SearchItem>> {
+    let fields = "id type format title { english romaji native } synonyms
+      coverImage { extraLarge } bannerImage startDate { year month day }
+      averageScore popularity";
+    let (key, sort) = if top {
+        ("anilist:top-manga:1", "[SCORE_DESC, POPULARITY_DESC]")
+    } else {
+        (
+            "anilist:trending-manga:1",
+            "[TRENDING_DESC, POPULARITY_DESC]",
+        )
+    };
+    let query = format!(
+        "query {{
+  Page(perPage: 40) {{
+    media(type: MANGA, format_in: [MANGA, ONE_SHOT], isAdult: false,
+          sort: {sort}) {{ {fields} }}
+  }}
+}}"
+    );
+    let data = cached(state, key, &query, json!({})).await?;
+    let found: Vec<Value> = data["Page"]["media"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for media in found {
+        out.extend(work(state, &media).await?);
+    }
+    Ok(out)
+}
+
 /// What AniList's front page would lead with: this season's anime, or the
 /// manga the most people follow. Kept a day like any AniList answer.
 pub async fn popular(state: &AppState, anime: bool) -> AppResult<Vec<SearchItem>> {

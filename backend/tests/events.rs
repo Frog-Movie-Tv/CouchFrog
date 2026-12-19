@@ -1,7 +1,8 @@
-//! Events: an administrator makes one from a title, Home shows it to
-//! whoever has not hidden it, the confetti is marked once, Off hides it from
-//! everyone, Opening Night means what it says, and a week after release the
-//! event goes while its badge stays. The moment it opens is pinned relative
+//! Events: one is made for a film with its badge, Home shows it to whoever
+//! has not hidden it, the most anticipated first, the confetti is marked
+//! once, Off hides it from everyone, an administrator's Remove keeps it
+//! away, Opening Night means what it says, and once over the event goes
+//! while its badge stays with whoever earned it, or goes too. The moment it opens is pinned relative
 //! to now in each test, so none of them depends on the day they run.
 
 use chrono::{Duration, Utc};
@@ -10,7 +11,7 @@ use std::collections::HashSet;
 
 use frog::awards;
 use frog::config::Config;
-use frog::events::{self, make, records, sync, view};
+use frog::events::{self, badge, make, records, sync, view};
 use frog::state::AppState;
 use frog::store::ItemFacts;
 
@@ -59,17 +60,7 @@ impl Harness {
         awards::give::seed(&state.pool).await.expect("seed");
 
         let target = seed(&state, "movie", 555_001, "Avengers: Doomsday").await;
-        let row = make::make(
-            &state,
-            make::Ask {
-                title_id: target,
-                name: Some("Doomsday".into()),
-                day: Some((Utc::now() + Duration::days(10)).date_naive()),
-                season: None,
-            },
-        )
-        .await
-        .expect("made");
+        let row = event(&state, target, "doomsday", "Doomsday", 80.0).await;
         Self {
             state,
             _dir: dir,
@@ -157,6 +148,38 @@ impl Harness {
     }
 }
 
+/// An event for a film opening in ten days, as the worker makes one from
+/// TMDB's lists (which a test cannot reach), its badge drawn.
+async fn event(
+    state: &AppState,
+    title_id: i64,
+    slug: &str,
+    name: &str,
+    popularity: f64,
+) -> records::EventRow {
+    records::create(
+        &state.pool,
+        &records::NewEvent {
+            slug,
+            title_id,
+            name,
+            season: None,
+            opens: "cinemas",
+            day: (Utc::now() + Duration::days(10)).date_naive(),
+            popularity,
+            in_cinemas: false,
+        },
+    )
+    .await
+    .expect("made");
+    let row = records::by_slug(&state.pool, slug)
+        .await
+        .unwrap()
+        .expect("kept");
+    badge::ensure(state, &row, title_id).await.expect("badge");
+    row
+}
+
 async fn seed(state: &AppState, kind: &str, tmdb: i64, name: &str) -> i64 {
     if let Some(id) = common::existing_id(state, tmdb).await {
         return id;
@@ -179,7 +202,7 @@ async fn seed(state: &AppState, kind: &str, tmdb: i64, name: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn an_event_is_made_from_a_title_with_its_badge() {
+async fn an_event_is_made_for_a_film_with_its_badge() {
     let h = Harness::new().await;
     assert_eq!(h.slug, "doomsday");
     let row = records::by_slug(&h.state.pool, &h.slug)
@@ -197,24 +220,54 @@ async fn an_event_is_made_from_a_title_with_its_badge() {
     .await
     .expect("its badge");
     assert_eq!(name, "Opening Night: Doomsday");
-    assert_eq!(
-        about,
-        "Saw Avengers: Doomsday in cinemas in its first three days."
-    );
+    assert_eq!(about, "Saw Avengers: Doomsday while it was in cinemas.");
     assert!(large > 0 && small > 0, "drawn and kept");
 
-    // One event a title.
-    let again = make::make(
+    // One event a film, also once an administrator took it away.
+    let again = make::automatic(&h.state, h.target, 90.0, true).await;
+    assert_eq!(again.unwrap(), None);
+    records::mark_removed(&h.state.pool, h.event).await.unwrap();
+    let again = make::automatic(&h.state, h.target, 90.0, true).await;
+    assert_eq!(again.unwrap(), None, "removed stays removed");
+    let me = h.user("ana").await;
+    assert!(h.home(me).await.is_empty());
+    let admin = view::list(&h.state.pool, me, true).await.unwrap();
+    assert!(admin["events"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_most_anticipated_leads_home() {
+    let h = Harness::new().await;
+    let me = h.user("ana").await;
+    let other = seed(&h.state, "movie", 555_002, "Dune: Part Three").await;
+    event(
         &h.state,
-        make::Ask {
-            title_id: h.target,
-            name: None,
-            day: Some((Utc::now() + Duration::days(3)).date_naive()),
-            season: None,
-        },
+        other,
+        "dune-part-three",
+        "Dune: Part Three",
+        300.0,
     )
     .await;
-    assert!(again.is_err());
+    let home = h.home(me).await;
+    let names: Vec<&str> = home.iter().map(|e| e["name"].as_str().unwrap()).collect();
+    assert_eq!(names, vec!["Dune: Part Three", "Doomsday"]);
+}
+
+#[tokio::test]
+async fn a_film_stays_while_it_is_in_cinemas() {
+    let h = Harness::new().await;
+    let me = h.user("ana").await;
+    h.opens(Utc::now() - Duration::days(20)).await;
+    assert!(
+        h.home(me).await.is_empty(),
+        "a week after, not listed: gone"
+    );
+    records::set_listed(&h.state.pool, h.event, Some(50.0), true)
+        .await
+        .unwrap();
+    let home = h.home(me).await;
+    assert_eq!(home.len(), 1, "TMDB lists it in cinemas");
+    assert_eq!(home[0]["phase"], "premiered");
 }
 
 #[tokio::test]
@@ -326,8 +379,8 @@ async fn opening_night_only_for_a_watch_logged_then_and_it_outlives_the_event() 
         "a bulk mark is no evening out"
     );
 
-    // A week on, the worker takes the event away; the badge, long past its
-    // first day, stays.
+    // Over, and two days on, the worker takes the event away; the badge,
+    // long past its first day, stays.
     sqlx::query("UPDATE badge_award SET awarded_at = ? WHERE user_id = ?")
         .bind((Utc::now() - Duration::days(4)).stamp())
         .bind(opening)
@@ -336,10 +389,39 @@ async fn opening_night_only_for_a_watch_logged_then_and_it_outlives_the_event() 
         .unwrap();
     h.opens(Utc::now() - Duration::days(8)).await;
     sync::tick(&h.state).await.unwrap();
+    assert!(
+        records::by_slug(&h.state.pool, &h.slug)
+            .await
+            .unwrap()
+            .is_some(),
+        "kept two days after it is over"
+    );
+    h.opens(Utc::now() - Duration::days(10)).await;
+    sync::tick(&h.state).await.unwrap();
     assert!(records::by_slug(&h.state.pool, &h.slug)
         .await
         .unwrap()
         .is_none());
     awards::run(&h.state, opening, true).await.expect("run");
     assert!(h.held(opening).await.contains(&key), "kept for good");
+    let (kept,): (bool,) = sqlx::query_as("SELECT EXISTS (SELECT 1 FROM badge WHERE rule = ?)")
+        .bind(&key)
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
+    assert!(kept, "a badge someone holds stays");
+}
+
+#[tokio::test]
+async fn a_badge_nobody_earned_goes_with_its_event() {
+    let h = Harness::new().await;
+    let key = events::badge_key(&h.slug);
+    h.opens(Utc::now() - Duration::days(10)).await;
+    sync::tick(&h.state).await.unwrap();
+    let (kept,): (bool,) = sqlx::query_as("SELECT EXISTS (SELECT 1 FROM badge WHERE rule = ?)")
+        .bind(&key)
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
+    assert!(!kept, "nobody holds it, nobody can earn it");
 }

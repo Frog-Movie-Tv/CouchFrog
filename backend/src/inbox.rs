@@ -614,6 +614,31 @@ pub async fn unread(pool: &SqlitePool, user_id: i64) -> AppResult<i64> {
     Ok(n)
 }
 
+/// How long after a badge is given the app still celebrates it on opening.
+const FRESH_BADGE_HOURS: i64 = 48;
+
+/// The newest unread badge notification of the last two days, for the
+/// app's achievement card: its id (the app shows each once), and its
+/// payload with the picture and names.
+pub async fn fresh_badge(pool: &SqlitePool, user_id: i64) -> AppResult<Option<Value>> {
+    let since = (Utc::now() - Duration::hours(FRESH_BADGE_HOURS)).stamp();
+    let row: Option<(i64, String, String)> = sqlx::query_as(
+        "SELECT id, payload, created_at FROM notification
+          WHERE user_id = ? AND kind = ? AND read_at IS NULL AND removed_at IS NULL
+            AND created_at >= ?
+          ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
+    .bind(user_id)
+    .bind(BADGE)
+    .bind(&since)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|(id, payload, at)| {
+        let payload: Value = serde_json::from_str(&payload).unwrap_or(Value::Null);
+        json!({ "id": id, "at": at, "payload": payload })
+    }))
+}
+
 /// Mark these as read, or every one when `ids` is empty.
 pub async fn mark_read(pool: &SqlitePool, user_id: i64, ids: &[i64]) -> AppResult<()> {
     let now = Utc::now().stamp();

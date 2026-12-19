@@ -611,34 +611,53 @@ part you are about to touch; change it when the code changes.
   it was watched and the "…" menu any day after, for its last dated watch)
   or on the Diary's entry. Both are `PUT /api/diary/with`.
 - **Events** (`backend/src/events/`, `EventHero.svelte`,
-  `AdminEvents.svelte`). A countdown on Home to one title's release. An
-  administrator makes one in Administration → Events by picking a film or
-  a show (`make::make`): the day comes from the title (`make::opening`:
-  TMDB's release dates for `FROG_REGION` through `airing::film_opens`, a
-  show's next season, else the title's own date), and a short name, a day
-  and a season can be given instead. Every event looks like Doomsday's:
-  the title's backdrop and logo, the countdown, its accent (the backdrop's
-  colour, or `event.accent`). There is no watch-first list any more
-  (decided 2026-12-10, too much work per event). Zero is midnight on the release day
-  where each person is (01:00 where a zone skips midnight), unless a moment
-  is pinned; the day is checked every six hours. It is on Home from 45
-  days before to 7 after (`SHOWS_FROM_DAYS`, `ENDS_AFTER_DAYS`), taking the
-  featured carousel's place whatever the hero setting; with more than one
-  on, named buttons under the hero choose which, remembered per account in
-  the browser (`frog.event.{username}`). At zero, or on the first Home
-  open after it, a small burst of confetti plays over the hero
-  (`Confetti.svelte`), once per account (`event_seen`), never under
-  reduced motion. A week after the last zone opens (`events::over`) the
-  worker deletes the event; its badge stays. Hide from Home is per account
-  and also quiets its notifications (a week to go, the day before, out:
-  ref_key `event:{slug}:{milestone}:{user}`, each sent only in its first
-  hours). Each event gets one badge when it is made (`events::badge`):
-  Opening Night: {name}, the title's poster in a gold ring, drawn with
-  tiny-skia and kept in the `badge` row (rule `event.{slug}.opening`), since
-  the event it came from goes. It is a moment (`eligible`) from a watch of
-  the title, or an episode of its season, in the three days from zero, so a
-  bulk mark never earns it. Doomsday was carried over by the migration that
-  made events rows (`tmdb_ref`, which the worker makes Frog's).
+  `EventTools.svelte`). A countdown on Home to a film's release, made by
+  nobody: every six hours `events::auto` reads TMDB's films in cinemas in
+  `FROG_REGION` (`/movie/now_playing`, three pages) and those coming to
+  them (`/discover/movie`, release types 2 and 3, the next 45 days), and
+  `auto::pick` takes the five most popular in cinemas (TMDB popularity 25
+  and up) and the three most anticipated still to come (10 and up: a film
+  not out yet is rated far lower, 23 for the most anticipated in Belgium
+  on 2026-12-19). `make::automatic` writes each new one with its day
+  (`make::opening`) and its badge; `cargo run --example events_check`
+  prints what would be picked. An event's `popularity` is TMDB's, written
+  on every read, and orders Home, the most anticipated first. An
+  administrator only takes one away, on the Events page, where each event
+  has its tools under it for administrators alone (on or off for
+  everyone, pin a moment, remove): a removed event is a row marked
+  `removed`, so it is not made again while the film still shows, and
+  Undo restores it. Every event looks like Doomsday's: the title's
+  backdrop and logo, the countdown, its accent. Zero is midnight on the
+  release day where each person is (01:00 where a zone skips midnight),
+  unless a moment is pinned. A film stays an event while TMDB lists it in
+  cinemas (`in_cinemas_at`, three days' grace, at least 7 days and at
+  most 90 from zero: `events::ends`); a season gets 7. Home shows events
+  from 45 days before (`SHOWS_FROM_DAYS`) as a carousel in the featured
+  hero's place: it turns every eight seconds (`events::turn`, `TURN_MS`),
+  stops while the pointer or focus is on it, has arrows and a dot per
+  event (a dot fills as its turn runs), and is swiped on a phone. At
+  zero, or on the first Home open within three days of it, a small burst
+  of confetti plays (`Confetti.svelte`), once per account (`event_seen`),
+  never under reduced motion. Two days after the event is over the worker
+  deletes it; its badge goes with it unless someone holds it
+  (`records::drop_unheld_badge`), and a removed event's unheld badge goes
+  at once, so nobody's badge is ever taken and no unearned badge stays.
+  Hide from Home is per account and also quiets its notifications (a week
+  to go, the day before, out: ref_key `event:{slug}:{milestone}:{user}`,
+  each sent only in its first hours). The badge, Opening Night: {name},
+  is the title's poster in a gold ring, drawn with tiny-skia and kept in
+  the `badge` row (rule `event.{slug}.opening`). It is a moment
+  (`eligible`) from a watch of the film while it is in cinemas
+  (`events::badge_until`), or of an episode of the season in the three
+  days from zero, so a bulk mark never earns it.
+- **A badge given is celebrated once** (`BadgeCard.svelte`,
+  `inbox::fresh_badge`). `/api/notifications/unread` also answers the
+  newest unread badge notification of the last 48 hours, and the layout
+  shows it as an achievement at the foot of the screen for seven seconds,
+  once per notification on that browser (`frog.badge.shown.{username}`);
+  it stays unread in the bell. A write that can earn one (`api.ts`'s
+  `EARNS`) asks again 75 seconds later (`inbox.soon`), after the worker's
+  minute has run.
 
 - **Airing** (`airing.rs`, `routes/airing.rs`, the Calendar's Airing view). Once a day the
   worker reads TMDB's `/discover/movie` for films released in `FROG_REGION`
@@ -699,7 +718,15 @@ part you are about to touch; change it when the code changes.
   real: its second season started airing that week.
 - **Search asks for films and shows apart** (`/search/movie`, `/search/tv`,
   twenty of each a page): TMDB's mixed search shares its twenty with
-  people, so after the quality gate a page could hold no films. A list's
+  people, so after the quality gate a page could hold no films. Before
+  anything is typed, Search lists the week's trending films and shows
+  with a ranked top ten (each figure stands on its poster's foot,
+  `.poster-room`, so a long name moves nothing); Manga lists AniList's
+  trending or best rated manga and Books Open Library's books of the
+  week (`/api/discover/trending?kind=`, `openlibrary::trending`, read as
+  whole search documents from the index or one keyed search, since the
+  weekly list carries no readers and every book would read as unread).
+  People, Characters and Studios are tabs only once something is typed. A list's
   next page loads as its end comes near (`LoadMore`), watched again after
   every page so a short page never leaves it waiting for a press.
 - **A name answers however it is spaced** (`text::closeness`): "#like me",

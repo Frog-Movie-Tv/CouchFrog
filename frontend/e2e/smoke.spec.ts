@@ -1747,7 +1747,6 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/t/1/recommend',
 		'/api/recommendations/1/answer',
 		'/api/events/avengers-doomsday/seen',
-		'/api/admin/events',
 		'/api/account/email/resend',
 		'/api/admin/users/1/clear-profile',
 		'/api/admin/users/1/reset-mail'
@@ -1772,6 +1771,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events-hidden',
 		'/api/admin/events/avengers-doomsday/state',
 		'/api/admin/events/avengers-doomsday/pin',
+		'/api/admin/events/avengers-doomsday/restore',
 		'/api/account/email',
 		'/api/profiles/someone/follow',
 		'/api/profiles/someone/block',

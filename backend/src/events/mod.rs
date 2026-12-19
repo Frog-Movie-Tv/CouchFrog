@@ -1,13 +1,17 @@
-//! Events: a countdown on Home to one title's release. An administrator
-//! makes one from any film or show in Administration → Events; everything
-//! else follows from the title: the day it opens, its picture, its accent,
-//! and one badge drawn from its poster for watching it in its first days.
+//! Events: a countdown on Home to a film's release, and the films in
+//! cinemas now. They make themselves (`auto`) from what TMDB lists in
+//! cinemas and coming to them here, the most anticipated first; an
+//! administrator only takes one away. Everything follows from the title:
+//! the day it opens, its picture, its accent, and one badge drawn from its
+//! poster for seeing it while it is in cinemas.
 //!
+//! - `auto`: which films get an event, read from TMDB's lists.
 //! - `make`: an event from a title, and the day that title opens here.
 //! - `records`: the `event*` tables.
 //! - `badge`: the event's badge, drawn once from the poster and kept.
 //! - `sync`: the worker's minute: days checked, badges drawn, people told,
-//!   and an event a week past its release taken away.
+//!   and an event taken away once its film has left cinemas, with its
+//!   badge when nobody earned it.
 //! - `view`: an event as one account sees it, for Home and the pages.
 //! - here: the decisions, as pure functions on plain values.
 //!
@@ -15,6 +19,7 @@
 //! rule as a film announced with a day alone, unless an administrator pins
 //! one moment for everyone.
 
+pub mod auto;
 pub mod badge;
 pub mod make;
 pub mod records;
@@ -27,10 +32,16 @@ use serde::Serialize;
 
 /// How long before zero an event is on Home.
 pub const SHOWS_FROM_DAYS: i64 = 45;
-/// How long after zero it stays, before it is taken away for good.
+/// How long after zero it stays at least, before it is taken away for good.
 pub const ENDS_AFTER_DAYS: i64 = 7;
-/// How long after zero Opening Night may still be earned.
+/// How long after zero a season's or a streamed film's badge may be earned.
 pub const OPENING_DAYS: i64 = 3;
+/// A film stays this long after TMDB last listed it in cinemas: the list is
+/// read every few hours, and one missed reading should not end it.
+pub const CINEMA_GRACE_DAYS: i64 = 3;
+/// However long TMDB keeps listing a film, its event ends this long after
+/// zero: a few re-releases sit on the now-playing list for months.
+pub const CINEMA_MAX_DAYS: i64 = 90;
 
 /// Where an event is in its life, for one viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -62,25 +73,45 @@ pub fn zero(day: NaiveDate, pinned: Option<DateTime<Utc>>, tz: Tz) -> DateTime<U
     .unwrap_or_else(|| Utc.from_utc_datetime(&day.and_time(NaiveTime::MIN)))
 }
 
-pub fn phase(now: DateTime<Utc>, zero: DateTime<Utc>) -> Phase {
+/// Where an event is for someone whose zero is `zero`; `ends` is when it
+/// leaves (`ends`).
+pub fn phase(now: DateTime<Utc>, zero: DateTime<Utc>, ends: DateTime<Utc>) -> Phase {
     if now < zero - Duration::days(SHOWS_FROM_DAYS) {
         Phase::Scheduled
     } else if now < zero {
         Phase::Live
-    } else if now < zero + Duration::days(ENDS_AFTER_DAYS) {
+    } else if now < ends {
         Phase::Premiered
     } else {
         Phase::Past
     }
 }
 
+/// When an event leaves, from its zero: a week on, or for a film in
+/// cinemas, while TMDB still lists it there (and a few days more), never
+/// past `CINEMA_MAX_DAYS`.
+pub fn ends(zero: DateTime<Utc>, in_cinemas: Option<DateTime<Utc>>) -> DateTime<Utc> {
+    let least = zero + Duration::days(ENDS_AFTER_DAYS);
+    match in_cinemas {
+        Some(seen) => (seen + Duration::days(CINEMA_GRACE_DAYS))
+            .max(least)
+            .min(zero + Duration::days(CINEMA_MAX_DAYS)),
+        None => least,
+    }
+}
+
 /// Over for everyone, wherever they are: the last zone to reach midnight
 /// (UTC−12) is twelve hours behind UTC. The worker then takes it away.
-pub fn over(day: NaiveDate, pinned: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+pub fn over(
+    day: NaiveDate,
+    pinned: Option<DateTime<Utc>>,
+    in_cinemas: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> bool {
     let last = pinned.unwrap_or_else(|| {
         Utc.from_utc_datetime(&day.and_time(NaiveTime::MIN)) + Duration::hours(12)
     });
-    now >= last + Duration::days(ENDS_AFTER_DAYS)
+    now >= ends(last, in_cinemas)
 }
 
 /// The three things an account is told, and when.
@@ -117,9 +148,20 @@ pub fn milestone(now: DateTime<Utc>, zero: DateTime<Utc>) -> Option<Milestone> {
     .map(|(m, _, _)| m)
 }
 
-/// Opening Night: a watch of the event's own title in the days after zero.
-pub fn on_opening(watched_at: DateTime<Utc>, zero: DateTime<Utc>) -> bool {
-    watched_at >= zero && watched_at < zero + Duration::days(OPENING_DAYS)
+/// Until when the badge may be earned: a film in cinemas, while it is there
+/// (`ends`); a season or a streamed film, its first three days.
+pub fn badge_until(opens: &str, zero: DateTime<Utc>, ends: DateTime<Utc>) -> DateTime<Utc> {
+    if opens == "cinemas" {
+        ends
+    } else {
+        zero + Duration::days(OPENING_DAYS)
+    }
+}
+
+/// Opening Night: a watch of the event's own title from zero until
+/// `badge_until`.
+pub fn on_opening(watched_at: DateTime<Utc>, zero: DateTime<Utc>, until: DateTime<Utc>) -> bool {
+    watched_at >= zero && watched_at < until
 }
 
 /// The key of an event's badge, in `badge.rule`. The badge outlives the
@@ -214,7 +256,7 @@ mod tests {
     #[test]
     fn phases_follow_the_days_around_zero() {
         let z = at("2026-12-18T00:00:00Z");
-        let p = |now: &str| phase(at(now), z);
+        let p = |now: &str| phase(at(now), z, ends(z, None));
         assert_eq!(p("2026-11-02T00:00:00Z"), Phase::Scheduled);
         assert_eq!(p("2026-11-03T00:00:00Z"), Phase::Live);
         assert_eq!(p("2026-12-17T23:59:59Z"), Phase::Live);
@@ -226,11 +268,26 @@ mod tests {
     #[test]
     fn an_event_is_over_a_week_after_the_last_zone_opens() {
         let d = day("2026-12-18");
-        assert!(!over(d, None, at("2026-12-25T11:59:00Z")));
-        assert!(over(d, None, at("2026-12-25T12:00:00Z")));
+        assert!(!over(d, None, None, at("2026-12-25T11:59:00Z")));
+        assert!(over(d, None, None, at("2026-12-25T12:00:00Z")));
         let pin = at("2026-12-18T03:00:00Z");
-        assert!(!over(d, Some(pin), at("2026-12-25T02:59:00Z")));
-        assert!(over(d, Some(pin), at("2026-12-25T03:00:00Z")));
+        assert!(!over(d, Some(pin), None, at("2026-12-25T02:59:00Z")));
+        assert!(over(d, Some(pin), None, at("2026-12-25T03:00:00Z")));
+    }
+
+    #[test]
+    fn a_film_stays_while_it_is_in_cinemas() {
+        let d = day("2026-12-18");
+        let seen = Some(at("2027-01-20T00:00:00Z"));
+        assert!(!over(d, None, seen, at("2027-01-22T00:00:00Z")));
+        assert!(over(d, None, seen, at("2027-01-23T12:00:00Z")));
+        // Listed only on its first day: still the week every event has.
+        let early = Some(at("2026-12-18T06:00:00Z"));
+        assert!(!over(d, None, early, at("2026-12-24T00:00:00Z")));
+        // Listed for ever: gone after CINEMA_MAX_DAYS all the same.
+        let z = at("2026-12-18T00:00:00Z");
+        let late = Some(at("2027-06-01T00:00:00Z"));
+        assert_eq!(ends(z, late), z + Duration::days(CINEMA_MAX_DAYS));
     }
 
     #[test]
@@ -246,12 +303,22 @@ mod tests {
     }
 
     #[test]
-    fn opening_night_is_the_three_days_from_zero() {
+    fn a_season_gives_its_badge_in_the_three_days_from_zero() {
         let z = at("2026-12-18T00:00:00Z");
-        assert!(on_opening(at("2026-12-18T19:00:00Z"), z));
-        assert!(on_opening(at("2026-12-20T23:59:00Z"), z));
-        assert!(!on_opening(at("2026-12-21T00:00:00Z"), z));
-        assert!(!on_opening(at("2026-12-17T23:00:00Z"), z));
+        let until = badge_until("season", z, ends(z, None));
+        assert!(on_opening(at("2026-12-18T19:00:00Z"), z, until));
+        assert!(on_opening(at("2026-12-20T23:59:00Z"), z, until));
+        assert!(!on_opening(at("2026-12-21T00:00:00Z"), z, until));
+        assert!(!on_opening(at("2026-12-17T23:00:00Z"), z, until));
+    }
+
+    #[test]
+    fn a_film_gives_its_badge_while_it_is_in_cinemas() {
+        let z = at("2026-12-18T00:00:00Z");
+        let until = badge_until("cinemas", z, ends(z, Some(at("2027-01-10T00:00:00Z"))));
+        assert!(on_opening(at("2027-01-05T20:00:00Z"), z, until));
+        assert!(!on_opening(at("2027-01-14T00:00:00Z"), z, until));
+        assert!(!on_opening(at("2026-12-17T23:00:00Z"), z, until));
     }
 
     #[test]

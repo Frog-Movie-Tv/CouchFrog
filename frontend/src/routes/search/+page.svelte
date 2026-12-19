@@ -378,19 +378,20 @@
 	// passes through an empty page.
 	$effect(() => {
 		const which = list;
-		untrack(() => void loadTrending(which, 1));
+		const kind = listKind;
+		untrack(() => void loadTrending(which, 1, kind));
 	});
 
 	let trendingToken = 0;
 	/** The other list is on its way; the one on screen is dimmed meanwhile. */
 	let switching = $state(false);
 
-	async function loadTrending(which: 'trending' | 'top', pageNo: number) {
+	async function loadTrending(which: 'trending' | 'top', pageNo: number, kind?: 'manga' | 'books') {
 		const mine = ++trendingToken;
 		trendingLoading = true;
 		switching = pageNo === 1 && trending.length > 0;
 		try {
-			const r = await api.trending(which, pageNo);
+			const r = await api.trending(which, pageNo, kind);
 			if (mine !== trendingToken) return;
 			const kept = pageNo === 1 ? [] : trending;
 			const seen = new Set(kept.map(titleKey));
@@ -443,7 +444,7 @@
 	let waitingTab = $state<Tab | null>(linkedByName?.id ?? null);
 
 	function choose(t: Tab) {
-		if (!q && byName(t)) {
+		if (!q && byName(t) && !LISTED.includes(t)) {
 			askingFor = TABS.find((x) => x.id === t)?.label.toLowerCase() ?? null;
 			waitingTab = t;
 			input?.focus();
@@ -782,11 +783,20 @@
 		(standingFor === q ? standing : []).filter((id) => inPart(id).length > 0)
 	);
 
-	/** Manga, people, characters and studios are found by name; filters
-	 *  alone only find films, shows and anime. */
+	/** Manga, books, people, characters and studios are found by name;
+	 *  filters alone only find films, shows and anime. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
+	/** Found by name, but with a list of their own before anything is typed. */
+	const LISTED: Tab[] = ['manga', 'books'];
+	/** Tabs that only mean something once a name is typed, so only shown then. */
+	const NAMED_ONLY: Tab[] = ['people', 'characters', 'studios'];
+	const tabsShown = $derived(TABS.filter((t) => q || !NAMED_ONLY.includes(t.id)));
+	/** Which list the page opens with: manga's or books' on their tab. */
+	const listKind = $derived<'manga' | 'books' | undefined>(
+		tab === 'manga' ? 'manga' : tab === 'books' ? 'books' : undefined
+	);
 	$effect(() => {
-		if (!q && byName(tab)) untrack(() => choose('all'));
+		if (!q && byName(tab) && !LISTED.includes(tab)) untrack(() => choose('all'));
 	});
 	// The tab pressed before a name was typed opens once it has something.
 	$effect(() => {
@@ -810,13 +820,20 @@
 					? t.kind === 'tv' && !t.anime
 					: tab === 'anime'
 						? !!t.anime
-						: true
+						: tab === 'manga'
+							? t.kind === 'manga'
+							: tab === 'books'
+								? t.kind === 'book'
+								: !isReading(t.kind)
 		)
 	);
-	/** Trending's first ten, ranked in a row of their own above the rest. */
+	/** Trending's first ten, ranked in a row of their own above the rest.
+	 *  Books have only the week's list, so they always rank. */
 	const RANKED = 10;
 	const ranked = $derived(
-		list === 'trending' && trendingShown.length > RANKED ? trendingShown.slice(0, RANKED) : []
+		(list === 'trending' || tab === 'books') && trendingShown.length > RANKED
+			? trendingShown.slice(0, RANKED)
+			: []
 	);
 	/** Where a search that found nothing on this tab did find something:
 	 *  from Films or Shows that is Anime first, which is where a title
@@ -1221,7 +1238,7 @@
 	{/if}
 
 	<div class="tabbar segmented" role="tablist" aria-label="What to search">
-		{#each TABS as t (t.id)}
+		{#each tabsShown as t (t.id)}
 			<button
 				class="tab"
 				role="tab"
@@ -1253,28 +1270,32 @@
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>
 					{#if trendingShown.length}
-						<div class="section-head lists">
-							<div class="segmented" role="tablist" aria-label="What to show">
-								<button
-									role="tab"
-									class:on={list === 'trending'}
-									aria-selected={list === 'trending'}
-									onclick={() => chooseList('trending')}>Trending this week</button
-								>
-								<button
-									role="tab"
-									class:on={list === 'top'}
-									aria-selected={list === 'top'}
-									onclick={() => chooseList('top')}>Top rated</button
-								>
+						{#if tab !== 'books'}
+							<div class="section-head lists">
+								<div class="segmented" role="tablist" aria-label="What to show">
+									<button
+										role="tab"
+										class:on={list === 'trending'}
+										aria-selected={list === 'trending'}
+										onclick={() => chooseList('trending')}>Trending this week</button
+									>
+									<button
+										role="tab"
+										class:on={list === 'top'}
+										aria-selected={list === 'top'}
+										onclick={() => chooseList('top')}>Top rated</button
+									>
+								</div>
 							</div>
-						</div>
+						{/if}
 						{#if ranked.length}
 							<!-- The week's ten, each over its place in big outlined figures. -->
 							<Rail title="Top 10 this week" width="236px">
 								{#each ranked as item, i (titleKey(item))}
 									<div class="ranked">
-										<span class="rank" aria-hidden="true">{i + 1}</span>
+										<span class="poster-room" aria-hidden="true"
+											><span class="rank" class:two={i >= 9}>{i + 1}</span></span
+										>
 										<div class="ranked-card">{@render titleCard(item, i < 6)}</div>
 									</div>
 								{/each}
@@ -1288,7 +1309,7 @@
 						<LoadMore
 							more={!!trendingNext}
 							loading={trendingLoading}
-							onmore={() => trendingNext && loadTrending(list, trendingNext)}
+							onmore={() => trendingNext && loadTrending(list, trendingNext, listKind)}
 						/>
 					{:else if asking}
 						<Spinner label="Searching" />
@@ -1641,19 +1662,31 @@
 	}
 
 	/* A place in the week's ten: the figure stands behind the card's left
-	   edge, outlined so the poster in front stays the thing you read. */
+	   edge, outlined so the poster in front stays the thing you read. Every
+	   poster starts at the top, and the figure stands on the foot of a box
+	   the poster's shape (`.poster-room`), so a name on two lines or a
+	   status under a card moves nothing. */
 	.ranked {
 		position: relative;
 		display: flex;
-		align-items: flex-end;
+		align-items: flex-start;
 		padding-left: 72px;
+	}
+
+	.poster-room {
+		position: absolute;
+		top: 0;
+		left: 72px;
+		right: 0;
+		aspect-ratio: 2 / 3;
+		z-index: 0;
+		pointer-events: none;
 	}
 
 	.rank {
 		position: absolute;
-		left: 0;
-		bottom: 52px;
-		z-index: 0;
+		left: -72px;
+		bottom: 0;
 		font-size: 9rem;
 		font-weight: 900;
 		line-height: 0.8;
@@ -1662,6 +1695,15 @@
 		-webkit-text-stroke: 3px color-mix(in srgb, var(--text) 55%, transparent);
 		user-select: none;
 		pointer-events: none;
+	}
+
+	/* Ten is two figures in the room of one: narrower, set into the gap
+	   before it, and drawn a little brighter, so both read. */
+	.rank.two {
+		left: -106px;
+		font-size: 7.6rem;
+		letter-spacing: -0.13em;
+		-webkit-text-stroke-color: color-mix(in srgb, var(--text) 75%, transparent);
 	}
 
 	.ranked-card {

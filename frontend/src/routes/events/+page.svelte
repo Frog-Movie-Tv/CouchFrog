@@ -2,10 +2,12 @@
 	import { pageTitle } from '#lib/brand';
 	import { api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
+	import EventTools from '#lib/components/EventTools.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { listLine } from '#lib/events';
 	import { failure, type Failure } from '#lib/failure';
+	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import type { EventSummary } from '#lib/types';
 
@@ -15,11 +17,23 @@
 	let loading = $state(true);
 	let failed = $state<Failure | null>(null);
 
+	/** Administrators run events from here: each has its tools under it,
+	 *  and one switched off for everyone is listed for them too. */
+	const admin = $derived(session.status?.role === 'admin' || session.status?.role === 'owner');
+	let managed = $state<Record<string, EventSummary>>({});
+
 	async function load() {
 		failed = null;
 		try {
-			const found = await api.events();
-			events = found.events;
+			const [found, run] = await Promise.all([
+				api.events(),
+				admin ? api.adminEvents().catch(() => null) : Promise.resolve(null)
+			]);
+			const listed = new Set(found.events.map((e) => e.slug));
+			events = [...found.events, ...(run?.events ?? []).filter((e) => !listed.has(e.slug))].sort(
+				(a, b) => Date.parse(a.zero) - Date.parse(b.zero)
+			);
+			managed = Object.fromEntries((run?.events ?? []).map((e) => [e.slug, e]));
 			allHidden = found.all_hidden ?? false;
 		} catch (e) {
 			failed = failure(e, { title: 'Could not load events', hint: 'Try again in a minute.' });
@@ -100,22 +114,31 @@
 				<ul>
 					{#each g.events as e (e.slug)}
 						<li class:past={e.phase === 'past'}>
-							<a class="row" href="/events/{e.slug}">
-								<span class="thumb">
-									{#if e.title.backdrop_path}
-										<img src={img(e.title.backdrop_path, 'w300')} alt="" loading="lazy" />
-									{:else if e.title.poster_path}
-										<img src={img(e.title.poster_path, 'w185')} alt="" loading="lazy" />
-									{/if}
-								</span>
-								<span class="words">
-									<strong>{e.title.name}</strong>
-									<span class="line">{listLine(e, now)}</span>
-								</span>
-								<span class="pill" class:on={chip(e) === 'On Home'}>{chip(e)}</span>
-							</a>
-							{#if e.hidden && !allHidden && e.phase !== 'past'}
-								<button class="btn ghost" onclick={() => show(e)}>Show on Home</button>
+							<div class="item">
+								<a class="row" href="/events/{e.slug}">
+									<span class="thumb">
+										{#if e.title.backdrop_path}
+											<img src={img(e.title.backdrop_path, 'w300')} alt="" loading="lazy" />
+										{:else if e.title.poster_path}
+											<img src={img(e.title.poster_path, 'w185')} alt="" loading="lazy" />
+										{/if}
+									</span>
+									<span class="words">
+										<strong>{e.title.name}</strong>
+										<span class="line">{listLine(e, now)}</span>
+									</span>
+									<span class="pill" class:on={chip(e) === 'On Home'}>{chip(e)}</span>
+								</a>
+								{#if e.hidden && !allHidden && e.phase !== 'past'}
+									<button class="btn ghost" onclick={() => show(e)}>Show on Home</button>
+								{/if}
+							</div>
+							{#if managed[e.slug]}
+								<EventTools
+									e={managed[e.slug]}
+									onchanged={load}
+									onremoved={(slug) => (events = events.filter((x) => x.slug !== slug))}
+								/>
 							{/if}
 						</li>
 					{/each}
@@ -144,6 +167,13 @@
 	}
 
 	li {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.item {
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -227,7 +257,7 @@
 	/* A phone: the row takes the width, its picture above the words, and
 	   Show on Home goes under it, as wide as the row. */
 	@media (max-width: 560px) {
-		li {
+		.item {
 			flex-direction: column;
 			align-items: stretch;
 			gap: 6px;
@@ -246,7 +276,7 @@
 			flex: 1 1 0;
 		}
 
-		li > .btn {
+		.item > .btn {
 			align-self: stretch;
 			justify-content: center;
 		}

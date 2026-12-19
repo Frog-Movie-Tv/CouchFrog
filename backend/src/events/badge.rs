@@ -31,12 +31,16 @@ pub fn words(name: &str, title: &str, opens: &str, season: Option<i64>) -> (Stri
         format!("{}…", cut.trim_end())
     };
     let about = match (opens, season) {
-        ("cinemas", _) => format!("Saw {title} in cinemas in its first three days."),
+        ("cinemas", _) => format!("Saw {title} while it was in cinemas."),
         (_, Some(s)) if s > 1 => format!("Watched season {s} of {title} in its first three days."),
         _ => format!("Watched {title} in its first three days."),
     };
     let about = if about.chars().count() > crate::badges::DESCRIPTION_MAX {
-        "Watched it in its first three days.".to_string()
+        match opens {
+            "cinemas" => "Saw it while it was in cinemas.",
+            _ => "Watched it in its first three days.",
+        }
+        .to_string()
     } else {
         about
     };
@@ -239,10 +243,22 @@ pub async fn ensure(state: &AppState, event: &EventRow, title_id: i64) -> AppRes
             .bind(&key)
             .fetch_optional(pool)
             .await?;
-    if row.is_some_and(|(_, drawn, _)| drawn) {
+    let title = catalog::get_title(pool, title_id).await?;
+    let name = event.name.as_deref().unwrap_or(&title.name);
+    let (badge_name, about) = words(name, &title.name, event.opens(), event.season);
+    if let Some((id, true, kept)) = row {
+        // Drawn already; its line follows the rule, unless an administrator
+        // wrote their own.
+        if !kept {
+            sqlx::query("UPDATE badge SET description = ? WHERE id = ? AND description != ?")
+                .bind(&about)
+                .bind(id)
+                .bind(&about)
+                .execute(pool)
+                .await?;
+        }
         return Ok(());
     }
-    let title = catalog::get_title(pool, title_id).await?;
     let poster = match title.poster_path.as_deref() {
         Some(path) => match crate::images::cached_image(state, "w500", path).await {
             Ok((_, bytes)) => Some(bytes),
@@ -269,8 +285,6 @@ pub async fn ensure(state: &AppState, event: &EventRow, title_id: i64) -> AppRes
         tracing::warn!(event = %event.slug, "its badge could not be drawn");
         return Ok(());
     };
-    let name = event.name.as_deref().unwrap_or(&title.name);
-    let (badge_name, about) = words(name, &title.name, event.opens(), event.season);
     // The editor starts from the original: the poster, else the drawing.
     let (original, mime) = match &poster {
         Some(p) => (
@@ -373,10 +387,7 @@ mod tests {
     fn its_words_fit_a_badge() {
         let (name, about) = words("Doomsday", "Avengers: Doomsday", "cinemas", None);
         assert_eq!(name, "Opening Night: Doomsday");
-        assert_eq!(
-            about,
-            "Saw Avengers: Doomsday in cinemas in its first three days."
-        );
+        assert_eq!(about, "Saw Avengers: Doomsday while it was in cinemas.");
         let (name, _) = words(
             "A Very Long Name For A Film Indeed",
             "A Very Long Name For A Film Indeed",

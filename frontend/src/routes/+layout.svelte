@@ -12,6 +12,7 @@
 	import { NAME, applyBrand } from '#lib/brand';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
+	import BadgeCard from '#lib/components/BadgeCard.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
 	import { install } from '#lib/install.svelte';
@@ -603,6 +604,7 @@
 <ContextMenu />
 
 <Toasts />
+{#if session.authenticated}<BadgeCard />{/if}
 
 <style>
 	/* For the keyboard: hidden until Tab reaches it, first on every page. */

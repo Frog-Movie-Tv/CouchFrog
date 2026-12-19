@@ -13,6 +13,26 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Highlights
+
+- **Events make themselves.** The biggest films in cinemas and the most
+  anticipated ones coming soon each get a countdown and an Opening Night
+  badge, and stay while the film is still showing.
+- **Events take turns on Home.** The most anticipated comes first, with
+  arrows and a swipe on a phone.
+- **Badges celebrate.** Earning one plays a short celebration with
+  the badge itself.
+- **Trending manga and books.** Search opens Manga with what is trending on AniList and Books with what
+  readers picked up this week, each with its top ten.
+
+### Improvements
+
+- An Opening Night badge can be earned for as long as the film is in
+  cinemas.
+- Top 10 this week stands every poster on one line, and the 10 is easier to
+  read.
+- People, Characters and Studios appear in Search once you type a name.
+
 ## [2.3.2] — Mossy Frog — 2026-12-17
 
 A few improvements and fixes.

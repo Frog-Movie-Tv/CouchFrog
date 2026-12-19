@@ -1,7 +1,8 @@
 //! The badge every event gives (`crate::events`).
 //!
 //! Opening Night is a moment: the event's own title (or an episode of its
-//! season) watched in the days after zero, through `eligible`, on a day that
+//! season) watched after zero, while a film is in cinemas or in a season's
+//! first days (`events::badge_until`), through `eligible`, on a day that
 //! is over, so marking it in bulk later earns nothing. An event switched off
 //! gives nothing; what was given stays, also once the event is taken away.
 
@@ -16,7 +17,7 @@ use crate::error::AppResult;
 use crate::events::{self, records, view};
 
 /// What an account's badges depend on in events: which have reached zero
-/// and which are past Opening Night, so a pinned moment that is not a
+/// and which can no longer be earned, so a pinned moment that is not a
 /// midnight still starts a run.
 pub async fn mark(pool: &SqlitePool, tz: Tz, now: DateTime<Utc>) -> AppResult<String> {
     let mut out = String::new();
@@ -26,7 +27,7 @@ pub async fn mark(pool: &SqlitePool, tz: Tz, now: DateTime<Utc>) -> AppResult<St
             "{}:{}:{};",
             k.row.slug,
             now >= z,
-            now >= z + chrono::Duration::days(events::OPENING_DAYS)
+            now >= k.badge_until(tz)
         ));
     }
     Ok(out)
@@ -48,7 +49,7 @@ pub async fn earned(
             .watches
             .iter()
             .filter(|w| own.contains(&w.id) && eligible.contains(&w.id))
-            .filter(|w| events::on_opening(w.watched_at, z))
+            .filter(|w| events::on_opening(w.watched_at, z, k.badge_until(f.tz)))
             .filter(|w| f.day(w.watched_at) < f.today())
             .min_by_key(|w| (w.watched_at, w.id));
         if let Some(w) = first {

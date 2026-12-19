@@ -49,23 +49,36 @@ export function label(e: Pick<EventSummary, 'opens' | 'day'>, out: boolean): str
 /** Whether the moment has come for this account. */
 export const isOut = (e: Pick<EventSummary, 'zero'>, now: number) => now >= Date.parse(e.zero);
 
-/** The confetti plays once per account: out, not seen, not hidden, not over. */
+/** How long after zero an opening is still celebrated: a film weeks into
+ * its run turns past on Home without confetti. */
+const CELEBRATE_MS = 3 * 86_400_000;
+
+/** The confetti plays once per account: out in the last three days, not
+ * seen, not hidden, not over. */
 export function shouldCelebrate(
 	e: Pick<EventSummary, 'zero' | 'seen' | 'hidden' | 'ends_at'>,
 	now: number
 ): boolean {
-	return !e.seen && !e.hidden && isOut(e, now) && now < Date.parse(e.ends_at);
+	const zero = Date.parse(e.zero);
+	return (
+		!e.seen &&
+		!e.hidden &&
+		isOut(e, now) &&
+		now < zero + CELEBRATE_MS &&
+		now < Date.parse(e.ends_at)
+	);
 }
 
+/** How long Home's hero shows one event before it turns to the next. */
+export const TURN_MS = 8000;
+
 /**
- * Which event Home shows: the one this account chose, while it is still on
- * Home, else the nearest. Events come nearest first.
+ * The event Home's hero turns to from `at`, a step `by` (1 on, −1 back),
+ * round from the last to the first. Events come most anticipated first.
  */
-export function chosen<T extends Pick<EventSummary, 'slug'>>(
-	events: T[],
-	choice: string | null
-): T | undefined {
-	return events.find((e) => e.slug === choice) ?? events[0];
+export function turn(at: number, by: number, count: number): number {
+	if (count <= 0) return 0;
+	return (((at + by) % count) + count) % count;
 }
 
 /** Days until a moment, counted the way people say it: "In 3 days". */

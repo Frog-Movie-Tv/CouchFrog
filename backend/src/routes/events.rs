@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::auth::{AdminAuth, Auth};
 use crate::error::{AppError, AppResult};
-use crate::events::{make, records, view};
+use crate::events::{records, view};
 use crate::state::AppState;
 
 fn missing() -> AppError {
@@ -141,65 +141,9 @@ pub async fn set_pin(
     Ok(Json(json!({ "pinned": at.is_some() })))
 }
 
-#[derive(Deserialize)]
-pub struct MakeBody {
-    /// Frog's title, or a search result's provider id.
-    #[serde(default)]
-    pub title_id: Option<i64>,
-    #[serde(default)]
-    pub kind: Option<String>,
-    #[serde(default)]
-    pub tmdb_id: Option<i64>,
-    #[serde(default)]
-    pub anilist_id: Option<i64>,
-    /// What it is called in a sentence, when shorter than the title's name.
-    #[serde(default)]
-    pub name: Option<String>,
-    /// YYYY-MM-DD, when the title's own day is not the one.
-    #[serde(default)]
-    pub day: Option<String>,
-    #[serde(default)]
-    pub season: Option<i64>,
-}
-
-/// An event from a title. Everything else is read from the title.
-pub async fn create(
-    AdminAuth(_): AdminAuth,
-    State(state): State<AppState>,
-    Json(body): Json<MakeBody>,
-) -> AppResult<Json<Value>> {
-    let day = match body.day.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-        None => None,
-        Some(d) => Some(
-            chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
-                .map_err(|_| AppError::BadRequest("That day could not be read.".into()))?,
-        ),
-    };
-    if body.season.is_some_and(|s| s < 1) {
-        return Err(AppError::BadRequest("Seasons start at 1.".into()));
-    }
-    let title_id = make::title_for(
-        &state,
-        body.title_id,
-        body.kind.as_deref(),
-        body.tmdb_id,
-        body.anilist_id,
-    )
-    .await?;
-    let row = make::make(
-        &state,
-        make::Ask {
-            title_id,
-            name: body.name,
-            day,
-            season: body.season,
-        },
-    )
-    .await?;
-    Ok(Json(json!({ "slug": row.slug })))
-}
-
-/// Gone at once, for everyone. Its badge stays with whoever holds it.
+/// Gone at once, for everyone, and not made again while TMDB still lists
+/// the film. Its badge stays with whoever holds it, and goes when nobody
+/// does.
 pub async fn remove(
     AdminAuth(_): AdminAuth,
     State(state): State<AppState>,
@@ -208,6 +152,25 @@ pub async fn remove(
     let row = records::by_slug(&state.pool, &slug)
         .await?
         .ok_or_else(missing)?;
-    records::remove(&state.pool, row.id).await?;
+    records::mark_removed(&state.pool, row.id).await?;
+    records::drop_unheld_badge(&state.pool, &row.slug).await?;
     Ok(Json(json!({ "removed": true })))
+}
+
+/// Remove taken back. Its badge, if it went, is drawn again by the worker.
+pub async fn restore(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> AppResult<Json<Value>> {
+    let row = records::by_slug(&state.pool, &slug)
+        .await?
+        .ok_or_else(missing)?;
+    records::restore(&state.pool, row.id).await?;
+    if let Some(title_id) = row.title_id {
+        if let Err(e) = crate::events::badge::ensure(&state, &row, title_id).await {
+            tracing::warn!(event = %slug, error = %e, "its badge waits for the worker");
+        }
+    }
+    Ok(Json(json!({ "removed": false })))
 }

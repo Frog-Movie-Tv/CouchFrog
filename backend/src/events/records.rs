@@ -31,11 +31,22 @@ pub struct EventRow {
     /// "movie/1003596": TMDB's title, for an event set up before its title
     /// was Frog's. The worker makes it Frog's and fills `title_id`.
     pub tmdb_ref: Option<String>,
+    /// TMDB's popularity as last listed: the most anticipated leads Home.
+    pub popularity: Option<f64>,
+    /// Made by the worker from TMDB's lists, not by hand.
+    pub auto: bool,
+    /// The last time TMDB listed the film as in cinemas here.
+    pub in_cinemas_at: Option<String>,
+    /// Taken away by an administrator: kept only so it is not made again.
+    pub removed: bool,
 }
 
 impl EventRow {
     pub fn on(&self) -> bool {
         self.state == "on"
+    }
+    pub fn in_cinemas(&self) -> Option<DateTime<Utc>> {
+        self.in_cinemas_at.as_deref().and_then(parse)
     }
     pub fn pinned(&self) -> Option<DateTime<Utc>> {
         self.pinned_at.as_deref().and_then(parse)
@@ -51,7 +62,7 @@ impl EventRow {
 }
 
 const EVENT_COLUMNS: &str = "id, slug, title_id, release_day, released_checked_at, state,
-    pinned_at, name, season, opens, accent, tmdb_ref";
+    pinned_at, name, season, opens, accent, tmdb_ref, popularity, auto, in_cinemas_at, removed";
 
 pub async fn all(pool: &SqlitePool) -> AppResult<Vec<EventRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -93,7 +104,7 @@ pub async fn slug_taken(pool: &SqlitePool, slug: &str) -> AppResult<bool> {
     Ok(taken)
 }
 
-/// What an administrator's Make event writes.
+/// What the worker writes for an event it makes.
 pub struct NewEvent<'a> {
     pub slug: &'a str,
     pub title_id: i64,
@@ -101,14 +112,17 @@ pub struct NewEvent<'a> {
     pub season: Option<i64>,
     pub opens: &'a str,
     pub day: NaiveDate,
+    pub popularity: f64,
+    pub in_cinemas: bool,
 }
 
 pub async fn create(pool: &SqlitePool, e: &NewEvent<'_>) -> AppResult<i64> {
     let now = Utc::now().stamp();
     let (id,): (i64,) = sqlx::query_as(
         "INSERT INTO event (slug, title_id, release_day, released_checked_at, name, season,
-                            opens, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?4, ?4) RETURNING id",
+                            opens, created_at, updated_at, popularity, auto, in_cinemas_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?4, ?4, ?8, 1, CASE WHEN ?9 THEN ?4 END)
+         RETURNING id",
     )
     .bind(e.slug)
     .bind(e.title_id)
@@ -117,16 +131,95 @@ pub async fn create(pool: &SqlitePool, e: &NewEvent<'_>) -> AppResult<i64> {
     .bind(e.name)
     .bind(e.season)
     .bind(e.opens)
+    .bind(e.popularity)
+    .bind(e.in_cinemas)
     .fetch_one(pool)
     .await?;
     Ok(id)
 }
 
 /// Gone for good: who hid it and who saw its confetti go with it. Its
-/// badge stays, with whoever holds it.
+/// badge stays, with whoever holds it (`drop_unheld_badge` otherwise).
 pub async fn remove(pool: &SqlitePool, id: i64) -> AppResult<()> {
     sqlx::query("DELETE FROM event WHERE id = ?")
         .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Taken away by an administrator. The row stays, off everything, so the
+/// worker does not make it again while TMDB still lists the film.
+pub async fn mark_removed(pool: &SqlitePool, id: i64) -> AppResult<()> {
+    sqlx::query("UPDATE event SET removed = 1, updated_at = ? WHERE id = ?")
+        .bind(Utc::now().stamp())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// An administrator's Remove taken back.
+pub async fn restore(pool: &SqlitePool, id: i64) -> AppResult<()> {
+    sqlx::query("UPDATE event SET removed = 0, updated_at = ? WHERE id = ?")
+        .bind(Utc::now().stamp())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// What TMDB's lists said this time: its popularity, and whether it is in
+/// cinemas now.
+pub async fn set_listed(
+    pool: &SqlitePool,
+    id: i64,
+    popularity: Option<f64>,
+    in_cinemas: bool,
+) -> AppResult<()> {
+    let now = Utc::now().stamp();
+    sqlx::query(
+        "UPDATE event SET popularity = COALESCE(?, popularity),
+                          in_cinemas_at = CASE WHEN ? THEN ? ELSE in_cinemas_at END
+          WHERE id = ?",
+    )
+    .bind(popularity)
+    .bind(in_cinemas)
+    .bind(&now)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// An event's badge, once the event is gone, when nobody earned it: it
+/// is a drawn picture of about a megabyte and a half, and nobody can earn
+/// it any more. Says whether one went.
+pub async fn drop_unheld_badge(pool: &SqlitePool, slug: &str) -> AppResult<bool> {
+    let gone = sqlx::query(
+        "DELETE FROM badge
+          WHERE rule = ?
+            AND NOT EXISTS (SELECT 1 FROM badge_award a WHERE a.badge_id = badge.id)",
+    )
+    .bind(super::badge_key(slug))
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(gone > 0)
+}
+
+/// When TMDB's lists were last read for events.
+pub async fn listed_at(pool: &SqlitePool) -> AppResult<Option<DateTime<Utc>>> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT listed_at FROM event_state WHERE id = 1")
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.and_then(|(at,)| at).as_deref().and_then(parse))
+}
+
+pub async fn set_listed_at(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query("UPDATE event_state SET listed_at = ? WHERE id = 1")
+        .bind(Utc::now().stamp())
         .execute(pool)
         .await?;
     Ok(())

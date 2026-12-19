@@ -1704,3 +1704,20 @@ export interface Rewind {
 	/** For a whole year: each month. */
 	months?: { month: number; minutes: number; episodes: number; films: number }[];
 }
+
+/** The newest badge an account was given in the last two days and has not
+ * read about: the achievement card shows it once. */
+export interface FreshBadge {
+	/** The notification's id. */
+	id: number;
+	at: string;
+	payload: {
+		name?: string | null;
+		names?: string[];
+		count?: number;
+		up?: number;
+		body?: string;
+		username?: string;
+		picture?: string | null;
+	};
+}

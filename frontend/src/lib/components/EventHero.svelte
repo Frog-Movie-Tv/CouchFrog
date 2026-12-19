@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/env';
 	import { addAs, seenIt } from '#lib/add';
 	import { api, img } from '#lib/api';
-	import { chosen, isOut, label, opening, shouldCelebrate } from '#lib/events';
+	import { isOut, label, opening, shouldCelebrate, turn, TURN_MS } from '#lib/events';
 	import { year, runtime } from '#lib/format';
 	import { showFrom } from '#lib/menu.svelte';
-	import { session } from '#lib/session.svelte';
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import type { EventSummary } from '#lib/types';
@@ -24,19 +22,72 @@
 
 	let { events, onhide, onchanged }: Props = $props();
 
-	// With more than one on, each person picks the one Home shows, and this
-	// browser remembers it for their account.
-	const choiceKey = $derived(`frog.event.${session.status?.username ?? ''}`);
-	let choice = $state<string | null>(null);
-	$effect(() => {
-		if (browser) choice = localStorage.getItem(choiceKey);
-	});
-	function choose(slug: string) {
-		choice = slug;
-		if (browser) localStorage.setItem(choiceKey, slug);
+	// With more than one on, the hero turns through them by itself, the most
+	// anticipated first (the server's order), and the arrows, a swipe or a
+	// dot go straight to one. It holds still while it is pointed at, has the
+	// keyboard in it, is out of sight or a menu is open, and under reduced
+	// motion turns only when asked.
+	let at = $state(0);
+	/** 1 when the last turn went on, −1 back: which side the words come from. */
+	let way = $state(1);
+	const place = $derived(Math.min(at, Math.max(events.length - 1, 0)));
+	const e = $derived(events[place]);
+
+	function go(by: number) {
+		way = by < 0 ? -1 : 1;
+		at = turn(place, by, events.length);
+		started = Date.now();
+	}
+	function goTo(i: number) {
+		if (i === place) return;
+		way = i < place ? -1 : 1;
+		at = i;
+		started = Date.now();
 	}
 
-	const e = $derived(chosen(events, choice));
+	let held = $state(false);
+	let focused = $state(false);
+	let visible = $state(true);
+	let still = $state(false);
+	/** When the current event came, for the dot that fills as its time runs. */
+	let started = $state(Date.now());
+	const turning = $derived(events.length > 1 && !held && !focused && visible && !still);
+
+	$effect(() => {
+		const query = matchMedia('(prefers-reduced-motion: reduce)');
+		still = query.matches;
+		const onChange = () => (still = query.matches);
+		query.addEventListener('change', onChange);
+		const onVisible = () => (visible = document.visibilityState === 'visible');
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			query.removeEventListener('change', onChange);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
+	});
+
+	$effect(() => {
+		if (!turning) return;
+		// Read so a manual step starts the wait again.
+		void place;
+		started = Date.now();
+		const wait = setTimeout(() => go(1), TURN_MS);
+		return () => clearTimeout(wait);
+	});
+
+	// A swipe across the picture on a touch screen.
+	let from: { x: number; y: number } | null = null;
+	function down(ev: PointerEvent) {
+		if (ev.pointerType !== 'touch' || events.length < 2) return;
+		from = { x: ev.clientX, y: ev.clientY };
+	}
+	function up(ev: PointerEvent) {
+		if (!from) return;
+		const dx = ev.clientX - from.x;
+		const dy = ev.clientY - from.y;
+		from = null;
+		if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+	}
 	const t = $derived(e?.title ?? null);
 
 	// Out or not is the browser's clock, so the hero turns at zero without
@@ -122,6 +173,7 @@
 	function more(ev: MouseEvent) {
 		const here = e;
 		if (!here) return;
+		held = true;
 		showFrom(
 			ev.currentTarget as HTMLElement,
 			{
@@ -144,7 +196,18 @@
 	<section
 		class="hero"
 		style:--event-accent={accent}
+		style:--way={way}
+		aria-roledescription={events.length > 1 ? 'carousel' : undefined}
 		aria-label={events.length > 1 ? 'Events' : `Countdown to ${t.name}`}
+		onpointerenter={(ev) => ev.pointerType === 'mouse' && (held = true)}
+		onpointerleave={() => (held = false)}
+		onfocusin={() => (focused = true)}
+		onfocusout={(ev) => {
+			if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node)) focused = false;
+		}}
+		onpointerdown={down}
+		onpointerup={up}
+		onpointercancel={() => (from = null)}
 	>
 		{#key e.slug}
 			<div class="backdrop">
@@ -216,17 +279,28 @@
 		</div>
 
 		{#if events.length > 1}
-			<div class="choices" role="group" aria-label="Show on Home">
-				{#each events as ev (ev.slug)}
-					<button
-						class="choice"
-						class:on={ev.slug === e.slug}
-						aria-pressed={ev.slug === e.slug}
-						onclick={() => choose(ev.slug)}
-					>
-						{ev.name}
-					</button>
-				{/each}
+			<div class="turns">
+				<div class="dots" role="group" aria-label="Events">
+					{#each events as ev, i (ev.slug)}
+						<button
+							class="dot"
+							class:on={i === place}
+							class:running={i === place && turning}
+							style:--turn="{TURN_MS}ms"
+							aria-label={ev.name}
+							aria-current={i === place}
+							onclick={() => goTo(i)}
+						>
+							{#key started}<span class="fill"></span>{/key}
+						</button>
+					{/each}
+				</div>
+				<button class="arrow" aria-label="Previous event" onclick={() => go(-1)}>
+					<Icon name="chevron-left" size={18} />
+				</button>
+				<button class="arrow" aria-label="Next event" onclick={() => go(1)}>
+					<Icon name="chevron-right" size={18} />
+				</button>
 			</div>
 		{/if}
 
@@ -394,43 +468,117 @@
 		justify-content: center;
 	}
 
-	/* The events on Home, by name: the one chosen stays. */
-	.choices {
+	/* The turn through Home's events: a dot each, the one shown filling as
+	   its time runs, and an arrow either way. */
+	.turns {
 		position: absolute;
 		z-index: 2;
 		bottom: 24px;
 		right: max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
 		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+		align-items: center;
+		gap: 8px;
 	}
 
-	.choice {
-		min-height: 32px;
-		padding: 0 14px;
-		border-radius: var(--radius-pill);
+	.dots {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		margin-right: 6px;
+	}
+
+	.dot {
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		transition: width 300ms var(--ease);
+	}
+
+	.dot::before,
+	.dot .fill {
+		grid-area: 1 / 1;
+		height: 6px;
+		border-radius: 3px;
+	}
+
+	.dot::before {
+		content: '';
+		width: 100%;
+		max-width: 6px;
+		background: color-mix(in srgb, var(--text) 45%, transparent);
+		box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+		transition:
+			max-width 300ms var(--ease),
+			background var(--fast) var(--ease);
+	}
+
+	.dot:hover::before {
+		background: color-mix(in srgb, var(--text) 75%, transparent);
+	}
+
+	.dot.on {
+		width: 40px;
+	}
+
+	.dot.on::before {
+		max-width: 28px;
+	}
+
+	.dot .fill {
+		justify-self: start;
+		margin-left: 6px;
+		width: 0;
+		background: var(--text);
+	}
+
+	.dot.on .fill {
+		width: 28px;
+	}
+
+	.dot.running .fill {
+		animation: fill var(--turn) linear backwards;
+	}
+
+	.arrow {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border-radius: 50%;
 		border: 1px solid var(--line-strong);
 		background: color-mix(in srgb, var(--bg) 46%, transparent);
 		backdrop-filter: var(--frost);
-		color: var(--text-dim);
-		font-size: 0.82rem;
-		font-weight: 600;
+		color: var(--text);
 		cursor: pointer;
 		transition:
 			background var(--fast) var(--ease),
-			color var(--fast) var(--ease);
+			transform var(--fast) var(--ease);
 	}
 
-	.choice.on {
-		background: var(--text);
-		border-color: var(--text);
-		color: var(--bg);
+	.arrow:hover {
+		background: color-mix(in srgb, var(--bg) 20%, transparent);
+	}
+
+	.arrow:active {
+		transform: scale(0.94);
+	}
+
+	@keyframes fill {
+		from {
+			width: 0;
+		}
 	}
 
 	@keyframes words-in {
 		from {
 			opacity: 0;
-			transform: translateY(8px);
+			transform: translate(calc(var(--way, 1) * 28px), 0);
 		}
 	}
 
@@ -469,17 +617,23 @@
 			padding: 0;
 		}
 
-		.choices {
+		.turns {
 			left: var(--page-pad);
 			right: var(--page-pad);
-			bottom: 14px;
+			bottom: 10px;
 			justify-content: center;
+		}
+
+		/* A phone swipes: the arrows would only crowd the dots. */
+		.arrow {
+			display: none;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.backdrop,
-		.hero-body > :global(*) {
+		.hero-body > :global(*),
+		.dot .fill {
 			animation: none;
 		}
 	}
