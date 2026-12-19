@@ -1250,6 +1250,19 @@ html[data-zoom] ::view-transition-group(root) {
 	color: var(--status);
 }
 
+/* A list opens in place under its field (`Select.svelte`), and the row it
+   sits in grows: its words stay level with the field rather than float to
+   the middle of the taller row. Every row's own style says centre, so this
+   one has to win over all of them. */
+:has(> .select.open) {
+	align-items: flex-start !important;
+}
+
+/* In a settings row, level with the words in the field, which sit inside its padding. */
+.list-pane .row:has(> .select.open) > :not(.select, button, a, input, label, .btn) {
+	padding-top: 8px;
+}
+
 /* A status as a label (on a card, a row, a page): filled with its colour,
    its icon and words in the ink that reads on it. */
 .status-tag {

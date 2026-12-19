@@ -2399,9 +2399,11 @@
 		height: 42px;
 		min-height: 42px;
 		padding: 0 16px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+		/* A ring, as every button; over the picture it keeps a frosted fill to read. */
+		border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line-strong));
+		border-radius: var(--radius-btn);
+		background: color-mix(in srgb, var(--bg) 40%, transparent);
+		backdrop-filter: var(--frost);
 		color: var(--text);
 		font-size: 0.88rem;
 		font-weight: 600;
@@ -2410,12 +2412,16 @@
 	.actions :global(.btn:hover),
 	.actions :global(.trigger:hover),
 	.actions :global(.rating > .chip:hover) {
-		border-color: var(--line-strong);
-		background: var(--bg-hover);
+		border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
+		background: color-mix(
+			in srgb,
+			var(--accent) 14%,
+			color-mix(in srgb, var(--bg) 40%, transparent)
+		);
 	}
 
 	.actions :global(.btn.primary) {
-		background: var(--accent);
+		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
 		border-color: transparent;
 		color: var(--accent-ink);
 	}
@@ -2552,11 +2558,21 @@
 		gap: 6px 18px;
 	}
 
+	/* Flowing words: a long name wraps as a sentence does, and the words
+	   around it ("Based on", the year) never break inside themselves. */
 	.related-line li {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
 		font-size: 0.9rem;
+		line-height: 1.5;
+	}
+
+	.related-line li > .faint {
+		white-space: nowrap;
+	}
+
+	.related-line li > :global(.btn) {
+		display: inline-flex;
+		vertical-align: middle;
+		margin-left: 2px;
 	}
 
 	.related-line a {

@@ -288,9 +288,13 @@
 		white-space: nowrap;
 	}
 
-	.option.cursor {
-		background: var(--bg-hover);
-		color: var(--text);
+	/* The row under the pointer or the keyboard. A touch screen has neither:
+	   a row the list slid under the finger as it opened stayed lit. */
+	@media (hover: hover) {
+		.option.cursor {
+			background: var(--bg-hover);
+			color: var(--text);
+		}
 	}
 
 	.option.on {

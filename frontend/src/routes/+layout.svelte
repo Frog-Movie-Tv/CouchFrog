@@ -934,7 +934,7 @@
 		flex: none;
 		height: 38px;
 		padding: 0 16px;
-		border-radius: var(--radius-pill);
+		border-radius: var(--radius-btn);
 	}
 
 	/* The footer: a small matte capsule, centred under the page. */
