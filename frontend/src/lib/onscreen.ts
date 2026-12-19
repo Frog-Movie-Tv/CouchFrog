@@ -104,9 +104,10 @@ export function anchorTo(node: HTMLElement, anchor: HTMLElement | undefined) {
  * phone as on a computer (never a sheet from the foot of the screen). It is
  * as tall as its rows up to `tallest`, and never runs off the screen: past
  * the room under the field it opens above when there is more room there,
- * and otherwise shrinks to the room it has and scrolls inside. The phone's
- * tab bar counts as the foot of the screen. It follows the field through
- * scrolling and closes (`away`) once the field has left the screen.
+ * and otherwise shrinks to the room it has and scrolls inside. The top bar
+ * and the phone's tab bar count as the screen's edges. It follows the field
+ * through scrolling and closes (`away`) as soon as the field goes under
+ * either bar: a menu that followed it drew over the bar.
  */
 export function dropFrom(
 	node: HTMLElement,
@@ -123,9 +124,15 @@ export function dropFrom(
 		const a = anchor.getBoundingClientRect();
 		const view = window.visualViewport?.height ?? window.innerHeight;
 		const tabs = document.querySelector<HTMLElement>("nav.tabs[aria-label='Sections']");
-		const tabTop = tabs && tabs.offsetParent ? tabs.getBoundingClientRect().top : view;
+		// Drawn at all (`offsetParent` is null for a fixed bar, so it cannot say).
+		const drawn = (el: HTMLElement | null): el is HTMLElement =>
+			!!el && el.getClientRects().length > 0;
+		const tabTop = drawn(tabs) ? tabs.getBoundingClientRect().top : view;
 		const foot = Math.min(view, tabTop) - pad;
-		if (a.bottom < 0 || a.top > foot) {
+		const bar = document.querySelector<HTMLElement>('header.bar');
+		const barFoot = drawn(bar) ? bar.getBoundingClientRect().bottom : 0;
+		const head = Math.max(0, barFoot) + pad;
+		if (a.top < head - pad || a.bottom > foot + pad) {
 			away?.();
 			return;
 		}
@@ -134,7 +141,7 @@ export function dropFrom(
 		// The whole list's height, however much of it is shown now.
 		const natural = Math.min(node.scrollHeight + 2, tallest);
 		const below = foot - (a.bottom + gap);
-		const above = a.top - gap - pad;
+		const above = a.top - gap - head;
 		const up = natural > below && above > below;
 		const height = Math.min(natural, up ? above : below);
 		const width = node.getBoundingClientRect().width;
