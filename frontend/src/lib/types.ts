@@ -800,7 +800,13 @@ export interface AiringEntry {
 /** Someone's watching, yours included, as a card on Home. */
 export interface ActivityItem {
 	who: { username: string; display_name: string | null; avatar: string | null };
-	title: { id: number; kind: Kind; name: string; poster_path: string | null };
+	title: {
+		id: number;
+		kind: Kind;
+		name: string;
+		poster_path: string | null;
+		backdrop_path?: string | null;
+	};
 	/** Started and planned only for a manga or book added with nothing read that day. */
 	did: 'finished' | 'watched' | 'rewatched' | 'started' | 'planned';
 	/** Zero for a film. */
@@ -808,6 +814,8 @@ export interface ActivityItem {
 	season: number | null;
 	episode: number | null;
 	at: string;
+	/** A season whose last episode was among them: "completed season 2". */
+	finished_season?: number | null;
 	/** Who they said they watched it with that day, you included. */
 	with?: { username: string; display_name: string | null; avatar: string | null }[];
 }

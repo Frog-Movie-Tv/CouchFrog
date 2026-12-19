@@ -1120,6 +1120,13 @@ part you are about to touch; change it when the code changes.
   a hundred to a request). Saved settings from before carry `defaultStatus`
   over only when it was not the Watchlist (`current()` in
   `lib/settings.svelte.ts`).
+- **An Activity card** (`ActivityCard.svelte`, `lib/activity.ts`) stands
+  on the title's backdrop (a book's or manga's blurred cover when it has
+  none) under a shade dark in every theme, so its words are always light;
+  how much was watched is a figure beside the name (`activityAmount`). A
+  day that holds a season's last listed episode, not a rewatch, says
+  "completed season N of …" (`Summary.finished_season`); the show's own
+  last episode still says finished.
 - **Your people** (`backend/src/activity.rs`, `/api/home/activity`) is its own
   request, so nobody who switched the row off reads other accounts. Fourteen
   days, three titles a person with the rest as a number on their last card,

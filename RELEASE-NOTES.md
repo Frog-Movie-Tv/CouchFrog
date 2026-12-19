@@ -32,6 +32,8 @@ In progress.
 - Top 10 this week stands every poster on one line, and the 10 is easier to
   read.
 - People, Characters and Studios appear in Search once you type a name.
+- Activity says when someone completed a season, and its cards wear the
+  title's own picture, with the name and how much was watched up front.
 - The status page also follows Hardcover, MDBList, fanart.tv and
   Cloudflare Turnstile.
 - The browser extension's note wears the new logo.
