@@ -635,10 +635,11 @@ pure SPA. The Rust server owns routing and falls back to `index.html`.
   set in the layout's `onNavigate`) draw at once; only the opened shelf's
   books carry `view-transition-name`.
 - **Search follows typing.** Titles are asked `SEARCH_PAUSE` (60 ms) after a
-  key; manga, characters, people and studios (`/api/search/more`) once typing
-  pauses (`MORE_PAUSE`, 350 ms), because they reach AniList, which Frog asks
-  a call at a time. That route asks AniList once per name for manga and
-  characters together (`anilist::media::search_by_name`). Each new key
+  key; manga (`/api/search/manga`) and characters, people and studios
+  (`/api/search/more`) once typing pauses (`MORE_PAUSE`, 350 ms), because
+  they reach AniList, which counts calls by the minute. The two share one
+  AniList call per name (`anilist::media::search_by_name`), which goes
+  ahead of Frog's paced AniList work (`anilist::client::Pace`). Each new key
   cancels the requests it replaces (`AbortSignal`), so late answers never
   land and the server stops waiting on them.
 - **Kinds have one home.** `lib/types.ts` holds what each kind is called

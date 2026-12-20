@@ -567,6 +567,10 @@ export const api = {
 	 *  one call at a time, so it is asked once typing pauses (`MORE_PAUSE`). */
 	searchMore: (q: string, signal?: AbortSignal) =>
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
+	/** Manga alone, asked beside `searchMore`: AniList answers well before
+	 *  the people and studios that request also waits for. */
+	searchManga: (q: string, signal?: AbortSignal) =>
+		get<{ manga: SearchItem[] }>(`/api/search/manga${qs({ q })}`, signal),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
 	 *  Open Library is asked too. `pending` says more is on its way, and

@@ -83,6 +83,30 @@ pub async fn more(
     })))
 }
 
+/// Manga for one search, on its own request. AniList answers in about
+/// 0.4 s; inside `more` its manga waited for TMDB's people and studios and
+/// for the faces of the anime, a second or more (measured 2026-12-19: 1.0
+/// to 1.6 s for a new name). `more` still carries them, for a page loaded
+/// before this route was.
+pub async fn manga_alone(
+    viewer: Viewer,
+    State(state): State<AppState>,
+    Query(q): Query<MoreQuery>,
+) -> AppResult<Json<Value>> {
+    let term = crate::routes::search::checked_term(&q.q)?;
+    if term.is_empty() {
+        return Ok(Json(json!({ "manga": [] })));
+    }
+    let named = by_name(&state, term).await.unwrap_or(Value::Null);
+    let found = manga(&state, viewer.user_id(), term, &named)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "manga search failed");
+            Vec::new()
+        });
+    Ok(Json(json!({ "manga": found })))
+}
+
 /// AniList's manga and characters for a name, in one call, or nothing when
 /// AniList is not set up, too slow or failing: the rest of the search stands.
 async fn by_name(state: &AppState, term: &str) -> Option<Value> {
@@ -212,23 +236,27 @@ pub async fn books(
     }
     let user_id = viewer.user_id();
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
-    // Hardcover not yet asked about this name: the page asks again.
-    let mut hardcover_unasked = false;
     if crate::hardcover::enabled(&state) {
         match from_hardcover(&state, user_id, term, kept_only).await {
             Some(found) => return Ok(Json(json!({ "books": found }))),
             None if kept_only => {
-                hardcover_unasked = crate::hardcover::kept_search(&state, term)
+                // Hardcover not yet asked about this name: nothing stands in
+                // for it while someone types, and the page asks again. Open
+                // Library's kept books used to, and a list of its records
+                // was swapped for Hardcover's a moment later.
+                let unasked = crate::hardcover::kept_search(&state, term)
                     .await
                     .ok()
                     .flatten()
                     .is_none();
+                if unasked {
+                    return Ok(Json(json!({ "books": [], "pending": true })));
+                }
             }
             None => {}
         }
     }
     let (found, pending) = books_for(&state, user_id, term, &q).await?;
-    let pending = pending || hardcover_unasked;
     // Nothing answers the words as typed: they are likely misspelt.
     if !crate::sift::any_book_answers(&found, term) {
         if let Some((spelled, found)) = respelled(&state, user_id, term).await? {
@@ -372,16 +400,44 @@ async fn from_hardcover(
             }
         }
     };
-    let found = crate::hardcover::listed(&docs);
-    let found = match shown_items(state, user_id, term, found, named).await {
+    let mut found = crate::hardcover::listed(&docs);
+    // A series named: its books, which a search by title does not bring.
+    if let Some(series) = crate::hardcover::series_asked(&docs, term) {
+        let asked = timeout(
+            SERIES_WAIT,
+            crate::hardcover::series(state, series, kept_only),
+        )
+        .await;
+        match asked {
+            Ok(Ok(Some(data))) => {
+                for book in crate::hardcover::series_listed(&data) {
+                    match found.iter_mut().find(|o| o.same_as(&book)) {
+                        // The search's own card stands; it only learns its place.
+                        Some(listed) if listed.series.is_empty() => listed.series = book.series,
+                        Some(_) => {}
+                        None => found.push(book),
+                    }
+                }
+            }
+            Ok(Ok(None)) => {}
+            Ok(Err(e)) => tracing::info!(error = %e, series, "Hardcover series not read"),
+            Err(_) => tracing::info!(series, "Hardcover series slow; listed without it"),
+        }
+    }
+    let mut found = match shown_items(state, user_id, term, found, named).await {
         Ok(found) => found,
         Err(e) => {
             tracing::warn!(error = %e, "Hardcover's books not listed");
             return None;
         }
     };
+    crate::ranking::without_little_read(&mut found, term);
     (!found.is_empty()).then_some(found)
 }
+
+/// How long a book search waits for a series' books after Hardcover's own
+/// answer: they are kept a week, so a second search has them at once.
+const SERIES_WAIT: Duration = Duration::from_millis(1200);
 
 /// AniList's answer for a name when it comes within `wait`, to tell which
 /// books are manga.

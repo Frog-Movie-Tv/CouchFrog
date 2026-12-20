@@ -21,6 +21,50 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## To build
 
+- **The look, drawn and waiting on the owners** (Figma, "CouchFrog -
+  buttons and phone rework", 2026-12-19; nothing of it is built). Five
+  button styles to choose from (A glass pill as today, B soft block, C
+  white key, D chunky, E hairline caps). A phone app of its own: a tab bar
+  of five, Home with the hero and Up next under it, a title's actions in a
+  bar at the bottom, search docked over the tabs, Library as rows with a
+  Watch, Read and Shelves switch. Shelves on a phone and a computer as
+  covers face out on a ledge, in place of spines. Build what the owners
+  pick, one page at a time.
+- **A hero that fills itself.** Today an administrator makes each event.
+  Drawn: a countdown for a film or season from the account's library or
+  watchlist, or the next part of something seen, that comes out within 45
+  days; "Out now" for 7 days after; what is trending when nothing is near;
+  an event made by hand still first. It moves on by itself and can be
+  swiped. Needs the release days per account (`release::FOLLOWED`,
+  `airing::film_opens`) read into `/api/home`.
+- **Before and next on a title's page.** Drawn as a strip under the name:
+  what comes before (and whether it is seen), this one, what is next with
+  its day. The watch order already knows all three
+  (`WatchOrderCard.svelte`); the strip is a shorter drawing of it, and
+  needs a not-yet-released next part's day.
+- **Manga by the volume, with each volume's cover** (Vagabond, Berserk and
+  its Deluxe Edition). Looked up on 2026-12-19: Hardcover keeps them as
+  series (Vagabond 36 volumes, Berserk Deluxe Edition 14, Berserk 43), with
+  covers and a free key, and no list of chapters per volume. Two things
+  stop it today: `hardcover::series_books` drops every `compilation`, and
+  `literature.rs` and `quality.rs` keep manga out of Books. A manga's page
+  would list its volumes from Hardcover's series, matched to AniList by
+  name. MangaDex has volume covers and which chapters are in a volume, for
+  the original volumes only, and its terms ask for credit, its covers
+  through our own cache, and no ads or paid service. No source says which
+  chapters a Deluxe or VIZBIG volume holds.
+- **Comics** (Invincible, Marvel's). Looked up on 2026-12-19: Marvel's own
+  API is gone, ComicVine is for non-commercial use and needs a key, Metron
+  an account. Hardcover has comics as collected editions (Invincible
+  Compendium, Batman, The Walking Dead, Saga; Marvel only in part), all
+  marked `compilation`, which a book search leaves out today. The free
+  route is Hardcover's collected editions as a kind of their own beside
+  Books and Manga; single issues would need the Grand Comics Database,
+  whose cover rights are unclear.
+- **Bookshelf titles still Open Library's.** A book kept before Hardcover
+  came stays Open Library's, with its cover and facts. Moving each to its
+  Hardcover book (by ISBN) touches people's own rows, so it wants a dry
+  run and the owners' yes first.
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
 - **Read a preview on a book's page.** Google's embedded viewer opens a
@@ -105,6 +149,11 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## Known issues
 
+- **A title opened by its provider address stops Playwright's WebKit.**
+  `/title/movie/841` as the first page crashes the page in WebKit on
+  Windows, on the live 2.3.2 site as well (seen 2026-12-19); `/t/{id}` and
+  a click from Search do not. Not yet tried on a real iPhone: open such a
+  link there before reading anything into it.
 - **A book that is not out yet is not found without Hardcover.** Open
   Library keeps such a book (This Immortal Heart, 2026) with no cover, no
   language and no readers, and a book search lists only works with a cover.

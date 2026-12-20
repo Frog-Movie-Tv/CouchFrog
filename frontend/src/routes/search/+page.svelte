@@ -155,6 +155,11 @@
 	let personFirst = $state(false);
 	let more = $state<MoreResults>(NONE);
 	let moreReady = $state(false);
+	/** Manga, asked apart from `more`: AniList answers in about 0.4 s, and
+	 *  in `more` its manga waited a second or more for people and studios.
+	 *  `more` still fills it when the manga's own request fails. */
+	let mangaFound = $state<SearchItem[]>([]);
+	let mangaFor = $state<string | null>(null);
 	/** English books, asked apart: Open Library is slower than TMDB. The books
 	 *  the server keeps come at once; Open Library's are placed when they do. */
 	let books = $state<SearchItem[]>([]);
@@ -265,11 +270,25 @@
 		if (!q) {
 			more = NONE;
 			moreReady = true;
+			mangaFound = [];
+			mangaFor = null;
 			return;
 		}
 		const timer = setTimeout(() => {
 			const ask = new AbortController();
 			askingMore = ask;
+			// The same moment as the rest, so the server asks AniList once
+			// for both; the manga are shown the moment AniList has answered.
+			api
+				.searchManga(q, ask.signal)
+				.then((res) => {
+					if (mine !== moreToken) return;
+					mangaFound = uniqueBy(res.manga ?? [], titleKey);
+					mangaFor = q;
+				})
+				.catch(() => {
+					// `more` carries the manga too, and fills them in below.
+				});
 			api
 				.searchMore(q, ask.signal)
 				.then((res) => {
@@ -283,12 +302,20 @@
 					};
 					moreReady = true;
 					moreFor = q;
+					if (mangaFor !== q) {
+						mangaFound = more.manga;
+						mangaFor = q;
+					}
 				})
 				.catch((e) => {
 					if (mine !== moreToken || isAbort(e)) return;
 					more = NONE;
 					moreReady = true;
 					moreFor = q;
+					if (mangaFor !== q) {
+						mangaFound = [];
+						mangaFor = q;
+					}
 				});
 		}, MORE_PAUSE);
 		return () => clearTimeout(timer);
@@ -546,6 +573,7 @@
 			results = mark(results);
 			trending = mark(trending);
 			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
+			mangaFound = mark(mangaFound);
 			books = mark(books);
 		} finally {
 			adding = null;
@@ -563,6 +591,7 @@
 			results = mark(results);
 			trending = mark(trending);
 			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
+			mangaFound = mark(mangaFound);
 			books = mark(books);
 		} catch {
 			// The result keeps its old word for it; the title's page has the truth.
@@ -602,7 +631,9 @@
 				? resultsFor === q && moreFor === q
 				: t === 'books'
 					? booksFor === q || !q
-					: moreFor === q || !q;
+					: t === 'manga'
+						? mangaFor === q || !q
+						: moreFor === q || !q;
 	// Two providers' answers can turn out to be one title of Frog's. Anime
 	// is AniList's answer by any of its names first, then what TMDB marked
 	// as anime, each once; films and shows are the rest.
@@ -654,7 +685,7 @@
 			(i) => fits(i, 'anime')
 		)
 	);
-	const manga = $derived(moreNow.manga.filter((i) => fits(i, 'manga')));
+	const manga = $derived((!q || mangaFor === q ? mangaFound : []).filter((i) => fits(i, 'manga')));
 	const booksShown = $derived(booksNow.filter((i) => fits(i, 'books')));
 	const animeKeys = $derived(new Set(anime.map(titleKey)));
 	const notAnime = $derived(
@@ -721,7 +752,7 @@
 	});
 	/** Books and manga found for these words, for their rows in All. */
 	const allBooks = $derived(q && booksFor === q ? booksShown : []);
-	const allManga = $derived(q && moreFor === q ? manga : []);
+	const allManga = $derived(q && mangaFor === q ? manga : []);
 	const allIn = $derived(
 		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
 	);
@@ -809,7 +840,8 @@
 		});
 	});
 	/** A tab found by name opens once it has something to show. */
-	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReadyNow);
+	const ready = (t: Tab) =>
+		t === 'books' ? booksReady : t === 'manga' ? mangaFor === q : moreReadyNow;
 	const locked = (t: Tab) => byName(t) && (!q || !ready(t) || counts[t] === 0) && tab !== t;
 	/** Trending, narrowed to films, shows or anime when that tab is open. */
 	const trendingShown = $derived(
@@ -1367,7 +1399,7 @@
 			{:else if !counts[tab]}
 				{#if tab === 'books' && booksPending}
 					<p class="faint still">Books still loading…</p>
-				{:else if tab === 'books' ? booksReady : moreReadyNow || tab === 'movies' || tab === 'shows'}
+				{:else if tab === 'books' ? booksReady : tab === 'manga' ? mangaFor === q : moreReadyNow || tab === 'movies' || tab === 'shows'}
 					{#if elsewhere}
 						<Empty
 							art="search"

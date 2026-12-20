@@ -46,6 +46,10 @@ pub struct Found {
     pub source: Source,
     pub name: Option<String>,
     pub author: Option<String>,
+    /// Wikidata lists more than one Open Library record for this work. They
+    /// are not always copies of one book: the novel Dune carries Dune
+    /// Messiah's record too, so each must bear the work's own name.
+    pub several: bool,
 }
 
 /// A film or show by its TMDB id.
@@ -187,10 +191,11 @@ pub fn read_sources(rows: &[Value]) -> Vec<Found> {
             .iter()
             .find_map(|r| value(r, "author"))
             .map(str::to_string);
-        let found = |source| Found {
+        let found = |source, several| Found {
             source,
             name: name.clone(),
             author: author.clone(),
+            several,
         };
         let mut own: Vec<Source> = Vec::new();
         for row in &rows {
@@ -208,8 +213,13 @@ pub fn read_sources(rows: &[Value]) -> Vec<Found> {
             }
         }
         if !own.is_empty() {
+            let several = own
+                .iter()
+                .filter(|s| matches!(s, Source::OpenLibrary(_)))
+                .count()
+                > 1;
             for id in own {
-                push(found(id), &mut out);
+                push(found(id, several), &mut out);
             }
             continue;
         }
@@ -231,11 +241,12 @@ pub fn read_sources(rows: &[Value]) -> Vec<Found> {
                     source: id,
                     name: None,
                     author: author.clone(),
+                    several: false,
                 },
                 &mut out,
             );
         } else if name.is_some() {
-            push(found(Source::Named), &mut out);
+            push(found(Source::Named, false), &mut out);
         }
     }
     out
@@ -266,9 +277,19 @@ pub fn screens_query(work: &Work<'_>) -> Option<String> {
         .map(|k| literal(k))
         .collect();
     if !keys.is_empty() {
+        // A work that lists other Open Library records beside this one may
+        // be another book (Dune also carries Dune Messiah's record, which
+        // made every Dune film an adaptation of Dune Messiah): it counts
+        // only when it bears this book's name.
+        let same_name = match work.named {
+            Some((name, _)) => format!(" || EXISTS {{ ?work rdfs:label {}@en }}", literal(name)),
+            None => String::new(),
+        };
         ways.push(format!(
-            "{{ VALUES ?ol {{ {} }} ?work wdt:P648 ?ol . }}",
-            keys.join(" ")
+            "{{ VALUES ?ol {{ {keys} }} ?work wdt:P648 ?ol .
+               FILTER (NOT EXISTS {{ ?work wdt:P648 ?other . FILTER (?other NOT IN ({list})) }}{same_name}) }}",
+            keys = keys.join(" "),
+            list = keys.join(", "),
         ));
     }
     if let Some(manga) = work.anilist_manga {
@@ -569,6 +590,24 @@ mod tests {
             ]
         );
         assert_eq!(read_sources(&rows)[0].name.as_deref(), Some("Dune"));
+        assert!(read_sources(&rows).iter().all(|f| !f.several));
+    }
+
+    #[test]
+    fn a_work_with_several_open_library_records_says_so() {
+        // Wikidata's Dune on 2026-12-19: three records, one of them Dune
+        // Messiah's.
+        let rows = [
+            row(&[("work", "Q190192"), ("ol", "OL893415W"), ("name", "Dune")]),
+            row(&[("work", "Q190192"), ("ol", "OL893527W")]),
+            row(&[("work", "Q190192"), ("ol", "OL893461W")]),
+            row(&[("work", "Q2"), ("ol", "OL1W"), ("manga", "30013")]),
+        ];
+        let found = read_sources(&rows);
+        assert_eq!(found.len(), 5);
+        assert!(found[..3].iter().all(|f| f.several));
+        // One record and a manga id are one book each way, not several.
+        assert!(found[3..].iter().all(|f| !f.several));
     }
 
     #[test]
@@ -643,6 +682,9 @@ mod tests {
         .unwrap();
         assert!(q.contains("\"OL82563W\""));
         assert!(!q.contains("DROP"));
+        // A work with other records beside the book's own must bear its name.
+        assert!(q.contains("?other NOT IN (\"OL82563W\")"));
+        assert!(q.contains("|| EXISTS { ?work rdfs:label \"The \\\"Quoted\\\" Book\"@en }"));
         assert!(q.contains("\"The \\\"Quoted\\\" Book\"@en"));
         assert!(screens_query(&Work {
             openlibrary: &[],

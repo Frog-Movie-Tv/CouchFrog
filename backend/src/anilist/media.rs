@@ -704,6 +704,18 @@ const WORK: &str = "id type format title { english romaji } coverImage { extraLa
 
 /// One AniList answer, kept for a day like a TMDB one.
 async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppResult<Value> {
+    kept_or_asked(state, key, query, vars, false).await
+}
+
+/// `cached`, and with `hurried` asked ahead of the paced calls: someone is
+/// looking at the page that waits for it.
+async fn kept_or_asked(
+    state: &AppState,
+    key: &str,
+    query: &str,
+    vars: Value,
+    hurried: bool,
+) -> AppResult<Value> {
     let cached: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
             .bind(key)
@@ -713,7 +725,12 @@ async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppRes
     if let Some(body) = cached.and_then(|(b,)| crate::tmdb::unpack(&b)) {
         return Ok(body);
     }
-    let data = Api::new(state)?.graphql("", query, vars).await?;
+    let api = Api::new(state)?;
+    let data = if hurried {
+        api.graphql_now("", query, vars).await?
+    } else {
+        api.graphql("", query, vars).await?
+    };
     let now = Utc::now();
     sqlx::query(
         "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at) VALUES (?, ?, ?, ?)
@@ -788,7 +805,37 @@ pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
     // 2: anime asked for too.
     // 3: format and country kept for Search's filters.
     let key = format!("anilist:name-search:3:{}", term.trim().to_lowercase());
-    cached(state, &key, NAME_SEARCH, json!({ "search": term.trim() })).await
+    // One search at a time for a name. A page asks for its manga and for
+    // the rest of a search in two requests at the same moment: the second
+    // waits here and reads what the first kept, where it used to ask AniList
+    // again. Another name never waits on this one.
+    type Turns = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>;
+    static ASKING: std::sync::LazyLock<std::sync::Mutex<Turns>> =
+        std::sync::LazyLock::new(Default::default);
+    let turn = ASKING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(key.clone())
+        .or_default()
+        .clone();
+    let answer = {
+        let _held = turn.lock().await;
+        kept_or_asked(
+            state,
+            &key,
+            NAME_SEARCH,
+            json!({ "search": term.trim() }),
+            true,
+        )
+        .await
+    };
+    // The map and this call each hold the turn; more means someone waits.
+    let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+    if std::sync::Arc::strong_count(&turn) <= 2 {
+        asking.remove(&key);
+    }
+    drop(asking);
+    answer
 }
 
 /// The anime in a `search_by_name` answer, closest name first: English,

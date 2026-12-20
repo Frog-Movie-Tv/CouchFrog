@@ -1649,11 +1649,29 @@ part you are about to touch; change it when the code changes.
   back let YouTube's play button show through. It loops 3 s before the end
   (`AMBIENT_LOOP`, from the player's `infoDelivery` times), so the end
   screen and its replay button never come.
-- **Hardcover comes before Open Library for books** (`hardcover.rs`), only
+- **Hardcover is the book source** (`hardcover.rs`), only
   with `HARDCOVER_TOKEN` set. A book search asks Hardcover first (its search
   forgives typos and knows series and other titles) and falls to the Open
   Library path below when Hardcover lists nothing, fails or takes longer
-  than `BOOKS_WAIT`. A book opened from it is primary `hardcover` (its book
+  than `BOOKS_WAIT`. While someone types (`kept=1`) only what Hardcover
+  already answered is shown: a name it was not asked yet answers
+  `pending` with no books, where Open Library's kept books used to stand
+  in and were swapped for Hardcover's a moment later. With Hardcover on,
+  Frog's own book index is not read ahead (`jobs::read_books_ahead`,
+  `read_series_ahead`), and the migration of 2026-12-19 emptied it
+  (`book_index`, `book_index_list`, `book_series`, `book_series_seen` and
+  the kept Open Library searches; nothing anyone keeps). It fills again
+  only from searches that fall to Open Library. A name that is a series'
+  (`hardcover::series_asked`: a featured series of two books or more whose
+  name starts with the words) lists that series' books in order
+  (`hardcover::series`, the `SERIES` query, kept a week as
+  `hardcover:series:`, 1.2 s at most), one much-read real book per place;
+  search's own card for a book stays and learns its place. Then
+  `ranking::without_little_read` takes out a book read by fewer than a
+  five-hundredth of the best read answer (and by under 50): "hunger
+  games" listed a songbook and a Danish companion with 2 to 5 readers
+  over Mockingjay. A book on the bookshelf, and one whose whole name is
+  what was typed, always stay. A book opened from it is primary `hardcover` (its book
   id), with its ISBNs as aliases and, behind the call, its Open Library work
   found by ISBN (for the film links). A Hardcover book whose ISBN Frog
   already keeps is that title: books kept before stay Open Library's.
@@ -1696,7 +1714,10 @@ part you are about to touch; change it when the code changes.
   Adaptations go both ways: a book's page shows the films and shows made
   from it (Wikidata, by its Open Library keys, else its English name and
   first author), a film's page the book or manga it is based on, a manga's
-  page its anime (AniList's relations too). An anime's source comes from
+  page its anime (AniList's relations too). A Wikidata work that lists
+  more than one Open Library record (`wikidata::Found.several`, a series
+  filed as one work) is taken as a film's source only when its name is
+  the film's exactly: Dune (2021) read "Based on Dune Messiah". An anime's source comes from
   AniList's relations by AniList id, or through `anime_map` for a TMDB
   show: a SOURCE edge to a manga, or an ADAPTATION edge only when the
   anime's own `source` says it came from writing (Gachiakuta files its
@@ -1773,6 +1794,19 @@ part you are about to touch; change it when the code changes.
   thirteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
   Attack on Titan, One Piece, Fate, Monogatari, Ghostbusters, Black Mirror,
   Fargo, Oppenheimer).
+- **AniList is counted by the minute, and a search goes first**
+  (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
+  2026-12-19 every call waited 2.1 s behind the one before, a search
+  included: three names typed 300 ms apart answered after 1.4, 3.2 and
+  3.5 s, the last past `ANILIST_WAIT`, so manga often never showed while
+  typing. Now Frog counts its calls of the last minute: a search
+  (`Api::graphql_now`, through `search_by_name`) goes at once while fewer
+  than 26 were sent, and everything nobody waits on (syncs, scores, air
+  times, watch orders) keeps its 2.1 s and stops at 18, so a search always
+  finds room. Manga also has a request of its own (`/api/search/manga`,
+  `browse::manga_alone`), sent beside `/api/search/more`, so it never
+  waits for TMDB's people, studios and anime pictures; the two share one
+  AniList call per name (`search_by_name` holds a turn per name).
 - **Manga and anime search are ranked here** (`media::rank_named`): AniList
   answers by synonym and description too, so only what a title answers is
   kept, synonyms after titles, light novels left out. Search's Anime tab is

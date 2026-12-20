@@ -1705,6 +1705,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/profiles/someone/images/avatar',
 		'/api/discover/trending?list=top',
 		'/api/search/more?q=frog',
+		'/api/search/manga?q=frog',
 		'/api/search/genres',
 		'/api/search/backdrops/movie/550',
 		'/api/t/1/scores',

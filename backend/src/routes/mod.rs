@@ -72,6 +72,7 @@ pub fn router(state: AppState) -> Router {
         .route("/discover/trending", get(search::trending))
         .route("/search/more", get(browse::more))
         .route("/search/books", get(browse::books))
+        .route("/search/manga", get(browse::manga_alone))
         .route("/studios/{id}", get(browse::studio))
         .route("/home", get(home::home))
         .route("/home/because", get(home::because))

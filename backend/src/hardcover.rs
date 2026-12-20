@@ -293,6 +293,13 @@ pub fn as_item(doc: &Value) -> Option<Value> {
     } else {
         crate::literature::judge(&as_book(doc, &genres))
     };
+    // The series it is filed under first, and its place there: what puts
+    // a series' books in order when its name is what was typed.
+    let series: Vec<Value> = doc["featured_series"]["series"]["name"]
+        .as_str()
+        .map(|name| json!({ "name": name, "place": doc["featured_series"]["position"].as_f64() }))
+        .into_iter()
+        .collect();
     Some(json!({
         "id": id,
         "media_type": "book",
@@ -304,8 +311,92 @@ pub fn as_item(doc: &Value) -> Option<Value> {
         "vote_count": doc["ratings_count"].as_i64(),
         "popularity": doc["users_count"].as_f64(),
         "authors": authors,
+        "series": series,
         "left_out": left_out.map(crate::literature::Why::as_str),
     }))
+}
+
+/// The series a search's words name, by its Hardcover id: the featured
+/// series of the best read book whose series answers the words whole or
+/// from their start ("hunger games", "the hunger g"). Hardcover's search
+/// answers by title, so for a series' name it lists the first book and
+/// then guides and songbooks, never *Catching Fire*.
+pub fn series_asked(docs: &[Value], term: &str) -> Option<i64> {
+    docs.iter()
+        .filter(|doc| doc["compilation"].as_bool() != Some(true))
+        .filter_map(|doc| {
+            let series = &doc["featured_series"]["series"];
+            let name = series["name"].as_str()?;
+            let close = crate::ranking::names(name, term);
+            (close <= crate::text::Closeness::Starts
+                && series["primary_books_count"].as_i64().unwrap_or(0) >= 2)
+                .then(|| {
+                    (
+                        number(&series["id"]),
+                        doc["users_count"].as_i64().unwrap_or(0),
+                    )
+                })
+        })
+        .max_by_key(|(_, readers)| *readers)
+        .and_then(|(id, _)| id)
+}
+
+/// A series' books as search cards, one for each place in it: the most
+/// read real book with a cover, as `series_books` picks them for a title's
+/// page. Each carries the series and its place, so they list in order.
+pub fn series_listed(data: &Value) -> Vec<SearchItem> {
+    let series = &data["series"][0];
+    let Some(series_name) = series["name"].as_str() else {
+        return Vec::new();
+    };
+    let mut out: Vec<(f64, i64, Value)> = Vec::new();
+    for entry in series["books"].as_array().into_iter().flatten() {
+        let book = &entry["book"];
+        let (Some(position), Some(id), Some(name)) = (
+            entry["position"].as_f64().filter(|p| *p >= 0.0),
+            number(&book["id"]),
+            book["title"].as_str().map(crate::openlibrary::tidy),
+        ) else {
+            continue;
+        };
+        let Some(poster) = cover_path(book["cached_image"]["url"].as_str()) else {
+            continue;
+        };
+        let readers = book["users_count"].as_i64().unwrap_or(0);
+        if audio_drama(&name) || book["compilation"].as_bool() == Some(true) || readers < 1 {
+            continue;
+        }
+        let authors: Vec<&str> = book["cached_contributors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| c["contribution"].is_null() || c["contribution"].as_str() == Some("Author"))
+            .filter_map(|c| c["author"]["name"].as_str())
+            .take(3)
+            .collect();
+        let card = json!({
+            "id": id,
+            "media_type": "book",
+            "source": "hardcover",
+            "name": name,
+            "release_date": number(&book["release_year"]).map(|y| y.to_string()),
+            "poster_path": poster,
+            "vote_average": score(&book["rating"], &book["ratings_count"]),
+            "vote_count": book["ratings_count"].as_i64(),
+            "popularity": readers as f64,
+            "authors": authors,
+            "series": [{ "name": series_name, "place": position }],
+        });
+        match out.iter_mut().find(|(p, _, _)| *p == position) {
+            Some(kept) if kept.1 < readers => *kept = (position, readers, card),
+            Some(_) => {}
+            None => out.push((position, readers, card)),
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out.into_iter()
+        .filter_map(|(_, _, card)| SearchItem::from_value(&card, Some("book")))
+        .collect()
 }
 
 /// The documents in a search answer, in its order. Its `results` are
@@ -460,8 +551,36 @@ const BOOK: &str = "query FrogBook($id: Int!) {
   }
 }";
 
+const SERIES: &str = "query FrogSeries($id: Int!) {
+  series(where: {id: {_eq: $id}}, limit: 1) {
+    id name
+    books: book_series(where: {position: {_is_null: false}},
+      order_by: [{position: asc}, {book: {users_count: desc}}], limit: 120) {
+      position book { id title release_year users_count ratings_count rating compilation
+        cached_image cached_contributors } }
+  }
+}";
+
 fn search_key(term: &str) -> String {
     format!("search:1:{term}")
+}
+
+fn series_key(id: i64) -> String {
+    format!("series:1:{id}")
+}
+
+/// A series' books, asked or from the last week's answer; with `kept_only`
+/// never asked, and `None` when Hardcover has not said yet.
+pub async fn series(state: &AppState, id: i64, kept_only: bool) -> AppResult<Option<Value>> {
+    if let Some(data) = kept(state, &series_key(id)).await? {
+        return Ok(Some(data));
+    }
+    if kept_only {
+        return Ok(None);
+    }
+    let data = post(state, SERIES, json!({ "id": id })).await?;
+    keep(state, &series_key(id), &data).await?;
+    Ok(Some(data))
 }
 
 /// A name as it is asked and kept: its words, in lower case.
@@ -538,6 +657,53 @@ mod tests {
             "series_names": [],
             "compilation": false
         })
+    }
+
+    #[test]
+    fn a_series_name_asks_for_the_series_and_lists_a_book_for_each_place() {
+        let in_series = |id: i64, title: &str, readers: i64, place: f64| {
+            json!({
+                "id": id, "title": title, "users_count": readers, "compilation": false,
+                "featured_series": { "position": place,
+                    "series": { "id": 1015, "name": "The Hunger Games", "primary_books_count": 5 } }
+            })
+        };
+        let docs = [
+            in_series(1, "The Hunger Games", 15_186, 1.0),
+            json!({ "id": 2, "title": "Alt om Hunger Games", "users_count": 5 }),
+        ];
+        assert_eq!(series_asked(&docs, "hunger games"), Some(1015));
+        assert_eq!(series_asked(&docs, "the hunger g"), Some(1015));
+        // A word of it, or another name altogether, asks for no series.
+        assert_eq!(series_asked(&docs, "games"), None);
+        assert_eq!(series_asked(&docs, "katniss"), None);
+        assert_eq!(listed(&docs)[0].series[0].place, Some(1.0));
+
+        let book = |id: i64, title: &str, readers: i64| {
+            json!({ "id": id, "title": title, "release_year": 2009, "users_count": readers,
+                "ratings_count": 10, "rating": 4.2, "compilation": false,
+                "cached_image": { "url": "https://assets.hardcover.app/edition/1/a.jpeg" },
+                "cached_contributors": [
+                    { "author": { "id": 7, "name": "Suzanne Collins" }, "contribution": null },
+                    { "author": { "id": 8, "name": "A Narrator" }, "contribution": "Narrator" }
+                ] })
+        };
+        let mut boxed = book(9, "The Hunger Games Trilogy", 500);
+        boxed["compilation"] = json!(true);
+        let data = json!({ "series": [{ "id": 1015, "name": "The Hunger Games", "books": [
+            { "position": 2.0, "book": book(11, "Catching Fire", 9_000) },
+            { "position": 1.0, "book": book(10, "The Hunger Games", 15_186) },
+            { "position": 1.0, "book": book(12, "Die Tribute von Panem", 40) },
+            { "position": 1.0, "book": boxed },
+            { "position": 3.0, "book": book(13, "Mockingjay", 8_000) }
+        ] }] });
+        let found = series_listed(&data);
+        let names: Vec<&str> = found.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["The Hunger Games", "Catching Fire", "Mockingjay"]);
+        assert_eq!(found[1].hardcover_id, Some(11));
+        assert_eq!(found[1].series[0].name, "The Hunger Games");
+        assert_eq!(found[1].series[0].place, Some(2.0));
+        assert!(series_listed(&json!({ "series": [] })).is_empty());
     }
 
     #[test]

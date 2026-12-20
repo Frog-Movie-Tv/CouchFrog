@@ -3316,6 +3316,24 @@
 			container: select / inline-size;
 		}
 
+		/* Not in the library yet: two buttons of words. They take the row,
+		   each as wide as the other and never narrower than its words, and
+		   the shelf, note and share icons stand under them. On one row the
+		   plus and the arrow were pushed out of their button. */
+		.actions:has(:global(.track > .btn.primary)) {
+			flex-wrap: wrap;
+		}
+
+		.actions :global(.track:has(> .btn.primary)) {
+			flex: 1 0 100%;
+		}
+
+		.actions :global(.track > .btn) {
+			flex: 1 1 0;
+			min-width: max-content;
+			white-space: nowrap;
+		}
+
 		.overview.clamped {
 			display: -webkit-box;
 			-webkit-line-clamp: 5;

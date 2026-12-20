@@ -11,8 +11,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Mossy Frog —
 
-In progress.
-
 ### Highlights
 
 - **Events make themselves.** The biggest films in cinemas and the most
@@ -60,6 +58,13 @@ In progress.
   the tab bar.
 - Pressing Next episode before the new one starts playing no longer logs
   it as watched in the browser extension.
+- **A book search lists the books people read.** A series' name lists its
+  books in reading order, and songbooks, guides and companions that only
+  share a book's name stay out.
+- Manga arrives in a search as you type, with the films and shows.
+- On a phone a title's two main buttons share a row, with the small ones
+  under it.
+- A film's page names the book it was made from.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 
