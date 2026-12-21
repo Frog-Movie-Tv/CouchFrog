@@ -6,6 +6,7 @@ mod common;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{Query, State};
@@ -420,6 +421,22 @@ async fn a_book_is_found_in_english_kept_on_the_bookshelf_and_read_by_the_chapte
     assert_eq!(shared["items"][0]["id"], json!(id), "{shared}");
 }
 
+/// A title's adaptations once the lookup behind them is done. The route
+/// waits only a moment for Wikidata and answers `pending` otherwise, and the
+/// page asks again; so does this. Wikidata's queries go a second apart, so
+/// on a busy machine one ask is not always enough.
+async fn adaptations(h: &Harness, title: i64, cookie: Option<&str>) -> (StatusCode, Value) {
+    let path = format!("/api/t/{title}/adaptations");
+    for _ in 0..80 {
+        let (status, body, _) = h.send("GET", &path, None, cookie).await;
+        if status != StatusCode::OK || body["pending"] != json!(true) {
+            return (status, body);
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    panic!("the adaptations of title {title} were still being looked up after twenty seconds");
+}
+
 #[tokio::test]
 async fn a_film_and_the_book_it_is_based_on_find_each_other_and_a_member_can_part_them() {
     let h = Harness::new().await;
@@ -432,9 +449,7 @@ async fn a_film_and_the_book_it_is_based_on_find_each_other_and_a_member_can_par
 
     // The book's side: Wikidata names the film by its TMDB id. TMDB is not
     // reachable here, so no card is drawn, but the pair is kept.
-    let (status, _, _) = h
-        .send("GET", &format!("/api/t/{book}/adaptations"), None, me)
-        .await;
+    let (status, _) = adaptations(&h, book, me).await;
     assert_eq!(status, StatusCode::OK);
     let (pairs,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM adaptation
@@ -448,7 +463,7 @@ async fn a_film_and_the_book_it_is_based_on_find_each_other_and_a_member_can_par
 
     // The film's side: based on the book, as Open Library shows it.
     h.film(900, 671).await;
-    let (status, film, _) = h.send("GET", "/api/t/900/adaptations", None, me).await;
+    let (status, film) = adaptations(&h, 900, me).await;
     assert_eq!(status, StatusCode::OK, "{film}");
     assert_eq!(film["based_on"][0]["name"], json!("Fourth Wing"), "{film}");
     assert_eq!(film["based_on"][0]["openlibrary_id"], json!(29226517));
@@ -473,7 +488,7 @@ async fn a_film_and_the_book_it_is_based_on_find_each_other_and_a_member_can_par
         .execute(&h.state.pool)
         .await
         .unwrap();
-    let (_, film, _) = h.send("GET", "/api/t/900/adaptations", None, me).await;
+    let (_, film) = adaptations(&h, 900, me).await;
     assert!(film["based_on"].as_array().unwrap().is_empty(), "{film}");
 
     // A member can link the two again by hand.

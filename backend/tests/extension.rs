@@ -870,6 +870,43 @@ async fn what_was_already_watched_is_left_alone() {
 }
 
 #[tokio::test]
+async fn a_rewatch_is_written_when_the_toast_asks_for_one() {
+    let h = Harness::new().await;
+    let cookie = h.owner().await;
+    h.catalogue().await;
+    let (_, token) = h.token(&cookie, "Brave").await;
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at)
+         VALUES (1, 3, 'completed', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, is_rewatch, source)
+         VALUES (1, 3, NULL, '2026-10-01T20:00:00Z', 0, 'manual')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+
+    let (_, first) = h.ext("log", &token, json!({ "title_id": 3 })).await;
+    assert_eq!(first["seen"], json!(true), "{first}");
+    // Rewatch on the toast: the same log, saying so.
+    let (status, again) = h
+        .ext("log", &token, json!({ "title_id": 3, "rewatch": true }))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_eq!(again["seen"], json!(false), "{again}");
+    assert!(again["log_id"].is_i64(), "it can be undone: {again}");
+    assert_eq!(
+        h.count("SELECT COUNT(*) FROM watch_event WHERE is_rewatch = 1")
+            .await,
+        1
+    );
+}
+
+#[tokio::test]
 async fn v1_is_the_token_api_open_to_any_origin() {
     let h = Harness::new().await;
     h.catalogue().await;

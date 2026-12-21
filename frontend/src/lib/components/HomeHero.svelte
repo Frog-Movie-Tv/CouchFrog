@@ -334,184 +334,179 @@
 </script>
 
 {#if slide && item}
-	<header
-		class="hero"
-		class:pictured={layers.length > 0}
-		class:paused
-		class:still
-		role={count > 1 ? 'region' : undefined}
-		aria-roledescription={count > 1 ? 'carousel' : undefined}
-		aria-label={count > 1 ? 'Featured' : undefined}
-		onpointerenter={(e) => {
-			if (e.pointerType === 'mouse') hovered = true;
-		}}
-		onpointerleave={() => (hovered = false)}
-		onfocusin={() => (focused = true)}
-		onfocusout={(e) => {
-			const to = e.relatedTarget as Node | null;
-			if (!to || !(e.currentTarget as HTMLElement).contains(to)) focused = false;
-		}}
-		onpointerdown={down}
-		onpointerup={up}
-		onpointercancel={() => (touch = null)}
-		onkeydown={keys}
-		style:--slide-ms="{SLIDE_MS}ms"
-		style:--leave-ms="{still ? 0 : LEAVE_MS}ms"
-	>
-		{#each layers as layer (layer.id)}
-			<div
-				class="backdrop"
-				class:shown={layer.shown}
-				class:covered={covered(layer)}
-				ontransitionend={(e) => settled(layer, e)}
-			>
-				<img
-					class:poster={style === 'poster'}
-					src={layer.src}
-					srcset={layer.srcset}
-					sizes={layer.srcset ? '100vw' : undefined}
-					alt=""
-					fetchpriority={layer.id === 1 ? 'high' : undefined}
-					use:appear={layer}
-				/>
-			</div>
-		{/each}
-		<div class="veil" aria-hidden="true"></div>
-
-		<div class="stage">
-			{#key slideKey(slide)}
+	<div class="hero-frame">
+		<header
+			class="hero"
+			class:pictured={layers.length > 0}
+			class:paused
+			class:still
+			role={count > 1 ? 'region' : undefined}
+			aria-roledescription={count > 1 ? 'carousel' : undefined}
+			aria-label={count > 1 ? 'Featured' : undefined}
+			onpointerenter={(e) => {
+				if (e.pointerType === 'mouse') hovered = true;
+			}}
+			onpointerleave={() => (hovered = false)}
+			onfocusin={() => (focused = true)}
+			onfocusout={(e) => {
+				const to = e.relatedTarget as Node | null;
+				if (!to || !(e.currentTarget as HTMLElement).contains(to)) focused = false;
+			}}
+			onpointerdown={down}
+			onpointerup={up}
+			onpointercancel={() => (touch = null)}
+			onkeydown={keys}
+			style:--slide-ms="{SLIDE_MS}ms"
+			style:--leave-ms="{still ? 0 : LEAVE_MS}ms"
+		>
+			{#each layers as layer (layer.id)}
 				<div
-					class="hero-body"
-					out:leave
-					role={count > 1 ? 'group' : undefined}
-					aria-roledescription={count > 1 ? 'slide' : undefined}
-					aria-label={count > 1 ? `${at + 1} of ${count}` : undefined}
+					class="backdrop"
+					class:shown={layer.shown}
+					class:covered={covered(layer)}
+					ontransitionend={(e) => settled(layer, e)}
 				>
-					{#if slide.kind === 'rec'}
-						<span class="hero-label from">
-							<Avatar src={avatarOf(slide.rec.from)} name={personName(slide.rec.from)} size={26} />
-							{label}
-						</span>
-					{:else if slide.kind === 'featured'}
-						<span class="hero-label trending">
-							<span class="rank" aria-label="Number {slide.rank}">#{slide.rank}</span>
-							{label}
-						</span>
-					{:else}
-						<span class="hero-label" class:when={slide.kind === 'new'}>{label}</span>
-					{/if}
+					<img
+						class:poster={style === 'poster'}
+						src={layer.src}
+						srcset={layer.srcset}
+						sizes={layer.srcset ? '100vw' : undefined}
+						alt=""
+						fetchpriority={layer.id === 1 ? 'high' : undefined}
+						use:appear={layer}
+					/>
+				</div>
+			{/each}
+			<div class="veil" aria-hidden="true"></div>
 
-					<a class="name-link" href={titleHref(item)}>
-						{#if item.logo_path}
-							<img class="logo" src={img(item.logo_path, 'w500')} alt={item.name} />
-						{:else}
-							<h1>{item.name}</h1>
-						{/if}
-					</a>
-
-					<p class="facts">
-						{#if item.tmdb_vote}
-							<span class="vote" aria-label="Rated {item.tmdb_vote.toFixed(1)} on TMDB">
-								<Icon name="star" size={13} filled />
-								{item.tmdb_vote.toFixed(1)}
+			<div class="stage">
+				{#key slideKey(slide)}
+					<div
+						class="hero-body"
+						out:leave
+						role={count > 1 ? 'group' : undefined}
+						aria-roledescription={count > 1 ? 'slide' : undefined}
+						aria-label={count > 1 ? `${at + 1} of ${count}` : undefined}
+					>
+						{#if slide.kind === 'rec'}
+							<span class="hero-label from">
+								<Avatar
+									src={avatarOf(slide.rec.from)}
+									name={personName(slide.rec.from)}
+									size={18}
+								/>
+								{label}
 							</span>
+						{:else if slide.kind === 'featured'}
+							<span class="hero-label trending">
+								<span class="rank" aria-label="Number {slide.rank}">#{slide.rank}</span>
+								{label}
+							</span>
+						{:else}
+							<span class="hero-label" class:when={slide.kind === 'new'}>{label}</span>
 						{/if}
-						{#if year(item.release_date)}<span>{year(item.release_date)}</span>{/if}
-						{#if item.kind === 'movie' && item.runtime}
-							<span>{runtime(item.runtime)}</span>
-						{:else if item.kind === 'tv' && item.season_count}
-							<span>{item.season_count} {item.season_count === 1 ? 'season' : 'seasons'}</span>
-						{/if}
-						{#if item.genres.length}<span>{item.genres.slice(0, 3).join(' · ')}</span>{/if}
-					</p>
 
-					{#if slide.kind === 'rec'}
-						{#if slide.rec.note}<p class="note">“{slide.rec.note}”</p>{/if}
-						<div class="hero-actions">
-							<button
-								class="btn primary"
-								disabled={busy}
-								aria-haspopup={slide.rec.item.entry ? undefined : 'menu'}
-								onclick={(e) => slide?.kind === 'rec' && accept(slide.rec, e)}
-							>
-								<Icon name={slide.rec.item.entry ? 'check' : 'plus'} size={15} />
-								{slide.rec.item.entry ? 'Accept' : 'Add to library'}
-							</button>
-							<button
-								class="btn on-picture"
-								disabled={busy}
-								onclick={() => slide?.kind === 'rec' && decline(slide.rec)}
-							>
-								Not for me
-							</button>
-						</div>
-					{:else if slide.kind === 'featured'}
-						{#if item.overview}<p class="overview">{item.overview}</p>{/if}
-						<div class="hero-actions">
-							<button
-								class="btn primary"
-								disabled={busy}
-								aria-haspopup="menu"
-								onclick={(e) => slide?.kind === 'featured' && add(slide.item, e)}
-							>
-								<Icon name="plus" size={15} />
-								Add to library
-							</button>
-							<a class="btn on-picture" href={titleHref(item)}>
-								<Icon name="info" size={17} />
-								More info
-							</a>
-						</div>
-					{:else if slide.kind === 'new'}
-						<p class="upnext">
-							<strong>{episodeRange(slide.entry)}</strong>
-							{#if slide.entry.episodes.length === 1}
-								{slide.entry.episodes[0].name ?? ''}
-							{:else}
-								{slide.entry.episodes.length} episodes
+						<a class="name-link" href={titleHref(item)}><h2>{item.name}</h2></a>
+
+						<p class="facts">
+							{#if item.tmdb_vote}
+								<span class="vote" aria-label="Rated {item.tmdb_vote.toFixed(1)} on TMDB">
+									<Icon name="star" size={14} filled />
+									{item.tmdb_vote.toFixed(1)}
+								</span>
 							{/if}
+							{#if year(item.release_date)}<span>{year(item.release_date)}</span>{/if}
+							{#if item.kind === 'movie' && item.runtime}
+								<span>{runtime(item.runtime)}</span>
+							{:else if item.kind === 'tv' && item.season_count}
+								<span>{item.season_count} {item.season_count === 1 ? 'season' : 'seasons'}</span>
+							{/if}
+							{#if item.genres.length}<span>{item.genres.slice(0, 3).join(' · ')}</span>{/if}
 						</p>
-						<div class="hero-actions">
-							<a class="btn primary" href={titleHref(item)}>View show</a>
-						</div>
-					{:else}
-						{#if next}
+
+						{#if slide.kind === 'rec'}
+							{#if slide.rec.note}<p class="note">“{slide.rec.note}”</p>{/if}
+							<div class="hero-actions">
+								<button
+									class="btn primary large"
+									disabled={busy}
+									aria-haspopup={slide.rec.item.entry ? undefined : 'menu'}
+									onclick={(e) => slide?.kind === 'rec' && accept(slide.rec, e)}
+								>
+									<Icon name={slide.rec.item.entry ? 'check' : 'plus'} size={20} />
+									{slide.rec.item.entry ? 'Accept' : 'Add to library'}
+								</button>
+								<button
+									class="btn large"
+									disabled={busy}
+									onclick={() => slide?.kind === 'rec' && decline(slide.rec)}
+								>
+									Not for me
+								</button>
+							</div>
+						{:else if slide.kind === 'featured'}
+							{#if item.overview}<p class="overview">{item.overview}</p>{/if}
+							<div class="hero-actions">
+								<button
+									class="btn primary large"
+									disabled={busy}
+									aria-haspopup="menu"
+									onclick={(e) => slide?.kind === 'featured' && add(slide.item, e)}
+								>
+									<Icon name="plus" size={20} />
+									Add to library
+								</button>
+								<a class="btn large" href={titleHref(item)}>
+									<Icon name="info" size={20} />
+									More info
+								</a>
+							</div>
+						{:else if slide.kind === 'new'}
 							<p class="upnext">
-								{#if caughtUp}
-									Next episode {next.air_date ? prettyDate(next.air_date) : 'to be announced'}
-									{#if next.air_date}· {airTime(next.air_at)}{/if}
+								<strong>{episodeRange(slide.entry)}</strong>
+								{#if slide.entry.episodes.length === 1}
+									{slide.entry.episodes[0].name ?? ''}
 								{:else}
-									<strong>{episodeCode(next.season_number, next.episode_number)}</strong>
-									{next.name ?? ''}
+									{slide.entry.episodes.length} episodes
 								{/if}
 							</p>
-						{/if}
-						<div class="hero-actions">
-							{#if caughtUp}
-								<a class="btn" href={titleHref(item)}>View show</a>
-							{:else}
-								<a class="btn primary" href={titleHref(item)}>
-									<Icon name="play" size={14} filled />
-									{fresh
-										? 'Start watching'
-										: isReading(item.kind)
-											? `Chapter ${item.watched_episodes + 1}`
-											: next
-												? 'Next episode'
-												: 'Open'}
-								</a>
+							<div class="hero-actions">
+								<a class="btn primary large" href={titleHref(item)}>View show</a>
+							</div>
+						{:else}
+							{#if next}
+								<p class="upnext">
+									{#if caughtUp}
+										Next episode {next.air_date ? prettyDate(next.air_date) : 'to be announced'}
+										{#if next.air_date}· {airTime(next.air_at)}{/if}
+									{:else}
+										<strong>{episodeCode(next.season_number, next.episode_number)}</strong>
+										{next.name ?? ''}
+									{/if}
+								</p>
 							{/if}
-						</div>
-					{/if}
-				</div>
-			{/key}
-		</div>
+							<div class="hero-actions">
+								{#if caughtUp}
+									<a class="btn large" href={titleHref(item)}>View show</a>
+								{:else}
+									<a class="btn primary large" href={titleHref(item)}>
+										<Icon name="play" size={16} filled />
+										{fresh
+											? 'Start watching'
+											: isReading(item.kind)
+												? `Chapter ${item.watched_episodes + 1}`
+												: next
+													? 'Next episode'
+													: 'Open'}
+									</a>
+								{/if}
+							</div>
+						{/if}
+					</div>
+				{/key}
+			</div>
 
-		{#if count > 1}
-			<div class="controls">
-				<button class="turn hit" aria-label="Previous" onclick={() => go(at - 1)}>
-					<Icon name="chevron-left" size={18} />
-				</button>
+			{#if count > 1}
 				<div class="dots" role="group" aria-label="Choose a slide">
 					{#each slides as s, i (slideKey(s))}
 						<button
@@ -530,44 +525,57 @@
 						</button>
 					{/each}
 				</div>
-				<button class="turn hit" aria-label="Next" onclick={() => go(at + 1)}>
-					<Icon name="chevron-right" size={18} />
-				</button>
-			</div>
-		{/if}
-	</header>
+				<div class="arrows">
+					<button class="turn" aria-label="Previous" onclick={() => go(at - 1)}>
+						<Icon name="chevron-left" size={14} />
+					</button>
+					<button class="turn" aria-label="Next" onclick={() => go(at + 1)}>
+						<Icon name="chevron-right" size={14} />
+					</button>
+				</div>
+			{/if}
+		</header>
+	</div>
 {/if}
 
 <style>
-	/* The screen belongs to one title: its picture fills it and fades into
-	   the light behind the page, so the hero has no bottom edge. */
+	/* Home's hero is a card on a computer, a page wide and 360 tall, and on a
+	   phone a picture that runs to the top of the screen, under the wordmark
+	   and the bell the layout draws there. The same shape as an event's. */
+	.hero-frame {
+		max-width: 1440px;
+		margin: 0 auto;
+		padding: calc(var(--header-h) + 24px) var(--page-pad) 0;
+	}
+
 	.hero {
 		position: relative;
 		isolation: isolate;
-		min-height: min(56vh, 480px);
+		min-height: 360px;
 		display: flex;
 		align-items: flex-end;
-		padding: calc(var(--header-h) + 48px) var(--page-pad) 56px;
-		overflow: hidden;
+		padding: 38px 44px 58px;
+		border-radius: var(--radius-lg);
+		background: var(--bg-elev);
 		touch-action: pan-y;
 	}
 
-	.hero.pictured {
-		min-height: 88vh;
-		padding-bottom: 72px;
+	.hero:not(.pictured) {
+		border: 1px solid var(--line);
 	}
 
-	/* Each picture is a layer that fades in over the last. The layer holds
-	   the fade into the page and stays put; only the picture inside it moves,
-	   so the hero's lower edge never shows. */
-	.backdrop {
+	/* Each picture is a layer that fades in over the last. The layer stays
+	   put; only the picture inside it moves. */
+	.backdrop,
+	.veil {
 		position: absolute;
 		inset: 0;
-		z-index: -2;
+		border-radius: inherit;
 		overflow: hidden;
-		/* The picture fades out itself, so its edge never shows as a line where
-		   the page begins. */
-		mask-image: linear-gradient(to top, transparent 0, #000 34%);
+	}
+
+	.backdrop {
+		z-index: -2;
 		opacity: 0;
 		transition: opacity 900ms cubic-bezier(0.4, 0, 0.2, 1);
 	}
@@ -601,82 +609,56 @@
 		animation: drift calc(var(--slide-ms) + 3s) cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
 	}
 
-	/* Shade behind the words, on the left where they sit, fading out with
-	   the picture. */
+	/* Shade behind the words, on the left where they stand. */
 	.veil {
-		position: absolute;
-		inset: 0;
 		z-index: -1;
-		background:
-			linear-gradient(to right, color-mix(in srgb, var(--bg) 84%, transparent), transparent 64%),
-			linear-gradient(
-				to top,
-				color-mix(in srgb, var(--bg) 70%, transparent) 0,
-				color-mix(in srgb, var(--bg) 38%, transparent) 32%,
-				transparent 56%
-			);
-		mask-image: linear-gradient(to top, transparent 0, #000 28%);
+		background: linear-gradient(
+			to right,
+			color-mix(in srgb, var(--bg) 88%, transparent),
+			transparent 65%
+		);
 	}
 
+	.hero:not(.pictured) .veil {
+		display: none;
+	}
+
+	/* What the slide is, as a small tinted label over the name. */
 	.hero-label {
-		font-size: 1rem;
-		font-weight: 700;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+		padding: 5px 9px;
+		border-radius: 9px;
+		background: color-mix(in srgb, var(--accent) 26%, transparent);
 		color: var(--text);
-		opacity: 0.85;
-	}
-
-	.hero-label.from {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		opacity: 1;
-	}
-
-	.hero-label.when {
-		display: inline-block;
-	}
-
-	.hero-label.trending {
-		display: inline-flex;
-		align-items: center;
-		gap: 10px;
-		opacity: 1;
-	}
-
-	/* Its place on the list, as a badge: the one thing on the slide that
-	   says why it is there. */
-	.rank {
-		display: inline-grid;
-		place-items: center;
-		min-width: 34px;
-		height: 26px;
-		padding: 0 8px;
-		border-radius: 7px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-size: 0.85rem;
-		font-weight: 800;
-		font-variant-numeric: tabular-nums;
-		letter-spacing: -0.01em;
-		box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 80%, transparent);
-	}
-
-	.hero-label.when::first-letter {
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: 0.07em;
 		text-transform: uppercase;
 	}
 
-	.hero .facts,
-	.hero .upnext {
-		color: var(--text);
+	/* A face beside the words: the label keeps its height. */
+	.hero-label.from {
+		padding-block: 2px;
+		padding-left: 4px;
+	}
+
+	/* Its place on the list leads the label. */
+	.rank {
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		color: var(--accent-tint);
 	}
 
 	/* The leaving slide's words and the arriving ones share one place, so
 	   the hero never jumps in height between them. */
 	.stage {
 		display: grid;
-		max-width: 1440px;
-		margin: 0 auto;
 		width: 100%;
+		min-width: 0;
 	}
 
 	.hero-body {
@@ -686,6 +668,8 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 12px;
+		min-width: 0;
+		max-width: 720px;
 	}
 
 	/* Each line arrives a moment after the one above it, once the last
@@ -710,46 +694,34 @@
 	.name-link {
 		color: inherit;
 		text-decoration: none;
+		max-width: 100%;
 	}
 
-	.logo {
-		display: block;
-		max-width: min(620px, 82vw);
-		max-height: 200px;
-		object-fit: contain;
-		object-position: left bottom;
-		filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.65));
-	}
-
-	/* On a dark theme a black logo would vanish into the page; a faint light
-	   halo keeps its outline without changing a coloured one. */
-	:global(:root[data-tone='dark']) .logo {
-		filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.45))
-			drop-shadow(0 0 14px rgb(255 255 255 / 0.12)) drop-shadow(0 4px 18px rgb(0 0 0 / 0.5));
-	}
-
-	/* On a light theme the hero fades to a pale page, where a white logo
-	   would lose its edges: a dark outline and a closer shadow keep them. */
-	:global(:root[data-tone='light']) .logo {
-		filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6)) drop-shadow(0 1px 3px rgb(0 0 0 / 0.45))
-			drop-shadow(0 6px 22px rgb(0 0 0 / 0.55));
+	.hero h2 {
+		font-size: 2.875rem;
+		line-height: 1.2;
+		text-wrap: balance;
 	}
 
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 14px;
-		font-size: 0.88rem;
+		font-size: 0.875rem;
+		line-height: 1.2;
 		color: var(--text-dim);
-		text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
+	}
+
+	.facts > span + span::before {
+		content: '·';
+		margin: 0 0.4em;
 	}
 
 	.vote {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		font-weight: 700;
+		gap: 4px;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -758,115 +730,69 @@
 	}
 
 	.upnext {
-		font-size: 0.95rem;
+		font-size: 0.875rem;
+		line-height: 1.4;
 		color: var(--text-dim);
 	}
 
 	.upnext strong {
-		color: var(--accent);
+		color: var(--text);
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		margin-right: 6px;
 	}
 
-	.note {
-		max-width: 54ch;
-		font-size: 1rem;
-		line-height: 1.5;
-		color: var(--text);
-	}
-	/* Three lines at most: the picture is the point. */
+	/* Two lines at most: the card is 360 tall and the buttons come next. */
+	.note,
 	.overview {
-		max-width: 54ch;
-		font-size: 0.95rem;
+		max-width: 56ch;
+		font-size: 0.875rem;
 		line-height: 1.5;
-		color: var(--text);
+		color: var(--text-dim);
 		display: -webkit-box;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
 
-	.hero h1 {
-		font-size: clamp(3rem, 7vw, 5.6rem);
-		letter-spacing: -0.045em;
+	.note {
+		color: var(--text);
 	}
 
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-		margin-top: 6px;
+		max-width: 100%;
 	}
 
-	/* The one thing to do, in the page's own ink, as a TV app's Play is. */
+	/* A hero's buttons stand a little taller than a page's large ones. */
+	.hero-actions .btn {
+		min-height: 50px;
+	}
+
 	.hero-actions .btn.primary {
-		min-height: 50px;
-		padding: 0 30px;
-		background: var(--text);
-		color: var(--bg);
-		font-size: 1rem;
-		box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+		min-width: 150px;
 	}
 
-	.hero-actions .btn.on-picture {
-		min-height: 50px;
-		padding: 0 24px;
-		background: color-mix(in srgb, var(--bg) 46%, transparent);
-		backdrop-filter: var(--frost);
-		border-color: var(--line-strong);
-		color: var(--text);
-		font-size: 1rem;
-	}
-
-	/* Turning lives in one corner, beside the dots, away from the words. */
-	.controls {
+	/* A mark each at the card's lower left, the one shown filling for as
+	   long as it stays, and an arrow either way at the lower right. */
+	.dots {
 		position: absolute;
 		z-index: 2;
-		bottom: 24px;
-		right: max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.turn {
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
-		border: 1px solid var(--line);
-		border-radius: 50%;
-		background: color-mix(in srgb, var(--bg) 50%, transparent);
-		backdrop-filter: var(--frost);
-		color: var(--text);
-		cursor: pointer;
-		opacity: 0.55;
-		transition:
-			opacity var(--fast) var(--ease),
-			background var(--fast) var(--ease);
-	}
-
-	.hero:hover .turn,
-	.turn:focus-visible {
-		opacity: 1;
-	}
-
-	.turn:hover {
-		background: color-mix(in srgb, var(--bg) 30%, transparent);
-	}
-
-	.dots {
+		left: 41px;
+		bottom: 9px;
 		display: flex;
 		align-items: center;
 	}
 
-	/* A wide target, a small mark. */
+	/* A target a pointer can hit around a mark six pixels tall. */
 	.dot {
 		display: grid;
 		place-items: center;
-		height: 28px;
-		padding: 0 4px;
+		height: 24px;
+		padding: 0 3px;
 		border: 0;
 		background: none;
 		cursor: pointer;
@@ -875,9 +801,9 @@
 	.mark {
 		display: block;
 		width: 8px;
-		height: 8px;
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--text) 36%, transparent);
+		height: 6px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--text) 30%, transparent);
 		overflow: hidden;
 		transition:
 			width 300ms var(--ease),
@@ -885,20 +811,18 @@
 	}
 
 	.dot:hover .mark {
-		background: color-mix(in srgb, var(--text) 60%, transparent);
+		background: color-mix(in srgb, var(--text) 55%, transparent);
 	}
 
-	/* The shown slide's mark is a bar that fills for as long as it stays. */
 	.dot.on .mark {
-		width: 32px;
-		background: color-mix(in srgb, var(--text) 30%, transparent);
+		width: 26px;
 	}
 
 	.fill {
 		display: block;
 		height: 100%;
 		border-radius: inherit;
-		background: var(--text);
+		background: color-mix(in srgb, var(--text) 95%, transparent);
 		transform-origin: left center;
 		animation: fill var(--slide-ms) linear forwards;
 	}
@@ -910,6 +834,39 @@
 	/* Nothing turns by itself: the mark is simply full. */
 	.hero.still .fill {
 		animation: none;
+	}
+
+	.arrows {
+		position: absolute;
+		z-index: 2;
+		right: 44px;
+		bottom: 24px;
+		display: flex;
+		gap: 8px;
+	}
+
+	.turn {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border-radius: 10px;
+		border: 1px solid var(--on-picture-line);
+		background: color-mix(in srgb, var(--bg) 50%, transparent);
+		color: var(--text);
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			transform var(--fast) var(--ease);
+	}
+
+	.turn:hover {
+		background: color-mix(in srgb, var(--bg) 72%, transparent);
+	}
+
+	.turn:active {
+		transform: scale(0.94);
 	}
 
 	@keyframes fill {
@@ -935,47 +892,85 @@
 	}
 
 	@media (hover: none) {
-		.turn {
+		.arrows {
 			display: none;
 		}
 	}
 
-	@media (max-width: 720px) {
+	@media (max-width: 760px) {
+		.hero-frame {
+			padding: 0;
+		}
+
+		/* The picture is the top of the screen; the words stand at its foot
+		   and the marks on its lower edge. */
 		.hero {
-			min-height: 48vh;
-			padding-top: calc(var(--header-h) + 24px);
+			min-height: calc(var(--header-h) + 436px);
+			padding: calc(var(--header-h) + 78px) var(--page-pad) 36px;
+			border-radius: 0;
+			background: none;
 		}
 
-		.hero.pictured {
-			min-height: 72vh;
-			padding-bottom: 48px;
+		/* With no picture there is nothing to fill a screen with: the words
+		   start under the wordmark. */
+		.hero:not(.pictured) {
+			min-height: 0;
+			border: 0;
 		}
 
-		.logo {
-			max-height: 120px;
+		/* It dims under the wordmark and fades into the page below, with no
+		   edge where the page begins. */
+		.backdrop {
+			mask-image: linear-gradient(to bottom, #000 150px, transparent);
 		}
 
-		/* A phone's hero is the whole screen wide: its buttons are the size
-		   of every other button there, not a television's. */
+		.veil {
+			background: linear-gradient(
+				to bottom,
+				color-mix(in srgb, var(--bg) 55%, transparent),
+				transparent 150px
+			);
+		}
+
+		.hero-body {
+			gap: 10px;
+			max-width: none;
+			width: 100%;
+		}
+
+		.hero h2 {
+			font-size: 2rem;
+		}
+
+		.facts,
+		.upnext,
+		.note,
+		.overview {
+			font-size: 0.8125rem;
+		}
+
 		.hero-actions {
-			gap: 8px;
+			flex-wrap: nowrap;
+			width: 100%;
 		}
 
-		.hero-actions .btn.primary,
-		.hero-actions .btn.on-picture {
-			min-height: 44px;
-			padding: 0 18px;
-			font-size: 0.9rem;
+		.hero-actions .btn {
+			padding: 0 16px;
 		}
 
-		.controls {
+		.hero-actions .btn.primary {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.dots {
 			left: 0;
 			right: 0;
-			bottom: 14px;
+			bottom: -14px;
 			justify-content: center;
 		}
 
-		.turn {
+		.arrows {
 			display: none;
 		}
 	}

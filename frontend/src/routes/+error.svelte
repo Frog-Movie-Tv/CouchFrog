@@ -10,20 +10,19 @@
 	<title>{pageTitle(missing ? 'Not found' : 'Something went wrong')}</title>
 </svelte:head>
 
-<div class="page">
-	<section class="lost card">
-		<div class="glow" aria-hidden="true"></div>
-		<Mascot pose={missing ? 'lost' : 'dizzy'} size={200} />
+<div class="page lost">
+	<section class="message">
+		<span class="pip-box"><Mascot pose={missing ? 'lost' : 'dizzy'} size={132} /></span>
 		{#if missing}
 			<h1>Nothing here</h1>
-			<p class="muted">This page doesn't exist, or it has moved.</p>
+			<p>This address leads nowhere. It may have moved.</p>
 			<div class="actions">
 				<a class="btn primary" href="/">Go home</a>
 				<a class="btn" href="/search">Search</a>
 			</div>
 		{:else}
 			<h1>Something went wrong</h1>
-			<p class="muted">Reload the page to try again.</p>
+			<p>Reload the page to try again.</p>
 			<div class="actions">
 				<button class="btn primary" onclick={() => location.reload()}>Reload</button>
 				<a class="btn" href="/">Go home</a>
@@ -33,56 +32,88 @@
 </div>
 
 <style>
+	/* The message stands in the middle of the screen, over the footer: the
+	   page is as tall as what the footer leaves (84px on a computer). */
 	.lost {
-		position: relative;
+		display: grid;
+		place-items: center;
+		min-height: calc(100dvh - 84px);
+		padding-bottom: 0;
+	}
+
+	.message {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		min-height: min(70dvh, 560px);
-		justify-content: center;
-		padding: 48px 20px 56px;
-		overflow: hidden;
+		gap: 14px;
+		/* The bar takes the page's top, so the middle of what is left is
+		   lower than the screen's: lifted back to it. */
+		margin-top: calc((var(--header-h) + 32px) * -1);
 		text-align: center;
 	}
 
-	/* A pond's light under the pad. */
-	.glow {
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		width: 420px;
-		height: 420px;
-		translate: -50% -40%;
-		border-radius: 50%;
-		background: radial-gradient(
-			circle,
-			color-mix(in srgb, var(--accent) 22%, transparent),
-			transparent 65%
-		);
-		pointer-events: none;
-	}
-
-	.lost :global(.pip) {
-		position: relative;
-		filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.35));
+	/* Pip sits on a pad wider than the frog: drawn a size up and let over
+	   the edge of its 110px place, so the frog is the size the frame has. */
+	.pip-box {
+		display: block;
+		margin: -11px 0;
+		line-height: 0;
 	}
 
 	h1 {
-		margin-top: 10px;
-		font-size: 1.5rem;
+		font-size: 2.5rem;
+		line-height: 48px;
 	}
 
 	p {
-		max-width: 44ch;
+		max-width: 460px;
+		margin: 0;
+		color: var(--text-dim);
+		font-size: 1rem;
+		line-height: 19px;
 	}
 
 	.actions {
-		position: relative;
-		margin-top: 14px;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 10px;
+	}
+
+	.actions .btn {
+		min-height: 46px;
+	}
+
+	/* A phone: the page is as tall as the screen over the tab bar's room,
+	   so the footer starts under the fold, and the message stands a little
+	   over the middle, where the frame has it. */
+	@media (max-width: 760px) {
+		.lost {
+			min-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+			padding-bottom: 80px;
+		}
+
+		.message {
+			margin-top: 0;
+		}
+
+		.pip-box {
+			margin: -8px 0;
+		}
+
+		.pip-box :global(.pip) {
+			width: 100px;
+			height: 100px;
+		}
+
+		h1 {
+			font-size: 1.75rem;
+			line-height: 34px;
+		}
+
+		p {
+			font-size: 0.875rem;
+			line-height: 17px;
+		}
 	}
 </style>

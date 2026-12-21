@@ -206,6 +206,56 @@ pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
     }
 }
 
+/// How many times better read a book that answers as well has to be before
+/// a book hardly anyone reads leaves the list, and the most readers such a
+/// book may have and still leave.
+const LITTLE_READ: f64 = 500.0;
+const LITTLE_READ_AT_MOST: f64 = 50.0;
+
+/// Beside a book thousands read, what five people logged is noise:
+/// "hunger games" listed a Danish guide, a piano songbook and a seminar
+/// paper under the novel. A book leaves when another that answers the
+/// words at least as well is read five hundred times as much, and it is
+/// itself read by fewer than fifty. So "hunger games cookbook" keeps the
+/// cookbook (the novel does not answer those words as well), a book whose
+/// whole name is what was typed always stays (its name before a subtitle
+/// does not count: the songbook is "The Hunger Games: Catching Fire: Music
+/// from…"), and so does one on the bookshelf.
+pub fn without_little_read(items: &mut Vec<SearchItem>, term: &str) {
+    let typed = text::words(term);
+    if typed.is_empty() {
+        return;
+    }
+    let readers = |i: &SearchItem| i.popularity.unwrap_or(0.0);
+    let measured: Vec<(Closeness, f64)> = items
+        .iter()
+        .map(|i| (closeness_of(i, &typed), readers(i)))
+        .collect();
+    let mut at = 0;
+    items.retain(|item| {
+        let (close, read) = measured[at];
+        at += 1;
+        if item.kind != "book"
+            || item.in_library.is_some()
+            || name_closeness(&item.name, &typed) == Closeness::Exact
+        {
+            return true;
+        }
+        let rival = measured
+            .iter()
+            .filter(|(c, _)| *c <= close)
+            .map(|(_, r)| *r)
+            .fold(0.0, f64::max);
+        read >= (rival / LITTLE_READ).min(LITTLE_READ_AT_MOST)
+    });
+}
+
+/// How closely a name answers the words, article or not: what a series is
+/// asked by.
+pub fn names(name: &str, term: &str) -> Closeness {
+    name_closeness(name, &text::words(term))
+}
+
 /// The books a series name answered, in the series' order: they keep the
 /// places their scores gave them in the list, and take them first book
 /// first. "the hunger games" listed *Mockingjay* before *Catching Fire*,
@@ -309,6 +359,58 @@ mod tests {
             .into_iter()
             .map(|(i, _)| i.name.as_str())
             .collect::<Vec<_>>()
+    }
+
+    #[test]
+    fn a_book_hardly_anyone_reads_leaves_beside_one_thousands_read() {
+        let mut items = vec![
+            book("The Hunger Games", 15_186.0),
+            book("Alt om Hunger Games", 5.0),
+            book("The Hunger Games: Catching Fire: Music from the Motion Picture Score", 3.0),
+            book("The Dark Fantastic: Race and the Imagination from Harry Potter to the Hunger Games", 70.0),
+            book("The Hunger Games Tribute Guide", 20.0),
+        ];
+        without_little_read(&mut items, "hunger games");
+        let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "The Hunger Games",
+                "The Dark Fantastic: Race and the Imagination from Harry Potter to the Hunger Games"
+            ]
+        );
+
+        // Its own name typed: it stays, however few read it.
+        let mut items = vec![
+            book("The Hunger Games", 15_186.0),
+            book("Alt om Hunger Games", 5.0),
+        ];
+        without_little_read(&mut items, "alt om hunger games");
+        assert_eq!(items.len(), 2);
+
+        // The novel does not answer "cookbook", so it is no measure for it.
+        let mut items = vec![
+            book("The Hunger Games", 15_186.0),
+            book(
+                "The Unofficial Hunger Games Cookbook: From Lamb Stew to Groosling",
+                8.0,
+            ),
+        ];
+        without_little_read(&mut items, "hunger games cookbook");
+        assert_eq!(items.len(), 2);
+
+        // On the bookshelf, and among books nobody reads much: all stay.
+        let mut kept = book("Alt om Hunger Games", 5.0);
+        kept.in_library = Some("completed".into());
+        let mut items = vec![book("The Hunger Games", 15_186.0), kept];
+        without_little_read(&mut items, "hunger games");
+        assert_eq!(items.len(), 2);
+        let mut items = vec![
+            book("This Immortal Heart", 40.0),
+            book("Immortal Heart", 2.0),
+        ];
+        without_little_read(&mut items, "immortal heart");
+        assert_eq!(items.len(), 2);
     }
 
     #[test]

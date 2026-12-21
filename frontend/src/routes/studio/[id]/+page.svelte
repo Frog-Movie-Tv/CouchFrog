@@ -13,6 +13,7 @@
 	import { failure, type Failure } from '#lib/failure';
 	import { addMany, chooseStatus } from '#lib/add';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import PickBar from '#lib/components/PickBar.svelte';
 	import StandIn from '#lib/components/StandIn.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -79,6 +80,8 @@
 	const films = $derived(titles.filter((t) => t.kind === 'movie').length);
 	const shows = $derived(titles.filter((t) => t.kind === 'tv').length);
 	const shown = $derived(titles.filter((t) => !only || t.kind === only));
+	/** What stands as finished in the library, of what is listed so far. */
+	const finished = $derived(titles.filter((t) => t.in_library === 'completed').length);
 	const logo = $derived(img(studio?.logo_path, 'w300'));
 	// A studio with no logo borrows a still from its best-known title.
 	const borrowed = $derived.by(() => {
@@ -161,6 +164,7 @@
 </svelte:head>
 
 <div class="page">
+	<PhoneHead back="/search" />
 	{#if loading && !studio}
 		<Spinner label="Loading" />
 	{:else if error}
@@ -178,42 +182,51 @@
 				{:else if borrowed}
 					<StandIn src={borrowed} />
 				{:else}
-					<Icon name="film" size={34} />
+					<Icon name="film" size={30} />
 				{/if}
 			</div>
 			<div class="info">
 				<p class="eyebrow">Studio</p>
 				<h1>{studio.name}</h1>
-				{#if studio.headquarters || studio.country}
-					<p class="muted">{studio.headquarters ?? studio.country}</p>
+				<p class="line">
+					{titles.length}{studio.next_page ? '+' : ''}
+					{titles.length === 1 ? 'title' : 'titles'} · you have seen {finished}{#if studio.headquarters || studio.country}
+						<span class="place"> · {studio.headquarters ?? studio.country}</span>{/if}
+				</p>
+			</div>
+			<div class="tools">
+				{#if films && shows}
+					<div class="segmented" role="group" aria-label="Show">
+						<button class="chip" class:on={!only} onclick={() => (only = null)}>All</button>
+						<button class="chip" class:on={only === 'movie'} onclick={() => (only = 'movie')}>
+							Films <span class="faint">{films}</span>
+						</button>
+						<button class="chip" class:on={only === 'tv'} onclick={() => (only = 'tv')}>
+							Shows <span class="faint">{shows}</span>
+						</button>
+					</div>
 				{/if}
-				{#if studio.description}
-					<p class="bio" class:clamped={!expanded}>{studio.description}</p>
-					<button class="btn ghost small" onclick={() => (expanded = !expanded)}>
-						{expanded ? 'Show less' : 'Read more'}
+				{#if titles.length && !selecting}
+					<button class="btn select" onclick={() => (selecting = true)}>
+						<Icon name="check" size={16} /> Select
 					</button>
 				{/if}
 			</div>
 		</header>
-
-		<div class="tools">
-			{#if films && shows}
-				<div class="segmented" role="group" aria-label="Show">
-					<button class="chip" class:on={!only} onclick={() => (only = null)}>All</button>
-					<button class="chip" class:on={only === 'movie'} onclick={() => (only = 'movie')}>
-						Films <span class="faint">{films}</span>
-					</button>
-					<button class="chip" class:on={only === 'tv'} onclick={() => (only = 'tv')}>
-						Shows <span class="faint">{shows}</span>
-					</button>
-				</div>
-			{/if}
-			{#if titles.length && !selecting}
-				<button class="btn ghost small select" onclick={() => (selecting = true)}>
-					<Icon name="check" size={14} /> Select
-				</button>
-			{/if}
-		</div>
+		{#if titles.length}
+			<div
+				class="seen-bar"
+				role="img"
+				aria-label="{finished} of {titles.length} seen"
+				style:--done={finished / titles.length}
+			></div>
+		{/if}
+		{#if studio.description}
+			<p class="bio" class:clamped={!expanded}>{studio.description}</p>
+			<button class="btn ghost small more" onclick={() => (expanded = !expanded)}>
+				{expanded ? 'Show less' : 'Read more'}
+			</button>
+		{/if}
 
 		{#if !shown.length}
 			<Empty art="search" title="Nothing listed yet" hint="TMDB has no titles for this studio." />
@@ -255,9 +268,8 @@
 <style>
 	.head {
 		display: flex;
-		gap: 24px;
+		gap: 18px;
 		align-items: center;
-		margin-bottom: 32px;
 	}
 
 	/* Logos are drawn for white paper, often dark on transparent, so they sit
@@ -266,10 +278,10 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 140px;
-		height: 96px;
-		padding: 14px;
-		border-radius: var(--radius);
+		width: 84px;
+		height: 84px;
+		padding: 10px;
+		border-radius: 18px;
 		background: #f6f4ec;
 		border: 1px solid var(--line);
 	}
@@ -288,25 +300,54 @@
 
 	.mark.blank {
 		background: var(--bg-elev-2);
-		font-family: var(--font-display);
-		font-size: 2.4rem;
 		color: var(--text-dim);
 	}
 
 	.info {
+		flex: 1;
 		min-width: 0;
 	}
 
 	.info h1 {
-		margin: 2px 0 4px;
+		font-size: 2.25rem;
+		font-weight: 700;
+		line-height: 1.15;
 	}
 
 	.eyebrow {
-		margin: 0;
+		margin: 0 0 2px;
 	}
 
-	.muted {
-		margin: 0 0 8px;
+	.line {
+		margin: 4px 0 0;
+		font-size: 0.9375rem;
+		color: var(--text-dim);
+	}
+
+	.tools {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	/* How much of it is seen, the page's width. */
+	.seen-bar {
+		position: relative;
+		height: 6px;
+		margin: 18px 0 20px;
+		overflow: hidden;
+		border-radius: var(--radius-pill);
+		background: var(--bg-hover);
+	}
+
+	.seen-bar::after {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: calc(var(--done) * 100%);
+		border-radius: inherit;
+		background: var(--accent);
 	}
 
 	.bio {
@@ -324,16 +365,8 @@
 		overflow: hidden;
 	}
 
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 12px;
-		margin-bottom: 20px;
-	}
-
-	.select {
-		margin-left: auto;
+	.more {
+		margin: 0 0 16px -10px;
 	}
 
 	/* Room under the grid for the bar while choosing. */
@@ -341,16 +374,53 @@
 		padding-bottom: 90px;
 	}
 
-	@media (max-width: 720px) {
+	/* A phone: the mark, the name and Select on one row, the kinds under the bar. */
+	@media (max-width: 760px) {
 		.head {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 16px;
+			flex-wrap: wrap;
+			gap: 12px;
 		}
 
 		.mark {
-			width: 120px;
-			height: 80px;
+			width: 56px;
+			height: 56px;
+			padding: 6px;
+			border-radius: 14px;
+		}
+
+		.info h1 {
+			font-size: 1.25rem;
+		}
+
+		.line {
+			margin-top: 2px;
+			font-size: 0.8125rem;
+		}
+
+		.place {
+			display: none;
+		}
+
+		.tools {
+			display: contents;
+		}
+
+		.select {
+			order: 1;
+		}
+
+		.info {
+			flex: 1 1 0;
+		}
+
+		.tools .segmented {
+			order: 3;
+			flex: 0 0 100%;
+			width: max-content;
+		}
+
+		.seen-bar {
+			margin: 14px 0;
 		}
 	}
 </style>

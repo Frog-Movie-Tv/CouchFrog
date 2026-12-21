@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { api } from '#lib/api';
-	import { NAME } from '#lib/brand';
 	import { isReading, type Keepers, type Kind } from '#lib/types';
 
 	/*
@@ -40,7 +39,7 @@
 	const reading = $derived(isReading(kind));
 	const chips = $derived.by(() => {
 		if (!counts || counts.kept === 0) return [];
-		const out = [`Kept by ${counts.kept}`];
+		const out = [`${counts.kept} here ${counts.kept === 1 ? 'keeps' : 'keep'} it`];
 		if (counts.watching > 0) out.push(`${counts.watching} ${reading ? 'reading' : 'watching'} now`);
 		if (counts.finished > 0) {
 			const verb = reading ? 'read' : kind === 'movie' ? 'seen' : 'finished';
@@ -50,42 +49,18 @@
 	});
 </script>
 
-{#if chips.length}
-	<p class="keepers">
-		<span class="where">On {NAME}</span>
-		{#each chips as chip (chip)}
-			<span class="count">{chip}</span>
-		{/each}
-	</p>
-{/if}
+<!-- Part of the line of scores: each count is a word after a dot, so the
+     line reads "8.5 · 24 here keep it" whether or not there is a score. -->
+{#each chips as chip (chip)}
+	<span class="count">{chip}</span>
+{/each}
 
 <style>
 	/* Words, not capsules: nothing here can be pressed, and in capsules they
 	   read as three more buttons over the real ones. */
-	.keepers {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 2px 6px;
-		margin: 2px 0 0;
-		font-size: 0.8rem;
-	}
-
-	.where {
-		color: var(--text-faint);
-		font-weight: 600;
-	}
-
 	.count {
-		color: var(--text-dim);
+		color: var(--text-faint);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
-	}
-
-	.count + .count::before {
-		content: '·';
-		content: '·' / '';
-		margin-right: 6px;
-		color: var(--text-faint);
 	}
 </style>

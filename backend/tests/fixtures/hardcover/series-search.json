@@ -1,0 +1,406 @@
+{
+ "berserk": [
+  {
+   "id": "3408",
+   "name": "Berserk",
+   "author_name": "Kentaro Miura",
+   "books_count": 78,
+   "primary_books_count": 43,
+   "readers_count": 7753
+  },
+  {
+   "id": "240454",
+   "name": "Berserk (Paweł Majka)",
+   "author_name": "Paweł Majka",
+   "books_count": 2,
+   "primary_books_count": 2,
+   "readers_count": 4
+  },
+  {
+   "id": "21699",
+   "name": "Dane Maddock Universe",
+   "author_name": "David Wood",
+   "books_count": 4,
+   "primary_books_count": 15,
+   "readers_count": 2
+  },
+  {
+   "id": "27103",
+   "name": "Dragon Seed",
+   "author_name": "Resa Nelson",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 1
+  },
+  {
+   "id": "29179",
+   "name": "Berserk Deluxe Edition",
+   "author_name": "Kentaro Miura",
+   "books_count": 19,
+   "primary_books_count": 14,
+   "readers_count": 943
+  },
+  {
+   "id": "48032",
+   "name": "Berserk of Gluttony (Light Novel)",
+   "author_name": "Isshiki Ichika",
+   "books_count": 8,
+   "primary_books_count": 8,
+   "readers_count": 46
+  },
+  {
+   "id": "52579",
+   "name": "Berserk 2-in-1 Omnibus",
+   "author_name": "Kentaro Miura",
+   "books_count": 7,
+   "primary_books_count": 17,
+   "readers_count": 36
+  },
+  {
+   "id": "150511",
+   "name": "Berserk of Gluttony (Manga)",
+   "author_name": "Isshiki Ichika",
+   "books_count": 10,
+   "primary_books_count": 15,
+   "readers_count": 16
+  },
+  {
+   "id": "150088",
+   "name": "Berserk Meio-Tanko",
+   "author_name": "Kentaro Miura",
+   "books_count": 4,
+   "primary_books_count": 45,
+   "readers_count": 5
+  },
+  {
+   "id": "273678",
+   "name": "Berserk Master Edition",
+   "author_name": "Kentaro Miura",
+   "books_count": 5,
+   "primary_books_count": 5,
+   "readers_count": 2
+  },
+  {
+   "id": "246165",
+   "name": "Hippos Go Berserk!",
+   "author_name": "Sandra Boynton",
+   "books_count": 2,
+   "primary_books_count": 2,
+   "readers_count": 2
+  },
+  {
+   "id": "235188",
+   "name": "Berserk Prestige Edition",
+   "author_name": null,
+   "books_count": 4,
+   "primary_books_count": 4,
+   "readers_count": 2
+  },
+  {
+   "id": "150499",
+   "name": "Berserk of Gluttony",
+   "author_name": "Daisuke Takino",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "60896",
+   "name": "The Umbrella Academy (collected editions)",
+   "author_name": "Gerard Way",
+   "books_count": 6,
+   "primary_books_count": 3,
+   "readers_count": 616
+  },
+  {
+   "id": "14993",
+   "name": "The Brixton Brothers",
+   "author_name": "Mac Barnett",
+   "books_count": 4,
+   "primary_books_count": 4,
+   "readers_count": 9
+  },
+  {
+   "id": "318925",
+   "name": "Benny Bark",
+   "author_name": "Tom Erik Fure",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 0
+  },
+  {
+   "id": "170570",
+   "name": "Berserker's Mates",
+   "author_name": "Alexandra O'Hurley",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 0
+  },
+  {
+   "id": "44556",
+   "name": "My Weirder School",
+   "author_name": "Dan Gutman",
+   "books_count": 4,
+   "primary_books_count": 12,
+   "readers_count": 0
+  },
+  {
+   "id": "9488",
+   "name": "Berserker",
+   "author_name": "Fred Saberhagen",
+   "books_count": 28,
+   "primary_books_count": 14,
+   "readers_count": 92
+  },
+  {
+   "id": "132086",
+   "name": "Path of the Berserker",
+   "author_name": "Rick Scott",
+   "books_count": 6,
+   "primary_books_count": 5,
+   "readers_count": 66
+  },
+  {
+   "id": "175712",
+   "name": "Amber the Cursed Berserker",
+   "author_name": "V.A.  Lewis",
+   "books_count": 4,
+   "primary_books_count": 4,
+   "readers_count": 43
+  },
+  {
+   "id": "74717",
+   "name": "Berserker Saga",
+   "author_name": "Lee Savino",
+   "books_count": 18,
+   "primary_books_count": 15,
+   "readers_count": 27
+  },
+  {
+   "id": "50238",
+   "name": "Berserker Brides",
+   "author_name": "Lee Savino",
+   "books_count": 8,
+   "primary_books_count": 8,
+   "readers_count": 11
+  },
+  {
+   "id": "50239",
+   "name": "La Saga des Berserkers",
+   "author_name": "Lee Savino",
+   "books_count": 8,
+   "primary_books_count": 8,
+   "readers_count": 11
+  },
+  {
+   "id": "179409",
+   "name": "Berserker",
+   "author_name": "Emmy Laybourne",
+   "books_count": 2,
+   "primary_books_count": 2,
+   "readers_count": 9
+  }
+ ],
+ "vagabond": [
+  {
+   "id": "7414",
+   "name": "Vagabond",
+   "author_name": "Takehiko Inoue",
+   "books_count": 62,
+   "primary_books_count": 37,
+   "readers_count": 1676
+  },
+  {
+   "id": "17670",
+   "name": "Grail Quest",
+   "author_name": "Bernard Cornwell",
+   "books_count": 4,
+   "primary_books_count": 4,
+   "readers_count": 390
+  },
+  {
+   "id": "130713",
+   "name": "Guild",
+   "author_name": "Tim Rangnow",
+   "books_count": 2,
+   "primary_books_count": 1,
+   "readers_count": 4
+  },
+  {
+   "id": "173972",
+   "name": "Foster Puppies",
+   "author_name": "A.R. Steele",
+   "books_count": 2,
+   "primary_books_count": 2,
+   "readers_count": 0
+  },
+  {
+   "id": "116868",
+   "name": "Vagabond Omnibus",
+   "author_name": "Takehiko Inoue",
+   "books_count": 12,
+   "primary_books_count": 12,
+   "readers_count": 217
+  },
+  {
+   "id": "318719",
+   "name": "Vagabond (2-in-1 Omnibus)",
+   "author_name": "Takehiko Inoue",
+   "books_count": 14,
+   "primary_books_count": 15,
+   "readers_count": 1
+  },
+  {
+   "id": "306565",
+   "name": "Vagabond VIZBIG Omnibus Edition",
+   "author_name": "Takehiko Inoue",
+   "books_count": 1,
+   "primary_books_count": 7,
+   "readers_count": 1
+  },
+  {
+   "id": "257428",
+   "name": "Vagabond Definitive Edition",
+   "author_name": null,
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 1
+  },
+  {
+   "id": "227401",
+   "name": "Le Vagabond des Étoiles",
+   "author_name": "Riff Reb's",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 1
+  },
+  {
+   "id": "76909",
+   "name": "Le vagabond des limbes",
+   "author_name": "Christian Godard",
+   "books_count": 2,
+   "primary_books_count": 1,
+   "readers_count": 1
+  },
+  {
+   "id": "282989",
+   "name": "Vagabond Definitive Edition",
+   "author_name": "Takehiko Inoue",
+   "books_count": 1,
+   "primary_books_count": 7,
+   "readers_count": 0
+  },
+  {
+   "id": "133452",
+   "name": "Vagabond Circus",
+   "author_name": "Sarah Noffke",
+   "books_count": 3,
+   "primary_books_count": 1,
+   "readers_count": 2
+  },
+  {
+   "id": "132851",
+   "name": "Gladiators of the Vagabond",
+   "author_name": "Robin  O'Connor",
+   "books_count": 10,
+   "primary_books_count": 10,
+   "readers_count": 1
+  },
+  {
+   "id": "68101",
+   "name": "The Immortal Vagabond Healer",
+   "author_name": "Patrick LeClerc",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 1
+  },
+  {
+   "id": "320738",
+   "name": "Le Vagabond de Tokyo",
+   "author_name": "Takashi Fukutani",
+   "books_count": 1,
+   "primary_books_count": 1,
+   "readers_count": 0
+  },
+  {
+   "id": "167764",
+   "name": "Vagabond Deluxe",
+   "author_name": "Takehiko Inoue",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "133453",
+   "name": "The Vagabond Circus",
+   "author_name": "Sarah Noffke",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "132854",
+   "name": "Gladiators of the Vagabond",
+   "author_name": "Robin  O'Connor",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "99528",
+   "name": "The Vagabond Saga",
+   "author_name": "Sean Teneo",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "93820",
+   "name": "VIZBIG Edition), Vol. 1 (Vagabond",
+   "author_name": "Takehiko Inoue",
+   "books_count": 0,
+   "primary_books_count": 0,
+   "readers_count": 0
+  },
+  {
+   "id": "198916",
+   "name": "るろうに剣心 完全版 [Rurouni Kenshin Kanzenban]",
+   "author_name": "Nobuhiro Watsuki",
+   "books_count": 22,
+   "primary_books_count": 22,
+   "readers_count": 11
+  },
+  {
+   "id": "250478",
+   "name": "Simplicianische Zyklus",
+   "author_name": "Hans Jakob Christoffel von Grimmelshausen",
+   "books_count": 6,
+   "primary_books_count": 7,
+   "readers_count": 9
+  },
+  {
+   "id": "10373",
+   "name": "Regency Noblemen",
+   "author_name": "Loretta Chase",
+   "books_count": 2,
+   "primary_books_count": 2,
+   "readers_count": 7
+  },
+  {
+   "id": "153245",
+   "name": "The Rivers Brothers",
+   "author_name": "Mary Waterford",
+   "books_count": 3,
+   "primary_books_count": 3,
+   "readers_count": 5
+  },
+  {
+   "id": "157324",
+   "name": "Les Âges Perdus",
+   "author_name": "Jérôme Le Gris",
+   "books_count": 4,
+   "primary_books_count": 4,
+   "readers_count": 4
+  }
+ ]
+}

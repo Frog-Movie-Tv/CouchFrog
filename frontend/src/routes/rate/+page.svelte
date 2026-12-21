@@ -7,6 +7,7 @@
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import ScoreSlider from '#lib/components/ScoreSlider.svelte';
 	import Scores from '#lib/components/Scores.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StarPicker from '#lib/components/StarPicker.svelte';
 	import Stars from '#lib/components/Stars.svelte';
@@ -561,67 +562,31 @@
 
 <svelte:window onkeydown={onKey} />
 
-{#snippet face(it: LibraryItem, top: boolean)}
-	{#if it.backdrop_path}
-		<img class="backdrop" src={img(it.backdrop_path, 'w780')} alt="" draggable="false" />
+{#snippet face(it: LibraryItem)}
+	{#if it.poster_path}
+		<img class="poster" src={img(it.poster_path, 'w342')} alt="" draggable="false" />
+	{:else}
+		<span class="nameplate">{it.name}</span>
 	{/if}
-	<div class="veil"></div>
-
-	<div class="body">
-		<div class="top-row">
-			{#if it.poster_path}
-				<img class="poster" src={img(it.poster_path, 'w342')} alt="" draggable="false" />
-			{/if}
-			<div class="title">
-				<span class="facts">{facts(it)}</span>
-				<h2>{it.name}</h2>
-				{#if it.genres.length}
-					<span class="genres">{it.genres.slice(0, 3).join(', ')}</span>
-				{/if}
-				{#if it.kind === 'tv' && it.total_episodes}
-					<span class="watched">
-						Watched {it.watched_episodes} of {it.total_episodes} episodes
-					</span>
-				{:else if isReading(it.kind) && it.watched_episodes}
-					<span class="watched">
-						Read {it.watched_episodes}{it.total_episodes ? ` of ${it.total_episodes}` : ''} chapters
-					</span>
-				{/if}
-			</div>
-		</div>
-
-		{#if it.overview}<p class="overview">{it.overview}</p>{/if}
-
-		<div class="scores">
-			{#if scores[it.id] === 'loading' && !shown(it).length}
-				<span class="faint">Finding scores…</span>
-			{:else if shown(it).length}
-				<Scores scores={shown(it)} />
-			{:else}
-				<span class="faint">No scores yet</span>
-			{/if}
-		</div>
-
-		<a class="open hit" href={titleHref(it)} tabindex={top ? 0 : -1}>
-			Open the title <Icon name="chevron-right" size={14} />
-		</a>
-	</div>
 {/snippet}
 
 <div class="page">
+	<PhoneHead title="Rate your library" back="/" />
 	<div class="page-head">
-		<div>
-			<h1>Rate your library</h1>
-			{#if items}
-				<p class="sub faint">
-					{#if card}{left} to go{:else}Nothing left to rate{/if}
-					{#if rated}· {rated} rated{/if}
-				</p>
-			{/if}
-		</div>
-		<div class="segmented" role="group" aria-label="Which titles">
-			<button class:on={scope === 'finished'} onclick={() => deal('finished')}>Finished</button>
-			<button class:on={scope === 'all'} onclick={() => deal('all')}>Everything</button>
+		<h1>Rate your library</h1>
+		<div class="chips" role="group" aria-label="Which titles">
+			<button
+				class="chip"
+				class:on={scope === 'finished'}
+				aria-pressed={scope === 'finished'}
+				onclick={() => deal('finished')}>Finished</button
+			>
+			<button
+				class="chip"
+				class:on={scope === 'all'}
+				aria-pressed={scope === 'all'}
+				onclick={() => deal('all')}>Everything</button
+			>
 		</div>
 	</div>
 
@@ -633,9 +598,10 @@
 		<Empty
 			art="done"
 			title={rated ? 'All rated' : 'Nothing to rate'}
-			hint={scope === 'finished'
-				? 'Every title you finished has a rating.'
-				: 'Every title in your library has a rating.'}
+			hint={(rated ? `${rated} rated. ` : '') +
+				(scope === 'finished'
+					? 'Every title you finished has a rating.'
+					: 'Every title in your library has a rating.')}
 		>
 			{#if steps.length}
 				<button class="btn" onclick={() => undo()}><Icon name="undo" size={15} /> Undo</button>
@@ -643,102 +609,158 @@
 			<a class="btn primary" href="/library">Back to Library</a>
 		</Empty>
 	{:else}
-		<div class="progress" aria-hidden="true">
-			<i style:width="{dealt ? ((dealt - left) / dealt) * 100 : 0}%"></i>
-		</div>
+		<div class="layout">
+			<aside class="panel tally">
+				<strong>{rated} of {dealt} rated</strong>
+				<span class="progress" aria-hidden="true">
+					<i style:width="{dealt ? ((dealt - left) / dealt) * 100 : 0}%"></i>
+				</span>
+				<span class="faint togo">{left} to go</span>
+			</aside>
 
-		<div class="table" class:swiping={swipeable}>
-			{#each [...pile].reverse() as it (it.id)}
-				{@const depth = pile.indexOf(it)}
-				<article
-					class="card"
-					class:top={depth === 0}
-					class:dragging={depth === 0 && dragging}
-					class:back={depth === 0 && returning !== null}
-					style:--from={returning ?? 1}
-					style:transform={placed(depth)}
-					style:z-index={10 - depth}
-					style:--tint={it.accent.shade}
-					aria-hidden={depth > 0}
-					onpointerdown={depth === 0 ? down : undefined}
-					onpointermove={depth === 0 ? move_ : undefined}
-					onpointerup={depth === 0 ? up : undefined}
-					onpointercancel={depth === 0 ? up : undefined}
-				>
-					{@render face(it, depth === 0)}
-					{#if depth === 0}
-						<span class="stamp skip" aria-hidden="true">Skip</span>
-						<button
-							class="fix hit"
-							bind:this={fixButton}
-							aria-label="Fix this title"
-							title="Fix this title"
-							aria-haspopup="menu"
-							onclick={fixes}
+			<div class="deck">
+				<div class="table" class:swiping={swipeable}>
+					{#each [...pile].reverse() as it (it.id)}
+						{@const depth = pile.indexOf(it)}
+						<article
+							class="card"
+							class:top={depth === 0}
+							class:dragging={depth === 0 && dragging}
+							class:back={depth === 0 && returning !== null}
+							style:--from={returning ?? 1}
+							style:transform={placed(depth)}
+							style:z-index={10 - depth}
+							style:--tint={it.accent.shade}
+							aria-hidden={depth > 0}
+							onpointerdown={depth === 0 ? down : undefined}
+							onpointermove={depth === 0 ? move_ : undefined}
+							onpointerup={depth === 0 ? up : undefined}
+							onpointercancel={depth === 0 ? up : undefined}
 						>
-							<Icon name="more" size={18} />
-						</button>
-					{/if}
-				</article>
-			{/each}
-			{#each flying as f (f.key)}
-				<article
-					class="card flyer"
-					class:gone={f.flying}
-					style:transform={away(f)}
-					style:--tint={f.item.accent.shade}
-					aria-hidden="true"
-				>
-					{@render face(f.item, false)}
-					{#if f.stamp}
-						<span class="stamp">
-							{#if f.stars !== null}<Stars value={f.stars} size={34} />{:else}{f.stamp}{/if}
-						</span>
-					{/if}
-				</article>
-			{/each}
-			{#if swipeable}
-				<!-- Only for the finger: the card's link and the buttons below are
-				     reached by keyboard and screen readers as they are. -->
-				<div class="swipe" aria-hidden="true" use:swipe onclick={tapThrough}>
-					<div class="lane"><i></i><i></i><i></i></div>
-				</div>
-			{/if}
-		</div>
-
-		{#if card}
-			{#if slide}
-				<div class="typed">
-					<ScoreSlider {format} autofocus reset={card.id} onsubmit={(v) => rate(v)} />
-				</div>
-			{:else if format === 'star5'}
-				<div class="filled">
-					<StarPicker
-						halves={settings.current.halfStars}
-						size={44}
-						reset={card.id}
-						onpick={(stars) => rate(fromDisplay(stars, format) ?? 0)}
-					/>
-				</div>
-			{:else}
-				<div class="choices" role="group" aria-label="Your rating">
-					{#each options as option, i (option)}
-						<button class="choice" onclick={() => rate(fromDisplay(option, format) ?? 0)}>
-							<span>{formatScore(fromDisplay(option, format), format)}</span>
-							{#if i < 10}<kbd>{i === 9 ? 0 : i + 1}</kbd>{/if}
-						</button>
+							{@render face(it)}
+							{#if depth === 0}
+								<span class="stamp skip" aria-hidden="true">Skip</span>
+							{/if}
+						</article>
 					{/each}
+					{#each flying as f (f.key)}
+						<article
+							class="card flyer"
+							class:gone={f.flying}
+							style:transform={away(f)}
+							style:--tint={f.item.accent.shade}
+							aria-hidden="true"
+						>
+							{@render face(f.item)}
+							{#if f.stamp}
+								<span class="stamp">
+									{#if f.stars !== null}<Stars value={f.stars} size={34} />{:else}{f.stamp}{/if}
+								</span>
+							{/if}
+						</article>
+					{/each}
+					{#if swipeable}
+						<!-- Only for the finger: the card's link and the buttons below are
+				     reached by keyboard and screen readers as they are. -->
+						<div class="swipe" aria-hidden="true" use:swipe onclick={tapThrough}>
+							<div class="lane"><i></i><i></i><i></i></div>
+						</div>
+					{/if}
 				</div>
-			{/if}
-		{/if}
 
-		<div class="moves">
-			<button class="btn ghost" onclick={() => undo()} disabled={!steps.length}>
-				<Icon name="undo" size={15} /> Undo
-			</button>
-			<button class="btn ghost" disabled={!card} onclick={() => skip(-1)}>
-				Skip <Icon name="chevron-right" size={15} />
-			</button>
+				{#if card}
+					<div class="about">
+						<h2><a href={titleHref(card)}>{card.name}</a></h2>
+						<p class="facts">
+							{facts(card)}{#if card.kind === 'tv' && card.total_episodes}
+								· {card.watched_episodes} of {card.total_episodes} episodes{:else if isReading(card.kind) && card.watched_episodes}
+								· {card.watched_episodes}{card.total_episodes ? ` of ${card.total_episodes}` : ''} chapters{/if}
+						</p>
+						<div class="scores">
+							{#if scores[card.id] === 'loading' && !shown(card).length}
+								<span class="faint">Finding scores…</span>
+							{:else if shown(card).length}
+								<Scores scores={shown(card)} />
+							{:else}
+								<span class="faint">No scores yet</span>
+							{/if}
+						</div>
+					</div>
+
+					{#if slide}
+						<div class="typed">
+							<ScoreSlider {format} autofocus reset={card.id} onsubmit={(v) => rate(v)} />
+						</div>
+					{:else if format === 'star5'}
+						<div class="filled">
+							<StarPicker
+								halves={settings.current.halfStars}
+								size={44}
+								reset={card.id}
+								onpick={(stars) => rate(fromDisplay(stars, format) ?? 0)}
+							/>
+						</div>
+					{:else}
+						<div class="choices" role="group" aria-label="Your rating">
+							{#each options as option, i (option)}
+								<button
+									class="choice"
+									title={i < 10 ? `Key ${i === 9 ? 0 : i + 1}` : undefined}
+									onclick={() => rate(fromDisplay(option, format) ?? 0)}
+								>
+									{formatScore(fromDisplay(option, format), format)}
+								</button>
+							{/each}
+						</div>
+					{/if}
+				{/if}
+
+				<div class="moves">
+					<button class="btn" onclick={() => undo()} disabled={!steps.length}>
+						<Icon name="chevron-left" size={16} /> Undo
+					</button>
+					<button class="btn" disabled={!card} onclick={() => skip(-1)}>Skip</button>
+					<button
+						class="btn icon"
+						bind:this={fixButton}
+						disabled={!card}
+						aria-label="Fix this title"
+						title="Fix this title"
+						aria-haspopup="menu"
+						onclick={fixes}
+					>
+						<Icon name="more" size={18} />
+					</button>
+				</div>
+			</div>
+
+			<aside class="panel keys">
+				<h2>Keys</h2>
+				<dl>
+					{#if !slide}
+						<div>
+							<dt><kbd>1 to 0</kbd></dt>
+							<dd>Rate</dd>
+						</div>
+					{/if}
+					<div>
+						<dt><kbd>←</kbd> <kbd>→</kbd></dt>
+						<dd>Skip</dd>
+					</div>
+					<div>
+						<dt><kbd>Z</kbd></dt>
+						<dd>Undo</dd>
+					</div>
+					<div>
+						<dt><kbd>S</kbd></dt>
+						<dd>Another status</dd>
+					</div>
+					<div>
+						<dt><kbd>Delete</kbd></dt>
+						<dd>Remove from library</dd>
+					</div>
+				</dl>
+			</aside>
 		</div>
 	{/if}
 </div>
@@ -747,18 +769,138 @@
 	/* A card dragged past the edge never widens the page: a wider page moves
 	   everything on it, every frame of the drag. */
 	.page {
-		max-width: 720px;
 		overflow-x: clip;
 	}
 
-	.sub {
-		margin-top: 6px;
-		font-size: 0.92rem;
+	.page-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 28px;
+	}
+
+	.page-head h1 {
+		font-size: 2.5rem;
+		font-weight: 700;
+	}
+
+	/* The deck in the middle, how far along on its left, the keys on its right. */
+	.layout {
+		display: grid;
+		gap: 20px;
+	}
+
+	.deck {
+		min-width: 0;
+		max-width: 600px;
+		width: 100%;
+		margin-inline: auto;
+	}
+
+	.panel {
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: 20px;
+		background: var(--bg-elev);
+	}
+
+	/* Under the deck on anything narrower: a line and its bar. */
+	.tally {
+		order: 2;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: baseline;
+		gap: 8px;
+		max-width: 600px;
+		width: 100%;
+		margin-inline: auto;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: 0.875rem;
+	}
+
+	.tally .progress {
+		order: 3;
+		grid-column: 1 / -1;
+	}
+
+	.togo {
+		font-size: 0.8125rem;
+	}
+
+	.keys {
+		display: none;
+	}
+
+	@media (min-width: 1100px) {
+		.layout {
+			grid-template-columns: 280px minmax(0, 1fr) 280px;
+			gap: 40px;
+			align-items: start;
+		}
+
+		.tally {
+			order: 0;
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 10px;
+			margin-top: 20px;
+			padding: 16px;
+			border: 1px solid var(--line);
+			background: var(--bg-elev);
+			font-size: 1rem;
+		}
+
+		.tally .progress {
+			order: 0;
+		}
+
+		.keys {
+			display: block;
+			margin-top: 20px;
+		}
+	}
+
+	.keys h2 {
+		margin-bottom: 10px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.keys dl {
+		display: grid;
+		gap: 12px;
+		margin: 0;
+	}
+
+	.keys dl div {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 0.8125rem;
+	}
+
+	.keys dd {
+		margin: 0;
+		color: var(--text-dim);
+	}
+
+	.keys kbd {
+		display: inline-block;
+		padding: 3px 8px;
+		border-radius: 7px;
+		background: var(--bg-elev-2);
+		font-family: inherit;
+		font-size: 0.75rem;
+		font-weight: 600;
 	}
 
 	.progress {
-		height: 4px;
-		margin: 4px 0 22px;
+		display: block;
+		height: 6px;
 		border-radius: var(--radius-pill);
 		background: var(--bg-elev-2);
 		overflow: hidden;
@@ -778,17 +920,19 @@
 	   the pile keeps that much room under it for the stars and buttons. */
 	/* 480 is what stands around the pile on a computer, measured: with 420
 	   Undo and Skip were under the screen's edge at 800 px tall. */
+	/* A poster's shape, so its width follows the height the screen leaves. */
 	.table {
 		position: relative;
-		height: clamp(300px, calc(100dvh - 480px), 560px);
-		margin-bottom: 46px;
+		height: clamp(240px, calc(100dvh - 500px), 420px);
+		aspect-ratio: 2 / 3;
+		margin: 0 auto 40px;
 	}
 
 	.card {
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
-		border-radius: var(--radius-lg);
+		border-radius: 20px;
 		border: 1px solid var(--line);
 		/* Solid: the cards are stacked, and the next one must never read
 		   through the one on top. */
@@ -845,28 +989,6 @@
 		animation: none;
 	}
 
-	/* The card's fixes: one quiet button in its corner. */
-	.fix {
-		position: absolute;
-		z-index: 21;
-		top: 12px;
-		right: 12px;
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border: 1px solid var(--line);
-		border-radius: 50%;
-		background: color-mix(in srgb, var(--bg-float) 80%, transparent);
-		color: var(--text-dim);
-		cursor: pointer;
-	}
-
-	.fix:hover {
-		color: var(--text);
-		background: var(--bg-hover);
-	}
-
 	/* A card new to the pile fades in where it lies: only opacity, so it never
 	   fights the move that puts it there. */
 	@keyframes join {
@@ -882,96 +1004,55 @@
 		}
 	}
 
-	.backdrop {
-		position: absolute;
-		inset: 0;
+	.poster {
+		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		opacity: 0.34;
 		pointer-events: none;
 	}
 
-	.veil {
+	/* No poster: the name on the card's own shade. */
+	.nameplate {
 		position: absolute;
-		inset: 0;
-		background: linear-gradient(
-			to top,
-			var(--bg-elev) 30%,
-			color-mix(in srgb, var(--bg-elev) 55%, transparent)
-		);
+		inset: auto 0 0;
+		padding: 16px;
+		font-size: 1.5rem;
+		font-weight: 700;
+		line-height: 1.15;
 	}
 
-	.body {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-		height: 100%;
-		padding: 24px;
-		overflow-y: auto;
+	.about {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		margin-bottom: 16px;
+		text-align: center;
 	}
 
-	.top-row {
-		display: flex;
-		gap: 18px;
-		align-items: flex-end;
+	.about h2 {
+		font-size: 1.5rem;
+		font-weight: 700;
 	}
 
-	.poster {
-		flex: none;
-		width: 120px;
-		aspect-ratio: 2 / 3;
-		object-fit: cover;
-		border-radius: var(--radius);
-		box-shadow: var(--shadow-2);
-		pointer-events: none;
+	.about h2 a {
+		color: inherit;
+		text-decoration: none;
 	}
 
-	.title {
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		min-width: 0;
+	.about h2 a:hover {
+		text-decoration: underline;
+		text-underline-offset: 4px;
 	}
 
-	.title h2 {
-		font-size: clamp(1.4rem, 4vw, 2rem);
-	}
-
-	.facts,
-	.watched {
-		font-size: 0.82rem;
+	.facts {
+		font-size: 0.875rem;
 		color: var(--text-dim);
-	}
-
-	.genres {
-		font-size: 0.86rem;
-		color: var(--text-faint);
-	}
-
-	.overview {
-		display: -webkit-box;
-		-webkit-line-clamp: 6;
-		line-clamp: 6;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		color: var(--text-dim);
-		font-size: 0.95rem;
 	}
 
 	.scores {
-		margin-top: auto;
-	}
-
-	.open {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		align-self: flex-start;
-		color: var(--accent);
-		font-size: 0.86rem;
-		font-weight: 600;
+		min-height: 24px;
+		font-size: 0.8125rem;
 	}
 
 	/* The score just given, stamped across the card it was given to, which
@@ -1039,16 +1120,6 @@
 		scroll-timeline: --swipe x;
 		overscroll-behavior-x: contain;
 		scrollbar-width: none;
-		/* The card's "…" corner is left out, and a clipped part takes no
-		   touches, so the button under it is pressed as it is, with its sheet. */
-		clip-path: polygon(
-			0 0,
-			calc(100% - 60px) 0,
-			calc(100% - 60px) 60px,
-			100% 60px,
-			100% 100%,
-			0 100%
-		);
 	}
 
 	.swipe::-webkit-scrollbar {
@@ -1132,35 +1203,37 @@
 		margin-bottom: 14px;
 	}
 
+	/* One row of squares, a number each. */
 	.choices {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		display: flex;
+		justify-content: center;
 		gap: 8px;
-		margin-bottom: 14px;
+		margin-bottom: 18px;
 	}
 
 	.choice {
-		position: relative;
-		display: grid;
-		place-items: center;
-		min-height: 52px;
-		padding: 8px 4px;
+		flex: 0 1 52px;
+		min-width: 0;
+		height: 52px;
+		padding: 0;
 		border: 1px solid var(--line);
-		border-radius: var(--radius);
+		border-radius: 12px;
 		background: var(--bg-elev);
-		color: var(--text);
-		font-size: 1.05rem;
-		font-weight: 700;
+		color: var(--text-dim);
+		font-size: 1.0625rem;
+		font-weight: 500;
 		cursor: pointer;
 		transition:
 			background var(--fast) var(--ease),
 			transform var(--fast) var(--ease);
 	}
 
-	.choice:hover {
-		background: var(--accent);
+	.choice:hover,
+	.choice:focus-visible {
+		background: var(--fill, var(--accent));
 		border-color: transparent;
-		color: var(--accent-ink);
+		color: #fff;
+		font-weight: 700;
 	}
 
 	.choice:active {
@@ -1170,85 +1243,56 @@
 	.filled {
 		display: flex;
 		justify-content: center;
-		margin-bottom: 10px;
-	}
-
-	/* Smileys are big enough to tell apart at a glance. */
-	.choice span {
-		font-size: 1.9rem;
-		line-height: 1;
-	}
-
-	.choice kbd {
-		position: absolute;
-		top: 4px;
-		right: 6px;
-		font-family: var(--font-mono);
-		font-size: 0.62rem;
-		font-weight: 500;
-		opacity: 0.55;
-	}
-
-	@media (hover: none) and (pointer: coarse) {
-		.choice kbd {
-			display: none;
-		}
+		margin-bottom: 14px;
 	}
 
 	.moves {
 		display: flex;
-		justify-content: space-between;
-		gap: 12px;
+		justify-content: center;
+		gap: 10px;
 	}
 
-	/* A phone: what stands around the pile was measured at 455 px with the
-	   bar, the heading, the scores, Undo and Skip and the tabs, so 470 here.
-	   The 450 before went with a taller heading, and Undo and Skip sat under
-	   the tabs on every phone. On the shortest
-	   screens the pile keeps 236 px, which leaves the score and its slider
-	   above the tabs and Undo and Skip one short scroll away. */
-	@media (max-width: 600px) {
+	.moves .btn:not(.icon) {
+		min-width: 120px;
+		justify-content: center;
+	}
+
+	/* A phone: what stands around the pile (the head, the chips, the name,
+	   the score, Undo and Skip, the tabs) is about 520 px, measured
+	   2026-12-21 at 844 tall. With the slider the tally is a short scroll
+	   away; Undo and Skip stay above the tabs. */
+	@media (max-width: 760px) {
 		.page-head {
-			flex-wrap: nowrap;
-			align-items: center;
-			margin-bottom: 14px;
-		}
-
-		.page-head h1 {
-			font-size: 1.35rem;
-		}
-
-		.sub {
-			margin-top: 2px;
-		}
-
-		.table {
-			height: clamp(236px, calc(100dvh - 470px), 520px);
-			margin-bottom: 42px;
-		}
-
-		.progress {
 			margin-bottom: 12px;
 		}
 
-		.body {
-			padding: 18px;
-			gap: 12px;
+		.page-head h1 {
+			display: none;
 		}
 
-		.poster {
-			width: 88px;
+		.table {
+			height: clamp(220px, calc(100dvh - 520px), 330px);
+			margin-bottom: 36px;
 		}
 
-		.overview {
-			-webkit-line-clamp: 5;
-			line-clamp: 5;
-			font-size: 0.9rem;
+		.about h2 {
+			font-size: 1.375rem;
+		}
+
+		.choices {
+			gap: 5px;
 		}
 
 		.choice {
-			min-height: 46px;
-			font-size: 0.95rem;
+			flex: 1 1 0;
+			height: 42px;
+			border-radius: 11px;
+			font-size: 0.875rem;
+		}
+
+		.moves .btn:not(.icon) {
+			flex: 1;
+			min-width: 0;
 		}
 
 		.stamp {

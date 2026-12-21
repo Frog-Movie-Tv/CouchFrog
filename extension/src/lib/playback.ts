@@ -41,6 +41,18 @@ export function sittingKey(v: Pick<VideoSample, 'id' | 'src' | 'duration'>): str
 	return `${v.id}|${v.src}|${Math.round(v.duration / 5)}`;
 }
 
+/**
+ * How much of a sitting has to play, from where it was first seen, before it
+ * can count. A site that moves to the next episode before its new player
+ * loads (movy.sx) names the new episode while the old player, near its end,
+ * still reports; that leftover never plays this long.
+ */
+export const MIN_PLAYED_SECONDS = 60;
+
+/** Whether this sitting itself has played enough, from `from`, to count. */
+export const playedHere = (from: number | null, position: number) =>
+	from != null && position - from >= MIN_PLAYED_SECONDS;
+
 /** Whether a sitting has gone far enough to log. */
 export function watched(
 	position: number,

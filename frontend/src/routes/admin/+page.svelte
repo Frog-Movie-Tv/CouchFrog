@@ -2,10 +2,10 @@
 	import { pageTitle } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
 	import AdminEmail from '#lib/components/AdminEmail.svelte';
-	import AdminEvents from '#lib/components/AdminEvents.svelte';
 	import AdminReports from '#lib/components/AdminReports.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import { goto } from '$app/navigation';
 	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
@@ -13,6 +13,10 @@
 	import { relativeDate, fileSize } from '#lib/format';
 	import type { AdminUser, InstanceInfo, ServerEvent, ServerStatus } from '#lib/types';
 
+	/** A phone shows one part at a time; a computer shows all three. */
+	let tab = $state<'people' | 'reports' | 'server'>('people');
+	/** Reports nobody has handled yet; null until they are read. */
+	let openReports = $state<number | null>(null);
 	let denied = $state(false);
 	/** Who to find: a name or an email, matched on the server. */
 	let find = $state('');
@@ -22,32 +26,12 @@
 	let users = $state<AdminUser[]>([]);
 	let instance = $state<InstanceInfo | null>(null);
 	let server = $state<ServerStatus | null>(null);
-	/** A job that failed, or deploy scripts behind this version. */
-	const serverTrouble = $derived(
-		server?.backup?.ok === false ||
-			server?.update?.ok === false ||
-			server?.scripts_current === false
-	);
 
 	const ROLE: Record<AdminUser['role'], string> = {
 		owner: 'Owner',
 		admin: 'Administrator',
 		user: 'Member'
 	};
-
-	/** "1 owner · 2 members": who is here, by role. */
-	const roleCounts = $derived.by(() => {
-		const parts: string[] = [];
-		for (const [key, one, many] of [
-			['owner', 'owner', 'owners'],
-			['admin', 'administrator', 'administrators'],
-			['user', 'member', 'members']
-		] as const) {
-			const n = users.filter((u) => u.role === key).length;
-			if (n) parts.push(`${n} ${n === 1 ? one : many}`);
-		}
-		return parts.join(' · ');
-	});
 
 	async function loadPeople() {
 		try {
@@ -257,138 +241,116 @@
 <AdminEmail user={emailFor} bind:open={emailOpen} />
 
 <div class="page">
-	<header class="page-head">
-		<div>
-			<h1>Administration</h1>
-			<p class="sub">This instance, and who can reach it.</p>
-		</div>
-		{#if !denied}
-			<div class="actions">
-				<a class="btn" href="/admin/badges"><Icon name="sparkle" size={16} /> Badges</a>
-				<a class="btn" href="/admin/database"><Icon name="database" size={16} /> Database</a>
-			</div>
-		{/if}
-	</header>
+	<PhoneHead title="Administration" back="/" />
 
 	{#if denied}
+		<header class="page-head">
+			<div>
+				<h1>Administration</h1>
+				<p class="sub">This instance, and who can reach it.</p>
+			</div>
+		</header>
 		<Empty
 			art="none"
 			title="This page is for administrators"
 			hint="Ask whoever runs this instance if you need it."
 		/>
 	{:else}
-		<!-- The instance at a glance; the detail is further down. -->
-		<div class="overview">
-			<div class="kpi card">
-				<span class="kpi-icon" aria-hidden="true"><Icon name="users" size={18} /></span>
-				<span class="eyebrow">People</span>
-				<strong>{users.length || '—'}</strong>
-				<span class="faint">{roleCounts}</span>
-			</div>
-			<div class="kpi card">
-				<span class="kpi-icon" aria-hidden="true"><Icon name="film" size={18} /></span>
-				<span class="eyebrow">Titles known</span>
-				<strong>{instance?.titles?.all.toLocaleString() ?? '—'}</strong>
-				{#if instance?.titles}
-					<span class="faint"
-						>{instance.titles.films.toLocaleString()} films · {instance.titles.shows.toLocaleString()}
-						shows{#if instance.titles.manga}&nbsp;· {instance.titles.manga.toLocaleString()} manga{/if}{#if instance.titles.books}&nbsp;·
-							{instance.titles.books.toLocaleString()}
-							{instance.titles.books === 1 ? 'book' : 'books'}{/if}</span
-					>
-				{/if}
-			</div>
-			<div class="kpi card">
-				<span class="kpi-icon" aria-hidden="true"><Icon name="database" size={18} /></span>
-				<span class="eyebrow">Storage</span>
-				<strong>{instance ? size(instance.database_bytes) : '—'}</strong>
-				{#if instance}<span class="faint"
-						>{size(instance.storage.yours)} libraries · {size(instance.storage.pictures)} pictures</span
-					>{/if}
-			</div>
-			<a class="kpi card" href="#server">
-				<span class="kpi-icon" aria-hidden="true"><Icon name="server" size={18} /></span>
-				<span class="eyebrow">Server</span>
-				<strong class="health">
-					<span class="dot" class:bad={serverTrouble} aria-hidden="true"></span>
-					{serverTrouble ? 'Needs a look' : 'Healthy'}
-				</strong>
-				<span class="faint">Version {session.status?.version ?? '—'}</span>
-			</a>
-		</div>
+		<div class="layout" data-tab={tab}>
+			<div class="main">
+				<header class="page-head">
+					<div>
+						<h1>Administration</h1>
+						<p class="sub">This instance, and who can reach it.</p>
+					</div>
+				</header>
 
-		<div class="sections">
-			<section class="block">
-				<div class="block-head">
-					<h2>People</h2>
-					<label class="find">
-						<Icon name="search" size={15} />
-						<input
-							class="input"
-							type="search"
-							placeholder="Name or email"
-							aria-label="Find someone"
-							bind:value={find}
-							oninput={findPeople}
-						/>
-					</label>
+				<!-- Only a phone draws these: a computer shows every part at once. -->
+				<div class="tabs" role="tablist" aria-label="Administration">
+					{#each [['people', 'People'], ['reports', 'Reports'], ['server', 'Server']] as const as [id, name] (id)}
+						<button
+							class="chip"
+							class:on={tab === id}
+							role="tab"
+							aria-selected={tab === id}
+							onclick={() => (tab = id)}>{name}</button
+						>
+					{/each}
 				</div>
-				<ul class="users list-pane">
-					{#each users as user (user.id)}
-						<li class:off={user.disabled}>
-							<div class="who">
+
+				<section class="block" data-in="people">
+					<div class="block-head">
+						<h2>People</h2>
+						{#if instance}<span class="count">{instance.accounts} accounts</span>{/if}
+						<label class="find">
+							<Icon name="search" size={15} />
+							<input
+								type="search"
+								placeholder="Find someone"
+								aria-label="Find someone"
+								bind:value={find}
+								oninput={findPeople}
+							/>
+						</label>
+					</div>
+					<ul class="users list-pane">
+						{#each users as user (user.id)}
+							{@const when = user.last_sign_in ? relativeDate(user.last_sign_in) : 'never'}
+							<li class:off={user.disabled}>
 								<span class="avatar" data-role={user.role} aria-hidden="true"
 									>{user.username.slice(0, 1).toUpperCase()}</span
 								>
-								<span class="label">
-									<span class="name-line">
-										<strong>{user.username}</strong>
-										<span class="role" data-role={user.role}
-											>{#if user.role === 'owner'}<Icon name="crown" size={11} />{/if}{ROLE[
-												user.role
-											]}</span
-										>
-										{#if user.disabled}<span class="role off-label">Switched off</span>{/if}
-										{#if !user.email}<span class="role off-label">No email</span>
-										{:else if !user.verified}<span class="role off-label">Email not confirmed</span
-											>{/if}
-									</span>
-									{#if user.email}<span class="faint email">{user.email}</span>{/if}
-									<span class="faint">
-										{user.titles === 1 ? '1 title' : `${user.titles.toLocaleString()} titles`}
-										· {user.last_sign_in
-											? `signed in ${relativeDate(user.last_sign_in)}`
-											: 'not signed in yet'}
+								<span class="who">
+									<strong>{user.username}</strong>
+									<span class="faint small">@{user.username}</span>
+									<span class="faint small phone-line">
+										{ROLE[user.role]} · {when}
 									</span>
 								</span>
-							</div>
-							<button
-								class="btn ghost icon-only"
-								aria-label="Options for {user.username}"
-								aria-haspopup="menu"
-								onclick={(e) => personMenu(user, e)}
-							>
-								<Icon name="more" size={18} />
-							</button>
-						</li>
-					{/each}
-				</ul>
-			</section>
-
-			<div class="col">
-				<section class="block" id="reports">
-					<h2>Reports</h2>
-					<AdminReports />
+								<span class="role" data-role={user.role}>
+									{ROLE[user.role]}
+									{#if user.disabled}<span class="flag">Switched off</span>{/if}
+									{#if !user.email}<span class="flag">No email</span>
+									{:else if !user.verified}<span class="flag">Email not confirmed</span>{/if}
+								</span>
+								<span class="when">
+									{when}
+									<span class="faint small">
+										{user.titles === 1 ? '1 title' : `${user.titles.toLocaleString()} titles`}
+									</span>
+								</span>
+								<button
+									class="btn ghost icon-only"
+									aria-label="Options for {user.username}"
+									aria-haspopup="menu"
+									onclick={(e) => personMenu(user, e)}
+								>
+									<Icon name="more" size={18} />
+								</button>
+							</li>
+						{/each}
+					</ul>
 				</section>
-				<section class="block" id="events">
-					<h2>Events</h2>
-					<AdminEvents />
+
+				<section class="block" id="reports" data-in="reports">
+					<div class="block-head">
+						<h2>Reports</h2>
+						{#if openReports !== null}
+							<span class="count">{openReports ? `${openReports} open` : 'Nothing open'}</span>
+						{/if}
+						<div class="actions">
+							<a class="btn" href="/admin/badges">Badges</a>
+							<a class="btn" href="/admin/database">Database</a>
+						</div>
+					</div>
+					<AdminReports onopen={(n) => (openReports = n)} />
 				</section>
 			</div>
-			<div class="col">
-				<section class="block">
+
+			<div class="side">
+				<section class="panel card" data-in="people">
 					<h2>This instance</h2>
-					<dl class="facts card">
+					<dl class="facts">
 						<div>
 							<dt>Version</dt>
 							<dd>{session.status?.version ?? '—'}</dd>
@@ -398,7 +360,7 @@
 							<dd>{instance?.accounts ?? '—'}</dd>
 						</div>
 						<div>
-							<dt>Titles known</dt>
+							<dt>Titles kept</dt>
 							<dd>{instance?.titles?.all.toLocaleString() ?? '—'}</dd>
 						</div>
 						{#if instance?.titles}
@@ -416,7 +378,7 @@
 						</div>
 						{#if instance}
 							{@const st = instance.storage}
-							{#each [['Libraries and history', st.yours], ['Titles and episodes', st.catalogue], ['Kept from TMDB and others', st.caches], ['Pictures', st.pictures], ['Free space', st.free]] as [name, n] (name)}
+							{#each [['Libraries and history', st.yours], ['Titles and episodes', st.catalogue], ['Kept from TMDB and others', st.caches], ['Pictures kept', st.pictures], ['Free space', st.free]] as [name, n] (name)}
 								<div class="part">
 									<dt>{name}</dt>
 									<dd>{size(Number(n))}</dd>
@@ -430,9 +392,9 @@
 					</dl>
 				</section>
 
-				<section class="block" id="server">
+				<section class="panel card" id="server" data-in="server">
 					<h2>Server</h2>
-					<dl class="facts card">
+					<dl class="facts">
 						<div>
 							<dt>Last backup</dt>
 							<dd>
@@ -465,10 +427,13 @@
 						{/if}
 						{#if server?.scripts_current !== null && server?.scripts_current !== undefined}
 							<div>
-								<dt>Server scripts</dt>
+								<dt>Scripts</dt>
 								<dd>
 									{#if server.scripts_current}
-										Up to date
+										<span class="outcome">
+											<Icon name="check-circle" size={14} />
+											<span>Up to date</span>
+										</span>
 									{:else}
 										<span class="outcome failed">
 											<Icon name="x" size={14} />
@@ -480,7 +445,7 @@
 							</div>
 						{/if}
 					</dl>
-					<p class="faint">Administrators get a notification when one of these fails.</p>
+					<p class="faint small note">Administrators get a notification when one of these fails.</p>
 				</section>
 			</div>
 		</div>
@@ -489,135 +454,233 @@
 
 {#snippet outcome(event: ServerEvent)}
 	<span class="outcome" class:failed={!event.ok}>
-		{#if !event.ok}<Icon name="x" size={14} />{/if}
+		{#if event.ok}<Icon name="check-circle" size={14} />{:else}<Icon name="x" size={14} />{/if}
 		<span>{event.reason}</span>
 		<span class="faint">{relativeDate(event.at)}</span>
 	</span>
 {/snippet}
 
 <style>
-	#server dt {
-		white-space: nowrap;
-	}
-
-	.overview {
+	/* People and reports on the left, the instance and the server on the right. */
+	.layout {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-		gap: 12px;
-		margin-bottom: 36px;
+		grid-template-columns: minmax(0, 1fr) 420px;
+		gap: 0 40px;
+		align-items: start;
 	}
 
-	.kpi {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 16px 18px;
-		color: inherit;
-		text-decoration: none;
+	.main {
+		display: grid;
+		gap: 32px;
 		min-width: 0;
 	}
 
-	a.kpi:hover {
-		background: var(--bg-hover);
+	.main .page-head {
+		margin-bottom: -18px;
 	}
 
-	.kpi strong {
-		font-size: 1.5rem;
-		font-weight: 750;
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.kpi .faint {
-		font-size: 0.78rem;
-	}
-
-	.kpi-icon {
-		flex: none;
-		width: 34px;
-		height: 34px;
+	/* The right column starts level with the page's subline, as in the design. */
+	.side {
 		display: grid;
-		place-items: center;
-		margin-bottom: 6px;
-		border-radius: 10px;
-		background: var(--accent-soft);
-		color: var(--accent);
+		gap: 16px;
+		margin-top: 72px;
+		min-width: 0;
 	}
 
-	.health {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 1.15rem !important;
+	.tabs {
+		display: none;
 	}
 
-	.dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--good);
-		flex: none;
-	}
-
-	.dot.bad {
-		background: var(--bad);
+	.block {
+		display: grid;
+		gap: 16px;
 	}
 
 	.block-head {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px;
+		min-height: 38px;
 	}
 
-	.name-line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
+	.block-head h2 {
+		margin: 0;
 	}
 
-	.role {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 1px 8px;
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-		color: var(--text-dim);
-		font-size: 0.72rem;
-		font-weight: 650;
-	}
-
-	.role[data-role='owner'],
-	.role[data-role='admin'] {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-
-	.role.off-label {
-		background: color-mix(in srgb, var(--bad) 14%, transparent);
-	}
-
-	.email {
-		display: block;
-		font-size: 0.8rem;
+	.count {
+		color: var(--text-faint);
+		font-size: 0.8125rem;
 	}
 
 	.find {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		margin-left: auto;
+		width: 240px;
+		height: 38px;
+		padding: 0 12px;
+		border-radius: var(--radius-btn);
+		background: var(--bg-elev-2);
 		color: var(--text-faint);
 	}
 
-	.find .input {
-		width: min(240px, 50vw);
-		padding: 7px 10px;
+	.find input {
+		flex: 1;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		color: var(--text);
+		font-size: 0.8125rem;
+	}
+
+	.block-head .actions {
+		display: flex;
+		gap: 10px;
+		margin-left: auto;
+	}
+
+	.users {
+		list-style: none;
+		margin: 0;
+		padding: 6px 0;
+	}
+
+	/* The frame draws no hairlines between people. */
+	.users > li + li {
+		border-top: 0;
+	}
+
+	.users li {
+		display: grid;
+		grid-template-columns: 36px minmax(0, 1fr) 116px 90px 36px;
+		align-items: center;
+		gap: 12px;
+		min-height: 54px;
+		padding: 0 8px 0 18px;
+	}
+
+	.users li.off {
+		opacity: 0.7;
+	}
+
+	.avatar {
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: var(--bg-elev-2);
+		color: var(--text);
+		font-size: 0.8125rem;
+		font-weight: 700;
 	}
 
 	.avatar[data-role='owner'] {
 		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.who {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.who strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.3;
+	}
+
+	.who .faint,
+	.when .faint {
+		font-size: 0.75rem;
+		line-height: 1.3;
+	}
+
+	.who > * {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.phone-line {
+		display: none;
+	}
+
+	.role,
+	.when {
+		display: flex;
+		flex-direction: column;
+		font-size: 0.875rem;
+		color: var(--text-dim);
+		min-width: 0;
+	}
+
+	.when::first-letter {
+		text-transform: uppercase;
+	}
+
+	.role[data-role='owner'] {
+		color: var(--accent-tint);
+	}
+
+	.flag {
+		font-size: 0.75rem;
+		color: var(--bad);
+	}
+
+	.users li > .btn {
+		justify-self: end;
+	}
+
+	.panel {
+		padding: 16px 16px 12px;
+	}
+
+	.panel h2 {
+		margin: 0 0 8px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.facts {
+		display: grid;
+		margin: 0;
+	}
+
+	.facts > div {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 16px;
+		min-height: 30px;
+		font-size: 0.8125rem;
+	}
+
+	.facts > div.part {
+		min-height: 26px;
+		padding-left: 14px;
+	}
+
+	.facts dt,
+	.facts dd {
+		margin: 0;
+	}
+
+	.facts dt {
+		color: var(--text-faint);
+		white-space: nowrap;
+	}
+
+	.facts dd {
+		text-align: right;
+	}
+
+	.facts dd a {
+		color: var(--accent-tint);
 	}
 
 	.outcome {
@@ -629,147 +692,90 @@
 		text-align: right;
 	}
 
-	.outcome.failed {
+	.outcome :global(.icon) {
+		color: var(--good);
+	}
+
+	.outcome.failed,
+	.outcome.failed :global(.icon) {
 		color: var(--bad);
 	}
 
-	/* People across the top; under it two steady columns, events on the
-	   left and the instance on the right, each section starting on the same
-	   line as its neighbour instead of wherever the grid left room. */
-	.sections {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 40px 32px;
-		align-items: start;
-	}
-
-	.sections > .block:first-child {
-		grid-column: 1 / -1;
-	}
-
-	.col {
-		display: grid;
-		gap: 40px;
-		min-width: 0;
+	.note {
+		margin: 8px 0 0;
+		font-size: 0.75rem;
 	}
 
 	@media (max-width: 980px) {
-		.sections {
+		.layout {
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.side {
+			margin-top: 32px;
 		}
 	}
 
-	.block {
-		display: grid;
-		gap: 12px;
-	}
+	/* A phone: the page's own name is in PhoneHead, and one part shows at a time. */
+	@media (max-width: 760px) {
+		.main .page-head {
+			display: none;
+		}
 
-	/* A quiet label over each group, the way a phone's settings name theirs. */
-	.block h2 {
-		margin: 0;
-		padding-left: 4px;
-		font-size: 0.95rem;
-		font-weight: 650;
-		letter-spacing: normal;
-		color: var(--text-dim);
-	}
+		.main {
+			gap: 16px;
+		}
 
-	.block > p {
-		margin: 0;
-		font-size: 0.9rem;
-	}
+		.side {
+			margin-top: 16px;
+		}
 
-	.facts {
-		display: grid;
-		gap: 0;
-		margin: 0;
-		padding: 4px 16px;
-	}
+		.tabs {
+			display: flex;
+			gap: 8px;
+		}
 
-	.facts > div {
-		display: flex;
-		justify-content: space-between;
-		gap: 16px;
-		padding: 10px 0;
-		border-bottom: 1px solid var(--line);
-	}
+		.layout[data-tab='people'] :is([data-in='reports'], [data-in='server']),
+		.layout[data-tab='reports'] :is([data-in='people'], [data-in='server']),
+		.layout[data-tab='server'] :is([data-in='people'], [data-in='reports']) {
+			display: none;
+		}
 
-	.facts > div:last-child {
-		border-bottom: 0;
-	}
+		.block-head h2,
+		.block-head .count {
+			display: none;
+		}
 
-	/* What a total is made of, each on a row of its own under it. */
-	.facts > div.part {
-		padding: 6px 0 6px 16px;
-		font-size: 0.9rem;
-	}
+		.find {
+			width: 100%;
+			margin-left: 0;
+		}
 
-	.facts dt,
-	.facts dd {
-		margin: 0;
-	}
+		.block-head .actions {
+			margin-left: 0;
+		}
 
-	.users {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
+		/* Reports' count and buttons stay: they are all its head holds here. */
+		#reports .block-head .count {
+			display: inline;
+		}
 
-	.users li {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 12px 14px 12px 18px;
-	}
+		.users li {
+			grid-template-columns: 36px minmax(0, 1fr) 36px;
+			min-height: 54px;
+		}
 
-	.users li.off {
-		opacity: 0.7;
-	}
+		.who .faint:not(.phone-line) {
+			display: none;
+		}
 
-	.who {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-	}
+		.who .phone-line {
+			display: block;
+		}
 
-	.avatar {
-		width: 40px;
-		height: 40px;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		background: var(--bg-elev-2);
-		color: var(--text);
-		font-weight: 700;
-		flex: none;
-	}
-
-	.label {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.label .faint {
-		font-size: 0.8rem;
-	}
-
-	.off-label {
-		color: var(--bad);
-	}
-
-	.users li > .btn {
-		flex: none;
-	}
-
-	.facts dd a {
-		color: var(--accent);
-	}
-
-	.facts dt {
-		color: var(--text-faint);
+		.role,
+		.when {
+			display: none;
+		}
 	}
 </style>

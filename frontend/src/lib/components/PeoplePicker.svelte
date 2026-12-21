@@ -4,6 +4,7 @@
 	import { backCloses } from '#lib/layers.svelte';
 	import { peoplePicker } from '#lib/people.svelte';
 	import type { Choosable } from '#lib/types';
+	import Icon from './Icon.svelte';
 	import PeopleList from './PeopleList.svelte';
 
 	/*
@@ -16,7 +17,6 @@
 
 	let people = $state<Choosable[] | null>(null);
 	let picked = $state<number[]>([]);
-	let noteOpen = $state(false);
 	let note = $state('');
 	let busy = $state(false);
 
@@ -27,7 +27,6 @@
 		if (!now) return;
 		people = null;
 		picked = [...(now.picked ?? [])];
-		noteOpen = false;
 		note = '';
 		busy = false;
 		api
@@ -54,7 +53,7 @@
 
 	function confirm() {
 		const trimmed = note.trim();
-		peoplePicker.answer({ ids: picked, note: noteOpen && trimmed ? trimmed : null });
+		peoplePicker.answer({ ids: picked, note: trimmed || null });
 	}
 </script>
 
@@ -75,9 +74,17 @@
 		aria-labelledby="people-title"
 		transition:fly={{ y: 16, duration: 180 }}
 	>
+		<button
+			class="btn ghost small close"
+			aria-label="Close"
+			onclick={() => peoplePicker.answer(null)}
+		>
+			<Icon name="x" size={16} />
+		</button>
 		<h2 id="people-title">{pending.heading}</h2>
 
 		<div class="list">
+			<span class="faint label">People</span>
 			<PeopleList
 				{people}
 				bind:picked
@@ -87,21 +94,15 @@
 		</div>
 
 		{#if pending.note}
-			{#if noteOpen}
-				<label class="note">
-					<span class="faint">Note</span>
-					<textarea
-						class="input"
-						rows="2"
-						maxlength={NOTE_MAX}
-						placeholder="Why they'll like it"
-						bind:value={note}></textarea>
-				</label>
-			{:else}
-				<button class="btn ghost small add-note" onclick={() => (noteOpen = true)}>
-					Add a note
-				</button>
-			{/if}
+			<label class="note">
+				<span class="faint">Note</span>
+				<textarea
+					class="input"
+					rows="2"
+					maxlength={NOTE_MAX}
+					placeholder="Why they'll like it"
+					bind:value={note}></textarea>
+			</label>
 		{/if}
 
 		<div class="actions">
@@ -111,7 +112,9 @@
 				disabled={busy || (!pending.allowNone && picked.length === 0)}
 				onclick={confirm}
 			>
-				{pending.confirm}
+				{pending.confirm}{pending.purpose === 'recommend' && picked.length
+					? ` to ${picked.length}`
+					: ''}
 			</button>
 		</div>
 	</div>
@@ -144,15 +147,39 @@
 	}
 
 	/* A phone gets a sheet along the bottom, in reach of a thumb. */
-	@media (max-width: 640px) {
+	.close {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+	}
+
+	/* A phone gets a sheet along the bottom, in reach of a thumb. */
+	@media (max-width: 600px) {
 		.dialog {
 			top: auto;
 			bottom: 0;
 			transform: translateX(-50%);
 			width: 100vw;
-			max-height: 85dvh;
-			padding-bottom: calc(22px + env(safe-area-inset-bottom));
-			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+			max-height: 88dvh;
+			overflow-y: auto;
+			padding: 26px 20px calc(20px + env(safe-area-inset-bottom));
+			border-radius: 20px 20px 0 0;
+		}
+
+		.dialog::before {
+			content: '';
+			position: absolute;
+			top: 8px;
+			left: 50%;
+			width: 36px;
+			height: 4px;
+			margin-left: -18px;
+			border-radius: 2px;
+			background: var(--line-strong);
+		}
+
+		.close {
+			top: 16px;
 		}
 	}
 
@@ -165,8 +192,10 @@
 		margin: 16px 0 12px;
 	}
 
-	.add-note {
-		margin-bottom: 12px;
+	.label {
+		display: block;
+		margin-bottom: 6px;
+		font-size: 0.8rem;
 	}
 
 	.note {

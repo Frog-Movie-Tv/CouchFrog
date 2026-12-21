@@ -2,12 +2,16 @@
 	import { api, type Report } from '#lib/api';
 	import { prettyDate } from '#lib/format';
 	import { toasts } from '#lib/toast.svelte';
-	import Empty from './Empty.svelte';
 
 	/** Administration → Reports: what members reported, open ones first. */
 
 	let reports = $state<Report[]>([]);
 	let loading = $state(true);
+	/** Tells the page's head how many reports nobody has handled; null while loading. */
+	let { onopen }: { onopen?: (count: number | null) => void } = $props();
+	$effect(() => {
+		onopen?.(loading ? null : reports.filter((r) => !r.handled_at).length);
+	});
 
 	const REASON: Record<Report['reason'], string> = {
 		spam: 'Spam',
@@ -32,13 +36,7 @@
 	}
 </script>
 
-{#if !loading && !reports.length}
-	<Empty
-		art="rest"
-		title="No reports"
-		hint="Anything members report about an account shows here."
-	/>
-{:else}
+{#if reports.length}
 	<ul class="list-pane">
 		{#each reports as report (report.id)}
 			<li class:done={report.handled_at}>

@@ -1,10 +1,10 @@
-//! An event from a title: everything an administrator would otherwise have
-//! to say, read from the title and from TMDB.
+//! An event from a film: everything about it read from the title and from
+//! TMDB.
 
 use chrono::{NaiveDate, Utc};
 use serde_json::Value;
 
-use super::records::{self, EventRow, NewEvent};
+use super::records::{self, NewEvent};
 use crate::catalog;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -79,115 +79,58 @@ pub async fn opening(state: &AppState, title_id: i64, season: Option<i64>) -> Ap
     })
 }
 
-/// The title an administrator picked: Frog's own id, or a search result's
-/// TMDB or AniList id, made Frog's here.
-pub async fn title_for(
+/// Make an event for a film TMDB lists in or coming to cinemas, and draw
+/// its badge if the poster is at hand (the worker does it otherwise).
+/// Nothing when it already has one, or had one an administrator took away,
+/// or no day is known for it here. Answers the new event's address.
+pub async fn automatic(
     state: &AppState,
-    title_id: Option<i64>,
-    kind: Option<&str>,
-    tmdb_id: Option<i64>,
-    anilist_id: Option<i64>,
-) -> AppResult<i64> {
-    if let Some(id) = title_id {
-        return Ok(catalog::get_title(&state.pool, id).await?.id);
-    }
-    let id = match (kind, tmdb_id, anilist_id) {
-        (Some(k @ ("movie" | "tv")), Some(t), _) => catalog::ExternalId::tmdb(k, t),
-        (_, _, Some(a)) => catalog::ExternalId::AniList(a),
-        _ => return Err(AppError::BadRequest("Pick a film or a show.".into())),
-    };
-    if let Some(found) = catalog::find(&state.pool, &id).await? {
-        return Ok(found);
-    }
-    Ok(catalog::ensure(state, &id).await?.0)
-}
-
-/// What an administrator gives: the title, and optionally a shorter name,
-/// a day of their own and, for a show, which season.
-pub struct Ask {
-    pub title_id: i64,
-    pub name: Option<String>,
-    pub day: Option<NaiveDate>,
-    pub season: Option<i64>,
-}
-
-/// Make the event, and draw its badge if the poster is at hand (the worker
-/// does it otherwise).
-pub async fn make(state: &AppState, ask: Ask) -> AppResult<EventRow> {
+    title_id: i64,
+    popularity: f64,
+    in_cinemas: bool,
+) -> AppResult<Option<String>> {
     let pool = &state.pool;
-    let title = catalog::get_title(pool, ask.title_id).await?;
-    if !matches!(title.kind.as_str(), "movie" | "tv") {
-        return Err(AppError::BadRequest(
-            "An event is for a film or a show.".into(),
-        ));
+    let title = catalog::get_title(pool, title_id).await?;
+    if title.kind != "movie" || records::for_title(pool, title.id, None).await?.is_some() {
+        return Ok(None);
     }
-    let found = opening(state, title.id, ask.season)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(title = title.id, error = %e, "could not ask TMDB when it opens");
-            Opening {
-                day: None,
-                release_type: None,
-                season: ask.season,
-            }
-        });
-    let season = if title.kind == "tv" {
-        found.season
-    } else {
-        None
+    let found = opening(state, title.id, None).await?;
+    let Some(day) = found.day else {
+        return Ok(None);
     };
-    let Some(day) = ask.day.or(found.day) else {
-        return Err(AppError::BadRequest(
-            "No release day is known for it yet. Give it a day.".into(),
-        ));
-    };
-    if super::over(day, None, Utc::now()) {
-        return Err(AppError::BadRequest(
-            "That opened more than a week ago.".into(),
-        ));
+    let seen = in_cinemas.then(Utc::now);
+    // Not in cinemas here yet: a countdown, so only for a day to come.
+    if super::over(day, None, seen, Utc::now()) || (!in_cinemas && day <= Utc::now().date_naive()) {
+        return Ok(None);
     }
-    if records::for_title(pool, title.id, season).await?.is_some() {
-        return Err(AppError::Conflict("It already has an event.".into()));
-    }
-    let name = ask
-        .name
-        .as_deref()
-        .map(str::trim)
-        .filter(|n| !n.is_empty())
-        .unwrap_or(&title.name)
-        .to_string();
-    if name.chars().count() > 80 {
-        return Err(AppError::BadRequest("That name is too long.".into()));
-    }
-    let base = super::slug_of(&match season {
-        Some(s) if s > 1 => format!("{name} season {s}"),
-        _ => name.clone(),
-    });
+    let name = title.name.clone();
+    let base = super::slug_of(&name);
     let mut slug = base.clone();
     let mut n = 2;
     while records::slug_taken(pool, &slug).await? {
         slug = format!("{base}-{n}");
         n += 1;
     }
-    let opens = super::opens(&title.kind, found.release_type, season);
-    let id = records::create(
+    let opens = super::opens(&title.kind, found.release_type, None);
+    records::create(
         pool,
         &NewEvent {
             slug: &slug,
             title_id: title.id,
             name: &name,
-            season,
+            season: None,
             opens,
             day,
+            popularity,
+            in_cinemas,
         },
     )
     .await?;
-    tracing::info!(event = %slug, id, "an event was made");
     let row = records::by_slug(pool, &slug)
         .await?
         .ok_or_else(|| AppError::NotFound("no such event".into()))?;
     if let Err(e) = super::badge::ensure(state, &row, title.id).await {
         tracing::warn!(event = %slug, error = %e, "its badge waits for the worker");
     }
-    Ok(row)
+    Ok(Some(slug))
 }

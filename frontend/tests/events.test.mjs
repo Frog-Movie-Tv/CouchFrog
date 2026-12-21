@@ -1,15 +1,15 @@
-// The words and numbers of an event: the countdown, the lines, which one Home
-// shows and whether the confetti plays. Run with `npm test`.
+// The words and numbers of an event: the countdown, the lines, how Home turns
+// through them and whether the confetti plays. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-	chosen,
 	clockParts,
 	inDays,
 	label,
 	listLine,
 	opening,
-	shouldCelebrate
+	shouldCelebrate,
+	turn
 } from '../src/lib/events.ts';
 
 test('the clock counts down and never below zero', () => {
@@ -31,7 +31,7 @@ test('the label says where and when, then that it is out', () => {
 		label({ opens: 'season', day: '2026-12-16' }, false),
 		'Event · New season 16 December'
 	);
-	assert.equal(label({ opens: 'cinemas', day: '2026-12-16' }, true), 'Out now · In cinemas');
+	assert.equal(label({ opens: 'cinemas', day: '2026-12-16' }, true), 'In cinemas');
 });
 
 test('the hero says only where and when before zero', () => {
@@ -53,14 +53,19 @@ test('the confetti plays once, after zero, before the event is over', () => {
 	assert.equal(shouldCelebrate(e({ seen: true }), zero + 1000), false, 'once');
 	assert.equal(shouldCelebrate(e({ hidden: true }), zero + 1000), false, 'not when hidden');
 	assert.equal(shouldCelebrate(e({}), Date.parse('2026-12-23T00:00:00Z')), false, 'not once over');
+	assert.equal(
+		shouldCelebrate(e({ ends_at: '2027-02-01T00:00:00Z' }), zero + 4 * 86_400_000),
+		false,
+		'a film weeks into its run is no opening'
+	);
 });
 
-test('Home shows the event chosen, else the nearest', () => {
-	const events = [{ slug: 'doomsday' }, { slug: 'severance' }];
-	assert.equal(chosen(events, null)?.slug, 'doomsday');
-	assert.equal(chosen(events, 'severance')?.slug, 'severance');
-	assert.equal(chosen(events, 'gone')?.slug, 'doomsday', 'a choice no longer on Home');
-	assert.equal(chosen([], 'severance'), undefined);
+test('Home turns through its events, round from the last to the first', () => {
+	assert.equal(turn(0, 1, 3), 1);
+	assert.equal(turn(2, 1, 3), 0, 'after the last, the first');
+	assert.equal(turn(0, -1, 3), 2, 'back from the first, the last');
+	assert.equal(turn(5, 1, 3), 0, 'a place past the end, once one went');
+	assert.equal(turn(0, 1, 0), 0);
 });
 
 test('days are counted the way people say them', () => {

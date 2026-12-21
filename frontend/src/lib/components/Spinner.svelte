@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Mascot from './Mascot.svelte';
+	import { settings } from '#lib/settings.svelte';
 
 	interface Props {
 		label?: string;
@@ -8,7 +8,13 @@
 </script>
 
 <div class="wrap" role="status" aria-live="polite">
-	<Mascot pose="hop" size={64} />
+	<img
+		class="loading-mark"
+		src="/mascots/{settings.current.mascot}.svg"
+		width="64"
+		height="64"
+		alt=""
+	/>
 	<span class="faint">{label}</span>
 </div>
 
@@ -17,7 +23,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 6px;
+		gap: 10px;
 		padding: 56px 0;
 		font-size: 0.85rem;
 	}

@@ -87,6 +87,8 @@ export interface Pending {
 	failed?: string;
 	/** The tab and sitting it came from, so its toast can offer Undo. */
 	tab?: number;
+	/** Pressed Rewatch on the toast: Frog writes it though it was watched. */
+	rewatch?: boolean;
 }
 
 /** What the popup draws for the tab it was opened over. */

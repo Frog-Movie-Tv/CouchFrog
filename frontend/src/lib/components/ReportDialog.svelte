@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { backCloses } from '#lib/layers.svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { api, type ReportReason } from '#lib/api';
@@ -87,6 +88,9 @@
 		aria-labelledby="report-title"
 		transition:fly={{ y: 16, duration: 180 }}
 	>
+		<button class="btn ghost small close" aria-label="Close" onclick={close}>
+			<Icon name="x" size={16} />
+		</button>
 		<h2 id="report-title">Report {name}</h2>
 		<p class="muted">Only the administrators see this, and {name} is not told.</p>
 
@@ -99,7 +103,8 @@
 					aria-checked={reason === r.reason}
 					onclick={() => (reason = r.reason)}
 				>
-					<span><strong>{r.label}</strong><small>{r.hint}</small></span>
+					<span class="dot" aria-hidden="true"></span>
+					<span class="words"><strong>{r.label}</strong><small>{r.hint}</small></span>
 				</button>
 			{/each}
 		</div>
@@ -190,7 +195,7 @@
 		color: var(--text);
 	}
 
-	.option span {
+	.option .words {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
@@ -239,5 +244,54 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: 10px;
+	}
+
+	.dot {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		border: 1.5px solid var(--text-faint);
+	}
+
+	.on .dot {
+		border: 5px solid var(--accent);
+		background: var(--accent-ink);
+	}
+
+	.close {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+	}
+
+	/* A phone gets a sheet along the bottom, in reach of a thumb. */
+	@media (max-width: 600px) {
+		.dialog {
+			top: auto;
+			bottom: 0;
+			transform: translateX(-50%);
+			width: 100vw;
+			max-height: 88dvh;
+			overflow-y: auto;
+			padding: 26px 20px calc(20px + env(safe-area-inset-bottom));
+			border-radius: 20px 20px 0 0;
+		}
+
+		.dialog::before {
+			content: '';
+			position: absolute;
+			top: 8px;
+			left: 50%;
+			width: 36px;
+			height: 4px;
+			margin-left: -18px;
+			border-radius: 2px;
+			background: var(--line-strong);
+		}
+
+		.close {
+			top: 16px;
+		}
 	}
 </style>

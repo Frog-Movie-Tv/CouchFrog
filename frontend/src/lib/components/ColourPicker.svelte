@@ -49,7 +49,7 @@
 
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { anchorTo } from '#lib/onscreen';
+	import { anchorTo, inPopup } from '#lib/onscreen';
 	import { portal } from '#lib/portal';
 	import Icon from './Icon.svelte';
 
@@ -158,7 +158,7 @@
 <svelte:window
 	onpointerdown={(e) => {
 		const t = e.target as Node;
-		if (open && root && !root.contains(t) && !layer?.contains(t)) close();
+		if (open && root && !root.contains(t) && !layer?.contains(t) && !inPopup(t)) close();
 	}}
 	onkeydown={(e) => {
 		if (open && e.key === 'Escape') close();
@@ -180,9 +180,14 @@
 
 	{#if open}
 		<!-- Out on <body>: a settings list clips what overflows it. -->
-		<div class="layer" bind:this={layer} use:portal>
+		<div class="layer" data-popup bind:this={layer} use:portal>
 			<div class="scrim" aria-hidden="true" onpointerdown={close}></div>
-			<div class="panel" role="dialog" aria-label={label} use:anchorTo={trigger}>
+			<div
+				class="panel"
+				role="dialog"
+				aria-label={label}
+				use:anchorTo={{ anchor: trigger, sheet: true }}
+			>
 				<div class="swatches">
 					{#each SWATCHES as colour (colour)}
 						<button
@@ -285,7 +290,7 @@
 
 	.panel {
 		position: fixed;
-		z-index: 90;
+		z-index: var(--layer-popup);
 		width: 248px;
 		display: flex;
 		flex-direction: column;
@@ -429,13 +434,13 @@
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 199;
+			z-index: var(--layer-popup-scrim);
 			background: rgb(0 0 0 / 0.45);
 		}
 
 		.panel {
 			position: fixed;
-			z-index: 200;
+			z-index: var(--layer-popup);
 			top: auto;
 			left: 10px;
 			right: 10px;

@@ -22,11 +22,13 @@
 
 	interface Props {
 		tab: ProfileTab;
+		/** A page about the profile that draws its own head (Compare). */
+		bare?: boolean;
 		/** What the tab shows under the header, once the profile is in. */
 		children: Snippet<[Profile]>;
 	}
 
-	let { tab, children }: Props = $props();
+	let { tab, bare = false, children }: Props = $props();
 
 	const username = $derived(page.params.username ?? '');
 
@@ -113,7 +115,7 @@
 
 <div
 	class="page"
-	class:bleed={!!profile && profile.banner_layout !== 'vertical'}
+	class:bleed={!bare && !!profile && profile.banner_layout !== 'vertical'}
 	class:coloured={!!colour}
 	style={colour}
 >
@@ -139,8 +141,8 @@
 			<ProfileSettings />
 		</div>
 	{:else}
-		<div class="profile" class:vertical={profile.banner_layout === 'vertical'}>
-			<ProfileHeader {profile} {tab} />
+		<div class="profile" class:vertical={!bare && profile.banner_layout === 'vertical'}>
+			{#if !bare}<ProfileHeader {profile} {tab} />{/if}
 			<div class="tab-body">
 				{@render children(profile)}
 			</div>

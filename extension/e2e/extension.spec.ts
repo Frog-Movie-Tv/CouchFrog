@@ -227,6 +227,27 @@ test('a page with nothing to go on asks, and the answer becomes the site’s rul
 	expect(rules).toMatchObject({ localhost: { titles: { video: 1 } } });
 });
 
+test('next episode pressed at the credits does not log the next one', async ({ context }) => {
+	// A site that moves to the next episode's address before its new player
+	// loads: the old player plays its last seconds under the new address.
+	const page = await context.newPage();
+	await page.goto(`${SITE}/tv/95396/2/7`);
+	await play(page);
+	await expect.poll(async () => (await frog.calls()).resolve.length).toBeGreaterThan(0);
+	await play(page, 0.95);
+	await expect.poll(async () => (await frog.calls()).log.length).toBe(1);
+	await page.evaluate(() => {
+		history.pushState({}, '', '/tv/95396/2/8');
+		document.title = 'Severance — S2E8';
+	});
+	await expect
+		.poll(async () => (await frog.calls()).resolve.some((r) => r.episode === 8))
+		.toBe(true);
+	await page.waitForTimeout(6000);
+	expect((await frog.calls()).log).toHaveLength(1);
+	expect((await frog.calls()).log[0]).toMatchObject({ season: 2, episode: 7 });
+});
+
 test('a log Frog cannot take yet waits, and is never lost', async ({ context, extensionId }) => {
 	const page = await context.newPage();
 	await page.goto(`${SITE}/tv/95396/2/7`);

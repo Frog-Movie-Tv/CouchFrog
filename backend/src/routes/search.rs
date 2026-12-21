@@ -708,6 +708,9 @@ pub struct DiscoverQuery {
     /// `trending` (this week) or `top` (best rated of all time).
     #[serde(default)]
     list: Option<String>,
+    /// `manga` or `books` for theirs; films and shows otherwise.
+    #[serde(default)]
+    kind: Option<String>,
 }
 
 /// TMDB answers at most 500 pages of anything.
@@ -726,7 +729,34 @@ pub async fn trending(
     Query(q): Query<DiscoverQuery>,
 ) -> AppResult<Json<Value>> {
     let page = q.page.unwrap_or(1).clamp(1, LAST_PAGE);
-    let (items, next) = if q.list.as_deref() == Some("top") {
+    let top = q.list.as_deref() == Some("top");
+    // Manga and books are one page each: AniList's forty, Open Library's
+    // sixty, which is more than a week's list needs.
+    let read = match q.kind.as_deref() {
+        Some("manga") => Some(crate::anilist::media::manga_list(&state, top).await?),
+        Some("books") => Some(crate::openlibrary::trending(&state).await?),
+        _ => None,
+    };
+    if let Some(found) = read {
+        let books = q.kind.as_deref() == Some("books");
+        // Books are one card per work already (`openlibrary::listed`), and
+        // `unique_items` tells cards apart by TMDB and AniList ids, which
+        // a book has neither of.
+        let mut items = if books {
+            found
+        } else {
+            models::unique_items(found)
+        };
+        listed(&state, viewer.user_id(), &mut items, "").await?;
+        if books {
+            crate::literature::screen(&mut items, "");
+        }
+        crate::quality::one_each(&mut items);
+        return Ok(Json(
+            serde_json::json!({ "results": items, "next_page": null }),
+        ));
+    }
+    let (items, next) = if top {
         let (films, shows) = tokio::join!(
             state.tmdb.top_rated("movie", page),
             state.tmdb.top_rated("tv", page)

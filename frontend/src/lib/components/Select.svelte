@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { anchorTo, onScreen, SHEET_QUERY } from '#lib/onscreen';
+	import { dropFrom } from '#lib/onscreen';
+	import { portal } from '#lib/portal';
 	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Option {
@@ -11,6 +12,8 @@
 		icon?: IconName;
 		/** The icon's colour, when it has one of its own (a status). */
 		tone?: string;
+		/** How many this choice leaves (a filter's titles), drawn at the row's end. */
+		count?: number | null;
 	}
 
 	interface Props {
@@ -21,13 +24,42 @@
 		label: string;
 		compact?: boolean;
 		full?: boolean;
+		/** Drawn in the field when the chosen option has no icon of its own. */
+		icon?: IconName;
+		/** A sort's direction, offered as the menu's last two rows. */
+		order?: 'asc' | 'desc';
+		onorder?: (order: 'asc' | 'desc') => void;
+		/** What the two directions are called for this sort ("A to Z"). */
+		orderLabels?: { desc: string; asc: string };
+		/** Which direction is listed first: the sort's own, A to Z for names. */
+		orderFirst?: 'asc' | 'desc';
 	}
 
-	let { value, options, onchange, label, compact = false, full = false }: Props = $props();
+	let {
+		value,
+		options,
+		onchange,
+		label,
+		compact = false,
+		full = false,
+		icon,
+		order,
+		onorder,
+		orderLabels = { desc: 'Newest first', asc: 'Oldest first' },
+		orderFirst = 'desc'
+	}: Props = $props();
+
+	type Row = { kind: 'option'; option: Option } | { kind: 'order'; order: 'asc' | 'desc' };
+	const rows = $derived<Row[]>([
+		...options.map((option) => ({ kind: 'option' as const, option })),
+		...(order && onorder
+			? (orderFirst === 'asc' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
+					(o) => ({ kind: 'order' as const, order: o })
+				)
+			: [])
+	]);
 
 	let open = $state(false);
-	/** Inside a dialog or sheet: a dropdown there too, never a sheet over a sheet. */
-	let nested = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
 	backCloses(
 		() => open,
@@ -35,14 +67,20 @@
 	);
 	let root: HTMLDivElement | undefined = $state();
 	let trigger: HTMLButtonElement | undefined = $state();
-	let menu: HTMLUListElement | undefined = $state();
+	let list: HTMLUListElement | undefined = $state();
 	let cursor = $state(0);
+	/**
+	 * Inside a panel (the filters, a dialog) the list opens in place, under
+	 * its field, and the panel scrolls; anywhere else it floats over the page
+	 * as a menu, so opening it moves nothing.
+	 */
+	let floating = $state(true);
 
 	const current = $derived(options.find((o) => o.value === value) ?? options[0]);
 
 	function toggle() {
-		nested = !!root?.parentElement?.closest('[role="dialog"]');
 		open = !open;
+		if (open) floating = !root?.closest('[role="dialog"]');
 		if (open)
 			cursor = Math.max(
 				0,
@@ -52,29 +90,42 @@
 
 	function pick(option: Option) {
 		open = false;
+		trigger?.focus();
 		if (option.value !== value) onchange(option.value);
 	}
 
+	function choose(row: Row) {
+		if (row.kind === 'option') return pick(row.option);
+		open = false;
+		trigger?.focus();
+		if (row.order !== order) onorder?.(row.order);
+	}
+
+	const chosen = (row: Row) =>
+		row.kind === 'option' ? row.option.value === value : row.order === order;
+
 	/**
-	 * The menu moves to the end of the page while open, so nothing it sits in
-	 * can cut it off: a settings pane rounds its corners by hiding what runs
-	 * past them, and a menu left inside one lost its last choices. On a
-	 * computer it is then placed under its button and follows it; on a phone
-	 * it is a sheet over everything, placed by its own CSS. Inside a dialog it
-	 * stays where it is.
+	 * Opened where the chosen row is. In place, it is about six rows tall and
+	 * a field near the foot of the screen brings its list into view; floating,
+	 * `dropFrom` sizes it to the screen.
 	 */
-	function lift(node: HTMLElement, inPlace: boolean) {
-		if (inPlace) return;
-		document.body.appendChild(node);
-		return { destroy: () => node.remove() };
+	function opened(node: HTMLUListElement) {
+		const at = () => {
+			const on = node.querySelector<HTMLElement>('[aria-selected="true"]');
+			if (on) node.scrollTop = on.offsetTop - node.clientHeight / 2 + on.offsetHeight / 2;
+		};
+		at();
+		requestAnimationFrame(() => {
+			at();
+			if (!floating) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		});
 	}
 
-	function place(node: HTMLElement, inPlace: boolean) {
-		return inPlace ? onScreen(node, false) : anchorTo(node, trigger);
-	}
-
-	/** On a phone, the sheet: its own CSS places it. */
-	const isSheet = () => window.matchMedia(SHEET_QUERY).matches;
+	/** The row under the keyboard stays in sight as it moves. */
+	$effect(() => {
+		if (!open || !list) return;
+		list.querySelectorAll('[role="option"]')[cursor]?.scrollIntoView({ block: 'nearest' });
+	});
 
 	function onKey(event: KeyboardEvent) {
 		if (!open) {
@@ -87,32 +138,79 @@
 
 		if (event.key === 'Escape') {
 			event.preventDefault();
+			// Only the list closes, not the sheet or dialog it was opened from.
+			event.stopPropagation();
 			open = false;
 		} else if (event.key === 'ArrowDown') {
 			event.preventDefault();
-			cursor = (cursor + 1) % options.length;
+			cursor = (cursor + 1) % rows.length;
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault();
-			cursor = (cursor - 1 + options.length) % options.length;
+			cursor = (cursor - 1 + rows.length) % rows.length;
 		} else if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
-			pick(options[cursor]);
+			choose(rows[cursor]);
+		} else if (event.key === 'Tab') {
+			open = false;
 		}
 	}
 </script>
 
 <svelte:window
 	onclick={(e) => {
-		const target = e.target as Node;
-		// The menu lives at the end of the page while open, outside `root`.
-		if (open && root && !root.contains(target) && !menu?.contains(target)) open = false;
+		if (!open) return;
+		const t = e.target as Node;
+		if (root?.contains(t) || list?.contains(t)) return;
+		open = false;
 	}}
 />
 
-<div class="select" class:compact class:full bind:this={root}>
+{#snippet rowsOf()}
+	{#each rows as row, i (row.kind === 'option' ? 'o' + row.option.value : 'd' + row.order)}
+		{#if row.kind === 'order' && row.order === orderFirst}
+			<li class="rule" role="presentation"></li>
+		{/if}
+		<li role="presentation">
+			<button
+				type="button"
+				class="option"
+				class:on={chosen(row)}
+				class:cursor={i === cursor}
+				role="option"
+				aria-selected={chosen(row)}
+				onmouseenter={() => (cursor = i)}
+				onclick={() => choose(row)}
+			>
+				{#if row.kind === 'option'}
+					{#if row.option.icon}<span class="tone" style:color={row.option.tone}
+							><Icon name={row.option.icon} size={16} /></span
+						>{/if}
+					<span class="text">
+						{row.option.label}
+						{#if row.option.hint}<small>{row.option.hint}</small>{/if}
+					</span>
+					{#if row.option.count != null}<span class="count"
+							>{row.option.count.toLocaleString()}</span
+						>{/if}
+				{:else}
+					<span class="tone"
+						><Icon name={row.order === 'desc' ? 'arrow-down' : 'arrow-up'} size={15} /></span
+					>
+					<span class="text">{orderLabels[row.order]}</span>
+				{/if}
+				{#if floating}<span class="tick" aria-hidden="true"
+						>{#if chosen(row)}<Icon name="check" size={15} />{/if}</span
+					>{/if}
+			</button>
+		</li>
+	{/each}
+{/snippet}
+
+<div class="select" class:compact class:full class:open={open && !floating} bind:this={root}>
 	<button
 		type="button"
 		class="trigger"
+		class:lit={open}
 		bind:this={trigger}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -123,55 +221,43 @@
 	>
 		{#if current?.icon}<span class="tone" style:color={current.tone}
 				><Icon name={current.icon} size={16} /></span
-			>{/if}
+			>{:else if icon}<span class="tone lead"><Icon name={icon} size={16} /></span>{/if}
 		<span class="current">{current?.label ?? ''}</span>
-		<Icon name="chevron-down" size={15} />
+		<span class="arrow"><Icon name="chevron-down" size={15} /></span>
 	</button>
 
-	{#if open}
-		<div class="layer" use:lift={nested}>
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="scrim" class:nested onclick={() => (open = false)}></div>
-			<ul
-				class="menu"
-				class:nested
-				class:lifted={!nested && !isSheet()}
-				bind:this={menu}
-				use:place={nested}
-				role="listbox"
-				aria-label={label}
-				tabindex="-1"
-				onkeydown={onKey}
-			>
-				{#each options as option, i (option.value)}
-					<li>
-						<button
-							type="button"
-							class="option"
-							class:on={option.value === value}
-							class:cursor={i === cursor}
-							role="option"
-							aria-selected={option.value === value}
-							onmouseenter={() => (cursor = i)}
-							onclick={() => pick(option)}
-						>
-							<span class="tick">
-								{#if option.value === value}<Icon name="check" size={14} />{/if}
-							</span>
-							{#if option.icon}<span class="tone" style:color={option.tone}
-									><Icon name={option.icon} size={16} /></span
-								>{/if}
-							<span class="text">
-								{option.label}
-								{#if option.hint}<small>{option.hint}</small>{/if}
-							</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-		</div>
+	{#if open && !floating}
+		<ul
+			class="list"
+			bind:this={list}
+			use:opened
+			role="listbox"
+			aria-label={label}
+			tabindex="-1"
+			onkeydown={onKey}
+		>
+			{@render rowsOf()}
+		</ul>
 	{/if}
 </div>
+
+{#if open && floating}
+	<!-- Over the page, at the end of it: nothing it sits in can cut it off. -->
+	<div class="layer" data-popup use:portal>
+		<ul
+			class="list menu"
+			bind:this={list}
+			use:dropFrom={{ anchor: trigger, away: () => (open = false) }}
+			use:opened
+			role="listbox"
+			aria-label={label}
+			tabindex="-1"
+			onkeydown={onKey}
+		>
+			{@render rowsOf()}
+		</ul>
+	</div>
+{/if}
 
 <style>
 	.tone {
@@ -179,17 +265,16 @@
 		flex: none;
 	}
 
-	/* Only a wrapper to move: the menu inside places itself. */
-	.layer {
-		display: contents;
-	}
-
-	/* A styled menu rather than a native select: the native control cannot be
+	/* A styled list rather than a native select: the native control cannot be
 	   themed on any platform, so one dropdown looked like Windows and the rest
 	   of the app looked like Frog. */
 	.select {
 		position: relative;
 		display: inline-flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+		vertical-align: top;
 	}
 
 	.select.full {
@@ -203,10 +288,10 @@
 		justify-content: space-between;
 		gap: 10px;
 		width: 100%;
-		padding: 10px 13px;
+		padding: 9px 13px;
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--line-strong);
-		background: var(--bg-elev-2);
+		background: transparent;
 		color: var(--text);
 		font-size: 0.88rem;
 		font-weight: 550;
@@ -215,8 +300,29 @@
 		transition: border-color var(--fast) var(--ease);
 	}
 
-	.trigger > :global(svg) {
+	.trigger > :global(svg),
+	.arrow {
 		flex: none;
+		display: inline-flex;
+		color: var(--text-dim);
+		transition: rotate var(--fast) var(--ease);
+	}
+
+	.open .arrow {
+		rotate: 180deg;
+	}
+
+	.trigger:hover,
+	.trigger.lit {
+		border-color: var(--accent);
+	}
+
+	.trigger.lit .arrow {
+		rotate: 180deg;
+	}
+
+	.lead {
+		color: var(--text-dim);
 	}
 
 	/* A row that names its select a container (`container: select`) and
@@ -231,10 +337,6 @@
 		}
 	}
 
-	.trigger:hover {
-		border-color: var(--accent);
-	}
-
 	.compact .trigger {
 		padding: 6px 10px;
 		font-size: 0.8rem;
@@ -243,11 +345,6 @@
 	@media (max-width: 760px) {
 		.trigger {
 			min-height: 44px;
-		}
-
-		.option {
-			min-height: 44px;
-			align-items: center;
 		}
 	}
 
@@ -261,43 +358,29 @@
 		text-align: start;
 	}
 
-	.menu {
-		position: absolute;
-		z-index: 70;
-		top: calc(100% + 6px);
-		right: 0;
-		min-width: 100%;
-		max-height: 60vh;
-		overflow-y: auto;
+	/* In place: about six rows, then it scrolls; the half row at its foot
+	   says there is more. */
+	.list {
 		list-style: none;
 		margin: 0;
-		padding: 6px;
-		border-radius: var(--radius);
-		background: var(--bg-float);
-		border: 1px solid var(--line-strong);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
-		/* Grows out of what opened it. */
-		animation: pop 180ms var(--spring) backwards;
-	}
-
-	/* Moved to the end of the page (see `lift`), pinned to its button by `anchorTo`. */
-	.menu.lifted {
-		position: fixed;
-		z-index: 200;
-		top: 0;
-		left: 0;
-		right: auto;
-		min-width: 0;
+		padding: 2px;
+		min-width: 100%;
+		max-height: calc(6.5 * 36px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		display: grid;
+		gap: 2px;
+		animation: unfold 200ms var(--ease) backwards;
 	}
 
 	.option {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		gap: 9px;
 		width: 100%;
-		padding: 8px 10px;
+		min-height: 34px;
+		padding: 6px 11px;
 		border: none;
 		border-radius: var(--radius-sm);
 		background: none;
@@ -308,28 +391,86 @@
 		white-space: nowrap;
 	}
 
-	.option.cursor {
-		background: var(--bg-hover);
-		color: var(--text);
+	/* The row under the pointer or the keyboard. A touch screen has neither:
+	   a row the list slid under the finger as it opened stayed lit. */
+	@media (hover: hover) {
+		.option.cursor {
+			background: var(--bg-hover);
+			color: var(--text);
+		}
 	}
 
 	.option.on {
+		background: var(--accent-soft);
 		color: var(--text);
 		font-weight: 600;
 	}
 
+	.rule {
+		height: 1px;
+		margin: 4px 8px;
+		background: var(--line);
+	}
+
+	/* Floating: a menu over the page, as tall as its rows up to what the
+	   screen has room for (dropFrom), the chosen row ticked. */
+	.layer {
+		position: relative;
+		z-index: var(--layer-popup);
+	}
+
+	.menu {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: max-content;
+		min-width: 0;
+		max-height: 440px;
+		padding: 5px;
+		border-radius: var(--radius-sm);
+		background: var(--bg-float);
+		border: 1px solid var(--line-strong);
+		box-shadow:
+			inset 0 1px 0 var(--shine),
+			var(--shadow-3);
+		animation: drop 160ms var(--ease) backwards;
+	}
+
+	.menu:global([data-up='true']) {
+		animation-name: rise;
+	}
+
+	.menu .option.on {
+		background: none;
+		color: var(--text);
+	}
+
 	.tick {
-		width: 14px;
-		display: grid;
-		place-items: center;
+		flex: none;
+		display: inline-flex;
+		width: 15px;
+		margin-left: 6px;
 		color: var(--accent);
-		padding-top: 2px;
 	}
 
 	.text {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
 		gap: 1px;
+		min-width: 0;
+	}
+
+	.count {
+		flex: none;
+		color: var(--text-faint);
+		font-size: 0.78rem;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.on .count {
+		color: var(--text);
 	}
 
 	small {
@@ -338,47 +479,41 @@
 		font-weight: 400;
 	}
 
-	/* A phone: the menu rises from the bottom, always whole and in reach,
-	   over a dimmed page. */
-	.scrim {
-		display: none;
-	}
-
-	@media (max-width: 600px) {
-		.scrim:not(.nested) {
-			display: block;
-			position: fixed;
-			inset: 0;
-			z-index: 199;
-			background: rgb(0 0 0 / 0.45);
-			animation: scrim-in 160ms ease backwards;
+	@media (max-width: 760px) {
+		.option {
+			min-height: 40px;
 		}
 
-		.menu:not(.nested) {
-			position: fixed;
-			z-index: 200;
-			top: auto;
-			left: 10px;
-			right: 10px;
-			bottom: calc(10px + env(safe-area-inset-bottom));
-			min-width: 0;
-			max-height: 70dvh;
-			overflow-y: auto;
-			border-radius: 18px;
-			animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+		.list:not(.menu) {
+			max-height: calc(6.5 * 42px);
 		}
 	}
 
-	@keyframes sheet-up {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
-		}
-	}
-
-	@keyframes scrim-in {
+	@keyframes drop {
 		from {
 			opacity: 0;
+			translate: 0 -6px;
+		}
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 6px;
+		}
+	}
+
+	@keyframes unfold {
+		from {
+			opacity: 0;
+			translate: 0 -4px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.list,
+		.menu {
+			animation: none;
 		}
 	}
 </style>

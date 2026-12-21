@@ -1,93 +1,173 @@
 <script lang="ts">
+	import { flushSync, type Snippet } from 'svelte';
 	import { img } from '#lib/api';
+	import { readSoon } from '#lib/bookcase';
+	import { faceOut, shelfNote, tallyOf } from '#lib/books';
 	import { plural } from '#lib/format';
-	import Icon from './Icon.svelte';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { morph } from '#lib/morph.svelte';
 	import type { Shelf } from '#lib/types';
-	import type { Snippet } from 'svelte';
+	import { uniqueBy } from '#lib/unique';
+	import Icon from './Icon.svelte';
+	import Ledge from './Ledge.svelte';
 
 	interface Props {
-		shelf: Pick<Shelf, 'id' | 'name' | 'count' | 'posters'> & { kind?: Shelf['kind'] };
+		/** Home sends a shelf's name, count and posters; the Shelves page what
+		 *  stands on it and how long it is as well. */
+		shelf: Pick<Shelf, 'id' | 'name' | 'count' | 'posters'> &
+			Partial<Pick<Shelf, 'kind' | 'books' | 'minutes'>>;
 		/** False while the shelves are being arranged: the card is not a link. */
 		link?: boolean;
 		/** What a right-click, or a hold, offers. */
 		menu?: MenuSource;
 		/** Its place on the page, so the cards arrive one after another. */
 		index?: number;
+		/** Places on its ledge; the last is for the number of titles left over. */
+		places?: number;
+		/** Read the shelf as a finger or the pointer lands on it, so it opens
+		 *  on its covers. For the Shelves page, which zooms into it. */
+		ahead?: boolean;
 		children?: Snippet;
 	}
 
-	let { shelf, link = true, menu, index = 0, children }: Props = $props();
+	let {
+		shelf,
+		link = true,
+		menu,
+		index = 0,
+		places = 4,
+		ahead = false,
+		children
+	}: Props = $props();
 
 	// The shelf opened carries its name into the shelf's heading, and back.
 	const key = $derived(`shelf${shelf.id}`);
 	const named = $derived(link && morph.key === key);
 
-	/** Remember this shelf as the one opened, when it is a link. */
-	function opens(node: HTMLElement, opened: string | null) {
-		let current = opened;
-		const click = () => {
-			if (current) morph.key = current;
-		};
-		node.addEventListener('click', click);
-		return {
-			update(next: string | null) {
-				current = next;
-			},
-			destroy() {
-				node.removeEventListener('click', click);
-			}
-		};
+	let root: HTMLElement | undefined = $state();
+
+	/** Where the Shelves page's zoom starts from, there and on the way back. */
+	$effect(() => {
+		if (!named || !root) return;
+		const r = root.getBoundingClientRect();
+		const html = document.documentElement.style;
+		html.setProperty('--zoom-x', `${Math.round(r.left + r.width / 2)}px`);
+		html.setProperty('--zoom-y', `${Math.round(r.top + r.height * 0.55)}px`);
+	});
+
+	function near() {
+		if (link && ahead) readSoon(shelf.id);
 	}
 
-	/** Three posters fanned out, the first in front. */
-	const fan = $derived(shelf.posters.slice(0, 3));
+	function open() {
+		if (!link) return;
+		near();
+		morph.key = key;
+		// Named now, before the transition takes its picture of this page.
+		flushSync();
+	}
+
+	/** Its covers: the titles themselves where they were sent, else the posters. */
+	const covers = $derived(
+		shelf.books
+			? uniqueBy(shelf.books, (b) => b.id).map((b) => ({ poster: b.poster_path, name: b.name }))
+			: shelf.posters.map((poster) => ({ poster, name: '' }))
+	);
+	const standing = $derived(faceOut(covers, shelf.count, places));
+
+	const thisYear = new Date().getFullYear();
+	const note = $derived(
+		shelfNote(
+			shelf.count,
+			tallyOf(shelf.books ?? [], shelf.count, shelf.minutes, thisYear),
+			shelf.minutes?.left ?? 0,
+			shelf.kind === 'smart'
+		)
+	);
+	const tag = $derived(
+		shelf.kind === 'smart' ? 'Smart' : shelf.kind === 'watchlist' ? 'Watchlist' : ''
+	);
 </script>
 
 <svelte:element
 	this={link ? 'a' : 'div'}
+	bind:this={root}
 	class="shelf"
 	href={link ? `/shelves/${shelf.id}` : undefined}
+	draggable={link ? 'false' : undefined}
 	use:contextMenu={link ? menu : undefined}
 	style:--i={Math.min(index, 12)}
-	use:opens={link ? key : null}
+	style:--places={places}
+	onpointerenter={near}
+	onfocus={near}
+	onclick={open}
+	role={link ? undefined : 'group'}
 >
-	<span class="cover" aria-hidden="true">
-		{#if fan.length}
-			{#each fan as poster, i (i)}
-				<img class="p{i}" src={img(poster, 'w185')} alt="" loading="lazy" />
+	<div class="head">
+		{@render children?.()}
+		<div class="words">
+			<div class="line">
+				<strong style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
+					>{shelf.name}</strong
+				>
+				{#if tag}<span class="tag">{tag}</span>{/if}
+			</div>
+			<span class="facts">{plural(shelf.count, 'title')}{note ? ` · ${note}` : ''}</span>
+		</div>
+		{#if link}<span class="go"><Icon name="chevron-right" size={18} /></span>{/if}
+	</div>
+
+	<div class="bay">
+		<div class="stand" aria-hidden="true">
+			{#each standing.covers as cover, i (i)}
+				{#if cover.poster}
+					<img
+						class="cover"
+						src={img(cover.poster, 'w185')}
+						alt=""
+						loading="lazy"
+						decoding="async"
+						draggable="false"
+					/>
+				{:else}
+					<span class="cover blank">{cover.name}</span>
+				{/if}
 			{/each}
-		{:else}
-			<span class="blank"><Icon name="layers" size={26} /></span>
-		{/if}
-	</span>
-	<span class="meta">
-		<strong style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
-			>{shelf.name}</strong
-		>
-		<span class="faint">
-			{#if shelf.kind === 'smart'}<Icon name="sparkle" size={12} /> Smart ·{:else if shelf.kind === 'watchlist'}<Icon
-					name="bookmark"
-					size={12}
-				/> Watchlist ·{/if}
-			{plural(shelf.count, 'title')}
-		</span>
-	</span>
-	{@render children?.()}
+			{#if standing.rest && standing.covers.length}
+				<span class="cover more">+{standing.rest}</span>
+			{/if}
+			{#if !standing.covers.length}
+				<span class="vacant"
+					>{shelf.kind === 'smart' ? 'Nothing matches yet' : 'Nothing here yet'}</span
+				>
+			{/if}
+		</div>
+		<Ledge sheen={shelf.kind === 'smart'} />
+	</div>
 </svelte:element>
 
 <style>
-	/* The cards arrive one after another, and each deals its posters out. */
+	/* A shelf as a card: what it is, then a few covers face out on its ledge.
+	   The whole card opens it. Cards arrive one after another. */
 	.shelf {
-		--step: calc(var(--i, 0) * 45ms);
-		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		min-width: 0;
+		padding: 14px 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: 22px;
+		background: var(--bg-elev);
 		color: inherit;
 		text-decoration: none;
-		animation: arrive 520ms var(--spring) var(--step) backwards;
+		/* A held card opens its menu; it never starts a drag or a selection. */
+		-webkit-user-drag: none;
+		user-select: none;
+		transition:
+			border-color var(--fast) var(--ease),
+			background var(--fast) var(--ease),
+			transform 320ms var(--spring);
+		animation: arrive 520ms var(--spring) calc(var(--i, 0) * 45ms) backwards;
 	}
 
 	@keyframes arrive {
@@ -97,166 +177,153 @@
 		}
 	}
 
-	.cover {
-		position: relative;
-		display: block;
-		aspect-ratio: 16 / 11;
-		border-radius: var(--radius);
-		background: var(--bg-elev);
-		overflow: hidden;
-		transition:
-			background var(--fast) var(--ease),
-			transform 320ms var(--spring),
-			box-shadow 320ms var(--ease);
-	}
-
-	/* A light from under the posters, and a sheen across the glass. */
-	.cover::before,
-	.cover::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		opacity: 0;
-		transition: opacity 320ms var(--ease);
-	}
-
-	.cover::before {
-		z-index: 0;
-		background: radial-gradient(70% 60% at 50% 105%, var(--accent-soft), transparent 70%);
-	}
-
-	.cover::after {
-		z-index: 4;
-		background: linear-gradient(
-			115deg,
-			transparent 30%,
-			rgb(255 255 255 / 0.12) 45%,
-			transparent 60%
-		);
-		transform: translateX(-60%);
-		transition:
-			opacity 320ms var(--ease),
-			transform 700ms var(--ease);
-	}
-
-	a.shelf:hover .cover {
+	a.shelf:hover,
+	a.shelf:focus-visible {
+		border-color: var(--line-strong);
 		background: var(--bg-hover);
-		transform: translateY(-3px);
-		box-shadow: var(--shadow-2);
 	}
 
-	a.shelf:hover .cover::before,
-	a.shelf:hover .cover::after {
-		opacity: 1;
-	}
-
-	a.shelf:hover .cover::after {
-		transform: translateX(60%);
-	}
-
-	a.shelf:active .cover {
-		transform: scale(0.98);
+	a.shelf:active {
+		transform: scale(0.985);
 		transition-duration: 120ms;
 	}
 
-	.cover img {
-		position: absolute;
-		bottom: -6%;
-		left: 50%;
-		width: 38%;
+	.head {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.words {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	strong {
+		min-width: 0;
+		overflow: hidden;
+		font-size: 1.0625rem;
+		font-weight: 700;
+		line-height: 1.25;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.tag {
+		flex: none;
+		padding: 2px 7px;
+		border-radius: 7px;
+		background: var(--accent-soft);
+		color: var(--text-dim);
+		font-size: 0.6rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.facts {
+		overflow: hidden;
+		color: var(--text-faint);
+		font-size: 0.75rem;
+		line-height: 1.25;
+		font-variant-numeric: tabular-nums;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.go {
+		flex: none;
+		margin-top: 2px;
+		color: var(--text-faint);
+		transition:
+			color var(--fast) var(--ease),
+			transform 320ms var(--spring);
+	}
+
+	a.shelf:hover .go {
+		color: var(--text);
+		transform: translateX(2px);
+	}
+
+	/* The ledge sits at the card's foot, however tall its row makes it. */
+	.bay {
+		margin-top: auto;
+		min-width: 0;
+	}
+
+	.stand {
+		--between: 10px;
+		display: flex;
+		align-items: flex-end;
+		gap: var(--between);
+		padding: 0 6px;
+		overflow: hidden;
+	}
+
+	/* Each place is its share of the ledge, so every card of a row holds the
+	   same number of covers; on a wide card they stop growing. */
+	.cover {
+		flex: none;
+		width: min(
+			calc((100% - (var(--places) - 1) * var(--between)) / var(--places)),
+			var(--cover-max, 64px)
+		);
 		aspect-ratio: 2 / 3;
-		object-fit: cover;
 		border-radius: 6px;
-		box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.6);
-		transition: transform 420ms var(--spring);
-	}
-
-	.p0 {
-		z-index: 3;
-		transform: translateX(-50%);
-		animation: rise-front 560ms var(--spring) calc(var(--step) + 80ms) backwards;
-	}
-
-	.p1 {
-		z-index: 2;
-		transform: translateX(-108%) rotate(-7deg) scale(0.9);
-		transform-origin: bottom center;
-		animation: deal-left 640ms var(--spring) calc(var(--step) + 200ms) backwards;
-	}
-
-	.p2 {
-		z-index: 1;
-		transform: translateX(8%) rotate(7deg) scale(0.9);
-		transform-origin: bottom center;
-		animation: deal-right 640ms var(--spring) calc(var(--step) + 260ms) backwards;
-	}
-
-	/* Dealt from behind the front poster. */
-	@keyframes rise-front {
-		from {
-			opacity: 0;
-			transform: translateX(-50%) translateY(18%);
-		}
-	}
-
-	@keyframes deal-left {
-		from {
-			transform: translateX(-50%) rotate(0) scale(0.9);
-		}
-	}
-
-	@keyframes deal-right {
-		from {
-			transform: translateX(-50%) rotate(0) scale(0.9);
-		}
-	}
-
-	a.shelf:hover .p0 {
-		transform: translateX(-50%) translateY(-8px) scale(1.04);
-	}
-
-	a.shelf:hover .p1 {
-		transform: translateX(-120%) translateY(-2px) rotate(-11deg) scale(0.9);
-	}
-
-	a.shelf:hover .p2 {
-		transform: translateX(20%) translateY(-2px) rotate(11deg) scale(0.9);
+		background: var(--bg-elev-2);
+		object-fit: cover;
+		box-shadow: var(--shadow-1);
 	}
 
 	.blank {
-		position: absolute;
-		inset: 0;
 		display: grid;
 		place-items: center;
-		color: var(--text-faint);
-	}
-
-	.meta {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-		min-width: 0;
-		padding: 0 2px;
-	}
-
-	.meta strong {
-		font-size: 0.95rem;
-		font-weight: 600;
+		padding: 4px;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		transition: color var(--fast) var(--ease);
+		color: var(--text-faint);
+		font-size: 0.56rem;
+		line-height: 1.2;
+		text-align: center;
 	}
 
-	a.shelf:hover .meta strong {
-		color: var(--accent);
+	.more {
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--line);
+		box-shadow: none;
+		color: var(--text-dim);
+		font-size: 0.84rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 
-	.meta .faint {
-		display: flex;
+	.vacant {
+		display: grid;
 		align-items: center;
-		gap: 5px;
+		min-height: 64px;
+		color: var(--text-faint);
 		font-size: 0.8rem;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.shelf {
+			animation: none;
+			transition: none;
+		}
+
+		.go {
+			transition: none;
+		}
 	}
 </style>

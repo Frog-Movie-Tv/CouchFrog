@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashSet;
 
 use super::records::{self, EventRow};
-use super::{phase, zero, Phase, ENDS_AFTER_DAYS, SHOWS_FROM_DAYS};
+use super::{phase, zero, Phase, SHOWS_FROM_DAYS};
 use crate::catalog::{self, TitleRow};
 use crate::clock::Stamp;
 use crate::error::AppResult;
@@ -29,10 +29,41 @@ pub async fn known(pool: &SqlitePool, with_off: bool) -> AppResult<Vec<Known>> {
         let (Some(title_id), Some(day)) = (row.title_id, row.day()) else {
             continue;
         };
-        if !with_off && !row.on() {
+        if row.removed || (!with_off && !row.on()) {
             continue;
         }
         out.push(Known { row, day, title_id });
+    }
+    Ok(out)
+}
+
+/// Every event a badge can still rest on: those switched on, and with
+/// them the ones an administrator took away, which give nothing new but
+/// keep what was earned before (`EventRow::counts_until`).
+pub async fn earning(pool: &SqlitePool) -> AppResult<Vec<Known>> {
+    let mut out = Vec::new();
+    for row in records::all(pool).await? {
+        let (Some(title_id), Some(day)) = (row.title_id, row.day()) else {
+            continue;
+        };
+        if row.on() {
+            out.push(Known { row, day, title_id });
+        }
+    }
+    Ok(out)
+}
+
+/// The events an administrator took away, for the Events page to offer
+/// back while they are kept.
+pub async fn taken_away(pool: &SqlitePool) -> AppResult<Vec<Known>> {
+    let mut out = Vec::new();
+    for row in records::all(pool).await? {
+        let (Some(title_id), Some(day)) = (row.title_id, row.day()) else {
+            continue;
+        };
+        if row.removed {
+            out.push(Known { row, day, title_id });
+        }
     }
     Ok(out)
 }
@@ -48,8 +79,16 @@ impl Known {
     pub fn zero_for(&self, tz: chrono_tz::Tz) -> DateTime<Utc> {
         zero(self.day, self.row.pinned(), tz)
     }
+    /// When it leaves Home for someone in `tz`.
+    pub fn ends_for(&self, tz: chrono_tz::Tz) -> DateTime<Utc> {
+        super::ends(self.zero_for(tz), self.row.in_cinemas())
+    }
     pub fn phase_for(&self, tz: chrono_tz::Tz, now: DateTime<Utc>) -> Phase {
-        phase(now, self.zero_for(tz))
+        phase(now, self.zero_for(tz), self.ends_for(tz))
+    }
+    /// Until when its badge may be earned by someone in `tz`.
+    pub fn badge_until(&self, tz: chrono_tz::Tz) -> DateTime<Utc> {
+        super::badge_until(self.row.opens(), self.zero_for(tz), self.ends_for(tz))
     }
     /// What it is called in a sentence: its own name, else the title's.
     pub fn name<'a>(&'a self, title: &'a TitleRow) -> &'a str {
@@ -103,7 +142,8 @@ async fn summary(pool: &SqlitePool, v: &Viewer, k: &Known, facts: &ItemFacts) ->
         "day": k.day.format("%Y-%m-%d").to_string(),
         "zero": z.stamp(),
         "shows_from": (z - Duration::days(SHOWS_FROM_DAYS)).stamp(),
-        "ends_at": (z + Duration::days(ENDS_AFTER_DAYS)).stamp(),
+        "ends_at": k.ends_for(v.tz).stamp(),
+        "popularity": k.row.popularity,
         "pinned": k.row.pinned_at.is_some(),
         "phase": k.phase_for(v.tz, v.now),
         "hidden": v.hidden.contains(&k.row.id),
@@ -130,8 +170,14 @@ pub async fn for_home(pool: &SqlitePool, user_id: i64, facts: &ItemFacts) -> App
         }
         out.push(summary(pool, &viewer, &k, facts).await?);
     }
-    // The nearest first: Home shows that one unless its viewer chose another.
-    out.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
+    // The most anticipated first: Home leads with it and turns through the
+    // rest. One never listed by TMDB (made by hand) counts as most.
+    out.sort_by(|a, b| {
+        let pop = |v: &Value| v["popularity"].as_f64().unwrap_or(f64::MAX);
+        pop(b)
+            .total_cmp(&pop(a))
+            .then_with(|| a["zero"].as_str().cmp(&b["zero"].as_str()))
+    });
     Ok(out)
 }
 
@@ -149,7 +195,16 @@ pub async fn list(pool: &SqlitePool, user_id: i64, admin: bool) -> AppResult<Val
         events.push(v);
     }
     events.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
-    Ok(json!({ "events": events, "all_hidden": viewer.all_hidden }))
+    // What an administrator took away, for administrators only: Undo
+    // lasts as long as its toast, and this is how one comes back after.
+    let mut removed = Vec::new();
+    if admin {
+        for k in taken_away(pool).await? {
+            removed.push(summary(pool, &viewer, &k, &facts).await?);
+        }
+        removed.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
+    }
+    Ok(json!({ "events": events, "removed": removed, "all_hidden": viewer.all_hidden }))
 }
 
 /// An event's badge, and whether this account holds it.

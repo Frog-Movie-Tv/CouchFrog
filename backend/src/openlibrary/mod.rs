@@ -210,6 +210,17 @@ async fn cached_for(
     path: &str,
     asker: &Asker<'_>,
 ) -> AppResult<Option<Value>> {
+    cached_days(state, key, path, asker, KEEP_DAYS).await
+}
+
+/// `cached_for`, kept `days` when Open Library answered.
+async fn cached_days(
+    state: &AppState,
+    key: &str,
+    path: &str,
+    asker: &Asker<'_>,
+    days: i64,
+) -> AppResult<Option<Value>> {
     if let Some(body) = kept(state, key).await? {
         return Ok((!body.is_null()).then_some(body));
     }
@@ -217,7 +228,7 @@ async fn cached_for(
     let found = get(state, path, asker).await?;
     let now = Utc::now();
     let keep = if found.is_some() {
-        chrono::Duration::days(KEEP_DAYS)
+        chrono::Duration::days(days)
     } else {
         chrono::Duration::days(1)
     };
@@ -1021,6 +1032,74 @@ pub(crate) async fn page_of_best_read(
         .and_then(|f| f["numFound"].as_i64().or_else(|| f["num_found"].as_i64()))
         .unwrap_or(0);
     Ok((docs_of(found), in_all))
+}
+
+/// What Open Library's readers logged most in the last seven days, as
+/// cards, English works only, in its order. The list is kept a day. It
+/// carries no readers or subjects, which the literature rules read (every
+/// book would be unread), so each work is read as a search document: from
+/// the index, else in one search for all the rest, which the index keeps.
+pub async fn trending(state: &AppState) -> AppResult<Vec<SearchItem>> {
+    let found = cached_days(
+        state,
+        "trending:weekly:1",
+        "/trending/weekly.json?limit=60",
+        &Asker(None),
+        1,
+    )
+    .await?;
+    let works: Vec<i64> = found
+        .as_ref()
+        .and_then(|f| f["works"].as_array())
+        .map(|w| {
+            w.iter()
+                .filter_map(|d| d["key"].as_str().and_then(|k| key_number(k, 'W')))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut docs = index::docs(&state.pool, &works).await?;
+    let missing = index::missing(&state.pool, &works).await?;
+    if !missing.is_empty() {
+        let keys: Vec<String> = missing.iter().map(|w| format!("/works/OL{w}W")).collect();
+        let q = format!("key:({})", keys.join(" OR "));
+        // Kept a day, under the works asked for: the index keeps only what
+        // a search would list, so a work it turns away (no cover, not
+        // English) stayed missing and was asked of Open Library again on
+        // every open of the tab. A failure leaves the list with what the
+        // index has, rather than no list at all.
+        let asked = missing
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(".");
+        match cached_days(
+            state,
+            &format!("trending:docs:1:{asked}"),
+            &search_path(&q, missing.len()),
+            &Asker(None),
+            1,
+        )
+        .await
+        {
+            Ok(found) => {
+                let more = docs_of(found);
+                if let Err(e) = index::keep(&state.pool, &more).await {
+                    tracing::warn!(error = %e, "books not kept in the index");
+                }
+                docs.extend(more);
+            }
+            Err(e) => tracing::warn!(error = %e, "trending books not read in full"),
+        }
+    }
+    let at = |d: &Value| {
+        d["key"]
+            .as_str()
+            .and_then(|k| key_number(k, 'W'))
+            .and_then(|w| works.iter().position(|x| *x == w))
+            .unwrap_or(usize::MAX)
+    };
+    docs.sort_by_key(at);
+    Ok(listed(&docs))
 }
 
 /// The books in a search answer, in its order, each work once.

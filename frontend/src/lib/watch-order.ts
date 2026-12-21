@@ -70,6 +70,71 @@ export function partLine(f: Franchise): string | null {
 	return here ? `Part ${here.number} of ${f.mains}` : null;
 }
 
+/** What stands either side of this title: indexes into `entries`. */
+export interface Parts {
+	before: number | null;
+	here: number;
+	next: number | null;
+}
+
+/**
+ * The part before this title and the part after it, for the strip under a
+ * title's name. On a chain they are its neighbours on the main line in
+ * release order (Dune, then Part Two, then Part Three); in a universe, the
+ * thread's nearest: the last thing to see first and the first it continues
+ * in. Null when the title stands alone (nothing before and nothing after),
+ * or is not on the main line itself: an extra's neighbours are the card's
+ * to show.
+ */
+export function partsAround(f: Franchise): Parts | null {
+	const here = f.entries.findIndex((e) => e.current);
+	if (here < 0) return null;
+	let before: number | null;
+	let next: number | null;
+	if (f.shape === 'universe') {
+		if (!f.thread) return null;
+		before = f.thread.watch_first.at(-1) ?? null;
+		next = f.thread.continues_in[0] ?? null;
+	} else {
+		if (f.entries[here].role !== 'main') return null;
+		const line = mainLine(f);
+		const at = line.indexOf(here);
+		if (at < 0) return null;
+		before = at > 0 ? line[at - 1] : null;
+		next = at + 1 < line.length ? line[at + 1] : null;
+	}
+	// A season of this very title is no other part.
+	if (before !== null && f.entries[before].this_title) before = null;
+	if (next !== null && f.entries[next].this_title) next = null;
+	if (before === null && next === null) return null;
+	return { before, here, next };
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * When a part came or comes out, as the strip says it: "31 Dec · 12 days"
+ * for one still to come this year or next, "Today", "Tomorrow", its year
+ * once it is out, and "Date to be announced" without a day. `today` is the
+ * viewer's day (YYYY-MM-DD).
+ */
+export function partWhen(e: OrderEntry, today: string): string {
+	if (!e.date || !/^\d{4}-\d{2}-\d{2}/.test(e.date)) {
+		return e.year ? String(e.year) : 'Date to be announced';
+	}
+	const day = e.date.slice(0, 10);
+	if (day < today) return day.slice(0, 4);
+	const left = Math.round(
+		(Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000
+	);
+	if (left === 0) return 'Today';
+	if (left === 1) return 'Tomorrow';
+	const short = `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+	// Further off than a year, the year says more than a count of days.
+	if (left > 365) return `${short} ${day.slice(0, 4)}`;
+	return `${short} · ${left} days`;
+}
+
 const NOUN: Record<OrderForm, string> = {
 	film: 'film',
 	series: 'series',

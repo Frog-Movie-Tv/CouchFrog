@@ -7,20 +7,23 @@
 	import { address, keepInAddress } from '#lib/address';
 	import { api } from '#lib/api';
 	import { keepShelves, lastShelves } from '#lib/bookcase';
-	import { shown, type ShelfFilter } from '#lib/books';
+	import { shown, timeLeft, titlesOn, type ShelfFilter } from '#lib/books';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import LibrarySwitch from '#lib/components/LibrarySwitch.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import NewShelf from '#lib/components/NewShelf.svelte';
+	import ShelfCard from '#lib/components/ShelfCard.svelte';
 	import ShelfRow from '#lib/components/ShelfRow.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { runtime } from '#lib/format';
+	import { plural } from '#lib/format';
 	import { shelfMenu } from '#lib/menus';
 	import { session } from '#lib/session.svelte';
 	import { moved, sortable } from '#lib/sortable';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Shelf } from '#lib/types';
+	import { uniqueBy } from '#lib/unique';
 
 	// The last answer draws at once, so Back from a shelf lands on the
 	// bookcase it left and the zoom has somewhere to go.
@@ -71,6 +74,28 @@
 	const toGo = $derived(
 		shelves.filter((s) => s.kind === 'watchlist').reduce((n, s) => n + (s.minutes?.left ?? 0), 0)
 	);
+	/** The one quiet line under the heading: only what the answer can say for sure. */
+	const summary = $derived.by(() => {
+		const titles = titlesOn(shelves);
+		return [
+			plural(shelves.length, 'shelf', 'shelves'),
+			titles ? plural(titles, 'title') : '',
+			toGo > 0 ? `${timeLeft(toGo)} left on your watchlists` : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	});
+
+	// A phone draws each shelf as a card that opens it; anything wider as a
+	// row, its covers links of their own. The tab bar's breakpoint.
+	const narrow = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px)') : null;
+	let phone = $state(narrow?.matches ?? false);
+	$effect(() => {
+		if (!narrow) return;
+		const changed = () => (phone = narrow.matches);
+		narrow.addEventListener('change', changed);
+		return () => narrow.removeEventListener('change', changed);
+	});
 
 	$effect(() => {
 		if (session.authenticated) load();
@@ -81,8 +106,8 @@
 		void api
 			.shelves()
 			.then((r) => {
-				shelves = r.shelves;
-				keepShelves(r.shelves);
+				shelves = uniqueBy(r.shelves, (s) => s.id);
+				keepShelves(shelves);
 			})
 			.catch((e) => {
 				if (!shelves.length)
@@ -151,32 +176,57 @@
 
 <div class="page">
 	<div class="page-head">
-		<div>
-			<h1>Shelves</h1>
-			{#if shelves.length}
-				<p class="sub">Your library, grouped your way.</p>
-				{#if toGo > 0}
-					<p class="to-go">
-						<Icon name="clock" size={15} /><span
-							><b>{runtime(toGo)}</b> left across your watchlists</span
-						>
-					</p>
+		<div class="lead">
+			<LibrarySwitch at="shelves" />
+			{#if shelves.length}<p class="sub">{summary}</p>{/if}
+		</div>
+		<!-- With no shelf yet the page's own invitation is the one button. -->
+		{#if loading || failed || shelves.length > 0}
+			<div class="tools">
+				{#if shelves.length > 1}
+					<div
+						class="chips filters"
+						class:off={arranging}
+						inert={arranging}
+						role="group"
+						aria-label="Show"
+					>
+						{#each FILTERS as f (f.value)}
+							{#if f.value === 'all' || counts[f.value]}
+								<button
+									class="chip"
+									class:on={filter === f.value}
+									aria-pressed={filter === f.value}
+									onclick={() => view({ show: f.value })}
+								>
+									{f.label}
+									{#if f.value === 'all'}<span class="n">{counts.all}</span>{/if}
+								</button>
+							{/if}
+						{/each}
+					</div>
+					<button
+						class="btn square"
+						class:ghost={!arranging}
+						class:primary={arranging}
+						aria-label={arranging ? 'Done' : 'Arrange'}
+						onclick={arrange}
+					>
+						<Icon name={arranging ? 'check' : 'grip'} size={16} />
+						<span class="word">{arranging ? 'Done' : 'Arrange'}</span>
+					</button>
 				{/if}
-			{/if}
-		</div>
-		<div class="actions">
-			{#if shelves.length > 1}
-				<button class="btn" class:primary={arranging} onclick={arrange}>
-					{#if arranging}<Icon name="check" size={16} /> Done{:else}<Icon name="grip" size={16} /> Arrange{/if}
-				</button>
-			{/if}
-			<!-- With no shelf yet the page's own invitation is the one button. -->
-			{#if !arranging && (loading || failed || shelves.length > 0)}
-				<button class="btn primary" onclick={() => (creating = true)}>
-					<Icon name="plus" size={16} /> New shelf
-				</button>
-			{/if}
-		</div>
+				{#if !arranging}
+					<button
+						class="btn primary square"
+						aria-label="New shelf"
+						onclick={() => (creating = true)}
+					>
+						<Icon name="plus" size={18} /> <span class="word">New shelf</span>
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	{#if loading}
@@ -188,20 +238,6 @@
 			<button class="btn primary" onclick={() => (creating = true)}>New shelf</button>
 		</Empty>
 	{:else}
-		{#if shelves.length > 1}
-			<div class="toolbar" class:off={arranging} inert={arranging}>
-				<div class="segmented" role="group" aria-label="Show">
-					{#each FILTERS as f (f.value)}
-						{#if f.value === 'all' || counts[f.value]}
-							<button class:on={filter === f.value} onclick={() => view({ show: f.value })}>
-								{f.label} <span class="n">{counts[f.value]}</span>
-							</button>
-						{/if}
-					{/each}
-				</div>
-			</div>
-		{/if}
-
 		<ol
 			class="case"
 			class:arranging
@@ -212,13 +248,29 @@
 		>
 			{#each visible as shelf, i (shelf.id)}
 				<li data-sort-item animate:flip={slide} in:rise={{ delay: 120 + i * 40 }} out:leave>
-					<ShelfRow {shelf} index={i} link={!arranging} menu={shelfMenu(shelf, load)}>
+					{#snippet grip()}
 						{#if arranging}
 							<button class="grip" data-sort-handle aria-label="Move {shelf.name}">
 								<Icon name="grip" size={16} />
 							</button>
 						{/if}
-					</ShelfRow>
+					{/snippet}
+					{#if phone}
+						<ShelfCard
+							{shelf}
+							index={i}
+							places={5}
+							ahead
+							link={!arranging}
+							menu={shelfMenu(shelf, load)}
+						>
+							{@render grip()}
+						</ShelfCard>
+					{:else}
+						<ShelfRow {shelf} index={i} link={!arranging} menu={shelfMenu(shelf, load)}>
+							{@render grip()}
+						</ShelfRow>
+					{/if}
 				</li>
 			{/each}
 			{#if visible.length === 0}
@@ -237,53 +289,53 @@
 {/if}
 
 <style>
-	.to-go {
-		display: inline-flex;
-		align-items: center;
-		gap: 9px;
-		margin: 12px 0 0;
-		padding: 6px 14px 6px 11px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
-		color: var(--text-dim);
-		font-size: 0.86rem;
+	.lead {
+		min-width: 0;
 	}
 
-	.to-go b {
-		color: var(--text);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.toolbar {
+	/* Which shelves show, then the page's two actions. */
+	.tools {
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		margin-bottom: 18px;
+		min-width: 0;
+	}
+
+	/* The page's own actions stand a little taller than a row's. */
+	.tools .btn {
+		min-height: 44px;
+	}
+
+	.tools .btn.primary {
+		padding: 0 23px;
+	}
+
+	/* The heading's row starts 40px under the bar. */
+	@media (min-width: 761px) {
+		.page-head {
+			margin-top: 8px;
+		}
+	}
+
+	.filters {
+		flex-wrap: nowrap;
+		min-width: 0;
 		transition: opacity 300ms var(--ease);
 	}
 
-	.toolbar.off {
+	.filters.off {
 		opacity: 0.35;
 	}
 
-	.toolbar .segmented {
-		min-width: 0;
-		flex: 0 1 auto;
-	}
-
 	.n {
-		color: var(--text-faint);
-		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}
 
 	/* Each shelf floats on its own ledge, with room between them. */
 	.case {
-		--case-pad: 26px;
 		list-style: none;
 		margin: 0;
-		padding: 0 var(--case-pad);
+		padding: 0;
 	}
 
 	.case > li {
@@ -296,8 +348,8 @@
 		margin-top: 26px;
 	}
 
-	.case > li:first-child {
-		padding-top: 4px;
+	.case.arranging > li + li {
+		margin-top: 18px;
 	}
 
 	.none {
@@ -306,6 +358,7 @@
 	}
 
 	.grip {
+		flex: none;
 		display: grid;
 		place-items: center;
 		width: 30px;
@@ -329,9 +382,52 @@
 		filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.55));
 	}
 
-	@media (max-width: 720px) {
-		.case {
-			--case-pad: 12px;
+	/* A phone: the heading, then one row of the chips with the two actions as
+	   squares at its end, then a card per shelf. */
+	@media (max-width: 760px) {
+		.page-head {
+			margin-bottom: 14px;
+		}
+
+		.page-head .sub {
+			display: none;
+		}
+
+		.tools {
+			flex: 1 1 100%;
+			gap: 8px;
+		}
+
+		/* The chips scroll under the squares when there are many kinds. */
+		.filters {
+			flex: 1;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+
+		.filters::-webkit-scrollbar {
+			display: none;
+		}
+
+		.filters .chip {
+			flex: none;
+		}
+
+		.tools:not(:has(.filters)) {
+			justify-content: flex-end;
+		}
+
+		.tools .square {
+			flex: none;
+			padding-inline: 0;
+		}
+
+		.square .word {
+			display: none;
+		}
+
+		.case > li + li {
+			margin-top: 14px;
 		}
 	}
 </style>

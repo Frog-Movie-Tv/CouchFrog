@@ -3,7 +3,7 @@
 //! AniList's list entries as plain values.
 
 use crate::timing::Timed;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
@@ -14,8 +14,20 @@ use crate::config::AniListClient;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// AniList allows 30 requests a minute at the moment; stay under it.
+/// AniList allows 30 requests a minute at the moment, counted over the
+/// minute, not spaced. Frog counts its own and stops short of that.
+const PER_MINUTE: usize = 26;
+
+/// What everything nobody is waiting on may use of it (syncs, scores, air
+/// times, watch orders), so a search always finds room.
+const UNHURRIED_PER_MINUTE: usize = 18;
+
+/// Two unhurried calls are also kept this far apart, so a long sync never
+/// spends its minute in one burst.
 const SPACING: Duration = Duration::from_millis(2_100);
+
+/// The stretch AniList counts over.
+const MINUTE: Duration = Duration::from_secs(60);
 
 /// Tries of one request before it counts as failed.
 const ATTEMPTS: u32 = 4;
@@ -32,7 +44,63 @@ const SIGNED_OUT: &str = concat!(
     " out. Connect it again in Settings."
 );
 
-static GATE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new(None);
+static GATE: tokio::sync::Mutex<Pace> = tokio::sync::Mutex::const_new(Pace::new());
+
+/// When Frog last asked AniList. Until 2026-12-19 every call waited
+/// `SPACING` behind the one before, a search included: three names typed
+/// 300 ms apart answered after 1.4, 3.2 and 3.5 s, the last too late to
+/// show its manga at all.
+struct Pace {
+    /// Every call of the last minute, oldest first.
+    sent: VecDeque<Instant>,
+    /// The last call nobody was waiting on.
+    unhurried: Option<Instant>,
+}
+
+impl Pace {
+    const fn new() -> Self {
+        Pace {
+            sent: VecDeque::new(),
+            unhurried: None,
+        }
+    }
+
+    /// How long a call must still wait at `now`; nothing means it goes, and
+    /// is counted. A hurried call (someone is looking at the page) waits
+    /// only when the minute is full.
+    fn wait(&mut self, now: Instant, hurried: bool) -> Duration {
+        while self
+            .sent
+            .front()
+            .is_some_and(|at| now.duration_since(*at) >= MINUTE)
+        {
+            self.sent.pop_front();
+        }
+        let room = if hurried {
+            PER_MINUTE
+        } else {
+            UNHURRIED_PER_MINUTE
+        };
+        if self.sent.len() >= room {
+            // Room comes when the call `room` from the end leaves the minute.
+            let frees = self.sent[self.sent.len() - room] + MINUTE;
+            return frees
+                .saturating_duration_since(now)
+                .max(Duration::from_millis(1));
+        }
+        if !hurried {
+            if let Some(at) = self.unhurried {
+                let wait = SPACING.saturating_sub(now.duration_since(at));
+                if !wait.is_zero() {
+                    return wait;
+                }
+            }
+            self.unhurried = Some(now);
+        }
+        self.sent.push_back(now);
+        Duration::ZERO
+    }
+}
 
 pub struct Api<'a> {
     pub http: &'a reqwest::Client,
@@ -141,6 +209,42 @@ impl<'a> Api<'a> {
     /// unreadable answer is tried again with backoff, a few times at most. A
     /// refused token is not retried: it needs the person to connect again.
     pub async fn graphql(&self, token: &str, query: &str, variables: Value) -> AppResult<Value> {
+        self.ask(token, query, variables, false).await
+    }
+
+    /// The same call for a page someone is looking at, such as a search: it
+    /// goes at once while the minute has room, ahead of whatever is paced.
+    pub async fn graphql_now(
+        &self,
+        token: &str,
+        query: &str,
+        variables: Value,
+    ) -> AppResult<Value> {
+        self.ask(token, query, variables, true).await
+    }
+
+    /// Waits for this call's turn. The gate is not held while waiting, so a
+    /// hurried call passes the paced ones.
+    async fn turn(&self, hurried: bool) {
+        if !self.is_live() {
+            return;
+        }
+        loop {
+            let wait = GATE.lock().await.wait(Instant::now(), hurried);
+            if wait.is_zero() {
+                return;
+            }
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    async fn ask(
+        &self,
+        token: &str,
+        query: &str,
+        variables: Value,
+        hurried: bool,
+    ) -> AppResult<Value> {
         // AniList is a source, never a destination. Every call in Frog comes
         // through here, so this one check holds for all of them.
         if !is_read(query) {
@@ -151,18 +255,7 @@ impl<'a> Api<'a> {
         }
         let mut last_error = String::from("no answer");
         for attempt in 0..ATTEMPTS {
-            {
-                let mut last = GATE.lock().await;
-                if self.is_live() {
-                    if let Some(at) = *last {
-                        let wait = SPACING.saturating_sub(at.elapsed());
-                        if !wait.is_zero() {
-                            tokio::time::sleep(wait).await;
-                        }
-                    }
-                }
-                *last = Some(Instant::now());
-            }
+            self.turn(hurried).await;
 
             let mut req = self.http.post(&self.client.api_url);
             // No token is a public read, such as a search.
@@ -525,6 +618,36 @@ fn is_read(document: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_goes_at_once_and_paced_work_leaves_it_room() {
+        let start = Instant::now();
+        let mut pace = Pace::new();
+        // Three names typed in a row: none waits on the one before.
+        for step in 0..3 {
+            let now = start + Duration::from_millis(300 * step);
+            assert_eq!(pace.wait(now, true), Duration::ZERO);
+        }
+        // Paced work goes once, then keeps its distance.
+        let now = start + Duration::from_secs(1);
+        assert_eq!(pace.wait(now, false), Duration::ZERO);
+        assert_eq!(pace.wait(now, false), SPACING);
+        // It stops at its share of the minute, and a search still goes.
+        let mut now = now;
+        while pace.sent.len() < UNHURRIED_PER_MINUTE {
+            now += SPACING;
+            assert_eq!(pace.wait(now, false), Duration::ZERO);
+        }
+        now += SPACING;
+        assert!(pace.wait(now, false) > Duration::ZERO);
+        assert_eq!(pace.wait(now, true), Duration::ZERO);
+        // The whole minute is never more than AniList's count allows.
+        while pace.wait(now, true).is_zero() {}
+        assert_eq!(pace.sent.len(), PER_MINUTE);
+        // A minute after the first call there is room again.
+        let later = start + MINUTE;
+        assert_eq!(pace.wait(later, true), Duration::ZERO);
+    }
 
     #[test]
     fn only_reads_reach_anilist() {

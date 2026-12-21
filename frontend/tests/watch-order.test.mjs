@@ -10,6 +10,8 @@ import {
 	inFranchise,
 	markOf,
 	partLine,
+	partsAround,
+	partWhen,
 	progress,
 	rows,
 	standing
@@ -201,4 +203,56 @@ test('a chain says which part this is and how far you are', () => {
 	]);
 	assert.deepEqual(standing(f), ['Part 2 of 2', '1 spin-off', "You've watched 1"]);
 	assert.deepEqual(cardEntries(f), [0, 1, 2]);
+});
+
+test('a part names what goes before it and what comes next', () => {
+	const f = franchise([
+		entry('Dune', { watched: true }),
+		entry('Dune: Part Two', { current: true }),
+		entry('Dune: Part Three', { date: '2026-12-31' })
+	]);
+	const parts = partsAround(f);
+	assert.deepEqual(parts, { before: 0, here: 1, next: 2 });
+	assert.equal(
+		partsAround(franchise([entry('Dune', { current: true }), entry('Dune: Part Two')])).before,
+		null
+	);
+});
+
+test('a title alone, an extra, or a season of itself has no parts strip', () => {
+	assert.equal(partsAround(franchise([entry('Oppenheimer', { current: true })])), null);
+	const extra = franchise([
+		entry('One Piece'),
+		entry('One Piece Film: Red', { role: 'spin-off', current: true })
+	]);
+	assert.equal(partsAround(extra), null);
+	const seasons = franchise([
+		entry('Season 1', { this_title: true }),
+		entry('Season 2', { current: true })
+	]);
+	assert.equal(partsAround(seasons), null);
+});
+
+test('in a universe the strip follows the thread', () => {
+	const f = franchise(
+		[
+			entry('Black Widow'),
+			entry('Hawkeye', { current: true }),
+			entry('Echo'),
+			entry('Thunderbolts*')
+		],
+		{ shape: 'universe', thread: { watch_first: [0], continues_in: [2, 3], nearest: false } }
+	);
+	assert.deepEqual(partsAround(f), { before: 0, here: 1, next: 2 });
+});
+
+test('a part says its day while it is still to come, its year after', () => {
+	const today = '2026-12-19';
+	assert.equal(partWhen(entry('a', { date: '2026-12-31' }), today), '31 Dec · 12 days');
+	assert.equal(partWhen(entry('a', { date: '2026-12-19' }), today), 'Today');
+	assert.equal(partWhen(entry('a', { date: '2026-12-20' }), today), 'Tomorrow');
+	assert.equal(partWhen(entry('a', { date: '2024-03-01', year: 2024 }), today), '2024');
+	assert.equal(partWhen(entry('a', { date: '2028-07-04' }), today), '4 Jul 2028');
+	assert.equal(partWhen(entry('a', { year: 2027 }), today), '2027');
+	assert.equal(partWhen(entry('a'), today), 'Date to be announced');
 });

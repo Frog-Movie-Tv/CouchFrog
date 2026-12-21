@@ -3,6 +3,8 @@ import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
+	VolumeSets,
+	FreshBadge,
 	TitleMerge,
 	Rewind,
 	Keepers,
@@ -160,8 +162,19 @@ const get = <T>(path: string, signal?: AbortSignal) =>
 
 /** A request called off because a newer one replaced it: not an error. */
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+/** Writes that can earn a badge: a watch, a read, a status, a library change. */
+const EARNS = /\/(history|episodes|chapters|library|seasons|diary|rate)\b/;
+
+/** Told after a write that can earn a badge (`inbox.soon`). */
+export const afterEarning: { run: (() => void) | null } = { run: null };
+
 const send = <T>(method: string, path: string, body?: unknown) =>
-	request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+	request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }).then(
+		(answer) => {
+			if (method !== 'GET' && EARNS.test(path)) afterEarning.run?.();
+			return answer;
+		}
+	);
 
 /** One step down for each size, used when data saver is on. */
 const SMALLER: Record<string, string> = {
@@ -222,6 +235,9 @@ export interface LibraryAnswer {
 	genres: string[];
 	/** Your own library only: how many have new episodes (the New chip). */
 	fresh?: number;
+	/** Your own library only, counted here: what each kind and genre would show. */
+	kindCounts?: Record<string, number>;
+	genreCounts?: Record<string, number>;
 }
 
 export interface LibraryQuery {
@@ -543,14 +559,19 @@ export const api = {
 	scores: (id: number) => get<TitleScores>(`/api/t/${id}/scores`),
 	keepers: (id: number) => get<Keepers>(`/api/t/${id}/keepers`),
 	episodeScores: (id: number) => get<{ seasons: ScoreSeason[] }>(`/api/t/${id}/episode-scores`),
-	trending: (list: 'trending' | 'top' = 'trending', page = 1) =>
+	/** Before anything is typed: films and shows, or `kind`'s own list. */
+	trending: (list: 'trending' | 'top' = 'trending', page = 1, kind?: 'manga' | 'books') =>
 		get<{ results: SearchItem[]; next_page?: number | null }>(
-			`/api/discover/trending${qs({ list: list === 'top' ? 'top' : undefined, page: page > 1 ? page : undefined })}`
+			`/api/discover/trending${qs({ list: list === 'top' ? 'top' : undefined, page: page > 1 ? page : undefined, kind })}`
 		),
 	/** People, studios, characters and manga; it asks AniList, which takes
 	 *  one call at a time, so it is asked once typing pauses (`MORE_PAUSE`). */
 	searchMore: (q: string, signal?: AbortSignal) =>
 		get<MoreResults>(`/api/search/more${qs({ q })}`, signal),
+	/** Manga alone, asked beside `searchMore`: AniList answers well before
+	 *  the people and studios that request also waits for. */
+	searchManga: (q: string, signal?: AbortSignal) =>
+		get<{ manga: SearchItem[] }>(`/api/search/manga${qs({ q })}`, signal),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
 	 *  Open Library is asked too. `pending` says more is on its way, and
@@ -561,6 +582,12 @@ export const api = {
 			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
 			signal
 		),
+	/** Comics and graphic novels by name, from Hardcover: collected editions,
+	 *  a named series in reading order. `pending` while it is still asked. */
+	searchComics: (q: string, signal?: AbortSignal) =>
+		get<{ comics: SearchItem[]; pending?: boolean }>(`/api/search/comics${qs({ q })}`, signal),
+	/** A manga's collected volumes, one set per edition (Deluxe, Omnibus…). */
+	volumes: (id: number) => get<VolumeSets>(`/api/t/${id}/volumes`),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 
@@ -594,23 +621,16 @@ export const api = {
 	/** The confetti played here; `first` is false when another device played it. */
 	eventSeen: (slug: string) =>
 		send<{ first: boolean }>('POST', `/api/events/${encodeURIComponent(slug)}/seen`, {}),
-	adminEvents: () => get<{ events: EventSummary[] }>('/api/admin/events'),
+	adminEvents: () => get<{ events: EventSummary[]; removed?: EventSummary[] }>('/api/admin/events'),
 	setEventOn: (slug: string, on: boolean) =>
 		send<{ on: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/state`, { on }),
 	pinEvent: (slug: string, at: string | null) =>
 		send<{ pinned: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/pin`, { at }),
 	/** An event from a title: Frog's own id, or a search result's provider id. */
-	makeEvent: (body: {
-		title_id?: number;
-		kind?: string;
-		tmdb_id?: number | null;
-		anilist_id?: number | null;
-		name?: string;
-		day?: string;
-		season?: number;
-	}) => send<{ slug: string }>('POST', '/api/admin/events', body),
 	removeEvent: (slug: string) =>
 		send<{ removed: boolean }>('DELETE', `/api/admin/events/${encodeURIComponent(slug)}`),
+	restoreEvent: (slug: string) =>
+		send<{ removed: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/restore`),
 	/** Everyone's activity, all of it, a page before `before` at a time. */
 	allActivity: (before?: string | null, who: 'everyone' | 'following' = 'everyone') =>
 		get<{ items: ActivityItem[]; next: string | null }>(
@@ -667,7 +687,9 @@ export const api = {
 	reorderShelf: (id: number, titleIds: number[]) =>
 		send<{ ok: true }>('PUT', `/api/shelves/${id}/items/order`, { title_ids: titleIds }),
 	titleShelves: (titleId: number) =>
-		get<{ shelves: { id: number; name: string; on: boolean }[] }>(`/api/t/${titleId}/shelves`),
+		get<{ shelves: { id: number; name: string; on: boolean; count?: number }[] }>(
+			`/api/t/${titleId}/shelves`
+		),
 	notifications: (before?: number) =>
 		get<{
 			items: Notice[];
@@ -675,7 +697,7 @@ export const api = {
 			for_you: Recommendation[] | null;
 			unread: number;
 		}>(`/api/notifications${before ? `?before=${before}` : ''}`),
-	unread: () => get<{ unread: number }>('/api/notifications/unread'),
+	unread: () => get<{ unread: number; badge: FreshBadge | null }>('/api/notifications/unread'),
 	/** Off the page: one, or every one. Undo puts them back by id. */
 	removeNotice: (id: number) =>
 		send<{ ids: number[]; unread: number }>('DELETE', `/api/notifications/${id}`),

@@ -29,7 +29,7 @@
 
 	const FEATURES = [
 		{
-			icon: 'film',
+			icon: 'check',
 			title: 'Track everything',
 			text: 'Films, shows, anime, manga and books in one library. Tick an episode the moment it ends.'
 		},
@@ -44,24 +44,24 @@
 			text: 'Every episode this week, at the time it airs where you are.'
 		},
 		{
-			icon: 'chart',
+			icon: 'star',
 			title: 'Stats',
 			text: 'Hours watched, favourite genres, streaks, and a year in review.'
 		}
 	] as const;
 
-	const KINDS = [
-		{ id: 'all', label: 'All' },
-		{ id: 'movies', label: 'Films' },
-		{ id: 'shows', label: 'Shows' },
-		{ id: 'anime', label: 'Anime' },
-		{ id: 'manga', label: 'Manga' },
-		{ id: 'books', label: 'Books' }
-	] as const;
+	/** Where a row's "See all" leads: Search, before anything is typed, lists
+	 *  the same titles for that kind and goes on past the row's eighteen. */
+	const ALL: Record<string, string> = {
+		'trending-films': '/search?type=movies',
+		'trending-shows': '/search?type=shows',
+		'season-anime': '/search?type=anime',
+		'popular-manga': '/search?type=manga',
+		'all-time': '/search?list=top'
+	};
 
 	let rows = $state<FrontRow[] | null>(null);
 	let q = $state('');
-	let kind = $state<(typeof KINDS)[number]['id']>('all');
 
 	$effect(() => {
 		api
@@ -72,12 +72,8 @@
 
 	function search(e: SubmitEvent) {
 		e.preventDefault();
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and read here, never state
-		const params = new URLSearchParams();
-		if (q.trim()) params.set('q', q.trim());
-		if (kind !== 'all') params.set('type', kind);
-		const query = params.toString();
-		void goto(query ? `/search?${query}` : '/search');
+		const words = q.trim();
+		void goto(words ? `/search?q=${encodeURIComponent(words)}` : '/search');
 	}
 </script>
 
@@ -87,7 +83,8 @@
 
 <div class="landing">
 	<section class="hero">
-		<Logo size={64} word />
+		<!-- A phone's Home has the name at its top left already (the layout's). -->
+		<span class="name"><Logo size={52} word /></span>
 		{#if written}
 			<div class="written" {@attach place}></div>
 		{:else}
@@ -97,39 +94,33 @@
 			Tick off episodes, never miss a premiere, and see what your friends are watching. Free, with
 			no ads.
 		</p>
+		<div class="start">
+			<a class="btn primary large" href="/signup">Create account</a>
+			<a class="btn large" href="/login">Sign in</a>
+		</div>
 	</section>
 
 	<ul class="features">
 		{#each FEATURES as f (f.title)}
-			<li class="card feature">
-				<span class="icon"><Icon name={f.icon} size={24} /></span>
+			<li class="feature">
+				<Icon name={f.icon} size={24} />
 				<strong>{f.title}</strong>
 				<p>{f.text}</p>
 			</li>
 		{/each}
 	</ul>
 
-	<form class="find card" role="search" onsubmit={search}>
+	<form class="find" role="search" onsubmit={search}>
 		<label class="box">
 			<Icon name="search" size={18} />
 			<input
 				type="search"
+				enterkeyhint="search"
 				placeholder="Search films, shows, anime, manga and books"
 				aria-label="Search {NAME}"
 				bind:value={q}
 			/>
 		</label>
-		<div class="segmented" role="radiogroup" aria-label="What to search">
-			{#each KINDS as k (k.id)}
-				<button
-					type="button"
-					role="radio"
-					aria-checked={kind === k.id}
-					class:on={kind === k.id}
-					onclick={() => (kind = k.id)}>{k.label}</button
-				>
-			{/each}
-		</div>
 		<button class="btn primary" type="submit">Search</button>
 	</form>
 
@@ -142,6 +133,11 @@
 				<Later>
 					{#snippet waiting()}<RailSkeleton />{/snippet}
 					<Rail title={row.name}>
+						{#snippet action()}
+							{#if ALL[row.id]}
+								<a class="all" href={ALL[row.id]} aria-label="See all: {row.name}">See all</a>
+							{/if}
+						{/snippet}
 						{#each uniqueBy(row.items, titleKey) as item (titleKey(item))}
 							<Poster
 								kind={item.kind}
@@ -158,31 +154,43 @@
 		{/if}
 	</div>
 
-	<section class="join card">
+	<section class="join">
 		<strong>Your couch is waiting.</strong>
-		<a class="btn primary" href="/signup">Sign up free</a>
+		<a class="btn primary" href="/signup">Create account</a>
 	</section>
 </div>
 
 <style>
+	/* The frame's column: 1280 wide in a 1440 screen, 36px under the bar. */
 	.landing {
 		display: grid;
 		/* A rail is as wide as all its cards; the column holds it to the page. */
 		grid-template-columns: minmax(0, 1fr);
-		gap: 36px;
-		padding: 24px var(--page-pad) 12px;
-		max-width: 1400px;
+		gap: 22px;
+		max-width: 1440px;
 		margin: 0 auto;
+		padding: calc(var(--header-h) + 36px) var(--page-pad) 12px;
 	}
 
-	/* The bar floats over the top of the page, so the hero starts well below
-	   it: the bar's logo and the hero's never read as a pair. */
 	.hero {
 		display: grid;
 		justify-items: center;
 		gap: 14px;
-		padding: 88px 0 8px;
 		text-align: center;
+	}
+
+	.name {
+		display: block;
+		line-height: 0;
+	}
+
+	/* The wordmark at the frame's 34px beside a 52px frog. */
+	.name :global(.logo) {
+		gap: 11px;
+	}
+
+	.name :global(.word) {
+		font-size: 2.125rem;
 	}
 
 	/* The heading itself is `.front-title` in app.css. */
@@ -192,10 +200,24 @@
 
 	.pitch {
 		margin: 0;
-		max-width: 52ch;
+		max-width: 760px;
 		color: var(--text-dim);
-		font-size: 1.05rem;
-		text-wrap: balance;
+		font-size: 1.0625rem;
+		line-height: 25px;
+	}
+
+	.start {
+		display: flex;
+		justify-content: center;
+		gap: 12px;
+	}
+
+	.start .btn {
+		min-width: 130px;
+	}
+
+	.start .primary {
+		min-width: 190px;
 	}
 
 	.features {
@@ -203,112 +225,104 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		/* Four across, two by two, or one above another: never three and one. */
+		/* Four across, two by two, or one above another: never three and one.
+		   Each is as tall as its own words. */
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+		align-items: start;
 		gap: 16px;
 	}
 
-	@media (max-width: 1100px) {
-		.features {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-
-	@media (max-width: 560px) {
-		.features {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	/* The four features lift off the page: a lit edge, the accent glowing in
-	   one corner and a little rise under the pointer. */
 	.feature {
-		position: relative;
 		display: grid;
-		align-content: start;
-		gap: 8px;
-		padding: 24px;
-		overflow: hidden;
-		border-color: var(--line-strong);
-		background:
-			radial-gradient(120% 90% at 0% 0%, var(--accent-soft), transparent 60%), var(--bg-elev);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-2);
-		transition:
-			transform var(--fast) var(--ease),
-			border-color var(--fast) var(--ease);
+		justify-items: start;
+		gap: 6px;
+		padding: 18px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 	}
 
-	.feature:hover {
-		transform: translateY(-3px);
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+	.feature :global(.icon) {
+		color: var(--accent-tint);
 	}
 
 	.feature strong {
-		font-size: 1.08rem;
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 19px;
 	}
 
-	.features .icon {
-		display: grid;
-		place-items: center;
-		width: 46px;
-		height: 46px;
-		margin-bottom: 8px;
-		border-radius: 14px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		box-shadow: 0 8px 20px -8px var(--accent);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.feature:hover {
-			transform: none;
-		}
-	}
-
-	.features p {
+	.feature p {
 		margin: 0;
 		color: var(--text-dim);
-		font-size: 0.92rem;
-		line-height: 1.45;
+		font-size: 0.8125rem;
+		line-height: 19px;
 	}
 
 	.find {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px;
-		padding: 12px;
+		gap: 12px;
 	}
 
 	.box {
-		flex: 1 1 260px;
+		flex: 1;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 		min-width: 0;
-		padding: 0 12px;
+		height: 46px;
+		padding: 0 14px;
+		border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
 		border-radius: var(--radius-sm);
 		background: var(--bg-elev-2);
-		color: var(--text-dim);
+		color: var(--text-faint);
+	}
+
+	.box:focus-within {
+		border-color: color-mix(in srgb, var(--accent) 80%, transparent);
 	}
 
 	.box input {
 		flex: 1;
 		min-width: 0;
-		height: 42px;
+		height: 100%;
 		border: 0;
 		background: none;
 		color: var(--text);
 		font: inherit;
+		font-size: 0.9375rem;
+		text-overflow: ellipsis;
 		outline: none;
+	}
+
+	.box input::placeholder {
+		color: var(--text-faint);
+	}
+
+	.find .btn {
+		min-width: 108px;
+		min-height: 46px;
 	}
 
 	.rows {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 28px;
+	}
+
+	/* A row's heading at the frame's size, whatever a rail's own is. */
+	.rows :global(.section-head h2) {
+		font-size: 1.375rem;
+	}
+
+	.all {
+		color: var(--accent);
+		font-size: 0.8125rem;
+		font-weight: 600;
+	}
+
+	.all:hover {
+		text-decoration: underline;
 	}
 
 	.join {
@@ -317,22 +331,113 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 20px 24px;
+		padding: 16px 18px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 	}
 
 	.join strong {
-		font-family: var(--font-display);
-		font-size: 1.25rem;
+		font-size: 1rem;
+		font-weight: 600;
 	}
 
+	@media (max-width: 1100px) {
+		.features {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: stretch;
+		}
+	}
+
+	/* A phone: everything from the left edge, under the name the layout
+	   draws at the top, and the search field before the four features. */
 	@media (max-width: 760px) {
-		.hero {
-			padding-top: 64px;
+		.landing {
+			gap: 12px;
+			padding-top: calc(var(--header-h) + 54px);
 		}
 
-		.find .segmented {
-			overflow-x: auto;
-			max-width: 100%;
+		.hero {
+			justify-items: stretch;
+			gap: 12px;
+			text-align: left;
+		}
+
+		.name {
+			display: none;
+		}
+
+		.pitch {
+			font-size: 0.875rem;
+			line-height: 20px;
+		}
+
+		.start {
+			display: grid;
+			grid-template-columns: 10fr 7fr;
+			gap: 10px;
+		}
+
+		.start .btn {
+			min-width: 0;
+			min-height: 46px;
+			padding: 0 10px;
+			font-size: 0.875rem;
+		}
+
+		.find {
+			order: -1;
+		}
+
+		.hero {
+			order: -2;
+		}
+
+		/* Search is the keyboard's own key here. */
+		.find .btn {
+			display: none;
+		}
+
+		.box input {
+			font-size: 0.875rem;
+		}
+
+		.features {
+			gap: 10px;
+		}
+
+		.feature {
+			padding: 12px;
+		}
+
+		.rows :global(.section-head h2) {
+			font-size: 1.125rem;
+		}
+
+		/* A phone's row is swiped; Search is a tab away. */
+		.all {
+			display: none;
+		}
+
+		.feature :global(.icon) {
+			width: 20px;
+			height: 20px;
+		}
+
+		.feature strong {
+			font-size: 0.875rem;
+			line-height: 17px;
+		}
+
+		/* Three lines each, so the four stay one size. */
+		.feature p {
+			display: -webkit-box;
+			overflow: hidden;
+			font-size: 0.75rem;
+			line-height: 16px;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
 		}
 	}
 </style>

@@ -154,13 +154,13 @@ async function signedIn(viewport, extra = {}) {
 	);
 	const tabs = page.locator('nav.tabs');
 	const labels = (await tabs.locator('small').allTextContents()).map((t) => t.trim());
-	check('the tab bar ends with More', labels.at(-1) === 'More', labels.join(' · '));
-	await tabs.getByRole('button', { name: /More/ }).click();
-	const sheet = page.getByRole('menu', { name: 'More' });
+	check('the tab bar ends with You', labels.at(-1) === 'You', labels.join(' · '));
+	await tabs.getByRole('button', { name: 'You', exact: true }).click();
+	const sheet = page.getByRole('menu', { name: 'You' });
 	await sheet.waitFor();
 	const items = (await sheet.getByRole('menuitem').allTextContents()).map((t) => t.trim());
-	for (const want of ['Stats', 'Settings', 'Import & export', 'About']) {
-		check(`More offers ${want}`, items.includes(want));
+	for (const want of ['Stats', 'Settings', 'Import', 'About']) {
+		check(`You offers ${want}`, items.includes(want));
 	}
 	await page.screenshot({ path: join(out, '3-more-sheet-375.png') });
 	await sheet.getByRole('menuitem', { name: 'Stats' }).click();

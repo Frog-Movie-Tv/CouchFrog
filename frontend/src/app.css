@@ -41,23 +41,23 @@
 	color-scheme: dark;
 
 	--bg: #05060b;
-	--room-1: rgba(64, 120, 255, 0.4);
-	--room-2: rgba(170, 92, 255, 0.3);
-	--room-3: rgba(40, 190, 170, 0.24);
-	--bg-elev: rgba(40, 42, 54, 0.4);
-	--bg-elev-2: rgba(72, 74, 90, 0.36);
-	--bg-hover: rgba(110, 112, 130, 0.34);
-	--bg-float: rgba(27, 28, 37, 0.98);
-	--bg-bar: rgba(22, 23, 31, 0.74);
-	--seg-on: rgba(128, 130, 148, 0.42);
+	--room-1: rgba(64, 120, 255, 0.28);
+	--room-2: rgba(170, 92, 255, 0.22);
+	--room-3: rgba(40, 190, 170, 0);
+	--bg-elev: rgba(255, 255, 255, 0.05);
+	--bg-elev-2: rgba(255, 255, 255, 0.07);
+	--bg-hover: rgba(255, 255, 255, 0.1);
+	--bg-float: rgb(27, 28, 37);
+	--bg-bar: rgba(22, 23, 31, 0.8);
+	--seg-on: rgba(255, 255, 255, 0.16);
 	--shine: rgba(255, 255, 255, 0.04);
 	--scrim: rgba(3, 4, 8, 0.6);
 
 	--text: #f5f5f7;
 	--text-dim: #c3c3cc;
 	--text-faint: #9a9aa6;
-	--line: rgba(255, 255, 255, 0.11);
-	--line-strong: rgba(255, 255, 255, 0.2);
+	--line: rgba(255, 255, 255, 0.07);
+	--line-strong: rgba(255, 255, 255, 0.14);
 
 	--accent: #9580f2;
 	--accent-ink: #ffffff;
@@ -66,6 +66,20 @@
 	   white on it at 3.2:1; a quarter deeper, a label reads at 5.2:1. */
 	--accent-deepen: 25%;
 	--accent-soft: rgba(149, 128, 242, 0.2);
+	/* The accent as words on the page: a tinted button's label, a tag. */
+	--accent-tint: color-mix(in srgb, var(--accent) 41%, #fff);
+	/* A ring button's edge, and a chip's a little fainter. */
+	--ring: color-mix(in srgb, var(--accent) 38%, transparent);
+	--ring-chip: color-mix(in srgb, var(--accent) 32%, transparent);
+	/* A filled button, a chosen chip, a switch that is on. */
+	--fill: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+	/* A round or square button standing on a picture. */
+	--on-picture: rgba(5, 6, 11, 0.5);
+	--on-picture-line: rgba(255, 255, 255, 0.2);
+	/* The phone's tab bar: nearly solid, since pages scroll under it. */
+	--bg-tabs: color-mix(in srgb, var(--bg-bar) 45%, var(--bg-float));
+	/* Red as words on a menu: softer than a warning's. */
+	--bad-soft: color-mix(in srgb, var(--bad) 62%, var(--text));
 
 	--good: #32d74b;
 	--warn: #ffb340;
@@ -80,9 +94,11 @@
 	--status-planned: #ad8fdc;
 	--status-paused: #d9a65c;
 	--status-dropped: #dc7f78;
+	/* What a status label writes on its colour. */
+	--status-on: #0b0b10;
 
 	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-	--shadow-2: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+	--shadow-2: 0 10px 24px rgba(0, 0, 0, 0.5);
 	--shadow-3: 0 40px 80px -28px rgba(0, 0, 0, 0.85);
 
 	/* --- the light behind the page, from the theme's three glows -------- */
@@ -92,15 +108,26 @@
 		radial-gradient(70vmax 56vmax at 70% 108%, var(--room-3), transparent 62%), var(--bg);
 
 	/* --- shape, type and motion, all adjustable in Settings ----------- */
-	--radius: 22px;
+	--radius: 20px;
 	--radius-sm: 14px;
-	--radius-lg: 30px;
+	--radius-lg: 28px;
 	--radius-pill: 999px;
+	/* A button's corners: a rounded square, not a pill. */
+	--radius-btn: 12px;
+	/* What a control opens (a dropdown, a score, a date, a colour, a shelf):
+	   over every page, sheet and dialog (those stop at 301), since it can be
+	   opened from inside any of them. */
+	--layer-popup: 320;
+	--layer-popup-scrim: 319;
 
 	--gap: 16px;
-	--page-pad: 32px;
-	/* The bar floats 14px down from the top, so pages start below it. */
-	--header-h: 84px;
+	/* 1280 of content on a 1440 screen. */
+	--page-pad: 80px;
+	/* The top bar's height: pages start under it. A phone has no bar. */
+	--header-h: 68px;
+	/* The one size of a square icon button on a phone, and its place: 44,
+	   the least a finger hits surely (the drawing's 42 was under it). */
+	--tap: 44px;
 	/* --poster-size is the Poster size setting; each screen scales it. */
 	--poster-min: var(--poster-size, 132px);
 
@@ -146,6 +173,8 @@
 	color-scheme: light;
 
 	--brand-frog: #2f7d46;
+	--accent-tint: var(--accent);
+	--on-picture: rgba(5, 6, 11, 0.5);
 
 	--bg: #eef1f7;
 	--room-1: rgba(120, 170, 255, 0.55);
@@ -154,7 +183,7 @@
 	--bg-elev: rgba(255, 255, 255, 0.5);
 	--bg-elev-2: rgba(255, 255, 255, 0.46);
 	--bg-hover: color-mix(in srgb, var(--accent) 11%, rgba(255, 255, 255, 0.9));
-	--bg-float: rgba(250, 250, 253, 0.98);
+	--bg-float: rgb(250, 250, 253);
 	--bg-bar: rgba(250, 251, 255, 0.78);
 	--seg-on: #ffffff;
 	--shine: rgba(255, 255, 255, 0.5);
@@ -181,10 +210,19 @@
 	--status-planned: #8944c8;
 	--status-paused: #9a5b00;
 	--status-dropped: #c9302c;
+	--status-on: #ffffff;
 
 	--shadow-1: 0 1px 2px rgba(30, 40, 80, 0.12);
 	--shadow-2: 0 18px 40px -18px rgba(30, 40, 80, 0.28);
 	--shadow-3: 0 40px 80px -30px rgba(30, 40, 80, 0.35);
+}
+
+/* Two of Glass's own fills, which the other themes work out from theirs. */
+:root:not([data-theme]),
+:root[data-theme='glass'],
+[data-theme-preview='glass'] {
+	--bg-tabs: rgba(23, 24, 32, 0.94);
+	--bad-soft: #ff9aa8;
 }
 
 /* Glass's colours again, for a preview of it drawn inside another theme
@@ -194,21 +232,21 @@
 	color-scheme: dark;
 	--brand-frog: #6cc46b;
 	--bg: #05060b;
-	--room-1: rgba(64, 120, 255, 0.4);
-	--room-2: rgba(170, 92, 255, 0.3);
-	--room-3: rgba(40, 190, 170, 0.24);
-	--bg-elev: rgba(40, 42, 54, 0.4);
-	--bg-elev-2: rgba(72, 74, 90, 0.36);
-	--bg-hover: rgba(110, 112, 130, 0.34);
-	--bg-float: rgba(27, 28, 37, 0.98);
-	--bg-bar: rgba(22, 23, 31, 0.74);
-	--seg-on: rgba(128, 130, 148, 0.42);
+	--room-1: rgba(64, 120, 255, 0.28);
+	--room-2: rgba(170, 92, 255, 0.22);
+	--room-3: rgba(40, 190, 170, 0);
+	--bg-elev: rgba(255, 255, 255, 0.05);
+	--bg-elev-2: rgba(255, 255, 255, 0.07);
+	--bg-hover: rgba(255, 255, 255, 0.1);
+	--bg-float: rgb(27, 28, 37);
+	--bg-bar: rgba(22, 23, 31, 0.8);
+	--seg-on: rgba(255, 255, 255, 0.16);
 	--shine: rgba(255, 255, 255, 0.04);
 	--text: #f5f5f7;
 	--text-dim: #c3c3cc;
 	--text-faint: #9a9aa6;
-	--line: rgba(255, 255, 255, 0.11);
-	--line-strong: rgba(255, 255, 255, 0.2);
+	--line: rgba(255, 255, 255, 0.07);
+	--line-strong: rgba(255, 255, 255, 0.14);
 	--accent: #9580f2;
 	--accent-ink: #ffffff;
 	--accent-deepen: 25%;
@@ -241,7 +279,7 @@
 	--bg-elev: rgba(30, 62, 54, 0.42);
 	--bg-elev-2: rgba(52, 92, 80, 0.38);
 	--bg-hover: rgba(80, 130, 112, 0.34);
-	--bg-float: rgba(13, 30, 26, 0.98);
+	--bg-float: rgb(13, 30, 26);
 	--bg-bar: rgba(9, 26, 22, 0.76);
 	--seg-on: rgba(100, 170, 140, 0.36);
 	--shine: rgba(255, 255, 255, 0.04);
@@ -273,7 +311,7 @@
 	--bg-elev: rgba(62, 40, 44, 0.42);
 	--bg-elev-2: rgba(92, 62, 66, 0.38);
 	--bg-hover: rgba(130, 92, 92, 0.34);
-	--bg-float: rgba(30, 19, 22, 0.98);
+	--bg-float: rgb(30, 19, 22);
 	--bg-bar: rgba(26, 15, 18, 0.76);
 	--seg-on: rgba(160, 110, 100, 0.38);
 	--shine: rgba(255, 240, 230, 0.04);
@@ -309,7 +347,7 @@
 	--bg-elev: rgba(34, 44, 60, 0.42);
 	--bg-elev-2: rgba(60, 72, 94, 0.38);
 	--bg-hover: rgba(96, 110, 138, 0.34);
-	--bg-float: rgba(15, 21, 32, 0.98);
+	--bg-float: rgb(15, 21, 32);
 	--bg-bar: rgba(11, 17, 28, 0.76);
 	--seg-on: rgba(110, 130, 165, 0.38);
 	--shine: rgba(255, 255, 255, 0.04);
@@ -426,15 +464,15 @@ h4 {
 
 h1,
 h2 {
-	font-weight: 800;
-	letter-spacing: -0.032em;
+	font-weight: 700;
+	letter-spacing: 0;
 }
 
 h1 {
 	font-size: clamp(1.75rem, 4vw, 2.6rem);
 }
 h2 {
-	font-size: 1.2rem;
+	font-size: 1.375rem;
 }
 
 p {
@@ -503,7 +541,7 @@ kbd,
 .page {
 	max-width: 1440px;
 	margin: 0 auto;
-	padding: calc(var(--header-h) + 24px) var(--page-pad) 96px;
+	padding: calc(var(--header-h) + 32px) var(--page-pad) 96px;
 }
 
 /* The head of every page: a large title, the way an app opens a page, a line
@@ -520,8 +558,8 @@ kbd,
 
 .page-head h1,
 .page > h1 {
-	font-size: clamp(2.4rem, 4.8vw, 3.6rem);
-	letter-spacing: -0.04em;
+	font-size: 2.5rem;
+	line-height: 1.2;
 }
 
 .page-head .sub {
@@ -545,18 +583,19 @@ kbd,
 	gap: 7px;
 }
 
+/* A chip is a button's ring, the buttons' rounded square: the chosen one is filled. */
 .chip {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	padding: 6px 13px;
-	border-radius: var(--radius-pill);
-	border: 1px solid var(--line);
-	background: var(--bg-elev);
-	box-shadow: inset 0 1px 0 var(--shine);
+	min-height: 36px;
+	padding: 0 14px;
+	border-radius: var(--radius-btn);
+	border: 1px solid var(--ring-chip);
+	background: transparent;
 	color: var(--text-dim);
-	font-size: 0.82rem;
-	font-weight: 600;
+	font-size: 0.8125rem;
+	font-weight: 500;
 	cursor: pointer;
 	white-space: nowrap;
 	transition:
@@ -567,16 +606,14 @@ kbd,
 
 .chip:hover {
 	color: var(--text);
-	background: var(--bg-hover);
+	background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .chip.on {
-	background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+	background: var(--fill);
 	border-color: transparent;
 	color: var(--accent-ink);
-	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.3),
-		0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+	font-weight: 600;
 }
 
 /* One of a few: a track, and the chosen option as a raised capsule on it.
@@ -590,10 +627,9 @@ kbd,
 	max-width: 100%;
 	gap: 2px;
 	padding: 3px;
-	border: 1px solid var(--line);
-	border-radius: var(--radius-pill);
-	background: var(--bg-elev);
-	box-shadow: inset 0 1px 0 var(--shine);
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: var(--bg-elev-2);
 	overflow-x: auto;
 	scrollbar-width: none;
 }
@@ -608,15 +644,15 @@ kbd,
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	min-height: 32px;
-	padding: 6px 14px;
+	min-height: 34px;
+	padding: 0 14px;
 	border: 0;
-	border-radius: var(--radius-pill);
+	border-radius: 11px;
 	background: transparent;
 	box-shadow: none;
 	color: var(--text-dim);
-	font-size: 0.84rem;
-	font-weight: 600;
+	font-size: 0.8125rem;
+	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
 	transition:
@@ -634,9 +670,7 @@ kbd,
 .segmented > .on {
 	background: var(--seg-on);
 	color: var(--text);
-	box-shadow:
-		0 1px 4px rgba(0, 0, 0, 0.22),
-		inset 0 1px 0 var(--shine);
+	font-weight: 600;
 }
 
 .segmented > :disabled {
@@ -645,13 +679,13 @@ kbd,
 }
 
 /* An on/off setting reads better as a switch than a tick box, and a drawn one
-   looks the same in every browser. Green when on, the way a phone draws it. */
+   looks the same in every browser. Filled with the accent when on. */
 .toggle-switch {
 	appearance: none;
 	position: relative;
 	flex: none;
-	width: 48px;
-	height: 29px;
+	width: 44px;
+	height: 26px;
 	margin: 0;
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--text) 16%, transparent);
@@ -662,10 +696,10 @@ kbd,
 .toggle-switch::after {
 	content: '';
 	position: absolute;
-	top: 2px;
-	left: 2px;
-	width: 25px;
-	height: 25px;
+	top: 3px;
+	left: 3px;
+	width: 20px;
+	height: 20px;
 	border-radius: 50%;
 	background: #fff;
 	box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
@@ -673,11 +707,11 @@ kbd,
 }
 
 .toggle-switch:checked {
-	background: var(--good);
+	background: var(--fill);
 }
 
 .toggle-switch:checked::after {
-	transform: translateX(19px);
+	transform: translateX(18px);
 }
 
 .toggle-switch:focus-visible {
@@ -717,22 +751,22 @@ kbd,
 
 /* Buttons: filled for the one thing to do, a quiet pane for the rest, tinted
    when a toggle is on. One height, one shape. */
+/* Buttons: one filled (`primary`), every other a thin ring. The ring
+   carries a little of the accent, so a glow chosen in Appearance colours
+   it as it colours the filled one. */
 .btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	min-height: 40px;
-	padding: 9px 18px;
-	border: 1px solid transparent;
-	border-radius: var(--radius-pill);
-	background: var(--bg-elev-2);
-	box-shadow:
-		inset 0 1px 0 var(--shine),
-		var(--shadow-1);
+	min-height: 38px;
+	padding: 0 16px;
+	border: 1px solid var(--ring);
+	border-radius: var(--radius-btn);
+	background: transparent;
 	color: var(--text);
 	font-weight: 600;
-	font-size: 0.9rem;
+	font-size: 0.875rem;
 	cursor: pointer;
 	transition:
 		background var(--fast) var(--ease),
@@ -742,7 +776,8 @@ kbd,
 }
 
 .btn:hover {
-	background: var(--bg-hover);
+	background: color-mix(in srgb, var(--accent) 9%, transparent);
+	border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
 }
 .btn:active,
 .chip:active,
@@ -751,41 +786,66 @@ kbd,
 }
 
 .btn.primary {
-	background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+	background: var(--fill);
 	border-color: transparent;
 	color: var(--accent-ink);
-	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.35),
-		0 8px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .btn.primary:hover {
+	background: var(--fill);
+	border-color: transparent;
 	filter: brightness(1.08);
 }
 
+/* Quieter still: the ring only shows on hover. */
 .btn.ghost {
-	background: var(--bg-elev);
-	border-color: var(--line);
-}
-.btn.ghost:hover {
-	background: var(--bg-hover);
+	border-color: transparent;
 }
 
 .btn.on {
-	background: var(--accent-soft);
-	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+	border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+	color: var(--accent-tint);
+}
+
+/* The large size: the main actions on a title, in a hero, at a sheet's foot. */
+.btn.large {
+	min-height: 48px;
+	padding: 0 20px;
+	font-size: 0.9375rem;
+}
+
+/* A button that is only an icon: a square, the ring or (`over`) dark glass
+   for one that stands on a picture. */
+.btn.icon {
+	width: 38px;
+	min-height: 38px;
+	padding: 0;
+	flex: none;
+}
+.btn.icon.over {
+	width: var(--tap);
+	min-height: var(--tap);
+	background: var(--on-picture);
+	border-color: var(--on-picture-line);
 }
 
 /* The one smaller size, for a button beside other things in a row. */
 .btn.small {
-	min-height: 34px;
-	padding: 6px 13px;
+	min-height: 32px;
+	padding: 0 12px;
 	gap: 6px;
-	font-size: 0.8rem;
+	border-radius: 10px;
+	font-size: 0.78125rem;
 }
 
 /* What cannot be taken back: red words, and red throughout for the last step. */
 .btn.danger {
 	color: var(--bad);
+	border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+}
+.btn.danger:hover {
+	background: color-mix(in srgb, var(--bad) 10%, transparent);
+	border-color: var(--bad);
 }
 .btn.danger-fill {
 	background: var(--bad);
@@ -818,16 +878,17 @@ kbd,
 select.input,
 textarea.input {
 	width: 100%;
-	padding: 11px 14px;
-	background: var(--bg-elev-2);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-	box-shadow: inset 0 1px 0 var(--shine);
+	min-height: 44px;
+	padding: 10px 14px;
+	background: var(--bg-elev);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-btn);
+	font-size: 0.875rem;
 	transition: border-color var(--fast) var(--ease);
 }
 
 .input:focus {
-	border-color: var(--accent);
+	border-color: color-mix(in srgb, var(--accent) 80%, transparent);
 	outline: none;
 }
 
@@ -838,9 +899,6 @@ textarea.input {
 	background: var(--bg-elev);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
-	box-shadow:
-		inset 0 1px 0 var(--shine),
-		var(--shadow-2);
 }
 
 /* Rows grouped in one pane with hairlines between them, the way a phone's
@@ -853,9 +911,6 @@ textarea.input {
 	background: var(--bg-elev);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
-	box-shadow:
-		inset 0 1px 0 var(--shine),
-		var(--shadow-2);
 }
 
 .list-pane > * + * {
@@ -1163,21 +1218,41 @@ html[data-zoom] ::view-transition-group(root) {
 	}
 }
 
+@media (max-width: 1359px) {
+	:root {
+		--page-pad: 40px;
+	}
+}
+
 @media (max-width: 1179px) {
 	:root {
 		--page-pad: 24px;
 	}
 }
 
-@media (max-width: 759px) {
+/* A phone has no top bar: a page starts at the top, under the clock. */
+@media (max-width: 760px) {
 	:root {
-		--header-h: 72px;
+		--header-h: env(safe-area-inset-top, 0px);
+		--page-pad: 20px;
+	}
+
+	.page {
+		padding-top: calc(var(--header-h) + 16px);
+	}
+
+	.page-head h1,
+	.page > h1 {
+		font-size: 1.875rem;
+	}
+
+	h2 {
+		font-size: 1.125rem;
 	}
 }
 
 @media (max-width: 720px) {
 	:root {
-		--page-pad: 16px;
 		/* Three columns on a phone at the default size. */
 		--poster-min: calc(var(--poster-size, 132px) * 0.79);
 	}
@@ -1216,21 +1291,81 @@ html[data-zoom] ::view-transition-group(root) {
 /* Status colour as a variable, so components only need data-status. */
 [data-status='watching'] {
 	--status: var(--status-watching);
+	--status-ink: var(--status-watching-ink, var(--status-on));
 }
 [data-status='completed'] {
 	--status: var(--status-completed);
+	--status-ink: var(--status-completed-ink, var(--status-on));
 }
 [data-status='planned'] {
 	--status: var(--status-planned);
+	--status-ink: var(--status-planned-ink, var(--status-on));
 }
 [data-status='paused'] {
 	--status: var(--status-paused);
+	--status-ink: var(--status-paused-ink, var(--status-on));
 }
 [data-status='dropped'] {
 	--status: var(--status-dropped);
+	--status-ink: var(--status-dropped-ink, var(--status-on));
 }
 
 /* A status's icon wears its colour; the words beside it stay the text's. */
 [data-status] > .icon {
 	color: var(--status);
+}
+
+/* Inside a panel a list opens in place under its field (`Select.svelte`), and the row it
+   sits in grows: its words stay level with the field rather than float to
+   the middle of the taller row. Every row's own style says centre, so this
+   one has to win over all of them. */
+:has(> .select.open) {
+	align-items: flex-start !important;
+}
+
+/* A status as a label (on a card, a row, a page): filled with its colour,
+   its icon and words in the ink that reads on it. */
+.status-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: fit-content;
+	max-width: 100%;
+	min-width: 0;
+	padding: 2px 7px;
+	border-radius: 7px;
+	background: var(--status, var(--bg-elev-2));
+	color: var(--status-ink, var(--text));
+	font-size: 0.72rem;
+	font-weight: 650;
+	line-height: 1.45;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.status-tag .icon {
+	color: inherit;
+	flex: none;
+}
+
+/* The front page's heading at the frame's size ("Home, signed out"): 44 on
+   52 across 900px on a computer, 26 on 32 on a phone. After the rule above
+   on purpose: the heading the server writes in and the one the hero draws
+   are the same element, so they take one size. */
+.front-title {
+	margin: 0;
+	max-width: 900px;
+	font-size: 2.75rem;
+	line-height: 52px;
+	letter-spacing: 0;
+	/* Filled line by line, as the frame breaks it. */
+	text-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+	.front-title {
+		font-size: 1.625rem;
+		line-height: 32px;
+	}
 }

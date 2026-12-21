@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { NAME, pageTitle } from '#lib/brand';
+	import { pageTitle } from '#lib/brand';
 	import ThemePreview from '#lib/components/ThemePreview.svelte';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Mascot from '#lib/components/Mascot.svelte';
 	import { session } from '#lib/session.svelte';
 	import { MASCOTS, THEMES, settings, type MascotName, type ThemeName } from '#lib/settings.svelte';
 
@@ -39,11 +38,22 @@
 		await goto(to, { replace: true });
 	}
 
-	/** Each step starts at its top: the first is taller than a phone's screen,
-	 *  and the second would otherwise open scrolled past its heading. */
+	let second: HTMLElement | undefined = $state();
+
+	/**
+	 * A phone shows one step at a time, each from its top: the first is
+	 * taller than its screen, and the second would otherwise open scrolled
+	 * past its heading. A computer shows both, so going on brings the second
+	 * into view and puts the keyboard at its heading.
+	 */
 	function show(next: 1 | 2) {
 		step = next;
-		window.scrollTo({ top: 0 });
+		if (next === 2 && second && getComputedStyle(second).display !== 'none') {
+			second.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+			second.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+		} else {
+			window.scrollTo({ top: 0 });
+		}
 	}
 </script>
 
@@ -51,206 +61,387 @@
 	<title>{pageTitle('Welcome')}</title>
 </svelte:head>
 
-<div class="page welcome">
-	<div class="steps" aria-label="Step {step} of 2">
-		<i class:on={step >= 1}></i>
-		<i class:on={step >= 2}></i>
-	</div>
+<div class="page welcome" data-step={step}>
+	<section class="step one" aria-label="Step 1 of 2">
+		<p class="count">Step 1 of 2</p>
+		<h1>Welcome{name ? `, ${name}` : ''}</h1>
+		<p class="lede">Pick a look. Both can be changed later in Settings.</p>
 
-	{#if step === 1}
-		<header>
-			<Mascot pose="wave" size={120} />
-			<h1>Welcome{name ? `, ${name}` : ''}</h1>
-			<p class="muted">Make {NAME} yours. You can change all of this later in Settings.</p>
-		</header>
+		<h2>Theme</h2>
+		<div class="themes">
+			{#each THEMES as t (t.id)}
+				<button
+					class="theme"
+					class:on={s.theme === t.id}
+					aria-pressed={s.theme === t.id}
+					title={t.hint}
+					onclick={() => settings.set('theme', t.id as ThemeName)}
+				>
+					<ThemePreview theme={t.id} />
+					<span>{t.label}</span>
+				</button>
+			{/each}
+		</div>
 
-		<section>
-			<h2>Theme</h2>
-			<div class="tiles">
-				{#each THEMES as t (t.id)}
-					<button
-						class="tile"
-						class:on={s.theme === t.id}
-						aria-pressed={s.theme === t.id}
-						onclick={() => settings.set('theme', t.id as ThemeName)}
-					>
-						<ThemePreview theme={t.id} />
-						<strong>{t.label}</strong>
-						<span class="faint">{t.hint}</span>
-					</button>
-				{/each}
-			</div>
-		</section>
+		<h2>Mascot</h2>
+		<div class="mascots">
+			{#each MASCOTS as m (m.id)}
+				<button
+					class="mascot"
+					class:on={s.mascot === m.id}
+					aria-pressed={s.mascot === m.id}
+					title={m.hint}
+					onclick={() => settings.set('mascot', m.id as MascotName)}
+				>
+					<img src="/mascots/{m.id}.svg" alt="" width="48" height="48" />
+					<span>{m.label}</span>
+				</button>
+			{/each}
+		</div>
 
-		<section>
-			<h2>Mascot</h2>
-			<div class="tiles mascots">
-				{#each MASCOTS as m (m.id)}
-					<button
-						class="tile"
-						class:on={s.mascot === m.id}
-						aria-pressed={s.mascot === m.id}
-						onclick={() => settings.set('mascot', m.id as MascotName)}
-					>
-						<img src="/mascots/{m.id}.svg" alt="" width="44" height="44" />
-						<strong>{m.label}</strong>
-						<span class="faint">{m.hint}</span>
-					</button>
-				{/each}
-			</div>
-		</section>
-
-		<div class="actions">
-			<button class="btn ghost" onclick={() => finish('/')}>Skip</button>
+		<div class="go">
+			<button class="btn" onclick={() => finish('/')}>Skip</button>
 			<button class="btn primary" onclick={() => show(2)}>
-				Continue <Icon name="chevron-right" size={16} />
+				Fill your library <Icon name="chevron-right" size={18} />
 			</button>
 		</div>
-	{:else}
-		<header>
-			<Mascot pose="searching" size={120} />
-			<h1>Fill your library</h1>
-			<p class="muted">Bring what you have watched, or start with something you love.</p>
-		</header>
+	</section>
+
+	<section class="step two" aria-label="Step 2 of 2" bind:this={second}>
+		<p class="count">Step 2 of 2</p>
+		<h2 class="name" tabindex="-1">Fill your library</h2>
 
 		<div class="choices">
-			<button class="choice card" onclick={() => finish('/import')}>
-				<Icon name="upload" size={22} />
+			<button class="choice" onclick={() => finish('/import')}>
+				<Icon name="book-open" size={24} />
 				<span>
 					<strong>Import from another tracker</strong>
-					<span class="faint">Letterboxd, Trakt, IMDb, TV Time, MyAnimeList or a {NAME} backup</span
-					>
+					<small>Netflix, Trakt, Letterboxd, AniList and more.</small>
 				</span>
-				<Icon name="chevron-right" size={18} />
 			</button>
-			<button class="choice card" onclick={() => finish('/search')}>
-				<Icon name="search" size={22} />
+			<button class="choice" onclick={() => finish('/search')}>
+				<Icon name="search" size={24} />
 				<span>
 					<strong>Search for a film or show</strong>
-					<span class="faint">Add it, rate it, tick off episodes</span>
+					<small>Add the first few by hand.</small>
 				</span>
-				<Icon name="chevron-right" size={18} />
 			</button>
 		</div>
 
-		<div class="actions">
-			<button class="btn ghost" onclick={() => show(1)}>
-				<Icon name="chevron-left" size={16} /> Back
-			</button>
-			<button class="btn ghost" onclick={() => finish('/')}>Later</button>
-		</div>
-	{/if}
+		<!-- Only once this step is the one in hand: before that, Skip above
+		     is the way past both. -->
+		{#if step === 2}
+			<div class="go">
+				<button class="btn back" onclick={() => show(1)}>
+					<Icon name="chevron-left" size={18} /> Back
+				</button>
+				<button class="btn" onclick={() => finish('/')}>Later</button>
+			</div>
+		{/if}
+	</section>
 </div>
 
 <style>
+	/* The frame's column: 880 wide in the middle of the page. */
 	.welcome {
-		max-width: 760px;
+		max-width: calc(880px + var(--page-pad) * 2);
+	}
+
+	.step {
 		display: flex;
 		flex-direction: column;
-		gap: 26px;
+		gap: 12px;
 	}
 
-	.steps {
-		display: flex;
-		gap: 6px;
-		justify-content: center;
-	}
-
-	.steps i {
-		width: 28px;
-		height: 4px;
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-	}
-
-	.steps i.on {
-		background: var(--accent);
-	}
-
-	header {
-		text-align: center;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 8px;
-	}
-
-	header p {
+	.count {
 		margin: 0;
+		color: var(--text-faint);
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 15px;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+	}
+
+	/* The step in hand is named in the accent's tint. */
+	[data-step='1'] .one .count,
+	[data-step='2'] .two .count {
+		color: var(--accent-tint);
+	}
+
+	h1 {
+		font-size: 2.5rem;
+		line-height: 48px;
+	}
+
+	.lede {
+		margin: 0;
+		color: var(--text-dim);
+		font-size: 0.9375rem;
+		line-height: 18px;
 	}
 
 	h2 {
-		font-size: 1rem;
-		margin-bottom: 10px;
+		font-size: 1.25rem;
+		line-height: 24px;
 	}
 
-	.tiles {
+	.themes {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
-		gap: 10px;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 16px;
 	}
 
-	.tile {
+	.theme,
+	.mascot {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		gap: 4px;
-		padding: 12px;
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
-		background: var(--bg-elev);
-		color: var(--text);
-		text-align: left;
+		align-items: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--text-dim);
+		font-size: 0.75rem;
+		font-weight: 500;
+		line-height: 15px;
 		cursor: pointer;
 	}
 
-	.tile.on {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent) inset;
+	.theme {
+		gap: 6px;
 	}
 
-	.tile .faint {
-		font-size: 0.76rem;
+	.theme.on,
+	.mascot.on {
+		color: var(--text);
+		font-weight: 600;
 	}
 
-	.tile :global(.preview) {
-		margin-bottom: 6px;
+	/* The preview at the frame's shape, ringed in the accent when chosen. */
+	.theme :global(.preview) {
+		aspect-ratio: 163 / 98;
+		border-radius: 14px;
+		box-shadow: 0 0 0 1px var(--line-strong);
+	}
+
+	.theme.on :global(.preview) {
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.mascots {
+		display: grid;
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+		gap: 16px;
+	}
+
+	.mascot {
+		gap: 8px;
+		padding: 12px 4px;
+		border: 1px solid var(--line);
+		border-radius: 16px;
+		background: var(--bg-elev);
+		font-size: 0.6875rem;
+		line-height: 13px;
+	}
+
+	.mascot.on {
+		border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+	}
+
+	.mascot img {
+		display: block;
+		width: 48px;
+		height: 48px;
+	}
+
+	.mascot span {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.go {
+		display: flex;
+		justify-content: flex-end;
+		gap: 10px;
+	}
+
+	.go .btn {
+		min-height: 44px;
+	}
+
+	/* On a computer the first step stays above; Back is a phone's. */
+	.back {
+		display: none;
+	}
+
+	.two {
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+	}
+
+	.name {
+		color: var(--text-dim);
+		font-size: 1.5rem;
+		line-height: 29px;
+		outline: none;
+	}
+
+	[data-step='2'] .name {
+		color: var(--text);
 	}
 
 	.choices {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
 	}
 
 	.choice {
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		padding: 16px 18px;
+		padding: 18px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 		color: var(--text);
 		text-align: left;
 		cursor: pointer;
+		transition: border-color var(--fast) var(--ease);
 	}
 
 	.choice:hover {
-		border-color: var(--accent);
+		border-color: var(--ring);
+	}
+
+	.choice :global(.icon) {
+		flex: none;
 	}
 
 	.choice > span {
 		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
 
-	.choice .faint {
-		font-size: 0.82rem;
+	.choice strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 18px;
 	}
 
-	.actions {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
+	.choice small {
+		color: var(--text-dim);
+		font-size: 0.8125rem;
+		line-height: 16px;
+	}
+
+	@media (max-width: 1000px) {
+		.mascots {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+
+	/* A phone: one step a screen, its buttons at the foot of the screen. */
+	@media (max-width: 760px) {
+		.welcome {
+			padding-top: calc(var(--header-h) + 14px);
+			padding-bottom: 96px;
+		}
+
+		[data-step='1'] .two,
+		[data-step='2'] .one {
+			display: none;
+		}
+
+		.step {
+			gap: 10px;
+		}
+
+		h1,
+		.name {
+			color: var(--text);
+			font-size: 1.75rem;
+			line-height: 34px;
+		}
+
+		.lede {
+			font-size: 0.8125rem;
+			line-height: 16px;
+		}
+
+		h2 {
+			font-size: 1.125rem;
+			line-height: 22px;
+		}
+
+		.themes {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 10px;
+		}
+
+		.theme :global(.preview) {
+			aspect-ratio: 110 / 66;
+		}
+
+		.mascots {
+			gap: 10px;
+		}
+
+		.mascot {
+			padding: 10px 2px;
+		}
+
+		.mascot img {
+			width: 38px;
+			height: 38px;
+		}
+
+		.two {
+			margin-top: 0;
+			padding-top: 0;
+			border-top: 0;
+		}
+
+		.choices {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 10px;
+		}
+
+		/* Over the page, 20px from the foot; over the tab bar while the
+		   layout draws one here. */
+		.go {
+			position: fixed;
+			inset: auto 20px calc(20px + env(safe-area-inset-bottom));
+			z-index: 30;
+			display: grid;
+			grid-template-columns: 110fr 230fr;
+		}
+
+		:global(body:has(nav.tabs:not(.bare))) .go {
+			bottom: calc(92px + env(safe-area-inset-bottom));
+		}
+
+		.go .btn {
+			min-height: 48px;
+			padding: 0 10px;
+			font-size: 0.9375rem;
+		}
+
+		/* A ring button is clear: on the page's own colour here, so what
+		   scrolls under it does not show through. */
+		.go .btn:not(.primary) {
+			background: var(--bg);
+		}
+
+		.back {
+			display: inline-flex;
+		}
 	}
 </style>

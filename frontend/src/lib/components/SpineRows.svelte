@@ -65,13 +65,10 @@
 							{/if}
 							<span class="tag">
 								<strong>{item.name}</strong>
-								<span
-									>{year(item.release_date)}{#if item.entry?.status}{year(item.release_date)
-											? ' · '
-											: ''}<em data-status={item.entry.status}
-											>{statusLabel(item.entry.status, item.kind)}</em
-										>{/if}</span
-								>
+								<span>{year(item.release_date)}</span>
+								{#if item.entry?.status}<em class="status-tag" data-status={item.entry.status}
+										>{statusLabel(item.entry.status, item.kind)}</em
+									>{/if}
 							</span>
 						</span>
 					</a>

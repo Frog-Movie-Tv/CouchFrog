@@ -64,9 +64,7 @@
 		border-radius: var(--radius);
 		background: var(--bg-float);
 		border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+		box-shadow: var(--shadow-2);
 	}
 
 	span {
@@ -96,7 +94,15 @@
 		color: var(--text);
 	}
 
-	@media (max-width: 720px) {
+	/* On a phone a note rises from the foot, above the tabs and whatever is
+	   docked over them, as toasts do: the top belongs to the page. */
+	@media (max-width: 760px) {
+		.banner {
+			top: auto;
+			bottom: calc(92px + env(safe-area-inset-bottom, 0px) + var(--dock-lift, 0px));
+			width: calc(100vw - 40px);
+		}
+
 		.banner .faint {
 			display: none;
 		}

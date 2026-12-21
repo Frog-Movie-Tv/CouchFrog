@@ -286,6 +286,8 @@ pub fn bookcase(row: &ShelfRow, titles: &[TitleRow], lengths: &HashMap<i64, Leng
                 "year": t.release_date.as_deref().and_then(|d| d.get(..4)),
                 "minutes": length.total,
                 "left": length.left,
+                // Seen, as the shelf's page counts it: a face-out cover dims.
+                "watched": length.watched,
             })
         })
         .collect();
@@ -631,11 +633,12 @@ pub async fn holding(
     pool: &SqlitePool,
     user_id: i64,
     title_id: i64,
-) -> AppResult<Vec<(i64, String, bool)>> {
+) -> AppResult<Vec<(i64, String, bool, i64)>> {
     Ok(sqlx::query_as(
         "SELECT s.id, s.name,
                 EXISTS (SELECT 1 FROM shelf_item i
-                          WHERE i.shelf_id = s.id AND i.title_id = ?)
+                          WHERE i.shelf_id = s.id AND i.title_id = ?),
+                (SELECT COUNT(*) FROM shelf_item i WHERE i.shelf_id = s.id)
            FROM shelf s
           WHERE s.user_id = ? AND s.kind = 'manual'
           ORDER BY s.position, s.id",

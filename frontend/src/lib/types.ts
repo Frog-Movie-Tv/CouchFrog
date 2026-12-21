@@ -167,6 +167,21 @@ export interface EntryRecord {
 }
 
 /** A film or show as a provider lists it: not necessarily in Frog yet. */
+/** One collected volume of a manga, as Hardcover lists it. */
+export interface Volume {
+	position: number | null;
+	name: string;
+	cover: string | null;
+	hardcover_id: number;
+	year: number | null;
+}
+
+/** A manga's volumes by edition: the plain volumes, a deluxe or omnibus run. */
+export interface VolumeSets {
+	pending?: boolean;
+	sets: { name: string; books: Volume[] }[];
+}
+
 export interface SearchItem {
 	kind: Kind;
 	/** TMDB's id; null for an anime only AniList has. */
@@ -691,6 +706,8 @@ export interface Book {
 	minutes: number;
 	/** What is left of it to watch. */
 	left: number;
+	/** Seen or read through, as the shelf counts it. */
+	watched?: boolean;
 }
 
 /** How long a title on a shelf is, and how much is left, in minutes. */
@@ -800,7 +817,13 @@ export interface AiringEntry {
 /** Someone's watching, yours included, as a card on Home. */
 export interface ActivityItem {
 	who: { username: string; display_name: string | null; avatar: string | null };
-	title: { id: number; kind: Kind; name: string; poster_path: string | null };
+	title: {
+		id: number;
+		kind: Kind;
+		name: string;
+		poster_path: string | null;
+		backdrop_path?: string | null;
+	};
 	/** Started and planned only for a manga or book added with nothing read that day. */
 	did: 'finished' | 'watched' | 'rewatched' | 'started' | 'planned';
 	/** Zero for a film. */
@@ -808,6 +831,8 @@ export interface ActivityItem {
 	season: number | null;
 	episode: number | null;
 	at: string;
+	/** A season whose last episode was among them: "completed season 2". */
+	finished_season?: number | null;
 	/** Who they said they watched it with that day, you included. */
 	with?: { username: string; display_name: string | null; avatar: string | null }[];
 }
@@ -1703,4 +1728,21 @@ export interface Rewind {
 	}[];
 	/** For a whole year: each month. */
 	months?: { month: number; minutes: number; episodes: number; films: number }[];
+}
+
+/** The newest badge an account was given in the last two days and has not
+ * read about: the achievement card shows it once. */
+export interface FreshBadge {
+	/** The notification's id. */
+	id: number;
+	at: string;
+	payload: {
+		name?: string | null;
+		names?: string[];
+		count?: number;
+		up?: number;
+		body?: string;
+		username?: string;
+		picture?: string | null;
+	};
 }

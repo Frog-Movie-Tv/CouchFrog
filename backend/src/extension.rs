@@ -790,6 +790,10 @@ pub struct LogRequest {
     pub episode: Option<i64>,
     /// When it was watched; now when left out. Never in the future.
     pub watched_at: Option<String>,
+    /// The person pressed Rewatch on the toast that said it was watched
+    /// already: write it as a rewatch. Never sent on its own.
+    #[serde(default)]
+    pub rewatch: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -800,7 +804,7 @@ pub struct Logged {
     /// nothing new was written.
     pub already: bool,
     /// True when the film or episode was already watched before: the
-    /// browser never logs a rewatch, so nothing was written.
+    /// browser never logs a rewatch unasked, so nothing was written.
     pub seen: bool,
     pub title_id: i64,
     pub season: Option<i64>,
@@ -903,7 +907,8 @@ pub async fn log(
         .map(|e| e.status);
     // Something already watched is left as it is. Playing it again in a
     // browser is as often a rewatch as a check, a trailer or a scene shown
-    // to someone, so a rewatch is only ever recorded by hand.
+    // to someone, so a rewatch is only recorded when the person says so
+    // (the toast's Rewatch, `req.rewatch`).
     let (watched_before,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM watch_event
           WHERE user_id = ? AND title_id = ? AND episode_id IS ?",
@@ -914,7 +919,7 @@ pub async fn log(
     .fetch_one(&state.pool)
     .await?;
     let film_done = title.kind == "movie" && before.as_deref() == Some("completed");
-    if watched_before > 0 || film_done {
+    if (watched_before > 0 || film_done) && !req.rewatch {
         return Ok(Logged {
             log_id: None,
             already: true,

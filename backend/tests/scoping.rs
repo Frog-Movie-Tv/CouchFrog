@@ -65,7 +65,11 @@ const SCOPED_FRAGMENTS: [&str; 7] = [
 ];
 
 /// Statements that are global on purpose, each with its reason.
-const ALLOWED: [(&str, &str); 16] = [
+const ALLOWED: [(&str, &str); 17] = [
+    (
+        "NOT EXISTS (SELECT 1 FROM badge_award a WHERE a.badge_id = badge.id)",
+        "an ended event's badge goes only when no account holds it; it reads whether any award exists, never whose",
+    ),
     (
         "UPDATE report SET handled_at = ? WHERE id = ?",
         "an administrator marks a report dealt with; only AdminAuth reaches it",

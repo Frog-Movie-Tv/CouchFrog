@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { onScreen, SHEET_QUERY } from '#lib/onscreen';
+	import { inPopup, screenRoom } from '#lib/onscreen';
 	import { formatScore, fromDisplay, scale, toDisplay } from '#lib/format';
 	import { settings } from '#lib/settings.svelte';
 	import { sliding } from '#lib/score-entry';
@@ -23,7 +23,6 @@
 
 	let open = $state(false);
 	/** Inside a dialog or sheet: a dropdown there too, never a sheet over a sheet. */
-	let nested = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
 	backCloses(
 		() => open,
@@ -53,41 +52,37 @@
 
 	function onWindowClick(event: MouseEvent) {
 		const target = event.target as Node;
-		if (open && root && !root.contains(target) && !pop?.contains(target)) open = false;
+		if (open && root && !root.contains(target) && !pop?.contains(target) && !inPopup(target))
+			open = false;
 	}
 
 	/**
 	 * The menu opens at the top of the page, not inside the button's own box:
 	 * a title's hero and an episode row are layers of their own, and a menu
 	 * left inside one ended under the tab bar with its last scores cut off.
-	 * On a computer it sits under the button, or over it when there is no
-	 * room below; on a phone it is a sheet above the tab bar (see the CSS).
-	 * Inside a dialog it stays where it is, a dropdown, kept on screen.
+	 * It sits under the button, or over it when there is no room below, on
+	 * a phone as on a computer (a sheet there until 2026-12-20), between the
+	 * top bar and the phone's tab bar.
+	 * Inside a sheet or dialog as well, over it: left in place there it was
+	 * cut off by the sheet's edge.
 	 */
-	function lift(node: HTMLElement, inPlace: boolean) {
+	function lift(node: HTMLElement) {
 		const menu = node.querySelector<HTMLElement>('.pop');
-		if (inPlace) {
-			if (!menu) return;
-			const kept = onScreen(menu, false);
-			return { destroy: () => kept.destroy() };
-		}
 		document.body.appendChild(node);
 		const place = () => {
-			if (!menu || !root || window.matchMedia(SHEET_QUERY).matches) return;
+			if (!menu || !root) return;
 			const pad = 8;
+			const { head, foot } = screenRoom(pad);
+			menu.style.maxHeight = `${Math.floor(foot - head)}px`;
 			const at = root.getBoundingClientRect();
 			const tall = menu.offsetHeight;
-			const below = window.innerHeight - at.bottom - pad;
-			menu.style.top = '';
-			menu.style.bottom = '';
-			if (below >= tall + 6 || below >= at.top) {
-				menu.style.top = `${Math.round(at.bottom + 6)}px`;
-			} else {
-				menu.style.bottom = `${Math.round(window.innerHeight - at.top + 6)}px`;
-			}
+			let top = at.bottom + 6;
+			if (top + tall > foot && at.top - 6 - tall >= head) top = at.top - 6 - tall;
+			top = Math.min(Math.max(head, top), Math.max(head, foot - tall));
+			menu.style.top = `${Math.round(top)}px`;
 			const width = menu.offsetWidth;
 			const left = Math.min(Math.max(pad, at.right - width), window.innerWidth - width - pad);
-			menu.style.left = `${Math.round(left)}px`;
+			menu.style.left = `${Math.round(Math.max(pad, left))}px`;
 		};
 		place();
 		window.addEventListener('resize', place);
@@ -135,10 +130,7 @@
 		aria-expanded={open}
 		aria-label={value === null ? 'Rate this' : `Rated ${label}`}
 		title={value === null ? 'Rate this' : `Rated ${label}`}
-		onclick={() => {
-			nested = !!root?.parentElement?.closest('[role="dialog"]');
-			open = !open;
-		}}
+		onclick={() => (open = !open)}
 	>
 		{#if format === 'star5' && value !== null}
 			<span class="meter"><Stars value={shown ?? 0} size={14} /></span>
@@ -154,13 +146,11 @@
 
 	{#if open}
 		<div class="hold">
-			<div class="layer" use:lift={nested}>
+			<div class="layer" data-popup use:lift>
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="scrim" class:nested onclick={() => (open = false)}></div>
+				<div class="scrim" onclick={() => (open = false)}></div>
 				<div
-					class="pop"
-					class:nested
-					class:lifted={!nested}
+					class="pop lifted"
 					bind:this={pop}
 					role={picked ? 'menu' : 'dialog'}
 					aria-label="Choose a rating"
@@ -317,7 +307,7 @@
 	/* Held at the top of the page (see `lift`): placed against the window. */
 	.pop.lifted {
 		position: fixed;
-		z-index: 200;
+		z-index: var(--layer-popup);
 		top: auto;
 		right: auto;
 		max-height: calc(100dvh - 16px);
@@ -391,41 +381,24 @@
 		background: color-mix(in srgb, var(--bad) 10%, transparent);
 	}
 
-	/* A phone: the menu rises from the bottom, always whole and in reach,
-	   over a dimmed page. */
+	/* A phone's page dims a little under it, as under a card's menu. */
 	.scrim {
 		display: none;
 	}
 
 	@media (max-width: 600px) {
-		.scrim:not(.nested) {
+		.scrim {
 			display: block;
 			position: fixed;
 			inset: 0;
-			z-index: 199;
-			background: rgb(0 0 0 / 0.45);
+			z-index: var(--layer-popup-scrim);
+			background: rgb(0 0 0 / 0.36);
 			animation: scrim-in 160ms ease backwards;
 		}
 
-		.pop:not(.nested) {
-			position: fixed;
-			z-index: 200;
-			top: auto;
-			left: 10px;
-			right: 10px;
-			bottom: calc(10px + env(safe-area-inset-bottom));
+		.pop.lifted {
 			min-width: 0;
-			max-height: 70dvh;
-			overflow-y: auto;
-			border-radius: 18px;
-			animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-		}
-	}
-
-	@keyframes sheet-up {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
+			max-width: calc(100vw - 16px);
 		}
 	}
 

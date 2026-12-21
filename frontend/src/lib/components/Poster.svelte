@@ -61,6 +61,14 @@
 		 * on its cover: no badge, score, tag, bar or tick.
 		 */
 		book?: boolean;
+		/**
+		 * The Library's card: the name stands on the cover's foot under the
+		 * status, and `line` is the one line under the cover. The score and the
+		 * corner's word are left to that line.
+		 */
+		cover?: boolean;
+		/** What a `cover` card says under its picture: "S2 · E4 next · 6 left". */
+		line?: string | null;
 	}
 
 	let {
@@ -87,6 +95,8 @@
 		where = null,
 		first = false,
 		book = false,
+		cover = false,
+		line = null,
 		...rest
 	}: Props = $props();
 
@@ -179,7 +189,7 @@
 			/>
 		</div>
 	{:else}
-		<div class="art" class:picked={selected}>
+		<div class="art" class:picked={selected} class:cover>
 			{#if src && !failed}
 				{#if !loaded}
 					<!-- A slow picture (a book's cover takes Open Library a second or
@@ -222,12 +232,48 @@
 				</span>
 			{/if}
 
-			{#if scored && show.showRating}
+			{#if scored && show.showRating && !cover}
 				<span class="score"><Score value={rating} /></span>
 			{/if}
 
-			{#if tag && selected === undefined}
+			{#if tag && selected === undefined && !cover}
 				<span class="tag" class:fresh={tag.endsWith('new')}>{tag}</span>
+			{/if}
+
+			<!-- Where it stands in your library, on the cover's foot, so the
+			     words under the cover are the name and how far along. -->
+			{#snippet state()}
+				{#if status && show.showBadge && selected === undefined}
+					<span
+						title={statusLabel(status, kind)}
+						class="state status-tag"
+						class:landed
+						class:above={progress > 0 && progress < 100 && show.showProgress}
+						class:beside-score={scored && show.showRating && !cover}
+						data-status={status}
+					>
+						<Icon name={STATUS_ICON[status]} size={12} /><span class="state-word"
+							>{statusLabel(status, kind)}</span
+						>
+						{#if rewatches > 0}
+							<span
+								class="again"
+								title={rewatches === 1 ? 'Watched again' : `Watched again ${rewatches} times`}
+								>· <Icon name="repeat" size={11} />{rewatches}×</span
+							>
+						{/if}
+					</span>
+				{/if}
+			{/snippet}
+			{#if cover}
+				<!-- The status and the name share the cover's foot, over a shade
+				     that keeps them readable on any picture. -->
+				<div class="foot">
+					{@render state()}
+					<span class="on-cover">{name}</span>
+				</div>
+			{:else}
+				{@render state()}
 			{/if}
 
 			{#if progress > 0 && progress < 100 && show.showProgress}
@@ -242,26 +288,23 @@
 		</div>
 	{/if}
 
-	{#if !bare}
+	{#if cover && !book}
+		{#if line || together.length}
+			<div class="meta under">
+				{#if line}<span class="line">{line}</span>{/if}
+				{#if together.length}
+					<span class="with" title={withLine(together)}>
+						<Icon name="users" size={11} />{withLine(together)}
+					</span>
+				{/if}
+			</div>
+		{/if}
+	{:else if !bare}
 		<div class="meta">
 			<span class="name">{name}</span>
 			{#if note}
 				<span class="year">{note}{year && show.showYear ? ` · ${year}` : ''}</span>
 			{:else if year && show.showYear}<span class="year">{year}</span>{/if}
-			<!-- Where it stands in your library, in words under its name, so
-		     nothing covers the picture. -->
-			{#if status && show.showBadge}
-				<span class="state" class:landed data-status={status}>
-					<Icon name={STATUS_ICON[status]} size={12} />{statusLabel(status, kind)}
-					{#if rewatches > 0}
-						<span
-							class="again"
-							title={rewatches === 1 ? 'Watched again' : `Watched again ${rewatches} times`}
-							>· <Icon name="repeat" size={11} />{rewatches}×</span
-						>
-					{/if}
-				</span>
-			{/if}
 			{#if where && show.showProgress}
 				<span class="where">{where}</span>
 			{/if}
@@ -284,6 +327,7 @@
 
 	.art {
 		position: relative;
+		container: cover / inline-size;
 		aspect-ratio: 2 / 3;
 		border-radius: var(--radius-sm);
 		overflow: hidden;
@@ -561,16 +605,34 @@
 		}
 	}
 
+	/* The status is a solid label (`.status-tag` in app.css) on the cover's
+	   lower left, clear of the progress line, beside the score on the right. */
 	.state {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		min-width: 0;
+		position: absolute;
+		left: 7px;
+		bottom: 7px;
+		max-width: calc(100% - 14px);
 		overflow: hidden;
 		white-space: nowrap;
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: var(--text-dim);
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+	}
+
+	.state.above {
+		bottom: 10px;
+	}
+
+	.state-word {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* A narrow cover with a score in its other corner keeps the label's
+	   icon and colour only; its name is the label's title. */
+	@container cover (max-width: 150px) {
+		.state.beside-score .state-word,
+		.state.beside-score .again {
+			display: none;
+		}
 	}
 
 	.with {
@@ -593,6 +655,73 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 3px;
+		opacity: 0.75;
+	}
+
+	/* The Library's card: status and name on the cover, one line under it. */
+	.poster:has(> .art.cover) {
+		gap: 6px;
+	}
+
+	.art.cover {
+		border-radius: 10px;
+	}
+
+	.foot {
+		position: absolute;
+		inset: auto 0 0 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 5px;
+		padding: 44px 7px 12px;
+		/* Dark in every theme: the words on it are always light. */
+		background: linear-gradient(to top, rgb(5 6 11 / 0.86) 12%, rgb(5 6 11 / 0.5) 58%, transparent);
+		pointer-events: none;
+	}
+
+	.foot .state {
+		position: static;
+		max-width: 100%;
+		pointer-events: auto;
+	}
+
+	.on-cover {
+		font-size: 0.9375rem;
+		font-weight: 700;
+		line-height: 1.2;
+		color: rgb(255 255 255 / 0.92);
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		-webkit-box-orient: vertical;
+	}
+
+	/* The name is on the cover already: a drawn card keeps only its mark. */
+	.art.cover .placeholder span {
+		display: none;
+	}
+
+	.art.cover .progress {
+		z-index: 1;
+		height: 4px;
+		background: color-mix(in srgb, var(--bg) 60%, transparent);
+	}
+
+	/* Edit mode's tick moves up: the foot is the name's. */
+	.art.cover .tick {
+		top: 7px;
+		bottom: auto;
+	}
+
+	.line {
+		overflow: hidden;
+		font-size: 0.75rem;
+		line-height: 1.25;
 		color: var(--text-faint);
+		font-variant-numeric: tabular-nums;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

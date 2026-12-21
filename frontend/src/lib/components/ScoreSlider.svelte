@@ -60,7 +60,7 @@
 	}
 </script>
 
-<div class="slider" class:dragging style:--fill="{fill}%">
+<div class="slider" class:dragging style:--slider-fill="{fill}%">
 	<div class="top">
 		<output class="value">
 			{#key label}<span class="num">{label}</span>{/key}
@@ -107,7 +107,7 @@
 <style>
 	/* The fill can glide to a new value, as when − or + is pressed, and
 	   follows the hand without delay while it drags. */
-	@property --fill {
+	@property --slider-fill {
 		syntax: '<percentage>';
 		inherits: true;
 		initial-value: 50%;
@@ -118,7 +118,7 @@
 		flex-direction: column;
 		gap: 10px;
 		min-width: min(100%, 300px);
-		transition: --fill 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+		transition: --slider-fill 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 
 	.slider.dragging {
@@ -218,13 +218,21 @@
 	input[type='range']::-webkit-slider-runnable-track {
 		height: 10px;
 		border-radius: 999px;
-		background: linear-gradient(90deg, var(--accent) var(--fill), var(--bg-elev-2) var(--fill));
+		background: linear-gradient(
+			90deg,
+			var(--accent) var(--slider-fill),
+			var(--bg-elev-2) var(--slider-fill)
+		);
 	}
 
 	input[type='range']::-moz-range-track {
 		height: 10px;
 		border-radius: 999px;
-		background: linear-gradient(90deg, var(--accent) var(--fill), var(--bg-elev-2) var(--fill));
+		background: linear-gradient(
+			90deg,
+			var(--accent) var(--slider-fill),
+			var(--bg-elev-2) var(--slider-fill)
+		);
 	}
 
 	input[type='range']::-webkit-slider-thumb {

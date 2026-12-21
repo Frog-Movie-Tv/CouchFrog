@@ -157,6 +157,14 @@ function coloursOf(glow: Glow | undefined, custom?: string): [Rgb, Rgb, Rgb] | n
 	return GLOWS.find((g) => g.id === glow)?.colours ?? null;
 }
 
+/** A glow's own colour, its main light as `#rrggbb`, or null for the theme's own or none. */
+export function glowColour(glow: Glow | undefined, custom?: string): string | null {
+	const main = coloursOf(glow, custom)?.[0];
+	return main
+		? '#' + main.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')
+		: null;
+}
+
 /**
  * The three glows to draw, or null for the theme's own. "No glow" is three
  * transparent ones: the page's own colour, as AMOLED had it.

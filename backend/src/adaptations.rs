@@ -384,7 +384,13 @@ async fn source_of(
         return Ok(chosen(work));
     };
     let wanted = crate::text::words(name);
+    // One record may carry a subtitle or lack one. Of several records under
+    // one work, only one of exactly that name is the book: the others have
+    // been sequels (Dune Messiah under Dune).
     let answers = |item: &SearchItem| {
+        if found.several {
+            return crate::text::closeness(&item.name, &wanted) == crate::text::Closeness::Exact;
+        }
         crate::text::closeness(&item.name, &wanted) <= crate::text::Closeness::AllWords
             || crate::text::closeness(name, &crate::text::words(&item.name))
                 <= crate::text::Closeness::AllWords

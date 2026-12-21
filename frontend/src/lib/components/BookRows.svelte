@@ -107,11 +107,8 @@
 										<em>{year(item.release_date) ? ' · ' : ''}Not out yet</em>
 									{/if}
 								{:else if item.entry?.status}
-									<em class="state" data-status={item.entry.status}
-										>{year(item.release_date) ? ' · ' : ''}{statusLabel(
-											item.entry.status,
-											item.kind
-										)}</em
+									<em class="state status-tag" data-status={item.entry.status}
+										>{statusLabel(item.entry.status, item.kind)}</em
 									>
 								{/if}
 							</span>
@@ -351,8 +348,10 @@
 		font-weight: 600;
 	}
 
-	.card .state::before {
-		content: '';
+	/* Its own line under the year, a solid label. */
+	.card .state {
+		display: flex;
+		margin-top: 4px;
 	}
 
 	/* On a phone each row stands on the Shelves page's floating ledge (as

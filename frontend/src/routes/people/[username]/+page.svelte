@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { img } from '#lib/api';
+	import Badges from '#lib/components/Badges.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -105,63 +106,158 @@
 
 <ProfileShell tab="overview">
 	{#snippet children(profile: Profile)}
-		<div class="tiles" hidden={!profile.stats}>
-			{#each tiles(profile) as t, i (t.label)}
-				<div class="tile card" style="--i: {i}">
-					<span class="eyebrow">{t.label}</span>
-					<strong
-						>{#if 'rating' in t}<Score value={t.rating} empty="—" />{:else}{t.value}{/if}</strong
-					>
-					{#if t.sub}<span class="faint">{t.sub}</span>{/if}
-				</div>
-			{/each}
-		</div>
+		{@const base = `/people/${encodeURIComponent(profile.username)}`}
+		{@const most = Math.max(1, ...profile.genres.map((g) => g.titles))}
+		<div class="overview">
+			<div class="main">
+				{#if profile.pinned.length}
+					<section class="block">
+						<div class="section-head"><h2>Pinned</h2></div>
+						<div class="pins">
+							{#each profile.pinned as card (card.id)}
+								<Poster
+									kind={card.kind}
+									ref={card}
+									name={card.name}
+									posterPath={card.poster_path}
+									rating={card.rating}
+								/>
+							{/each}
+						</div>
+					</section>
+				{/if}
 
-		{#if profile.genres.length}
-			<ul class="genres" aria-label="Favourite genres">
-				{#each profile.genres as g (g.name)}
-					<li>{g.name} <span class="faint">{g.titles}</span></li>
-				{/each}
-			</ul>
-		{/if}
+				{#if profile.recent.length}
+					<section class="block">
+						<div class="section-head">
+							<h2>Lately</h2>
+							{#if !profile.hidden?.includes('library')}
+								<a class="see" href="{base}/library">Library</a>
+							{/if}
+						</div>
+						<div class="pins">
+							{#each profile.recent.slice(0, 10) as card (card.id)}
+								<Poster
+									kind={card.kind}
+									ref={card}
+									name={card.name}
+									posterPath={card.poster_path}
+									rating={card.rating}
+								/>
+							{/each}
+						</div>
+					</section>
+				{/if}
 
-		{#if profile.pinned.length}
-			<section class="block">
-				<div class="section-head"><h2>Pinned</h2></div>
-				<div class="pins">
-					{#each profile.pinned as card (card.id)}
-						<Poster
-							kind={card.kind}
-							ref={card}
-							name={card.name}
-							posterPath={card.poster_path}
-							rating={card.rating}
-						/>
+				{@render underWay('Watching now', profile.watching)}
+				{@render underWay('Reading now', profile.reading ?? [])}
+
+				{#if !profile.pinned.length && !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
+					<Empty art="rest" title="Nothing here yet" />
+				{/if}
+
+				{@render rail('Favourites', profile.favourites)}
+			</div>
+
+			<aside class="side">
+				<div class="tiles" hidden={!profile.stats}>
+					{#each tiles(profile) as t, i (t.label)}
+						<div class="tile card" style="--i: {i}">
+							<strong
+								>{#if 'rating' in t}<Score
+										value={t.rating}
+										empty="—"
+									/>{:else}{t.value}{/if}</strong
+							>
+							<span class="what">{t.label}</span>
+							{#if t.sub}<span class="faint">{t.sub}</span>{/if}
+						</div>
 					{/each}
 				</div>
-			</section>
-		{/if}
 
-		{@render underWay('Watching now', profile.watching)}
-		{@render underWay('Reading now', profile.reading ?? [])}
+				{#if profile.genres.length}
+					<section class="card panel">
+						<h2>Favourite genres</h2>
+						<ul class="genres">
+							{#each profile.genres as g (g.name)}
+								<li>
+									<span class="genre">{g.name}</span>
+									<span class="track"><i style:width="{(g.titles / most) * 100}%"></i></span>
+									<strong>{g.titles}</strong>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 
-		{#if !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
-			<Empty art="rest" title="Nothing here yet" />
-		{/if}
-
-		<div class="rails">
-			{@render rail('Favourites', profile.favourites)}
-			{@render rail('Recently watched', profile.recent)}
+				{#if profile.badges?.length}
+					<section class="card panel">
+						<div class="panel-head">
+							<h2>Badges</h2>
+							<a class="see" href="{base}/badges">All badges</a>
+						</div>
+						<Badges badges={profile.badges} size={48} most={5} tally={false} />
+					</section>
+				{/if}
+			</aside>
 		</div>
 	{/snippet}
 </ProfileShell>
 
 <style>
+	/* What they watch on the left, their figures in a column beside it. */
+	.overview {
+		display: grid;
+		gap: 28px 40px;
+	}
+
+	.main,
+	.side {
+		min-width: 0;
+	}
+
+	@media (min-width: 1000px) {
+		.overview {
+			grid-template-columns: minmax(0, 840fr) minmax(0, 400fr);
+			align-items: start;
+		}
+	}
+
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 12px;
-		margin-bottom: 18px;
+		margin-bottom: 16px;
+	}
+
+	.panel {
+		margin-bottom: 16px;
+		padding: 16px;
+	}
+
+	.panel h2 {
+		margin-bottom: 12px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.panel-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.see {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--accent-tint);
+		text-decoration: none;
+	}
+
+	.see:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
 	/* In the profile's own colour, the figures carry a touch of it. */
@@ -170,15 +266,11 @@
 		border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
 	}
 
-	:global(.coloured) .tile .eyebrow {
-		color: var(--accent);
-	}
-
 	.tile {
-		padding: 16px 18px;
+		padding: 14px 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
+		gap: 2px;
 		min-width: 0;
 		animation: tile-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i) * 45ms);
@@ -192,31 +284,50 @@
 	}
 
 	.tile strong {
-		font-family: var(--font-display);
-		font-size: 1.7rem;
-		font-weight: 650;
-		overflow-wrap: normal;
+		font-size: 1.375rem;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.tile .what {
+		font-size: 0.8125rem;
+		color: var(--text-dim);
 	}
 
 	.tile .faint {
-		font-size: 0.8rem;
+		font-size: 0.75rem;
 	}
 
+	/* A genre, a bar of how much of it, and the count. */
 	.genres {
 		list-style: none;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		margin: 0 0 28px;
+		display: grid;
+		gap: 10px;
+		margin: 0;
 		padding: 0;
 	}
 
 	.genres li {
-		padding: 5px 12px;
-		border-radius: 999px;
-		background: var(--bg-elev);
-		border: 1px solid var(--line);
-		font-size: 0.82rem;
+		display: grid;
+		grid-template-columns: 110px minmax(0, 1fr) 28px;
+		align-items: center;
+		gap: 10px;
+		font-size: 0.8125rem;
+	}
+
+	.genre {
+		color: var(--text-dim);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.track i {
+		display: block;
+		height: 6px;
+		min-width: 6px;
+		border-radius: var(--radius-pill);
+		background: var(--fill, var(--accent));
 	}
 
 	.block {
@@ -317,19 +428,13 @@
 		font-size: 0.76rem;
 	}
 
-	.rails {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-
 	@media (max-width: 600px) {
-		.tiles {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.tile {
+			padding: 12px;
 		}
 
 		.tile strong {
-			font-size: 1.4rem;
+			font-size: 1.25rem;
 		}
 
 		.pins {

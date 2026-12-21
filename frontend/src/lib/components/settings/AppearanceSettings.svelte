@@ -102,11 +102,12 @@
 	<label class="see-through">
 		<span class="label">
 			<strong>Transparency</strong>
-			<span class="faint"
-				>{(s.clear ?? CLEAR) === 0
-					? 'As the theme has it'
-					: 'How much shows through the glass'}</span
-			>
+			<!-- Both lines hold their room, so the slider never moves while it is
+			     dragged through zero. -->
+			<span class="faint says">
+				<span class:shown={(s.clear ?? CLEAR) === 0}>As the theme has it</span>
+				<span class:shown={(s.clear ?? CLEAR) !== 0}>How much shows through the glass</span>
+			</span>
 		</span>
 		<input
 			type="range"
@@ -221,24 +222,39 @@
 </section>
 
 <style>
-	.block {
-		margin-bottom: 44px;
-	}
-
-	/* Choices you look at rather than read: one pane of previews, each with
-	   its name under it, the one in use ringed. */
+	/* Choices you look at rather than read: the previews sit straight on
+	   the page, each with its name under it, the one in use ringed. */
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-		gap: 18px 14px;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 16px;
 		margin-bottom: 14px;
-		padding: 20px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--bg-elev);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-2);
+	}
+
+	.tiles.mascots {
+		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	}
+
+	.tiles :global(.preview) {
+		aspect-ratio: 5 / 3;
+		border-radius: 14px;
+	}
+
+	/* A phone shows about three previews and scrolls for the rest. */
+	@media (max-width: 760px) {
+		.tiles:not(.mascots) {
+			display: flex;
+			overflow-x: auto;
+			scrollbar-width: none;
+			/* Room for the ring around the chosen preview, which the scroll box would clip. */
+			padding: 3px;
+			margin: -3px;
+		}
+
+		.tiles:not(.mascots) .tile {
+			flex: none;
+			width: 110px;
+		}
 	}
 
 	.glow {
@@ -255,10 +271,9 @@
 	}
 
 	.see-through {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(140px, 260px);
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px 20px;
 		margin-bottom: 14px;
 		padding: 16px 20px;
@@ -276,8 +291,28 @@
 		font-size: 0.82rem;
 	}
 
+	.says {
+		display: grid;
+	}
+
+	.says > span {
+		grid-area: 1 / 1;
+		visibility: hidden;
+	}
+
+	.says > .shown {
+		visibility: visible;
+	}
+
 	.see-through input {
-		flex: 0 1 260px;
+		width: 100%;
+		margin: 0;
+	}
+
+	@media (max-width: 600px) {
+		.see-through {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.glow .label {
@@ -349,7 +384,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 7px;
-		padding: 6px 4px;
+		padding: 0;
 		border: 0;
 		background: none;
 		color: inherit;
@@ -422,13 +457,5 @@
 	.tiny {
 		font-size: 0.76rem;
 		max-width: 70ch;
-	}
-
-	@media (max-width: 720px) {
-		.row {
-			align-items: flex-start;
-			flex-direction: column;
-			gap: 10px;
-		}
 	}
 </style>

@@ -1,5 +1,7 @@
 <script lang="ts">
-	/* The diary: what was watched, day by day. Calendar shows it as its Diary view. */
+	/* The diary: what was watched, day by day, a month at a time. Activity
+	   shows it as its Diary view, under the head it hands over. */
+	import type { Snippet } from 'svelte';
 	import { titleHref } from '#lib/titles';
 	import Score from '#lib/components/Score.svelte';
 	import { api, ApiError, img } from '#lib/api';
@@ -7,9 +9,12 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import YearInReview from '#lib/components/YearInReview.svelte';
+	import { localDay } from '#lib/day';
 	import { failure, type Failure } from '#lib/failure';
 	import { episodeCode, plural, prettyDate } from '#lib/format';
 	import { session } from '#lib/session.svelte';
+	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched } from '#lib/when.svelte';
 	import { isReading, KIND_ICON, type Companion, type Kind } from '#lib/types';
@@ -43,6 +48,13 @@
 		with?: Companion[];
 	}
 
+	interface Props {
+		/** The page's own heading and view switch, drawn at the head of the list. */
+		head?: Snippet;
+	}
+
+	let { head }: Props = $props();
+
 	let entries = $state<Entry[]>([]);
 	let total = $state(0);
 	let undated = $state(0);
@@ -57,6 +69,8 @@
 	});
 
 	async function load(offset: number) {
+		// One page at a time: the same page read twice would list its entries twice.
+		if (offset > 0 && loadingMore) return;
 		if (offset > 0) loadingMore = true;
 		else failed = null;
 		try {
@@ -100,6 +114,56 @@
 		}
 		return out;
 	});
+
+	/** The month on the page: 0 is the newest with something in it. */
+	let at = $state(0);
+	const shown = $derived(months[Math.min(at, months.length - 1)] ?? null);
+	/** Everything of the month on the page has been read. */
+	const whole = $derived(at < months.length - 1 || entries.length >= total);
+
+	// The last month read may go on past what was asked for: read on until
+	// it is whole, so its days and its figures are all there.
+	let gaveUp = $state(false);
+	$effect(() => {
+		if (loading || failed || loadingMore || whole || !entries.length || gaveUp) return;
+		const had = entries.length;
+		// A page that could not be read is not asked for again and again.
+		void load(had).then(() => {
+			if (entries.length === had) gaveUp = true;
+		});
+	});
+
+	// An earlier month is here once the one on the page is whole: reading
+	// on stops at the first entry of the month before it.
+	const canOlder = $derived(at < months.length - 1);
+
+	/** The month's entries under the day they were on. */
+	const days = $derived.by(() => {
+		const out: { day: string; entries: Entry[] }[] = [];
+		for (const entry of shown?.entries ?? []) {
+			const last = out.at(-1);
+			if (last?.day === entry.day) last.entries.push(entry);
+			else out.push({ day: entry.day, entries: [entry] });
+		}
+		return out;
+	});
+
+	/** The month in figures, from its own entries. */
+	const figures = $derived.by(() => {
+		const list = shown?.entries ?? [];
+		const sum = (keep: (e: Entry) => boolean) =>
+			list.filter(keep).reduce((n, e) => n + Math.max(1, e.count), 0);
+		return [
+			{ label: 'Films', value: sum((e) => e.film) },
+			{ label: 'Episodes', value: sum((e) => !e.film && !isReading(e.kind)) },
+			{ label: 'Chapters', value: sum((e) => isReading(e.kind)) },
+			{ label: 'Days', value: days.length }
+		];
+	});
+
+	const thisMonth = $derived(shown?.key === localDay().slice(0, 7));
+	const shownYear = $derived(Number(shown?.key.slice(0, 4)) || new Date().getFullYear());
+	let reviewYear = $state<number | null>(null);
 
 	/**
 	 * "S04E08" for one, "S04E08–E12" for a run, "S01E01–E04, E29–E38" for
@@ -171,6 +235,7 @@
 						: `${plural(changed, 'watch', 'watches')} redated`
 			);
 			open = null;
+			at = 0;
 			await load(0);
 		} catch (e) {
 			toasts.error(e);
@@ -221,221 +286,287 @@
 </script>
 
 <div class="diary">
-	{#if total}<p class="faint count">{plural(total, 'entry', 'entries')}</p>{/if}
+	<div class="main">
+		<div class="head-row">
+			{@render head?.()}
+			{#if shown}
+				<div class="stepper">
+					<button
+						class="btn icon hit"
+						aria-label="Earlier month"
+						disabled={!canOlder}
+						onclick={() => at++}
+					>
+						<Icon name="chevron-left" size={18} />
+					</button>
+					<strong aria-live="polite">{shown.label}</strong>
+					<button
+						class="btn icon hit"
+						aria-label="Later month"
+						disabled={at === 0}
+						onclick={() => (at = Math.max(0, at - 1))}
+					>
+						<Icon name="chevron-right" size={18} />
+					</button>
+				</div>
+			{/if}
+		</div>
 
-	{#if loading}
-		<Spinner label="Reading your diary" />
-	{:else if failed}
-		<LoadFailed {failed} onretry={() => load(0)} />
-	{:else if !entries.length}
-		<Empty
-			art="rest"
-			title="Your diary is empty"
-			hint={undated
-				? `${plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.`
-				: 'Tick an episode, mark a film watched or read a chapter, and it shows up here.'}
-		>
-			<a class="btn primary" href="/library">Open library</a>
-		</Empty>
-	{:else}
-		{#each months as month (month.key)}
-			<section class="month">
-				<h2 class="sticky-head">{month.label}</h2>
-				<ol class="entries">
-					{#each month.entries as entry, i (keyOf(entry))}
-						{@const key = keyOf(entry)}
-						{@const expandable = entry.episodes.length > 1}
-						{@const newDay = i === 0 || month.entries[i - 1].day !== entry.day}
-						<li class="entry" class:new-day={newDay} use:contextMenu={entryMenu(entry)}>
-							<!-- The day once, at the first thing watched on it. -->
-							<span class="date" aria-hidden={!newDay}>
-								{#if newDay}
-									<strong>{Number(entry.day.slice(8, 10))}</strong>
-									<small>{weekday(entry.day)}</small>
-								{/if}
-							</span>
-
-							<div class="body">
-								<div class="row">
-									<a class="art" href={titleHref(entry)} aria-label={entry.title}>
-										{#if entry.poster_path}
-											<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
-										{:else}
-											<Icon name={KIND_ICON[entry.kind]} size={16} />
-										{/if}
-									</a>
-
-									<button
-										class="what"
-										aria-expanded={expandable ? open === key : undefined}
-										disabled={!expandable}
-										onclick={() => (open = open === key ? null : key)}
-									>
-										<span class="line">
-											<strong>{entry.title}</strong>
-											{#if entry.rewatch}<span class="tag">Rewatch</span>{/if}
-											{#if entry.imported}<span class="tag">Imported</span>{/if}
-										</span>
-										<span class="detail">
-											{#if isReading(entry.kind)}
-												{chapterRange(entry.chapters ?? [])}
-												{#if entry.count > 1}· {plural(entry.count, 'chapter')}{/if}
-											{:else if entry.film}
-												Film
-											{:else if entry.episodes.length === 1}
-												{range(entry.episodes)}
-												{#if entry.episodes[0].name}· {entry.episodes[0].name}{/if}
+		{#if loading}
+			<Spinner label="Reading your diary" />
+		{:else if failed}
+			<LoadFailed {failed} onretry={() => load(0)} />
+		{:else if !entries.length}
+			<Empty
+				art="rest"
+				title="Your diary is empty"
+				hint={undated
+					? `${plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.`
+					: 'Tick an episode, mark a film watched or read a chapter, and it shows up here.'}
+			>
+				<a class="btn primary" href="/library">Open library</a>
+			</Empty>
+		{:else}
+			<ol class="days" aria-label={shown?.label}>
+				{#each days as group (group.day)}
+					<li class="day">
+						<span class="date">
+							<strong>{Number(group.day.slice(8, 10))}</strong>
+							<small>{weekday(group.day)}</small>
+						</span>
+						<ul class="entries">
+							{#each group.entries as entry (keyOf(entry))}
+								{@const key = keyOf(entry)}
+								{@const expandable = entry.episodes.length > 1}
+								{@const rated = (entry.film || isReading(entry.kind)) && entry.rating !== null}
+								<li class="entry" use:contextMenu={entryMenu(entry)}>
+									<div class="row">
+										<a class="art" href={titleHref(entry)} aria-label={entry.title}>
+											{#if entry.poster_path}
+												<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
 											{:else}
-												{range(entry.episodes)} · {plural(entry.count, 'episode')}
-												<Icon name={open === key ? 'chevron-up' : 'chevron-down'} size={13} />
+												<Icon name={KIND_ICON[entry.kind]} size={16} />
 											{/if}
-											{#if entry.with?.length}
-												<span class="with">· with {namesOf(entry.with)}</span>
-											{/if}
-										</span>
-									</button>
+										</a>
 
-									{#if (entry.film || isReading(entry.kind)) && entry.rating !== null}
-										<span class="score"><Score value={entry.rating} /></span>
+										<button
+											class="what"
+											aria-expanded={expandable ? open === key : undefined}
+											disabled={!expandable}
+											onclick={() => (open = open === key ? null : key)}
+										>
+											<span class="line">
+												<strong>{entry.title}</strong>
+												{#if entry.rewatch}<span class="tag">Rewatch</span>{/if}
+												{#if entry.imported}<span class="tag">Imported</span>{/if}
+											</span>
+											<span class="detail">
+												{#if isReading(entry.kind)}
+													{chapterRange(entry.chapters ?? [])}
+													{#if entry.count > 1}· {plural(entry.count, 'chapter')}{/if}
+												{:else if entry.film}
+													Film
+												{:else if entry.episodes.length === 1}
+													{range(entry.episodes)}
+													{#if entry.episodes[0].name}· {entry.episodes[0].name}{/if}
+												{:else}
+													{range(entry.episodes)} · {plural(entry.count, 'episode')}
+													<Icon name={open === key ? 'chevron-up' : 'chevron-down'} size={13} />
+												{/if}
+												{#if entry.with?.length}
+													<span class="with inline">· with {namesOf(entry.with)}</span>
+												{/if}
+											</span>
+										</button>
+
+										{#if entry.with?.length}
+											<span class="with aside" aria-hidden="true">with {namesOf(entry.with)}</span>
+										{/if}
+
+										{#if rated}
+											<span class="score">
+												{#if settings.current.scoreFormat !== 'star5'}
+													<Icon name="star" size={14} filled />
+												{/if}
+												<Score value={entry.rating} />
+											</span>
+										{/if}
+
+										<button
+											class="icon-btn hit"
+											aria-label="Change date for {entry.title} on {entry.day}"
+											title="Change date"
+											onclick={() => changeDate(entry)}
+										>
+											<Icon name="calendar" size={15} />
+										</button>
+									</div>
+
+									{#if expandable && open === key}
+										<ul class="episodes">
+											{#each entry.episodes as ep, n (n)}
+												<li>
+													<span class="code"
+														>{episodeCode(ep.season_number, ep.episode_number)}</span
+													>
+													<span class="ep-name">{ep.name ?? 'Untitled'}</span>
+												</li>
+											{/each}
+										</ul>
 									{/if}
+								</li>
+							{/each}
+						</ul>
+					</li>
+				{/each}
+			</ol>
 
-									<button
-										class="icon-btn hit"
-										aria-label="Change date for {entry.title} on {entry.day}"
-										title="Change date"
-										onclick={() => changeDate(entry)}
-									>
-										<Icon name="calendar" size={15} />
-									</button>
-								</div>
+			{#if !whole && !gaveUp}
+				<Spinner label="Reading the rest of the month" />
+			{/if}
 
-								{#if expandable && open === key}
-									<ul class="episodes">
-										{#each entry.episodes as ep, n (n)}
-											<li>
-												<span class="code">{episodeCode(ep.season_number, ep.episode_number)}</span>
-												<span class="ep-name">{ep.name ?? 'Untitled'}</span>
-											</li>
-										{/each}
-									</ul>
-								{/if}
-							</div>
-						</li>
+			{#if undated}
+				<p class="undated">
+					{plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.
+				</p>
+			{/if}
+		{/if}
+	</div>
+
+	{#if shown}
+		<aside class="side">
+			<section class="panel card" aria-busy={!whole}>
+				<h2>{thisMonth ? 'This month' : shown.label}</h2>
+				<dl class="figures" class:settling={!whole}>
+					{#each figures as f (f.label)}
+						<div class="figure">
+							<dd>{f.value}</dd>
+							<dt>{f.label}</dt>
+						</div>
 					{/each}
-				</ol>
-			</section>
-		{/each}
-
-		{#if entries.length < total}
-			<div class="more">
-				<button class="btn" disabled={loadingMore} onclick={() => load(entries.length)}>
-					{loadingMore ? 'Loading' : 'Show more'}
+				</dl>
+				<button class="btn on review" onclick={() => (reviewYear = shownYear)}>
+					<Icon name="star" size={18} />
+					{shownYear} in review
 				</button>
-			</div>
-		{/if}
-
-		{#if undated}
-			<p class="undated">
-				{plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.
-			</p>
-		{/if}
+				{#if total}<p class="count">{plural(total, 'entry', 'entries')} in your diary</p>{/if}
+			</section>
+		</aside>
 	{/if}
 </div>
 
+{#if reviewYear}
+	<YearInReview year={reviewYear} onclose={() => (reviewYear = null)} />
+{/if}
+
 <style>
-	/* A diary is read down the middle of the page, like a journal. */
+	/* The list, 820 wide, and the month's panel beside it. */
 	.diary {
-		max-width: 760px;
-		margin: 0 auto;
+		display: grid;
+		grid-template-columns: minmax(0, 820px) minmax(0, 420px);
+		justify-content: space-between;
+		gap: 24px 40px;
+		align-items: start;
 	}
 
-	.count {
-		margin: 0 0 18px;
-		font-size: 0.9rem;
+	.main {
+		min-width: 0;
 	}
 
-	.month {
-		margin-bottom: 36px;
+	.head-row {
+		display: flex;
+		align-items: center;
+		gap: 12px 18px;
+		min-height: 48px;
+		margin-bottom: 18px;
 	}
 
-	/* Out by its padding, so the month's name lines up with the days under it. */
-	.month h2 {
-		margin-inline: -15px;
-		padding: 10px 14px;
-		font-size: 1.05rem;
+	.stepper {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-left: auto;
 	}
 
-	/* A phone's margin is narrower: the strip steps out only part of it. */
-	@media (max-width: 720px) {
-		.month h2 {
-			margin-inline: -8px;
-			padding-inline: 8px;
-		}
+	.stepper strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		white-space: nowrap;
 	}
 
+	.days,
 	.entries {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 	}
 
-	.entry {
+	.days {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+
+	.day {
 		display: grid;
-		grid-template-columns: 52px minmax(0, 1fr);
-		gap: 0 12px;
-	}
-
-	/* A new day draws a line across; a second watch that day does not. */
-	.entry.new-day .body {
-		border-top: 1px solid var(--line);
-	}
-
-	.entries > .entry:first-child .body {
-		border-top: 0;
+		grid-template-columns: 56px minmax(0, 1fr);
+		gap: 16px;
 	}
 
 	.date {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		padding-top: 14px;
-		line-height: 1.1;
+		padding-top: 8px;
 	}
 
 	.date strong {
-		font-family: var(--font-display);
-		font-size: 1.35rem;
-		font-weight: 650;
+		font-size: 1.75rem;
+		font-weight: 700;
+		line-height: 1.2;
 		font-variant-numeric: tabular-nums;
 	}
 
 	.date small {
-		font-size: 0.78rem;
+		font-size: 0.6875rem;
 		font-weight: 600;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
 		color: var(--text-faint);
 	}
 
-	.body {
+	.entries {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 		min-width: 0;
+	}
+
+	.entry {
+		min-width: 0;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 	}
 
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 10px 0;
+		gap: 12px;
+		min-height: 60px;
+		min-width: 0;
 	}
 
 	.art {
-		width: 40px;
-		aspect-ratio: 2 / 3;
-		border-radius: 5px;
-		overflow: hidden;
+		flex: none;
 		display: grid;
 		place-items: center;
+		width: 40px;
+		height: 60px;
+		border-radius: 6px;
+		overflow: hidden;
 		background: var(--bg-elev-2);
 		color: var(--text-faint);
-		flex: none;
 	}
 
 	.art img {
@@ -446,24 +577,21 @@
 
 	.what {
 		flex: 1;
-		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
+		min-width: 0;
 		padding: 0;
-		border: none;
+		border: 0;
 		background: none;
-		text-align: left;
 		color: inherit;
+		font: inherit;
+		text-align: left;
 		cursor: pointer;
 	}
 
 	.what:disabled {
 		cursor: default;
-	}
-
-	.what:not(:disabled):hover .detail {
-		color: var(--text);
 	}
 
 	.line {
@@ -474,8 +602,10 @@
 	}
 
 	.line strong {
-		font-size: 0.95rem;
+		min-width: 0;
+		font-size: 0.9375rem;
 		font-weight: 600;
+		line-height: 1.25;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -483,7 +613,7 @@
 
 	.tag {
 		flex: none;
-		font-size: 0.78rem;
+		font-size: 0.6875rem;
 		font-weight: 600;
 		color: var(--text-faint);
 	}
@@ -492,7 +622,22 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		font-size: 0.8rem;
+		min-width: 0;
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: var(--text-faint);
+		white-space: nowrap;
+		overflow: hidden;
+	}
+
+	.with.inline {
+		display: none;
+	}
+
+	.with.aside {
+		flex: none;
+		max-width: 30%;
+		font-size: 0.75rem;
 		color: var(--text-dim);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -501,33 +646,39 @@
 
 	.score {
 		flex: none;
-		font-family: var(--font-display);
-		font-weight: 650;
-		font-size: 0.95rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 0.8125rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 
+	.score :global(.icon) {
+		color: var(--warn);
+	}
+
 	.icon-btn {
+		flex: none;
 		display: grid;
 		place-items: center;
 		width: 32px;
 		height: 32px;
-		border-radius: 50%;
 		border: 0;
+		border-radius: 10px;
 		background: none;
 		color: var(--text-faint);
 		cursor: pointer;
-		flex: none;
 	}
 
 	.icon-btn:hover {
 		color: var(--text);
-		background: var(--bg-hover);
+		background: var(--bg-elev-2);
 	}
 
 	.episodes {
 		list-style: none;
-		margin: 0 0 10px 54px;
+		margin: 8px 0 2px 52px;
 		padding: 4px 0 4px 14px;
 		border-left: 2px solid var(--line);
 		max-height: 340px;
@@ -539,13 +690,13 @@
 		align-items: baseline;
 		gap: 10px;
 		padding: 5px 0;
-		font-size: 0.84rem;
+		font-size: 0.8125rem;
 	}
 
 	.code {
 		flex: none;
 		color: var(--text-faint);
-		font-size: 0.76rem;
+		font-size: 0.75rem;
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -557,27 +708,135 @@
 		white-space: nowrap;
 	}
 
-	.more {
-		display: flex;
-		justify-content: center;
-		padding: 10px 0 20px;
-	}
-
 	.undated {
+		padding: 20px 0;
 		text-align: center;
-		font-size: 0.8rem;
+		font-size: 0.75rem;
 		color: var(--text-faint);
-		padding-bottom: 20px;
 	}
 
-	@media (max-width: 560px) {
-		.entry {
+	/* Level with the first day, under the head's own row. */
+	.side {
+		min-width: 0;
+		margin-top: 66px;
+	}
+
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 16px;
+	}
+
+	.panel h2 {
+		font-size: 1rem;
+	}
+
+	.figures {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+		margin: 0;
+		transition: opacity var(--fast) var(--ease);
+	}
+
+	.figures.settling {
+		opacity: 0.5;
+	}
+
+	.figure {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+	}
+
+	.figure dd {
+		margin: 0;
+		font-size: 1.5rem;
+		font-weight: 700;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.figure dt {
+		font-size: 0.8125rem;
+		color: var(--text-dim);
+	}
+
+	.review {
+		min-height: 46px;
+	}
+
+	.count {
+		font-size: 0.75rem;
+		color: var(--text-faint);
+	}
+
+	@media (max-width: 1100px) {
+		.diary {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.side {
+			margin-top: 0;
+		}
+	}
+
+	/* A phone: the month and its steps on a row of their own, and the
+	   company in the entry's line. The month's panel is a computer's. */
+	@media (max-width: 760px) {
+		.head-row {
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			min-height: 0;
+			margin-bottom: 14px;
+		}
+
+		.stepper {
+			flex: 1 1 100%;
+			margin-left: 0;
+		}
+
+		.stepper strong {
+			order: -1;
+			margin-right: auto;
+			font-size: 1rem;
+		}
+
+		.stepper .btn {
+			width: 36px;
+			min-height: 36px;
+		}
+
+		.day {
 			grid-template-columns: 40px minmax(0, 1fr);
-			gap: 0 8px;
+			gap: 10px;
+		}
+
+		.date strong {
+			font-size: 1.375rem;
+		}
+
+		.with.aside {
+			display: none;
+		}
+
+		.with.inline {
+			display: inline;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.episodes {
 			margin-left: 0;
+		}
+
+		.side {
+			display: none;
 		}
 	}
 </style>

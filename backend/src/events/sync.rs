@@ -1,6 +1,7 @@
-//! The worker's minute for events: each title made Frog's, the day it
-//! opens checked against TMDB, its badge drawn, people told as zero comes,
-//! and an event a week past its release taken away.
+//! The worker's minute for events: new ones made from TMDB's lists
+//! (`auto`), each title made Frog's, the day it opens checked against
+//! TMDB, its badge drawn, people told as zero comes, and an event taken
+//! away once it is over, with its badge when nobody earned it.
 
 use chrono::{DateTime, Duration, Utc};
 use serde_json::json;
@@ -14,6 +15,10 @@ use crate::state::AppState;
 
 /// How often TMDB is asked again for the day a title opens.
 const RELEASE_HOURS: i64 = 6;
+/// An event over is kept this long before it goes: a badge earned on its
+/// last day is given only once that day is over, and an award whose event
+/// is gone within its first day would be taken back.
+const KEEP_AFTER_DAYS: i64 = 2;
 
 /// The title of an event set up by TMDB's id alone, made Frog's.
 async fn title_of(state: &AppState, row: &EventRow) -> Option<i64> {
@@ -37,11 +42,18 @@ async fn title_of(state: &AppState, row: &EventRow) -> Option<i64> {
 
 /// The worker's minute.
 pub async fn tick(state: &AppState) -> AppResult<()> {
+    if let Err(e) = super::auto::refresh_if_due(state).await {
+        tracing::warn!(error = %e, "TMDB's lists for events could not be read");
+    }
     let now = Utc::now();
     for row in records::all(&state.pool).await? {
-        if row.day().is_some_and(|d| super::over(d, row.pinned(), now)) {
+        if row.day().is_some_and(|d| {
+            let kept = now - Duration::days(KEEP_AFTER_DAYS);
+            super::over(d, row.pinned(), row.in_cinemas(), kept)
+        }) {
             records::remove(&state.pool, row.id).await?;
-            tracing::info!(event = %row.slug, "an event ended and was taken away");
+            let badge_gone = records::drop_unheld_badge(&state.pool, &row.slug).await?;
+            tracing::info!(event = %row.slug, badge_gone, "an event ended and was taken away");
             continue;
         }
         let Some(title_id) = title_of(state, &row).await else {
@@ -65,6 +77,12 @@ pub async fn tick(state: &AppState) -> AppResult<()> {
                 tracing::info!(event = %row.slug, ?day, "an event opens on a new day");
             }
             records::set_release_day(&state.pool, row.id, day).await?;
+        }
+        // One taken away still follows its day: with the old day it was
+        // over a week later, deleted, and made again while TMDB still
+        // listed the film for its new day. It gets no badge drawn.
+        if row.removed {
+            continue;
         }
         if let Err(e) = super::badge::ensure(state, &row, title_id).await {
             tracing::warn!(event = %row.slug, error = %e, "its badge could not be made");

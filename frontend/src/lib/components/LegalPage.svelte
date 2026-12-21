@@ -1,18 +1,20 @@
 <script lang="ts">
 	/**
-	 * Privacy and Terms: a short summary first, then numbered sections with a
-	 * contents list beside them on a wide screen, and a way to ask at the end.
+	 * Privacy and Terms: one page with a switch between the two, its
+	 * sections with a contents list beside them on a wide screen (a row that
+	 * opens on a phone), the few things to know in short, and a way to ask.
 	 * Sections are the page's own `<h2>`s, named and listed here as it draws.
 	 */
 	import type { Snippet } from 'svelte';
 	import { pageTitle } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import { session } from '#lib/session.svelte';
 
 	interface Props {
 		title: string;
 		updated: string;
-		/** The few things to know, before the detail. */
+		/** The few things to know, beside the detail. */
 		summary: string[];
 		/** What the contact card asks about: "your privacy", "these terms". */
 		about: string;
@@ -21,10 +23,19 @@
 
 	let { title, updated, summary, about, children }: Props = $props();
 
+	const PAGES = [
+		{ href: '/privacy', label: 'Privacy' },
+		{ href: '/terms', label: 'Terms' }
+	];
+
 	const contact = $derived(session.status?.links?.contact ?? null);
 
 	let body: HTMLElement | undefined = $state();
 	let sections = $state<{ id: string; label: string }[]>([]);
+	/** The section being read: the last one whose heading has passed the top. */
+	let reading = $state('');
+	/** A phone's contents row, open. */
+	let listed = $state(false);
 
 	$effect(() => {
 		if (!body) return;
@@ -36,85 +47,241 @@
 				.replace(/^-|-$/g, '');
 			return { id: h.id, label };
 		});
+		mark();
 	});
+
+	function mark() {
+		if (!body) return;
+		// A heading counts once it is in the screen's upper third.
+		const line = window.innerHeight / 3;
+		let at = '';
+		for (const h of body.querySelectorAll('h2')) {
+			if (at && h.getBoundingClientRect().top > line) break;
+			at = h.id;
+		}
+		reading = at;
+	}
 </script>
 
 <svelte:head>
 	<title>{pageTitle(title)}</title>
 </svelte:head>
 
-<div class="page legal">
-	<header>
-		<h1>{title}</h1>
-		<p class="faint updated">Last updated {updated}</p>
-	</header>
+<svelte:window onscroll={mark} onresize={mark} />
 
-	<section class="card summary" aria-label="In short">
-		<h2 class="summary-title">In short</h2>
-		<ul>
-			{#each summary as line (line)}
-				<li><Icon name="check" size={16} /> <span>{line}</span></li>
-			{/each}
-		</ul>
-	</section>
+<div class="page legal">
+	<PhoneHead {title} back="/" />
+
+	<header class="page-head">
+		<div class="names">
+			<h1>{title}</h1>
+			<nav class="segmented" aria-label="Privacy and Terms">
+				{#each PAGES as p (p.href)}
+					<a
+						href={p.href}
+						class:on={p.label === title}
+						aria-current={p.label === title ? 'page' : undefined}>{p.label}</a
+					>
+				{/each}
+			</nav>
+		</div>
+		<p class="updated">Last updated {updated}</p>
+	</header>
 
 	<div class="layout">
 		{#if sections.length}
 			<nav class="contents" aria-label="On this page">
-				<strong class="faint">On this page</strong>
-				<ol>
+				<!-- A phone folds the list into one row; a computer shows it whole. -->
+				<button class="fold" aria-expanded={listed} onclick={() => (listed = !listed)}>
+					<strong>On this page</strong>
+					<span>{sections.length} parts</span>
+					<Icon name="chevron-right" size={16} />
+				</button>
+				<strong class="label">On this page</strong>
+				<ol class:listed>
 					{#each sections as s (s.id)}
-						<li><a href="#{s.id}">{s.label}</a></li>
+						<li>
+							<a
+								href="#{s.id}"
+								class:on={reading === s.id}
+								aria-current={reading === s.id ? 'location' : undefined}
+								onclick={() => (listed = false)}>{s.label}</a
+							>
+						</li>
 					{/each}
 				</ol>
 			</nav>
 		{/if}
 
-		<article class="body" bind:this={body}>
-			{@render children()}
-		</article>
-	</div>
+		<div class="column">
+			<article class="body" bind:this={body}>
+				{@render children()}
+			</article>
 
-	<section class="card ask">
-		<span class="ask-icon"><Icon name="envelope" size={22} /></span>
-		<div>
-			<strong>Questions about {about}?</strong>
-			{#if contact}
-				<p class="muted">Write to us and a person reads it.</p>
-			{:else}
-				<p class="muted">Ask the people who run this site.</p>
-			{/if}
+			<section class="panel summary" aria-labelledby="in-short">
+				<strong id="in-short">In short</strong>
+				<ul>
+					{#each summary as line (line)}
+						<li><Icon name="check" size={16} /> <span>{line}</span></li>
+					{/each}
+				</ul>
+			</section>
+
+			<section class="panel ask">
+				<div>
+					<strong>Questions about {about}?</strong>
+					{#if contact}
+						<p>Write to us and a person reads it.</p>
+					{:else}
+						<p>Ask the people who run this site.</p>
+					{/if}
+				</div>
+				{#if contact}
+					<a class="btn primary" href="mailto:{contact}">{contact}</a>
+				{/if}
+			</section>
 		</div>
-		{#if contact}
-			<a class="btn primary" href="mailto:{contact}">{contact}</a>
-		{/if}
-	</section>
+	</div>
 </div>
 
 <style>
-	.legal {
-		max-width: 1040px;
-		margin-inline: auto;
-		display: grid;
-		gap: 24px;
+	.page-head {
+		align-items: center;
+		margin-bottom: 36px;
 	}
 
-	header h1 {
-		margin: 8px 0 4px;
+	.names {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px 18px;
 	}
 
 	.updated {
 		margin: 0;
-		font-size: 0.85rem;
+		color: var(--text-faint);
+		font-size: 0.8125rem;
+	}
+
+	/* The frame's columns: the contents 240 wide, the words 760. */
+	.layout {
+		display: grid;
+		grid-template-columns: 240px minmax(0, 760px);
+		gap: 60px;
+		align-items: start;
+	}
+
+	.contents {
+		position: sticky;
+		top: calc(var(--header-h) + 16px);
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.fold {
+		display: none;
+	}
+
+	.label {
+		color: var(--text-faint);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 13px;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+	}
+
+	.contents ol {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.contents a {
+		display: flex;
+		align-items: center;
+		min-height: 33px;
+		padding: 4px 12px;
+		border-radius: 10px;
+		color: var(--text-dim);
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 17px;
+	}
+
+	.contents a:hover {
+		color: var(--text);
+	}
+
+	.contents a.on {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	.column {
+		display: flex;
+		flex-direction: column;
+		gap: 28px;
+	}
+
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		color: var(--text-dim);
+		font-size: 0.875rem;
+		line-height: 1.6;
+	}
+
+	.body :global(h2) {
+		color: var(--text);
+		scroll-margin-top: calc(var(--header-h) + 16px);
+	}
+
+	.body :global(p),
+	.body :global(ul) {
+		margin: 0;
+	}
+
+	.body :global(ul) {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-left: 20px;
+	}
+
+	.body :global(strong) {
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	.body :global(a) {
+		text-decoration: underline;
+	}
+
+	.panel {
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--bg-elev);
+		font-size: 0.875rem;
+	}
+
+	.panel strong {
+		font-size: 1rem;
+		font-weight: 700;
+		line-height: 19px;
 	}
 
 	.summary {
-		padding: 20px 24px;
-	}
-
-	.summary-title {
-		margin: 0 0 10px;
-		font-size: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 
 	.summary ul {
@@ -122,8 +289,9 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 10px 24px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px 24px;
+		color: var(--text-dim);
 	}
 
 	.summary li {
@@ -135,98 +303,15 @@
 
 	.summary li :global(svg) {
 		flex: none;
-		margin-top: 3px;
-		color: var(--accent);
-	}
-
-	.layout {
-		display: grid;
-		grid-template-columns: 220px minmax(0, 1fr);
-		gap: 40px;
-		align-items: start;
-	}
-
-	.contents {
-		position: sticky;
-		top: 96px;
-		display: grid;
-		gap: 10px;
-		font-size: 0.86rem;
-	}
-
-	.contents strong {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-	}
-
-	.contents ol {
-		margin: 0;
-		padding-left: 20px;
-		display: grid;
-		gap: 6px;
-		color: var(--text-dim);
-	}
-
-	.contents a {
-		color: var(--text-dim);
-	}
-
-	.contents a:hover {
-		color: var(--text);
-	}
-
-	/* Sections count themselves, so the contents list and the headings agree. */
-	.body {
-		max-width: 720px;
-		line-height: 1.65;
-		counter-reset: section;
-	}
-
-	.body :global(h2) {
-		counter-increment: section;
-		margin: 32px 0 10px;
-		padding-top: 24px;
-		border-top: 1px solid var(--line);
-		font-size: 1.15rem;
-		scroll-margin-top: 96px;
-	}
-
-	.body :global(h2:first-child) {
-		margin-top: 0;
-		padding-top: 0;
-		border-top: 0;
-	}
-
-	.body :global(h2)::before {
-		content: counter(section) '. ';
-		color: var(--accent);
-	}
-
-	.body :global(p),
-	.body :global(ul) {
-		margin: 0 0 12px;
-		color: var(--text-dim);
-	}
-
-	.body :global(strong) {
-		color: var(--text);
-	}
-
-	.body :global(li) {
-		margin-bottom: 6px;
-	}
-
-	.body :global(a) {
-		text-decoration: underline;
+		margin-top: 2px;
+		color: var(--accent-tint);
 	}
 
 	.ask {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 16px;
-		padding: 20px 24px;
+		gap: 12px 16px;
 	}
 
 	.ask > div {
@@ -234,26 +319,111 @@
 	}
 
 	.ask p {
-		margin: 2px 0 0;
+		margin: 4px 0 0;
+		color: var(--text-dim);
+		font-size: 0.8125rem;
 	}
 
-	.ask-icon {
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 14px;
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-
-	@media (max-width: 860px) {
+	/* No room for two columns: the contents become the row a phone has. */
+	@media (max-width: 1000px) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr);
+			gap: 12px;
 		}
 
 		.contents {
+			position: static;
+			gap: 0;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: var(--bg-elev);
+		}
+
+		.label {
 			display: none;
+		}
+
+		.fold {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			width: 100%;
+			min-height: 41px;
+			padding: 0 14px;
+			border: 0;
+			border-radius: 18px;
+			background: none;
+			color: var(--text);
+			font: inherit;
+			font-size: 0.875rem;
+			text-align: left;
+			cursor: pointer;
+		}
+
+		.fold strong {
+			font-weight: 600;
+		}
+
+		.fold span {
+			color: var(--text-faint);
+			font-size: 0.8125rem;
+		}
+
+		.fold :global(.icon) {
+			margin-left: auto;
+			color: var(--text-dim);
+			transition: rotate var(--fast) var(--ease);
+		}
+
+		.fold[aria-expanded='true'] :global(.icon) {
+			rotate: 90deg;
+		}
+
+		.contents ol {
+			display: none;
+			padding: 0 6px 6px;
+		}
+
+		.contents ol.listed {
+			display: flex;
+		}
+
+		/* Every part reads the same in the folded list: it closes on a choice. */
+		.contents a.on {
+			background: none;
+			color: var(--text-dim);
+			font-weight: 500;
+		}
+
+		.contents a {
+			min-height: 40px;
+		}
+	}
+
+	@media (max-width: 760px) {
+		/* The phone's header names the page; the switch and the date stay. */
+		.page-head {
+			margin-bottom: 12px;
+		}
+
+		.page-head h1 {
+			display: none;
+		}
+
+		.updated {
+			font-size: 0.75rem;
+		}
+
+		.column {
+			gap: 20px;
+		}
+
+		.body {
+			gap: 12px;
+		}
+
+		.summary ul {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

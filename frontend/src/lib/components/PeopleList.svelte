@@ -76,12 +76,8 @@
 		padding: 0;
 		max-height: 260px;
 		overflow-y: auto;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
-	}
-
-	.people li + li {
-		border-top: 1px solid var(--line);
+		display: grid;
+		gap: 4px;
 	}
 
 	.person {
@@ -90,10 +86,17 @@
 		gap: 12px;
 		min-height: 48px;
 		padding: 8px 12px;
+		border-radius: 10px;
 		cursor: pointer;
 	}
 
+	.person:has(input:checked) {
+		background: var(--accent-soft);
+	}
+
+	/* The tick stands at the row's end, after the name. */
 	.person input {
+		order: 3;
 		width: 18px;
 		height: 18px;
 		flex: none;

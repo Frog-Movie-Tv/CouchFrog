@@ -72,6 +72,8 @@ pub fn router(state: AppState) -> Router {
         .route("/discover/trending", get(search::trending))
         .route("/search/more", get(browse::more))
         .route("/search/books", get(browse::books))
+        .route("/search/comics", get(browse::comics))
+        .route("/search/manga", get(browse::manga_alone))
         .route("/studios/{id}", get(browse::studio))
         .route("/home", get(home::home))
         .route("/home/because", get(home::because))
@@ -217,13 +219,11 @@ pub fn router(state: AppState) -> Router {
             put(events::hide).delete(events::show),
         )
         .route("/events/{slug}/seen", post(events::seen))
-        .route(
-            "/admin/events",
-            get(events::admin_list).post(events::create),
-        )
+        .route("/admin/events", get(events::admin_list))
         .route("/admin/events/{slug}", delete(events::remove))
         .route("/admin/events/{slug}/state", put(events::set_state))
         .route("/admin/events/{slug}/pin", put(events::set_pin))
+        .route("/admin/events/{slug}/restore", put(events::restore))
         .route("/admin/instance", get(admin::instance))
         .route("/admin/server", get(admin::server))
         .route("/admin/db/tables", get(admin::db_tables))
@@ -272,6 +272,7 @@ pub fn router(state: AppState) -> Router {
         .route("/t/{id}", get(titles::detail_by_id))
         .route("/t/{id}/scores", get(titles::scores))
         .route("/t/{id}/keepers", get(titles::keepers))
+        .route("/t/{id}/volumes", get(titles::volumes))
         .route("/t/{id}/episode-scores", get(titles::episode_scores))
         .route("/t/{id}/more", get(titles::more))
         .route("/t/{id}/watch-order", get(titles::watch_order))

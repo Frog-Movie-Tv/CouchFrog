@@ -2,9 +2,11 @@
 	import { backCloses } from '#lib/layers.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import '../app.css';
-	import { goto, onNavigate } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
+	import { countStep } from '#lib/came.svelte';
 	import { navigating, page } from '$app/state';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
 	import ContextMenu from '#lib/components/ContextMenu.svelte';
@@ -12,6 +14,7 @@
 	import { NAME, applyBrand } from '#lib/brand';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
+	import BadgeCard from '#lib/components/BadgeCard.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
 	import { install } from '#lib/install.svelte';
@@ -139,6 +142,9 @@
 		}
 	});
 
+	// What a phone's back button asks: whether a page of ours lies behind this one.
+	afterNavigate((navigation) => countStep(navigation.type));
+
 	onNavigate((navigation) => {
 		// SvelteKit writes the new address, waits for this hook, and only then
 		// draws the page, without asking whether a newer navigation finished in
@@ -220,20 +226,24 @@
 
 	/** Signed out, the bar offers what can be read without an account. */
 	const GUEST: Page[] = [
+		{ href: '/', label: 'Home', icon: 'home', fixed: true },
 		{ href: '/search', label: 'Search', icon: 'search', fixed: true },
-		{ href: '/calendar', label: 'Airing', icon: 'calendar', fixed: true }
+		{ href: '/calendar', label: 'Calendar', icon: 'calendar', fixed: true }
 	];
 
 	/** A visitor's tab bar on a phone: what they may open, nothing of their own. */
 	const GUEST_TABS: Page[] = [
-		{ href: '/', label: 'Home', icon: 'home', fixed: true },
 		...GUEST,
-		{ href: '/about', label: 'About', icon: 'info', fixed: true }
+		// The way in, where an account's You would be. About is in the footer.
+		{ href: '/login', label: 'Sign in', icon: 'user', fixed: true }
 	];
 
 	const nav = $derived(
 		session.authenticated
-			? ordered.filter((p) => p.fixed || !settings.current.navHidden.includes(p.href))
+			? // Settings lives behind your picture, with the other pages of your own.
+				ordered.filter(
+					(p) => p.href !== '/settings' && (p.fixed || !settings.current.navHidden.includes(p.href))
+				)
 			: GUEST
 	);
 
@@ -246,7 +256,9 @@
 	const widths: Record<string, number> = {};
 	/** The More button and the gap before it. */
 	const MORE_W = 80;
-	const LINK_GAP = 2;
+	const LINK_GAP = 4;
+	/** The bar's own padding and the gaps between its three parts. */
+	const BAR_SPACE = 64 + 28 + 28;
 
 	function measure() {
 		const bar = barEl;
@@ -256,8 +268,9 @@
 			if (a.offsetWidth) widths[a.dataset.href ?? ''] = a.offsetWidth;
 		}
 		// Everything on the bar but the sections, which the sections must leave room for.
-		const others = bar.offsetWidth - links.offsetWidth;
-		const room = document.documentElement.clientWidth - 28 - others;
+		const brand = bar.querySelector<HTMLElement>('.brand')?.offsetWidth ?? 0;
+		const right = bar.querySelector<HTMLElement>('.right')?.offsetWidth ?? 0;
+		const room = bar.clientWidth - brand - right - BAR_SPACE;
 		const each = nav.map((l) => (widths[l.href] ?? 90) + LINK_GAP);
 		if (each.reduce((a, b) => a + b, 0) <= room) {
 			fit = Infinity;
@@ -360,23 +373,64 @@
 		);
 	}
 
-	/** What fits across a phone; everything else lives under More. */
+	/** What fits across a phone, in the order Settings lists the tabs;
+	 *  everything else lives under You. */
 	const tabs = $derived(
-		ordered.filter((p) => settings.current.navTabs.includes(p.href)).slice(0, MAX_TABS)
+		settings.current.navTabs
+			.map((href) => ordered.find((p) => p.href === href))
+			.filter((p): p is Page => !!p)
+			.slice(0, MAX_TABS)
 	);
-	const more = $derived([
-		...ordered.filter((p) => !tabs.includes(p)),
-		{ href: '/people', label: 'People', icon: 'users' },
-		{ href: '/import', label: 'Import & export', icon: 'upload' },
-		{ href: '/whats-new', label: "What's new", icon: 'sparkle' },
-		// Only an administrator can do anything there, so only they see it.
-		...(session.status?.is_admin
-			? [{ href: '/admin', label: 'Administration', icon: 'shield' }]
-			: []),
-		{ href: '/about', label: 'About', icon: 'info' }
-	]);
+	const me = $derived(session.status?.username ?? '');
+	/**
+	 * You, the phone's last tab: the profile, then what there is to look at,
+	 * then what there is to set. Two short lists rather than a grid of
+	 * tiles, each row a real link.
+	 */
+	const you = $derived.by(() => {
+		const mine = `/people/${encodeURIComponent(me)}`;
+		const look = [
+			...ordered.filter((p) => !tabs.includes(p) && p.href !== '/settings'),
+			{ href: '/people', label: 'People', icon: 'users' },
+			{ href: '/rate', label: 'Rate your library', icon: 'star' },
+			{ href: `${mine}/badges`, label: 'Badges', icon: 'sparkle' },
+			{ href: '/events', label: 'Events', icon: 'clock' }
+		];
+		const set = [
+			{ href: '/notifications', label: 'Notifications', icon: 'bell' },
+			{ href: '/settings', label: 'Settings', icon: 'settings' },
+			{ href: '/import', label: 'Import', icon: 'upload' },
+			{ href: '/whats-new', label: "What's new", icon: 'sparkle' },
+			// Only an administrator can do anything there, so only they see it.
+			...(session.status?.is_admin
+				? [{ href: '/admin', label: 'Administration', icon: 'shield' }]
+				: []),
+			{ href: '/about', label: 'About', icon: 'info' }
+		];
+		return { mine, look, set };
+	});
+	const more = $derived([{ href: you.mine }, ...you.look, ...you.set]);
 
 	let moreOpen = $state(false);
+	/* Whom you follow and who follows you, for the You page's card: read when
+	   the page first opens, and again each time, behind what is drawn. */
+	let circle = $state<{ name: string | null; follows: number; followers: number } | null>(null);
+	const circleLine = $derived(
+		circle
+			? `@${me} · follows ${circle.follows} · ${circle.followers} ${circle.followers === 1 ? 'follows' : 'follow'} you`
+			: `@${me}`
+	);
+	$effect(() => {
+		if (!moreOpen || !me) return;
+		const whose = me;
+		api
+			.profile(whose)
+			.then((p) => {
+				if (whose === me)
+					circle = { name: p.display_name, follows: p.follows ?? 0, followers: p.followers ?? 0 };
+			})
+			.catch(() => {});
+	});
 	backCloses(
 		() => moreOpen,
 		() => (moreOpen = false)
@@ -393,7 +447,7 @@
 
 	const current = $derived(page.url.pathname);
 
-	// Navigating anywhere closes the More sheet.
+	// Navigating anywhere closes the You menu.
 	$effect(() => {
 		void current;
 		moreOpen = false;
@@ -402,14 +456,24 @@
 		href === '/'
 			? current === '/'
 			: current.startsWith(href) ||
-				// The Bookshelf is the Library's other half, switched to on its page.
-				(href === '/library' && current.startsWith('/bookshelf'));
+				// The Bookshelf and the Shelves are the Library's other halves,
+				// switched to on its page.
+				(href === '/library' &&
+					(current.startsWith('/bookshelf') || current.startsWith('/shelves')));
 
-	/** Escape closes the More sheet, like every other sheet and dialog. */
+	/** Escape closes the You menu, like every other sheet and dialog. */
 	function closeMore(event: KeyboardEvent) {
 		if (event.key === 'Escape' && moreOpen) moreOpen = false;
 	}
 	const showChrome = $derived(!isAuthScreen(current));
+	/* A title's own page fills a phone's screen: its buttons take the foot,
+	   so the tabs step aside there. The page reads `data-bare` for its room. */
+	const bare = $derived(
+		/^\/t\/[^/]+\/?$/.test(current) || /^\/title\/[^/]+\/[^/]+\/?$/.test(current)
+	);
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-bare', bare);
+	});
 	// The rating deck fills the screen; a footer under it would let the deck
 	// scroll away beneath the bar mid-swipe.
 	const showFooter = $derived(showChrome && current !== '/rate');
@@ -447,9 +511,14 @@
 {:else}
 	{#if showChrome}
 		<a class="skip btn primary" href="#main">Skip to content</a>
-		<header class="bar" class:visitor={!session.authenticated} bind:this={barEl}>
+		<header
+			class="bar"
+			class:visitor={!session.authenticated}
+			class:home={current === '/'}
+			bind:this={barEl}
+		>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
-				<Logo size={28} word />
+				<Logo size={29} word />
 			</a>
 
 			<nav class="links" aria-label="Sections" bind:this={linksEl}>
@@ -491,8 +560,12 @@
 
 			<div class="right">
 				{#if !session.authenticated}
-					<a class="btn ghost guest" href="/login{back}">Sign in</a>
-					<a class="btn primary guest" href="/signup{back}">Sign up</a>
+					<a class="find" href="/search" aria-label="Search">
+						<Icon name="search" size={16} />
+						<span>Search</span>
+					</a>
+					<a class="btn guest" href="/login{back}">Sign in</a>
+					<a class="btn primary guest" href="/signup{back}">Create account</a>
 				{:else}
 					{#if session.status && !session.status.tmdb_configured}
 						<a class="pill warn" href="/about">Metadata not connected</a>
@@ -503,22 +576,23 @@
 						aria-label="Search and commands, {shortcut}"
 						title="Search and commands ({shortcut})"
 					>
-						<Icon name="search" size={19} />
+						<Icon name="search" size={16} />
+						<span>Search</span>
 						<kbd>{shortcut}</kbd>
 					</button>
 					<a
-						class="find bell"
+						class="btn icon bell"
 						class:active={isActive('/notifications')}
 						href="/notifications"
 						aria-label={inbox.unread ? `Notifications, ${inbox.unread} new` : 'Notifications'}
 						title="Notifications"
 					>
-						<Icon name="bell" size={19} />
+						<Icon name="bell" size={18} />
 						{#if inbox.unread}
 							<span class="count" aria-hidden="true">{inbox.unread > 9 ? '9+' : inbox.unread}</span>
 						{/if}
 					</a>
-					<AccountMenu />
+					<AccountMenu {updated} unread={inbox.unread} />
 				{/if}
 			</div>
 		</header>
@@ -530,21 +604,30 @@
 	{#if showChrome}<ConfirmEmail />{/if}
 
 	{#if showChrome && !session.authenticated}
-		<nav class="tabs" aria-label="Sections">
+		<nav class="tabs" class:bare aria-label="Sections">
 			{@render tabGlider()}
 			{#each GUEST_TABS as link (link.href)}
-				<a href={link.href} class:active={isActive(link.href)}>
+				<a
+					href={link.href === '/login' ? `/login${back}` : link.href}
+					class:active={isActive(link.href)}
+				>
 					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
 					<small>{link.label}</small>
 				</a>
 			{/each}
 		</nav>
 	{:else if showChrome}
-		<nav class="tabs" aria-label="Sections">
+		<nav class="tabs" class:bare aria-label="Sections">
 			{@render tabGlider()}
 			{#each tabs as link (link.href)}
-				<a href={link.href} class:active={isActive(link.href)}>
-					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
+				<!-- A tab pressed while You is open closes it, the tab of the
+				     page under it included, which navigates nowhere. -->
+				<a
+					href={link.href}
+					class:active={isActive(link.href) && !moreOpen}
+					onclick={() => (moreOpen = false)}
+				>
+					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href) && !moreOpen} />
 					<small>{link.label}</small>
 					{#if link.href === '/settings' && updated}<i class="dot" aria-hidden="true"></i>{/if}
 				</a>
@@ -556,30 +639,44 @@
 				aria-haspopup="menu"
 				onclick={() => (moreOpen = !moreOpen)}
 			>
-				<Icon name="more" size={22} />
-				<small>More</small>
-				{#if updated && !tabs.some((t) => t.href === '/settings')}
+				<Icon name="user" size={22} filled={inMore || moreOpen} />
+				<small>You</small>
+				<!-- A phone has no bell: something unread shows here, its count inside. -->
+				{#if inbox.unread || (updated && !tabs.some((t) => t.href === '/settings'))}
 					<i class="dot" aria-hidden="true"></i>
 				{/if}
 			</button>
 		</nav>
 
 		{#if moreOpen}
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="more-scrim" onclick={() => (moreOpen = false)}></div>
-			<div class="more-sheet" role="menu" aria-label="More">
-				{#each more as link (link.href)}
-					<a
-						href={link.href}
-						role="menuitem"
-						class:active={isActive(link.href)}
-						onclick={() => (moreOpen = false)}
-					>
-						<Icon name={link.icon as IconName} size={19} />
-						<span>{link.label}</span>
-						{#if link.href === '/settings' && updated}<i class="dot inline" aria-hidden="true"
-							></i>{/if}
-					</a>
+			<div class="you" role="menu" aria-label="You">
+				<a class="you-card" href={you.mine} role="menuitem" onclick={() => (moreOpen = false)}>
+					<Avatar src={session.status?.avatar} name={me} size={60} />
+					<span class="who">
+						<strong>{circle?.name || me}</strong>
+						<small>{circleLine}</small>
+					</span>
+					<Icon name="chevron-right" size={18} />
+				</a>
+				{#each [you.look, you.set] as group, g (g)}
+					<div class="you-group">
+						{#each group as link (link.href)}
+							<a
+								href={link.href}
+								role="menuitem"
+								class:active={isActive(link.href)}
+								onclick={() => (moreOpen = false)}
+							>
+								<span>{link.label}</span>
+								{#if link.href === '/notifications' && inbox.unread}
+									<b class="you-count">{inbox.unread > 9 ? '9+' : inbox.unread}</b>
+								{:else if link.href === '/settings' && updated}
+									<i class="dot inline" aria-hidden="true"></i>
+								{/if}
+								<Icon name="chevron-right" size={16} />
+							</a>
+						{/each}
+					</div>
 				{/each}
 			</div>
 		{/if}
@@ -603,6 +700,7 @@
 <ContextMenu />
 
 <Toasts />
+{#if session.authenticated}<BadgeCard />{/if}
 
 <style>
 	/* For the keyboard: hidden until Tab reaches it, first on every page. */
@@ -650,29 +748,19 @@
 		}
 	}
 
-	/* The bar is a capsule floating over the page: the logo, the sections,
-	   search and you, and nothing else. */
+	/* The bar runs the page's width, flat against the top: the name, the
+	   sections, then search, the bell and you at the far end. */
 	.bar {
 		position: fixed;
-		inset: 14px 0 auto;
-		width: max-content;
-		max-width: calc(100% - 28px);
-		height: 58px;
-		margin-inline: auto;
+		inset: 0 0 auto;
+		height: 68px;
 		z-index: 40;
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		/* The account button (36px) ends the capsule as far from its right
-		   edge as from its top and bottom, so it sits in the round end. */
-		padding: 0 10px 0 18px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
+		gap: 28px;
+		padding: 0 32px;
 		background: var(--bg-bar);
 		backdrop-filter: var(--frost);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
 		/* On its own compositor layer, so it does not repaint with the content
 		   scrolling underneath it. */
 		isolation: isolate;
@@ -686,48 +774,29 @@
 		display: flex;
 	}
 
-	/* Signed out, the bar spans the page: the logo at the left, signing in at
-	   the right and the open sections between them. */
-	.bar.visitor {
-		width: min(1200px, calc(100% - 28px));
-		padding-left: 22px;
-	}
-
-	.bar.visitor .links {
-		flex: 1;
-		justify-content: center;
-	}
-
-	.bar.visitor .right {
-		margin-left: auto;
-	}
-
-	/* Eight pages and the account button do not fit every laptop. The links
-	   give way (scrolling sideways at worst); search and the account never do. */
+	/* The sections give way before search and the account do: what does not
+	   fit folds behind More (`measure`). */
 	.links {
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: 4px;
 		min-width: 0;
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
 
-	/* Where you are: a raised capsule under the page's name, which slides to
-	   the next one. `--x` and `--w` are the current link's, from `place`. */
+	/* Where you are: a capsule under the page's name, which slides to the
+	   next one. `--x` and `--w` are the current link's, from `place`. */
 	.glider {
 		position: absolute;
 		inset-block: 0;
 		left: 0;
 		width: var(--w);
-		height: 40px;
+		height: 38px;
 		margin-block: auto;
-		border-radius: var(--radius-pill);
-		background: var(--seg-on);
-		box-shadow:
-			0 1px 4px rgba(0, 0, 0, 0.2),
-			inset 0 1px 0 var(--shine);
+		border-radius: 19px;
+		background: color-mix(in srgb, var(--text) 14%, transparent);
 		translate: var(--x) 0;
 		opacity: 0;
 		pointer-events: none;
@@ -756,11 +825,11 @@
 		flex: none;
 		display: flex;
 		align-items: center;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: var(--radius-pill);
-		font-size: 0.9rem;
-		font-weight: 600;
+		height: 38px;
+		padding: 0 14px;
+		border-radius: 19px;
+		font-size: 0.875rem;
+		font-weight: 500;
 		color: var(--text-dim);
 		transition:
 			background var(--fast) var(--ease),
@@ -778,35 +847,34 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		height: 40px;
+		height: 38px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: var(--radius-pill);
+		border-radius: 19px;
 		background: transparent;
 		color: var(--text-dim);
 		font: inherit;
-		font-size: 0.9rem;
-		font-weight: 600;
+		font-size: 0.875rem;
+		font-weight: 500;
 		cursor: pointer;
 	}
 
-	.folded-more:hover {
-		color: var(--text);
-		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
-	}
-
+	.folded-more:hover,
 	.links a:hover {
 		color: var(--text);
-		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+		background: color-mix(in srgb, var(--text) 7%, transparent);
 	}
 
-	/* The current one stands on the capsule, which is its background. */
+	/* The current one stands on the capsule, which is its background. Its
+	   name is drawn heavier with a shadow, not a heavier face, so the link
+	   keeps its width and the capsule never has to follow it. */
 	.links a.active,
 	.links a.active:hover,
 	.folded-more.active,
 	.folded-more.active:hover {
 		color: var(--text);
 		background: transparent;
+		text-shadow: 0.35px 0 0 currentColor;
 	}
 
 	.links a:active {
@@ -825,26 +893,30 @@
 
 	.right {
 		min-width: 0;
-		margin-left: 6px;
+		margin-left: auto;
 		flex: 0 1 auto;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 	}
 
-	/* Search is a round button, as it is in a phone's toolbar. Where there is
-	   a keyboard and room, its shortcut sits beside the glass. */
+	/* Search reads as a field: it opens the palette (or, signed out, the
+	   search page), with its shortcut beside the word where there is a
+	   keyboard. */
 	.find {
 		flex: none;
-		display: grid;
-		place-items: center;
-		width: 42px;
-		height: 42px;
-		padding: 0;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 210px;
+		height: 38px;
+		padding: 0 14px;
 		border: 0;
-		border-radius: 50%;
+		border-radius: 19px;
 		background: var(--bg-elev-2);
-		color: var(--text);
+		color: var(--text-faint);
+		font: inherit;
+		font-size: 0.8125rem;
 		cursor: pointer;
 		transition: background var(--fast) var(--ease);
 	}
@@ -853,10 +925,9 @@
 		background: var(--bg-hover);
 	}
 
-	/* The bell is the same round button, always round, with its number on its shoulder. */
+	/* The bell is a square ring button with its number on its shoulder. */
 	.bell {
 		position: relative;
-		color: var(--text);
 	}
 
 	.bell.active {
@@ -865,55 +936,47 @@
 
 	.count {
 		position: absolute;
-		top: -3px;
-		right: -3px;
+		top: -5px;
+		right: -5px;
 		min-width: 18px;
 		height: 18px;
 		padding: 0 5px;
 		border-radius: var(--radius-pill);
-		background: var(--accent);
+		background: var(--fill);
 		color: var(--accent-ink);
 		font-size: 0.66rem;
 		font-weight: 700;
 		line-height: 18px;
 		text-align: center;
-		box-shadow: 0 0 0 2px var(--bg-bar);
 	}
 
 	kbd {
-		display: none;
-		padding: 2px 7px;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--line);
-		background: var(--bg-elev);
-		color: var(--text-dim);
-		font-family: var(--font-mono);
-		font-size: 0.68rem;
+		margin-left: 4px;
+		color: inherit;
+		font: inherit;
 	}
 
-	@media (hover: hover) and (pointer: fine) and (min-width: 1101px) {
-		.find {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			width: auto;
-			padding: 0 8px 0 12px;
-			border-radius: var(--radius-pill);
-		}
-
+	/* Without a keyboard the shortcut says nothing; on a narrower window the
+	   field is its glass alone. */
+	@media not ((hover: hover) and (pointer: fine)) {
 		kbd {
-			display: inline-block;
-		}
-
-		.bell {
-			display: grid;
-			width: 42px;
-			padding: 0;
-			border-radius: 50%;
+			display: none;
 		}
 	}
 
-	/* Search and the account never give way, so a phone can always reach them. */
+	@media (max-width: 1100px) {
+		.find {
+			width: 38px;
+			padding: 0;
+			justify-content: center;
+		}
+
+		.find span,
+		.find kbd {
+			display: none;
+		}
+	}
+
 	.pill.warn {
 		display: block;
 		min-width: 0;
@@ -930,9 +993,6 @@
 
 	.guest {
 		flex: none;
-		height: 38px;
-		padding: 0 16px;
-		border-radius: var(--radius-pill);
 	}
 
 	/* The footer: a small matte capsule, centred under the page. */
@@ -948,16 +1008,12 @@
 		flex: 1 0 auto;
 	}
 
-	/* Under 360 across (the narrowest phones, or a larger one zoomed in) the
-	   name no longer fits beside search, the bell and you, or beside Sign in
-	   and Sign up: the last button was cut off. The mascot stands for it. */
-	@media (max-width: 359px) {
-		.brand :global(.word) {
-			display: none;
-		}
-	}
-
 	@media (max-width: 1100px) {
+		.bar {
+			gap: 16px;
+			padding: 0 24px;
+		}
+
 		.links a {
 			padding: 0 11px;
 		}
@@ -968,57 +1024,84 @@
 			display: none;
 		}
 
-		/* The name fits beside search, the bell and you down to 360px, but
-		   not beside a warning as well: then the mascot stands for it. */
-		.bar:has(.right .warn) .brand :global(.word) {
+		/* A phone has no top bar: its tabs are at the foot and an inner page
+		   brings its own way back (`PhoneHead`). Home alone keeps the name,
+		   the bell and you, standing on the hero's picture and scrolling away
+		   with it. */
+		.bar {
 			display: none;
 		}
 
-		/* On a phone the capsule spans the screen: the logo at one end, search
-		   and you at the other. */
-		.bar,
-		.bar.visitor {
-			inset: 10px 10px auto;
-			width: auto;
-			max-width: none;
-			height: 54px;
-			margin: 0;
-			padding-right: 8px;
+		.bar.home {
+			position: absolute;
+			z-index: 38;
+			inset: calc(env(safe-area-inset-top, 0px) + 8px) 20px auto;
+			display: flex;
 			justify-content: space-between;
+			gap: 10px;
+			height: var(--tap);
+			padding: 0;
+			background: none;
+			backdrop-filter: none;
+			contain: none;
+		}
+
+		.bar.home .right {
+			gap: 10px;
+		}
+
+		/* Search is a tab on a phone. */
+		.bar.home .find {
+			display: none;
+		}
+
+		.bar.home .bell {
+			width: var(--tap);
+			min-height: var(--tap);
+			background: var(--on-picture);
+			border-color: var(--on-picture-line);
+		}
+
+		/* A visitor's Home says how to sign in itself. */
+		.bar.home .guest {
+			display: none;
 		}
 
 		main.with-chrome {
-			padding-bottom: calc(92px + env(safe-area-inset-bottom));
+			padding-bottom: calc(100px + env(safe-area-inset-bottom));
 		}
 
 		/* The tab bar floats as a capsule above the bottom edge. */
 		.tabs {
 			position: fixed;
-			inset: auto 12px calc(10px + env(safe-area-inset-bottom));
+			inset: auto 20px calc(16px + env(safe-area-inset-bottom));
 			z-index: 40;
 			display: grid;
 			grid-auto-flow: column;
 			grid-auto-columns: 1fr;
+			height: 64px;
+			padding: 0 8px;
 			overflow: hidden;
-			border: 1px solid var(--line);
-			border-radius: 30px;
-			background: var(--bg-bar);
+			border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+			border-radius: 32px;
+			background: var(--bg-tabs);
 			backdrop-filter: var(--frost);
-			box-shadow:
-				inset 0 1px 0 var(--shine),
-				var(--shadow-3);
+			box-shadow: var(--shadow-2);
 			backface-visibility: hidden;
 			transform: translateZ(0);
 			contain: layout style;
 		}
 
+		.tabs.bare {
+			display: none;
+		}
+
 		/* The same capsule as the bar's, behind the tab you are on. */
 		.tab-glider {
 			position: absolute;
-			inset-block: 5px;
-			left: 0;
-			width: calc(100% / var(--of));
-			padding-inline: 5px;
+			inset-block: 8px;
+			left: 8px;
+			width: calc((100% - 16px) / var(--of));
 			translate: calc(var(--at) * 100%) 0;
 			opacity: 0;
 			pointer-events: none;
@@ -1029,8 +1112,7 @@
 			display: block;
 			height: 100%;
 			border-radius: 24px;
-			background: color-mix(in srgb, var(--seg-on) 60%, transparent);
-			box-shadow: inset 0 1px 0 var(--shine);
+			background: var(--accent-soft);
 		}
 
 		.tab-glider.on {
@@ -1052,8 +1134,9 @@
 			display: flex;
 			flex-direction: column;
 			align-items: center;
+			justify-content: center;
 			gap: 3px;
-			padding: 9px 0 8px;
+			padding: 0;
 			border: 0;
 			background: none;
 			color: var(--text-faint);
@@ -1062,7 +1145,7 @@
 
 		.tabs a.active,
 		.tabs .more-tab.active {
-			color: var(--text);
+			color: var(--accent);
 		}
 
 		.tabs a.active :global(svg) {
@@ -1070,7 +1153,12 @@
 		}
 
 		.tabs small {
-			font-size: 0.66rem;
+			font-size: 0.625rem;
+			font-weight: 500;
+			line-height: 12px;
+		}
+
+		.tabs .active small {
 			font-weight: 600;
 		}
 
@@ -1079,59 +1167,127 @@
 			right: calc(50% - 18px);
 		}
 
-		.more-scrim {
-			position: fixed;
-			inset: 0;
-			z-index: 38;
-			background: var(--scrim);
-		}
-
-		.more-sheet {
+		/* You: a page of its own over the one open, under the bar and the
+		   tabs, which stay where they are. */
+		.you {
 			overflow-wrap: normal;
 			position: fixed;
+			inset: 0;
 			z-index: 39;
-			left: 12px;
-			right: 12px;
-			bottom: calc(80px + env(safe-area-inset-bottom));
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 6px;
-			padding: 10px;
-			border-radius: var(--radius-lg);
-			background: var(--bg-float);
-			border: 1px solid var(--line);
-			box-shadow:
-				inset 0 1px 0 var(--shine),
-				var(--shadow-3);
-			transform-origin: bottom center;
-			animation: pop 180ms var(--spring) backwards;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px
+				calc(100px + env(safe-area-inset-bottom));
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			background: var(--bg);
+			animation: you-in 200ms var(--ease) backwards;
 		}
 
-		.more-sheet a {
-			position: relative;
+		@keyframes you-in {
+			from {
+				opacity: 0;
+				transform: translateY(10px);
+			}
+		}
+
+		.you-card,
+		.you-group {
+			flex: none;
+			border: 1px solid var(--line);
+			background: var(--bg-elev);
+		}
+
+		.you-card {
 			display: flex;
 			align-items: center;
-			gap: 11px;
-			padding: 13px 14px;
-			border-radius: var(--radius-sm);
-			background: var(--bg-elev-2);
-			color: var(--text-dim);
-			font-size: 0.88rem;
+			gap: 12px;
+			padding: 14px;
+			border-radius: 18px;
+			color: var(--text-faint);
+		}
+
+		.who {
+			flex: 1;
+			min-width: 0;
+			display: grid;
+			gap: 2px;
+		}
+
+		.who strong {
+			font-size: 1.375rem;
 			font-weight: 600;
-		}
-
-		.more-sheet a.active {
+			line-height: 27px;
 			color: var(--text);
-			background: var(--seg-on);
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 
-		.more-sheet a.active :global(svg) {
-			color: var(--accent);
+		.who small {
+			overflow: hidden;
+			font-size: 0.75rem;
+			color: var(--text-faint);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.you-group {
+			display: grid;
+			padding: 6px;
+			border-radius: var(--radius);
+		}
+
+		.you-group a {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			min-height: 38px;
+			padding: 0 12px;
+			border-radius: 10px;
+			color: var(--text);
+			font-size: 0.9375rem;
+			font-weight: 500;
+		}
+
+		.you-group a > :global(svg) {
+			flex: none;
+			color: var(--text-dim);
+		}
+
+		.you-group a > span {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.you-group a.active {
+			background: var(--bg-elev-2);
+		}
+
+		.you-count {
+			flex: none;
+			display: grid;
+			place-items: center;
+			min-width: 22px;
+			height: 20px;
+			padding: 0 6px;
+			border-radius: 10px;
+			background: var(--fill);
+			color: var(--accent-ink);
+			font-size: 0.6875rem;
+			font-weight: 700;
 		}
 
 		.dot.inline {
 			position: static;
-			margin-left: auto;
+			flex: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.you {
+				animation: none;
+			}
 		}
 	}
 
@@ -1139,8 +1295,7 @@
 	   the bar and the tabs read through them: their fill is nearer solid
 	   there. Last, so it wins over each one's own fill. */
 	@media (pointer: coarse) {
-		.bar,
-		.tabs {
+		.bar {
 			background: color-mix(in srgb, var(--bg-bar) 45%, var(--bg-float));
 		}
 	}

@@ -4,7 +4,7 @@
  *   1. on a touch screen, pulling down from the top past the threshold reloads,
  *   2. a short pull does not, and the indicator goes away,
  *   2b. a swipe that is mostly sideways is left to the row it is on,
- *   3. a pull that starts inside the More sheet leaves the page alone,
+ *   3. a pull that starts inside the You menu leaves the page alone,
  *   4. a desktop keeps the browser's own scrolling (no overscroll override).
  *
  *   node scripts/verify-pull.mjs     (needs a release build)
@@ -148,14 +148,14 @@ check('letting go reloads the page', !(await marked()));
 await page.getByRole('heading', { name: 'Library', level: 1 }).waitFor();
 
 await mark();
-await page.getByRole('button', { name: 'More' }).click();
-const sheet = page.getByRole('menu', { name: 'More' });
+await page.getByRole('button', { name: 'You', exact: true }).click();
+const sheet = page.getByRole('menu', { name: 'You' });
 await sheet.waitFor();
 const box = await sheet.boundingBox();
 await drag(box.y + 20, box.y + 220);
 await release();
 await page.waitForTimeout(600);
-check('a pull inside the More sheet leaves the page alone', await marked());
+check('a pull inside the You menu leaves the page alone', await marked());
 await context.close();
 
 console.log('\n== desktop ==');

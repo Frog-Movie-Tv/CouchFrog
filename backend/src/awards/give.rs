@@ -430,6 +430,8 @@ async fn tell(
             actor_id: None,
             payload: json!({
                 "earned": true,
+                // The line under it: the badge's own, or the names of several.
+                "body": body,
                 "count": names.len(),
                 "name": names.first(),
                 // Steps up a ladder, which the page words as "went up".

@@ -473,9 +473,11 @@ pub async fn report_ops_failures(state: &AppState) -> anyhow::Result<Vec<(i64, u
 /// Read the best read books into the index, a page at a time, so a search
 /// answers from it (`openlibrary::index`). An instance that is not set up
 /// (no TMDB key, which is also how the test suites run) reads nothing ahead:
-/// it would only be calls nobody asked for.
+/// it would only be calls nobody asked for. Nor with Hardcover's key:
+/// Hardcover answers a book search then, and the index is only read when
+/// it lists nothing or fails.
 async fn read_books_ahead(state: &AppState) -> Next {
-    if state.config.tmdb_api_key.is_empty() {
+    if state.config.tmdb_api_key.is_empty() || crate::hardcover::enabled(state) {
         return None;
     }
     Some(crate::openlibrary::index::fill_or_wait(state).await)
@@ -483,9 +485,9 @@ async fn read_books_ahead(state: &AppState) -> Next {
 
 /// Ask Wikidata which series the books in the index are part of, where
 /// Open Library does not say (`openlibrary::series`). Not on an instance
-/// that is not set up, as above.
+/// that is not set up, nor with Hardcover's key, as above.
 async fn read_series_ahead(state: &AppState) -> Next {
-    if state.config.tmdb_api_key.is_empty() {
+    if state.config.tmdb_api_key.is_empty() || crate::hardcover::enabled(state) {
         return None;
     }
     Some(crate::openlibrary::series::fill_or_wait(state).await)

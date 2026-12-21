@@ -99,7 +99,7 @@
 		"/v1/log": {
 			"post": {
 				"summary": "Mark a film or episode watched, as its page's tick would.",
-				"description": "Mark a film or episode watched, as its page's tick would. Never a rewatch, and the same watch twice within hours writes once.",
+				"description": "Mark a film or episode watched, as its page's tick would. A rewatch only when the body says `rewatch`, and the same watch twice within hours writes once.",
 				"operationId": "postV1Log",
 				"tags": [
 					"v1"

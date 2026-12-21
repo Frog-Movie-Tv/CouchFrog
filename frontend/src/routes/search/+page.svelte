@@ -7,9 +7,11 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, frogId, img, SEARCH_PAUSE, MORE_PAUSE, isAbort } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
+	import { showFrom } from '#lib/menu.svelte';
 	import { addAs, addFrom } from '#lib/add';
 	import Empty from '#lib/components/Empty.svelte';
 	import FilterMenu from '#lib/components/FilterMenu.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import Grid from '#lib/components/Grid.svelte';
 	import LoadMore from '#lib/components/LoadMore.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -19,8 +21,10 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Monogram from '#lib/components/Monogram.svelte';
 	import StandIn from '#lib/components/StandIn.svelte';
+	import TitleRow from '#lib/components/TitleRow.svelte';
 	import { jobWord } from '#lib/format';
 	import { session } from '#lib/session.svelte';
+	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { rememberSearch, rememberTitle } from '#lib/recent';
@@ -33,10 +37,19 @@
 		Status,
 		StudioResult
 	} from '#lib/types';
-	import { isReading, STATUSES, statusLabel } from '#lib/types';
+	import { isReading, KIND_LABEL, STATUSES, statusLabel } from '#lib/types';
 
 	type Tab =
-		'all' | 'movies' | 'shows' | 'anime' | 'manga' | 'books' | 'people' | 'characters' | 'studios';
+		| 'all'
+		| 'movies'
+		| 'shows'
+		| 'anime'
+		| 'manga'
+		| 'books'
+		| 'comics'
+		| 'people'
+		| 'characters'
+		| 'studios';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'all', label: 'All' },
 		{ id: 'movies', label: 'Films' },
@@ -44,6 +57,7 @@
 		{ id: 'anime', label: 'Anime' },
 		{ id: 'manga', label: 'Manga' },
 		{ id: 'books', label: 'Books' },
+		{ id: 'comics', label: 'Comics' },
 		{ id: 'people', label: 'People' },
 		{ id: 'characters', label: 'Characters' },
 		{ id: 'studios', label: 'Studios' }
@@ -155,6 +169,11 @@
 	let personFirst = $state(false);
 	let more = $state<MoreResults>(NONE);
 	let moreReady = $state(false);
+	/** Manga, asked apart from `more`: AniList answers in about 0.4 s, and
+	 *  in `more` its manga waited a second or more for people and studios.
+	 *  `more` still fills it when the manga's own request fails. */
+	let mangaFound = $state<SearchItem[]>([]);
+	let mangaFor = $state<string | null>(null);
 	/** English books, asked apart: Open Library is slower than TMDB. The books
 	 *  the server keeps come at once; Open Library's are placed when they do. */
 	let books = $state<SearchItem[]>([]);
@@ -183,11 +202,68 @@
 	let resultsFor = $state<string | null>(null);
 	let moreFor = $state<string | null>(null);
 	let booksFor = $state<string | null>(null);
+	/** Comics and graphic novels, Hardcover's, asked apart like books. */
+	let comics = $state<SearchItem[]>([]);
+	let comicsFor = $state<string | null>(null);
+	let comicsPending = $state(false);
 	/** The words the books answer when they are not the words typed: a
 	 *  name misspelt, put right on the server. */
 	let booksSpelled = $state<string | null>(null);
 	let adding = $state<string | null>(null);
 	let input: HTMLInputElement | undefined = $state();
+
+	// --- A phone's page -----------------------------------------------------
+	// Under the tab bar's breakpoint the field is docked at the foot of the
+	// screen and films and shows are rows. Nearly all of it is CSS; the
+	// script only needs to know for what CSS cannot swap: rows for a grid,
+	// and a few words.
+	const PHONE = '(max-width: 760px)';
+	let phone = $state(window.matchMedia(PHONE).matches);
+	$effect(() => {
+		const query = window.matchMedia(PHONE);
+		const changed = () => (phone = query.matches);
+		changed();
+		query.addEventListener('change', changed);
+		return () => query.removeEventListener('change', changed);
+	});
+
+	/** How much of the screen's foot the on-screen keyboard covers. A fixed
+	 *  element stands on the layout viewport, which a keyboard does not
+	 *  shrink, so the docked field would sit under the keys: the visual
+	 *  viewport says where the screen really ends (as `dropFrom` reads it). */
+	let keys = $state(0);
+	$effect(() => {
+		const view = window.visualViewport;
+		if (!phone || !view) {
+			keys = 0;
+			return;
+		}
+		const measure = () => {
+			// Pinched in, the visual viewport is small for another reason.
+			const covered = view.scale > 1.01 ? 0 : window.innerHeight - view.height - view.offsetTop;
+			// A browser's own bars come and go by a few pixels; a keyboard never does.
+			keys = covered > 60 ? Math.round(covered) : 0;
+		};
+		measure();
+		view.addEventListener('resize', measure);
+		view.addEventListener('scroll', measure);
+		return () => {
+			view.removeEventListener('resize', measure);
+			view.removeEventListener('scroll', measure);
+		};
+	});
+
+	/** The kinds' row scrolls sideways on a phone: the chosen one is brought
+	 *  into it, or See all would open a tab whose chip is off the screen. */
+	let kinds: HTMLDivElement | undefined = $state();
+	$effect(() => {
+		void tab;
+		if (!phone || !kinds) return;
+		const chosen = kinds.querySelector<HTMLElement>('.tab.on');
+		if (!chosen) return;
+		// The row alone moves, at once: the page stays where it is.
+		kinds.scrollLeft = chosen.offsetLeft - (kinds.clientWidth - chosen.offsetWidth) / 2;
+	});
 
 	const filterCount = $derived(
 		(genres.length ? 1 : 0) +
@@ -265,11 +341,25 @@
 		if (!q) {
 			more = NONE;
 			moreReady = true;
+			mangaFound = [];
+			mangaFor = null;
 			return;
 		}
 		const timer = setTimeout(() => {
 			const ask = new AbortController();
 			askingMore = ask;
+			// The same moment as the rest, so the server asks AniList once
+			// for both; the manga are shown the moment AniList has answered.
+			api
+				.searchManga(q, ask.signal)
+				.then((res) => {
+					if (mine !== moreToken) return;
+					mangaFound = uniqueBy(res.manga ?? [], titleKey);
+					mangaFor = q;
+				})
+				.catch(() => {
+					// `more` carries the manga too, and fills them in below.
+				});
 			api
 				.searchMore(q, ask.signal)
 				.then((res) => {
@@ -283,12 +373,20 @@
 					};
 					moreReady = true;
 					moreFor = q;
+					if (mangaFor !== q) {
+						mangaFound = more.manga;
+						mangaFor = q;
+					}
 				})
 				.catch((e) => {
 					if (mine !== moreToken || isAbort(e)) return;
 					more = NONE;
 					moreReady = true;
 					moreFor = q;
+					if (mangaFor !== q) {
+						mangaFound = [];
+						mangaFor = q;
+					}
 				});
 		}, MORE_PAUSE);
 		return () => clearTimeout(timer);
@@ -373,24 +471,71 @@
 		};
 	});
 
+	// Comics are asked once typing pauses. Hardcover is given a moment on the
+	// server; while it is still looking the answer says `pending` and the page
+	// asks again, as it does for books.
+	let comicsToken = 0;
+	let askingComics: AbortController | null = null;
+	$effect(() => {
+		const q = term.trim();
+		const mine = ++comicsToken;
+		askingComics?.abort();
+		comicsPending = false;
+		if (!q) {
+			comics = [];
+			comicsFor = null;
+			return;
+		}
+		let again: ReturnType<typeof setTimeout> | undefined;
+		const ask = (tries: number) => {
+			const asking = new AbortController();
+			askingComics = asking;
+			api
+				.searchComics(q, asking.signal)
+				.then((res) => {
+					if (mine !== comicsToken) return;
+					const more = !!res.pending && tries < BOOKS_AGAIN.length;
+					if (res.comics.length || !more) {
+						comics = uniqueBy(res.comics, titleKey);
+						comicsFor = q;
+					}
+					comicsPending = more;
+					if (more) again = setTimeout(() => ask(tries + 1), BOOKS_AGAIN[tries]);
+				})
+				.catch((e) => {
+					if (mine !== comicsToken || isAbort(e)) return;
+					// Comics are an extra: without them the page is whole.
+					if (comicsFor !== q) comics = [];
+					comicsFor = q;
+					comicsPending = false;
+				});
+		};
+		const timer = setTimeout(() => ask(0), MORE_PAUSE);
+		return () => {
+			clearTimeout(timer);
+			clearTimeout(again);
+		};
+	});
+
 	// The list before anything is typed, again whenever it is switched. The
 	// list on screen stays until the other one replaces it, so switching never
 	// passes through an empty page.
 	$effect(() => {
 		const which = list;
-		untrack(() => void loadTrending(which, 1));
+		const kind = listKind;
+		untrack(() => void loadTrending(which, 1, kind));
 	});
 
 	let trendingToken = 0;
 	/** The other list is on its way; the one on screen is dimmed meanwhile. */
 	let switching = $state(false);
 
-	async function loadTrending(which: 'trending' | 'top', pageNo: number) {
+	async function loadTrending(which: 'trending' | 'top', pageNo: number, kind?: 'manga' | 'books') {
 		const mine = ++trendingToken;
 		trendingLoading = true;
 		switching = pageNo === 1 && trending.length > 0;
 		try {
-			const r = await api.trending(which, pageNo);
+			const r = await api.trending(which, pageNo, kind);
 			if (mine !== trendingToken) return;
 			const kept = pageNo === 1 ? [] : trending;
 			const seen = new Set(kept.map(titleKey));
@@ -443,7 +588,7 @@
 	let waitingTab = $state<Tab | null>(linkedByName?.id ?? null);
 
 	function choose(t: Tab) {
-		if (!q && byName(t)) {
+		if (!q && byName(t) && !LISTED.includes(t)) {
 			askingFor = TABS.find((x) => x.id === t)?.label.toLowerCase() ?? null;
 			waitingTab = t;
 			input?.focus();
@@ -545,7 +690,9 @@
 			results = mark(results);
 			trending = mark(trending);
 			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
+			mangaFound = mark(mangaFound);
 			books = mark(books);
+			comics = mark(comics);
 		} finally {
 			adding = null;
 		}
@@ -562,7 +709,9 @@
 			results = mark(results);
 			trending = mark(trending);
 			more = { ...more, manga: mark(more.manga), anime: mark(more.anime ?? []) };
+			mangaFound = mark(mangaFound);
 			books = mark(books);
+			comics = mark(comics);
 		} catch {
 			// The result keeps its old word for it; the title's page has the truth.
 		}
@@ -586,6 +735,21 @@
 	const menuOf = (item: SearchItem) =>
 		titleMenu({ ...item, status: item.in_library }, { onchanged: () => refresh(item) });
 
+	/** A book's place in its series. The server sends it with a search's
+	 *  books (`SearchItem.series` in `tmdb/models.rs`); `lib/types.ts` does
+	 *  not name the field yet. */
+	type InSeries = SearchItem & { series?: { name: string; place?: number | null }[] };
+	function seriesPlace(item: SearchItem): number | null {
+		const place = (item as InSeries).series?.find((s) => typeof s.place === 'number')?.place;
+		return typeof place === 'number' && place > 0 ? place : null;
+	}
+	/** The quiet line under a phone's book: its place in a series when that
+	 *  is known, and otherwise the card's own author and year. */
+	const bookPlace = (item: SearchItem) => {
+		const place = phone && item.kind === 'book' ? seriesPlace(item) : null;
+		return place ? `Book ${place}` : null;
+	};
+
 	const q = $derived(term.trim());
 	/* Each source's answer, only while it is for the words typed now: a
 	   changed search shows Searching, never the last one's titles. */
@@ -593,6 +757,7 @@
 	const moreNow = $derived(!q || moreFor === q ? more : NONE);
 	const moreReadyNow = $derived(moreReady && (!q || moreFor === q));
 	const booksNow = $derived(!q || booksFor === q ? books : []);
+	const comicsNow = $derived(q && comicsFor === q ? comics : []);
 	/** Whether the source a tab lists has answered these words. */
 	const answered = (t: Tab) =>
 		t === 'movies' || t === 'shows'
@@ -601,7 +766,11 @@
 				? resultsFor === q && moreFor === q
 				: t === 'books'
 					? booksFor === q || !q
-					: moreFor === q || !q;
+					: t === 'comics'
+						? comicsFor === q || !q
+						: t === 'manga'
+							? mangaFor === q || !q
+							: moreFor === q || !q;
 	// Two providers' answers can turn out to be one title of Frog's. Anime
 	// is AniList's answer by any of its names first, then what TMDB marked
 	// as anime, each once; films and shows are the rest.
@@ -616,11 +785,14 @@
 		anime: ['year', 'rated', 'country', 'format', 'library'],
 		manga: ['year', 'rated', 'country', 'format', 'library'],
 		books: ['year', 'library'],
+		comics: [],
 		people: [],
 		characters: [],
 		studios: []
 	};
 	const offered = $derived(new Set(FILTERS_FOR[tab]));
+	/** A computer has room for the sort beside the field; a phone keeps it with the filters. */
+	const sortBeside = $derived(!phone && offered.has('sort'));
 	/** How many of the filters this tab offers are set. */
 	const shownCount = $derived(
 		(offered.has('genre') && genres.length ? 1 : 0) +
@@ -629,7 +801,7 @@
 			(offered.has('country') && country ? 1 : 0) +
 			(offered.has('format') && formatTab === tab ? 1 : 0) +
 			(offered.has('library') && statuses.length ? 1 : 0) +
-			(offered.has('sort') && sort !== 'best' ? 1 : 0)
+			(offered.has('sort') && !sortBeside && sort !== 'best' ? 1 : 0)
 	);
 	/** What AniList and Open Library found is narrowed here, by the filters
 	 *  their own tab offers: their answers come without filters. */
@@ -653,7 +825,7 @@
 			(i) => fits(i, 'anime')
 		)
 	);
-	const manga = $derived(moreNow.manga.filter((i) => fits(i, 'manga')));
+	const manga = $derived((!q || mangaFor === q ? mangaFound : []).filter((i) => fits(i, 'manga')));
 	const booksShown = $derived(booksNow.filter((i) => fits(i, 'books')));
 	const animeKeys = $derived(new Set(anime.map(titleKey)));
 	const notAnime = $derived(
@@ -661,6 +833,15 @@
 	);
 	const films = $derived(notAnime.filter((r) => r.kind === 'movie'));
 	const shows = $derived(notAnime.filter((r) => r.kind === 'tv'));
+	/** The quiet line of a phone's row: "Film · 2012", "Anime · 2023". The
+	 *  year follows Settings, as it does under a card. */
+	const rowLine = (item: SearchItem) =>
+		[
+			item.anime || animeKeys.has(titleKey(item)) ? 'Anime' : KIND_LABEL[item.kind],
+			settings.current.showYear ? item.year : null
+		]
+			.filter(Boolean)
+			.join(' · ');
 	const counts = $derived<Record<Tab, number>>({
 		all: 0,
 		movies: films.length,
@@ -668,6 +849,7 @@
 		anime: anime.length,
 		manga: manga.length,
 		books: booksShown.length,
+		comics: comicsNow.length,
 		people: moreNow.people.length,
 		characters: moreNow.characters.length,
 		studios: moreNow.studios.length
@@ -691,6 +873,8 @@
 	/** And with a row of books or manga standing under it: the grid is long
 	 *  and a row is short, so two rows on a wide screen and then the row. */
 	const TOP_BRIEF = 12;
+	/** How many covers a phone's row shows at once: past it, See all. */
+	const ROW_SHOWS = 3;
 	let calm = $state(false);
 	let topOpen = $state(false);
 	$effect(() => {
@@ -720,7 +904,7 @@
 	});
 	/** Books and manga found for these words, for their rows in All. */
 	const allBooks = $derived(q && booksFor === q ? booksShown : []);
-	const allManga = $derived(q && moreFor === q ? manga : []);
+	const allManga = $derived(q && mangaFor === q ? manga : []);
 	const allIn = $derived(
 		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
 	);
@@ -748,9 +932,17 @@
 	const topOpens = $derived(topBrief ? TOP_BRIEF : TOP_FIRST);
 	const topShown = $derived(topFor !== q ? [] : topOpen ? top : top.slice(0, topOpens));
 
-	type PartId = 'watch' | 'books' | 'manga';
+	type PartId = 'watch' | 'books' | 'manga' | 'comics';
 	const inPart = (id: PartId) =>
-		id === 'watch' ? (topFor === q ? top : []) : id === 'books' ? allBooks : allManga;
+		id === 'watch'
+			? topFor === q
+				? top
+				: []
+			: id === 'books'
+				? allBooks
+				: id === 'comics'
+					? comicsNow
+					: allManga;
 	let standing = $state<PartId[]>([]);
 	let standingFor = $state<string | null>(null);
 	$effect(() => {
@@ -760,7 +952,7 @@
 		const byRank = sort === 'best';
 		const best = (items: SearchItem[]) =>
 			items.length ? (byRank ? Math.max(...items.map((i) => i.rank ?? 0)) : 0) : null;
-		const found = (['watch', 'books', 'manga'] as PartId[]).map((id) => ({
+		const found = (['watch', 'books', 'manga', 'comics'] as PartId[]).map((id) => ({
 			id,
 			best: best(inPart(id))
 		}));
@@ -782,11 +974,20 @@
 		(standingFor === q ? standing : []).filter((id) => inPart(id).length > 0)
 	);
 
-	/** Manga, people, characters and studios are found by name; filters
-	 *  alone only find films, shows and anime. */
+	/** Manga, books, people, characters and studios are found by name;
+	 *  filters alone only find films, shows and anime. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
+	/** Found by name, but with a list of their own before anything is typed. */
+	const LISTED: Tab[] = ['manga', 'books'];
+	/** Tabs that only mean something once a name is typed, so only shown then. */
+	const NAMED_ONLY: Tab[] = ['comics', 'people', 'characters', 'studios'];
+	const tabsShown = $derived(TABS.filter((t) => q || !NAMED_ONLY.includes(t.id)));
+	/** Which list the page opens with: manga's or books' on their tab. */
+	const listKind = $derived<'manga' | 'books' | undefined>(
+		tab === 'manga' ? 'manga' : tab === 'books' ? 'books' : undefined
+	);
 	$effect(() => {
-		if (!q && byName(tab)) untrack(() => choose('all'));
+		if (!q && byName(tab) && !LISTED.includes(tab)) untrack(() => choose('all'));
 	});
 	// The tab pressed before a name was typed opens once it has something.
 	$effect(() => {
@@ -799,7 +1000,14 @@
 		});
 	});
 	/** A tab found by name opens once it has something to show. */
-	const ready = (t: Tab) => (t === 'books' ? booksReady : moreReadyNow);
+	const ready = (t: Tab) =>
+		t === 'books'
+			? booksReady
+			: t === 'comics'
+				? comicsFor === q
+				: t === 'manga'
+					? mangaFor === q
+					: moreReadyNow;
 	const locked = (t: Tab) => byName(t) && (!q || !ready(t) || counts[t] === 0) && tab !== t;
 	/** Trending, narrowed to films, shows or anime when that tab is open. */
 	const trendingShown = $derived(
@@ -810,13 +1018,20 @@
 					? t.kind === 'tv' && !t.anime
 					: tab === 'anime'
 						? !!t.anime
-						: true
+						: tab === 'manga'
+							? t.kind === 'manga'
+							: tab === 'books'
+								? t.kind === 'book'
+								: !isReading(t.kind)
 		)
 	);
-	/** Trending's first ten, ranked in a row of their own above the rest. */
+	/** Trending's first ten, ranked in a row of their own above the rest.
+	 *  Books have only the week's list, so they always rank. */
 	const RANKED = 10;
 	const ranked = $derived(
-		list === 'trending' && trendingShown.length > RANKED ? trendingShown.slice(0, RANKED) : []
+		(list === 'trending' || tab === 'books') && trendingShown.length > RANKED
+			? trendingShown.slice(0, RANKED)
+			: []
 	);
 	/** Where a search that found nothing on this tab did find something:
 	 *  from Films or Shows that is Anime first, which is where a title
@@ -833,6 +1048,7 @@
 		anime: 'anime',
 		manga: 'manga',
 		books: 'books',
+		comics: 'comics',
 		people: 'people',
 		characters: 'characters',
 		studios: 'studios'
@@ -901,6 +1117,7 @@
 
 {#snippet titleCard(item: SearchItem, first = false)}
 	{@const key = titleKey(item)}
+	{@const place = bookPlace(item)}
 	<div class="result">
 		<Poster
 			{first}
@@ -912,8 +1129,8 @@
 			name={item.name}
 			posterPath={item.poster_path}
 			fallbackPath={item.backdrop_path}
-			year={item.year}
-			note={item.kind === 'book' ? (item.authors?.[0] ?? null) : null}
+			year={place ? null : item.year}
+			note={place ?? (item.kind === 'book' ? (item.authors?.[0] ?? null) : null)}
 			status={item.in_library}
 		/>
 
@@ -938,6 +1155,45 @@
 					<Icon name="play" size={13} filled />
 				</button>
 			</div>
+		{/if}
+	</div>
+{/snippet}
+
+<!-- A film, show or anime on a phone. `result` and `poster` as on a card:
+     `opened` knows a title's link by them, and so do the page's tests. -->
+{#snippet titleRow(item: SearchItem, first = false)}
+	<div class="result">
+		<TitleRow
+			class="poster"
+			{first}
+			kind={item.kind}
+			ref={item}
+			name={item.name}
+			posterPath={item.poster_path}
+			fallbackPath={item.backdrop_path}
+			line={rowLine(item)}
+			menu={menuOf(item)}
+			status={item.in_library}
+			busy={adding === titleKey(item)}
+			onadd={(e) => add(item, e.currentTarget, e)}
+			onkept={(e) => showFrom(e.currentTarget, menuOf(item), e)}
+		/>
+	</div>
+{/snippet}
+
+<!-- A phone's list of them. `paced` draws the rows after the first in
+     their turn on a first load, as All's grid does. -->
+{#snippet titleRows(items: SearchItem[], paced = false)}
+	<div class="rows">
+		{#each items.slice(0, FIRST) as item (titleKey(item))}{@render titleRow(item, true)}{/each}
+		{#if paced}
+			{#each eights(items) as group, at (at)}
+				<Later>
+					{#each group as item (titleKey(item))}{@render titleRow(item)}{/each}
+				</Later>
+			{/each}
+		{:else}
+			{#each items.slice(FIRST) as item (titleKey(item))}{@render titleRow(item)}{/each}
 		{/if}
 	</div>
 {/snippet}
@@ -987,7 +1243,9 @@
 {/snippet}
 
 {#snippet seeAll(id: Tab)}
-	<button class="link hit" onclick={() => choose(id)}>See all</button>
+	<button class="link hit" onclick={() => choose(id)}>
+		{phone ? `See all ${counts[id]}` : 'See all'}
+	</button>
 {/snippet}
 
 {#snippet section(id: Tab, title: string)}
@@ -1007,10 +1265,14 @@
 	{/if}
 {/snippet}
 
-{#snippet shelf(id: 'books' | 'manga')}
-	{@const items = id === 'books' ? allBooks : allManga}
+{#snippet shelf(id: 'books' | 'manga' | 'comics')}
+	{@const items = id === 'books' ? allBooks : id === 'comics' ? comicsNow : allManga}
 	{#snippet more12()}{@render seeAll(id)}{/snippet}
-	<Rail title={id === 'books' ? 'Books' : 'Manga'} action={items.length > 12 ? more12 : undefined}>
+	<!-- A phone's row scrolls sideways, so See all is how it becomes a page. -->
+	<Rail
+		title={id === 'books' ? 'Books' : id === 'comics' ? 'Comics' : 'Manga'}
+		action={items.length > (phone ? ROW_SHOWS : 12) ? more12 : undefined}
+	>
 		{#each items.slice(0, 12) as item, i (titleKey(item))}{@render titleCard(
 				item,
 				i < FIRST
@@ -1025,205 +1287,215 @@
 <div class="page">
 	<h1 class="title">Search</h1>
 
-	<div class="searchbar">
-		<Icon name="search" size={19} />
-		<input
-			bind:this={input}
-			bind:value={term}
-			class="field-input"
-			placeholder={askingFor
-				? `Type a name to find ${askingFor}`
-				: 'Films, shows, anime, manga, books, people'}
-			maxlength="200"
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			aria-label="Search"
-			enterkeyhint="search"
-			onkeydown={(e) => {
-				// The results are already there as you type; Enter puts the
-				// phone keyboard away so they can be seen.
-				if (e.key === 'Enter') e.currentTarget.blur();
-			}}
-		/>
-		{#if term}
-			<button class="clear hit" aria-label="Clear search" onclick={() => (term = '')}>
-				<Icon name="x" size={17} />
-			</button>
-		{/if}
-		{#if offered.size}
-			<button
-				class="filter-toggle"
-				class:on={panelOpen || shownCount > 0}
-				aria-expanded={panelOpen}
-				aria-controls="search-filters"
-				onclick={() => (panelOpen = !panelOpen)}
-			>
-				<Icon name="filter" size={16} />
-				<span>Filters</span>
-				{#if shownCount}<span class="badge">{shownCount}</span>{/if}
-			</button>
+	<!-- On a phone these two are docked at the foot of the screen, over the tab
+	     bar and over the keyboard when it is up; on a computer the dock is no
+	     box at all (`display: contents`). -->
+	<div class="search-dock" class:afloat={keys > 0} style:--keys="{keys}px">
+		<div class="searchbar">
+			<div class="box">
+				<Icon name="search" size={19} />
+				<input
+					bind:this={input}
+					bind:value={term}
+					class="field-input"
+					placeholder={askingFor
+						? `Type a name to find ${askingFor}`
+						: 'Films, shows, anime, manga, books, people'}
+					maxlength="200"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					aria-label="Search"
+					enterkeyhint="search"
+					onkeydown={(e) => {
+						// The results are already there as you type; Enter puts the
+						// phone keyboard away so they can be seen.
+						if (e.key === 'Enter') e.currentTarget.blur();
+					}}
+				/>
+				{#if term}
+					<button class="clear hit" aria-label="Clear search" onclick={() => (term = '')}>
+						<Icon name="x" size={17} />
+					</button>
+				{/if}
+			</div>
+			{#if offered.size}
+				<button
+					class="filter-toggle hit"
+					class:on={panelOpen || shownCount > 0}
+					aria-expanded={panelOpen}
+					aria-controls="search-filters"
+					onclick={() => (panelOpen = !panelOpen)}
+				>
+					<Icon name="filter" size={16} />
+					<span class="word">Filters</span>
+					{#if shownCount}<span class="badge">{shownCount}</span>{/if}
+				</button>
+			{/if}
+			{#if sortBeside}
+				<Select label="Sort by" value={sort} options={SORTS} onchange={(v) => (sort = v)} />
+			{/if}
+		</div>
+
+		{#if panelOpen && offered.size}
+			<div class="filterbar" id="search-filters" aria-label="Filters">
+				{#if offered.has('genre')}
+					<FilterMenu label="Genre" value={genreValue} wide>
+						<div class="choices">
+							{#each allGenres as g (g)}
+								<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
+									{g}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('year')}
+					<FilterMenu label="Year" value={yearValue}>
+						<div class="years">
+							<label class="field">
+								<span>From</span>
+								<input
+									class="input"
+									inputmode="numeric"
+									placeholder="Any"
+									value={fromYear ?? ''}
+									oninput={(e) => (fromYear = yearInput(e.currentTarget.value, fromYear))}
+								/>
+							</label>
+							<label class="field">
+								<span>To</span>
+								<input
+									class="input"
+									inputmode="numeric"
+									placeholder="Any"
+									value={toYear ?? ''}
+									oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
+								/>
+							</label>
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('rated')}
+					<FilterMenu label="Rated" value={scoreValue}>
+						<div class="list" role="radiogroup" aria-label="Rated at least">
+							{#each SCORES as o (o.value)}
+								<button
+									class="opt"
+									role="radio"
+									aria-checked={minScore === o.value}
+									onclick={() => (minScore = o.value)}
+								>
+									<span class="tick"
+										>{#if minScore === o.value}<Icon name="check" size={15} />{/if}</span
+									>
+									{o.value === '0'
+										? 'Any score'
+										: tab === 'anime' || tab === 'manga'
+											? `${o.label} and up`
+											: `${o.label} on TMDB`}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('country')}
+					<FilterMenu label="Country" value={countryValue}>
+						<div class="list countries" role="radiogroup" aria-label="Made in">
+							{#each [{ code: '', label: 'Anywhere' }, ...COUNTRIES] as c (c.code)}
+								<button
+									class="opt"
+									role="radio"
+									aria-checked={country === c.code}
+									onclick={() => (country = c.code)}
+								>
+									<span class="tick"
+										>{#if country === c.code}<Icon name="check" size={15} />{/if}</span
+									>
+									{c.label}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('format')}
+					<FilterMenu label="Format" value={formatValue}>
+						<div class="list" role="radiogroup" aria-label="Format">
+							{#each [{ value: '', label: 'Any format', tab }, ...FORMATS.filter((f) => f.tab === tab)] as f (f.value)}
+								<button
+									class="opt"
+									role="radio"
+									aria-checked={format === f.value}
+									onclick={() => {
+										format = f.value;
+										remember();
+									}}
+								>
+									<span class="tick"
+										>{#if format === f.value}<Icon name="check" size={15} />{/if}</span
+									>
+									{f.label}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('library')}
+					<FilterMenu label="In my library" value={statusValue}>
+						<div class="list">
+							{#each WHERE as w (w.id)}
+								<button
+									class="opt"
+									role="menuitemcheckbox"
+									aria-checked={statuses.includes(w.id)}
+									onclick={() => toggleStatus(w.id)}
+								>
+									<span class="tick box" class:on={statuses.includes(w.id)}
+										>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
+									>
+									{w.label}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if offered.has('sort') && !sortBeside}
+					<FilterMenu label="Sort" value={sortValue}>
+						<div class="list" role="radiogroup" aria-label="Sort by">
+							{#each SORTS as o (o.value)}
+								<button
+									class="opt"
+									role="radio"
+									aria-checked={sort === o.value}
+									onclick={() => (sort = o.value)}
+								>
+									<span class="tick"
+										>{#if sort === o.value}<Icon name="check" size={15} />{/if}</span
+									>
+									{o.label}
+								</button>
+							{/each}
+						</div>
+					</FilterMenu>
+				{/if}
+
+				{#if filterCount || format}
+					<button class="link clear-all" onclick={clearFilters}>Clear filters</button>
+				{/if}
+			</div>
 		{/if}
 	</div>
 
-	{#if panelOpen && offered.size}
-		<div class="filterbar" id="search-filters" aria-label="Filters">
-			{#if offered.has('genre')}
-				<FilterMenu label="Genre" value={genreValue} wide>
-					<div class="choices">
-						{#each allGenres as g (g)}
-							<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
-								{g}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('year')}
-				<FilterMenu label="Year" value={yearValue}>
-					<div class="years">
-						<label class="field">
-							<span>From</span>
-							<input
-								class="input"
-								inputmode="numeric"
-								placeholder="Any"
-								value={fromYear ?? ''}
-								oninput={(e) => (fromYear = yearInput(e.currentTarget.value, fromYear))}
-							/>
-						</label>
-						<label class="field">
-							<span>To</span>
-							<input
-								class="input"
-								inputmode="numeric"
-								placeholder="Any"
-								value={toYear ?? ''}
-								oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
-							/>
-						</label>
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('rated')}
-				<FilterMenu label="Rated" value={scoreValue}>
-					<div class="list" role="radiogroup" aria-label="Rated at least">
-						{#each SCORES as o (o.value)}
-							<button
-								class="opt"
-								role="radio"
-								aria-checked={minScore === o.value}
-								onclick={() => (minScore = o.value)}
-							>
-								<span class="tick"
-									>{#if minScore === o.value}<Icon name="check" size={15} />{/if}</span
-								>
-								{o.value === '0'
-									? 'Any score'
-									: tab === 'anime' || tab === 'manga'
-										? `${o.label} and up`
-										: `${o.label} on TMDB`}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('country')}
-				<FilterMenu label="Country" value={countryValue}>
-					<div class="list countries" role="radiogroup" aria-label="Made in">
-						{#each [{ code: '', label: 'Anywhere' }, ...COUNTRIES] as c (c.code)}
-							<button
-								class="opt"
-								role="radio"
-								aria-checked={country === c.code}
-								onclick={() => (country = c.code)}
-							>
-								<span class="tick"
-									>{#if country === c.code}<Icon name="check" size={15} />{/if}</span
-								>
-								{c.label}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('format')}
-				<FilterMenu label="Format" value={formatValue}>
-					<div class="list" role="radiogroup" aria-label="Format">
-						{#each [{ value: '', label: 'Any format', tab }, ...FORMATS.filter((f) => f.tab === tab)] as f (f.value)}
-							<button
-								class="opt"
-								role="radio"
-								aria-checked={format === f.value}
-								onclick={() => {
-									format = f.value;
-									remember();
-								}}
-							>
-								<span class="tick"
-									>{#if format === f.value}<Icon name="check" size={15} />{/if}</span
-								>
-								{f.label}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('library')}
-				<FilterMenu label="In my library" value={statusValue}>
-					<div class="list">
-						{#each WHERE as w (w.id)}
-							<button
-								class="opt"
-								role="menuitemcheckbox"
-								aria-checked={statuses.includes(w.id)}
-								onclick={() => toggleStatus(w.id)}
-							>
-								<span class="tick box" class:on={statuses.includes(w.id)}
-									>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
-								>
-								{w.label}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if offered.has('sort')}
-				<FilterMenu label="Sort" value={sortValue}>
-					<div class="list" role="radiogroup" aria-label="Sort by">
-						{#each SORTS as o (o.value)}
-							<button
-								class="opt"
-								role="radio"
-								aria-checked={sort === o.value}
-								onclick={() => (sort = o.value)}
-							>
-								<span class="tick"
-									>{#if sort === o.value}<Icon name="check" size={15} />{/if}</span
-								>
-								{o.label}
-							</button>
-						{/each}
-					</div>
-				</FilterMenu>
-			{/if}
-
-			{#if filterCount || format}
-				<button class="link clear-all" onclick={clearFilters}>Clear filters</button>
-			{/if}
-		</div>
-	{/if}
-
-	<div class="tabbar segmented" role="tablist" aria-label="What to search">
-		{#each TABS as t (t.id)}
+	<div class="tabbar segmented" role="tablist" aria-label="What to search" bind:this={kinds}>
+		{#each tabsShown as t (t.id)}
 			<button
-				class="tab"
+				class="tab hit"
 				role="tab"
 				aria-selected={tab === t.id}
 				class:on={tab === t.id}
@@ -1253,28 +1525,32 @@
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>
 					{#if trendingShown.length}
-						<div class="section-head lists">
-							<div class="segmented" role="tablist" aria-label="What to show">
-								<button
-									role="tab"
-									class:on={list === 'trending'}
-									aria-selected={list === 'trending'}
-									onclick={() => chooseList('trending')}>Trending this week</button
-								>
-								<button
-									role="tab"
-									class:on={list === 'top'}
-									aria-selected={list === 'top'}
-									onclick={() => chooseList('top')}>Top rated</button
-								>
+						{#if tab !== 'books'}
+							<div class="section-head lists">
+								<div class="segmented" role="tablist" aria-label="What to show">
+									<button
+										role="tab"
+										class:on={list === 'trending'}
+										aria-selected={list === 'trending'}
+										onclick={() => chooseList('trending')}>Trending this week</button
+									>
+									<button
+										role="tab"
+										class:on={list === 'top'}
+										aria-selected={list === 'top'}
+										onclick={() => chooseList('top')}>Top rated</button
+									>
+								</div>
 							</div>
-						</div>
+						{/if}
 						{#if ranked.length}
 							<!-- The week's ten, each over its place in big outlined figures. -->
 							<Rail title="Top 10 this week" width="236px">
 								{#each ranked as item, i (titleKey(item))}
 									<div class="ranked">
-										<span class="rank" aria-hidden="true">{i + 1}</span>
+										<span class="poster-room" aria-hidden="true"
+											><span class="rank" class:two={i >= 9}>{i + 1}</span></span
+										>
 										<div class="ranked-card">{@render titleCard(item, i < 6)}</div>
 									</div>
 								{/each}
@@ -1288,7 +1564,7 @@
 						<LoadMore
 							more={!!trendingNext}
 							loading={trendingLoading}
-							onmore={() => trendingNext && loadTrending(list, trendingNext)}
+							onmore={() => trendingNext && loadTrending(list, trendingNext, listKind)}
 						/>
 					{:else if asking}
 						<Spinner label="Searching" />
@@ -1311,17 +1587,30 @@
 						{@render shelf(part)}
 					{:else}
 						<section class="top" aria-labelledby="watch-part">
-							<div class="section-head"><h2 id="watch-part">Films and shows</h2></div>
-							<Grid>
-								{#each topShown.slice(0, FIRST) as item (titleKey(item))}
-									{@render titleCard(item, true)}
-								{/each}
-								{#each eights(topShown) as group, at (at)}
-									<Later>
-										{#each group as item (titleKey(item))}{@render titleCard(item)}{/each}
-									</Later>
-								{/each}
-							</Grid>
+							<div class="section-head">
+								<h2 id="watch-part">Films and shows</h2>
+								<!-- A phone's heading says how many there are, as the rows of
+								     books do; the button under the list stays for its end. -->
+								{#if phone && !topOpen && top.length > topOpens}
+									<button class="link hit" onclick={() => (topOpen = true)}>
+										See all {top.length}
+									</button>
+								{/if}
+							</div>
+							{#if phone}
+								{@render titleRows(topShown, true)}
+							{:else}
+								<Grid>
+									{#each topShown.slice(0, FIRST) as item (titleKey(item))}
+										{@render titleCard(item, true)}
+									{/each}
+									{#each eights(topShown) as group, at (at)}
+										<Later>
+											{#each group as item (titleKey(item))}{@render titleCard(item)}{/each}
+										</Later>
+									{/each}
+								</Grid>
+							{/if}
 							{#if !topOpen && top.length > topOpens}
 								<div class="more-row">
 									<button class="btn" onclick={() => (topOpen = true)}>
@@ -1346,7 +1635,7 @@
 			{:else if !counts[tab]}
 				{#if tab === 'books' && booksPending}
 					<p class="faint still">Books still loading…</p>
-				{:else if tab === 'books' ? booksReady : moreReadyNow || tab === 'movies' || tab === 'shows'}
+				{:else if tab === 'books' ? booksReady : tab === 'comics' ? comicsFor === q : tab === 'manga' ? mangaFor === q : moreReadyNow || tab === 'movies' || tab === 'shows'}
 					{#if elsewhere}
 						<Empty
 							art="search"
@@ -1362,16 +1651,24 @@
 					{/if}
 				{/if}
 			{:else if tab === 'anime'}
-				<Grid>
-					{#each anime as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
-				</Grid>
+				{#if phone}
+					{@render titleRows(anime)}
+				{:else}
+					<Grid>
+						{#each anime as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
+					</Grid>
+				{/if}
 				{@render showMore()}
 			{:else if tab === 'movies' || tab === 'shows'}
-				<Grid>
-					{#each tab === 'movies' ? films : shows as item, i (titleKey(item))}
-						{@render titleCard(item, i < FIRST)}
-					{/each}
-				</Grid>
+				{#if phone}
+					{@render titleRows(tab === 'movies' ? films : shows)}
+				{:else}
+					<Grid>
+						{#each tab === 'movies' ? films : shows as item, i (titleKey(item))}
+							{@render titleCard(item, i < FIRST)}
+						{/each}
+					</Grid>
+				{/if}
 				{@render showMore()}
 			{:else if tab === 'manga'}
 				<Grid>
@@ -1383,6 +1680,11 @@
 					{#each booksShown as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 				{#if booksPending}<p class="faint still">Books still loading…</p>{/if}
+			{:else if tab === 'comics'}
+				<Grid>
+					{#each comicsNow as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
+				</Grid>
+				{#if comicsPending}<p class="faint still">Comics still loading…</p>{/if}
 			{:else}
 				<div class="cards">
 					{#if tab === 'people'}
@@ -1405,14 +1707,42 @@
 	}
 
 	.title {
-		/* The large title every page opens with. */
-		font-size: clamp(2.4rem, 4.8vw, 3.6rem);
-		letter-spacing: -0.04em;
-		margin-bottom: 20px;
+		font-size: 2.5rem;
+		font-weight: 700;
+		margin-bottom: 14px;
 	}
 
+	/* The kinds as chips: no track, the chosen one filled as `.chip.on` is. */
 	.tabbar {
+		width: auto;
+		max-width: none;
+		flex-wrap: wrap;
+		gap: 8px;
 		margin-bottom: 24px;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	.tabbar .tab {
+		min-height: 36px;
+		padding: 0 14px;
+		border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line-strong));
+		border-radius: var(--radius-btn);
+	}
+
+	.tabbar .tab.on {
+		border-color: transparent;
+		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
+		box-shadow: none;
+		color: var(--accent-ink);
+	}
+
+	.tabbar .tab.on .count {
+		color: inherit;
+		opacity: 0.8;
 	}
 
 	/* All's one list of titles, with the rows of people and studios under it. */
@@ -1508,25 +1838,6 @@
 		color: var(--accent-ink);
 	}
 
-	@media (max-width: 760px) {
-		/* One row that scrolls sideways, like the tabs under it. */
-		.filterbar {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			scrollbar-width: none;
-			margin-inline: calc(var(--page-pad) * -1);
-			padding: 2px var(--page-pad);
-		}
-
-		.filterbar::-webkit-scrollbar {
-			display: none;
-		}
-
-		.clear-all {
-			flex: none;
-		}
-	}
-
 	.results {
 		min-width: 0;
 	}
@@ -1541,13 +1852,14 @@
 		align-items: center;
 		gap: 6px;
 		flex: none;
-		padding: 7px 12px;
+		height: 44px;
+		padding: 0 16px;
 		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
-		background: none;
-		color: var(--text-dim);
+		border-radius: var(--radius-btn);
+		background: var(--bg-elev);
+		color: var(--text);
 		font: inherit;
-		font-size: 0.84rem;
+		font-size: 0.875rem;
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -1575,31 +1887,47 @@
 		min-width: 0;
 	}
 
+	/* On a computer the dock is no box: the field and the filters lie in the
+	   page as its own children. */
+	.search-dock {
+		display: contents;
+	}
+
+	/* The field, then Filters and the sort at the row's end. */
 	.searchbar {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 0 10px 0 20px;
-		margin-bottom: 18px;
+		margin-bottom: 16px;
+	}
+
+	.box {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		max-width: 840px;
+		margin-right: auto;
+		padding: 0 8px 0 18px;
 		background: var(--bg-elev);
 		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
-		box-shadow: var(--shadow-2);
+		border-radius: 14px;
 		transition: border-color var(--fast) var(--ease);
 	}
 
-	.searchbar:focus-within {
+	.box:focus-within {
 		border-color: var(--accent);
 	}
 
 	.field-input {
 		flex: 1;
 		min-width: 0;
-		padding: 17px 0;
+		padding: 14px 0;
 		background: none;
 		border: none;
 		outline: none;
-		font-size: 1.1rem;
+		font-size: 1rem;
 	}
 
 	.clear {
@@ -1641,19 +1969,31 @@
 	}
 
 	/* A place in the week's ten: the figure stands behind the card's left
-	   edge, outlined so the poster in front stays the thing you read. */
+	   edge, outlined so the poster in front stays the thing you read. Every
+	   poster starts at the top, and the figure stands on the foot of a box
+	   the poster's shape (`.poster-room`), so a name on two lines or a
+	   status under a card moves nothing. */
 	.ranked {
 		position: relative;
 		display: flex;
-		align-items: flex-end;
+		align-items: flex-start;
 		padding-left: 72px;
+	}
+
+	.poster-room {
+		position: absolute;
+		top: 0;
+		left: 72px;
+		right: 0;
+		aspect-ratio: 2 / 3;
+		z-index: 0;
+		pointer-events: none;
 	}
 
 	.rank {
 		position: absolute;
-		left: 0;
-		bottom: 52px;
-		z-index: 0;
+		left: -72px;
+		bottom: 0;
 		font-size: 9rem;
 		font-weight: 900;
 		line-height: 0.8;
@@ -1662,6 +2002,15 @@
 		-webkit-text-stroke: 3px color-mix(in srgb, var(--text) 55%, transparent);
 		user-select: none;
 		pointer-events: none;
+	}
+
+	/* Ten is two figures in the room of one: narrower, set into the gap
+	   before it, and drawn a little brighter, so both read. */
+	.rank.two {
+		left: -106px;
+		font-size: 7.6rem;
+		letter-spacing: -0.13em;
+		-webkit-text-stroke-color: color-mix(in srgb, var(--text) 75%, transparent);
 	}
 
 	.ranked-card {
@@ -1830,5 +2179,163 @@
 	.still {
 		padding: 4px 2px 12px;
 		font-size: 0.9rem;
+	}
+
+	/* A phone's films and shows: one column of rows (`TitleRow`), which may
+	   shrink, so one long name never widens the page. */
+	.rows {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+
+	/* --- A phone ------------------------------------------------------------
+	   Under the tab bar's breakpoint the field is docked at the foot of the
+	   screen, the kinds are chips in one row, and the page ends higher. */
+	@media (max-width: 760px) {
+		/* Room under the last result for the dock with its filters open, on
+		   top of what the layout already leaves for the tab bar. */
+		.page {
+			padding-bottom: 128px;
+		}
+
+		.title {
+			margin-bottom: 14px;
+		}
+
+		/* Just over the tab bar (10 px up, 64 tall, layer 40), and a layer
+		   under whatever the layout opens over a page (39 and up), so under
+		   every sheet and menu. No transform, filter or frost on the dock or
+		   on the filters' strip: any of them would make that box the one a
+		   filter's own sheet, fixed to the screen from inside the strip, is
+		   placed in. */
+		.search-dock {
+			position: fixed;
+			z-index: 37;
+			inset: auto 12px calc(84px + env(safe-area-inset-bottom));
+			display: flex;
+			/* The filters open over the field, and still come after it. */
+			flex-direction: column-reverse;
+			gap: 8px;
+		}
+
+		/* The keyboard is up and the tab bar is under it: the field stands on
+		   the keys. */
+		.search-dock.afloat {
+			bottom: calc(var(--keys) + 8px);
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			.search-dock {
+				transition: bottom var(--fast) var(--ease);
+			}
+		}
+
+		/* The bar's own frosted look, a rounded square a little rounder than
+		   the button inside it. */
+		.box {
+			display: contents;
+		}
+
+		.searchbar {
+			padding: 0 6px 0 16px;
+			margin-bottom: 0;
+			border: 1px solid var(--line-strong);
+			border-radius: calc(var(--radius-btn) + 6px);
+			background: var(--bg-bar);
+			-webkit-backdrop-filter: var(--frost);
+			backdrop-filter: var(--frost);
+			box-shadow:
+				inset 0 1px 0 var(--shine),
+				var(--shadow-3);
+		}
+
+		.field-input {
+			padding: 15px 0;
+			/* Never under sixteen pixels: an iPhone zooms the page in on a
+			   smaller field as it takes the focus. */
+			font-size: max(1rem, 16px);
+			/* The hint is longer than the field: it ends in dots, not mid-word. */
+			text-overflow: ellipsis;
+		}
+
+		/* A ring with the icon alone; the word stays for a screen reader. */
+		.filter-toggle {
+			position: relative;
+			justify-content: center;
+			width: 40px;
+			height: 40px;
+			padding: 0;
+			background: none;
+			color: var(--text-dim);
+		}
+
+		.searchbar:focus-within {
+			border-color: var(--accent);
+		}
+
+		.filter-toggle .word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.filter-toggle .badge {
+			position: absolute;
+			top: -6px;
+			right: -6px;
+		}
+
+		/* One strip that scrolls sideways, solid like anything that opens
+		   over the page. */
+		.filterbar {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			margin: 0;
+			padding: 6px;
+			border: 1px solid var(--line-strong);
+			border-radius: calc(var(--radius-btn) + 6px);
+			background: var(--bg-float);
+			box-shadow: var(--shadow-3);
+		}
+
+		.filterbar::-webkit-scrollbar {
+			display: none;
+		}
+
+		.clear-all {
+			flex: none;
+			margin-right: 8px;
+		}
+
+		/* One row to the screen's edges that scrolls sideways. */
+		.tabbar {
+			flex-wrap: nowrap;
+			margin: 0 calc(var(--page-pad) * -1) 18px;
+			padding: 3px var(--page-pad);
+		}
+
+		/* Thirty-eight tall to the eye; `.hit` makes it a finger's 44. */
+		.tabbar .tab {
+			min-height: 38px;
+			padding: 0 15px;
+		}
+
+		/* With the field over the tab bar the page's foot ends higher: what
+		   the keyboard scrolls into view, and the footer's own words, clear
+		   the dock here as they clear the tab bar everywhere else. */
+		:global(html:has(.search-dock)) {
+			/* Toasts and the badge card rise clear of the docked field. */
+			--dock-lift: 64px;
+			scroll-padding-bottom: calc(152px + env(safe-area-inset-bottom));
+		}
+
+		:global(body:has(.search-dock) .site-footer) {
+			padding-bottom: calc(168px + env(safe-area-inset-bottom));
+		}
 	}
 </style>

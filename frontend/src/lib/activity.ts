@@ -8,6 +8,7 @@ import type { ActivityItem } from './types';
 export function activityLine(item: ActivityItem): string {
 	const name = item.title.name;
 	if (item.did === 'finished') return `finished ${name}`;
+	if (item.finished_season != null) return `completed season ${item.finished_season} of ${name}`;
 	if (item.did === 'started') return `started reading ${name}`;
 	if (item.did === 'planned') return `wants to read ${name}`;
 	// Manga and books are read. Not `isReading`: types.ts reads settings,
@@ -23,4 +24,25 @@ export function activityLine(item: ActivityItem): string {
 		return `${item.did} S${item.season} E${item.episode} of ${name}`;
 	}
 	return `${item.did} ${name}`;
+}
+
+/**
+ * How much it was, as a card shows it beside the name: "6 episodes",
+ * "S2 E3", "Season 2", "12 chapters", "Film". Nothing for a book only put
+ * on the list.
+ */
+export function activityAmount(item: ActivityItem): string | null {
+	const reading = item.title.kind === 'manga' || item.title.kind === 'book';
+	if (item.did === 'planned') return null;
+	if (item.did === 'started') return 'Started';
+	if (item.did === 'finished') return 'Finished';
+	if (item.finished_season != null) return `Season ${item.finished_season}`;
+	if (reading) {
+		if (item.episodes > 1) return `${item.episodes} chapters`;
+		if (item.episode !== null) return `Chapter ${item.episode}`;
+		return item.title.kind === 'book' ? 'Book' : 'Manga';
+	}
+	if (item.episodes > 1) return `${item.episodes} episodes`;
+	if (item.episodes === 1 && item.episode !== null) return `S${item.season} E${item.episode}`;
+	return item.title.kind === 'movie' ? 'Film' : null;
 }

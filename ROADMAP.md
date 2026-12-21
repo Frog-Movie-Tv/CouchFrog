@@ -21,6 +21,71 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## To build
 
+- **The phone's title page from the drawing** (Figma, "CouchFrog -
+  buttons and phone rework", approved 2026-12-20). Built: the five tabs
+  and You, Home's compact list, search docked over the tabs, Library as
+  rows with its switch, a title's actions in a bar once its own buttons
+  scroll away, shelves face out. Not built: the drawing's title page that
+  fills the screen with no tab bar; the page keeps its hero and tabs.
+- **A hero from your own library.** Events make themselves from what is in
+  cinemas and coming to them. Still to build: a countdown for a film or
+  season from the account's library or watchlist, or the next part of
+  something seen, that comes out within 45 days. Needs the release days
+  per account (`release::FOLLOWED`, `airing::film_opens`) read into
+  `/api/home`.
+- **An event made by hand.** Since events make themselves an administrator
+  can only take one away or put it back. Give Administration a way to add
+  one for a title the rules do not pick (a season, a small film).
+- **Read a manga by the volume.** A manga's page lists its volumes and
+  editions from Hardcover; each opens as a book of its own. Still to
+  build: ticking a volume moves the manga's chapters. No source says which
+  chapters a Deluxe or VIZBIG volume holds; MangaDex has that for the
+  original volumes only, and its terms ask for credit, its covers through
+  our own cache, and no ads or paid service.
+- **Comics as a kind of their own.** Search's Comics tab lists Hardcover's
+  collected editions and graphic novels, kept as books. Still to build: a
+  list before anything is typed, a Comics half on the Bookshelf, and
+  single issues, which would need the Grand Comics Database, whose cover
+  rights are unclear. Hardcover has Marvel only in part.
+- **Shelves:** a Seen button for a show not started yet (the shelf's
+  answer names no first episode that is out), a description and a Share
+  button for a shelf (there is no such data).
+- **What the drawings show and the server cannot answer yet** (Figma of
+  2026-12-20, each left out of its page rather than faked):
+  - People: a third line on each card (taste match, what they are watching
+    or reading, how many films). `PersonSummary` carries none of it.
+  - Notifications: Watched on a new-episode line (tick it from the list),
+    Follow back on a new-follower line, and a switch for film releases
+    apart from episodes (Frog has one releases setting).
+  - A studio's titles newest first: they are paged in TMDB's order, so a
+    sort needs the server.
+  - Remind me, on a watch order's part that is not out yet and on an event.
+  - Compare: "You agree most on", by genre.
+  - Import: a short line per source ("Viewing activity"); the cards cut the
+    long instruction to one line.
+  - Administration: when each account joined, as a column.
+- **Where a page still differs from its drawing** (Figma of 2026-12-20):
+  - Settings → Appearance: under the themes the drawing has one "Look"
+    group; the page keeps Glow, Transparency, Mascot, Cards and Title
+    pages apart, and Account's rows keep their icon tiles.
+  - The sign-in sheet over a page is the full sign-in screen (mascot,
+    Keep me signed in, Forgot password); the drawing is a compact form.
+  - New shelf has no "Kind of shelf" line over its three choices.
+  - Welcome on a phone keeps the tab bar, which the drawing leaves out;
+    leaving by a tab counts as welcomed.
+  - "Seen it" marks at once with Undo (2.3.0); the drawing asks when.
+    The owners decide which stands.
+- **Badges open by kind**, the drawing lists them newest first. The default
+  is `lib/badge-board.ts`'s and also decides what the address means;
+  change it there if the owners want the flat list.
+- **A title added from a phone's search rows leaves the list** it was
+  added from, and is not in a fresh answer for the same words either.
+  Seen on 2026-12-20 with "Jodorowsky's Dune"; it looks like the server's
+  ranking once the title is in the catalogue. Not looked into.
+- **Bookshelf titles still Open Library's.** A book kept before Hardcover
+  came stays Open Library's, with its cover and facts. Moving each to its
+  Hardcover book (by ISBN) touches people's own rows, so it wants a dry
+  run and the owners' yes first.
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
 - **Read a preview on a book's page.** Google's embedded viewer opens a
@@ -105,6 +170,11 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## Known issues
 
+- **A title opened by its provider address stops Playwright's WebKit.**
+  `/title/movie/841` as the first page crashes the page in WebKit on
+  Windows, on the live 2.3.2 site as well (seen 2026-12-19); `/t/{id}` and
+  a click from Search do not. Not yet tried on a real iPhone: open such a
+  link there before reading anything into it.
 - **A book that is not out yet is not found without Hardcover.** Open
   Library keeps such a book (This Immortal Heart, 2026) with no cover, no
   language and no readers, and a book search lists only works with a cover.

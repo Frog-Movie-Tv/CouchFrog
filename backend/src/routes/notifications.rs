@@ -45,10 +45,12 @@ pub async fn feed(
 }
 
 /// The bell's number, asked on load, on focus and now and then.
+/// The bell's number, and the newest badge to celebrate, if there is one.
 pub async fn unread(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
-    Ok(Json(
-        json!({ "unread": inbox::unread(&state.pool, auth.user_id()).await? }),
-    ))
+    Ok(Json(json!({
+        "unread": inbox::unread(&state.pool, auth.user_id()).await?,
+        "badge": inbox::fresh_badge(&state.pool, auth.user_id()).await?,
+    })))
 }
 
 #[derive(Deserialize)]

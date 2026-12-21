@@ -365,8 +365,16 @@
 
 	.stat {
 		display: grid;
+		align-content: start;
 		gap: 2px;
 		padding: 14px 18px;
+	}
+
+	/* Frog's own words: a tight column breaks them between words, never
+	   inside one ("CouchFrog’s"). */
+	.stat .faint {
+		overflow-wrap: normal;
+		line-height: 1.3;
 	}
 
 	.stat strong {
@@ -400,7 +408,7 @@
 		padding: 0 14px;
 		background: var(--bg-elev);
 		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
+		border-radius: var(--radius-btn);
 		color: var(--text-faint);
 	}
 
@@ -596,12 +604,35 @@
 	}
 
 	@media (max-width: 600px) {
+		.summary {
+			gap: 8px;
+		}
+
 		.stat {
 			padding: 10px 12px;
 		}
 
 		.stat strong {
 			font-size: 1.2rem;
+		}
+
+		.stat .faint {
+			font-size: 0.78rem;
+		}
+
+		/* The page's one action, across the screen under its figures. */
+		.new {
+			justify-self: stretch;
+			justify-content: center;
+		}
+
+		/* The two halves share the row; the search and its sort under them. */
+		.tools .segmented {
+			width: 100%;
+		}
+
+		.tools .segmented > * {
+			flex: 1;
 		}
 
 		.list li {

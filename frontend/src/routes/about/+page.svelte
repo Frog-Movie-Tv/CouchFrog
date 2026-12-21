@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { BRAND, NAME, REPOSITORY, WORDMARK, pageTitle } from '#lib/brand';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { BRAND, NAME, REPOSITORY, TONE, WORDMARK, pageTitle, wordParts } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot, { type Pose } from '#lib/components/Mascot.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import { offline } from '#lib/offline.svelte';
 	import { session } from '#lib/session.svelte';
 
@@ -75,6 +77,16 @@
 		}
 	];
 
+	/** The name as the logo writes it: its second half in the brand's tint. */
+	const [first, second] = wordParts(NAME);
+
+	/* A phone lists the page's parts as rows that open in place; a computer
+	   shows them all, so there a part's name is only a heading. A link to
+	   `#credits` (the footer's old notice, other sites) opens Data. */
+	const phone = new MediaQuery('(max-width: 760px)');
+	let open = $state<string | null>(location.hash === '#credits' ? 'data' : null);
+	const shut = (id: string) => phone.current && open !== id;
+
 	/** Pip jumps when tapped, and settles again after one jump. */
 	let pose = $state<Pose>('idle');
 	let settle: ReturnType<typeof setTimeout> | undefined;
@@ -89,239 +101,294 @@
 	<title>{pageTitle('About')}</title>
 </svelte:head>
 
+{#snippet heading(id: string, title: string)}
+	<h2>
+		{#if phone.current}
+			<button
+				class="toggle"
+				aria-expanded={open === id}
+				aria-controls="about-{id}"
+				onclick={() => (open = open === id ? null : id)}
+			>
+				<span>{title}</span>
+				<Icon name="chevron-right" size={16} />
+			</button>
+		{:else}
+			{title}
+		{/if}
+	</h2>
+{/snippet}
+
 <div class="page about">
-	<header class="head">
-		<button class="pip" aria-label="Pip, {NAME}'s mascot" onclick={jump}>
-			<Mascot {pose} size={150} />
-		</button>
-		<div>
-			<h1 class="wordmark">{NAME}</h1>
-			<p class="muted">
-				Version {session.status?.version ?? '—'}{codename ? ` · ${codename}` : ''}
-			</p>
-		</div>
-	</header>
+	<PhoneHead title="About" back="/" />
 
-	<p class="lede">
-		{BRAND.description} Free, open source, with no ads and no trackers. What you keep is yours, and others
-		see only what you choose to show.
-	</p>
+	<div class="main">
+		<header class="head">
+			<button class="pip" aria-label="Pip, {NAME}'s mascot" onclick={jump}>
+				<Mascot {pose} size={64} />
+			</button>
+			<h1 class="wordmark">
+				{first}{#if second}<span class:frog={TONE === 'two'}>{second}</span>{/if}
+			</h1>
+		</header>
 
-	<section class="block">
-		<h2>Status and developers</h2>
-		<ul class="places">
-			{#if links?.status}
-				<li>
-					<a class="card place" href={links.status} target="_blank" rel="noopener">
-						<span class="place-icon"><Icon name="server" size={20} /></span>
-						<strong>Status</strong>
-						<span class="faint">Whether {NAME} and the services it reads from are up.</span>
-					</a>
-				</li>
-			{/if}
-			{#if links?.api}
-				<li>
-					<a class="card place" href={links.api} target="_blank" rel="noopener">
-						<span class="place-icon"><Icon name="plug" size={20} /></span>
-						<strong>API</strong>
-						<span class="faint"
-							>Read your own library and log what you watch from your scripts.</span
-						>
-					</a>
-				</li>
-			{/if}
-			<li>
-				<a class="card place" href={REPOSITORY} target="_blank" rel="noopener">
-					<span class="place-icon"><Icon name="external" size={20} /></span>
-					<strong>Source code</strong>
-					<span class="faint">{NAME} is open source on GitHub.</span>
-				</a>
-			</li>
-		</ul>
-	</section>
+		<p class="lede">
+			{BRAND.tagline} Free, open source, with no ads and no trackers. What you keep is yours, and others
+			see only what you choose to show.
+		</p>
 
-	<!-- What a visitor would read as jargon is for the people signed in, and
-	     what only matters to running the site is for administrators. -->
-	{#if session.authenticated}
-		<section class="block">
-			<h2>This app</h2>
-			<dl class="facts card">
-				<div>
-					<dt>Signed in as</dt>
-					<dd>{session.status?.username ?? '—'}</dd>
-				</div>
-				<div>
-					<dt>Version</dt>
-					<dd>{session.status?.version ?? '—'}</dd>
-				</div>
-				{#if session.status?.is_admin}
-					<div>
-						<dt>Region</dt>
-						<dd>{session.status?.region ?? '—'}</dd>
-					</div>
-					<div>
-						<dt>Metadata</dt>
-						<dd class={session.status?.tmdb_configured ? 'ok' : 'bad'}>
-							{session.status?.tmdb_configured ? 'Connected' : 'Not configured'}
-						</dd>
-					</div>
+		<section class="places-block">
+			<h2>Status and developers</h2>
+			<ul class="places">
+				{#if links?.status}
+					<li>
+						<a class="place" href={links.status} target="_blank" rel="noopener">
+							<Icon name="check-circle" size={20} filled />
+							<strong>Status</strong>
+							<span class="what">Whether {NAME} and what it reads from are up.</span>
+						</a>
+					</li>
 				{/if}
-				<div>
-					<dt>Offline mode</dt>
-					<dd class={offline.ready ? 'ok' : 'warn'}>
-						{offline.state.status === 'ready'
-							? 'Active'
-							: offline.state.status === 'pending'
-								? 'Starting'
-								: 'Unavailable'}
-					</dd>
-				</div>
-			</dl>
-
-			{#if offline.state.status === 'unavailable'}
-				<p class="notice">
-					<Icon name="info" size={16} />
-					<span>
-						{offline.state.reason}
-						{#if offline.state.detail}
-							<details class="faint">
-								<summary>Details</summary>
-								{offline.state.detail}
-							</details>
-						{/if}
-					</span>
-				</p>
-			{/if}
+				{#if links?.api}
+					<li>
+						<a class="place" href={links.api} target="_blank" rel="noopener">
+							<Icon name="book-open" size={20} />
+							<strong>API</strong>
+							<span class="what"
+								>Read your own library and log what you watch from your scripts.</span
+							>
+						</a>
+					</li>
+				{/if}
+				{#if links?.calendar}
+					<li>
+						<a class="place" href={links.calendar} target="_blank" rel="noopener">
+							<Icon name="calendar" size={20} />
+							<strong>Calendar app</strong>
+							<span class="what">What airs this week, in a window of its own.</span>
+						</a>
+					</li>
+				{/if}
+				<li>
+					<a class="place" href={REPOSITORY} target="_blank" rel="noopener">
+						<Icon name="book-open" size={20} />
+						<strong>Source code</strong>
+						<span class="what">Everything here is open to read.</span>
+					</a>
+				</li>
+			</ul>
 		</section>
-	{/if}
 
-	<section class="block" id="credits">
-		<h2>Data</h2>
-		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
-			><img src="/tmdb.svg" alt="TMDB" width="196" height="14" /></a
-		>
-		<p class="muted">
-			Films, shows, artwork and episode listings come from
-			<a href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener">TMDB</a>
-			and are cached locally. This product uses the TMDB API but is not endorsed or certified by TMDB.
-		</p>
-		<p class="muted">
-			Air times come from
-			<a href="https://www.tvmaze.com" target="_blank" rel="noreferrer noopener">TVmaze</a>, under
-			<a
-				href="https://creativecommons.org/licenses/by-sa/4.0/"
-				target="_blank"
-				rel="noreferrer noopener">CC BY-SA</a
-			>, and from
-			<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a> for anime.
-		</p>
-		<p class="muted">
-			Books come from
-			<a href="https://hardcover.app" target="_blank" rel="noreferrer noopener">Hardcover</a> and
-			<a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener">Open Library</a>,
-			and what a film or show was based on from
-			<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
-			Manga and anime relations come from
-			<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>.
-		</p>
-		<p class="muted">
-			Book covers are uploaded by the readers of those sites. If a picture shown here is yours and
-			you want it taken down, write to the address on the <a href="/privacy">Privacy</a> page and we remove
-			it.
-		</p>
-		<p class="muted">
-			Scores from other sites come from
-			<a href="https://mdblist.com" target="_blank" rel="noreferrer noopener">MDBList</a>, and title
-			logos TMDB lacks from
-			<a href="https://fanart.tv" target="_blank" rel="noreferrer noopener">fanart.tv</a>.
-		</p>
-		<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener">
-			<Icon name="external" size={14} />
-			themoviedb.org
-		</a>
-	</section>
+		<section class="part data" id="credits">
+			{@render heading('data', 'Data')}
+			<div class="inside" id="about-data" hidden={shut('data')}>
+				<a class="tmdb" href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener"
+					><img src="/tmdb.svg" alt="TMDB" width="196" height="14" /></a
+				>
+				<p>
+					Films, shows, artwork and episode listings come from
+					<a href="https://www.themoviedb.org" target="_blank" rel="noreferrer noopener">TMDB</a>
+					and are cached locally. This product uses the TMDB API but is not endorsed or certified by TMDB.
+				</p>
+				<p>
+					Air times come from
+					<a href="https://www.tvmaze.com" target="_blank" rel="noreferrer noopener">TVmaze</a>,
+					under
+					<a
+						href="https://creativecommons.org/licenses/by-sa/4.0/"
+						target="_blank"
+						rel="noreferrer noopener">CC BY-SA</a
+					>, and from
+					<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a> for anime.
+				</p>
+				<p>
+					Books come from
+					<a href="https://hardcover.app" target="_blank" rel="noreferrer noopener">Hardcover</a>
+					and
+					<a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener"
+						>Open Library</a
+					>, and what a film or show was based on from
+					<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
+					Manga and anime relations come from
+					<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>.
+				</p>
+				<p>
+					Book covers are uploaded by the readers of those sites. If a picture shown here is yours
+					and you want it taken down, write to the address on the <a href="/privacy">Privacy</a> page
+					and we remove it.
+				</p>
+				<p>
+					Scores from other sites come from
+					<a href="https://mdblist.com" target="_blank" rel="noreferrer noopener">MDBList</a>, and
+					title logos TMDB lacks from
+					<a href="https://fanart.tv" target="_blank" rel="noreferrer noopener">fanart.tv</a>.
+				</p>
+			</div>
+		</section>
 
-	<section class="block">
-		<h2>Made by</h2>
-		<ul class="credits">
-			{#each authors as author (author.name)}
-				<li>
-					<a href={author.href} target="_blank" rel="noreferrer noopener">
-						<strong>{author.name}</strong>
-						<span class="faint">{author.role}</span>
-						<Icon name="external" size={13} />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<section class="block">
-		<h2>Playtesting</h2>
-		<ul class="credits">
-			<li>
-				<span class="credit">
-					<strong>Daan Vangompel</strong>
-					<span class="faint">Playtester</span>
-				</span>
-			</li>
-		</ul>
-	</section>
-
-	<section class="block">
-		<h2>Built with</h2>
-		<ul class="credits">
-			{#each credits as credit (credit.name)}
-				<li>
-					<a href={credit.href} target="_blank" rel="noreferrer noopener">
-						<strong>{credit.name}</strong>
-						<span class="faint">{credit.role}</span>
-						<Icon name="external" size={13} />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<section class="block">
-		<h2>Licence</h2>
-		<p class="muted">
-			{NAME} is open source under the MIT licence. The frog is original artwork, drawn from geometry that
-			lives in the repository.
-		</p>
-		<div class="actions">
+		<div class="more">
 			<a class="btn" href="/whats-new">What's new</a>
-			<a class="btn ghost" href={REPOSITORY} target="_blank" rel="noreferrer noopener">
-				<Icon name="external" size={15} />
-				Source
+			<a class="btn" href={REPOSITORY} target="_blank" rel="noreferrer noopener">
+				Source code <Icon name="book-open" size={18} />
 			</a>
+			<span class="version">
+				Version {session.status?.version ?? '—'}{codename ? ` · ${codename}` : ''}
+			</span>
 		</div>
-	</section>
+	</div>
+
+	<div class="side">
+		<section class="part">
+			{@render heading('made', 'Made by')}
+			<ul class="inside names" id="about-made" hidden={shut('made')}>
+				{#each authors as author (author.name)}
+					<li>
+						<a href={author.href} target="_blank" rel="noreferrer noopener">{author.name}</a>
+						<span>{author.role}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section class="part">
+			{@render heading('testing', 'Playtesting')}
+			<ul class="inside names" id="about-testing" hidden={shut('testing')}>
+				<li>
+					<strong>Daan Vangompel</strong>
+					<span>Playtester</span>
+				</li>
+			</ul>
+		</section>
+
+		<section class="part">
+			{@render heading('built', 'Built with')}
+			<ul class="inside names" id="about-built" hidden={shut('built')}>
+				{#each credits as credit (credit.name)}
+					<li>
+						<a href={credit.href} target="_blank" rel="noreferrer noopener">{credit.name}</a>
+						<span>{credit.role}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section class="part">
+			{@render heading('licence', 'Licence')}
+			<p class="inside" id="about-licence" hidden={shut('licence')}>
+				{NAME} is open source under the MIT licence. The frog is original artwork, drawn from geometry
+				that lives in the repository.
+			</p>
+		</section>
+
+		<!-- What a visitor would read as jargon is for the people signed in, and
+		     what only matters to running the site is for administrators. -->
+		{#if session.authenticated}
+			<section class="part">
+				{@render heading('app', 'This app')}
+				<div class="inside" id="about-app" hidden={shut('app')}>
+					<dl class="facts">
+						<div>
+							<dt>Signed in as</dt>
+							<dd>{session.status?.username ?? '—'}</dd>
+						</div>
+						<div>
+							<dt>Version</dt>
+							<dd>{session.status?.version ?? '—'}</dd>
+						</div>
+						{#if session.status?.is_admin}
+							<div>
+								<dt>Region</dt>
+								<dd>{session.status?.region ?? '—'}</dd>
+							</div>
+							<div>
+								<dt>Metadata</dt>
+								<dd class={session.status?.tmdb_configured ? 'ok' : 'bad'}>
+									{session.status?.tmdb_configured ? 'Connected' : 'Not configured'}
+								</dd>
+							</div>
+						{/if}
+						<div>
+							<dt>Offline mode</dt>
+							<dd class={offline.ready ? 'ok' : 'warn'}>
+								{offline.state.status === 'ready'
+									? 'Active'
+									: offline.state.status === 'pending'
+										? 'Starting'
+										: 'Unavailable'}
+							</dd>
+						</div>
+					</dl>
+
+					{#if offline.state.status === 'unavailable'}
+						<p class="notice">
+							<Icon name="info" size={16} />
+							<span>
+								{offline.state.reason}
+								{#if offline.state.detail}
+									<details class="faint">
+										<summary>Details</summary>
+										{offline.state.detail}
+									</details>
+								{/if}
+							</span>
+						</p>
+					{/if}
+				</div>
+			</section>
+		{/if}
+	</div>
 </div>
 
 <style>
-	/* One centred column: the page reads down the middle, as a card would. */
+	/* The frame's two columns: the site itself on the left, the people and
+	   the parts it is made of on the right. */
 	.about {
-		max-width: 760px;
-		margin-inline: auto;
+		display: grid;
+		grid-template-columns: minmax(0, 820fr) minmax(0, 420fr);
+		gap: 0 40px;
+		align-items: start;
+		padding-top: calc(var(--header-h) + 36px);
+	}
+
+	.about > :global(.phone-head) {
+		grid-column: 1 / -1;
+	}
+
+	.main,
+	.side {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+
+	/* The panels start level with the page's first words. */
+	.side {
+		margin-top: 68px;
 	}
 
 	.head {
 		display: flex;
-		flex-direction: column;
 		align-items: center;
-		text-align: center;
-		gap: 12px;
-		margin-bottom: 20px;
+		gap: 11px;
+		height: 52px;
 	}
 
+	/* Pip sits on a pad wider than the frog: drawn a size up, let over the
+	   edge of the 52px place the frame gives the mark. */
 	.pip {
+		flex: none;
+		width: 52px;
+		height: 52px;
 		padding: 0;
 		border: 0;
+		border-radius: var(--radius-sm);
 		background: none;
+		line-height: 0;
 		cursor: pointer;
-		border-radius: var(--radius);
-		filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.3));
+	}
+
+	.pip :global(.pip) {
+		margin: -6px;
 	}
 
 	.pip:focus-visible {
@@ -329,25 +396,32 @@
 		outline-offset: 4px;
 	}
 
-	.head p {
-		margin-top: 4px;
-		font-size: 0.88rem;
+	h1 {
+		font-size: 2.375rem;
+		line-height: 46px;
+	}
+
+	.frog {
+		color: var(--brand-frog);
 	}
 
 	.lede {
-		max-width: 56ch;
-		margin: 0 auto 40px;
-		text-align: center;
-		font-size: 1.05rem;
+		max-width: 780px;
+		margin: 0;
 		color: var(--text-dim);
+		font-size: 1rem;
+		line-height: 24px;
 	}
 
-	.block {
-		margin-bottom: 40px;
+	h2 {
+		font-size: 1.25rem;
+		line-height: 24px;
 	}
 
-	.block h2 {
-		margin-bottom: 14px;
+	.places-block {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
 	}
 
 	.places {
@@ -355,62 +429,183 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+		gap: 16px;
 	}
 
 	.place {
 		display: grid;
-		gap: 4px;
-		height: 100%;
-		padding: 16px 18px;
-		font-size: 0.88rem;
+		justify-items: start;
+		gap: 6px;
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 		transition: border-color var(--fast) var(--ease);
 	}
 
 	.place:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+		border-color: var(--ring);
 	}
 
-	.place-icon {
-		display: grid;
-		place-items: center;
-		width: 38px;
-		height: 38px;
-		margin-bottom: 6px;
-		border-radius: 12px;
-		background: var(--accent-soft);
-		color: var(--accent);
+	.place :global(.icon) {
+		color: var(--accent-tint);
 	}
 
-	.block p {
-		font-size: 0.92rem;
+	.place strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 18px;
+	}
+
+	.what {
+		color: var(--text-dim);
+		font-size: 0.75rem;
+		line-height: 17px;
+	}
+
+	/* A part: its name and what it holds. Data's name stands over its
+	   panel; the others carry theirs inside. */
+	.part {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.data {
+		gap: 14px;
+		scroll-margin-top: calc(var(--header-h) + 16px);
+	}
+
+	.data .inside,
+	.side .part {
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--bg-elev);
+	}
+
+	.side .part {
+		gap: 6px;
+	}
+
+	.side h2 {
+		font-size: 1rem;
+		line-height: 19px;
+	}
+
+	.inside {
+		margin: 0;
+		color: var(--text-dim);
+		font-size: 0.8125rem;
+		line-height: 19px;
+	}
+
+	.inside[hidden] {
+		display: none;
+	}
+
+	.data .inside {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		font-size: 0.875rem;
+		line-height: 21px;
+	}
+
+	.data .inside[hidden] {
+		display: none;
+	}
+
+	.data p {
+		margin: 0;
+	}
+
+	.inside a {
+		color: var(--text);
+		text-decoration: underline;
+		text-decoration-color: var(--line-strong);
+		text-underline-offset: 3px;
+	}
+
+	.inside a:hover {
+		text-decoration-color: currentColor;
+	}
+
+	/* TMDB's own logo, as their terms ask, unaltered. */
+	.tmdb {
+		display: block;
+		width: fit-content;
+		margin: 2px 0;
+	}
+
+	.tmdb img {
+		display: block;
+		height: 14px;
+		width: auto;
+	}
+
+	.names {
+		list-style: none;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.names[hidden] {
+		display: none;
+	}
+
+	.names li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 8px;
+	}
+
+	.names a,
+	.names strong {
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	.more {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.more .btn {
+		min-height: 42px;
+	}
+
+	.version {
+		margin-left: 6px;
+		color: var(--text-faint);
+		font-size: 0.8125rem;
 	}
 
 	.facts {
 		margin: 0;
-		padding: 6px 18px;
 	}
 
 	.facts div {
 		display: flex;
 		justify-content: space-between;
 		gap: 16px;
-		padding: 12px 0;
+		padding: 7px 0;
 		border-bottom: 1px solid var(--line);
-		font-size: 0.88rem;
 	}
 
 	.facts div:last-child {
-		border-bottom: none;
-	}
-
-	dt {
-		color: var(--text-dim);
+		border-bottom: 0;
 	}
 
 	dd {
 		margin: 0;
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -427,84 +622,197 @@
 	.notice {
 		display: flex;
 		gap: 10px;
-		margin-top: 12px;
-		padding: 12px 14px;
-		border-radius: var(--radius-sm);
-		background: var(--bg-elev);
-		border: 1px solid var(--line);
-		font-size: 0.86rem;
-		line-height: 1.5;
+		margin: 10px 0 0;
 	}
 
-	.tmdb {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		margin-top: 12px;
-		font-size: 0.86rem;
-		color: var(--accent);
+	.notice :global(.icon) {
+		flex: none;
+		margin-top: 2px;
 	}
 
-	.tmdb:hover {
-		text-decoration: underline;
-	}
-
-	.tmdb {
-		display: block;
-		width: fit-content;
-		margin: 4px 0 12px;
-	}
-
-	.tmdb img {
-		display: block;
-		height: 14px;
-		width: auto;
-	}
-
-	.credits {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-		gap: 8px;
-	}
-
-	.credits a,
-	.credit {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 11px 14px;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--line);
-		background: var(--bg-elev);
-		font-size: 0.86rem;
-	}
-
-	.credits a:hover {
-		border-color: var(--line-strong);
-	}
-
-	.credits strong {
-		font-weight: 600;
-	}
-
-	.credits .faint {
-		flex: 1;
-		font-size: 0.76rem;
-	}
-
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		margin-top: 16px;
-	}
-
-	@media (max-width: 720px) {
-		.head {
+	/* Too narrow for two columns: one, the panels under the rest. */
+	@media (max-width: 1000px) {
+		.about {
+			grid-template-columns: minmax(0, 1fr);
 			gap: 14px;
+		}
+
+		.side {
+			margin-top: 0;
+		}
+	}
+
+	/* A phone: the places are rows of one panel, and every part a row of a
+	   second panel that opens in place. `.main` gives its children to the
+	   page so Data can stand on top of the parts beside it. */
+	@media (max-width: 760px) {
+		.about {
+			display: flex;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 12px;
+			padding-top: calc(var(--header-h) + 16px);
+		}
+
+		.about > :global(.phone-head) {
+			margin-bottom: 4px;
+		}
+
+		.main {
+			display: contents;
+		}
+
+		.head {
+			gap: 7px;
+			height: 34px;
+		}
+
+		.pip {
+			width: 34px;
+			height: 34px;
+		}
+
+		.pip :global(.pip) {
+			width: 42px;
+			height: 42px;
+			margin: -4px;
+		}
+
+		h1 {
+			font-size: 1.625rem;
+			line-height: 31px;
+		}
+
+		.lede {
+			font-size: 0.8125rem;
+			line-height: 19px;
+		}
+
+		.places-block > h2 {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.places {
+			display: block;
+			padding: 6px;
+			border: 1px solid var(--line);
+			border-radius: var(--radius);
+			background: var(--bg-elev);
+		}
+
+		.place {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			min-height: 40px;
+			padding: 0 12px;
+			border: 0;
+			border-radius: var(--radius-sm);
+			background: none;
+		}
+
+		.place strong {
+			font-weight: 500;
+		}
+
+		.place :global(.icon) {
+			order: 2;
+			width: 16px;
+			height: 16px;
+			color: var(--text-dim);
+		}
+
+		.what {
+			display: none;
+		}
+
+		/* Data is the second panel's first row, the parts beside it the rest:
+		   one panel drawn in two halves. */
+		.data,
+		.side {
+			border: 1px solid var(--line);
+			background: var(--bg-elev);
+		}
+
+		.data {
+			gap: 0;
+			padding: 6px 6px 0;
+			border-bottom: 0;
+			border-radius: var(--radius) var(--radius) 0 0;
+		}
+
+		.side {
+			gap: 0;
+			margin-top: -12px;
+			padding: 0 6px 6px;
+			border-top: 0;
+			border-radius: 0 0 var(--radius) var(--radius);
+		}
+
+		.data .inside,
+		.side .part {
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: none;
+		}
+
+		.side .part {
+			gap: 0;
+		}
+
+		.toggle {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			width: 100%;
+			min-height: 40px;
+			padding: 0 12px;
+			border: 0;
+			border-radius: var(--radius-sm);
+			background: none;
+			color: var(--text);
+			font: inherit;
+			font-size: 0.9375rem;
+			font-weight: 500;
+			text-align: left;
+			cursor: pointer;
+		}
+
+		.toggle :global(.icon) {
+			color: var(--text-dim);
+			transition: rotate var(--fast) var(--ease);
+		}
+
+		.toggle[aria-expanded='true'] :global(.icon) {
+			rotate: 90deg;
+		}
+
+		.part .inside,
+		.data .inside {
+			padding: 2px 12px 12px;
+			font-size: 0.8125rem;
+			line-height: 19px;
+		}
+
+		.more {
+			order: 9;
+			justify-content: center;
+		}
+
+		/* What's new is in the footer and the code is a row above. */
+		.more .btn {
+			display: none;
+		}
+
+		.version {
+			margin: 0;
+			font-size: 0.75rem;
 		}
 	}
 </style>

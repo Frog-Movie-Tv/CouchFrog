@@ -2,14 +2,15 @@
 	import { api } from '#lib/api';
 	import { toasts } from '#lib/toast.svelte';
 	import type { LibraryItem } from '#lib/types';
-	import Icon from './Icon.svelte';
 
 	/*
-	 * How far into a manga or a book: chapters read, a step either way or
-	 * typed. Taps count up at once and are saved together a moment after the
-	 * last one, so reading through ten chapters is ten taps and one request.
-	 * A book's chapters are counted by its readers, not Open Library, so its
-	 * total can be set here, for everyone reading it.
+	 * How far into a manga or a book, as a panel: the chapter you are on,
+	 * typed over to change it, how many there are and a bar of the way
+	 * through. The step forward is the page's filled button ("Chapter 13
+	 * read"); a typed count is saved a moment after the last key, so a few
+	 * corrections are one request. A book's chapters are counted by its
+	 * readers, not Open Library, so its total can be set here, for everyone
+	 * reading it.
 	 */
 
 	interface Props {
@@ -71,29 +72,19 @@
 	}
 </script>
 
-<div class="chapters">
-	{#if total}
-		<span class="bar" aria-hidden="true"><i style:width="{filled}%"></i></span>
-	{/if}
-	<!-- One control: a step either way, the chapter typed in the middle, and
-	     for a book the total beside it, set by tapping it. -->
-	<div class="stepper" role="group" aria-label="Chapters read">
-		<button
-			class="step"
-			aria-label="One chapter fewer"
-			disabled={count <= 0}
-			onclick={() => set(count - 1)}
-		>
-			<Icon name="minus" size={16} />
-		</button>
-		<span class="count">
-			<span class="faint">Ch.</span>
+<div class="chapters card">
+	<div class="line">
+		<!-- The chapter reads as words; its number is a field, and for a book
+		     the total beside it is set by tapping it. -->
+		<span class="count" role="group" aria-label="Chapters read">
+			<span>Chapter</span>
 			<input
 				type="number"
 				inputmode="numeric"
 				min="0"
 				max={total ?? undefined}
 				value={count}
+				style:width="{String(count).length + 0.6}ch"
 				aria-label="Chapters read"
 				onchange={(e) => set(Number(e.currentTarget.value))}
 				onkeydown={(e) => {
@@ -101,9 +92,10 @@
 				}}
 			/>
 			{#if book && editingTotal}
-				<span class="faint">of</span>
+				<span>of</span>
 				<!-- svelte-ignore a11y_autofocus -->
 				<input
+					class="total-field"
 					type="number"
 					inputmode="numeric"
 					min="1"
@@ -127,17 +119,13 @@
 				>
 					of {total ?? '?'}
 				</button>
-			{:else if total}<span class="faint">of {total}</span>{/if}
+			{:else if total}<span>of {total}</span>{/if}
 		</span>
-		<button
-			class="step"
-			aria-label="One more chapter"
-			disabled={total !== null && count >= total}
-			onclick={() => set(count + 1)}
-		>
-			<Icon name="plus" size={16} />
-		</button>
+		{#if total}<span class="percent">{Math.round(filled)}%</span>{/if}
 	</div>
+	{#if total}
+		<span class="bar" aria-hidden="true"><i style:width="{filled}%"></i></span>
+	{/if}
 </div>
 
 <style>
@@ -145,81 +133,74 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		max-width: 420px;
+		padding: 16px;
+	}
+
+	.line {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.count {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 5px;
+		min-width: 0;
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.percent {
+		flex: none;
+		color: var(--text-dim);
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.bar {
 		display: block;
-		height: 4px;
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--text) 14%, transparent);
+		height: 6px;
+		border-radius: 3px;
+		background: var(--line-strong);
 		overflow: hidden;
 	}
 
 	.bar i {
 		display: block;
 		height: 100%;
+		border-radius: 3px;
 		background: var(--accent);
 		transition: width 260ms var(--ease);
 	}
 
-	.stepper {
-		display: inline-flex;
-		align-items: stretch;
-		align-self: flex-start;
-		height: 40px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
-		overflow: hidden;
-	}
-
-	.step {
-		display: grid;
-		place-items: center;
-		width: 42px;
-		border: none;
-		background: none;
-		color: var(--text);
-		cursor: pointer;
-		transition: background-color var(--fast) var(--ease);
-	}
-
-	.step:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--text) 8%, transparent);
-	}
-
-	.step:disabled {
-		color: var(--text-faint);
-		cursor: default;
-	}
-
-	.count {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding-inline: 10px;
-		border-inline: 1px solid var(--line);
-		font-size: 0.9rem;
-		font-variant-numeric: tabular-nums;
-	}
-
+	/* The number is a field that reads as the words around it until it is
+	   pointed at or typed in. */
 	.count input {
-		width: 3.4em;
-		padding: 3px 2px;
+		min-width: 1.6ch;
+		padding: 0;
 		border: none;
-		border-radius: var(--radius-sm);
+		border-bottom: 1px dotted var(--text-faint);
+		border-radius: 0;
 		background: none;
 		color: var(--text);
 		font: inherit;
-		font-weight: 700;
 		text-align: center;
 		-moz-appearance: textfield;
 		appearance: textfield;
 	}
 
+	.count input.total-field {
+		width: 4ch;
+	}
+
 	.count input:focus-visible {
 		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+		border-bottom-color: transparent;
 	}
 
 	.count input::-webkit-inner-spin-button,
@@ -230,17 +211,17 @@
 
 	/* A book's total, which its readers set: reads as words, opens on a tap. */
 	.total {
-		padding: 3px 4px;
+		padding: 0;
 		border: none;
 		border-bottom: 1px dotted var(--text-faint);
 		background: none;
-		color: var(--text-dim);
+		color: inherit;
 		font: inherit;
 		cursor: pointer;
 	}
 
 	.total:hover {
-		color: var(--text);
+		color: var(--accent-tint);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

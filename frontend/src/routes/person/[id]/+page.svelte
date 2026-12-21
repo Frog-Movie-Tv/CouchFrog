@@ -11,11 +11,13 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { jobWord, prettyDate } from '#lib/format';
+	import { prettyDate } from '#lib/format';
 	import Monogram from '#lib/components/Monogram.svelte';
 	import { addMany, chooseStatus } from '#lib/add';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import PickBar from '#lib/components/PickBar.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PersonDetail, SearchItem } from '#lib/types';
 
@@ -58,10 +60,32 @@
 		}
 	}
 
-	const shown = $derived(
-		uniqueBy(person?.credits ?? [], (c) => titleKey(c.item)).filter(
-			(c) => !seenOnly || c.item.in_library !== null
-		)
+	const all = $derived(uniqueBy(person?.credits ?? [], (c) => titleKey(c.item)));
+	/** Acting or everything else, when they have both. */
+	let part = $state<'cast' | 'crew' | null>(null);
+	const acting = $derived(all.filter((c) => c.department === 'cast').length);
+	const behind = $derived(all.length - acting);
+	let sort = $state('date');
+	let order = $state<'asc' | 'desc'>('desc');
+	const shown = $derived.by(() => {
+		const list = all.filter(
+			(c) => (!seenOnly || c.item.in_library !== null) && (!part || c.department === part)
+		);
+		// The server lists the newest first.
+		if (sort === 'name') list.sort((a, b) => a.item.name.localeCompare(b.item.name));
+		return (sort === 'name') === (order === 'desc') ? list.reverse() : list;
+	});
+	/** What stands as finished in the library, of everything they made. */
+	const finished = $derived(all.filter((c) => c.item.in_library === 'completed').length);
+	const born = $derived(
+		[
+			person?.birthday
+				? `${prettyDate(person.birthday)}${person.deathday ? ` – ${prettyDate(person.deathday)}` : ''}`
+				: null,
+			person?.place_of_birth
+		]
+			.filter(Boolean)
+			.join(' · ')
 	);
 	const credits = $derived(shown.filter((c) => !c.appearance));
 	const appearances = $derived(shown.filter((c) => c.appearance));
@@ -148,6 +172,7 @@
 </svelte:head>
 
 <div class="page">
+	<PhoneHead back="/search" />
 	{#if loading && !person}
 		<Spinner label="Loading" />
 	{:else if error}
@@ -158,40 +183,37 @@
 			<a class="btn" class:primary={error.missing} href="/">Go home</a>
 		</Empty>
 	{:else if person}
-		<header class="head card">
-			<!-- No portrait: their initials over their best-known title's picture;
-			     with neither, the name stands alone rather than beside an empty frame. -->
-			{#if person.profile_path}
-				<div class="photo">
-					<img src={img(person.profile_path, 'w342')} alt="Portrait of {person.name}" />
-				</div>
-			{:else if person.stand_in}
-				<div class="photo">
-					<Monogram
-						name={person.name ?? ''}
-						backdrop={img(person.stand_in, 'w342')}
-						badge={jobWord(person.known_for_department)}
-					/>
-				</div>
-			{/if}
+		<div class="layout">
+			<header class="who">
+				<!-- No portrait: their initials over their best-known title's picture;
+				     with neither, the name stands alone rather than beside an empty frame. -->
+				{#if person.profile_path}
+					<div class="photo">
+						<img src={img(person.profile_path, 'w342')} alt="Portrait of {person.name}" />
+					</div>
+				{:else if person.stand_in}
+					<div class="photo">
+						<Monogram name={person.name ?? ''} backdrop={img(person.stand_in, 'w342')} />
+					</div>
+				{/if}
 
-			<div class="info">
 				<h1>{person.name}</h1>
-				<p class="facts">
-					{#if person.known_for_department}
-						<span class="pill">{person.known_for_department}</span>
-					{/if}
-					{#if person.birthday}
-						<span class="pill"
-							>{prettyDate(person.birthday)}{person.deathday
-								? ` – ${prettyDate(person.deathday)}`
-								: ''}</span
-						>
-					{/if}
-					{#if person.place_of_birth}
-						<span class="pill">{person.place_of_birth}</span>
-					{/if}
-				</p>
+				{#if person.known_for_department}
+					<p class="job">{person.known_for_department}</p>
+				{/if}
+				{#if born}<p class="born faint">{born}</p>{/if}
+
+				{#if all.length}
+					<div
+						class="card seen-of"
+						role="img"
+						aria-label="You have seen {finished} of {all.length}"
+						style:--done={finished / all.length}
+					>
+						<strong>You have seen {finished} of {all.length}</strong>
+						<i></i>
+					</div>
+				{/if}
 
 				{#if person.biography}
 					<p class="bio" class:clamped={!expanded}>{person.biography}</p>
@@ -199,83 +221,116 @@
 						{expanded ? 'Show less' : 'Read more'}
 					</button>
 				{/if}
-			</div>
-		</header>
+			</header>
 
-		<div class="section-head">
-			<h2>Filmography</h2>
-			<div class="tools">
-				<div class="segmented" role="group" aria-label="Filmography">
-					<button class="chip" class:on={!seenOnly} onclick={() => (seenOnly = false)}>All</button>
-					<button class="chip" class:on={seenOnly} onclick={() => (seenOnly = true)}>
-						In your library {seenCount}
-					</button>
-				</div>
-				{#if free.length && !selecting}
-					<button class="btn ghost small" onclick={() => (selecting = true)}>
-						<Icon name="check" size={14} /> Select
-					</button>
-				{/if}
-			</div>
-		</div>
-
-		{#if !shown.length}
-			<Empty
-				title={seenOnly ? 'Nothing of theirs is in your library yet' : 'No credits found'}
-				hint={seenOnly ? 'Turn the filter off to see everything.' : undefined}
-			/>
-		{:else}
-			<Grid>
-				{#each credits as credit (titleKey(credit.item))}
-					<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
-						<Poster
-							{...pickable(credit.item)}
-							morph={!selecting}
-							selected={selecting && !credit.item.in_library
-								? picked.has(titleKey(credit.item))
-								: undefined}
-							menu={menuOf(credit.item)}
-							kind={credit.item.kind}
-							ref={credit.item}
-							name={credit.item.name}
-							posterPath={credit.item.poster_path}
-							fallbackPath={credit.item.backdrop_path}
-							year={credit.item.year}
-							status={credit.item.in_library}
-						/>
-						{#if credit.role}
-							<span class="role faint" title={credit.role}>{roleLine(credit.role)}</span>
+			<section class="works">
+				<div class="works-head">
+					<h2>Filmography</h2>
+					<div class="chips" role="group" aria-label="Filmography">
+						<button
+							class="chip"
+							class:on={!seenOnly && !part}
+							onclick={() => ((seenOnly = false), (part = null))}>All {all.length}</button
+						>
+						{#if acting && behind}
+							<button
+								class="chip"
+								class:on={part === 'cast'}
+								onclick={() => (part = part === 'cast' ? null : 'cast')}>Acting</button
+							>
+							<button
+								class="chip"
+								class:on={part === 'crew'}
+								onclick={() => (part = part === 'crew' ? null : 'crew')}>Crew</button
+							>
 						{/if}
+						<button class="chip" class:on={seenOnly} onclick={() => (seenOnly = !seenOnly)}>
+							In your library {seenCount}
+						</button>
 					</div>
-				{/each}
-			</Grid>
-		{/if}
+					<div class="tools">
+						{#if free.length && !selecting}
+							<button class="btn ghost small" onclick={() => (selecting = true)}>
+								<Icon name="check" size={14} /> Select
+							</button>
+						{/if}
+						<Select
+							label="Sort by"
+							value={sort}
+							options={[
+								{ value: 'date', label: 'Release' },
+								{ value: 'name', label: 'Name' }
+							]}
+							onchange={(v) => ((sort = v), (order = v === 'name' ? 'asc' : 'desc'))}
+							{order}
+							onorder={(o) => (order = o)}
+							orderLabels={sort === 'name'
+								? { asc: 'A to Z', desc: 'Z to A' }
+								: { desc: 'Newest first', asc: 'Oldest first' }}
+							orderFirst={sort === 'name' ? 'asc' : 'desc'}
+						/>
+					</div>
+				</div>
 
-		{#if appearances.length}
-			<div class="appearances">
-				<Rail title="Appearances">
-					{#each appearances as credit (titleKey(credit.item))}
-						<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
-							<Poster
-								{...pickable(credit.item)}
-								morph={!selecting}
-								selected={selecting && !credit.item.in_library
-									? picked.has(titleKey(credit.item))
-									: undefined}
-								menu={menuOf(credit.item)}
-								kind={credit.item.kind}
-								ref={credit.item}
-								name={credit.item.name}
-								posterPath={credit.item.poster_path}
-								fallbackPath={credit.item.backdrop_path}
-								year={credit.item.year}
-								status={credit.item.in_library}
-							/>
-						</div>
-					{/each}
-				</Rail>
-			</div>
-		{/if}
+				{#if !shown.length}
+					<Empty
+						title={seenOnly ? 'Nothing of theirs is in your library yet' : 'No credits found'}
+						hint={seenOnly ? 'Turn the filter off to see everything.' : undefined}
+					/>
+				{:else}
+					<Grid>
+						{#each credits as credit (titleKey(credit.item))}
+							<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
+								<Poster
+									{...pickable(credit.item)}
+									morph={!selecting}
+									selected={selecting && !credit.item.in_library
+										? picked.has(titleKey(credit.item))
+										: undefined}
+									menu={menuOf(credit.item)}
+									kind={credit.item.kind}
+									ref={credit.item}
+									name={credit.item.name}
+									posterPath={credit.item.poster_path}
+									fallbackPath={credit.item.backdrop_path}
+									year={credit.item.year}
+									status={credit.item.in_library}
+								/>
+								{#if credit.role}
+									<span class="role faint" title={credit.role}>{roleLine(credit.role)}</span>
+								{/if}
+							</div>
+						{/each}
+					</Grid>
+				{/if}
+
+				{#if appearances.length}
+					<div class="appearances">
+						<Rail title="Appearances">
+							{#each appearances as credit (titleKey(credit.item))}
+								<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
+									<Poster
+										{...pickable(credit.item)}
+										morph={!selecting}
+										selected={selecting && !credit.item.in_library
+											? picked.has(titleKey(credit.item))
+											: undefined}
+										menu={menuOf(credit.item)}
+										kind={credit.item.kind}
+										ref={credit.item}
+										name={credit.item.name}
+										posterPath={credit.item.poster_path}
+										fallbackPath={credit.item.backdrop_path}
+										year={credit.item.year}
+										status={credit.item.in_library}
+									/>
+								</div>
+							{/each}
+						</Rail>
+					</div>
+				{/if}
+			</section>
+		</div>
 	{/if}
 </div>
 
@@ -291,71 +346,124 @@
 {/if}
 
 <style>
-	/* One pane: the portrait, the name as a page's title, the facts as pills. */
-	.head {
+	/* Who they are in a column of its own, their work beside it. */
+	.layout {
+		display: grid;
+		grid-template-columns: 300px minmax(0, 1fr);
+		gap: 60px;
+		align-items: start;
+	}
+
+	.who {
 		display: flex;
-		gap: 26px;
-		margin-bottom: 40px;
-		padding: 22px;
+		flex-direction: column;
 		align-items: flex-start;
+		min-width: 0;
 	}
 
 	.photo {
-		flex: none;
-		width: 168px;
-		aspect-ratio: 2 / 3;
-		border-radius: var(--radius-sm);
+		width: 200px;
+		aspect-ratio: 1;
+		margin-bottom: 18px;
+		border-radius: 50%;
 		overflow: hidden;
 		background: var(--bg-elev-2);
-		display: grid;
-		place-items: center;
-		font-size: 2rem;
-		color: var(--text-faint);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-2);
 	}
 
 	.photo img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		/* A portrait's face is in its upper half. */
+		object-position: 50% 18%;
 	}
 
-	.info {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		align-items: flex-start;
-		min-width: 0;
+	.who h1 {
+		font-size: 2rem;
+		font-weight: 700;
+		line-height: 1.2;
 	}
 
-	.info h1 {
-		font-size: clamp(2rem, 4vw, 3rem);
-		letter-spacing: -0.035em;
-		line-height: 1.05;
+	.job {
+		margin-top: 8px;
+		font-size: 0.9375rem;
+		color: var(--text-dim);
 	}
 
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		margin: 0;
+	.born {
+		margin-top: 2px;
+		font-size: 0.8125rem;
+	}
+
+	.seen-of {
+		display: grid;
+		gap: 8px;
+		width: 100%;
+		margin-top: 16px;
+		padding: 14px 14px 12px;
+		font-size: 0.875rem;
+	}
+
+	.seen-of i {
+		position: relative;
+		height: 5px;
+		overflow: hidden;
+		border-radius: var(--radius-pill);
+		background: var(--bg-hover);
+	}
+
+	.seen-of i::after {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: calc(var(--done) * 100%);
+		border-radius: inherit;
+		background: var(--accent);
 	}
 
 	.bio {
-		max-width: 76ch;
-		font-size: 0.92rem;
+		margin-top: 18px;
+		font-size: 0.9375rem;
+		line-height: 1.5;
 		color: var(--text-dim);
 		white-space: pre-line;
 	}
 
 	.bio.clamped {
 		display: -webkit-box;
-		-webkit-line-clamp: 4;
-		line-clamp: 4;
+		-webkit-line-clamp: 6;
+		line-clamp: 6;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+
+	.bio + .btn {
+		margin: 8px 0 0 -10px;
+	}
+
+	.works {
+		min-width: 0;
+	}
+
+	.works-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 18px;
+		margin-bottom: 16px;
+	}
+
+	.works-head h2 {
+		font-size: 1.375rem;
+		font-weight: 700;
+		overflow-wrap: normal;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
 	}
 
 	.credit {
@@ -384,38 +492,67 @@
 		overflow: hidden;
 	}
 
-	@media (max-width: 720px) {
-		.head {
-			flex-direction: column;
-			gap: 16px;
-			padding: 16px;
-		}
-
-		.photo {
-			width: 120px;
-		}
-	}
-
 	.appearances {
 		margin-top: 44px;
 	}
 
-	/* On a phone the filters go under the heading rather than squeezing it
-	   letter by letter. */
-	.section-head {
-		flex-wrap: wrap;
-	}
+	/* A tablet and a phone: who they are first, centred, then the work. */
+	@media (max-width: 900px) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 24px;
+		}
 
-	.section-head h2 {
-		overflow-wrap: normal;
-	}
+		.who {
+			align-items: center;
+			text-align: center;
+		}
 
-	.tools {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 8px;
+		.photo {
+			width: 96px;
+			margin-bottom: 12px;
+		}
+
+		.who h1 {
+			font-size: 1.375rem;
+		}
+
+		.job {
+			margin-top: 4px;
+			font-size: 0.8125rem;
+		}
+
+		.bio {
+			text-align: left;
+			font-size: 0.875rem;
+		}
+
+		.bio.clamped {
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+		}
+
+		.bio + .btn {
+			align-self: flex-start;
+		}
+
+		/* Small enough that Select and the sort fit beside it. */
+		.works-head h2 {
+			font-size: 1.125rem;
+		}
+
+		.works-head {
+			gap: 10px 8px;
+		}
+
+		/* The chips are a row of their own that scrolls; the tools stay beside the heading. */
+		.works-head .chips {
+			order: 3;
+			flex: 0 0 100%;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
 	}
 
 	/* Room under the grid for the bar while choosing. */

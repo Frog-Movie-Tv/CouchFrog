@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { InOrder } from '#lib/in-order';
-	import { addAs, chooseStatus, notOut, statusesFor } from '#lib/add';
+	import { addAs, chooseStatus, notOut, seenIt, statusesFor } from '#lib/add';
 	import Icon from './Icon.svelte';
 	import { api } from '#lib/api';
 	import { completeShow } from '#lib/complete';
@@ -25,28 +25,54 @@
 		more?: () => MenuEntry[];
 		/** Drawn just before the "…": the page's own buttons. */
 		children?: Snippet;
+		/**
+		 * What comes next with it, as the filled button: "Seen it", "S02E05
+		 * watched", "Chapter 13 read". Null when there is nothing to tick.
+		 */
+		next?: { label: string; run: () => unknown } | null;
+		/**
+		 * Which of the controls to draw: a computer's whole row, the two worded
+		 * buttons a phone docks at its foot, or the rating alone, which a phone
+		 * keeps on the line of scores.
+		 */
+		part?: 'row' | 'bar' | 'rating';
 	}
 
-	let { item, onchange, onepisodes, more, children }: Props = $props();
+	let { item, onchange, onepisodes, more, children, next = null, part = 'row' }: Props = $props();
 
-	/** The rest, behind one button: the page's own choices, then Remove. */
-	function openMore(e: MouseEvent) {
+	/**
+	 * The rest, behind one button: the page's own choices, then what only a
+	 * title in the library has, Remove last. A phone's "…" stands at the top
+	 * of the page, away from these controls, so the page opens it from there.
+	 */
+	export function openMore(e: MouseEvent) {
 		const extra = more?.() ?? [];
+		const own: MenuEntry[] = [];
+		if (item.entry) {
+			// A phone draws no heart: it is a line of the menu there.
+			if (part !== 'row') {
+				own.push({
+					label: 'Favourite',
+					icon: 'heart',
+					checked: !!item.entry.favourite,
+					run: () => void save({ favourite: !item.entry?.favourite })
+				});
+			}
+			own.push(
+				item.entry.private
+					? { label: 'Show to others', icon: 'eye', run: () => void save({ private: false }) }
+					: { label: 'Keep private', icon: 'eye-off', run: () => void save({ private: true }) },
+				{ label: 'Remove from library', icon: 'trash', danger: true, run: remove }
+			);
+		}
 		showFrom(
 			e.currentTarget as HTMLElement,
 			{
 				title: item.name,
 				items: () => [
 					...extra,
-					...(extra.length ? (['rule'] as MenuEntry[]) : []),
-					item.entry?.private
-						? { label: 'Show to others', icon: 'eye', run: () => void save({ private: false }) }
-						: {
-								label: 'Keep private',
-								icon: 'eye-off',
-								run: () => void save({ private: true })
-							},
-					{ label: 'Remove from library', icon: 'trash', danger: true, run: remove }
+					...(extra.length && own.length ? (['rule'] as MenuEntry[]) : []),
+					...own
 				]
 			},
 			e
@@ -153,6 +179,29 @@
 		}
 	}
 
+	/** A film seen, from outside the library: it goes in as watched today. */
+	async function seen() {
+		saving = true;
+		try {
+			await seenIt({ id: item.id, name: item.name, kind }, false, async () =>
+				onchange((await api.title(item.id)).item)
+			);
+		} finally {
+			saving = false;
+		}
+	}
+
+	/** The filled button's own step, one at a time. */
+	async function runNext() {
+		if (!next) return;
+		saving = true;
+		try {
+			await next.run();
+		} finally {
+			saving = false;
+		}
+	}
+
 	async function remove() {
 		// The server says what it took away, so taking it back is exact: every
 		// field comes home, the day it was added and a counted progress too.
@@ -178,66 +227,108 @@
 	}
 </script>
 
-<div class="track">
-	{#if !tracked}
-		<button
-			class="btn primary"
-			disabled={saving}
-			aria-haspopup={tap || !out ? undefined : 'menu'}
-			aria-label={out ? 'Add to library' : undefined}
-			onclick={add}
-		>
-			<Icon name="plus" size={16} />
-			<!-- One flex item, so the button's gap never falls inside the words. -->
-			{#if out}<span>Add <span class="roomy">to library</span></span>{:else}Add to Watchlist{/if}
-			{#if !tap && out}<Icon name="chevron-down" size={14} />{/if}
-		</button>
-		{#if out}
-			<button class="btn" disabled={saving} onclick={() => save({ status: 'watching' })}>
-				{isReading(kind) ? 'Start reading' : 'Start watching'}
-			</button>
-		{/if}
-	{:else}
-		<Select
-			label="Status"
-			value={item.entry?.status ?? 'planned'}
-			options={statusesFor(out, item.entry?.status).map((st) => ({
-				value: st,
-				label: statusLabel(st, kind),
-				icon: STATUS_ICON[st],
-				tone: `var(--status-${st})`
-			}))}
-			onchange={(v) => setStatus(v as Status)}
-		/>
+{#snippet status()}
+	<Select
+		label="Status"
+		value={item.entry?.status ?? 'planned'}
+		options={statusesFor(out, item.entry?.status).map((st) => ({
+			value: st,
+			label: statusLabel(st, kind),
+			icon: STATUS_ICON[st],
+			tone: `var(--status-${st})`
+		}))}
+		onchange={(v) => setStatus(v as Status)}
+	/>
+{/snippet}
 
-		<Rating value={rating} onchange={(v) => save({ rating: v })} />
-
-		<button
-			class="btn icon"
-			class:on={item.entry?.favourite}
-			disabled={saving}
-			aria-pressed={item.entry?.favourite}
-			title="Favourite"
-			aria-label="Favourite"
-			onclick={() => save({ favourite: !item.entry?.favourite })}
-		>
-			<Icon name="heart" filled={item.entry?.favourite} size={17} />
-		</button>
-
-		{@render children?.()}
-
-		<button
-			class="btn icon more"
-			disabled={saving}
-			title="More"
-			aria-label="More actions"
-			aria-haspopup="menu"
-			onclick={openMore}
-		>
-			<Icon name="more" size={18} />
+{#snippet nextButton()}
+	{#if next}
+		<button class="btn primary large next" disabled={saving} onclick={runNext}>
+			<Icon name="check" size={20} />
+			<span class="words">{next.label}</span>
 		</button>
 	{/if}
-</div>
+{/snippet}
+
+{#snippet moreButton()}
+	<button
+		class="btn icon more"
+		disabled={saving}
+		title="More"
+		aria-label="More actions"
+		aria-haspopup="menu"
+		onclick={openMore}
+	>
+		<Icon name="more" size={20} />
+	</button>
+{/snippet}
+
+{#if part === 'rating'}
+	{#if tracked}<Rating value={rating} onchange={(v) => save({ rating: v })} />{/if}
+{:else}
+	<div class="track" class:bar={part === 'bar'}>
+		{#if !tracked}
+			<button
+				class="btn primary large add-first"
+				disabled={saving}
+				aria-haspopup={tap || !out ? undefined : 'menu'}
+				aria-label={out ? 'Add to library' : undefined}
+				onclick={add}
+			>
+				<Icon name="plus" size={20} />
+				<!-- One flex item, so the button's gap never falls inside the words. -->
+				{#if out}<span class="words">Add <span class="roomy">to library</span></span>{:else}<span
+						class="words">Add to Watchlist</span
+					>{/if}
+			</button>
+			{#if out && kind === 'movie'}
+				<!-- A film is seen in one sitting: no start to mark, only the end. -->
+				<button class="btn on large start" disabled={saving} onclick={seen}>
+					<Icon name="check" size={20} />
+					<span class="words">Seen it</span>
+				</button>
+			{:else if out}
+				<button
+					class="btn on large start"
+					disabled={saving}
+					aria-label={isReading(kind) ? 'Start reading' : 'Start watching'}
+					onclick={() => save({ status: 'watching' })}
+				>
+					<Icon name={isReading(kind) ? 'book-open' : 'play'} size={20} />
+					<span class="words">{isReading(kind) ? 'Start reading' : 'Start watching'}</span>
+				</button>
+			{/if}
+			{#if part === 'row'}
+				{@render children?.()}
+				{@render moreButton()}
+			{/if}
+		{:else if part === 'bar'}
+			<!-- The status, then what to tick next, which takes the room. -->
+			{@render status()}
+			{@render nextButton()}
+		{:else}
+			{@render nextButton()}
+			{@render status()}
+
+			<Rating value={rating} onchange={(v) => save({ rating: v })} />
+
+			<button
+				class="btn icon"
+				class:on={item.entry?.favourite}
+				disabled={saving}
+				aria-pressed={item.entry?.favourite}
+				title="Favourite"
+				aria-label="Favourite"
+				onclick={() => save({ favourite: !item.entry?.favourite })}
+			>
+				<Icon name="heart" filled={item.entry?.favourite} size={20} />
+			</button>
+
+			{@render children?.()}
+			{@render moreButton()}
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.track {
@@ -247,20 +338,57 @@
 		gap: 10px;
 	}
 
-	.btn.icon {
-		width: 42px;
-		padding: 0;
-	}
-
+	/* A heart that is on is red, whatever the accent. */
 	.btn.icon.on {
 		color: var(--bad);
 		border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+		background: color-mix(in srgb, var(--bad) 8%, transparent);
 	}
 
-	/* A narrow phone's row also holds the shelf and the note: "Add" says it. */
-	@media (max-width: 400px) {
-		.roomy {
-			display: none;
-		}
+	/* The icons stay inside the button however little room it has; the
+	   words give way instead. */
+	.add-first,
+	.start,
+	.next {
+		min-width: 0;
+	}
+
+	.add-first > :global(svg),
+	.start > :global(svg),
+	.next > :global(svg) {
+		flex: none;
+	}
+
+	.words {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* A phone's bar: two buttons the width of the screen between them. The
+	   filled one takes what the other leaves. */
+	.bar {
+		flex-wrap: nowrap;
+		gap: 8px;
+	}
+
+	.bar > .primary,
+	.bar > :global(.select:only-child) {
+		flex: 1 1 0;
+	}
+
+	.bar > .start,
+	.bar > :global(.select:not(:only-child)) {
+		flex: none;
+		max-width: 50%;
+	}
+
+	.bar > :global(.select) :global(.trigger) {
+		width: 100%;
+	}
+
+	/* Not out yet: the Watchlist is the one thing to do. */
+	.bar > .add-first:only-child {
+		flex: 1;
 	}
 </style>

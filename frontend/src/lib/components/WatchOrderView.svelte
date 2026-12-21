@@ -1,17 +1,25 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
+	import { addAs, addFrom, notOut, seenIt, type Addable } from '#lib/add';
 	import { img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import { backCloses } from '#lib/layers.svelte';
 	import { trapFocus } from '#lib/trap';
-	import type { Franchise, SourceMaterial } from '#lib/types';
+	import type {
+		Franchise,
+		Kind,
+		OrderEntry,
+		RelatedScreen,
+		SearchItem,
+		SourceMaterial
+	} from '#lib/types';
+	import { sameTitle, titleHref } from '#lib/titles';
 	import { STATUS_ICON, statusLabel } from '#lib/types';
 	import {
 		byYear,
 		entryHref,
 		FORM_LABEL,
-		MARK_LABEL,
 		markOf,
 		rows,
 		standing,
@@ -26,15 +34,41 @@
 	let {
 		franchise: f,
 		modal = true,
-		onclose = () => {}
-	}: { franchise: Franchise; modal?: boolean; onclose?: () => void } = $props();
+		related = [],
+		basedOn = [],
+		alsoMade = [],
+		onclose = () => {},
+		onchange = () => {}
+	}: {
+		franchise: Franchise;
+		modal?: boolean;
+		/** Screen works linked to this title but never ordered with it. */
+		related?: RelatedScreen[];
+		/** The book or manga it was made from, as the title's own page pairs it. */
+		basedOn?: SearchItem[];
+		/** Other films and shows of the same story, outside the order. */
+		alsoMade?: SearchItem[];
+		onclose?: () => void;
+		/** Something here was marked seen or added: the order is read again. */
+		onchange?: () => void;
+	} = $props();
 
 	const universe = $derived(f.shape === 'universe');
 	let way = $state<Way>('release');
 	let spinOffs = $state(false);
 	let tab = $state<'thread' | 'full'>('thread');
 	const hasExtras = $derived(f.entries.some((e) => e.role === 'spin-off' || e.role === 'special'));
-	const shown = $derived(rows(f, way, spinOffs));
+	/* A chain keeps its spin-offs under the order, as "Also in this world";
+	   a universe is listed by year, where the chip folds them in. */
+	const shown = $derived(rows(f, way, universe && spinOffs));
+	const also = $derived(
+		universe
+			? []
+			: f.release.filter((i) => {
+					const e = f.entries[i];
+					return (e.role === 'spin-off' || e.role === 'special') && !e.current;
+				})
+	);
 	const groups = $derived(universe ? byYear(f, shown.list) : []);
 	const thread = $derived(f.thread);
 	const here = $derived(f.entries.findIndex((e) => e.current));
@@ -88,6 +122,91 @@
 		}
 	}
 
+	const RELATION: Record<RelatedScreen['relation'], string> = {
+		'based-on': 'Based on',
+		'adapted-as': 'Also made as',
+		'remake-of': 'A remake of'
+	};
+	const KIND: Partial<Record<Kind, string>> = { movie: 'Film', tv: 'Show' };
+
+	/** One line of a side panel. */
+	interface Beside {
+		href: string | null;
+		poster: string | null;
+		label: string;
+		name: string;
+		line: string;
+	}
+	const fold = (n: string) => n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+	const sources = $derived<Beside[]>([
+		...basedOn.map((b) => ({
+			href: titleHref(b),
+			poster: b.poster_path ?? null,
+			label: `Based on the ${b.kind === 'manga' ? 'manga' : 'book'}`,
+			name: b.name,
+			line: [b.authors?.[0], b.year].filter(Boolean).join(' · ')
+		})),
+		// What the franchise names that the pairing did not.
+		...f.source_material
+			.filter((s) => !basedOn.some((b) => fold(b.name) === fold(s.name)))
+			.map((s) => ({
+				href: sourceHref(s),
+				poster: null,
+				label: `Based on the ${s.form}`,
+				name: s.name,
+				line: s.year ? String(s.year) : ''
+			}))
+	]);
+	const others = $derived<Beside[]>([
+		...related.map((r) => ({
+			href: r.id ? `/t/${r.id}` : `/title/${r.kind}/${r.tmdb_id}`,
+			poster: r.poster_path,
+			label: RELATION[r.relation],
+			name: r.name,
+			line: [KIND[r.kind], r.year].filter(Boolean).join(' · ')
+		})),
+		...alsoMade
+			.filter(
+				(a) =>
+					!related.some((r) => sameTitle(r, a)) &&
+					!f.entries.some((e) => (e.id && e.id === a.id) || fold(e.name) === fold(a.name))
+			)
+			.map((a) => ({
+				href: titleHref(a),
+				poster: a.poster_path ?? null,
+				label: 'Also made as',
+				name: a.name,
+				line: [KIND[a.kind], a.year].filter(Boolean).join(' · ')
+			}))
+	]);
+
+	/** What the + and "Seen it" send: Frog's own title, else the provider's. */
+	function addable(e: OrderEntry): Addable | null {
+		const kind = e.kind as Kind;
+		if (e.id) return { id: e.id, name: e.name, kind };
+		if (e.tmdb_id && (kind === 'movie' || kind === 'tv'))
+			return { kind, tmdb_id: e.tmdb_id, name: e.name };
+		return null;
+	}
+
+	/** A film that is out can be ticked from its row, as on its own page. */
+	const tickable = (e: OrderEntry) =>
+		e.kind === 'movie' && !e.watched && !!addable(e) && !notOut(e.date ?? '9');
+
+	let busy = $state<string | null>(null);
+
+	async function markSeen(e: OrderEntry) {
+		const t = addable(e);
+		if (!t) return;
+		busy = e.name;
+		try {
+			if (e.id) await seenIt({ ...t, id: e.id }, !!e.in_library, onchange);
+			else await addAs(t, 'completed', onchange);
+		} finally {
+			busy = null;
+		}
+	}
+
 	function sourceHref(s: SourceMaterial): string | null {
 		if (s.id) return `/t/${s.id}`;
 		if (s.anilist_id) return `/title/anilist/${s.anilist_id}`;
@@ -135,12 +254,9 @@
 		data-mark={mark}
 		aria-current={e.current ? 'page' : undefined}
 	>
-		<span class="stop" aria-hidden={mark === 'watched' ? undefined : true}>
-			{#if mark === 'watched'}<Icon
-					name="check"
-					size={12}
-				/>{:else if e.role === 'main' && !universe}{e.number ?? ''}{/if}
-		</span>
+		<span class="stop" aria-hidden="true"
+			>{#if e.role === 'main' && !universe}{e.number ?? ''}{/if}</span
+		>
 		{#if e.poster_path}
 			<img
 				class="art"
@@ -155,6 +271,8 @@
 			<span class="art" aria-hidden="true"></span>
 		{/if}
 		<span class="text">
+			{#if mark === 'here'}<span class="eyebrow">You're here</span>
+			{:else if mark === 'next'}<span class="eyebrow">Up next</span>{/if}
 			{#if href}
 				<a class="name" {href} title={e.name}>{e.name}</a>
 			{:else}
@@ -166,13 +284,33 @@
 			</span>
 		</span>
 		<span class="state">
-			{#if mark}
-				<span class="mark">{MARK_LABEL[mark]}</span>
+			{#if e.watched}
+				<span class="seen"><Icon name="check-circle" size={16} /> Seen</span>
+			{:else if tickable(e)}
+				<button
+					class="btn"
+					class:primary={e.current}
+					class:on={!e.current}
+					disabled={busy === e.name}
+					onclick={() => markSeen(e)}
+				>
+					<Icon name="check" size={16} />
+					Seen it
+				</button>
 			{:else if e.in_library}
-				<span class="mark" data-status={e.in_library}>
+				<span class="status-tag" data-status={e.in_library}>
 					<Icon name={STATUS_ICON[e.in_library]} size={13} />
 					{statusLabel(e.in_library)}
 				</span>
+			{:else if addable(e) && !e.this_title}
+				{@const t = addable(e)}
+				<button
+					class="btn icon"
+					aria-label="Add {e.name} to your library"
+					onclick={(event) => t && addFrom(t, event.currentTarget, event, onchange)}
+				>
+					<Icon name="plus" size={18} />
+				</button>
 			{/if}
 		</span>
 	</li>
@@ -193,8 +331,10 @@
 		{#if modal}<div class="handle" aria-hidden="true"></div>{/if}
 		<div class="title-row">
 			<div class="titles">
-				<span class="kicker">{universe ? 'Universe' : 'Watch order'}</span>
-				<h2 id="order-title">{f.name}</h2>
+				{#if modal}<span class="kicker">{universe ? 'Universe' : 'Watch order'}</span>{/if}
+				<svelte:element this={modal ? 'h2' : 'h1'} id="order-title"
+					>{f.name}{modal ? '' : ', in order'}</svelte:element
+				>
 				<p>{summary}</p>
 			</div>
 			{#if modal}
@@ -204,7 +344,7 @@
 			{/if}
 		</div>
 
-		{#if mains.length > 1}
+		{#if modal && mains.length > 1}
 			<div
 				class="progress"
 				role="img"
@@ -216,7 +356,7 @@
 			</div>
 		{/if}
 
-		{#if (universe && thread) || f.story || (hasExtras && !showThread)}
+		{#if (universe && thread) || f.story || (universe && hasExtras && !showThread)}
 			<div class="controls">
 				{#if universe && thread}
 					<div class="segmented" role="tablist" aria-label="What to list">
@@ -249,7 +389,7 @@
 						>
 					</div>
 				{/if}
-				{#if hasExtras && !showThread}
+				{#if universe && hasExtras && !showThread}
 					<button
 						class="chip"
 						class:on={spinOffs}
@@ -301,33 +441,56 @@
 			</ol>
 		{/if}
 
+		{#if also.length}
+			<h3 class="part">Also in this world</h3>
+			<ol class="rows">
+				{#each also as i (i)}{@render row(i)}{/each}
+			</ol>
+		{/if}
+
 		{#if shown.skip.length && !showThread}
-			<h3 class="eyebrow">Safe to skip</h3>
+			<h3 class="part">Safe to skip</h3>
 			<ol class="rows">
 				{#each shown.skip as i (i)}{@render row(i)}{/each}
 			</ol>
 		{/if}
 
-		{#if f.source_material.length}
-			<h3 class="eyebrow">Source material</h3>
-			<ul class="rows sources">
-				{#each f.source_material as s (s.name + s.form)}
-					{@const href = sourceHref(s)}
-					<li class="row source">
-						<span class="stop"></span>
-						<span class="art book" aria-hidden="true"><Icon name="book-open" size={16} /></span>
-						<span class="text">
-							{#if href}<a class="name" {href}>{s.name}</a>{:else}<span class="name">{s.name}</span
-								>{/if}
-							<span class="meta"
-								><span class="form">{s.form}</span>{#if s.year}&nbsp;· {s.year}{/if}</span
-							>
-						</span>
+		{#if modal}{@render beside()}{/if}
+	</div>
+{/snippet}
+
+<!-- Where the order comes from and what stands beside it: a column of its
+     own on a computer's page, under the order anywhere else. -->
+{#snippet links(heading: string, list: Beside[])}
+	{#if list.length}
+		<section class="card side">
+			<h3>{heading}</h3>
+			<ul>
+				{#each list as l (l.label + l.name + l.line)}
+					<li>
+						<svelte:element this={l.href ? 'a' : 'span'} class="link" href={l.href}>
+							{#if l.poster}
+								<img class="art" src={img(l.poster, 'w92')} alt="" loading="lazy" />
+							{:else}
+								<span class="art book" aria-hidden="true"><Icon name="book-open" size={16} /></span>
+							{/if}
+							<span class="text">
+								<span class="eyebrow">{l.label}</span>
+								<span class="name">{l.name}</span>
+								{#if l.line}<span class="meta">{l.line}</span>{/if}
+							</span>
+							{#if l.href}<Icon name="chevron-right" size={16} />{/if}
+						</svelte:element>
 					</li>
 				{/each}
 			</ul>
-		{/if}
-	</div>
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet beside()}
+	{@render links('Where it comes from', sources)}
+	{@render links('Related', others)}
 {/snippet}
 
 {#if modal}
@@ -347,7 +510,12 @@
 		{@render body()}
 	</div>
 {:else}
-	<div class="inline">{@render body()}</div>
+	<div class="inline">
+		<div class="order">{@render body()}</div>
+		{#if sources.length || others.length}
+			<aside class="aside">{@render beside()}</aside>
+		{/if}
+	</div>
 {/if}
 
 <style>
@@ -499,97 +667,46 @@
 		padding: 0;
 	}
 
-	.row {
-		position: relative;
+	/* A row is a card: its place, its cover, its name, and what can be done
+	   with it at the end. */
+	.rows {
 		display: grid;
-		grid-template-columns: 26px 40px minmax(0, 1fr) auto;
+		gap: 12px;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: 20px 46px minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 14px;
-		padding: 8px 10px;
-		border-radius: 14px;
+		gap: 12px;
+		min-height: 90px;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
 		scroll-margin: 40px;
-		transition: background var(--fast) var(--ease);
-	}
-
-	.row:hover {
-		background: var(--bg-hover);
-	}
-
-	/* The line between stops, through the middle of each number. */
-	.row::before {
-		content: '';
-		position: absolute;
-		left: 22px;
-		top: 0;
-		bottom: 0;
-		width: 2px;
-		background: var(--line-strong);
-	}
-
-	.rows > .row:first-child::before {
-		top: 50%;
-	}
-
-	.rows > .row:last-child::before {
-		bottom: 50%;
-	}
-
-	.rows > .row:only-child::before {
-		content: none;
 	}
 
 	.stop {
-		position: relative;
-		display: grid;
-		place-items: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 50%;
-		border: 2px solid var(--line-strong);
-		background: var(--bg-float);
-		font-size: 0.74rem;
-		font-weight: 750;
+		font-size: 0.9375rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
-		color: var(--text-dim);
-	}
-
-	.row.extra .stop {
-		width: 14px;
-		height: 14px;
-		justify-self: center;
-	}
-
-	.row[data-mark='watched'] .stop {
-		border-color: transparent;
-		background: color-mix(in srgb, var(--accent) 30%, var(--bg-float));
-		color: var(--text);
-	}
-
-	.row[data-mark='next'] .stop {
-		border-color: var(--accent);
-		color: var(--accent);
+		color: var(--text-faint);
+		text-align: center;
 	}
 
 	.art {
 		display: block;
-		width: 40px;
-		height: 60px;
-		border-radius: 7px;
+		width: 46px;
+		height: 68px;
+		border-radius: 8px;
 		object-fit: cover;
 		background: var(--bg-hover);
-		box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.45);
-	}
-
-	.row.extra .art {
-		width: 32px;
-		height: 48px;
-		justify-self: end;
 	}
 
 	.art.book {
 		display: grid;
 		place-items: center;
-		height: 36px;
 		color: var(--text-dim);
 	}
 
@@ -599,9 +716,17 @@
 		min-width: 0;
 	}
 
+	.eyebrow {
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--text-dim);
+	}
+
 	.name {
-		font-size: 0.92rem;
-		font-weight: 650;
+		font-size: 0.9375rem;
+		font-weight: 600;
 		color: var(--text);
 		text-decoration: none;
 		overflow: hidden;
@@ -614,60 +739,86 @@
 		text-underline-offset: 3px;
 	}
 
-	.row.extra .name {
-		font-weight: 600;
-		color: var(--text-dim);
-	}
-
 	.meta {
-		font-size: 0.78rem;
-		color: var(--text-dim);
+		font-size: 0.75rem;
+		color: var(--text-faint);
 		overflow-wrap: normal;
 	}
 
-	.form::first-letter {
-		text-transform: uppercase;
-	}
-
 	.state {
-		font-size: 0.8rem;
+		display: flex;
+		align-items: center;
 		white-space: nowrap;
 	}
 
-	.mark {
+	.seen {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		font-weight: 650;
-		color: var(--text-dim);
+		gap: 6px;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--status-completed);
 	}
 
-	/* Where you are: its stop filled, a soft ground with an edge of the
-	   accent, and the label as a pill, so a long order shows it at once. */
+	/* Where you are: the accent's own ground and edge. */
 	.row[data-mark='here'] {
 		background: var(--accent-soft);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+		border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 	}
 
-	.row[data-mark='here'] .stop {
-		border-color: transparent;
-		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
-		color: var(--accent-ink);
+	.row[data-mark='here'] .eyebrow {
+		color: var(--accent-tint);
 	}
 
-	.row[data-mark='here'] .mark {
-		padding: 3px 10px;
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
-		color: var(--accent-ink);
+	.part {
+		margin: 26px 0 12px;
+		font-size: 1.125rem;
+		font-weight: 700;
 	}
 
-	.row[data-mark='next'] .mark {
-		color: var(--accent);
+	/* The panels beside the order. */
+	.side {
+		padding: 16px;
 	}
 
-	.row[data-mark='watched'] .name {
+	.side + .side {
+		margin-top: 16px;
+	}
+
+	.side h3 {
+		margin-bottom: 8px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.side ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.link {
+		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 0;
 		color: var(--text-dim);
+		text-decoration: none;
+	}
+
+	.link .art {
+		width: 40px;
+		height: 60px;
+	}
+
+	a.link:hover .name {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.dialog .side {
+		margin-top: 16px;
 	}
 
 	/* A year is a small label and a count, folding its titles away. */
@@ -716,22 +867,81 @@
 		padding-bottom: 6px;
 	}
 
-	/* The page at /t/{id}/order: the same order with the page as its ground. */
+	/* The page at /t/{id}/order: the order with the page as its ground, and
+	   on a computer what it comes from in a column beside it. */
+	.inline {
+		display: grid;
+		gap: 24px;
+	}
+
 	.inline .top {
 		padding: 0;
 	}
 
-	.inline .top h2 {
-		font-size: 1.6rem;
+	.inline .top h1 {
+		font-size: 2.5rem;
+		font-weight: 700;
+		letter-spacing: 0;
+		line-height: 1.15;
+	}
+
+	.inline .title-row {
+		display: block;
+	}
+
+	.inline .top p {
+		margin-top: 22px;
+		font-size: 0.9375rem;
+	}
+
+	/* The order's switch stands on the summary's line, at its end. */
+	.inline .controls {
+		justify-content: flex-end;
+		margin-top: -34px;
+		min-height: 40px;
 	}
 
 	.inline .list {
-		padding-top: 8px;
+		padding: 14px 0 0;
+		overflow: visible;
 	}
 
 	.inline summary {
 		top: var(--header-h);
 		background: var(--bg);
+	}
+
+	@media (min-width: 1000px) {
+		.inline {
+			grid-template-columns: minmax(0, 820fr) minmax(0, 420fr);
+			gap: 40px;
+		}
+
+		/* Level with the summary's line, under the page's name. */
+		.aside {
+			margin-top: 56px;
+		}
+	}
+
+	@media (max-width: 760px) {
+		.inline .top h1 {
+			display: none;
+		}
+
+		.inline .top p {
+			margin-top: 0;
+			font-size: 0.8125rem;
+		}
+
+		.inline .controls {
+			justify-content: flex-start;
+			margin-top: 12px;
+		}
+
+		.row {
+			min-height: 76px;
+			border-radius: 16px;
+		}
 	}
 
 	.handle {
@@ -774,27 +984,29 @@
 		}
 
 		.row {
-			grid-template-columns: 26px 34px minmax(0, 1fr);
-			gap: 4px 12px;
-			min-height: 60px;
-			padding: 6px 8px;
+			grid-template-columns: 16px 40px minmax(0, 1fr) auto;
+			gap: 10px;
+			padding: 8px 12px;
 		}
 
-		.row::before {
-			left: 20px;
+		.row > .art {
+			width: 40px;
+			height: 60px;
 		}
 
-		.art {
-			width: 34px;
-			height: 51px;
+		/* The action is a square at the row's end: its icon says it. */
+		.state .btn:not(.icon) {
+			width: 38px;
+			height: 38px;
+			min-height: 0;
+			padding: 0;
+			font-size: 0;
+			gap: 0;
 		}
 
-		.state {
-			grid-column: 3;
-		}
-
-		.state:empty {
-			display: none;
+		.seen {
+			font-size: 0;
+			gap: 0;
 		}
 	}
 

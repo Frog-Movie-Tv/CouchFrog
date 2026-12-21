@@ -11,6 +11,7 @@
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import YearInReview from '#lib/components/YearInReview.svelte';
@@ -123,6 +124,23 @@
 	]);
 	const shownYear = $derived(reading ? (manga?.year ?? null) : (stats?.year ?? null));
 
+	/* The head's own choice is this year or all time; a year before this one
+	   is picked from Period, which shows only once there is one. */
+	const thisYear = new Date().getFullYear();
+	const knownYears = $derived((reading ? manga?.years : stats?.years) ?? []);
+	const hasThisYear = $derived(knownYears.includes(thisYear) || yearParam === thisYear);
+	const hasOtherYears = $derived(
+		knownYears.some((y) => y !== thisYear) || (!!yearParam && yearParam !== thisYear)
+	);
+	/** The bar that is still filling: this month's, or this year's. */
+	const nowMonth = `${thisYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+	const isNow = (unit: string) => unit === nowMonth || unit === String(thisYear);
+
+	/** Reading opens on manga when there is any, else on books. */
+	function pickReading() {
+		pickHalf((stats?.manga ?? 0) > 0 || !hasBooks ? 'manga' : 'books');
+	}
+
 	function address(nextHalf: Half, year: string | null): string {
 		const parts: string[] = [];
 		if (nextHalf !== 'watching') parts.push(`half=${nextHalf}`);
@@ -189,6 +207,7 @@
 	const mangaGenreMax = $derived(Math.max(1, ...mGenres.map((g) => g.titles)));
 	const mangaRatingMax = $derived(Math.max(1, ...mRatings));
 	const mangaStatusTotal = $derived(STATUSES.reduce((sum, s) => sum + (mStatus[s] ?? 0), 0));
+	const mangaStatusMax = $derived(Math.max(1, ...STATUSES.map((s) => mStatus[s] ?? 0)));
 
 	/** What is picked in the manga half, in words. */
 	const mangaChips = $derived.by(() => {
@@ -213,6 +232,14 @@
 	const MONTHS = Array.from({ length: 12 }, (_, i) =>
 		new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'short' })
 	);
+
+	/** Under a bar: a month is its letter, as twelve share one row; a year is whole. */
+	function unitLetter(unit: string): string {
+		if (unit.length !== 7) return unit;
+		return new Date(2000, Number(unit.slice(5)) - 1, 1).toLocaleDateString(undefined, {
+			month: 'narrow'
+		});
+	}
 
 	function unitLabel(unit: string): string {
 		return unit.length === 7 ? (MONTHS[Number(unit.slice(5)) - 1] ?? unit) : unit;
@@ -253,6 +280,7 @@
 			: (library ?? {})
 	);
 	const statusTotal = $derived(STATUSES.reduce((sum, s) => sum + (libraryShown[s] ?? 0), 0));
+	const statusMax = $derived(Math.max(1, ...STATUSES.map((s) => libraryShown[s] ?? 0)));
 
 	const totals = $derived(
 		narrowed?.totals ?? {
@@ -478,32 +506,36 @@
 	{:else}
 		<div class="body">
 			<div class="tiles">
-				<div class="tile card hero">
-					<span class="eyebrow">Chapters read</span>
+				<div class="tile card">
 					<strong>{mTotals.chapters.toLocaleString()}</strong>
-					<span class="faint"
-						>{half === 'books'
-							? plural(mTotals.manga, 'book')
-							: plural(mTotals.manga, 'manga', 'manga')}</span
-					>
+					<span class="what">
+						Chapters read
+						<span class="faint"
+							>· {half === 'books'
+								? plural(mTotals.manga, 'book')
+								: plural(mTotals.manga, 'manga', 'manga')}</span
+						>
+					</span>
 				</div>
 				<div class="tile card">
-					<span class="eyebrow">Completed</span>
 					<strong>{mTotals.completed.toLocaleString()}</strong>
+					<span class="what">Completed</span>
 				</div>
 				<div class="tile card">
-					<span class="eyebrow">Days reading</span>
 					<strong>{mangaDays === undefined ? '…' : mangaDays.toLocaleString()}</strong>
+					<span class="what">Days reading</span>
 				</div>
 				<div class="tile card">
-					<span class="eyebrow">Mean rating</span>
 					<strong><Score value={mTotals.mean_rating} /></strong>
-					{#if mTotals.rated}<span class="faint">{plural(mTotals.rated, 'rating')}</span>{/if}
+					<span class="what">
+						Mean rating
+						{#if mTotals.rated}<span class="faint">· {plural(mTotals.rated, 'rating')}</span>{/if}
+					</span>
 				</div>
 			</div>
 
-			<div class="picks" aria-live="polite">
-				{#if mangaChips.length}
+			{#if mangaChips.length}
+				<div class="picks" aria-live="polite">
 					{#each mangaChips as chip (chip.key)}
 						<button type="button" class="chip on" onclick={() => unpickManga(chip.key)}>
 							{chip.label}
@@ -513,16 +545,14 @@
 					<button type="button" class="btn ghost small" onclick={() => (mangaFilter = {})}>
 						Clear all
 					</button>
-				{:else if manga.facts?.length}
-					<span class="faint">Pick any bar to see the rest of your stats through it.</span>
-				{/if}
-			</div>
+				</div>
+			{/if}
 
 			{#if mTimeline.some((t) => t.chapters > 0)}
 				<section class="block card panel">
 					<h2>{manga.year ? 'Chapters by month' : 'Chapters by year'}</h2>
 					<div
-						class="columns"
+						class="columns tall"
 						class:wide={!manga.year}
 						role="group"
 						aria-label="Chapters read over time"
@@ -531,6 +561,7 @@
 							<button
 								type="button"
 								class="column pick"
+								class:now={isNow(point.unit)}
 								class:on={mOn('unit', point.unit)}
 								class:off={mOff('unit', point.unit)}
 								aria-pressed={mOn('unit', point.unit)}
@@ -540,10 +571,13 @@
 							>
 								<span class="value faint">{point.chapters || ''}</span>
 								<span class="bar-v" style:height="{(point.chapters / chaptersMax) * 100}%"></span>
-								<span class="label faint">{unitLabel(point.unit)}</span>
+								<span class="label faint">{unitLetter(point.unit)}</span>
 							</button>
 						{/each}
 					</div>
+					{#if !mangaChips.length && manga.facts?.length}
+						<p class="faint note">Pick any bar to see the rest of your stats through it.</p>
+					{/if}
 				</section>
 			{/if}
 
@@ -593,7 +627,7 @@
 											><span class="fill" style:width="{(g.titles / mangaGenreMax) * 100}%"
 											></span></span
 										>
-										<span class="faint hcount">{g.titles}</span>
+										<span class="hcount">{g.titles}</span>
 									</button>
 								</li>
 							{/each}
@@ -633,47 +667,32 @@
 					{#if mangaStatusTotal > 0}
 						<section class="block card panel">
 							<h2>Status</h2>
-							<div
-								class="bar"
-								role="group"
+							<ul
+								class="hbars"
 								aria-label={half === 'books' ? 'Books by status' : 'Manga by status'}
 							>
-								{#each STATUSES as s (s)}
-									{@const n = mStatus[s] ?? 0}
-									{#if n > 0}
-										<button
-											type="button"
-											class="seg pick"
-											class:on={mOn('status', s)}
-											class:off={mOff('status', s)}
-											aria-pressed={mOn('status', s)}
-											aria-label="{statusLabel(s, readKind)}: {n}"
-											disabled={!manga.facts}
-											data-status={s}
-											style:flex-grow={n}
-											title="{statusLabel(s, readKind)}: {n}"
-											onclick={() => pickManga('status', s)}
-										></button>
-									{/if}
-								{/each}
-							</div>
-							<ul class="legend">
 								{#each STATUSES as s (s)}
 									{@const n = mStatus[s] ?? 0}
 									{#if n > 0}
 										<li>
 											<button
 												type="button"
-												class="legend-pick pick"
+												class="hrow pick"
 												class:on={mOn('status', s)}
 												class:off={mOff('status', s)}
 												aria-pressed={mOn('status', s)}
 												disabled={!manga.facts}
 												onclick={() => pickManga('status', s)}
 											>
-												<span class="swatch" data-status={s}></span>
-												{statusLabel(s, readKind)}
-												<span class="faint">{n}</span>
+												<span class="hname">{statusLabel(s, readKind)}</span>
+												<span class="track"
+													><span
+														class="fill"
+														data-status={s}
+														style:width="{(n / mangaStatusMax) * 100}%"
+													></span></span
+												>
+												<span class="hcount">{n}</span>
 											</button>
 										</li>
 									{/if}
@@ -695,48 +714,84 @@
 	{/if}
 {/snippet}
 
+{#snippet review()}
+	{#if reviewTarget && half === 'watching'}
+		<button class="btn on review" onclick={() => (reviewYear = reviewTarget)}>
+			<Icon name="star" size={18} />
+			<span class="words">{reviewTarget} in review</span>
+		</button>
+	{/if}
+{/snippet}
+
 <div class="page">
-	<div class="head page-head">
+	<PhoneHead title="Stats" back="/">
+		{#if reviewTarget && half === 'watching'}
+			<button
+				class="btn icon"
+				aria-label="{reviewTarget} in review"
+				onclick={() => (reviewYear = reviewTarget)}
+			>
+				<Icon name="star" size={18} />
+			</button>
+		{/if}
+	</PhoneHead>
+
+	<div class="head">
 		<h1>Stats</h1>
-		<div class="controls actions">
-			{#if yearOptions.length > 1}
+		<div class="segmented" role="group" aria-label="This year or all time">
+			<button
+				class:on={yearParam === thisYear}
+				aria-pressed={yearParam === thisYear}
+				disabled={!hasThisYear}
+				onclick={() => pickYear(String(thisYear))}>This year</button
+			>
+			<button class:on={!yearParam} aria-pressed={!yearParam} onclick={() => pickYear('all')}
+				>All time</button
+			>
+		</div>
+		{#if hasManga || hasBooks}
+			<div class="segmented halves" role="group" aria-label="What to count">
+				<button
+					class:on={half === 'watching'}
+					aria-pressed={half === 'watching'}
+					onclick={() => pickHalf('watching')}
+					><span class="long">Watching</span><span class="short">Watch</span></button
+				>
+				<button class:on={reading} aria-pressed={reading} onclick={pickReading}
+					><span class="long">Reading</span><span class="short">Read</span></button
+				>
+			</div>
+		{/if}
+		<div class="end">{@render review()}</div>
+	</div>
+
+	<!-- What the two switches cannot say: an earlier year, and which of the
+	     two things that are read. -->
+	{#if hasOtherYears || (reading && hasManga && hasBooks)}
+		<div class="more-choices">
+			{#if reading && hasManga && hasBooks}
+				<div class="chips" role="group" aria-label="What is read">
+					<button
+						class="chip"
+						class:on={half === 'manga'}
+						aria-pressed={half === 'manga'}
+						onclick={() => pickHalf('manga')}>Manga</button
+					>
+					<button
+						class="chip"
+						class:on={half === 'books'}
+						aria-pressed={half === 'books'}
+						onclick={() => pickHalf('books')}>Books</button
+					>
+				</div>
+			{/if}
+			{#if hasOtherYears && yearOptions.length > 1}
 				<Select
 					label="Period"
 					value={shownYear ? String(shownYear) : 'all'}
 					options={yearOptions}
 					onchange={pickYear}
 				/>
-			{/if}
-			{#if reviewTarget && half === 'watching'}
-				<button class="btn primary" onclick={() => (reviewYear = reviewTarget)}>
-					<Icon name="sparkle" size={17} />
-					{reviewTarget} in review
-				</button>
-			{/if}
-		</div>
-	</div>
-
-	{#if hasManga || hasBooks}
-		<div class="halves" role="tablist" aria-label="What to count">
-			<button
-				role="tab"
-				aria-selected={half === 'watching'}
-				class:on={half === 'watching'}
-				onclick={() => pickHalf('watching')}>Films &amp; shows</button
-			>
-			<button
-				role="tab"
-				aria-selected={half === 'manga'}
-				class:on={half === 'manga'}
-				onclick={() => pickHalf('manga')}>Manga</button
-			>
-			{#if hasBooks}
-				<button
-					role="tab"
-					aria-selected={half === 'books'}
-					class:on={half === 'books'}
-					onclick={() => pickHalf('books')}>Books</button
-				>
 			{/if}
 		</div>
 	{/if}
@@ -754,10 +809,9 @@
 	{:else}
 		<div class="body" class:dim={loading}>
 			<div class="tiles">
-				<div class="tile card hero">
-					<span class="eyebrow">Time watched</span>
-					<strong>{longRuntime(totals.minutes)}</strong>
-					<span class="faint">{Math.round(totals.minutes / 60).toLocaleString()} hours</span>
+				<div class="tile card" title={longRuntime(totals.minutes)}>
+					<strong>{Math.round(totals.minutes / 60).toLocaleString()} h</strong>
+					<span class="what">Watch time</span>
 				</div>
 				<button
 					type="button"
@@ -767,11 +821,13 @@
 					title="Only films"
 					onclick={() => pick('kind', 'movie')}
 				>
-					<span class="eyebrow">Films</span>
 					<strong>{totals.films.toLocaleString()}</strong>
-					{#if totals.rewatches}
-						<span class="faint">{plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
-					{/if}
+					<span class="what">
+						Films
+						{#if totals.rewatches}
+							<span class="faint">· {plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
+						{/if}
+					</span>
 				</button>
 				<button
 					type="button"
@@ -781,54 +837,20 @@
 					title="Only shows"
 					onclick={() => pick('kind', 'tv')}
 				>
-					<span class="eyebrow">Episodes</span>
 					<strong>{totals.episodes.toLocaleString()}</strong>
-					<span class="faint">{plural(totals.shows, 'show')}</span>
+					<span class="what">
+						Episodes
+						<span class="faint">· {plural(totals.shows, 'show')}</span>
+					</span>
 				</button>
-				{#if picked}
-					<div class="tile card">
-						<span class="eyebrow">Titles</span>
-						<strong>{totals.titles.toLocaleString()}</strong>
-					</div>
-				{/if}
 				<div class="tile card">
-					<span class="eyebrow">Days watching</span>
-					<strong>{days === undefined ? '…' : days.toLocaleString()}</strong>
+					<strong>{totals.titles.toLocaleString()}</strong>
+					<span class="what">Titles</span>
 				</div>
-				<div class="tile card">
-					<span class="eyebrow">Longest streak</span>
-					<strong>{streaksShown ? plural(streaksShown.longest.days, 'day') : '…'}</strong>
-					{#if streaksShown && streaksShown.longest.days > 1}
-						<span class="faint">
-							{shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
-						</span>
-					{/if}
-				</div>
-				{#if streaksShown && streaksShown.current.days > 0}
-					<div class="tile card">
-						<span class="eyebrow">Current streak</span>
-						<strong class="streak"
-							><Icon name="flame" size={22} />{plural(streaksShown.current.days, 'day')}</strong
-						>
-					</div>
-				{/if}
-				<div class="tile card">
-					<span class="eyebrow">Mean rating</span>
-					<strong><Score value={totals.mean_rating} /></strong>
-					{#if rated}<span class="faint">{plural(rated, 'rating')}</span>{/if}
-				</div>
-				{#if !picked && stats.most_with}
-					{@const mate = stats.most_with}
-					<a class="tile card" href="/people/{encodeURIComponent(mate.username)}/compare">
-						<span class="eyebrow">Watched most with</span>
-						<strong class="name">{mate.display_name || mate.username}</strong>
-						<span class="faint">{plural(mate.watches, 'watch', 'watches')}</span>
-					</a>
-				{/if}
 			</div>
 
-			<div class="picks" aria-live="polite">
-				{#if chips.length}
+			{#if chips.length}
+				<div class="picks" aria-live="polite">
 					{#each chips as chip (chip.key)}
 						<button type="button" class="chip on" onclick={() => unpick(chip.key)}>
 							{chip.label}
@@ -838,59 +860,55 @@
 					<button type="button" class="btn ghost small" onclick={() => (filter = {})}>
 						Clear all
 					</button>
-				{:else if stats.facts?.length}
-					<span class="faint">Pick any bar to see the rest of your stats through it.</span>
-				{/if}
-			</div>
-
-			{#if timeline.some((t) => t.minutes > 0)}
-				<section class="block card panel">
-					<h2>{stats.year ? 'Watch time by month' : 'Watch time by year'}</h2>
-					<div
-						class="columns"
-						class:wide={!stats.year}
-						role="img"
-						aria-label="Watch time over time"
-					>
-						{#each timeline as point (point.unit)}
-							<button
-								type="button"
-								class="column pick"
-								class:on={isOn('unit', point.unit)}
-								class:off={isOff('unit', point.unit)}
-								aria-pressed={isOn('unit', point.unit)}
-								disabled={!point.minutes && !isOn('unit', point.unit)}
-								onclick={() => pick('unit', point.unit)}
-								title="{unitLabel(point.unit)}: {longRuntime(point.minutes)} · {plural(
-									point.films,
-									'film'
-								)} · {plural(point.episodes, 'episode')}"
-							>
-								<!-- Hours, but under one hour a bar says its minutes rather than 0. -->
-								<span class="value faint"
-									>{!point.minutes
-										? ''
-										: point.minutes < 60
-											? `${point.minutes}m`
-											: Math.round(point.minutes / 60)}</span
-								>
-								<span class="bar-v" style:height="{(point.minutes / timelineMax) * 100}%"></span>
-								<span class="label faint">{unitLabel(point.unit)}</span>
-							</button>
-						{/each}
-					</div>
-					<p class="faint note">Hours</p>
-				</section>
+				</div>
 			{/if}
 
-			<div class="split">
-				{@render titles('Most watched shows', topShows, true)}
-				{@render titles('Top films', topFilms, false)}
-			</div>
+			<div class="charts lead">
+				{#if timeline.some((t) => t.minutes > 0)}
+					<section class="card panel">
+						<h2>Watch time over time</h2>
+						<div
+							class="columns tall"
+							class:wide={!stats.year}
+							role="img"
+							aria-label={stats.year ? 'Watch time by month' : 'Watch time by year'}
+						>
+							{#each timeline as point (point.unit)}
+								<button
+									type="button"
+									class="column pick"
+									class:now={isNow(point.unit)}
+									class:on={isOn('unit', point.unit)}
+									class:off={isOff('unit', point.unit)}
+									aria-pressed={isOn('unit', point.unit)}
+									disabled={!point.minutes && !isOn('unit', point.unit)}
+									onclick={() => pick('unit', point.unit)}
+									title="{unitLabel(point.unit)}: {longRuntime(point.minutes)} · {plural(
+										point.films,
+										'film'
+									)} · {plural(point.episodes, 'episode')}"
+								>
+									<!-- Hours, but under one hour a bar says its minutes rather than 0. -->
+									<span class="value faint"
+										>{!point.minutes
+											? ''
+											: point.minutes < 60
+												? `${point.minutes}m`
+												: `${Math.round(point.minutes / 60)}h`}</span
+									>
+									<span class="bar-v" style:height="{(point.minutes / timelineMax) * 100}%"></span>
+									<span class="label faint">{unitLetter(point.unit)}</span>
+								</button>
+							{/each}
+						</div>
+						{#if !chips.length && stats.facts?.length}
+							<p class="faint note">Pick any bar to see the rest of your stats through it.</p>
+						{/if}
+					</section>
+				{/if}
 
-			<div class="grid">
 				{#if genres.length}
-					<section class="block card panel">
+					<section class="card panel">
 						<h2>Genres</h2>
 						<ul class="hbars">
 							{#each genres.slice(0, 10) as g (g.name)}
@@ -907,16 +925,18 @@
 										<span class="track"
 											><span class="fill" style:width="{(g.titles / genreMax) * 100}%"></span></span
 										>
-										<span class="faint hcount">{g.titles}</span>
+										<span class="hcount">{g.titles}</span>
 									</button>
 								</li>
 							{/each}
 						</ul>
 					</section>
 				{/if}
+			</div>
 
+			<div class="charts three">
 				{#if rated}
-					<section class="block card panel">
+					<section class="card panel">
 						<h2>Ratings</h2>
 						<div class="columns" role="group" aria-label="How you rate">
 							{#each ratingBars as n, i (i)}
@@ -948,27 +968,112 @@
 				{/if}
 
 				{#if decades.length}
-					<section class="block card panel">
+					<section class="card panel">
 						<h2>Release decades</h2>
-						<div class="columns" role="group" aria-label="Titles by release decade">
+						<ul class="hbars" aria-label="Titles by release decade">
 							{#each decades as d (d.decade)}
-								<button
-									type="button"
-									class="column pick"
-									class:on={isOn('decade', d.decade)}
-									class:off={isOff('decade', d.decade)}
-									aria-pressed={isOn('decade', d.decade)}
-									onclick={() => pick('decade', decadeOf(d.decade))}
-									title="{d.decade}s: {plural(d.titles, 'title')}"
-								>
-									<span class="value faint">{d.titles}</span>
-									<span class="bar-v" style:height="{(d.titles / decadeMax) * 100}%"></span>
-									<span class="label faint">{String(d.decade).slice(2)}s</span>
-								</button>
+								<li>
+									<button
+										type="button"
+										class="hrow pick"
+										class:on={isOn('decade', d.decade)}
+										class:off={isOff('decade', d.decade)}
+										aria-pressed={isOn('decade', d.decade)}
+										onclick={() => pick('decade', decadeOf(d.decade))}
+										title="{d.decade}s: {plural(d.titles, 'title')}"
+									>
+										<span class="hname">{d.decade}s</span>
+										<span class="track"
+											><span class="fill" style:width="{(d.titles / decadeMax) * 100}%"
+											></span></span
+										>
+										<span class="hcount">{d.titles}</span>
+									</button>
+								</li>
 							{/each}
-						</div>
+						</ul>
 					</section>
 				{/if}
+
+				{#if !stats.year && library && (statusTotal > 0 || filter.status)}
+					<section class="card panel">
+						<h2>Library</h2>
+						<ul class="hbars" aria-label="Library by status">
+							{#each STATUSES as s (s)}
+								{@const n = libraryShown[s] ?? 0}
+								{#if n > 0}
+									<li>
+										<button
+											type="button"
+											class="hrow pick"
+											class:on={isOn('status', s)}
+											class:off={isOff('status', s)}
+											aria-pressed={isOn('status', s)}
+											disabled={!stats.facts}
+											onclick={() => pick('status', s)}
+										>
+											<span class="hname">{statusLabel(s)}</span>
+											<span class="track"
+												><span class="fill" data-status={s} style:width="{(n / statusMax) * 100}%"
+												></span></span
+											>
+											<span class="hcount">{n}</span>
+										</button>
+									</li>
+								{/if}
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			</div>
+
+			<!-- The figures a look back adds to the four at the top. -->
+			<div class="tiles more-tiles">
+				<div class="tile card">
+					<strong>{days === undefined ? '…' : days.toLocaleString()}</strong>
+					<span class="what">Days watching</span>
+				</div>
+				<div class="tile card">
+					<strong>{streaksShown ? plural(streaksShown.longest.days, 'day') : '…'}</strong>
+					<span class="what">
+						Longest streak
+						{#if streaksShown && streaksShown.longest.days > 1}
+							<span class="faint">
+								· {shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
+							</span>
+						{/if}
+					</span>
+				</div>
+				{#if streaksShown && streaksShown.current.days > 0}
+					<div class="tile card">
+						<strong class="streak"
+							><Icon name="flame" size={22} />{plural(streaksShown.current.days, 'day')}</strong
+						>
+						<span class="what">Current streak</span>
+					</div>
+				{/if}
+				<div class="tile card">
+					<strong><Score value={totals.mean_rating} /></strong>
+					<span class="what">
+						Mean rating
+						{#if rated}<span class="faint">· {plural(rated, 'rating')}</span>{/if}
+					</span>
+				</div>
+				{#if !picked && stats.most_with}
+					{@const mate = stats.most_with}
+					<a class="tile card" href="/people/{encodeURIComponent(mate.username)}/compare">
+						<strong class="name">{mate.display_name || mate.username}</strong>
+						<span class="what">
+							Watched most with
+							<span class="faint">· {plural(mate.watches, 'watch', 'watches')}</span>
+						</span>
+					</a>
+				{/if}
+			</div>
+
+			<div class="split">
+				{@render titles('Most watched shows', topShows, true)}
+				{@render titles('Top films', topFilms, false)}
 			</div>
 
 			<!-- The people get a row of their own, side by side, rather than
@@ -988,54 +1093,6 @@
 					Cast and crew for {plural(stats.credits_pending, 'more title')} are on their way.
 				</p>
 			{/if}
-
-			{#if !stats.year && library && (statusTotal > 0 || filter.status)}
-				<section class="block card panel">
-					<h2>Library</h2>
-					<div class="bar" role="group" aria-label="Library by status">
-						{#each STATUSES as s (s)}
-							{@const n = libraryShown[s] ?? 0}
-							{#if n > 0}
-								<button
-									type="button"
-									class="seg pick"
-									class:on={isOn('status', s)}
-									class:off={isOff('status', s)}
-									aria-pressed={isOn('status', s)}
-									aria-label="{statusLabel(s)}: {n}"
-									disabled={!stats.facts}
-									data-status={s}
-									style:flex-grow={n}
-									title="{statusLabel(s)}: {n}"
-									onclick={() => pick('status', s)}
-								></button>
-							{/if}
-						{/each}
-					</div>
-					<ul class="legend">
-						{#each STATUSES as s (s)}
-							{@const n = libraryShown[s] ?? 0}
-							{#if n > 0}
-								<li>
-									<button
-										type="button"
-										class="legend-pick pick"
-										class:on={isOn('status', s)}
-										class:off={isOff('status', s)}
-										aria-pressed={isOn('status', s)}
-										disabled={!stats.facts}
-										onclick={() => pick('status', s)}
-									>
-										<span class="swatch" data-status={s}></span>
-										{statusLabel(s)}
-										<span class="faint">{n}</span>
-									</button>
-								</li>
-							{/if}
-						{/each}
-					</ul>
-				</section>
-			{/if}
 		</div>
 	{/if}
 </div>
@@ -1050,47 +1107,41 @@
 {/if}
 
 <style>
+	/* One row: the page's name, the period, what is counted, and the year
+	   in review at its end. */
 	.head {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		flex-wrap: wrap;
-		gap: 14px;
-		margin-bottom: 22px;
+		gap: 12px 18px;
+		min-height: 48px;
+		margin-bottom: 16px;
 	}
 
-	/* Films and shows, or manga: two halves, as AniList keeps them. */
-	.halves {
-		display: inline-flex;
-		gap: 2px;
-		padding: 3px;
-		margin-bottom: 22px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
+	.head h1 {
+		font-size: 2.5rem;
+		line-height: 1.2;
 	}
 
-	.halves button {
-		padding: 7px 16px;
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: transparent;
-		color: var(--text-dim);
-		font-size: 0.86rem;
-		font-weight: 650;
-		cursor: pointer;
+	.end {
+		margin-left: auto;
 	}
 
-	.halves button.on {
-		background: var(--accent);
-		color: var(--accent-ink);
+	.review {
+		min-height: 40px;
 	}
 
-	.controls {
+	/* The switch's words, whole on a computer and short on a phone. */
+	.short {
+		display: none;
+	}
+
+	.more-choices {
 		display: flex;
 		align-items: center;
-		gap: 10px;
 		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 16px;
 	}
 
 	.body {
@@ -1101,35 +1152,43 @@
 		opacity: 0.55;
 	}
 
+	/* The figures: four across, the number over what it counts. */
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 12px;
-		margin-bottom: 28px;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 16px;
+		margin-bottom: 16px;
+	}
+
+	.more-tiles {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 	}
 
 	.tile {
-		padding: 16px 18px;
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
+		justify-content: center;
+		gap: 2px;
 		min-width: 0;
+		min-height: 88px;
+		padding: 16px;
+		border-radius: 18px;
 	}
 
 	.tile strong {
-		font-family: var(--font-display);
-		font-size: 1.8rem;
-		font-weight: 650;
-		letter-spacing: -0.03em;
-		line-height: 1.1;
+		font-size: 1.875rem;
+		font-weight: 700;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
 	}
 
-	.tile.hero strong {
-		color: var(--accent);
-	}
-
-	.tile .faint {
-		font-size: 0.76rem;
+	.what {
+		font-size: 0.8125rem;
+		line-height: 1.3;
+		color: var(--text-dim);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.streak {
@@ -1143,47 +1202,68 @@
 	}
 
 	.block {
-		margin-bottom: 18px;
+		margin-bottom: 16px;
 	}
 
 	.panel {
-		padding: 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
 		min-width: 0;
+		padding: 16px;
 	}
 
 	.panel h2 {
-		font-size: 1.05rem;
-		margin-bottom: 14px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	/* Watch time beside the genres, then the smaller charts three across. */
+	.charts {
+		display: grid;
+		gap: 16px;
+		align-items: stretch;
+		margin-bottom: 16px;
+	}
+
+	.charts:empty {
+		display: none;
+	}
+
+	.charts.lead {
+		grid-template-columns: minmax(0, 840fr) minmax(0, 424fr);
+	}
+
+	.charts.lead > :only-child {
+		grid-column: 1 / -1;
+	}
+
+	.charts.three {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 	}
 
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-		gap: 0 18px;
+		gap: 0 16px;
 		align-items: start;
 	}
 
-	/* Three across, or one under the other: never two and a straggler. */
 	/* Waiting for the people under a new pick: the old ones, faded. */
 	.settling {
 		opacity: 0.5;
 		transition: opacity var(--fast) var(--ease);
 	}
 
+	/* Three across, or one under the other: never two and a straggler. */
 	.people-row {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-
-	@media (max-width: 900px) {
-		.people-row {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 
 	.manga-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0 18px;
+		gap: 0 16px;
 		align-items: start;
 	}
 
@@ -1203,6 +1283,13 @@
 		}
 	}
 
+	@media (max-width: 900px) {
+		.charts.lead,
+		.people-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
 	@media (max-width: 640px) {
 		.manga-grid {
 			grid-template-columns: minmax(0, 1fr);
@@ -1213,15 +1300,19 @@
 	.split {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		margin: 10px 0 8px;
+		margin: 8px 0;
 	}
 
-	/* Vertical bars: timeline, ratings, decades. */
+	/* Vertical bars: time, chapters, ratings. */
 	.columns {
 		display: flex;
 		align-items: stretch;
-		gap: 6px;
-		height: 160px;
+		gap: 8px;
+		height: 150px;
+	}
+
+	.columns.tall {
+		height: 200px;
 	}
 
 	.column {
@@ -1238,27 +1329,22 @@
 		max-width: 64px;
 	}
 
-	/* A bar of light: the accent, brighter where it ends, with the same
-	   lit top edge as every pane. */
+	/* Quiet bars, and the one still filling (this month, this year) at the
+	   accent's full strength. */
 	.bar-v {
 		width: 100%;
-		max-width: 38px;
+		max-width: 60px;
 		min-height: 2px;
-		border-radius: 8px 8px 3px 3px;
-		background: linear-gradient(
-			to top,
-			color-mix(in srgb, var(--accent) 45%, transparent),
-			var(--accent)
-		);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-		opacity: 0.9;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--accent) 55%, transparent);
 		transition:
 			height var(--slow) var(--ease),
-			opacity var(--fast) var(--ease);
+			background-color var(--fast) var(--ease);
 	}
 
-	.column:hover .bar-v {
-		opacity: 1;
+	.column.now .bar-v,
+	.column:hover:not(:disabled) .bar-v {
+		background: var(--accent);
 	}
 
 	/* A bar that narrows the page when clicked. */
@@ -1269,7 +1355,7 @@
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
-		border-radius: var(--radius-sm);
+		border-radius: 6px;
 		transition: opacity var(--fast) var(--ease);
 	}
 
@@ -1288,10 +1374,13 @@
 
 	.pick.on .bar-v,
 	.pick.on .fill {
-		opacity: 1;
 		box-shadow:
 			0 0 0 2px var(--bg-float),
 			0 0 0 4px var(--accent);
+	}
+
+	.pick.on .bar-v {
+		background: var(--accent);
 	}
 
 	.pick.on .label,
@@ -1312,9 +1401,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		min-height: 34px;
-		margin: 4px 0 14px;
-		font-size: 0.84rem;
+		margin-bottom: 16px;
 	}
 
 	.picks .chip {
@@ -1360,72 +1447,67 @@
 
 	.value,
 	.label {
-		font-size: 0.7rem;
+		font-size: 0.625rem;
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
 
 	.note {
-		font-size: 0.76rem;
-		margin-top: 10px;
+		font-size: 0.75rem;
 	}
 
-	/* Horizontal bars: genres. */
+	/* Horizontal bars: genres, decades, statuses. */
 	.hbars {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 9px;
-	}
-
-	.hbars li {
-		font-size: 0.86rem;
+		gap: 10px;
 	}
 
 	.hrow {
 		display: grid;
-		grid-template-columns: minmax(80px, 34%) 1fr 34px;
+		grid-template-columns: 104px minmax(0, 1fr) minmax(24px, auto);
 		align-items: center;
 		gap: 10px;
 		width: 100%;
-		padding: 3px 4px;
-		margin: -3px -4px;
+		min-height: 16px;
 		text-align: left;
 	}
 
-	.hrow:hover {
-		background: var(--bg-hover);
+	.hrow:hover:not(:disabled) .fill {
+		background: var(--status, var(--accent));
 	}
 
 	.hname {
+		font-size: 0.8125rem;
+		line-height: 16px;
+		color: var(--text-dim);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
 	.track {
+		display: block;
 		height: 10px;
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-		box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
-		overflow: hidden;
 	}
 
+	/* A status's bar wears the status's own colour. */
 	.fill {
 		display: block;
 		height: 100%;
-		border-radius: inherit;
-		background: linear-gradient(
-			to right,
-			color-mix(in srgb, var(--accent) 55%, transparent),
-			var(--accent)
-		);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+		min-width: 4px;
+		border-radius: 5px;
+		background: color-mix(in srgb, var(--status, var(--accent)) 70%, transparent);
+		transition: background-color var(--fast) var(--ease);
 	}
 
 	.hcount {
+		font-size: 0.75rem;
+		font-weight: 600;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1563,82 +1645,62 @@
 		font-size: 0.76rem;
 	}
 
-	/* Library by status */
-	.bar {
-		display: flex;
-		height: 14px;
-		border-radius: var(--radius-pill);
-		overflow: hidden;
-		background: var(--bg-elev-2);
-		gap: 2px;
-	}
+	/* A phone names the page in its header, where the year in review is a
+	   button too: the two switches share one row, the figures go two across. */
+	@media (max-width: 760px) {
+		.head h1,
+		.end {
+			display: none;
+		}
 
-	.seg,
-	.swatch {
-		background: var(--status, var(--accent));
-	}
+		.head {
+			flex-wrap: nowrap;
+			justify-content: space-between;
+			gap: 10px;
+			min-height: 0;
+			margin-bottom: 14px;
+		}
 
-	.legend {
-		list-style: none;
-		padding: 0;
-		margin: 14px 0 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 16px;
-		font-size: 0.84rem;
-	}
+		.long {
+			display: none;
+		}
 
-	.legend li {
-		display: flex;
-		align-items: center;
-		gap: 7px;
-	}
+		.short {
+			display: inline;
+		}
 
-	.legend-pick {
-		display: flex;
-		align-items: center;
-		gap: 7px;
-		padding: 2px 4px;
-	}
-
-	.legend-pick.on {
-		font-weight: 700;
-	}
-
-	.seg.pick {
-		border-radius: 0;
-	}
-
-	.seg.pick.on {
-		box-shadow: inset 0 0 0 2px var(--bg-float);
-	}
-
-	.swatch {
-		width: 10px;
-		height: 10px;
-		border-radius: 3px;
-	}
-
-	@media (max-width: 560px) {
-		.tiles {
+		.tiles,
+		.more-tiles {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+			margin-bottom: 12px;
 		}
 
-		.tile.hero {
-			grid-column: span 2;
+		.tile {
+			min-height: 81px;
 		}
 
-		.columns {
-			gap: 3px;
-			height: 130px;
+		.tile strong {
+			font-size: 1.5rem;
 		}
 
-		.value {
-			font-size: 0.6rem;
+		.charts,
+		.block {
+			gap: 12px;
+			margin-bottom: 12px;
 		}
 
-		.label {
-			font-size: 0.62rem;
+		.panel h2 {
+			font-size: 0.9375rem;
+		}
+
+		.columns,
+		.columns.tall {
+			height: 132px;
+		}
+
+		.columns.tall {
+			height: 146px;
 		}
 	}
 </style>

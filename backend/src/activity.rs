@@ -46,12 +46,15 @@ pub struct Watch {
     pub name: String,
     pub kind: String,
     pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
     pub watched_at: String,
     pub is_rewatch: bool,
     pub season: Option<i64>,
     pub episode: Option<i64>,
     /// The last regular episode of its show.
     pub last_episode: bool,
+    /// The last episode its season lists (not specials).
+    pub season_end: bool,
     /// The show or film stands as completed in that library.
     pub completed: bool,
     /// Not a watch but a manga or book moved to this status: planned,
@@ -79,6 +82,7 @@ pub struct Title {
     pub kind: String,
     pub name: String,
     pub poster_path: Option<String>,
+    pub backdrop_path: Option<String>,
 }
 
 /// One title's worth of watching by one person. Newest first.
@@ -93,6 +97,10 @@ pub struct Summary {
     pub episode: Option<i64>,
     /// When the newest of them was.
     pub at: String,
+    /// The season whose last episode was among them, the latest when more
+    /// than one: "completed season 2". Never for a rewatch or a finished show.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_season: Option<i64>,
 }
 
 /// The day a moment falls on in `zone`, as YYYY-MM-DD; the date as written
@@ -167,18 +175,29 @@ fn summary(group: &[&Watch]) -> Summary {
         Did::Started
     };
     let one = episodes == 1;
+    let finished_season = (did == Did::Watched)
+        .then(|| {
+            group
+                .iter()
+                .filter(|w| w.season_end && !w.is_rewatch)
+                .filter_map(|w| w.season)
+                .max()
+        })
+        .flatten();
     Summary {
         title: Title {
             id: newest.title_id,
             kind: newest.kind.clone(),
             name: newest.name.clone(),
             poster_path: newest.poster_path.clone(),
+            backdrop_path: newest.backdrop_path.clone(),
         },
         did,
         episodes,
         season: newest.season.filter(|_| one),
         episode: newest.episode.filter(|_| one),
         at: newest.watched_at.clone(),
+        finished_season,
     }
 }
 
@@ -253,17 +272,23 @@ fn row(mut cards: Vec<Card>) -> Vec<Card> {
     cards
 }
 
-/// (title id, name, kind, poster, watched at, rewatch, season, episode, last
-/// regular episode, completed, status moved to)
+/// (title id, name, kind, poster, backdrop, watched at, rewatch, season,
+/// episode, last regular episode, last of its season, completed, status
+/// moved to). The last of its season is the last episode Frog lists for
+/// it, unless TMDB says a later one of that season is still to air: for a
+/// weekly show TMDB often lists only what has aired, and the newest
+/// episode read as the season's end every week.
 type WatchRow = (
     i64,
     String,
     String,
     Option<String>,
+    Option<String>,
     String,
     bool,
     Option<i64>,
     Option<i64>,
+    bool,
     bool,
     bool,
     Option<String>,
@@ -283,12 +308,20 @@ async fn watches(
 ) -> AppResult<Vec<Watch>> {
     let shares = crate::privacy::shares(pool, user_id).await?;
     let rows: Vec<WatchRow> = sqlx::query_as(
-        "SELECT w.title_id, t.name, t.kind, t.poster_path, w.watched_at AS at, w.is_rewatch,
+        "SELECT w.title_id, t.name, t.kind, t.poster_path, t.backdrop_path,
+                w.watched_at AS at, w.is_rewatch,
                 e.season_number, e.episode_number,
                 COALESCE(e.id = (SELECT f.id FROM episode f
                                   WHERE f.title_id = w.title_id AND f.season_number > 0
                                   ORDER BY f.season_number DESC, f.episode_number DESC
                                   LIMIT 1), 0),
+                COALESCE(e.season_number > 0
+                         AND e.episode_number = (SELECT MAX(f.episode_number) FROM episode f
+                                                  WHERE f.title_id = w.title_id
+                                                    AND f.season_number = e.season_number)
+                         AND (t.next_air_season IS NULL OR t.next_air_episode IS NULL
+                              OR t.next_air_season <> e.season_number
+                              OR t.next_air_episode <= e.episode_number), 0),
                 l.status = 'completed', NULL
            FROM watch_event w
            JOIN title t ON t.id = w.title_id
@@ -299,8 +332,8 @@ async fn watches(
             AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
                                    WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
-         SELECT r.title_id, t.name, t.kind, t.poster_path, r.read_at AS at, 0,
-                NULL, r.chapter, COALESCE(r.chapter = t.episode_count, 0),
+         SELECT r.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, r.read_at AS at, 0,
+                NULL, r.chapter, COALESCE(r.chapter = t.episode_count, 0), 0,
                 l.status = 'completed', NULL
            FROM chapter_read r
            JOIN title t ON t.id = r.title_id
@@ -309,8 +342,8 @@ async fn watches(
             AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
                                    WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
-         SELECT s.title_id, t.name, t.kind, t.poster_path, s.at, 0,
-                NULL, NULL, 0, l.status = 'completed', s.to_status
+         SELECT s.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, s.at, 0,
+                NULL, NULL, 0, 0, l.status = 'completed', s.to_status
            FROM status_change s
            JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book')
            JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
@@ -343,11 +376,13 @@ async fn watches(
                 name,
                 kind,
                 poster_path,
+                backdrop_path,
                 watched_at,
                 is_rewatch,
                 season,
                 episode,
                 last_episode,
+                season_end,
                 completed,
                 status,
             )| Watch {
@@ -355,11 +390,13 @@ async fn watches(
                 name,
                 kind,
                 poster_path,
+                backdrop_path,
                 watched_at,
                 is_rewatch,
                 season,
                 episode,
                 last_episode,
+                season_end,
                 completed,
                 status,
             },
@@ -507,11 +544,13 @@ mod tests {
             name: name.into(),
             kind: "movie".into(),
             poster_path: None,
+            backdrop_path: None,
             watched_at: at.into(),
             is_rewatch: false,
             season: None,
             episode: None,
             last_episode: false,
+            season_end: false,
             completed: true,
             status: None,
         }
@@ -616,6 +655,39 @@ mod tests {
             ..last
         };
         assert_eq!(summarise(&[running], Tz::UTC)[0].did, Did::Watched);
+    }
+
+    #[test]
+    fn a_season_s_last_episode_completes_that_season() {
+        let finale = Watch {
+            season: Some(2),
+            season_end: true,
+            ..episode(1, "Severance", 10, "2026-11-01T22:00:00Z")
+        };
+        let before = Watch {
+            season: Some(2),
+            ..episode(1, "Severance", 9, "2026-11-01T21:00:00Z")
+        };
+        let cards = summarise(&[finale.clone(), before], Tz::UTC);
+        assert_eq!(cards[0].did, Did::Watched);
+        assert_eq!(cards[0].finished_season, Some(2));
+
+        let mid = summarise(&[episode(1, "Severance", 4, "2026-11-01")], Tz::UTC);
+        assert_eq!(mid[0].finished_season, None, "a season part-way");
+        let again = Watch {
+            is_rewatch: true,
+            ..finale.clone()
+        };
+        assert_eq!(summarise(&[again], Tz::UTC)[0].finished_season, None);
+        // The show's own last episode says the show is finished instead.
+        let show_end = Watch {
+            last_episode: true,
+            completed: true,
+            ..finale
+        };
+        let done = summarise(&[show_end], Tz::UTC);
+        assert_eq!(done[0].did, Did::Finished);
+        assert_eq!(done[0].finished_season, None);
     }
 
     #[test]
