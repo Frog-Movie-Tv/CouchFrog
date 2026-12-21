@@ -80,8 +80,8 @@
 	<h2>Services we use</h2>
 	<p>
 		Titles, pictures, air times and scores come from TMDB, AniList, TVmaze, Hardcover, Open Library,
-		Wikidata, MDBList and fanart.tv. Our server asks them itself, so your browser never contacts
-		them and they never learn who you are. A few things do reach another service from your browser:
+		Wikidata, MDBList and Metron. Our server asks them itself, so your browser never contacts them
+		and they never learn who you are. A few things do reach another service from your browser:
 	</p>
 	<ul>
 		<li>

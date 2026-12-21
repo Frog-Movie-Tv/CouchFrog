@@ -18,7 +18,7 @@ when it ships. How things work lives here, under **How things work**.
 
 - **Zero cost.** No paid APIs, no AI/LLM features, no services that need a card,
   no runtime CDNs (fonts and icons are bundled). TMDB's free key, and the free
-  MDBList, fanart.tv and Hardcover keys (all optional), are the only credentials. AniList,
+  MDBList, Hardcover and Metron keys (all optional), are the only credentials. AniList,
   TVmaze, Open Library and Wikidata are read without one. If something would cost money, say so and
   leave it out.
 - **TMDB is the source of truth for what exists.** Which shows and episodes
@@ -41,10 +41,10 @@ when it ships. How things work lives here, under **How things work**.
   naming whose it is fails `backend/tests/scoping.rs`, and that is a real
   guard, not a style rule — it is what stops one account seeing another's.
 - **Never print or commit `TMDB_API_KEY`, `MDBLIST_API_KEY`,
-  or `FANART_API_KEY`.** They live in `.env`, which is
+  `HARDCOVER_TOKEN` or `METRON_API_KEY`.** They live in `.env`, which is
   gitignored. MDBList's key travels in the request's address, so errors from
-  those requests are logged without it (`ratings::quiet`); fanart.tv's goes in
-  a header.
+  those requests are logged without it (`ratings::quiet`); Hardcover's and
+  Metron's go in a header.
 - **Product voice everywhere the user reads** — UI copy, changelog, README.
   Short, confident, neutral, like Apple TV or Letterboxd. Never explain the
   implementation or the roadmap in the UI. Never write "alpha", "finally",
@@ -71,7 +71,6 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
   src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
-  src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres;
                     index.rs is the books Frog has seen, which a search answers from first
                     and puts a misspelt name right from; series.rs is what series they are in
@@ -83,7 +82,9 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
   src/hardcover.rs  Hardcover's client: a book search, a book, a series' books;
-                    hardcover/comics.rs is which of its books are comics
+                    hardcover/forms.rs keeps its comics and manga out of Books
+  src/metron/       comics: Metron's client, a search by series, a series'
+                    issues and its universe (mod), and their shapes (shape.rs)
   src/volumes.rs    a manga's volumes by set, each with its own cover, from Hardcover's series
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
@@ -876,7 +877,7 @@ part you are about to touch; change it when the code changes.
   their own names, so the status page still answers when the app is down;
   it reads `/status.json`, which the `uptime` job fills, checking every
   provider Frog reads (`uptime::PROBES`: TMDB, AniList, TVmaze, Open
-  Library, Wikidata, Hardcover, MDBList, fanart.tv and Cloudflare
+  Library, Wikidata, Hardcover, MDBList, Metron and Cloudflare
   Turnstile) at an address that needs no key, where a 400 or 401 still
   counts as up. They wear the
   app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
@@ -1843,55 +1844,53 @@ part you are about to touch; change it when the code changes.
   order's (below). "Not an adaptation" keeps the pair as removed for good,
   for everyone. Goodreads and StoryGraph imports match by ISBN first
   (`docs/IMPORTS.md`).
-- **Comics are Hardcover's books, narrowed** (`hardcover/comics.rs`,
-  `/api/search/comics`, `browse::comics`). Only with `HARDCOVER_TOKEN`;
-  without it the answer is empty, since Open Library has no mark for a
-  comic. Hardcover has no one mark either, measured on 2026-12-20 over
-  Invincible, Batman, Saga, The Walking Dead, Spider-Man and X-Men: its
-  category "Graphic Novel" (`book_category_id` 4) is right when set and
-  often is not (Batman, Vol. 1: I Am Gotham and half of The Walking
-  Dead's volumes are plain "Book"), and its genres "Comics", "Graphic
-  Novels" and "Comics & Graphic Novels" miss others the category has
-  (The Killing Joke is filed under "Superheroes" alone). So its search is
-  asked for either (`comics::FILTER`, a Typesense `filter_by`), and
-  `comics::kind` reads each hit again: a book with a comics genre, an
-  audiobook and nobody who drew it is prose (Stanisław Lem's novel The
-  Invincible was the first answer for "invincible"), and manga, which
-  carries the same marks (every volume of Berserk), is told by a genre
-  or tag that starts with the word, Hardcover's light-novel category, or
-  "Manga" in its name or its series', and left to Manga. A manga word
-  further into a genre is no mark: readers gave Saga's sixth volume
-  "Anime & Manga" among ten genres. A manga Hardcover files under "Comics" alone
-  leaves when AniList's Manga list has it by that name
-  (`comics::without_manga`), unless a book of that name has a hundred
-  readers here: Saga must not leave for a manga called Saga. Collected
-  editions stay (nearly every one is a "compilation" at Hardcover), so
-  none of the book rules about sets are used; a box set and an audio drama
-  go. The name is asked as typed, not in plain words: Hardcover keeps
-  "Spider-Man" as one word, so "spider man" found 27 comics, mostly
-  others, where "spider-man" and "spiderman" find 1,368. Two or three
-  words are therefore also asked with each pair run together, in the same
-  request (`comics::spellings`, one GraphQL call with an alias a
-  spelling). Hardcover answers a name with anything sharing a word of it
-  ("project hail mary" brought 83 comics with "project" in their names),
-  so only what answers the words stays, however they are spaced. A series
-  named (`comics::series_asked`: the series of the best read hit whose
-  series, without what stands in brackets after it, is exactly the words,
-  2 to 60 places, never its "(Single Issues)") lists one collected
-  edition for each place in order; "Batman (1940-2011)" has 686 places and
-  is a publisher's line, not something read in order. Every book filed
-  under the series named then stands in the series' order
-  (`comics::series_in_order`), whatever it is called: the book rule leaves
-  a book alone when its own name answers better than its series, and half
-  of a comic's books are named for the series and a colon, so "Invincible:
-  Compendium, Vol. 2" (place 10) stood first for "invincible", over volume
-  1. Every card is a
-  Hardcover book like any other (`hardcover_id`, opened at
-  `/title/hardcover/{id}`); nothing on it says comic, the endpoint does.
-  Known limits: a film's novelisation filed under "Comics" with no
-  audiobook reads exactly like a comic, and a misspelt name lists nothing.
-  `cargo run --example hardcover_check -- comics invincible` prints the
-  real answer.
+- **Comics are Metron's** (`metron/`, `/api/search/comics`,
+  `/t/{id}/issues`, `/t/{id}/universe`, `ComicIssues.svelte`,
+  `ComicUniverse.svelte`). Only with `METRON_API_KEY`; without it the
+  Comics tab is empty. A comic is a series there, kind `comic`, provider
+  `metron` (its series id), opened at `/title/metron/{id}`: one card per
+  series, never an issue, and collected editions (trade paperbacks,
+  hardcovers, omnibuses, digital chapters) are left out of search
+  (`shape::REPRINTS`), because each holds issues the series already lists.
+  Its issues read like a manga's chapters (`progress`, `chapter_read`),
+  numbered #1 to the last in order and the specials (#½, #0, annuals)
+  after them (`shape::issues`), so "Issue 12 read" is #12; a press on an
+  issue's cover marks up to it, with Undo. A series' universe (Metron's,
+  from its first issue: Ultimate, Earth 1610) lists that universe's series
+  in the order they began, the page's own marked, folded to three either
+  side (`shape::universe_order`, at most `UNIVERSE_MOST`). Metron allows 20
+  calls a minute and 5,000 a day: `metron::Pace` keeps under 18 and 4,500,
+  everything nobody waits on stops at 12, answers are kept (a search a day,
+  a series' issues a week), and a page never waits more than 1.5 s
+  (`pending`, asked again as books are). Covers come through `/img/metron/…`
+  (`images.rs`, `static.metron.cloud`). Metron's data is CC BY-SA 4.0, said
+  on About. Known limits: a name typed as one word ("spiderman") finds
+  nothing, since Metron matches the name as written; a universe is what
+  Metron tags on a series' first issue, so a series it never tagged has
+  none. **This laptop cannot reach metron.cloud** (the connection times
+  out, its pictures load); the servers can. To try it here, open a SOCKS
+  tunnel through a server and point `METRON_API_URL` at a small relay.
+- **Books never hold a comic or a manga** (`hardcover/forms.rs`,
+  `literature.rs`'s `Why::Comic`, `quality::books_without_manga`). Hardcover
+  is asked with a filter that leaves out its graphic novels, light novels
+  and comics and manga genres (`BOOKS_ONLY`), and, in the same request,
+  for only those (`DRAWN_ONLY`): a book in a series read more as comics
+  than as books goes (`hardcover::documents`; Saga's third volume and Maus
+  II are filed as plain books, while Dune and The Witcher keep their
+  novels beside a few comic adaptations). A name with an issue's number
+  ("Watchmen #4: Watchmaker") or credits for a penciller, inker,
+  colourist, letterer, or an artist on a book with no audiobook, is a comic
+  (`forms::issue_named`, `drawn_credits`), in a searched series' books too.
+  A manga's volumes, printings and art books ("Berserk Max", "Berserk
+  Illustration Book") leave for Manga (`about_the_manga`), and a printing
+  typed in Manga ("vagabond omnibus") asks AniList for its work
+  (`text::work_named`). On the Open Library path, a comics house
+  (`COMIC_HOUSES`) or a subject only a comic carries (the Times' graphic
+  books lists, superheroes, Batman as a character; never "Graphic novels",
+  which The Hobbit carries for one edition) leaves a record out, and with
+  it the other records of that name by the same author. A name Hardcover
+  knows nothing of still goes to Open Library; one whose answers were all
+  comics or manga answers none.
 - **A manga lists its volumes, each with its own cover** (`volumes.rs`,
   `/api/t/{id}/volumes`). AniList counts a manga's volumes and has one
   cover for all of them; Hardcover keeps each volume as a book in a

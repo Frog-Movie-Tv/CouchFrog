@@ -29,8 +29,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   and how much is left, with Seen one press away.
 - **Before and next.** A film or show that is part of a series says what
   comes before it, whether you have seen it, and what comes next and when.
-- **Comics.** Search has a Comics tab for collected editions and graphic
-  novels, a series in reading order.
+- **Comics.** Search has a Comics tab with every series once. A comic's
+  page lists its issues from #1 to the last, read one press at a time,
+  and its universe's series in the order they began.
 - **Manga by the volume.** A manga's page lists its volumes with their
   covers, and its deluxe and omnibus editions in rows of their own.
 - **A new look on every page.** Each page opens with its name, chips to
@@ -55,6 +56,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Rate your library deals posters, with its keys listed beside the deck.
 - Search has its sort beside the field, and its kinds are chips.
 - Import shows each source as a card.
+- Books lists books only: comics are under Comics and manga under Manga,
+  with their art books and deluxe printings.
+- Searching a manga's printing, such as an omnibus, finds the manga.
 - More like this has chips for films and shows.
 - A profile's badges have chips for held and still to come.
 - A new loading mark.
@@ -88,7 +92,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the
   title's own picture, with the name and how much was watched up front.
-- The status page also follows Hardcover, MDBList, fanart.tv and
+- The status page also follows Hardcover, MDBList, Metron and
   Cloudflare Turnstile.
 - The browser extension's note wears the new logo.
 - When the browser extension finds something already watched, Rewatch on

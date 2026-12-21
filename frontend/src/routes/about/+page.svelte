@@ -219,9 +219,15 @@
 				</p>
 				<p>
 					Scores from other sites come from
-					<a href="https://mdblist.com" target="_blank" rel="noreferrer noopener">MDBList</a>, and
-					title logos TMDB lacks from
-					<a href="https://fanart.tv" target="_blank" rel="noreferrer noopener">fanart.tv</a>.
+					<a href="https://mdblist.com" target="_blank" rel="noreferrer noopener">MDBList</a>.
+					Comics, their issues and universes come from
+					<a href="https://metron.cloud" target="_blank" rel="noreferrer noopener">Metron</a>,
+					shared under
+					<a
+						href="https://creativecommons.org/licenses/by-sa/4.0/"
+						target="_blank"
+						rel="noreferrer noopener">CC BY-SA 4.0</a
+					>.
 				</p>
 			</div>
 		</section>

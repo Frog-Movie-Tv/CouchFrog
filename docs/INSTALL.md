@@ -44,7 +44,7 @@ described in `.env.example`:
 | Setting                                    | What it adds                                                                                           |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `MDBLIST_API_KEY`                          | IMDb, Rotten Tomatoes, Metacritic and other scores on title pages ([free key](https://mdblist.com/preferences)) |
-| `FANART_API_KEY`                           | Title logos TMDB has none of, mostly anime ([free key](https://fanart.tv/get-an-api-key/))             |
+| `METRON_API_KEY`                           | Comics: every series, its issues and its universe ([free account](https://metron.cloud))               |
 | `FROG_ADMIN_USERNAME`, `FROG_ADMIN_PASSWORD` | The first account, made at start-up; leave blank to make it on the setup screen instead              |
 | `SMTP_URL`, `MAIL_FROM`                    | Confirmation links for new accounts, and notifications by email                                       |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`   | Cloudflare Turnstile on sign-up                                                                        |
