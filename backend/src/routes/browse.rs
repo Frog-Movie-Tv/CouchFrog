@@ -250,8 +250,12 @@ pub async fn books(
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
     if crate::hardcover::enabled(&state) {
         match from_hardcover(&state, user_id, term, kept_only).await {
-            Some(found) => return Ok(Json(json!({ "books": found }))),
-            None if kept_only => {
+            Hardcover::Found(found) => return Ok(Json(json!({ "books": found }))),
+            // Hardcover is still looking: its answer is kept as it comes, and
+            // the page asks again. Open Library's list in its place was the
+            // weaker answer, and the page settled on it.
+            Hardcover::Slow => return Ok(Json(json!({ "books": [], "pending": true }))),
+            Hardcover::Unanswered if kept_only => {
                 // Hardcover not yet asked about this name: nothing stands in
                 // for it while someone types, and the page asks again. Open
                 // Library's kept books used to, and a list of its records
@@ -265,7 +269,7 @@ pub async fn books(
                     return Ok(Json(json!({ "books": [], "pending": true })));
                 }
             }
-            None => {}
+            Hardcover::Unanswered => {}
         }
     }
     let (found, pending) = books_for(&state, user_id, term, &q).await?;
@@ -376,17 +380,42 @@ async fn respelled(
 /// no answer within `BOOKS_WAIT`;
 /// a slow search goes on behind and is kept for the next ask. With
 /// `kept_only` Hardcover is not asked, only last week's answer read.
-async fn from_hardcover(
+/// What Hardcover says about a book search.
+enum Hardcover {
+    /// Its books, none included when all it had were comics or manga.
+    Found(Vec<SearchItem>),
+    /// Still asking after `BOOKS_WAIT`; the search finishes behind.
+    Slow,
+    /// Not asked yet (`kept`), failed, or knew nothing of the name: Open
+    /// Library answers.
+    Unanswered,
+}
+
+async fn from_hardcover(state: &AppState, user_id: i64, term: &str, kept_only: bool) -> Hardcover {
+    match hardcover_books(state, user_id, term, kept_only).await {
+        Ok(Some(found)) => Hardcover::Found(found),
+        Ok(None) => Hardcover::Unanswered,
+        Err(Slow) => Hardcover::Slow,
+    }
+}
+
+/// Hardcover took longer than `BOOKS_WAIT`.
+struct Slow;
+
+async fn hardcover_books(
     state: &AppState,
     user_id: i64,
     term: &str,
     kept_only: bool,
-) -> Option<Vec<SearchItem>> {
+) -> Result<Option<Vec<SearchItem>>, Slow> {
     let (docs, named) = if kept_only {
-        let docs = crate::hardcover::kept_search(state, term)
+        let Some(docs) = crate::hardcover::kept_search(state, term)
             .await
             .ok()
-            .flatten()?;
+            .flatten()
+        else {
+            return Ok(None);
+        };
         (docs, None)
     } else {
         let (owned, typed) = (state.clone(), term.to_string());
@@ -400,15 +429,15 @@ async fn from_hardcover(
             Ok(Ok(Ok(docs))) => (docs, named),
             Ok(Ok(Err(e))) => {
                 tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
-                return None;
+                return Ok(None);
             }
             Ok(Err(e)) => {
                 tracing::warn!(error = %e, "Hardcover search stopped");
-                return None;
+                return Ok(None);
             }
             Err(_) => {
-                tracing::info!("Hardcover search slow; Open Library is asked");
-                return None;
+                tracing::info!("Hardcover search slow; the page asks again");
+                return Err(Slow);
             }
         }
     };
@@ -440,14 +469,14 @@ async fn from_hardcover(
         Ok(found) => found,
         Err(e) => {
             tracing::warn!(error = %e, "Hardcover's books not listed");
-            return None;
+            return Ok(None);
         }
     };
     crate::ranking::without_little_read(&mut found, term);
     // A name Hardcover knows nothing of is asked of Open Library. One whose
     // answers were all a manga's volumes or comics is answered as none:
     // Open Library would only bring them back under Books.
-    (!found.is_empty() || !docs.is_empty()).then_some(found)
+    Ok((!found.is_empty() || !docs.is_empty()).then_some(found))
 }
 
 /// Comics by name, from Metron, one card per series (`crate::metron`).

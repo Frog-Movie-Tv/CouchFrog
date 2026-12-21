@@ -53,14 +53,21 @@ pub fn listable(series: &Value) -> bool {
 /// A series' name without the year Metron writes after it:
 /// "Ultimate Spider-Man (2000)" is "Ultimate Spider-Man".
 pub fn bare_name(name: &str) -> &str {
-    let name = name.trim();
+    let mut name = name.trim();
     if let Some(open) = name.rfind(" (") {
         let inside = &name[open + 2..];
         if inside.len() == 5
             && inside.ends_with(')')
             && inside[..4].chars().all(|c| c.is_ascii_digit())
         {
-            return name[..open].trim_end();
+            name = name[..open].trim_end();
+        }
+    }
+    // "Persepolis GN (2003)", "Saga TPB": Metron's mark for the form, not
+    // the name.
+    for form in [" GN", " OGN", " TPB", " HC"] {
+        if let Some(bare) = name.strip_suffix(form).filter(|b| !b.trim().is_empty()) {
+            name = bare.trim_end();
         }
     }
     name
@@ -351,6 +358,17 @@ pub fn universe_order(found: &Value, here: i64) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_name_loses_its_year_and_its_form() {
+        assert_eq!(bare_name("Persepolis GN (2003)"), "Persepolis");
+        assert_eq!(
+            bare_name("Ultimate Spider-Man (2000)"),
+            "Ultimate Spider-Man"
+        );
+        assert_eq!(bare_name("Blankets GN"), "Blankets");
+        assert_eq!(bare_name("HC"), "HC");
+    }
     use super::*;
 
     fn series(id: i64, name: &str, kind: &str, year: i64, issues: i64) -> Value {

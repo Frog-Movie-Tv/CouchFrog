@@ -26,23 +26,21 @@ use serde_json::Value;
 
 use crate::text;
 
-/// What Hardcover's book search is narrowed to (a Typesense filter): not a
-/// graphic or light novel, and filed under no comics or manga genre. A novel
-/// readers also filed under "Comics" (Lem's *The Invincible*) is lost with
-/// them; the owners chose none of the others over that one.
-pub const BOOKS_ONLY: &str = "book_category_id:!=[4,10] && genres:!=[`Comics`,`Graphic Novels`,\
-`Comics & Graphic Novels`,`Manga`,`Manhwa`,`Manhua`,`Light Novel`,`Light Novels`,`Webtoon`,\
-`Graphic Novels & Comics`]";
+/// What Hardcover's book search is narrowed to (a Typesense filter): not
+/// filed as a graphic novel or a light novel. Genres are read here instead
+/// (`kind`), never in the filter: readers file famous novels under
+/// "Comics" too (The Giver, Sapiens, Goodnight Moon, all lost to a genre
+/// filter in 2026-12), and `kind` keeps a book with an audiobook and
+/// nobody who drew it as prose.
+pub const BOOKS_ONLY: &str = "book_category_id:!=[4,10]";
 
-/// Hardcover's category for a graphic novel, and for a light novel.
-/// The other side of `BOOKS_ONLY`: what Hardcover files as comics, manga
-/// or light novels. Asked beside a book search, its series say which books
+/// The other side of `BOOKS_ONLY`: what Hardcover files as graphic or
+/// light novels. Asked beside a book search, its series say which books
 /// belong to a comic: Hardcover files Saga's third volume and Maus II as
 /// plain books and their series' other volumes as graphic novels.
-pub const DRAWN_ONLY: &str = "book_category_id:=[4,10] || genres:=[`Comics`,`Graphic Novels`,\
-`Comics & Graphic Novels`,`Manga`,`Manhwa`,`Manhua`,`Light Novel`,`Light Novels`,`Webtoon`,\
-`Graphic Novels & Comics`]";
+pub const DRAWN_ONLY: &str = "book_category_id:=[4,10]";
 
+/// Hardcover's category for a graphic novel, and for a light novel.
 const GRAPHIC_NOVEL: i64 = 4;
 const LIGHT_NOVEL: i64 = 10;
 
@@ -232,7 +230,11 @@ pub fn kind(hit: &Hit<'_>) -> Kind {
     if !filed {
         return Kind::Prose;
     }
-    let drawn = roles.iter().any(|r| DRAWN.iter().any(|d| r.contains(d)));
+    // A picture book has an illustrator and an audiobook (Goodnight Moon,
+    // which readers also file under "Comics"); a comic's artist draws it.
+    let drawn = roles
+        .iter()
+        .any(|r| DRAWN.iter().any(|d| r.contains(d)) && !r.contains("illustrat"));
     if hit.audiobook && !drawn {
         Kind::Prose
     } else {
@@ -303,10 +305,17 @@ mod tests {
         assert_eq!(kind(&lem), Kind::Prose);
         // Somebody drew it, or Hardcover calls it a graphic novel.
         let drawn = Hit {
-            roles: vec!["Author", "Illustrator"],
+            roles: vec!["Writer", "Penciller"],
             ..lem.clone()
         };
         assert_eq!(kind(&drawn), Kind::Comic);
+        // A picture book's illustrator, with an audiobook, is no comic:
+        // Goodnight Moon is filed under "Comics" by its readers too.
+        let picture_book = Hit {
+            roles: vec!["Author", "Illustrator"],
+            ..lem.clone()
+        };
+        assert_eq!(kind(&picture_book), Kind::Prose);
         let categorised = Hit {
             category: Some(GRAPHIC_NOVEL),
             ..lem.clone()

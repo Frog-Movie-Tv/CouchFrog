@@ -824,6 +824,18 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
         let own_book = series.is_none() && b.popularity.unwrap_or(0.0) >= READ_AS_A_BOOK;
+        // A book filed in a listed manga's series, or one named for it
+        // ("Solo Leveling (14-Books Novel)"), is that manga's novel: AniList
+        // lists it under Manga. A book well older than the manga stays.
+        let in_its_series = b.series.iter().any(|s| {
+            let filed = plain(&s.name);
+            manga_names
+                .iter()
+                .any(|m| (filed == *m || filed.starts_with(&format!("{m} "))) && !is_source(b, m))
+        });
+        if in_its_series {
+            return false;
+        }
         if manga_names.contains(&whole) && !is_source(b, &whole) && !own_book {
             return false;
         }

@@ -232,6 +232,21 @@ fn audio_drama(name: &str) -> bool {
     name.contains("dramatized adaptation")
         || name.contains("dramatised adaptation")
         || name.contains("full cast")
+        || name.contains("audible original")
+        || name.contains("audio drama")
+}
+
+/// Whether a book is someone else's summary of a book: "Sapiens" by "Book
+/// Summary", "The Body Keeps the Score" by "Summary Station".
+fn a_summary(name: &str, authors: &[String]) -> bool {
+    let says = |t: &str| {
+        let words = crate::text::words(t);
+        words.iter().any(|w| w == "summary" || w == "summaries")
+    };
+    authors.iter().any(|a| says(a))
+        || crate::text::words(name)
+            .first()
+            .is_some_and(|w| w == "summary")
 }
 
 /// A series' books in reading order, one for each place in it. Hardcover
@@ -363,8 +378,17 @@ pub fn as_item(doc: &Value) -> Option<Value> {
     // audio drama of one, which Hardcover lists beside it, is not the book.
     let left_out = if doc["compilation"].as_bool() == Some(true) {
         Some(crate::literature::Why::Set)
-    } else if doc["title"].as_str().is_some_and(audio_drama) {
+    } else if doc["title"].as_str().is_some_and(audio_drama)
+        || doc["series_names"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(audio_drama)
+    {
         Some(crate::literature::Why::NotABook)
+    } else if a_summary(&name, &authors) {
+        Some(crate::literature::Why::Companion)
     } else {
         crate::literature::judge(&as_book(doc, &genres))
     };
@@ -401,7 +425,7 @@ pub fn series_asked(docs: &[Value], term: &str) -> Option<i64> {
         .filter(|doc| doc["compilation"].as_bool() != Some(true) && forms::is_book(doc))
         .filter_map(|doc| {
             let series = &doc["featured_series"]["series"];
-            let name = series["name"].as_str()?;
+            let name = series["name"].as_str().filter(|n| !audio_drama(n))?;
             let close = crate::ranking::names(name, term);
             (close <= crate::text::Closeness::Starts
                 && series["primary_books_count"].as_i64().unwrap_or(0) >= 2)
@@ -421,7 +445,7 @@ pub fn series_asked(docs: &[Value], term: &str) -> Option<i64> {
 /// page. Each carries the series and its place, so they list in order.
 pub fn series_listed(data: &Value) -> Vec<SearchItem> {
     let series = &data["series"][0];
-    let Some(series_name) = series["name"].as_str() else {
+    let Some(series_name) = series["name"].as_str().filter(|n| !audio_drama(n)) else {
         return Vec::new();
     };
     let mut out: Vec<(f64, i64, Value)> = Vec::new();
@@ -686,7 +710,7 @@ const SERIES: &str = "query FrogSeries($id: Int!) {
 }";
 
 fn search_key(term: &str) -> String {
-    format!("search:3:{term}")
+    format!("search:4:{term}")
 }
 
 fn series_key(id: i64) -> String {
