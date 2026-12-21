@@ -112,7 +112,20 @@ pub fn work_named(term: &str) -> String {
 
 /// `typed` is `words` of the query.
 pub fn closeness(name: &str, typed: &[String]) -> Closeness {
-    let have = words(name);
+    let as_split = closeness_of(words(name), typed);
+    // "Omniscient Reader's Viewpoint" typed without its apostrophe: the
+    // name read with "reader's" as one word, "readers", answers too.
+    if as_split != Closeness::Exact && name.contains(['\'', '\u{2019}']) {
+        let joined: String = name
+            .chars()
+            .filter(|c| !matches!(c, '\'' | '\u{2019}'))
+            .collect();
+        return as_split.min(closeness_of(words(&joined), typed));
+    }
+    as_split
+}
+
+fn closeness_of(have: Vec<String>, typed: &[String]) -> Closeness {
     if typed.is_empty() {
         return Closeness::Loose;
     }
@@ -141,6 +154,20 @@ pub fn closeness(name: &str, typed: &[String]) -> Closeness {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_name_answers_without_its_apostrophe() {
+        let typed = words("omniscient readers viewpoint");
+        assert_eq!(
+            closeness("Omniscient Reader\u{2019}s Viewpoint", &typed),
+            Closeness::Exact
+        );
+        let typed = words("enders game");
+        assert_eq!(closeness("Ender's Game", &typed), Closeness::Exact);
+        let typed = words("ender's game");
+        assert_eq!(closeness("Ender's Game", &typed), Closeness::Exact);
+    }
+
     use super::*;
 
     #[test]

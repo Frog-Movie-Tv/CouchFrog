@@ -65,6 +65,29 @@ const FEATURE_MINUTES: i64 = 45;
 /// The relations that make the main line.
 const LINE: &[&str] = &["PREQUEL", "SEQUEL"];
 
+/// Whether a work is a series: TV, a short TV run or a web series.
+fn a_series(w: &Work) -> bool {
+    matches!(w.format.as_deref(), Some("TV" | "TV_SHORT" | "ONA"))
+}
+
+/// A single episode AniList files as an alternative of one series and as
+/// the prequel or sequel of another: Steins;Gate's 23β, the other ending
+/// that Steins;Gate 0 follows. It joins the two lines, so each is in the
+/// other's order and Steins;Gate is never a spin-off of its own sequel.
+fn bridge(node: &Node) -> bool {
+    let one_episode = matches!(node.work.format.as_deref(), Some("OVA" | "SPECIAL" | "ONA"))
+        && node.episodes.is_none_or(|n| n <= 1);
+    one_episode
+        && node
+            .edges
+            .iter()
+            .any(|(r, w)| r == "ALTERNATIVE" && w.is_anime() && a_series(w))
+        && node
+            .edges
+            .iter()
+            .any(|(r, w)| LINE.contains(&r.as_str()) && w.is_anime())
+}
+
 /// What a relation off the main line makes of the anime at its other end.
 fn extra_role(relation: &str) -> Option<(Role, Option<&'static str>)> {
     Some(match relation {
@@ -177,8 +200,29 @@ pub fn walk(start: i64, nodes: &HashMap<i64, Node>, give_up: bool) -> Walk {
             capped = true;
             continue;
         }
+        let bridging = bridge(node);
         for (relation, other) in &node.edges {
-            if LINE.contains(&relation.as_str()) && other.is_anime() && !seen.contains(&other.id) {
+            if !other.is_anime() || seen.contains(&other.id) {
+                continue;
+            }
+            let on_the_line = LINE.contains(&relation.as_str())
+                || (relation == "ALTERNATIVE" && bridging && a_series(other))
+                || (relation == "ALTERNATIVE" && a_series(&node.work) && {
+                    // An alternative episode of this series may bridge to
+                    // another line: it has to be read to know.
+                    match nodes.get(&other.id) {
+                        Some(n) => bridge(n),
+                        None => {
+                            if !give_up
+                                && matches!(other.format.as_deref(), Some("OVA" | "SPECIAL"))
+                            {
+                                need.push(other.id);
+                            }
+                            false
+                        }
+                    }
+                });
+            if on_the_line {
                 stubs.entry(other.id).or_insert_with(|| other.clone());
                 queue.push_back((other.id, depth + 1));
             }
@@ -442,6 +486,31 @@ mod tests {
             Walk::Done(found) => found,
             Walk::Need(ids) => panic!("still needs {ids:?}"),
         }
+    }
+
+    #[test]
+    fn an_other_ending_joins_two_series_in_one_order() {
+        // Steins;Gate (1), its 2012 OVA (2), the 23β episode (3) that is an
+        // alternative of 1 and the prequel of Steins;Gate 0 (4).
+        let g = graph(&[
+            (1, "TV", "2011-04-06", &[("SEQUEL", 2), ("ALTERNATIVE", 3)]),
+            (2, "OVA", "2012-02-22", &[("PREQUEL", 1)]),
+            (3, "OVA", "2015-06-24", &[("ALTERNATIVE", 1), ("SEQUEL", 4)]),
+            (4, "TV", "2018-04-12", &[("PREQUEL", 3)]),
+        ]);
+        for start in [1, 4] {
+            let found = done(walk(start, &g, false));
+            let ids: Vec<i64> = found.line.iter().map(|(w, _)| w.id).collect();
+            assert_eq!(ids, [1, 2, 3, 4], "from {start}");
+        }
+        // An alternative telling with no line of its own stays an extra.
+        let g = graph(&[
+            (1, "TV", "2011-04-06", &[("ALTERNATIVE", 5)]),
+            (5, "OVA", "2014-01-01", &[("ALTERNATIVE", 1)]),
+        ]);
+        let found = done(walk(1, &g, false));
+        assert_eq!(found.line.len(), 1);
+        assert_eq!(found.extras.len(), 1);
     }
 
     #[test]

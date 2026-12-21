@@ -446,12 +446,20 @@ fn screen(g: &Gathered) -> Outcome {
             // A spin-off told another way (the cartoons of Ghostbusters) is
             // an extra; one told the same way (Better Call Saul, El Camino)
             // carries the story on.
-            let role = if spun.contains(k) && s.animated != seed_animated {
+            let role = if s.short && *k != seed {
+                // A short (Doc Brown Saves the World, a ride's film) is an
+                // extra of the chain, never a numbered part of it.
+                Role::Special
+            } else if spun.contains(k) && s.animated != seed_animated {
                 Role::SpinOff
             } else {
                 Role::Main
             };
-            entries.push(screen_entry(g, s, role));
+            let mut e = screen_entry(g, s, role);
+            if role == Role::Special {
+                e.note = Some("Short".into());
+            }
+            entries.push(e);
         }
     }
     let first = entries.iter().filter_map(|e| e.date.clone()).min();
