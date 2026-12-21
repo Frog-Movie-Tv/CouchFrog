@@ -57,6 +57,7 @@
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { recommendTitle } from '#lib/recommend';
+	import { session } from '#lib/session.svelte';
 	import { watchedFilmWith, watchShowWith, withLine } from '#lib/together';
 	import type {
 		Companion,
@@ -667,6 +668,16 @@
 		}
 	}
 
+	/**
+	 * Share is telling someone here about it: the people picker. A visitor,
+	 * who has nobody to tell, gets the system's share sheet or the link.
+	 */
+	function shareIt() {
+		if (!item) return;
+		if (session.authenticated) return void recommendTitle(item);
+		void share();
+	}
+
 	/** The system's own share sheet where there is one, else the link is copied. */
 	async function share() {
 		if (!item) return;
@@ -759,9 +770,9 @@
 	const orderOpen = $derived(!!page.state.watchOrder && !!franchise);
 	/**
 	 * A title with a part before or after it says so under its buttons
-	 * (`PartsStrip`). On a chain that strip is the card's three entries, so
-	 * the card under the synopsis is left out; a universe keeps its card,
-	 * which lists more than the nearest two.
+	 * (`PartsStrip`), and that strip is the page's one watch order: its
+	 * Whole order opens the rest. The card under the synopsis is only for a
+	 * title the strip has nothing to say about (an extra, a title alone).
 	 */
 	const hasParts = $derived(!!franchise && !!partsAround(franchise));
 	/** The whole order is its own chunk, fetched when it is first opened. */
@@ -895,8 +906,8 @@
 				run: sayWith
 			});
 		}
-		if (reachable.recommend) {
-			out.push({ label: 'Recommend', icon: 'share', run: () => recommendTitle(t) });
+		if (session.authenticated) {
+			out.push({ label: 'Recommend to…', icon: 'share', run: () => recommendTitle(t) });
 		}
 		// A phone draws no shelf or note button: they are lines here.
 		if (phone.current) {
@@ -911,6 +922,9 @@
 				icon: 'pencil',
 				run: () => void setTimeout(openNote, 0)
 			});
+		}
+		if (typeof navigator.share === 'function') {
+			out.push({ label: 'Share elsewhere…', icon: 'external', run: share });
 		}
 		out.push({ label: 'Copy link', icon: 'link', run: copyLink });
 		return out;
@@ -1673,7 +1687,7 @@
 					</a>
 					<span class="hero-top-end">
 						{#if !isReading(item.kind)}
-							<button class="btn icon over" title="Share" aria-label="Share" onclick={share}>
+							<button class="btn icon over" title="Share" aria-label="Share" onclick={shareIt}>
 								<Icon name="share" size={20} />
 							</button>
 						{/if}
@@ -1828,7 +1842,7 @@
 								<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
 								{@render noteButton()}
 								{#if !isReading(item.kind)}
-									<button class="btn icon" title="Share" aria-label="Share" onclick={share}>
+									<button class="btn icon" title="Share" aria-label="Share" onclick={shareIt}>
 										<Icon name="share" size={20} />
 									</button>
 								{/if}
@@ -1937,7 +1951,7 @@
 			{/if}
 
 			<Later>
-				{#if franchise && !(hasParts && franchise.shape === 'chain')}
+				{#if franchise && !hasParts}
 					<WatchOrderCard {franchise} onopen={openOrder} />
 				{/if}
 

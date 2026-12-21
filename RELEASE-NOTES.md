@@ -171,6 +171,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   buttons.
 - Swiping between events on Home no longer moves the tab bar.
 - Firefox's console stays quiet on a title with a trailer.
+- Share on a title recommends it to someone here; the system's share sheet
+  and Copy link stay in the "…" menu.
+- A title's watch order shows once, beside its buttons, with the whole
+  order a press away.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 
