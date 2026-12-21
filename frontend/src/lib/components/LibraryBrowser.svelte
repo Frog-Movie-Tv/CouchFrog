@@ -1043,7 +1043,12 @@
 			{#each items as item (item.id)}
 				{@const next = editing ? null : nextOf(item)}
 				<li class:on={picked.has(item.id)}>
-					<a href={titleHref(item)} use:contextMenu={menuOf(item)} {...pickable(item.id)}>
+					<a
+						href={titleHref(item)}
+						title={item.name}
+						use:contextMenu={menuOf(item)}
+						{...pickable(item.id)}
+					>
 						{@render tick(item.id)}
 						<span class="thumb" class:read={isReading(item.kind)}>
 							{#if item.poster_path}

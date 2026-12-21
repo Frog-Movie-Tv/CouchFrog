@@ -93,7 +93,9 @@ export function anchorTo(
 			return;
 		}
 		node.style.minWidth = `${Math.round(Math.min(a.width, window.innerWidth - 2 * pad))}px`;
-		const r = node.getBoundingClientRect();
+		// Its laid-out size: a pop-up grows in as it opens, and measured
+		// mid-growth it read narrower and stood past the screen's edge.
+		const r = { width: node.offsetWidth, height: node.offsetHeight };
 		const left = Math.min(
 			Math.max(pad, a.right - r.width),
 			Math.max(pad, window.innerWidth - pad - r.width)
@@ -184,7 +186,7 @@ export function besidePress(node: HTMLElement) {
 		node.style.inset = 'auto';
 		node.style.margin = '0';
 		node.style.maxHeight = `${Math.floor(foot - head)}px`;
-		const r = node.getBoundingClientRect();
+		const r = { width: node.offsetWidth, height: node.offsetHeight };
 		const left = Math.min(Math.max(pad, from.left), Math.max(pad, innerWidth - pad - r.width));
 		let top = from.bottom + gap;
 		if (top + r.height > foot) top = from.top - gap - r.height;
@@ -241,7 +243,7 @@ export function dropFrom(
 		const above = a.top - gap - head;
 		const up = natural > below && above > below;
 		const height = Math.min(natural, up ? above : below);
-		const width = node.getBoundingClientRect().width;
+		const width = node.offsetWidth;
 		const left = Math.min(Math.max(pad, a.left), window.innerWidth - pad - width);
 		node.style.maxHeight = `${Math.floor(height)}px`;
 		node.style.left = `${Math.round(Math.max(pad, left))}px`;

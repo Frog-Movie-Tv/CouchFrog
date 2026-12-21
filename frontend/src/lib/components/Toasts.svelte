@@ -8,9 +8,16 @@
 		toasts.dismiss(toast.id);
 		await toast.action?.run();
 	}
+
+	// How tall the stack stands, for what shares its place (BadgeCard): a
+	// celebration drawn over a toast kept Undo from being pressed.
+	let tall = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty('--toasts-tall', tall ? `${tall + 8}px` : '0px');
+	});
 </script>
 
-<div class="stack" role="region" aria-label="Notifications">
+<div class="stack" role="region" aria-label="Notifications" bind:clientHeight={tall}>
 	{#each toasts.items as toast (toast.id)}
 		<div
 			class="toast"

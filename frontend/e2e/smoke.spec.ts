@@ -244,7 +244,12 @@ test('keyboard hints only show where there is a keyboard', async ({ page, isMobi
 	await signIn(page);
 	await page.goto('/');
 	const palette = page.getByRole('dialog', { name: 'Command palette' });
-	await page.getByRole('button', { name: 'Search and commands' }).click();
+	// A phone has no top bar: its palette opens only from a keyboard.
+	if (isMobile) {
+		// The keys are heard once the app has drawn.
+		await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+		await page.keyboard.press('Control+k');
+	} else await page.getByRole('button', { name: 'Search and commands' }).click();
 	await expect(palette).toBeVisible();
 
 	const hints = palette.locator('kbd:visible');
@@ -295,6 +300,11 @@ test("the what's new page lists the current release", async ({ page }) => {
 test('the importer offers every supported source and both exports', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/import');
+
+	// A phone lists six and keeps the rest behind "3 more".
+	await expect(page.getByRole('button', { name: 'MyAnimeList', exact: true })).toBeVisible();
+	const more = page.getByRole('button', { name: /^\d+ more$/ });
+	if (await more.isVisible()) await more.click();
 
 	for (const source of [
 		'MyAnimeList',
@@ -360,7 +370,14 @@ test('the about page credits its sources', async ({ page }) => {
 	const codename = releases.find((r) => r.version === version)?.codename;
 	expect(codename).toBeTruthy();
 	await expect(page.getByText(`Version ${version} · ${codename}`)).toBeVisible();
+	// A phone folds each part behind its name, one open at a time.
+	const unfold = async (part: string) => {
+		const toggle = page.getByRole('button', { name: part, exact: true });
+		if (await toggle.isVisible()) await toggle.click();
+	};
+	await unfold('Data');
 	await expect(page.getByRole('link', { name: /TMDB/ }).first()).toBeVisible();
+	await unfold('Built with');
 	await expect(page.getByRole('link', { name: /Phosphor/ })).toBeVisible();
 });
 
@@ -541,14 +558,20 @@ test('a search survives a trip to another page and back', async ({ page }) => {
 	await expect(page.getByLabel('Search', { exact: true })).toHaveValue('heat');
 });
 
-test('Back from a title opened by a click lands on the same search', async ({ page }) => {
+test('Back from a title opened by a click lands on the same search', async ({ page, isMobile }) => {
 	await signIn(page);
 	await page.goto('/search');
 	await page.getByLabel('Search', { exact: true }).fill('heat');
 	await expect(page).toHaveURL(/\/search\?q=heat$/);
 
 	// A link, not page.goto: a full reload never met this.
-	await page.locator('a.brand').first().click();
+	// A phone has no top bar: its way home is the Home tab.
+	if (isMobile) {
+		await page
+			.getByRole('navigation', { name: 'Sections' })
+			.getByRole('link', { name: 'Home' })
+			.click();
+	} else await page.locator('a.brand').first().click();
 	await expect(page).toHaveURL('/');
 	await page.goBack();
 	await expect(page).toHaveURL(/\/search\?q=heat$/);
@@ -635,9 +658,12 @@ async function filters(page: Page, act: (at: Page) => Promise<void>) {
 const dropdown = (at: Page, label: string) =>
 	at.getByRole('button', { name: new RegExp(`^${label}(:|$)`) });
 
+// A phone has the statuses on the page and again in the open sheet, which
+// comes last and is the one in reach while it is open.
 const statusChip = (page: Page, name: RegExp) =>
-	page.getByRole('group', { name: 'Status filter' }).getByRole('button', { name });
-const titles = (page: Page) => page.locator('.grid a.poster');
+	page.getByRole('group', { name: 'Status filter' }).last().getByRole('button', { name });
+/** The library's titles: cards on a computer, rows on a phone. */
+const titles = (page: Page) => page.locator('.grid a.poster, ul.rows > li > a');
 
 test('the rating deck takes a slid score, skips, and takes both back', async ({
 	page,
@@ -1055,10 +1081,11 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 	expect(wide.scroll).toBe(wide.client);
 	if (isMobile) {
 		// Beside the row pressed in the "…" menu, never in the screen's corner
-		// and never under the tab bar.
+		// and never under the tab bar, where a page keeps one: a title's page
+		// has its own buttons there instead.
 		expect(box.y).toBeGreaterThan(100);
-		const tabs = (await page.locator("nav.tabs[aria-label='Sections']").boundingBox())!;
-		expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
+		const tabs = await page.locator("nav.tabs[aria-label='Sections']").boundingBox();
+		if (tabs) expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
 	}
 	await expect(page.getByRole('menuitemcheckbox', { name: 'Comfort' })).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -1176,6 +1203,16 @@ test('a title whose provider repeats itself still opens', async ({ page }) => {
 	expect(crashes).toEqual([]);
 });
 
+/** Into edit mode: Edit on a computer, Select titles in the library's "…" on a phone. */
+async function editLibrary(page: Page) {
+	if ((page.viewportSize()?.width ?? 1280) > 760) {
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		return;
+	}
+	await page.getByRole('button', { name: 'Library options' }).click();
+	await page.getByRole('menuitem', { name: 'Select titles' }).click();
+}
+
 test('edit mode ticks titles in every view instead of opening them', async ({
 	page,
 	isMobile
@@ -1184,7 +1221,7 @@ test('edit mode ticks titles in every view instead of opening them', async ({
 	seedLibrary(testInfo.project.name);
 	const saved = await (await page.request.get('/api/settings')).json();
 	const views = [
-		{ card: 'poster', first: '.grid a.poster' },
+		{ card: 'poster', first: '.grid a.poster, ul.rows > li > a' },
 		{ card: 'landscape', first: 'a.land' },
 		{ card: 'list', first: '.list a' },
 		{ card: 'compact', first: 'tbody a' }
@@ -1192,7 +1229,7 @@ test('edit mode ticks titles in every view instead of opening them', async ({
 	for (const { card, first } of views) {
 		await page.request.put('/api/settings', { data: { ...saved, cardStyle: card } });
 		await page.goto('/library');
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await editLibrary(page);
 		await page.locator(first).first().click();
 		await expect(page, `${card} stays on the list`).toHaveURL('/library');
 		await expect(page.getByText('1 selected')).toBeVisible();
@@ -1208,7 +1245,7 @@ test('edit mode ticks titles in every view instead of opening them', async ({
 
 	// Select all covers what the filters show, not the whole library.
 	await page.goto('/library?kind=movie');
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await editLibrary(page);
 	await page.getByRole('button', { name: 'Select all' }).click();
 	await expect(page.getByText('2 selected')).toBeVisible();
 
@@ -1233,7 +1270,7 @@ test('removing many titles is one request, and undo brings back every field', as
 		answer.items.find((i) => i.id === 9102)?.entry;
 
 	await page.goto('/library');
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await editLibrary(page);
 	await page.getByRole('button', { name: 'Select all' }).click();
 
 	const sent: string[] = [];
@@ -1256,7 +1293,7 @@ test('marking many titles watched asks nothing and records today', async ({ page
 	await signIn(page);
 	seedLibrary(testInfo.project.name);
 	await page.goto('/library?kind=movie');
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await editLibrary(page);
 	await page.getByRole('button', { name: 'Select all' }).click();
 	await page.getByRole('button', { name: 'Watched', exact: true }).click();
 	await expect(page.getByText('Marked 2 titles watched')).toBeVisible();
@@ -1497,9 +1534,10 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 	await menu.getByRole('menuitemcheckbox', { name: 'Watching' }).click();
 	await expect(page.getByText('Moved Alien to Watching')).toBeVisible();
 	await expect(menu).toHaveCount(0);
-	await expect(first.getByText('Watching', { exact: true })).toBeVisible();
+	// A card says it on its cover and in its line, a phone's row in its line.
+	await expect(first.getByText(/Watching$/).first()).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(first.getByText('Completed', { exact: true })).toBeVisible();
+	await expect(first.getByText(/Completed$/).first()).toBeVisible();
 
 	// Escape closes it without doing anything.
 	await open();
@@ -1515,14 +1553,23 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 	clearLibrary(testInfo.project.name);
 });
 
-test('the next account on this device starts from its own preferences', async ({ page }) => {
+test('the next account on this device starts from its own preferences', async ({
+	page,
+	isMobile
+}) => {
 	await signIn(page);
 	await page.goto('/settings#appearance');
 	await page.getByRole('button', { name: /^Glass Light$/ }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass-light');
 
-	await page.getByRole('button', { name: /^Account:/ }).click();
-	await page.getByRole('menuitem', { name: 'Switch account' }).click();
+	if (isMobile) {
+		// A phone has no account menu: its way out is Settings' Sign out.
+		await page.goto('/settings#data');
+		await page.getByRole('button', { name: 'Sign out' }).click();
+	} else {
+		await page.getByRole('button', { name: /^Account:/ }).click();
+		await page.getByRole('menuitem', { name: 'Switch account' }).click();
+	}
 	await expect(page).toHaveURL(/\/login/);
 
 	// Signing up is the other way a second account arrives on a device. An
@@ -1897,7 +1944,8 @@ test('renaming yourself shows at once, everywhere', async ({
 	browser,
 	playwright,
 	baseURL,
-	page
+	page,
+	isMobile
 }) => {
 	await signIn(page);
 	const stamp = Date.now() % 100000;
@@ -1915,10 +1963,19 @@ test('renaming yourself shows at once, everywhere', async ({
 	await row.getByLabel('Current password').fill('another-long-pass');
 	await row.getByRole('button', { name: 'Save username' }).click();
 
-	await expect(tab.getByRole('button', { name: `Account: after${stamp}` })).toBeVisible();
-	await expect(tab.getByText(`after${stamp}`, { exact: true }).first()).toBeVisible();
-	await tab.getByRole('button', { name: `Account: after${stamp}` }).click();
-	await tab.getByRole('menuitem', { name: 'Profile', exact: true }).click();
+	if (isMobile) {
+		// A phone has no account menu: You opens with the profile's card.
+		await expect(tab.getByText('Username changed')).toBeVisible();
+		await tab.getByRole('button', { name: 'You', exact: true }).click();
+		const card = tab.getByRole('menuitem', { name: new RegExp(`^after${stamp}`) });
+		await expect(card).toBeVisible();
+		await card.click();
+	} else {
+		await expect(tab.getByRole('button', { name: `Account: after${stamp}` })).toBeVisible();
+		await expect(tab.getByText(`after${stamp}`, { exact: true }).first()).toBeVisible();
+		await tab.getByRole('button', { name: `Account: after${stamp}` }).click();
+		await tab.getByRole('menuitem', { name: 'Profile', exact: true }).click();
+	}
 	await expect(tab).toHaveURL(`/people/after${stamp}`);
 	await context.close();
 	await them.dispose();
@@ -2631,7 +2688,7 @@ test('a recommendation goes to the one person, who adds it from Notifications', 
 	await expect(card).toBeVisible();
 	await expect(card).toContainText('Season two is the one');
 	// Seen is read: the bell has nothing left to say.
-	await expect(theirs.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+	await expectBell(theirs, 0);
 
 	await card.getByRole('button', { name: 'Add' }).click();
 	await theirs.getByRole('menuitem', { name: 'Watching', exact: true }).click();
@@ -2653,6 +2710,31 @@ test('a recommendation goes to the one person, who adds it from Notifications', 
 	await them.dispose();
 });
 
+/**
+ * The bell says `fresh` are new: the top bar's link on a computer, the line
+ * in You on a phone, which has no top bar. `open` follows it.
+ */
+async function expectBell(page: Page, fresh: number, open = false) {
+	if ((page.viewportSize()?.width ?? 1280) > 760) {
+		const link = page.getByRole('link', {
+			name: fresh ? `Notifications, ${fresh} new` : 'Notifications',
+			exact: true
+		});
+		await expect(link).toBeVisible();
+		if (open) await link.click();
+		return;
+	}
+	const you = page.getByRole('button', { name: 'You', exact: true });
+	await you.click();
+	const line = page.getByRole('menuitem', {
+		name: fresh ? new RegExp(`^Notifications\\s*${fresh}$`) : 'Notifications',
+		exact: true
+	});
+	await expect(line).toBeVisible();
+	if (open) await line.click();
+	else await you.click();
+}
+
 test('the bell counts what is new and hides at nothing', async ({
 	page,
 	playwright,
@@ -2663,7 +2745,7 @@ test('the bell counts what is new and hides at nothing', async ({
 	const { them } = await anotherAccount(page, playwright, baseURL, 'bell');
 	await page.request.post('/api/notifications/read', { data: { ids: [] } });
 	await page.goto('/search');
-	await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+	await expectBell(page, 0);
 
 	// Someone recommends something: on the next look, the bell says so.
 	const account = await (await page.request.get('/api/account')).json();
@@ -2673,11 +2755,9 @@ test('the bell counts what is new and hides at nothing', async ({
 	expect(mihai, 'the owner can be chosen').toBeTruthy();
 	await them.post('/api/t/9402/recommend', { data: { to: [mihai.id] } });
 	await page.reload();
-	await expect(page.getByRole('link', { name: 'Notifications, 1 new' })).toBeVisible();
-
-	await page.getByRole('link', { name: 'Notifications, 1 new' }).click();
+	await expectBell(page, 1, true);
 	await expect(page).toHaveURL('/notifications');
-	await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+	await expectBell(page, 0);
 	await page.request.put('/api/account/profile', { data: { public: account.profile_public } });
 	await them.put('/api/account/profile', { data: { public: false } });
 	await them.dispose();

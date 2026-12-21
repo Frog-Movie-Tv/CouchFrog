@@ -1113,7 +1113,10 @@ part you are about to touch; change it when the code changes.
   (`.you`, `role="menu"`): the profile, then Activity, Stats, People, Rate
   your library, Badges and Events, then Notifications, Settings, Import &
   export, What's new, Administration and About. A tab pressed while it is
-  open closes it, and no tab reads as chosen meanwhile. Shelves left the
+  open closes it, and no tab reads as chosen meanwhile. A phone has no
+  bell and no account menu: You carries a dot while a notification is
+  unread, with the count on its Notifications row, and signing out is
+  Settings → Data's. Shelves left the
   menu for the Library's switch, so the Library tab is the place for
   `/library`, `/bookshelf` and `/shelves`; a saved `navTabs` loses
   `/shelves`, and one still in the old default order takes the new one
@@ -1150,7 +1153,10 @@ part you are about to touch; change it when the code changes.
   last press as well (`besidePress`). A form or a large panel (New shelf,
   the filters, Recommend, sign in, a report) is a centred dialog on a
   computer and a sheet from the foot on a phone (`SHEET_QUERY`; `anchorTo`'s
-  `sheet` leaves a panel to that CSS).
+  `sheet` leaves a panel to that CSS). A pop-up is measured by its
+  laid-out size (`offsetWidth`), never `getBoundingClientRect`: it grows
+  in as it opens, and measured mid-growth a shelf list read narrower and
+  stood 8 px past a phone's edge.
 - **A phone keeps two things docked over the tab bar** (`.search-dock` in
   `routes/search`, `.act-dock` in `routes/t/[id]`; both `z-index` 37, under
   the You menu's 39 and the tabs' 40). Search's field and its filters sit at
@@ -1159,7 +1165,9 @@ part you are about to touch; change it when the code changes.
   (`TrackControls` a second time) come in once the hero's own row has
   scrolled away under the top bar (an `IntersectionObserver` on `.actions`).
   Either sets `--dock-lift` on `<html>`, which `Toasts` and `BadgeCard` add
-  to their foot so a note never covers a dock.
+  to their foot so a note never covers a dock. `Toasts` says how tall its
+  stack stands (`--toasts-tall`), and `BadgeCard` stands over that: a
+  celebration drawn on a toast kept its Undo from being pressed.
 - **A phone lists; a computer shows cards** (`LibraryBrowser.svelte`,
   `TitleRow.svelte`, `ContinueCard.svelte`). Under 760 px your library in
   poster style is rows: a small cover, the name, a line of what is next ("S2

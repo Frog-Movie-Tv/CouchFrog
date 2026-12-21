@@ -125,8 +125,9 @@
 	--page-pad: 80px;
 	/* The top bar's height: pages start under it. A phone has no bar. */
 	--header-h: 68px;
-	/* The one size of a square icon button on a phone, and its place. */
-	--tap: 42px;
+	/* The one size of a square icon button on a phone, and its place: 44,
+	   the least a finger hits surely (the drawing's 42 was under it). */
+	--tap: 44px;
 	/* --poster-size is the Poster size setting; each screen scales it. */
 	--poster-min: var(--poster-size, 132px);
 

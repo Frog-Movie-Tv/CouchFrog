@@ -641,7 +641,8 @@
 			>
 				<Icon name="user" size={22} filled={inMore || moreOpen} />
 				<small>You</small>
-				{#if updated && !tabs.some((t) => t.href === '/settings')}
+				<!-- A phone has no bell: something unread shows here, its count inside. -->
+				{#if inbox.unread || (updated && !tabs.some((t) => t.href === '/settings'))}
 					<i class="dot" aria-hidden="true"></i>
 				{/if}
 			</button>

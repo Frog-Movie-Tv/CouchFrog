@@ -84,7 +84,9 @@
 	.wrap {
 		position: fixed;
 		z-index: 85;
-		bottom: calc(18px + env(safe-area-inset-bottom) + var(--toast-lift, 0px));
+		bottom: calc(
+			18px + env(safe-area-inset-bottom) + var(--toast-lift, 0px) + var(--toasts-tall, 0px)
+		);
 		left: 50%;
 		transform: translateX(-50%);
 		width: min(420px, calc(100vw - 24px));
@@ -289,10 +291,12 @@
 		}
 	}
 
-	/* Over the phone's tab bar, where the toasts stand too. */
+	/* Over the phone's tab bar, and over the toasts that stand there too. */
 	@media (max-width: 760px) {
 		.wrap {
-			bottom: calc(78px + env(safe-area-inset-bottom) + var(--dock-lift, 0px));
+			bottom: calc(
+				78px + env(safe-area-inset-bottom) + var(--dock-lift, 0px) + var(--toasts-tall, 0px)
+			);
 		}
 	}
 </style>

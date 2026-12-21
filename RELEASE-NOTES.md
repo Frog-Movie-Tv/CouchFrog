@@ -64,6 +64,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   switch, and say how many titles they leave.
 - Add to shelf says how many titles each shelf holds.
 - Recommend is in a title's "…" menu.
+- On a phone the You tab carries a dot while a notification is unread.
 - Recommend has its note ready under the names, and its button says how
   many it goes to.
 - On a phone, New shelf, Recommend and a report rise from the foot of the
@@ -100,7 +101,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   open.
 - A profile's Library and Bookshelf tabs keep your place on a phone.
 - The transparency slider in Settings holds still while you drag it.
-- The badge card sits clear of the install tip and the tab bar.
+- The badge card sits clear of the install tip, the tab bar and a note
+  with Undo.
 - Pressing Next episode before the new one starts playing no longer logs
   it as watched in the browser extension.
 - **A book search lists the books people read.** A series' name lists its
