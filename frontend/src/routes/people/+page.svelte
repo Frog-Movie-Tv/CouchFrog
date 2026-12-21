@@ -5,6 +5,7 @@
 	import Badges from '#lib/components/Badges.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
@@ -82,7 +83,18 @@
 
 	const q = $derived(term.trim());
 	const others = $derived(profiles.filter((p) => !p.me));
-	const members = $derived(q.length >= 2 ? (found ?? []) : others);
+	// The chips filter whoever is listed; their counts are over everyone else here.
+	let show = $state<'everyone' | 'following' | 'followers'>('everyone');
+	const followingCount = $derived(others.filter((p) => p.following).length);
+	const followersCount = $derived(others.filter((p) => p.follows_you).length);
+	const pool = $derived(q.length >= 2 ? (found ?? []) : others);
+	const members = $derived(
+		show === 'following'
+			? pool.filter((p) => p.following)
+			: show === 'followers'
+				? pool.filter((p) => p.follows_you)
+				: pool
+	);
 
 	async function toggleFollow(person: PersonSummary) {
 		pending = person.username;
@@ -110,14 +122,14 @@
 </svelte:head>
 
 {#snippet member(person: PersonSummary)}
-	<li>
+	<li class="card">
 		<a class="person" href="/people/{encodeURIComponent(person.username)}">
 			<Avatar
 				src={person.avatar
 					? `/api/profiles/${encodeURIComponent(person.username)}/images/avatar`
 					: null}
 				name={person.username}
-				size={48}
+				size={52}
 			/>
 			<span class="who">
 				<span class="name">
@@ -125,8 +137,7 @@
 					<Badges badges={person.badges ?? []} size={18} still />
 				</span>
 				<span class="faint"
-					>@{person.username}{#if person.follows_you}
-						· Follows you{/if}</span
+					>@{person.username}{person.follows_you ? ' \u00b7 Follows you' : ''}</span
 				>
 			</span>
 		</a>
@@ -136,17 +147,20 @@
 			disabled={pending === person.username}
 			aria-label="{person.following ? 'Unfollow' : 'Follow'} {person.display_name ??
 				person.username}"
-			onclick={() => toggleFollow(person)}>{person.following ? 'Following' : 'Follow'}</button
+			onclick={() => toggleFollow(person)}
 		>
+			<Icon name={person.following ? 'check' : 'plus'} size={16} />
+			{person.following ? 'Following' : 'Follow'}
+		</button>
 	</li>
 {/snippet}
 
 <div class="page">
-	<div class="column">
+	<PhoneHead title="People" back="/" />
+	<div class="top">
 		<h1>People</h1>
-
 		<div class="searchbar">
-			<Icon name="search" size={19} />
+			<Icon name="search" size={18} />
 			<input
 				bind:value={term}
 				placeholder="Search people"
@@ -163,80 +177,102 @@
 				</button>
 			{/if}
 		</div>
+	</div>
 
-		{#if loading}
-			<Spinner label="Loading people" />
-		{:else if failed && !q}
-			<LoadFailed {failed} onretry={loadProfiles} />
-		{:else if !q && others.length === 0}
+	<div class="chips" role="group" aria-label="Show">
+		<button class="chip" class:on={show === 'everyone'} onclick={() => (show = 'everyone')}>
+			Everyone
+		</button>
+		<button class="chip" class:on={show === 'following'} onclick={() => (show = 'following')}>
+			Following {followingCount}
+		</button>
+		<button class="chip" class:on={show === 'followers'} onclick={() => (show = 'followers')}>
+			Follow you {followersCount}
+		</button>
+	</div>
+
+	{#if loading}
+		<Spinner label="Loading people" />
+	{:else if failed && !q}
+		<LoadFailed {failed} onretry={loadProfiles} />
+	{:else if !q && others.length === 0}
+		<Empty
+			art="rest"
+			title="Find your people"
+			hint="Search for someone by name and follow them. What they watch and read shows up in Activity."
+		/>
+	{:else if nobody}
+		<Empty
+			art="search"
+			title="Nobody by that name"
+			hint="Check the spelling, or try a first name."
+		/>
+	{:else}
+		{#if members.length}
+			{#if q}<h2>On {NAME}</h2>{/if}
+			<ul class="people grid">
+				{#each members as person (person.username)}{@render member(person)}{/each}
+			</ul>
+		{:else if !q}
 			<Empty
 				art="rest"
-				title="Find your people"
-				hint="Search for someone by name and follow them. What they watch and read shows up in Activity."
+				title="Nobody here yet"
+				hint="Switch to Everyone to find people to follow."
 			/>
-		{:else if nobody}
-			<Empty
-				art="search"
-				title="Nobody by that name"
-				hint="Check the spelling, or try a first name."
-			/>
-		{:else}
-			{#if members.length}
-				{#if q}<h2>On {NAME}</h2>{/if}
-				<ul class="people list-pane">
-					{#each members as person (person.username)}{@render member(person)}{/each}
-				</ul>
-			{/if}
-			{#if crew.length}
-				<h2>Film and TV</h2>
-				<ul class="people list-pane">
-					{#each crew as p (p.id)}
-						{@const src = img(p.profile_path, 'w185')}
-						<li>
-							<a class="person" href="/person/{p.id}">
-								<span class="face">
-									{#if src}<img {src} alt="" loading="lazy" />{:else}{p.name.slice(0, 1)}{/if}
-								</span>
-								<span class="who">
-									<strong>{p.name}</strong>
-									<span class="faint">{p.known_for.join(' · ') || p.department || ''}</span>
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			{#if q}
-				<a class="characters" href="/search?q={encodeURIComponent(q)}&type=characters">
-					Looking for a character?
-				</a>
-			{/if}
 		{/if}
-	</div>
+		{#if crew.length}
+			<h2>Film and TV</h2>
+			<ul class="people list-pane">
+				{#each crew as p (p.id)}
+					{@const src = img(p.profile_path, 'w185')}
+					<li>
+						<a class="person" href="/person/{p.id}">
+							<span class="face">
+								{#if src}<img {src} alt="" loading="lazy" />{:else}{p.name.slice(0, 1)}{/if}
+							</span>
+							<span class="who">
+								<strong>{p.name}</strong>
+								<span class="faint">{p.known_for.join(' · ') || p.department || ''}</span>
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if q}
+			<a class="characters" href="/search?q={encodeURIComponent(q)}&type=characters">
+				Looking for a character?
+			</a>
+		{/if}
+	{/if}
 </div>
 
 <style>
-	.column {
-		max-width: 640px;
-		margin: 0 auto;
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px;
+		margin-bottom: 20px;
 	}
 
-	/* The page's name at the size every other page wears it. */
-	.column > h1 {
-		font-size: clamp(2.4rem, 4.8vw, 3.6rem);
-		letter-spacing: -0.04em;
+	.top h1 {
+		font-size: 2.5rem;
+		line-height: 1.2;
 	}
 
 	.searchbar {
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		width: 320px;
+		max-width: 100%;
+		height: 46px;
 		padding: 0 16px;
-		margin: 16px 0 20px;
-		background: var(--bg-elev);
-		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
-		box-shadow: inset 0 1px 0 var(--shine);
+		background: var(--bg-elev-2);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-btn);
+		color: var(--text-faint);
 		transition: border-color var(--fast) var(--ease);
 	}
 
@@ -247,12 +283,12 @@
 	.searchbar input {
 		flex: 1;
 		min-width: 0;
-		padding: 14px 0;
 		background: none;
 		border: none;
 		outline: none;
 		color: var(--text);
 		font: inherit;
+		font-size: 0.875rem;
 	}
 
 	.clear {
@@ -274,43 +310,54 @@
 		color: var(--text-dim);
 	}
 
-	/* Everyone in one pane, a hairline between each. */
 	.people {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
+	/* Four across on a computer: a card per person with a full-width button. */
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 16px;
+		margin-top: 20px;
+	}
+
+	.grid > li {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 16px;
+	}
+
+	.grid .follow {
+		width: 100%;
+		justify-content: center;
+		gap: 8px;
+	}
+
 	.person {
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 10px 14px;
+		min-width: 0;
 		color: inherit;
 		text-decoration: none;
+	}
+
+	.list-pane .person {
+		padding: 10px 14px;
 		transition: background var(--fast) var(--ease);
 	}
 
-	.person:hover {
+	.list-pane .person:hover {
 		background: var(--bg-hover);
 	}
 
-	.people li {
+	.list-pane li {
 		display: flex;
 		align-items: center;
-	}
-
-	.people li .person {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.follow {
-		flex: none;
-		min-height: 32px;
-		margin-right: 14px;
-		padding: 0 14px;
-		font-size: 0.82rem;
 	}
 
 	.face {
@@ -345,8 +392,12 @@
 		text-overflow: ellipsis;
 	}
 
+	.who strong {
+		font-size: 1rem;
+	}
+
 	.who .faint {
-		font-size: 0.8rem;
+		font-size: 0.8125rem;
 	}
 
 	.name {
@@ -367,5 +418,51 @@
 		font-size: 0.86rem;
 		font-weight: 600;
 		text-decoration: none;
+	}
+
+	@media (max-width: 760px) {
+		.top {
+			display: block;
+			margin-bottom: 14px;
+		}
+
+		.top h1 {
+			display: none;
+		}
+
+		.searchbar {
+			width: 100%;
+		}
+
+		/* Rows on a phone: the person, then a small button at the right. */
+		/* minmax(0, …): a plain 1fr grows with a long name kept on one line. */
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 10px;
+		}
+
+		.grid > li {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 12px 16px;
+		}
+
+		.grid .person {
+			flex: 1;
+		}
+
+		.grid .follow {
+			flex: none;
+			width: auto;
+			min-height: 36px;
+			padding: 0 16px;
+			font-size: 0.8125rem;
+		}
+
+		.grid .follow :global(svg) {
+			display: none;
+		}
 	}
 </style>

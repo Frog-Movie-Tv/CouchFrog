@@ -1,22 +1,26 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { addMany } from '#lib/add';
 	import Score from '#lib/components/Score.svelte';
 	import { api, img } from '#lib/api';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import Empty from '#lib/components/Empty.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import ProfileShell from '#lib/components/ProfileShell.svelte';
 	import Rail from '#lib/components/Rail.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import { session } from '#lib/session.svelte';
 	import { titleHref } from '#lib/titles';
-	import { type Comparison, type Profile, statusLabel } from '#lib/types';
+	import { type Comparison, KIND_LABEL, type Profile } from '#lib/types';
 
 	const username = $derived(page.params.username ?? '');
 	let compared = $state<Comparison | null>(null);
 	let failed = $state(false);
 
-	$effect(() => {
-		const name = username;
-		compared = null;
+	function load(name: string) {
 		failed = false;
 		void api
 			.profileCompare(name)
@@ -24,210 +28,335 @@
 				if (name === username) compared = c;
 			})
 			.catch(() => (failed = true));
+	}
+
+	$effect(() => {
+		compared = null;
+		load(username);
 	});
 
 	const firstName = (p: Profile) => p.display_name || p.username;
+
+	/** How the titles you both have are ordered. */
+	let sort = $state('apart');
+	const apart = (b: Comparison['both'][number]) =>
+		b.mine.rating === null || b.theirs.rating === null
+			? -1
+			: Math.abs(b.mine.rating - b.theirs.rating);
+	const both = $derived.by(() => {
+		const list = [...(compared?.both ?? [])];
+		if (sort === 'apart') list.sort((a, b) => apart(b) - apart(a));
+		else if (sort === 'close')
+			// Unrated pairs last either way.
+			list.sort((a, b) => (apart(a) < 0 ? 1 : apart(b) < 0 ? -1 : apart(a) - apart(b)));
+		else if (sort === 'mine') list.sort((a, b) => (b.mine.rating ?? -1) - (a.mine.rating ?? -1));
+		else list.sort((a, b) => a.title.name.localeCompare(b.title.name));
+		return list;
+	});
+
+	/** The first few of theirs, offered for the watchlist in one press. */
+	const offer = $derived((compared?.only_theirs ?? []).slice(0, 4));
+	let adding = $state(false);
+	async function addOffer() {
+		adding = true;
+		try {
+			await addMany(offer, 'planned', () => load(username));
+		} finally {
+			adding = false;
+		}
+	}
 </script>
 
-<ProfileShell tab="compare">
+<ProfileShell tab="compare" bare>
 	{#snippet children(profile: Profile)}
+		{@const base = `/people/${encodeURIComponent(profile.username)}`}
+		{@const name = firstName(profile)}
+		<PhoneHead title="You and {name}" back={base} />
+		<a class="back" href={base}><Icon name="chevron-left" size={15} /> {name}</a>
+
 		{#if failed}
 			<Empty art="rest" title="Nothing to compare" hint="This is your own profile." />
 		{:else if !compared}
 			<Spinner label="Comparing" />
 		{:else}
-			<div class="summary">
-				<div class="figure card">
-					<span class="eyebrow">Taste match</span>
-					<strong>{compared.taste ? `${compared.taste.percent}%` : '—'}</strong>
-					<span class="faint">
-						{compared.taste
-							? `From ${compared.taste.shared} titles you both rated`
-							: 'Rate five of the same titles to see one'}
-					</span>
-				</div>
-				<div class="figure card">
-					<span class="eyebrow">In common</span>
-					<strong>{compared.both.length}</strong>
-					<span class="faint">titles you both have</span>
-				</div>
-				<div class="figure card">
-					<span class="eyebrow">Only {firstName(profile)}</span>
-					<strong>{compared.only_theirs.length}</strong>
-					<span class="faint">to look at</span>
-				</div>
-			</div>
-
-			{#if compared.together.length}
-				<section class="block">
-					<Rail title="Watched together">
-						{#each compared.together.slice(0, 60) as t (t.id)}
-							<Poster kind={t.kind} ref={t} name={t.name} posterPath={t.poster_path} />
-						{/each}
-					</Rail>
-				</section>
-			{/if}
-
-			{#if compared.only_theirs.length}
-				<section class="block">
-					<Rail title="Only {firstName(profile)} has">
-						{#each compared.only_theirs.slice(0, 60) as t (t.id)}
-							<Poster
-								kind={t.kind}
-								ref={t}
-								name={t.name}
-								posterPath={t.poster_path}
-								rating={t.rating}
+			<div class="layout">
+				<div class="main">
+					<div class="top">
+						<h1>You and {name}</h1>
+						<div
+							class="match"
+							title={compared.taste
+								? `From ${compared.taste.shared} titles you both rated`
+								: 'Rate five of the same titles to see one'}
+						>
+							<Avatar
+								src={session.status?.avatar}
+								name={session.status?.username ?? ''}
+								size={64}
 							/>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
-
-			{#if compared.both.length}
-				<section class="block">
-					<h2>You both have</h2>
-					<div class="head-row faint" aria-hidden="true">
-						<span></span><span>You</span><span>{firstName(profile)}</span>
+							<span class="percent">
+								<strong>{compared.taste ? `${compared.taste.percent}%` : '—'}</strong>
+								<span>taste match</span>
+							</span>
+							<Avatar src={profile.avatar} name={profile.username} size={64} />
+						</div>
 					</div>
-					<ul class="both">
-						{#each compared.both as b (b.title.id)}
-							{@const src = img(b.title.poster_path, 'w185')}
-							<li>
-								<a href={titleHref(b.title) ?? `/t/${b.title.id}`} class="pair">
-									<span class="title">
-										<span class="cover"
-											>{#if src}<img {src} alt="" loading="lazy" />{/if}</span
-										>
-										<strong>{b.title.name}</strong>
-									</span>
-									<span class="side">
-										<b><Score value={b.mine.rating} empty="—" /></b>
-										<span class="status-tag" data-status={b.mine.status}
-											>{statusLabel(b.mine.status, b.title.kind)}</span
-										>
-									</span>
-									<span class="side">
-										<b><Score value={b.theirs.rating} empty="—" /></b>
-										<span class="status-tag" data-status={b.theirs.status}
-											>{statusLabel(b.theirs.status, b.title.kind)}</span
-										>
-									</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</section>
-			{/if}
 
-			{#if compared.only_mine.length}
-				<section class="block">
-					<Rail title="Only you have">
-						{#each compared.only_mine.slice(0, 60) as t (t.id)}
-							<Poster
-								kind={t.kind}
-								ref={t}
-								name={t.name}
-								posterPath={t.poster_path}
-								rating={t.rating}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
+					<div class="summary">
+						<div class="figure card">
+							<strong>{compared.both.length}</strong>
+							<span>You both have</span>
+						</div>
+						<div class="figure card">
+							<strong>{compared.only_mine.length}</strong>
+							<span>Only you</span>
+						</div>
+						<div class="figure card">
+							<strong>{compared.only_theirs.length}</strong>
+							<span>Only {name}</span>
+						</div>
+					</div>
+
+					{#if both.length}
+						<section class="block">
+							<div class="section-head">
+								<h2>You both have</h2>
+								<Select
+									label="Order"
+									value={sort}
+									options={[
+										{ value: 'apart', label: 'Biggest difference' },
+										{ value: 'close', label: 'Closest' },
+										{ value: 'mine', label: 'Your rating' },
+										{ value: 'name', label: 'Name' }
+									]}
+									onchange={(v) => (sort = v)}
+								/>
+							</div>
+							<ul class="both">
+								{#each both as b (b.title.id)}
+									{@const src = img(b.title.poster_path, 'w185')}
+									<li>
+										<a href={titleHref(b.title) ?? `/t/${b.title.id}`} class="pair card">
+											<span class="cover"
+												>{#if src}<img {src} alt="" loading="lazy" />{/if}</span
+											>
+											<span class="title">
+												<strong>{b.title.name}</strong>
+												<span class="faint">{KIND_LABEL[b.title.kind]}</span>
+											</span>
+											<span class="side">
+												<span class="eyebrow">You</span>
+												<b><Score value={b.mine.rating} empty="—" /></b>
+											</span>
+											<span class="side">
+												<span class="eyebrow">{name}</span>
+												<b><Score value={b.theirs.rating} empty="—" /></b>
+											</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/if}
+
+					{#if compared.together.length}
+						<section class="block">
+							<Rail title="Watched together">
+								{#each compared.together.slice(0, 60) as t (t.id)}
+									<Poster kind={t.kind} ref={t} name={t.name} posterPath={t.poster_path} />
+								{/each}
+							</Rail>
+						</section>
+					{/if}
+
+					{#if compared.only_theirs.length > offer.length}
+						<section class="block">
+							<Rail title="Only {name} has">
+								{#each compared.only_theirs.slice(0, 60) as t (t.id)}
+									<Poster
+										kind={t.kind}
+										ref={t}
+										name={t.name}
+										posterPath={t.poster_path}
+										rating={t.rating}
+									/>
+								{/each}
+							</Rail>
+						</section>
+					{/if}
+
+					{#if compared.only_mine.length}
+						<section class="block">
+							<Rail title="Only you have">
+								{#each compared.only_mine.slice(0, 60) as t (t.id)}
+									<Poster
+										kind={t.kind}
+										ref={t}
+										name={t.name}
+										posterPath={t.poster_path}
+										rating={t.rating}
+									/>
+								{/each}
+							</Rail>
+						</section>
+					{/if}
+				</div>
+
+				{#if offer.length}
+					<aside class="card panel">
+						<h2>{name} has, you do not</h2>
+						<div class="offer">
+							{#each offer as t (t.id)}
+								<Poster kind={t.kind} ref={t} name={t.name} posterPath={t.poster_path} />
+							{/each}
+						</div>
+						<button class="btn on wide" disabled={adding} onclick={addOffer}>
+							<Icon name="plus" size={16} />
+							Add these to my watchlist
+						</button>
+					</aside>
+				{/if}
+			</div>
 		{/if}
 	{/snippet}
 </ProfileShell>
 
 <style>
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 14px;
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--accent-tint);
+		text-decoration: none;
+	}
+
+	.layout {
+		display: grid;
+		gap: 24px 40px;
+	}
+
+	.main {
+		min-width: 0;
+	}
+
+	@media (min-width: 1000px) {
+		.layout {
+			grid-template-columns: minmax(0, 820fr) minmax(0, 420fr);
+			align-items: start;
+		}
+
+		/* Level with the figures, under the page's name. */
+		.panel {
+			margin-top: 42px;
+		}
+	}
+
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px;
+		margin-bottom: 14px;
+	}
+
+	.top h1 {
+		font-size: 2.5rem;
+		font-weight: 700;
+		line-height: 1.15;
+	}
+
+	.match {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 24px;
+	}
+
+	.percent {
+		display: grid;
+		justify-items: center;
+		font-size: 0.75rem;
+		color: var(--text-dim);
+	}
+
+	.percent strong {
+		font-size: 2.75rem;
+		font-weight: 700;
+		line-height: 1.05;
+		color: var(--accent-tint);
+	}
+
 	.summary {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-		gap: 12px;
-		margin-bottom: 28px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 14px;
+		margin-bottom: 20px;
 	}
 
 	.figure {
 		display: grid;
-		gap: 4px;
-		padding: 16px 18px;
+		gap: 2px;
+		padding: 16px;
+		font-size: 0.8125rem;
+		color: var(--text-dim);
 	}
 
 	.figure strong {
-		font-family: var(--font-display);
-		font-size: 2rem;
+		font-size: 1.875rem;
 		font-weight: 700;
-	}
-
-	.figure:first-child strong {
-		color: var(--accent);
-	}
-
-	.figure .faint {
-		font-size: 0.8rem;
+		color: var(--text);
 	}
 
 	.block {
 		margin-bottom: 30px;
 	}
 
-	h2 {
-		font-size: 1.1rem;
-		margin: 0 0 10px;
-	}
-
-	.head-row,
-	.pair {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 96px 96px;
-		gap: 12px;
-		align-items: center;
-	}
-
-	.head-row {
-		padding: 0 10px 6px;
-		font-size: 0.78rem;
-		font-weight: 650;
-	}
-
 	.both {
 		list-style: none;
+		display: grid;
+		gap: 12px;
 		margin: 0;
 		padding: 0;
-		border-top: 1px solid var(--line);
 	}
 
 	.pair {
-		padding: 8px 10px;
-		border-bottom: 1px solid var(--line);
+		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr) auto auto;
+		gap: 12px;
+		align-items: center;
+		min-height: 82px;
+		padding: 10px 14px;
 		color: inherit;
 		text-decoration: none;
-		transition: background var(--fast) var(--ease);
 	}
 
 	.pair:hover {
-		background: var(--bg-hover);
+		border-color: var(--line-strong);
 	}
 
 	.title {
-		display: flex;
-		align-items: center;
-		gap: 12px;
+		display: grid;
+		gap: 2px;
 		min-width: 0;
+		font-size: 0.75rem;
 	}
 
 	.title strong {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 0.92rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
 	}
 
 	.cover {
-		flex: none;
-		width: 36px;
+		width: 40px;
 		aspect-ratio: 2 / 3;
-		border-radius: 5px;
+		border-radius: 8px;
 		overflow: hidden;
 		background: var(--bg-elev-2);
 	}
@@ -240,23 +369,75 @@
 
 	.side {
 		display: grid;
-		font-size: 0.76rem;
+		justify-items: end;
+		gap: 2px;
+		min-width: 44px;
+	}
+
+	.side .eyebrow {
+		max-width: 80px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 0.625rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--text-faint);
 	}
 
 	.side b {
-		font-size: 1rem;
+		font-size: 0.875rem;
 		font-variant-numeric: tabular-nums;
 	}
 
 	/* Five stars fit their column on any screen, a little smaller than text. */
 	.side b :global(.score-stars svg) {
-		width: 14px;
-		height: 14px;
+		width: 12px;
+		height: 12px;
 	}
 
-	@media (max-width: 600px) {
+	.panel {
+		padding: 16px;
+	}
+
+	.panel h2 {
+		margin-bottom: 10px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.offer {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+
+	.wide {
+		width: 100%;
+		justify-content: center;
+	}
+
+	@media (max-width: 760px) {
+		.back,
+		.top h1 {
+			display: none;
+		}
+
+		.top {
+			justify-content: center;
+		}
+
+		.match :global(.avatar) {
+			--size: 44px !important;
+		}
+
+		.percent strong {
+			font-size: 1.75rem;
+		}
+
 		.summary {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
 			gap: 8px;
 		}
 
@@ -265,22 +446,7 @@
 		}
 
 		.figure strong {
-			font-size: 1.5rem;
-		}
-
-		.figure .faint {
-			display: none;
-		}
-
-		.head-row,
-		.pair {
-			grid-template-columns: minmax(0, 1fr) 72px 72px;
-			gap: 8px;
-		}
-
-		.side b :global(.score-stars svg) {
-			width: 12px;
-			height: 12px;
+			font-size: 1.375rem;
 		}
 	}
 </style>

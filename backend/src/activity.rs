@@ -274,7 +274,10 @@ fn row(mut cards: Vec<Card>) -> Vec<Card> {
 
 /// (title id, name, kind, poster, backdrop, watched at, rewatch, season,
 /// episode, last regular episode, last of its season, completed, status
-/// moved to)
+/// moved to). The last of its season is the last episode Frog lists for
+/// it, unless TMDB says a later one of that season is still to air: for a
+/// weekly show TMDB often lists only what has aired, and the newest
+/// episode read as the season's end every week.
 type WatchRow = (
     i64,
     String,
@@ -315,7 +318,10 @@ async fn watches(
                 COALESCE(e.season_number > 0
                          AND e.episode_number = (SELECT MAX(f.episode_number) FROM episode f
                                                   WHERE f.title_id = w.title_id
-                                                    AND f.season_number = e.season_number), 0),
+                                                    AND f.season_number = e.season_number)
+                         AND (t.next_air_season IS NULL OR t.next_air_episode IS NULL
+                              OR t.next_air_season <> e.season_number
+                              OR t.next_air_episode <= e.episode_number), 0),
                 l.status = 'completed', NULL
            FROM watch_event w
            JOIN title t ON t.id = w.title_id

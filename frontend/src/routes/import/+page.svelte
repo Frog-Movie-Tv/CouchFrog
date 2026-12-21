@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api, img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import ImportRow from '#lib/components/ImportRow.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -54,6 +55,32 @@
 	let toggled = $state<Record<string, boolean>>({});
 	/** A Netflix export with several profiles, waiting for one to be chosen. */
 	let netflix = $state<{ data: NetflixExport; names: string[] } | null>(null);
+
+	/** The frame's order; a source it does not name goes last. */
+	const ORDER = [
+		'netflix',
+		'trakt',
+		'letterboxd',
+		'imdb',
+		'mal',
+		'tvtime',
+		'goodreads',
+		'storygraph'
+	];
+	const FIRST_ON_PHONE = 6;
+	let showMore = $state(false);
+	const ordered = $derived(
+		[...SOURCES].sort((a, b) => {
+			const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
+			return rank(a.id) - rank(b.id);
+		})
+	);
+	const hiddenCount = $derived(Math.max(0, ordered.length - FIRST_ON_PHONE));
+	/** "TV Time" is TV, everything else its first letter. */
+	function tile(label: string): string {
+		const first = label.split(' ')[0];
+		return first.length > 1 && first === first.toUpperCase() ? first : label[0];
+	}
 
 	const source = $derived(SOURCES.find((s) => s.id === format) ?? SOURCES[0]);
 	const included = $derived(rows.filter((r) => r.include && r.chosen));
@@ -356,6 +383,7 @@
 </svelte:head>
 
 <div class="page">
+	<PhoneHead title="Import" back="/" />
 	<header class="head page-head">
 		<div>
 			<h1>Import</h1>
@@ -365,19 +393,26 @@
 
 	{#if step === 'source'}
 		<div class="sources">
-			{#each SOURCES as s (s.id)}
+			{#each ordered as s, i (s.id)}
 				<button
 					class="source"
 					class:on={format === s.id}
+					class:extra={i >= FIRST_ON_PHONE && !showMore && format !== s.id}
 					aria-label={s.label}
 					aria-pressed={format === s.id}
 					onclick={() => (format = s.id)}
 				>
-					<strong>{s.label}</strong>
-					<span class="faint">{s.hint}</span>
+					<span class="tile">{tile(s.label)}</span>
+					<span class="words">
+						<strong>{s.label}</strong>
+						<span class="faint hint">{s.hint}</span>
+					</span>
 				</button>
 			{/each}
 		</div>
+		{#if hiddenCount && !showMore}
+			<button class="more" onclick={() => (showMore = true)}>{hiddenCount} more</button>
+		{/if}
 
 		<label class="drop">
 			<input
@@ -387,9 +422,11 @@
 				disabled={busy}
 				onchange={(e) => onFiles(e.currentTarget.files)}
 			/>
-			<Icon name="upload" size={26} />
-			<strong>Choose a file</strong>
-			<span class="faint">{source.label} · {source.accept.split(',').join(' or ')}</span>
+			<Icon name="book-open" size={22} />
+			<strong>Drop the file here, or choose one</strong>
+			<span class="faint">Nothing is added until you have checked it.</span>
+			<span class="faint detail">{source.label} · {source.accept.split(',').join(' or ')}</span>
+			<span class="faint detail">{source.hint}</span>
 		</label>
 		<p class="faint note">Files are read in this browser; only titles are looked up on TMDB.</p>
 		<p class="faint note">
@@ -399,15 +436,15 @@
 
 		<div class="alt">
 			<h2>Export</h2>
-			<div class="actions">
-				<a class="btn" href="/api/export/library.json" download>
-					<Icon name="download" size={16} />
-					Download backup
-				</a>
-				<a class="btn ghost" href="/api/export/library.csv" download>
-					<Icon name="download" size={16} />
-					Download CSV
-				</a>
+			<div class="export card">
+				<div class="export-text">
+					<strong>Everything you keep here</strong>
+					<span class="faint">Library, watches, ratings, notes and shelves in one file.</span>
+				</div>
+				<div class="actions">
+					<a class="btn" href="/api/export/library.json" download>Backup file</a>
+					<a class="btn" href="/api/export/library.csv" download>Spreadsheet</a>
+				</div>
 			</div>
 		</div>
 	{:else if step === 'profile' && netflix}
@@ -651,7 +688,7 @@
 
 <style>
 	.head {
-		margin-bottom: 26px;
+		margin-bottom: 20px;
 	}
 
 	.head p {
@@ -661,32 +698,79 @@
 
 	.sources {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-		gap: 12px;
-		margin-bottom: 20px;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 16px 17px;
+		margin-bottom: 16px;
 	}
 
 	.source {
 		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		padding: 15px 17px;
+		align-items: center;
+		gap: 14px;
+		min-width: 0;
+		padding: 15px 14px;
 		text-align: left;
-		border-radius: var(--radius);
+		border-radius: 20px;
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
 		cursor: pointer;
 		transition: border-color var(--fast) var(--ease);
 	}
 
-	.source.on {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent) inset;
+	.source:hover {
+		border-color: var(--line-strong);
 	}
 
-	.source .faint {
-		font-size: 0.78rem;
-		line-height: 1.45;
+	.source.on {
+		border-color: var(--ring);
+		background: color-mix(in srgb, var(--accent) 16%, var(--bg-elev));
+	}
+
+	.tile {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 36px;
+		border-radius: 12px;
+		background: var(--bg-elev-2);
+		font-weight: 700;
+		font-size: 0.95rem;
+		color: var(--text-dim);
+	}
+
+	.words {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.words strong {
+		font-size: 0.95rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* The full instruction shows in the drop zone; the card keeps one line. */
+	.hint {
+		font-size: 0.75rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.more {
+		display: none;
+		margin-bottom: 16px;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--accent-tint);
+		font-size: 0.8rem;
+		font-weight: 600;
+		cursor: pointer;
 	}
 
 	.drop {
@@ -694,13 +778,36 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		padding: 46px 20px;
-		border: 1px dashed var(--line-strong);
-		border-radius: var(--radius-lg);
-		background: color-mix(in srgb, var(--bg-elev) 55%, transparent);
+		gap: 6px;
+		padding: 48px 20px;
+		text-align: center;
+		border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--accent) 5%, transparent);
 		cursor: pointer;
 		transition: border-color var(--fast) var(--ease);
+	}
+
+	.drop > :global(.icon) {
+		color: var(--accent-tint);
+		margin-bottom: 4px;
+	}
+
+	.drop strong {
+		font-size: 0.95rem;
+	}
+
+	.drop > span {
+		font-size: 0.8rem;
+	}
+
+	.drop .detail {
+		font-size: 0.75rem;
+		max-width: 60ch;
+	}
+
+	.drop .detail:first-of-type {
+		margin-top: 10px;
 	}
 
 	.pick-title {
@@ -709,6 +816,25 @@
 
 	.drop:hover {
 		border-color: var(--accent);
+	}
+
+	.export {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 14px;
+		padding: 16px 18px;
+	}
+
+	.export-text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.export-text .faint {
+		font-size: 0.8rem;
 	}
 
 	.drop > input[type='file'] {
@@ -725,9 +851,7 @@
 	}
 
 	.alt {
-		margin-top: 44px;
-		padding-top: 24px;
-		border-top: 1px solid var(--line);
+		margin-top: 20px;
 	}
 
 	.alt h2 {
@@ -900,7 +1024,39 @@
 	}
 
 	/* Above the tab bar, or the import's one action sits behind it. */
+	@media (max-width: 1100px) {
+		.sources {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
 	@media (max-width: 760px) {
+		.head h1 {
+			display: none;
+		}
+
+		.sources {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+		}
+
+		.source {
+			gap: 10px;
+			padding: 12px;
+		}
+
+		.source.extra {
+			display: none;
+		}
+
+		.more {
+			display: block;
+		}
+
+		.drop {
+			padding: 36px 16px;
+		}
+
 		.footer {
 			bottom: calc(66px + env(safe-area-inset-bottom));
 		}

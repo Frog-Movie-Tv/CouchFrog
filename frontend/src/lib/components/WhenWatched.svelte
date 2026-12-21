@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
+	import { besidePress } from '#lib/onscreen';
 	import { fly, fade } from 'svelte/transition';
 	import Icon from './Icon.svelte';
 	import DatePicker from './DatePicker.svelte';
@@ -121,7 +122,8 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="when-title"
-		transition:fly={{ y: 16, duration: 180 }}
+		use:besidePress
+		transition:fly={{ y: 8, duration: 160 }}
 	>
 		<h2 id="when-title">When did you {pending.reading ? 'read' : 'watch'} this?</h2>
 		<p class="muted">{pending.title} · {pending.detail}</p>
@@ -198,20 +200,23 @@
 		position: fixed;
 		inset: 0;
 		z-index: 95;
-		background: rgba(0, 0, 0, 0.55);
+		background: rgba(0, 0, 0, 0.36);
 	}
 
 	.dialog {
 		position: fixed;
 		z-index: 96;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
-		width: min(440px, calc(100vw - 28px));
+		/* The middle of the screen until `besidePress` puts it beside what
+		   was pressed; centred without a transform, which the entrance
+		   animates. */
+		inset: 0;
+		margin: auto;
+		width: min(360px, calc(100vw - 16px));
+		height: fit-content;
 		max-height: calc(100dvh - 40px);
 		overflow-y: auto;
-		padding: 22px;
-		border-radius: var(--radius-lg);
+		padding: 16px;
+		border-radius: var(--radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
@@ -220,7 +225,7 @@
 	}
 
 	h2 {
-		font-size: 1.2rem;
+		font-size: 1.02rem;
 	}
 
 	.muted {
@@ -294,15 +299,15 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		margin: 18px 0 14px;
+		margin: 12px 0 12px;
 	}
 
 	.option {
 		display: flex;
 		align-items: center;
 		gap: 13px;
-		padding: 12px 14px;
-		border-radius: var(--radius);
+		padding: 9px 12px;
+		border-radius: var(--radius-btn);
 		border: 1px solid var(--line);
 		background: var(--bg-elev-2);
 		color: var(--text-dim);

@@ -5,6 +5,9 @@
 //! first days (`events::badge_until`), through `eligible`, on a day that
 //! is over, so marking it in bulk later earns nothing. An event switched off
 //! gives nothing; what was given stays, also once the event is taken away.
+//! An event an administrator removed still counts the watches from before
+//! that moment: an award is worked out again from scratch for its first
+//! day, and one whose event no longer answered was taken back.
 
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
@@ -21,13 +24,14 @@ use crate::events::{self, records, view};
 /// midnight still starts a run.
 pub async fn mark(pool: &SqlitePool, tz: Tz, now: DateTime<Utc>) -> AppResult<String> {
     let mut out = String::new();
-    for k in view::known(pool, false).await? {
+    for k in view::earning(pool).await? {
         let z = k.zero_for(tz);
         out.push_str(&format!(
-            "{}:{}:{};",
+            "{}:{}:{}:{};",
             k.row.slug,
             now >= z,
-            now >= k.badge_until(tz)
+            now >= k.badge_until(tz),
+            k.row.removed
         ));
     }
     Ok(out)
@@ -42,7 +46,10 @@ pub async fn earned(
     eligible: &HashSet<i64>,
 ) -> AppResult<(Vec<Earned>, HashMap<String, (f64, f64)>)> {
     let mut out = Vec::new();
-    for k in view::known(pool, false).await? {
+    for k in view::earning(pool).await? {
+        let Some(counts_until) = k.row.counts_until() else {
+            continue;
+        };
         let z = k.zero_for(f.tz);
         let own = records::watches_of_target(pool, user_id, k.title_id, k.row.season).await?;
         let first = f
@@ -50,6 +57,7 @@ pub async fn earned(
             .iter()
             .filter(|w| own.contains(&w.id) && eligible.contains(&w.id))
             .filter(|w| events::on_opening(w.watched_at, z, k.badge_until(f.tz)))
+            .filter(|w| w.watched_at < counts_until)
             .filter(|w| f.day(w.watched_at) < f.today())
             .min_by_key(|w| (w.watched_at, w.id));
         if let Some(w) = first {

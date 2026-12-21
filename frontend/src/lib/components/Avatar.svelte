@@ -26,10 +26,11 @@
 		place-items: center;
 		overflow: hidden;
 		flex: none;
-		/* The accent's soft tint is mostly see-through. On an opaque base, so a
-		   banner behind it stays behind it, in every theme. */
-		background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-elev);
-		color: var(--accent);
+		/* Without a picture: the accent, deepening downwards, and the initial
+		   in the ink that reads on it. Opaque, so a banner behind it stays
+		   behind it in every theme. */
+		background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent), #000 42%));
+		color: var(--accent-ink);
 		font-weight: 700;
 		font-size: calc(var(--size) * 0.42);
 	}

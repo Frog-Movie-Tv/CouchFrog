@@ -9,9 +9,11 @@
 
 	interface Props {
 		item: ActivityItem;
+		/** One line across, as Activity lists them: who and what, then the cover. */
+		row?: boolean;
 	}
 
-	let { item }: Props = $props();
+	let { item, row = false }: Props = $props();
 
 	const name = $derived(item.who.display_name || item.who.username);
 	const poster = $derived(img(item.title.poster_path, 'w185'));
@@ -19,6 +21,13 @@
 	 *  has its cover there, blurred. */
 	const backdrop = $derived(img(item.title.backdrop_path ?? null, 'w300'));
 	const amount = $derived(activityAmount(item));
+	/** "watched 6 episodes of": the line up to the title, which a row sets apart. */
+	const did = $derived.by(() => {
+		const line = activityLine(item);
+		return line.endsWith(item.title.name)
+			? line.slice(0, line.length - item.title.name.length).trimEnd()
+			: line;
+	});
 
 	/** "With Sam", "With you and Ana": who they watched it with that day. */
 	const company = $derived.by(() => {
@@ -34,34 +43,60 @@
 	});
 </script>
 
-<a class="card" href={titleHref(item.title)}>
-	<span class="room" aria-hidden="true">
-		{#if backdrop}
-			<img class="back" src={backdrop} alt="" loading="lazy" decoding="async" />
-		{:else if poster}
-			<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
-		{/if}
-		<span class="shade"></span>
-	</span>
-	<span class="poster" aria-hidden="true">
-		{#if poster}<img src={poster} alt="" loading="lazy" decoding="async" />{/if}
-	</span>
-	<span class="words">
-		<span class="who">
-			<Avatar src={item.who.avatar} name={item.who.username} size={24} />
-			<strong>{name}</strong>
-			{#if amount}<span
-					class="amount"
-					class:done={item.did === 'finished' || item.finished_season != null}>{amount}</span
-				>{/if}
+{#if row}
+	<a class="row" href={titleHref(item.title)}>
+		<span class="room" aria-hidden="true">
+			{#if poster}
+				<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
+			{:else if backdrop}
+				<img class="back blurred" src={backdrop} alt="" loading="lazy" decoding="async" />
+			{/if}
+			<span class="shade"></span>
 		</span>
-		<span class="line">{activityLine(item)}</span>
-		<span class="foot">
-			<span>{relativeDate(item.at)}</span>
-			{#if company}<span class="with">· {company}</span>{/if}
+		<Avatar src={item.who.avatar} name={item.who.username} size={40} />
+		<span class="words">
+			<span class="did">{name} {did}</span>
+			<strong class="title">{item.title.name}</strong>
+			<span class="foot">
+				{#if amount}<span>{amount} ·</span>{/if}
+				<span>{relativeDate(item.at)}</span>
+				{#if company}<span class="with">· {company}</span>{/if}
+			</span>
 		</span>
-	</span>
-</a>
+		<span class="cover" aria-hidden="true">
+			{#if poster}<img src={poster} alt="" loading="lazy" decoding="async" />{/if}
+		</span>
+	</a>
+{:else}
+	<a class="card" href={titleHref(item.title)}>
+		<span class="room" aria-hidden="true">
+			{#if backdrop}
+				<img class="back" src={backdrop} alt="" loading="lazy" decoding="async" />
+			{:else if poster}
+				<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
+			{/if}
+			<span class="shade"></span>
+		</span>
+		<span class="poster" aria-hidden="true">
+			{#if poster}<img src={poster} alt="" loading="lazy" decoding="async" />{/if}
+		</span>
+		<span class="words">
+			<span class="who">
+				<Avatar src={item.who.avatar} name={item.who.username} size={24} />
+				<strong>{name}</strong>
+				{#if amount}<span
+						class="amount"
+						class:done={item.did === 'finished' || item.finished_season != null}>{amount}</span
+					>{/if}
+			</span>
+			<span class="line">{activityLine(item)}</span>
+			<span class="foot">
+				<span>{relativeDate(item.at)}</span>
+				{#if company}<span class="with">· {company}</span>{/if}
+			</span>
+		</span>
+	</a>
+{/if}
 
 <style>
 	/* Over the title's own picture, under a shade dark enough in every theme
@@ -80,6 +115,85 @@
 		background: var(--bg-elev);
 		color: #fff;
 		text-decoration: none;
+	}
+
+	/* A row is the title's own colour coming in from the right: its cover,
+	   blurred, under a shade that is dark at the words' side in every theme. */
+	.row {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+		min-height: 82px;
+		padding: 10px 14px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: rgb(18 19 26);
+		color: #fff;
+		text-decoration: none;
+	}
+
+	.row .shade,
+	.row:hover .shade {
+		background: linear-gradient(
+			90deg,
+			rgb(18 19 26) 0%,
+			rgb(18 19 26 / 0.55) 55%,
+			rgb(18 19 26 / 0.12) 100%
+		);
+	}
+
+	.row .back.blurred {
+		filter: blur(32px) saturate(1.8);
+	}
+
+	.row .words {
+		gap: 3px;
+		text-shadow: none;
+	}
+
+	.did {
+		font-size: 0.8125rem;
+		line-height: 1.25;
+		color: rgb(255 255 255 / 0.76);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.title {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.25;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.row .foot {
+		margin-top: 0;
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: rgb(255 255 255 / 0.6);
+	}
+
+	.cover {
+		flex: none;
+		width: 40px;
+		height: 60px;
+		border-radius: 6px;
+		overflow: hidden;
+		background: rgb(255 255 255 / 0.08);
+	}
+
+	.cover img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 
 	.room {

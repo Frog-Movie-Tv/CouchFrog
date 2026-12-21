@@ -56,9 +56,6 @@ pub async fn tick(state: &AppState) -> AppResult<()> {
             tracing::info!(event = %row.slug, badge_gone, "an event ended and was taken away");
             continue;
         }
-        if row.removed {
-            continue;
-        }
         let Some(title_id) = title_of(state, &row).await else {
             continue;
         };
@@ -80,6 +77,12 @@ pub async fn tick(state: &AppState) -> AppResult<()> {
                 tracing::info!(event = %row.slug, ?day, "an event opens on a new day");
             }
             records::set_release_day(&state.pool, row.id, day).await?;
+        }
+        // One taken away still follows its day: with the old day it was
+        // over a week later, deleted, and made again while TMDB still
+        // listed the film for its new day. It gets no badge drawn.
+        if row.removed {
+            continue;
         }
         if let Err(e) = super::badge::ensure(state, &row, title_id).await {
             tracing::warn!(event = %row.slug, error = %e, "its badge could not be made");

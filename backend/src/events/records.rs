@@ -37,8 +37,11 @@ pub struct EventRow {
     pub auto: bool,
     /// The last time TMDB listed the film as in cinemas here.
     pub in_cinemas_at: Option<String>,
-    /// Taken away by an administrator: kept only so it is not made again.
+    /// Taken away by an administrator: kept so it is not made again, and
+    /// so Remove can be taken back.
     pub removed: bool,
+    /// When it was taken away.
+    pub removed_at: Option<String>,
 }
 
 impl EventRow {
@@ -51,6 +54,15 @@ impl EventRow {
     pub fn pinned(&self) -> Option<DateTime<Utc>> {
         self.pinned_at.as_deref().and_then(parse)
     }
+    /// Until when a watch still counts for its badge: no end while the
+    /// event stands, the moment it was taken away after that. A removed
+    /// event with no moment kept counts nothing.
+    pub fn counts_until(&self) -> Option<DateTime<Utc>> {
+        if !self.removed {
+            return Some(DateTime::<Utc>::MAX_UTC);
+        }
+        self.removed_at.as_deref().and_then(parse)
+    }
     pub fn day(&self) -> Option<NaiveDate> {
         self.release_day
             .as_deref()
@@ -62,7 +74,8 @@ impl EventRow {
 }
 
 const EVENT_COLUMNS: &str = "id, slug, title_id, release_day, released_checked_at, state,
-    pinned_at, name, season, opens, accent, tmdb_ref, popularity, auto, in_cinemas_at, removed";
+    pinned_at, name, season, opens, accent, tmdb_ref, popularity, auto, in_cinemas_at, removed,
+    removed_at";
 
 pub async fn all(pool: &SqlitePool) -> AppResult<Vec<EventRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -149,9 +162,11 @@ pub async fn remove(pool: &SqlitePool, id: i64) -> AppResult<()> {
 }
 
 /// Taken away by an administrator. The row stays, off everything, so the
-/// worker does not make it again while TMDB still lists the film.
+/// worker does not make it again while TMDB still lists the film, and its
+/// badge stays as it is until the event itself is over, so Remove taken
+/// back gives everything back.
 pub async fn mark_removed(pool: &SqlitePool, id: i64) -> AppResult<()> {
-    sqlx::query("UPDATE event SET removed = 1, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE event SET removed = 1, removed_at = ?1, updated_at = ?1 WHERE id = ?2")
         .bind(Utc::now().stamp())
         .bind(id)
         .execute(pool)
@@ -161,7 +176,7 @@ pub async fn mark_removed(pool: &SqlitePool, id: i64) -> AppResult<()> {
 
 /// An administrator's Remove taken back.
 pub async fn restore(pool: &SqlitePool, id: i64) -> AppResult<()> {
-    sqlx::query("UPDATE event SET removed = 0, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE event SET removed = 0, removed_at = NULL, updated_at = ? WHERE id = ?")
         .bind(Utc::now().stamp())
         .bind(id)
         .execute(pool)

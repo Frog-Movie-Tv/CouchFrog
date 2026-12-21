@@ -4,6 +4,7 @@
 	import { api, img } from '#lib/api';
 	import { isOut, label, opening, shouldCelebrate, turn, TURN_MS } from '#lib/events';
 	import { year, runtime } from '#lib/format';
+	import { isReading, statusLabel } from '#lib/types';
 	import { showFrom } from '#lib/menu.svelte';
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
@@ -190,96 +191,109 @@
 
 	/** Seen already, by the title's own record. */
 	const watched = $derived(!!t && t.kind === 'movie' && t.entry?.status === 'completed');
+
+	/** The line under the name: where it stands with you, then what it is. */
+	const facts = $derived.by(() => {
+		if (!t) return '';
+		const mine = t.entry
+			? t.entry.status === 'planned'
+				? isReading(t.kind)
+					? 'On your list'
+					: 'On your watchlist'
+				: statusLabel(t.entry.status, t.kind)
+			: '';
+		return [
+			mine,
+			// Before it opens the label over the name already says when.
+			out ? year(t.release_date) : '',
+			t.kind === 'movie' && t.runtime ? runtime(t.runtime) : '',
+			t.genres.slice(0, mine ? 2 : 3).join(' · ')
+		]
+			.filter(Boolean)
+			.join(' · ');
+	});
+	const seeIt = $derived(t?.kind === 'movie' ? 'See the film' : 'See the show');
 </script>
 
 {#if e && t}
-	<section
-		class="hero"
-		style:--event-accent={accent}
-		style:--way={way}
-		aria-roledescription={events.length > 1 ? 'carousel' : undefined}
-		aria-label={events.length > 1 ? 'Events' : `Countdown to ${t.name}`}
-		onpointerenter={(ev) => ev.pointerType === 'mouse' && (held = true)}
-		onpointerleave={() => (held = false)}
-		onfocusin={() => (focused = true)}
-		onfocusout={(ev) => {
-			if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node)) focused = false;
-		}}
-		onpointerdown={down}
-		onpointerup={up}
-		onpointercancel={() => (from = null)}
-	>
-		{#key e.slug}
-			<div class="backdrop">
-				{#if backdrop}
-					<img src={img(backdrop, 'w1280')} {srcset} sizes="100vw" alt="" fetchpriority="high" />
-				{/if}
-			</div>
-		{/key}
-		<div class="veil" aria-hidden="true"></div>
-
-		<div class="stage">
+	<div class="hero-frame">
+		<section
+			class="hero"
+			style:--event-accent={accent}
+			style:--way={way}
+			aria-roledescription={events.length > 1 ? 'carousel' : undefined}
+			aria-label={events.length > 1 ? 'Events' : `Countdown to ${t.name}`}
+			onpointerenter={(ev) => ev.pointerType === 'mouse' && (held = true)}
+			onpointerleave={() => (held = false)}
+			onfocusin={() => (focused = true)}
+			onfocusout={(ev) => {
+				if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node)) focused = false;
+			}}
+			onpointerdown={down}
+			onpointerup={up}
+			onpointercancel={() => (from = null)}
+		>
 			{#key e.slug}
-				<div class="hero-body">
-					<!-- Home already says what this is: before zero, only when. -->
-					<span class="hero-label" class:out>{out ? label(e, true) : opening(e)}</span>
-
-					<a class="name-link" href={titleHref(t)}>
-						{#if t.logo_path}
-							<img class="logo" src={img(t.logo_path, 'w500')} alt={t.name} fetchpriority="high" />
-						{:else}
-							<h1>{t.name}</h1>
-						{/if}
-					</a>
-
-					{#if !out}
-						<Countdown zero={e.zero} onzero={() => (now = Date.now())} />
-					{:else}
-						<p class="facts">
-							{#if year(t.release_date)}<span>{year(t.release_date)}</span>{/if}
-							{#if t.kind === 'movie' && t.runtime}<span>{runtime(t.runtime)}</span>{/if}
-							{#if t.genres.length}<span>{t.genres.slice(0, 3).join(' · ')}</span>{/if}
-						</p>
+				<div class="backdrop">
+					{#if backdrop}
+						<img src={img(backdrop, 'w1280')} {srcset} sizes="100vw" alt="" fetchpriority="high" />
 					{/if}
-
-					<div class="hero-actions">
-						{#if out}
-							{#if t.kind === 'movie' && !watched}
-								<button class="btn primary" disabled={busy} onclick={seen}>
-									<Icon name="check" size={16} />
-									I've seen it
-								</button>
-							{:else}
-								<a class="btn primary" href={titleHref(t)}>
-									<Icon name="play" size={14} filled />
-									{t.kind === 'movie' ? 'View film' : 'Watch now'}
-								</a>
-							{/if}
-						{:else if !t.entry}
-							<button class="btn primary" disabled={busy} onclick={watchlist}>
-								<Icon name="plus" size={16} />
-								Add to watchlist
-							</button>
-						{:else}
-							<a class="btn primary" href={titleHref(t)}>
-								{t.kind === 'movie' ? 'View film' : 'View show'}
-							</a>
-						{/if}
-						<button
-							class="btn on-picture more"
-							aria-label="More"
-							aria-haspopup="menu"
-							onclick={more}
-						>
-							<Icon name="more" size={18} />
-						</button>
-					</div>
 				</div>
 			{/key}
-		</div>
+			<div class="veil" aria-hidden="true"></div>
 
-		{#if events.length > 1}
-			<div class="turns">
+			<div class="stage">
+				{#key e.slug}
+					<div class="hero-body">
+						<span class="hero-label" class:out>
+							{out ? label(e, true) : `Countdown · ${opening(e)}`}
+						</span>
+
+						<a class="name-link" href={titleHref(t)}><h2>{t.name}</h2></a>
+
+						{#if facts}<p class="facts">{facts}</p>{/if}
+
+						{#if !out}
+							<Countdown zero={e.zero} onzero={() => (now = Date.now())} />
+						{/if}
+
+						<div class="hero-actions">
+							{#if out}
+								{#if t.kind === 'movie' && !watched}
+									<button class="btn primary large" disabled={busy} onclick={seen}>
+										<Icon name="check" size={20} />
+										I've seen it
+									</button>
+									<a class="btn large" href={titleHref(t)}>{seeIt}</a>
+								{:else}
+									<a class="btn primary large" href={titleHref(t)}>
+										<Icon name="play" size={16} filled />
+										{t.kind === 'movie' ? seeIt : 'Watch now'}
+									</a>
+								{/if}
+							{:else if !t.entry}
+								<button class="btn primary large" disabled={busy} onclick={watchlist}>
+									<Icon name="plus" size={20} />
+									Add to watchlist
+								</button>
+								<a class="btn large" href={titleHref(t)}>{seeIt}</a>
+							{:else}
+								<a class="btn primary large" href={titleHref(t)}>{seeIt}</a>
+							{/if}
+							<button
+								class="btn large icon more"
+								aria-label="More"
+								aria-haspopup="menu"
+								onclick={more}
+							>
+								<Icon name="more" size={20} />
+							</button>
+						</div>
+					</div>
+				{/key}
+			</div>
+
+			{#if events.length > 1}
 				<div class="dots" role="group" aria-label="Events">
 					{#each events as ev, i (ev.slug)}
 						<button
@@ -291,42 +305,61 @@
 							aria-current={i === place}
 							onclick={() => goTo(i)}
 						>
-							{#key started}<span class="fill"></span>{/key}
+							<span class="mark"
+								>{#key started}<span class="fill"></span>{/key}</span
+							>
 						</button>
 					{/each}
 				</div>
-				<button class="arrow" aria-label="Previous event" onclick={() => go(-1)}>
-					<Icon name="chevron-left" size={18} />
-				</button>
-				<button class="arrow" aria-label="Next event" onclick={() => go(1)}>
-					<Icon name="chevron-right" size={18} />
-				</button>
-			</div>
-		{/if}
+				<div class="arrows">
+					<button class="arrow" aria-label="Previous event" onclick={() => go(-1)}>
+						<Icon name="chevron-left" size={14} />
+					</button>
+					<button class="arrow" aria-label="Next event" onclick={() => go(1)}>
+						<Icon name="chevron-right" size={14} />
+					</button>
+				</div>
+			{/if}
 
-		{#if party === e.slug}
-			<Confetti {accent} ondone={() => (party = null)} />
-		{/if}
-	</section>
+			{#if party === e.slug}
+				<Confetti {accent} ondone={() => (party = null)} />
+			{/if}
+		</section>
+	</div>
 {/if}
 
 <style>
+	/* Home's hero is a card on a computer, a page wide and 360 tall, and on a
+	   phone a picture that runs to the top of the screen, under the wordmark
+	   and the bell the layout draws there. */
+	.hero-frame {
+		max-width: 1440px;
+		margin: 0 auto;
+		padding: calc(var(--header-h) + 24px) var(--page-pad) 0;
+	}
+
 	.hero {
 		position: relative;
 		isolation: isolate;
-		min-height: 88vh;
+		min-height: 360px;
 		display: flex;
 		align-items: flex-end;
-		padding: calc(var(--header-h) + 48px) var(--page-pad) 72px;
+		padding: 38px 44px 58px;
+		border-radius: var(--radius-lg);
+		background: var(--bg-elev);
+		touch-action: pan-y;
+	}
+
+	.backdrop,
+	.veil {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
 		overflow: hidden;
 	}
 
 	.backdrop {
-		position: absolute;
-		inset: 0;
 		z-index: -2;
-		overflow: hidden;
-		mask-image: linear-gradient(to top, transparent 0, #000 34%);
 		animation: picture-in 900ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
 	}
 
@@ -338,26 +371,20 @@
 		object-position: center 20%;
 	}
 
+	/* Shade behind the words, on the left where they stand. */
 	.veil {
-		position: absolute;
-		inset: 0;
 		z-index: -1;
-		background:
-			linear-gradient(to right, color-mix(in srgb, var(--bg) 86%, transparent), transparent 66%),
-			linear-gradient(
-				to top,
-				color-mix(in srgb, var(--bg) 72%, transparent) 0,
-				color-mix(in srgb, var(--bg) 40%, transparent) 34%,
-				transparent 58%
-			);
-		mask-image: linear-gradient(to top, transparent 0, #000 28%);
+		background: linear-gradient(
+			to right,
+			color-mix(in srgb, var(--bg) 88%, transparent),
+			transparent 65%
+		);
 	}
 
 	.stage {
 		display: grid;
-		max-width: 1440px;
-		margin: 0 auto;
 		width: 100%;
+		min-width: 0;
 	}
 
 	.hero-body {
@@ -366,8 +393,9 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 16px;
+		gap: 12px;
 		min-width: 0;
+		max-width: 720px;
 	}
 
 	.hero-body > :global(*) {
@@ -383,24 +411,20 @@
 		animation-delay: 180ms;
 	}
 
-	/* Home's hero label, with the event's colour as a single dot. */
-	/* Where it stands, as the title page says it: a quiet label on the
-	   picture ("In cinemas", or when it opens). */
+	/* What this is and when, as a small tinted label over the name. */
 	.hero-label {
 		display: inline-flex;
 		align-items: center;
-		width: fit-content;
-		padding: 3px 11px;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--line-strong);
-		background: color-mix(in srgb, var(--bg) 45%, transparent);
-		backdrop-filter: var(--frost);
+		max-width: 100%;
+		padding: 5px 9px;
+		border-radius: 9px;
+		background: color-mix(in srgb, var(--accent) 26%, transparent);
 		color: var(--text);
-		font-size: 0.8rem;
-		font-weight: 650;
-		letter-spacing: 0;
-		text-transform: none;
-		text-shadow: none;
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
 	}
 
 	.name-link {
@@ -409,149 +433,115 @@
 		max-width: 100%;
 	}
 
-	.logo {
-		display: block;
-		max-width: min(620px, 82vw);
-		max-height: 200px;
-		object-fit: contain;
-		object-position: left bottom;
-		filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.65));
-	}
-
-	:global(:root[data-tone='light']) .logo {
-		filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6)) drop-shadow(0 1px 3px rgb(0 0 0 / 0.45))
-			drop-shadow(0 6px 22px rgb(0 0 0 / 0.55));
-	}
-
-	.hero h1 {
-		font-size: clamp(3rem, 7vw, 5.6rem);
-		letter-spacing: -0.045em;
+	.hero h2 {
+		font-size: 2.875rem;
+		line-height: 1.2;
+		text-wrap: balance;
 	}
 
 	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 14px;
-		font-size: 0.9rem;
-		color: var(--text);
+		font-size: 0.875rem;
+		line-height: 1.2;
+		color: var(--text-dim);
 	}
 
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-		margin-top: 4px;
+		max-width: 100%;
+	}
+
+	/* A hero's buttons stand a little taller than a page's large ones. */
+	.hero-actions .btn {
+		min-height: 50px;
 	}
 
 	.hero-actions .btn.primary {
-		min-height: 50px;
-		padding: 0 28px;
-		font-size: 1rem;
-		box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
-	}
-
-	.hero-actions .btn.on-picture {
-		min-height: 50px;
-		padding: 0 22px;
-		background: color-mix(in srgb, var(--bg) 46%, transparent);
-		backdrop-filter: var(--frost);
-		border-color: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
-		color: var(--text);
-		font-size: 1rem;
+		min-width: 150px;
 	}
 
 	.hero-actions .more {
-		padding: 0;
 		width: 50px;
-		justify-content: center;
 	}
 
-	/* The turn through Home's events: a dot each, the one shown filling as
-	   its time runs, and an arrow either way. */
-	.turns {
+	/* The turn through Home's events: a mark each at the card's lower left,
+	   the one shown filling as its time runs, and an arrow either way at the
+	   lower right. */
+	.dots {
 		position: absolute;
 		z-index: 2;
-		bottom: 24px;
-		right: max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
+		left: 41px;
+		bottom: 9px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
 	}
 
-	.dots {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		margin-right: 6px;
-	}
-
+	/* A target a pointer can hit around a mark six pixels tall. */
 	.dot {
 		display: grid;
 		place-items: center;
-		width: 22px;
-		height: 32px;
-		padding: 0;
+		height: 24px;
+		padding: 0 3px;
 		border: 0;
 		background: none;
 		cursor: pointer;
-		transition: width 300ms var(--ease);
 	}
 
-	.dot::before,
-	.dot .fill {
-		grid-area: 1 / 1;
+	.mark {
+		display: block;
+		width: 8px;
 		height: 6px;
 		border-radius: 3px;
-	}
-
-	.dot::before {
-		content: '';
-		width: 100%;
-		max-width: 6px;
-		background: color-mix(in srgb, var(--text) 45%, transparent);
-		box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+		background: color-mix(in srgb, var(--text) 30%, transparent);
+		overflow: hidden;
 		transition:
-			max-width 300ms var(--ease),
+			width 300ms var(--ease),
 			background var(--fast) var(--ease);
 	}
 
-	.dot:hover::before {
-		background: color-mix(in srgb, var(--text) 75%, transparent);
+	.dot:hover .mark {
+		background: color-mix(in srgb, var(--text) 55%, transparent);
 	}
 
-	.dot.on {
-		width: 40px;
+	.dot.on .mark {
+		width: 26px;
 	}
 
-	.dot.on::before {
-		max-width: 28px;
-	}
-
-	.dot .fill {
-		justify-self: start;
-		margin-left: 6px;
-		width: 0;
-		background: var(--text);
+	.fill {
+		display: none;
+		width: 100%;
+		height: 100%;
+		border-radius: inherit;
+		background: color-mix(in srgb, var(--text) 95%, transparent);
 	}
 
 	.dot.on .fill {
-		width: 28px;
+		display: block;
 	}
 
 	.dot.running .fill {
 		animation: fill var(--turn) linear backwards;
 	}
 
+	.arrows {
+		position: absolute;
+		z-index: 2;
+		right: 44px;
+		bottom: 24px;
+		display: flex;
+		gap: 8px;
+	}
+
 	.arrow {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 36px;
+		height: 36px;
 		padding: 0;
-		border-radius: 50%;
-		border: 1px solid var(--line-strong);
-		background: color-mix(in srgb, var(--bg) 46%, transparent);
-		backdrop-filter: var(--frost);
+		border-radius: 10px;
+		border: 1px solid var(--on-picture-line);
+		background: color-mix(in srgb, var(--bg) 50%, transparent);
 		color: var(--text);
 		cursor: pointer;
 		transition:
@@ -560,7 +550,7 @@
 	}
 
 	.arrow:hover {
-		background: color-mix(in srgb, var(--bg) 20%, transparent);
+		background: color-mix(in srgb, var(--bg) 72%, transparent);
 	}
 
 	.arrow:active {
@@ -586,44 +576,75 @@
 		}
 	}
 
-	@media (max-width: 720px) {
-		.hero {
-			min-height: 76vh;
-			padding-top: calc(var(--header-h) + 24px);
-			padding-bottom: 52px;
-		}
-
-		.logo {
-			max-height: 120px;
-		}
-
-		/* A phone's hero is the whole screen wide: its buttons are the size
-		   of every other button there, not a television's. */
-		.hero-actions {
-			gap: 8px;
-		}
-
-		.hero-actions .btn.primary,
-		.hero-actions .btn.on-picture {
-			min-height: 44px;
-			padding: 0 18px;
-			font-size: 0.9rem;
-		}
-
-		.hero-actions .more {
-			width: 44px;
+	@media (max-width: 760px) {
+		.hero-frame {
 			padding: 0;
 		}
 
-		.turns {
-			left: var(--page-pad);
-			right: var(--page-pad);
-			bottom: 10px;
+		/* The picture is the top of the screen; the words stand at its foot
+		   and the marks on its lower edge. */
+		.hero {
+			min-height: calc(var(--header-h) + 436px);
+			padding: calc(var(--header-h) + 78px) var(--page-pad) 36px;
+			border-radius: 0;
+			background: none;
+		}
+
+		/* It dims under the wordmark and fades into the page below, with no
+		   edge where the page begins. */
+		.backdrop {
+			mask-image: linear-gradient(to bottom, #000 150px, transparent);
+		}
+
+		.veil {
+			background: linear-gradient(
+				to bottom,
+				color-mix(in srgb, var(--bg) 55%, transparent),
+				transparent 150px
+			);
+		}
+
+		.hero-body {
+			gap: 10px;
+			max-width: none;
+			width: 100%;
+		}
+
+		.hero h2 {
+			font-size: 2rem;
+		}
+
+		.facts {
+			font-size: 0.8125rem;
+		}
+
+		.hero-body > :global(.countdown) {
+			width: 100%;
+		}
+
+		.hero-actions {
+			flex-wrap: nowrap;
+			width: 100%;
+		}
+
+		.hero-actions .btn {
+			padding: 0 16px;
+		}
+
+		.hero-actions .btn.primary {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.dots {
+			left: 0;
+			right: 0;
+			bottom: -14px;
 			justify-content: center;
 		}
 
-		/* A phone swipes: the arrows would only crowd the dots. */
-		.arrow {
+		/* A phone swipes: the arrows would only crowd the picture. */
+		.arrows {
 			display: none;
 		}
 	}

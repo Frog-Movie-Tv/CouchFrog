@@ -74,7 +74,7 @@ test('creating the account signs you straight in', async ({ page }) => {
 	const empty = page.getByText('Nothing here yet');
 	await expect(welcome.or(empty)).toBeVisible({ timeout: 30000 });
 	if (await welcome.isVisible()) {
-		await page.getByRole('button', { name: 'Continue' }).click();
+		await page.getByRole('button', { name: 'Fill your library' }).click();
 		await expect(page.getByRole('heading', { name: 'Fill your library' })).toBeVisible();
 		await page.getByRole('button', { name: 'Later' }).click();
 		// Leaving at once, as closing the app would: being welcomed has to be
@@ -285,6 +285,9 @@ test("the what's new page lists the current release", async ({ page }) => {
 		.locator('li')
 		.filter({ hasText: /command palette/i, has: page.locator('kbd') })
 		.first();
+	// Releases before the newest two are folded: open the one that holds it.
+	const folded = page.locator('details', { has: shortcut }).first();
+	if (await folded.count()) await folded.locator('summary').click();
 	await expect(shortcut.locator('kbd').first()).toBeVisible();
 	await expect(page.getByText('<kbd>')).toHaveCount(0);
 });
@@ -306,8 +309,8 @@ test('the importer offers every supported source and both exports', async ({ pag
 
 	// AniList is not a file: it is connected from Settings.
 	await expect(page.getByRole('link', { name: 'Settings' }).last()).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Download backup' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Download CSV' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Backup file' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Spreadsheet' })).toBeVisible();
 });
 
 test('calendar and diary load and explain themselves when empty', async ({ page }) => {
@@ -493,7 +496,7 @@ test('settings saved with a custom theme still load, and drop it on the next sav
 
 test('search keeps filters in the address and tells kinds of result apart', async ({ page }) => {
 	await signIn(page);
-	await page.goto('/search?score=70&sort=rating');
+	await page.goto('/search?q=heat&score=70&sort=rating');
 	await expect(page.getByRole('tab', { name: 'Films' })).toBeVisible();
 	await expect(page.getByRole('tab', { name: 'Characters' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /Filters/ })).toHaveAttribute(
@@ -655,7 +658,7 @@ test('the rating deck takes a slid score, skips, and takes both back', async ({
 	await page.getByRole('button', { name: 'Finished', exact: true }).click();
 	await expect(page.getByText(`${start} to go`)).toBeVisible();
 
-	const card = page.locator('.card.top h2');
+	const card = page.locator('.about h2');
 	const first = await card.innerText();
 	const ratingOf = async (name: string) => {
 		const res = await page.request.get('/api/library');
@@ -718,8 +721,7 @@ test('library filters combine, and each status says what it would show', async (
 	await expect(titles(page)).toHaveCount(5);
 
 	await filters(page, async (at) => {
-		await dropdown(at, 'Type').click();
-		await at.getByRole('option', { name: 'Shows', exact: true }).click();
+		await at.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Shows' }).click();
 		// With Shows on, Completed is worth 1 even though the library holds 3.
 		await expect(statusChip(at, /Completed/)).toContainText('1');
 		await statusChip(at, /Completed/).click();
@@ -730,14 +732,18 @@ test('library filters combine, and each status says what it would show', async (
 	await expect(titles(page).first()).toHaveAttribute('title', 'Dark');
 
 	await filters(page, async (at) => {
-		await at.getByRole('button', { name: 'Clear all', exact: true }).click();
+		await at
+			.getByRole('dialog', { name: 'Filters' })
+			.getByRole('button', { name: 'Clear', exact: true })
+			.click();
 	});
 	await expect(page).toHaveURL('/library');
 	await expect(titles(page)).toHaveCount(5);
 
 	await filters(page, async (at) => {
 		await dropdown(at, 'Genre').click();
-		await at.getByRole('option', { name: 'Action & Adventure', exact: true }).click();
+		// Inside the panel a choice says how many titles it leaves.
+		await at.getByRole('option', { name: /^Action & Adventure/ }).click();
 	});
 	await expect(page).toHaveURL(/genre=Action/);
 	await expect(titles(page)).toHaveCount(1);
@@ -1048,8 +1054,11 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 	}));
 	expect(wide.scroll).toBe(wide.client);
 	if (isMobile) {
-		// A sheet along the bottom, like a card's menu.
-		expect(Math.round(box.y + box.height)).toBe(view.height);
+		// Beside the row pressed in the "…" menu, never in the screen's corner
+		// and never under the tab bar.
+		expect(box.y).toBeGreaterThan(100);
+		const tabs = (await page.locator("nav.tabs[aria-label='Sections']").boundingBox())!;
+		expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
 	}
 	await expect(page.getByRole('menuitemcheckbox', { name: 'Comfort' })).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -1066,7 +1075,8 @@ test("a title's picture keeps its size when a status or rating is saved", async 
 			body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#386"/></svg>'
 		})
 	);
-	const answer: { item: Record<string, unknown> } = titleAnswer(9196, 'movie', 'Pictured Film', {
+	// A show: a film has Seen it where a show has Start watching.
+	const answer: { item: Record<string, unknown> } = titleAnswer(9196, 'tv', 'Pictured Film', {
 		tagline: 'A line long enough to take up some room over the picture, as taglines do.'
 	});
 	answer.item = { ...answer.item, backdrop_path: '/frog-test-backdrop.jpg' };
@@ -1487,9 +1497,9 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 	await menu.getByRole('menuitemcheckbox', { name: 'Watching' }).click();
 	await expect(page.getByText('Moved Alien to Watching')).toBeVisible();
 	await expect(menu).toHaveCount(0);
-	await expect(first.getByText('Watching')).toBeVisible();
+	await expect(first.getByText('Watching', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(first.getByText('Completed')).toBeVisible();
+	await expect(first.getByText('Completed', { exact: true })).toBeVisible();
 
 	// Escape closes it without doing anything.
 	await open();
@@ -1706,6 +1716,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/discover/trending?list=top',
 		'/api/search/more?q=frog',
 		'/api/search/manga?q=frog',
+		'/api/search/comics?q=frog',
+		'/api/t/1/volumes',
 		'/api/search/genres',
 		'/api/search/backdrops/movie/550',
 		'/api/t/1/scores',
@@ -1906,7 +1918,7 @@ test('renaming yourself shows at once, everywhere', async ({
 	await expect(tab.getByRole('button', { name: `Account: after${stamp}` })).toBeVisible();
 	await expect(tab.getByText(`after${stamp}`, { exact: true }).first()).toBeVisible();
 	await tab.getByRole('button', { name: `Account: after${stamp}` }).click();
-	await tab.getByRole('menuitem', { name: 'Your profile' }).click();
+	await tab.getByRole('menuitem', { name: 'Profile', exact: true }).click();
 	await expect(tab).toHaveURL(`/people/after${stamp}`);
 	await context.close();
 	await them.dispose();
@@ -2339,17 +2351,10 @@ test('a very long name never widens a page on a phone', async ({
 			note(path, await pastTheEdge(tab));
 		}
 
-		await tab.goto('/about');
-		await settled(tab);
-		await tab.getByRole('button', { name: 'Account' }).click();
-		note('account menu', await pastTheEdge(tab, '[role="menu"]'));
-		await tab.keyboard.press('Escape');
-		await tab.goto('/whats-new');
-		await settled(tab);
-
-		await tab.getByRole('button', { name: 'More' }).click();
-		note('More sheet', await pastTheEdge(tab, '.more-sheet'));
-		await tab.getByRole('button', { name: 'More' }).click();
+		// A phone has no top bar, so no account menu: You holds what it held.
+		await tab.getByRole('button', { name: 'You', exact: true }).click();
+		note('You menu', await pastTheEdge(tab, '.you'));
+		await tab.getByRole('button', { name: 'You', exact: true }).click();
 
 		await tab.goto(`/shelves/${shelf}`);
 		await settled(tab);
@@ -2375,7 +2380,7 @@ test('a very long name never widens a page on a phone', async ({
 
 		await tab.goto('/');
 		await settled(tab);
-		await tab.getByRole('button', { name: 'Search and commands' }).click();
+		await tab.keyboard.press('Control+k');
 		await tab.keyboard.type(LONG.title.slice(0, 30));
 		await tab.waitForTimeout(600);
 		note('search palette', await pastTheEdge(tab, '.palette'));
@@ -2601,15 +2606,13 @@ test('a recommendation goes to the one person, who adds it from Notifications', 
 	);
 
 	await page.goto('/t/9401');
-	await page.getByRole('button', { name: 'Recommend' }).click();
+	await page.getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'Recommend' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Recommend Rec Show' });
 	await expect(dialog).toBeVisible();
 	// Nobody ticked yet: nothing to send.
 	await expect(dialog.getByRole('button', { name: 'Send' })).toBeDisabled();
 	await dialog.getByText(name, { exact: true }).click();
-	// The note is out of the way until asked for.
-	await expect(dialog.getByRole('textbox')).toHaveCount(0);
-	await dialog.getByRole('button', { name: 'Add a note' }).click();
 	await dialog.getByRole('textbox').fill('Season two is the one');
 	await dialog.getByRole('button', { name: 'Send' }).click();
 	await expect(page.getByText('Recommended Rec Show')).toBeVisible();
@@ -2700,7 +2703,7 @@ test('a notification can be removed, and Clear all takes the rest, each with Und
 	await them.post('/api/t/9404/recommend', { data: { to: [me.id] } });
 
 	await page.goto('/notifications');
-	await page.getByRole('button', { name: 'Everything' }).click();
+	await page.getByRole('button', { name: 'All', exact: true }).click();
 	const line = page.locator('.notices li', { hasText: 'Gone Film' });
 	await expect(line).toBeVisible();
 	if (isMobile) {
@@ -2951,7 +2954,7 @@ test('ratings given as fast as the keys go are every one saved, on the right car
 	rateDeck(project, FAST);
 	const restore = await smileys(page);
 	await page.goto('/rate');
-	await expect(page.locator('.card.top h2')).toHaveText('Fast One');
+	await expect(page.locator('.about h2')).toHaveText('Fast One');
 	// The deck can be up before the account's settings are: until they
 	// are, the scale is a slider and number keys choose nothing.
 	await expect(page.getByRole('group', { name: 'Your rating' }).getByRole('button')).toHaveCount(3);
@@ -2975,14 +2978,14 @@ test('a rating the server refuses brings its card back', async ({ page }, testIn
 		route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: {} }) : route.continue()
 	);
 	await page.goto('/rate');
-	const top = page.locator('.card.top h2');
+	const top = page.locator('.about h2');
 	await expect(top).toHaveText('Fast One');
 	await expect(page.getByText('2 to go')).toBeVisible();
 	await expect(page.getByRole('group', { name: 'Your rating' }).getByRole('button')).toHaveCount(3);
 	await page.keyboard.press('3');
 	await expect(top).toHaveText('Fast One');
 	await expect(page.getByText('2 to go')).toBeVisible();
-	await expect(page.getByText(/rated/)).toHaveCount(0);
+	await expect(page.getByText('0 of 2 rated')).toBeVisible();
 	expect(ratingOf(project, 9601)).toBeNull();
 	await restore();
 	seedTitles(project, FAST);
@@ -2995,7 +2998,7 @@ test('a card can leave the library, or the watched pile, and come back with Undo
 	const project = testInfo.project.name;
 	rateDeck(project, FAST.slice(0, 3));
 	await page.goto('/rate');
-	const top = page.locator('.card.top h2');
+	const top = page.locator('.about h2');
 	await expect(top).toHaveText('Fast One');
 
 	// Never watched: back to the Watchlist, and out of the deck.
@@ -3025,12 +3028,12 @@ test('a card can leave the library, or the watched pile, and come back with Undo
 	await page.getByRole('menuitemcheckbox', { name: 'On hold' }).click();
 	await expect.poll(() => statusOf(project, 9601)).toBe('paused');
 	await expect(top).toHaveText('Fast One');
-	await expect(page.locator('.card.top .facts')).toContainText('On hold');
+	await expect(page.locator('.about .facts')).toContainText('On hold');
 
 	// And the count starts again with another deck.
 	await page.keyboard.press('ArrowRight');
 	await page.getByRole('button', { name: 'Everything', exact: true }).click();
-	await expect(page.getByText(/rated/)).toHaveCount(0);
+	await expect(page.getByText(/^0 of \d+ rated/)).toBeVisible();
 	seedTitles(project, FAST);
 });
 

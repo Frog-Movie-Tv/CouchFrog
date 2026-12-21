@@ -656,44 +656,28 @@
 		display: none;
 	}
 
-	/* A phone: a sheet from the bottom, with room for a thumb. */
+	/* A phone: beside its field as on a computer (`anchorTo`), over a page
+	   dimmed a little, with days a thumb can hit. */
 	@media (max-width: 600px) {
 		.scrim {
 			display: block;
 			position: fixed;
 			inset: 0;
 			z-index: var(--layer-popup-scrim);
-			background: rgb(0 0 0 / 0.45);
+			background: rgb(0 0 0 / 0.36);
 		}
 
 		.panel {
-			top: auto;
-			left: 10px;
-			right: 10px;
-			bottom: calc(10px + env(safe-area-inset-bottom));
-			width: auto;
-			max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
-			padding: 16px;
-			border-radius: 18px;
-			animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+			width: min(312px, calc(100vw - 16px));
 		}
 
 		.day {
 			aspect-ratio: auto;
-			height: 44px;
-			border-radius: 12px;
-			font-size: 0.95rem;
+			height: 38px;
 		}
 
 		.foot :global(.btn) {
 			min-height: 40px;
-		}
-	}
-
-	@keyframes sheet-up {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
 		}
 	}
 </style>

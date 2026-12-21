@@ -31,7 +31,7 @@
 	function startsInScroller(target: EventTarget | null): boolean {
 		let el = target instanceof Element ? target : null;
 		while (el && el !== document.body) {
-			if (el.closest('[role="dialog"], [role="menu"], .more-sheet')) return true;
+			if (el.closest('[role="dialog"], [role="menu"], .you')) return true;
 			if (el.scrollTop > 0) return true;
 			el = el.parentElement;
 		}

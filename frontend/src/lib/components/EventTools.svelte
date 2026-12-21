@@ -81,11 +81,14 @@
 	}
 </script>
 
+<!-- A bar along the foot of the event's card: darker than the picture, so
+     it reads as the administrator's and not the event's own. -->
 <div class="tools" aria-label="Administration">
 	{#if pinning}
 		<DatePicker time label="Moment it opens" placeholder="Choose a moment" bind:value={moment} />
-		<button class="btn small primary" onclick={() => pin()} disabled={!moment}>Pin</button>
-		<button class="btn small ghost" onclick={() => (pinning = false)}>Cancel</button>
+		<span class="space"></span>
+		<button class="btn small primary hit" onclick={() => pin()} disabled={!moment}>Pin</button>
+		<button class="btn small hit" onclick={() => (pinning = false)}>Cancel</button>
 	{:else}
 		<label class="switch">
 			<input
@@ -98,22 +101,26 @@
 			/>
 			<span>{e.on === false ? 'Off for everyone' : 'On for everyone'}</span>
 		</label>
+		<span class="space"></span>
+		<span class="only">Administrators only</span>
 		<button
-			class="btn small ghost"
+			class="btn small hit"
+			aria-label={e.pinned ? 'Change moment' : 'Pin a moment'}
 			onclick={() => {
 				moment = e.pinned ? local(e.zero) : '';
 				pinning = true;
 			}}
 		>
 			<Icon name="calendar" size={14} />
-			{e.pinned ? 'Change moment' : 'Pin a moment'}
+			<span class="wide">{e.pinned ? 'Change moment' : 'Pin a moment'}</span>
+			<span class="narrow">{e.pinned ? 'Change' : 'Pin'}</span>
 		</button>
 		{#if e.pinned}
-			<button class="btn small ghost" onclick={() => pin(true)}>Unpin</button>
+			<button class="btn small hit" onclick={() => pin(true)}>Unpin</button>
 		{/if}
-		<button class="btn small danger" onclick={remove}>
+		<button class="btn small danger hit" aria-label="Remove" onclick={remove}>
 			<Icon name="trash" size={14} />
-			Remove
+			<span class="wide">Remove</span>
 		</button>
 	{/if}
 </div>
@@ -123,22 +130,89 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 8px;
-		padding: 0 10px;
+		gap: 6px 10px;
+		min-height: 52px;
+		padding: 10px 20px;
+		background: var(--on-picture);
+		/* On the event's picture, so light in every theme. */
+		color: #fff;
+	}
+
+	.tools .btn:not(.primary) {
+		color: inherit;
 	}
 
 	.switch {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		margin-right: auto;
-		font-size: 0.82rem;
-		font-weight: 600;
-		color: var(--text-dim);
+		gap: 10px;
+		font-size: 0.78125rem;
+		font-weight: 500;
 		cursor: pointer;
+	}
+
+	/* A size down from a setting's switch: this one shares a bar with buttons. */
+	.switch .toggle-switch {
+		width: 40px;
+		height: 24px;
+	}
+
+	.switch .toggle-switch::after {
+		width: 18px;
+		height: 18px;
+	}
+
+	.switch .toggle-switch:checked::after {
+		transform: translateX(16px);
+	}
+
+	.space {
+		flex: 1;
+	}
+
+	.only {
+		font-size: 0.71875rem;
+		color: var(--text-faint);
+	}
+
+	/* The small size everywhere, a phone too: five things share this bar.
+	   `.hit` keeps the finger's 44 px around each. */
+	.tools .btn.small {
+		min-height: 32px;
+		min-width: 32px;
+	}
+
+	.tools .btn.danger {
+		color: var(--status-dropped);
+		border-color: color-mix(in srgb, var(--status-dropped) 55%, transparent);
+	}
+
+	.narrow {
+		display: none;
 	}
 
 	.tools :global(.date-field) {
 		width: auto;
+	}
+
+	@media (max-width: 760px) {
+		.tools {
+			min-height: 50px;
+			padding: 9px 14px;
+		}
+
+		.only,
+		.wide {
+			display: none;
+		}
+
+		.narrow {
+			display: inline;
+		}
+
+		.tools .btn.danger {
+			width: 32px;
+			padding: 0;
+		}
 	}
 </style>

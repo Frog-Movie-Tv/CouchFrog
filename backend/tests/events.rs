@@ -235,6 +235,79 @@ async fn an_event_is_made_for_a_film_with_its_badge() {
     assert!(admin["events"].as_array().unwrap().is_empty());
 }
 
+/// Remove can be taken back for as long as the event is kept, not only
+/// while its toast shows: administrators find it on the Events page, with
+/// its badge as it was.
+#[tokio::test]
+async fn a_removed_event_is_offered_back_to_administrators_with_its_badge() {
+    let h = Harness::new().await;
+    let me = h.user("ana").await;
+    let key = events::badge_key(&h.slug);
+    sqlx::query("UPDATE badge SET name = 'Doomsday Premiere' WHERE rule = ?")
+        .bind(&key)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    records::mark_removed(&h.state.pool, h.event).await.unwrap();
+
+    let admin = view::list(&h.state.pool, me, true).await.unwrap();
+    let removed = admin["removed"].as_array().unwrap();
+    assert_eq!(removed.len(), 1, "{admin:?}");
+    assert_eq!(removed[0]["slug"], serde_json::json!("doomsday"));
+    let member = view::list(&h.state.pool, me, false).await.unwrap();
+    assert!(member["removed"].as_array().unwrap().is_empty());
+
+    // The worker's minute leaves the badge alone while the event is kept.
+    sync::tick(&h.state).await.unwrap();
+    records::restore(&h.state.pool, h.event).await.unwrap();
+    let back = view::list(&h.state.pool, me, true).await.unwrap();
+    assert_eq!(back["events"].as_array().unwrap().len(), 1);
+    assert!(back["removed"].as_array().unwrap().is_empty());
+    let (name,): (String,) = sqlx::query_as("SELECT name FROM badge WHERE rule = ?")
+        .bind(&key)
+        .fetch_one(&h.state.pool)
+        .await
+        .expect("the badge an administrator renamed is still there");
+    assert_eq!(name, "Doomsday Premiere");
+}
+
+/// An award is worked out again from scratch during its first day. One
+/// earned on opening night stays when the event is removed that day, and
+/// a watch from after the removal earns nothing.
+#[tokio::test]
+async fn removing_an_event_takes_back_no_badge_and_gives_none_after() {
+    let h = Harness::new().await;
+    let zero = Utc::now() - Duration::days(2);
+    h.opens(zero).await;
+    let key = events::badge_key(&h.slug);
+
+    let before = h.user("ben").await;
+    h.watch(before, zero + Duration::hours(1), "tick").await;
+    awards::run(&h.state, before, true).await.expect("run");
+    assert!(h.held(before).await.contains(&key));
+
+    records::mark_removed(&h.state.pool, h.event).await.unwrap();
+    sqlx::query("UPDATE event SET removed_at = ? WHERE id = ?")
+        .bind((zero + Duration::hours(2)).stamp())
+        .bind(h.event)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let after = h.user("dee").await;
+    h.watch(after, zero + Duration::hours(3), "tick").await;
+    for u in [before, after] {
+        awards::run(&h.state, u, true).await.expect("run");
+    }
+    assert!(
+        h.held(before).await.contains(&key),
+        "earned before it was removed, and still in its first day"
+    );
+    assert!(
+        !h.held(after).await.contains(&key),
+        "a removed event gives nothing new"
+    );
+}
+
 #[tokio::test]
 async fn the_most_anticipated_leads_home() {
     let h = Harness::new().await;

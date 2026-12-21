@@ -18,9 +18,9 @@
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import ShelfCard from '#lib/components/ShelfCard.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { airTime, relativeDate, year } from '#lib/format';
-	import { episodeRange, firstMoment } from '#lib/thisweek';
-	import { airDay, daysFrom, soon } from '#lib/day';
+	import { clockTime, relativeDate, year } from '#lib/format';
+	import { episodeSpan, firstMoment } from '#lib/thisweek';
+	import { airDay, daysFrom } from '#lib/day';
 	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { nextEntry, shelfMenu, titleMenu } from '#lib/menus';
@@ -188,9 +188,9 @@
 			: []
 	);
 
-	/** Beside Continue watching on a wide screen: what you follow that is
-	 *  still to come this week, soonest first. Only while Airing this week is
-	 *  one of Home's rows, which it then stands in for. */
+	/** In the panel beside what you are watching: what you follow that is
+	 *  still to come this week, soonest first. Only while This week is one
+	 *  of Home's rows. */
 	const coming = $derived(
 		(data?.this_week ?? [])
 			.filter((a) => {
@@ -199,13 +199,21 @@
 			})
 			.slice(0, 6)
 	);
-	const besideContinue = $derived(
-		coming.length > 0 && settings.current.homeRows.includes('thisweek')
-	);
-	const comingTag = (a: (typeof coming)[number]) => {
-		const at = firstMoment(a) ?? a.air_date;
-		return (at && soon(at)) ?? relativeDate(a.air_date);
-	};
+	const showComing = $derived(coming.length > 0 && settings.current.homeRows.includes('thisweek'));
+
+	/** The day something airs here, for its tile: "SUN" over "20". */
+	function dayTile(a: (typeof coming)[number]): { week: string; day: string } | null {
+		const [y, m, d] = (airDay(a.air_date, firstMoment(a)) ?? '').split('-').map(Number);
+		if (!y || !m || !d) return null;
+		const week = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short' });
+		return { week, day: String(d) };
+	}
+	/** "S5 · E3 · 21:00", the hour only when it is known. */
+	const airLine = (a: (typeof coming)[number]) =>
+		[episodeSpan(a), clockTime(firstMoment(a))].filter(Boolean).join(' · ');
+	/** When and what, for a cover that only has room for a name. */
+	const airHint = (a: (typeof coming)[number]) =>
+		[a.air_date ? relativeDate(a.air_date) : '', airLine(a)].filter(Boolean).join(' · ');
 
 	const rows = $derived.by(() => {
 		if (!data) return [];
@@ -220,6 +228,28 @@
 			activity: activity.length > 0
 		};
 		return settings.current.homeRows.filter((id) => available[id]);
+	});
+
+	/** The rows that stand in the wide column with Coming up beside them. */
+	const LEAD = ['continue', 'thisweek'];
+	/** Home's rows in the order chosen in Settings. The first of what you are
+	 *  watching and This week opens the wide column, and takes the other
+	 *  with it when that one comes straight after. */
+	const blocks = $derived.by(() => {
+		const out: { key: string; rows: string[]; lead: boolean }[] = [];
+		let led = false;
+		for (let i = 0; i < rows.length; i++) {
+			const row = rows[i];
+			if (led || !LEAD.includes(row)) {
+				out.push({ key: row, rows: [row], lead: false });
+				continue;
+			}
+			led = true;
+			const group = [row];
+			if (LEAD.includes(rows[i + 1])) group.push(rows[++i]);
+			out.push({ key: 'lead', rows: group, lead: true });
+		}
+		return out;
 	});
 </script>
 
@@ -269,46 +299,36 @@
 		{/if}
 
 		<div class="page rows">
-			{#each rows as row (row)}
+			{#each blocks as block (block.key)}
 				<Later room="280px">
-					{#if row === 'shelves'}
-						{#snippet allShelves()}<a class="see-all hit" href="/shelves">All shelves</a>{/snippet}
-						<Rail title="Your shelves" action={allShelves} width="216px">
-							{#each data.shelves as shelf, i (shelf.id)}
-								<ShelfCard {shelf} index={i} menu={shelfMenu(shelf, load)} />
-							{/each}
-							<a class="new-shelf" href="/shelves?new=1">
-								<span class="plus"><Icon name="plus" size={22} /></span>
-								<strong>New shelf</strong>
-							</a>
-						</Rail>
-					{:else if row === 'continue'}
-						<div class="continue" class:beside={besideContinue}>
-							<Rail title="Continue watching" wide>
-								{#each following as entry (entry.item.id)}
-									<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
+					{#if block.lead}
+						<div class="lead" class:beside={showComing}>
+							<div class="main">
+								{#each block.rows as row (row)}
+									{@render rowOf(row)}
 								{/each}
-							</Rail>
-							{#if besideContinue}
-								<aside class="coming" aria-labelledby="coming-up">
+							</div>
+							{#if showComing}
+								<aside class="coming card" aria-labelledby="coming-up">
 									<div class="coming-head">
 										<h2 id="coming-up">Coming up</h2>
 										<a class="see-all hit" href="/calendar">Calendar</a>
 									</div>
 									<ul>
 										{#each coming as airing (airing.item.id)}
+											{@const tile = dayTile(airing)}
 											<li>
 												<a href={titleHref(airing.item)}>
-													{#if airing.item.poster_path}
-														<img src={img(airing.item.poster_path, 'w92')} alt="" loading="lazy" />
-													{:else}
-														<span class="noart"></span>
-													{/if}
+													<span class="day">
+														{#if tile}
+															<span class="week">{tile.week}</span>
+															<span class="date">{tile.day}</span>
+														{/if}
+													</span>
 													<span class="who">
 														<strong>{airing.item.name}</strong>
-														<span class="faint">{episodeRange(airing)}</span>
+														<span class="line">{airLine(airing)}</span>
 													</span>
-													<span class="tag">{comingTag(airing)}</span>
 												</a>
 											</li>
 										{/each}
@@ -316,107 +336,8 @@
 								</aside>
 							{/if}
 						</div>
-					{:else if row === 'reading'}
-						<Rail title="Continue reading" wide>
-							{#each data.reading ?? [] as entry (entry.item.id)}
-								<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
-							{/each}
-						</Rail>
-					{:else if row === 'activity'}
-						{#snippet allActivity()}<a class="see-all hit" href="/activity?who=following">See all</a
-							>{/snippet}
-						<Rail title="Activity" action={allActivity} width="264px">
-							{#each activity as item (`${item.who.username}:${item.title.id}`)}
-								<ActivityCard {item} />
-							{/each}
-						</Rail>
-					{:else if row === 'thisweek'}
-						<section class="week" class:standing-in={besideContinue && rows.includes('continue')}>
-							<div class="section-head">
-								<h2>Airing this week</h2>
-								<a class="see-all hit" href="/calendar">Calendar</a>
-							</div>
-							<ul>
-								{#each data.this_week as airing (airing.item.id)}
-									<li>
-										<a href={titleHref(airing.item)}>
-											{#if airing.item.poster_path}
-												<img src={img(airing.item.poster_path, 'w92')} alt="" loading="lazy" />
-											{:else}
-												<span class="noart"></span>
-											{/if}
-											<span class="who">
-												<span class="when"
-													>{relativeDate(airing.air_date)} · {airTime(firstMoment(airing))}</span
-												>
-												<strong>{airing.item.name}</strong>
-												<span class="faint">
-													{episodeRange(airing)}
-													{#if airing.episodes.length === 1 && airing.episodes[0].name}
-														· {airing.episodes[0].name}
-													{:else if airing.episodes.length > 1}
-														· {airing.episodes.length} episodes
-													{/if}
-												</span>
-											</span>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						</section>
-					{:else if row === 'because'}
-						<!-- One: a second is the same idea again. -->
-						{#each because.slice(0, 1) as group (group.seed.id)}
-							{#snippet viewMore()}<a class="see-all hit" href="/t/{group.seed.id}/more"
-									>View more</a
-								>{/snippet}
-							<Rail title="Because you watched {group.seed.name}" action={viewMore}>
-								{#each uniqueBy(group.items, titleKey) as item (titleKey(item))}
-									<Poster
-										menu={menuOfFound(item)}
-										kind={item.kind}
-										ref={item}
-										name={item.name}
-										posterPath={item.poster_path}
-										year={item.year}
-									/>
-								{/each}
-							</Rail>
-						{/each}
-					{:else if row === 'recent'}
-						<Rail title="Recently added">
-							{#each recent as item (item.id)}
-								<Poster
-									menu={menuOf(item)}
-									kind={item.kind}
-									ref={item}
-									name={item.name}
-									posterPath={item.poster_path}
-									year={year(item.release_date)}
-									status={item.entry?.status ?? null}
-									rating={item.entry?.rating ?? null}
-									watched={item.watched_episodes}
-									total={item.total_episodes}
-								/>
-							{/each}
-						</Rail>
-					{:else if row === 'favourites'}
-						<Rail title="Favourites">
-							{#each data.favourites as item (item.id)}
-								<Poster
-									menu={menuOf(item)}
-									kind={item.kind}
-									ref={item}
-									name={item.name}
-									posterPath={item.poster_path}
-									year={year(item.release_date)}
-									status={item.entry?.status ?? null}
-									rating={item.entry?.rating ?? null}
-									watched={item.watched_episodes}
-									total={item.total_episodes}
-								/>
-							{/each}
-						</Rail>
+					{:else}
+						{@render rowOf(block.rows[0])}
 					{/if}
 				</Later>
 			{/each}
@@ -424,10 +345,134 @@
 	</div>
 {/if}
 
+{#snippet rowOf(row: string)}
+	{#if !data}
+		<!-- Rows are only drawn once Home has its answer. -->
+	{:else if row === 'shelves'}
+		{#snippet allShelves()}<a class="see-all hit" href="/shelves">All shelves</a>{/snippet}
+		<Rail title="Your shelves" action={allShelves} width="216px">
+			{#each data.shelves as shelf, i (shelf.id)}
+				<ShelfCard {shelf} index={i} menu={shelfMenu(shelf, load)} />
+			{/each}
+			<a class="new-shelf" href="/shelves?new=1">
+				<span class="plus"><Icon name="plus" size={22} /></span>
+				<strong>New shelf</strong>
+			</a>
+		</Rail>
+	{:else if row === 'continue'}
+		<!-- The one to go on with stands alone, with its episode's picture;
+		     the rest follow as a row of small cards. -->
+		<section class="next" aria-labelledby="up-next">
+			<h2 id="up-next" class="sr-only">Continue watching</h2>
+			<ContinueCard
+				lead
+				entry={following[0]}
+				menu={menuOfNext(following[0])}
+				ontick={() => tickNext(following[0])}
+			/>
+		</section>
+		{#if following.length > 1}
+			{#snippet allWatching()}<a class="see-all hit" href="/library?status=watching">See all</a
+				>{/snippet}
+			<Rail title="Keep going" action={allWatching} width="var(--keep-w)">
+				{#each following.slice(1) as entry (entry.item.id)}
+					<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
+				{/each}
+			</Rail>
+		{/if}
+	{:else if row === 'reading'}
+		{#snippet allReading()}<a class="see-all hit" href="/bookshelf?status=watching">See all</a
+			>{/snippet}
+		<Rail title="Continue reading" action={allReading} width="var(--keep-w)">
+			{#each data.reading ?? [] as entry (entry.item.id)}
+				<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
+			{/each}
+		</Rail>
+	{:else if row === 'activity'}
+		{#snippet allActivity()}<a class="see-all hit" href="/activity?who=following">See all</a
+			>{/snippet}
+		<Rail title="Activity" action={allActivity} width="264px">
+			{#each activity as item (`${item.who.username}:${item.title.id}`)}
+				<ActivityCard {item} />
+			{/each}
+		</Rail>
+	{:else if row === 'thisweek'}
+		{#snippet calendar()}<a class="see-all hit" href="/calendar">Calendar</a>{/snippet}
+		<Rail title="This week" action={calendar} width="128px">
+			{#each data.this_week as airing (airing.item.id)}
+				<a
+					class="cover"
+					href={titleHref(airing.item)}
+					title={airHint(airing)}
+					style:--tint={airing.item.accent.shade}
+				>
+					{#if airing.item.poster_path}
+						<img src={img(airing.item.poster_path, 'w342')} alt="" loading="lazy" />
+					{/if}
+					<span class="cover-name">{airing.item.name}</span>
+					<span class="sr-only">{airHint(airing)}</span>
+				</a>
+			{/each}
+		</Rail>
+	{:else if row === 'because'}
+		<!-- One: a second is the same idea again. -->
+		{#each because.slice(0, 1) as group (group.seed.id)}
+			{#snippet viewMore()}<a class="see-all hit" href="/t/{group.seed.id}/more">View more</a
+				>{/snippet}
+			<Rail title="Because you watched {group.seed.name}" action={viewMore}>
+				{#each uniqueBy(group.items, titleKey) as item (titleKey(item))}
+					<Poster
+						menu={menuOfFound(item)}
+						kind={item.kind}
+						ref={item}
+						name={item.name}
+						posterPath={item.poster_path}
+						year={item.year}
+					/>
+				{/each}
+			</Rail>
+		{/each}
+	{:else if row === 'recent'}
+		<Rail title="Recently added">
+			{#each recent as item (item.id)}
+				<Poster
+					menu={menuOf(item)}
+					kind={item.kind}
+					ref={item}
+					name={item.name}
+					posterPath={item.poster_path}
+					year={year(item.release_date)}
+					status={item.entry?.status ?? null}
+					rating={item.entry?.rating ?? null}
+					watched={item.watched_episodes}
+					total={item.total_episodes}
+				/>
+			{/each}
+		</Rail>
+	{:else if row === 'favourites'}
+		<Rail title="Favourites">
+			{#each data.favourites as item (item.id)}
+				<Poster
+					menu={menuOf(item)}
+					kind={item.kind}
+					ref={item}
+					name={item.name}
+					posterPath={item.poster_path}
+					year={year(item.release_date)}
+					status={item.entry?.status ?? null}
+					rating={item.entry?.rating ?? null}
+					watched={item.watched_episodes}
+					total={item.total_episodes}
+				/>
+			{/each}
+		</Rail>
+	{/if}
+{/snippet}
+
 <style>
 	.see-all {
 		color: var(--accent);
-		font-size: 0.86rem;
+		font-size: 0.8125rem;
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -461,72 +506,78 @@
 		padding: 0 2px;
 	}
 
+	/* The hero's card, before Home has its answer: 24px under the top bar,
+	   where `.page` starts 32px under it. */
 	.hero-skeleton {
-		height: min(52vh, 420px);
-		margin: calc(var(--header-h) * -0.2) 0 28px;
+		height: 360px;
+		margin: -8px 0 24px;
 		border-radius: var(--radius-lg);
 	}
 
-	/* Under the hero (HomeHero), the rows start close. */
-	.home > :global(.hero + .rows) {
-		padding-top: 8px;
+	/* Under a hero the rows start close: 24px under the card on a computer. */
+	.home > :global(.hero-frame + .rows) {
+		padding-top: 24px;
 	}
 
-	.week {
-		margin-bottom: 44px;
+	/* Home's rhythm: a heading 28px tall, 16px to its row and 16px from the
+	   row to the next heading. */
+	.rows {
+		--keep-w: 269px;
 	}
 
-	/* Coming up stands beside Continue watching where there is room for
-	   both; narrower, it is not drawn and Airing this week keeps its row. */
+	.rows :global(.section-head) {
+		min-height: 28px;
+		margin-bottom: 16px;
+	}
+
+	.rows :global(.section-head h2) {
+		font-size: 1.375rem;
+	}
+
+	.rows :global(.rail) {
+		margin-bottom: 14px;
+	}
+
+	.next {
+		margin-bottom: 16px;
+	}
+
+	.lead {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px 32px;
+		align-items: start;
+		margin-bottom: 14px;
+	}
+
+	.main {
+		min-width: 0;
+	}
+
+	.main > :global(.rail) {
+		margin-bottom: 2px;
+	}
+
+	/* What you follow that is still to come: a day on a tile, the name and
+	   the episode beside it. */
 	.coming {
-		display: none;
-	}
-
-	@media (min-width: 1100px) {
-		.continue.beside {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) 320px;
-			gap: 36px;
-			align-items: start;
-		}
-
-		.continue.beside > :global(*:first-child) {
-			min-width: 0;
-		}
-
-		/* The row stops short of Coming up instead of bleeding under it, and
-		   fades out at its end. */
-		.continue.beside > :global(*:first-child .track) {
-			margin-right: 0;
-			padding-right: 0;
-			mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-		}
-
-		.coming {
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-			padding: 14px;
-			border: 1px solid var(--line);
-			border-radius: var(--radius-lg);
-			background: var(--bg-elev);
-			backdrop-filter: var(--frost);
-		}
-
-		.week.standing-in {
-			display: none;
-		}
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 16px;
+		margin-bottom: 14px;
 	}
 
 	.coming-head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
 		gap: 10px;
+		min-height: 28px;
 	}
 
 	.coming h2 {
-		font-size: 1.05rem;
+		font-size: 1.125rem;
 	}
 
 	.coming ul {
@@ -535,77 +586,48 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 12px;
 	}
 
 	.coming li a {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 6px;
+		gap: 12px;
+		padding: 6px 0;
 		border-radius: var(--radius-sm);
-		transition: background var(--fast) var(--ease);
+		color: inherit;
+		text-decoration: none;
 	}
 
-	.coming li a:hover {
-		background: var(--bg-hover);
+	.coming li a:hover strong {
+		color: var(--accent-tint);
 	}
 
-	.coming img,
-	.coming .noart {
+	.day {
 		flex: none;
-		width: 34px;
-		aspect-ratio: 2 / 3;
-		border-radius: 5px;
-		object-fit: cover;
-		background: var(--bg-elev-2);
-		display: block;
-	}
-
-	.tag {
-		flex: none;
-		padding: 3px 9px;
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--accent) 16%, transparent);
-		color: color-mix(in srgb, var(--accent) 70%, var(--text));
-		font-size: 0.72rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.week ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-		gap: 10px;
-	}
-
-	.week li a {
+		width: 48px;
+		height: 48px;
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: 14px;
-		height: 100%;
-		padding: 10px;
-		border-radius: var(--radius);
-		background: var(--bg-elev);
-		transition: background var(--fast) var(--ease);
-	}
-
-	.week li a:hover {
-		background: var(--bg-hover);
-	}
-
-	.week img,
-	.week .noart {
-		flex: none;
-		width: 46px;
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		object-fit: cover;
+		justify-content: center;
+		border-radius: 12px;
 		background: var(--bg-elev-2);
-		display: block;
+	}
+
+	.week {
+		font-size: 0.625rem;
+		font-weight: 600;
+		line-height: 1.2;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+
+	.date {
+		font-size: 1.0625rem;
+		font-weight: 700;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.who {
@@ -616,30 +638,117 @@
 		flex: 1;
 	}
 
+	.who strong,
+	.who .line {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.who strong {
-		font-size: 0.92rem;
+		font-size: 0.9375rem;
 		font-weight: 600;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		line-height: 1.2;
+		transition: color var(--fast) var(--ease);
 	}
 
-	.who .faint {
-		font-size: 0.78rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.who .line {
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: var(--text-faint);
 	}
 
-	.when {
-		/* A block of its own, so its first letter can be a capital. */
-		display: inline-block;
-		font-size: 0.78rem;
+	/* A title airing this week: its poster with the name at its foot. */
+	.cover {
+		position: relative;
+		display: block;
+		aspect-ratio: 2 / 3;
+		border-radius: 9px;
+		overflow: hidden;
+		background: var(--tint, var(--bg-elev-2));
+		color: #fff;
+		text-decoration: none;
+	}
+
+	.cover img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.cover::after {
+		content: '';
+		position: absolute;
+		inset: 45% 0 0;
+		background: linear-gradient(to top, rgb(0 0 0 / 0.78), transparent);
+	}
+
+	.cover-name {
+		position: absolute;
+		z-index: 1;
+		left: 7px;
+		right: 7px;
+		bottom: 10px;
+		font-size: 0.8125rem;
 		font-weight: 700;
-		color: var(--accent);
+		line-height: 1.2;
+		opacity: 0.92;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
 	}
 
-	.when::first-letter {
-		text-transform: uppercase;
+	/* Where there is room for both, Coming up stands beside the wide column:
+	   840 and 408 of a 1280 page. Narrower, it follows under it. */
+	@media (min-width: 1100px) {
+		.lead.beside {
+			grid-template-columns: minmax(0, 1fr) min(408px, 34%);
+		}
+
+		/* Three small cards fill the column, as the frame draws them. */
+		.lead.beside .main {
+			--keep-w: max(232px, calc((100% - 2 * var(--gap)) / 3));
+		}
+
+		/* A row stops at the column's edge instead of running under Coming
+		   up, and fades out at its end when there is more to scroll to. */
+		.lead.beside .main > :global(.rail),
+		.lead.beside .main > :global(.rail .track) {
+			margin-right: 0;
+			padding-right: 0;
+		}
+	}
+
+	@media (max-width: 760px) {
+		/* The hero's marks stand on the picture's lower edge: the rows start
+		   20px under it. */
+		.home > :global(.hero-frame + .rows) {
+			padding-top: 20px;
+		}
+
+		.hero-skeleton {
+			height: 320px;
+			margin-top: 56px;
+		}
+
+		.rows {
+			--keep-w: 214px;
+		}
+
+		.rows :global(.section-head) {
+			min-height: 24px;
+		}
+
+		.rows :global(.section-head h2) {
+			font-size: 1.125rem;
+		}
+
+		/* Small cards stand closer in a phone's sideways row. */
+		.rows :global(.rail.sized .track:has(> .keep)) {
+			gap: 10px;
+		}
 	}
 </style>

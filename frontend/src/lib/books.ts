@@ -3,6 +3,7 @@
  * face out, the orders a shelf's titles can be put in, and when a
  * watchlist is done. Pure, so `tests/books.test.mjs` runs it without a browser.
  */
+import { runtime } from './duration';
 
 /** The thinnest spine, for anything 45 minutes or shorter. */
 export const THIN = 13;
@@ -168,4 +169,119 @@ export function doneBy(minutesLeft: number, hours: number, today: Date): Date {
 	const day = new Date(today);
 	day.setDate(day.getDate() + days);
 	return day;
+}
+
+/** A title standing on a shelf, as far as the Shelves page is told. */
+export interface Stood {
+	kind: string;
+	/** The year it came out, as four digits. */
+	year: string | null;
+	/** Its whole length in minutes, and what is left of it to watch. */
+	minutes: number;
+	left: number;
+	/** Seen, when the answer says so itself. */
+	watched?: boolean;
+}
+
+/** Something watched, not read: only these have a length and a "seen". */
+const watchable = (kind: string) => kind === 'movie' || kind === 'tv';
+
+/**
+ * Whether a title standing on a shelf has been seen. The Shelves page is told
+ * a length and what is left, so: something with a length and nothing left.
+ * A show with nothing left that is not out yet has nothing out, not nothing
+ * to see, and the year is all there is to tell that by.
+ */
+export function seenOnShelf(book: Stood, thisYear: number): boolean {
+	if (typeof book.watched === 'boolean') return book.watched;
+	if (!watchable(book.kind) || book.minutes <= 0 || book.left > 0) return false;
+	if (book.kind !== 'tv') return true;
+	return !!book.year && Number(book.year) <= thisYear;
+}
+
+/** The first title on a shelf with something left to watch that is out. */
+export function nextOnShelf<T extends Stood>(books: T[], thisYear: number): T | null {
+	return books.find((b) => b.left > 0 && (!b.year || Number(b.year) <= thisYear)) ?? null;
+}
+
+export interface ShelfTally {
+	/** How many are seen; null when not every title is known, or some are read. */
+	seen: number | null;
+	/** How much of the shelf is watched, 0 to 1; null when nothing says. */
+	share: number | null;
+}
+
+/**
+ * What can be said of a whole shelf from the titles the Shelves page is sent:
+ * it gets the first 48, so a count of seen titles is only said for a shelf
+ * that is all there, and only of films and shows.
+ */
+export function tallyOf(
+	books: Stood[],
+	count: number,
+	minutes: { total: number; left: number } | undefined,
+	thisYear: number
+): ShelfTally {
+	const whole = count > 0 && books.length >= count && books.every((b) => watchable(b.kind));
+	const seen = whole ? books.filter((b) => seenOnShelf(b, thisYear)).length : null;
+	const share =
+		seen !== null
+			? seen / count
+			: minutes && minutes.total > 0
+				? 1 - minutes.left / minutes.total
+				: null;
+	return { seen, share };
+}
+
+/** "31h", or "1h 43m" under ten hours, where the minutes still say something. */
+export function timeLeft(minutes: number): string {
+	return minutes >= 600 ? `${Math.round(minutes / 60)}h` : runtime(minutes);
+}
+
+/**
+ * What a shelf says of itself after its count: how many are left when it is
+ * nearly done, how many are seen on a smart shelf (its titles come and go by
+ * its rules, so hours left say little), else the time left to watch. Empty
+ * when the answer holds none of it.
+ */
+export function shelfNote(
+	count: number,
+	tally: ShelfTally,
+	minutesLeft: number,
+	smart: boolean
+): string {
+	const seen = tally.seen;
+	if (seen !== null) {
+		const unseen = count - seen;
+		if (unseen === 0) return 'all seen';
+		if (unseen <= 3) return `${unseen} left to see`;
+		if (smart && seen > 0) return `${seen} seen`;
+	}
+	if (minutesLeft > 0) return `${timeLeft(minutesLeft)} left`;
+	return seen ? `${seen} seen` : '';
+}
+
+/**
+ * The covers that stand face out where `fit` places are free, and how many
+ * titles the last place stands for when the shelf holds more than fit.
+ */
+export function faceOut<T>(covers: T[], total: number, fit: number): { covers: T[]; rest: number } {
+	const places = Math.max(1, fit);
+	const shown = covers.slice(0, total > places ? places - 1 : places);
+	return { covers: shown, rest: Math.max(0, total - shown.length) };
+}
+
+/**
+ * How many different titles stand on these shelves, a title on two of them
+ * counted once. Null when a shelf holds more than the page was sent, since
+ * the rest of it cannot be told apart from what is already counted.
+ */
+export function titlesOn(shelves: { count: number; books?: { id: number }[] }[]): number | null {
+	const ids = new Set<number>();
+	for (const shelf of shelves) {
+		const books = shelf.books ?? [];
+		if (books.length < shelf.count) return null;
+		for (const book of books) ids.add(book.id);
+	}
+	return ids.size;
 }

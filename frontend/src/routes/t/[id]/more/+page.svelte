@@ -4,6 +4,8 @@
 	import { api } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import Grid from '#lib/components/Grid.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
 	import LoadMore from '#lib/components/LoadMore.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -25,6 +27,12 @@
 	let growing = $state(false);
 	let failed = $state<Failure | null>(null);
 	let token = 0;
+	let only = $state<'movie' | 'tv' | null>(null);
+
+	// The chips show only when both kinds are here; counts are of what is listed so far.
+	const films = $derived(items.some((t) => t.kind === 'movie'));
+	const shows = $derived(items.some((t) => t.kind === 'tv'));
+	const shown = $derived(items.filter((t) => !only || t.kind === only));
 
 	$effect(() => {
 		void load(id);
@@ -73,12 +81,31 @@
 </svelte:head>
 
 <div class="page">
-	<div class="page-head">
-		<div>
-			<h1>More like this</h1>
-			{#if name}<p class="sub">Because you watched <a href="/t/{id}">{name}</a></p>{/if}
+	<PhoneHead title="More like this" back="/t/{id}" />
+	{#if name}
+		<!-- On a computer the way back carries the title's name; a phone has its back button. -->
+		<a class="back" href="/t/{id}"><Icon name="chevron-left" size={14} />{name}</a>
+		<p class="like">Like {name}</p>
+	{/if}
+	<h1 class="name">More like this</h1>
+
+	{#if !loading && !failed && items.length}
+		<div class="tools">
+			{#if films && shows}
+				<div class="chips" role="group" aria-label="Show">
+					<button class="chip" class:on={!only} onclick={() => (only = null)}>All</button>
+					<button class="chip" class:on={only === 'movie'} onclick={() => (only = 'movie')}>
+						Films
+					</button>
+					<button class="chip" class:on={only === 'tv'} onclick={() => (only = 'tv')}>Shows</button>
+				</div>
+			{/if}
+			<span class="count">
+				{shown.length}{next !== null ? '+' : ''}
+				{shown.length === 1 ? 'title' : 'titles'}
+			</span>
 		</div>
-	</div>
+	{/if}
 
 	{#if loading}
 		<Spinner label="Finding more like this" />
@@ -94,14 +121,16 @@
 		</Empty>
 	{:else}
 		<Grid>
-			{#each items as item (titleKey(item))}
+			{#each shown as item (titleKey(item))}
 				<Poster
 					menu={menuOf(item)}
 					kind={item.kind}
 					ref={item}
 					name={item.name}
 					posterPath={item.poster_path}
-					year={item.year}
+					year={item.year && films && shows && item.kind === 'tv'
+						? `Show · ${item.year}`
+						: item.year}
 					status={item.in_library}
 				/>
 			{/each}
@@ -111,9 +140,53 @@
 </div>
 
 <style>
-	.sub a {
-		color: var(--text);
-		text-decoration: underline;
-		text-decoration-color: var(--line-strong);
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 14px;
+		color: var(--accent-tint);
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+
+	.like {
+		display: none;
+		margin: 0 0 14px;
+		color: var(--text-dim);
+		font-size: 0.875rem;
+	}
+
+	.name {
+		margin: 0 0 18px;
+		font-size: 2.5rem;
+		font-weight: 700;
+		line-height: 1.15;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.count {
+		margin-left: auto;
+		color: var(--text-faint);
+		font-size: 0.8125rem;
+	}
+
+	@media (max-width: 760px) {
+		.back,
+		.name,
+		.count {
+			display: none;
+		}
+
+		.like {
+			display: block;
+		}
 	}
 </style>

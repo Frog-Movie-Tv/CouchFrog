@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import AiringView from '#lib/components/AiringView.svelte';
 	import { titleHref } from '#lib/titles';
-	import { ApiError, img } from '#lib/api';
+	import { api, ApiError, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -14,6 +14,7 @@
 	import { episodeMark } from '#lib/episode-mark';
 	import { clockTime, episodeCode, plural, prettyDate, relativeDate } from '#lib/format';
 	import { session } from '#lib/session.svelte';
+	import { toasts } from '#lib/toast.svelte';
 
 	interface Entry {
 		/** Frog's id for the title. */
@@ -125,7 +126,7 @@
 	const iso = (d: Date) =>
 		`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-	/** Six weeks starting on the Monday on or before the first of the month. */
+	/** The month's weeks, from the Monday on or before its first day. */
 	const weeks = $derived.by(() => {
 		const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and read here, never state
@@ -141,7 +142,8 @@
 				row.push({ date: iso(walker), inMonth: walker.getMonth() === cursor.getMonth() });
 				walker.setDate(walker.getDate() + 1);
 			}
-			out.push(row);
+			// A sixth week (or a fifth) that is all next month is left out.
+			if (row.some((cell) => cell.inMonth)) out.push(row);
 		}
 		return out;
 	});
@@ -183,7 +185,61 @@
 		cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 	);
 	const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-	const selectedEntries = $derived(byDate.get(selected) ?? []);
+
+	/** The month names the page while its grid is drawn. */
+	const monthHead = $derived(view === 'month' && !loading && !failed && entries.length > 0);
+	/** Looking at another month or day than today's: Today leads back. */
+	const away = $derived(
+		selected !== today ||
+			cursor.getMonth() !== new Date().getMonth() ||
+			cursor.getFullYear() !== new Date().getFullYear()
+	);
+
+	/** "Today · Saturday 19" for the days around now, "Saturday 26 December" after. */
+	function listHeading(date: string): string {
+		const at = new Date(`${date}T12:00:00`);
+		const near = soon(date);
+		const days = daysFrom(date) ?? 99;
+		if (near && days >= -1 && days <= 1) {
+			return `${near} · ${at.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}`;
+		}
+		return at.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+	}
+
+	/** Under the grid: the day picked, then the next days that have something. */
+	const fromPicked = $derived.by(() => {
+		const out = [{ date: selected, entries: byDate.get(selected) ?? [] }];
+		for (const [date, list] of byDate) {
+			if (date > selected && out.length < 5) out.push({ date, entries: list });
+		}
+		return out;
+	});
+
+	/** Out already, so it can have been watched. */
+	function aired(entry: Entry): boolean {
+		return entry.air_at ? Date.parse(entry.air_at) <= Date.now() : entry.date <= today;
+	}
+
+	/** The tick on an episode's row: the title page's own, with its Undo. */
+	async function tick(entry: Entry) {
+		const { id, season_number: season, episode_number: episode } = entry;
+		if (season === null || episode === null) return;
+		const to = !entry.watched;
+		entry.watched = to;
+		try {
+			const res = await api.setEpisodeWatched(id, season, episode, to);
+			toasts.undoable(
+				`${to ? 'Watched' : 'Not watched'}: ${entry.title} ${episodeCode(season, episode)}`,
+				async () => {
+					await api.setEpisodeWatched(id, season, episode, !to, undefined, res.cleared ?? []);
+					entry.watched = !to;
+				}
+			);
+		} catch (e) {
+			entry.watched = !to;
+			toasts.error(e);
+		}
+	}
 
 	function shift(months: number) {
 		cursor = new Date(cursor.getFullYear(), cursor.getMonth() + months, 1);
@@ -200,8 +256,25 @@
 </svelte:head>
 
 <div class="page">
-	<div class="page-head">
-		<h1>{session.authenticated ? 'Calendar' : 'Airing'}</h1>
+	<div class="page-head" class:monthly={monthHead}>
+		<div class="title">
+			<h1>
+				{#if monthHead}<span class="sr-only"
+						>Calendar:
+					</span>{monthLabel}{:else}{session.authenticated ? 'Calendar' : 'Airing'}{/if}
+			</h1>
+			{#if monthHead}
+				<div class="steps">
+					<button class="btn icon hit" aria-label="Previous month" onclick={() => shift(-1)}>
+						<Icon name="chevron-left" size={18} />
+					</button>
+					<button class="btn icon hit" aria-label="Next month" onclick={() => shift(1)}>
+						<Icon name="chevron-right" size={18} />
+					</button>
+					<button class="btn today-btn hit" class:away onclick={goToday}>Today</button>
+				</div>
+			{/if}
+		</div>
 		{#if session.authenticated}<div class="segmented" role="group" aria-label="View">
 				<button
 					class:on={view === 'month'}
@@ -236,148 +309,92 @@
 			<a class="btn primary" href="/search?type=shows">Find a show</a>
 		</Empty>
 	{:else if view === 'month'}
-		<div class="layout">
-			<div class="month card">
-				<div class="monthbar">
-					<strong>{monthLabel}</strong>
-					<div class="stepper">
-						<button aria-label="Previous month" onclick={() => shift(-1)}>
-							<Icon name="chevron-left" size={16} />
-						</button>
-						<button class="today-btn" onclick={goToday}>Today</button>
-						<button aria-label="Next month" onclick={() => shift(1)}>
-							<Icon name="chevron-right" size={16} />
-						</button>
-					</div>
-				</div>
+		<div class="grid" role="grid" aria-label={monthLabel}>
+			{#each dayNames as day (day)}
+				<span class="dayname"
+					><span class="letter">{day.slice(0, 1)}</span><span class="rest">{day.slice(1)}</span
+					></span
+				>
+			{/each}
 
-				<div class="grid" role="grid" aria-label={monthLabel}>
-					{#each dayNames as day (day)}
-						<span class="dayname faint">{day}</span>
-					{/each}
+			{#each weeks as week, w (w)}
+				{#each week as cell (cell.date)}
+					{@const items = collapse(byDate.get(cell.date) ?? [])}
+					<button
+						class="cell"
+						class:dim={!cell.inMonth}
+						class:today={cell.date === today}
+						class:has={items.length > 0}
+						class:picked={selected === cell.date}
+						aria-label="{prettyDate(cell.date)}: {items.length
+							? plural(items.length, 'title')
+							: 'nothing'}"
+						aria-pressed={selected === cell.date}
+						onclick={() => (selected = cell.date)}
+					>
+						<span class="num">{Number(cell.date.slice(8, 10))}</span>
 
-					{#each weeks as week, w (w)}
-						{#each week as cell (cell.date)}
-							{@const items = collapse(byDate.get(cell.date) ?? [])}
-							<button
-								class="cell"
-								class:dim={!cell.inMonth}
-								class:today={cell.date === today}
-								class:has={items.length > 0}
-								class:picked={selected === cell.date}
-								aria-label="{prettyDate(cell.date)}: {items.length
-									? plural(items.length, 'title')
-									: 'nothing'}"
-								onclick={() => (selected = cell.date)}
-							>
-								<span class="num">{Number(cell.date.slice(8, 10))}</span>
-
-								<!-- Desktop: who is on. Phone: one coloured dot each. -->
-								{#if items.length}
-									<span class="titles">
-										{#each items.slice(0, 2) as { entry, count } (entry.id)}
-											<span
-												class="mini"
-												class:film={entry.kind === 'movie'}
-												class:seen={entry.watched}
-												class:toned={!!entry.accent}
-												style:--tone={entry.accent}
-											>
-												{#if entry.poster_path}
-													<img
-														class="wash"
-														src={img(entry.poster_path, 'w92')}
-														alt=""
-														loading="lazy"
-														aria-hidden="true"
-													/>
-													<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
-												{/if}
-												<span class="t">{entry.title}{count > 1 ? ` ×${count}` : ''}</span>
-											</span>
-										{/each}
-										{#if items.length > 2}<small class="more">+{items.length - 2} more</small>{/if}
+						<!-- A computer names who is on; a phone marks the day with a bar. -->
+						{#if items.length}
+							<span class="titles">
+								{#each items.slice(0, items.length > 3 ? 2 : 3) as { entry, count } (entry.id)}
+									<span class="mini" class:seen={entry.watched} style:--tone={entry.accent}>
+										{entry.title}{count > 1 ? ` ×${count}` : ''}
 									</span>
-									<span class="dots">
-										{#each items.slice(0, 4) as { entry } (entry.id)}
-											<i
-												class:film={entry.kind === 'movie'}
-												style:background={entry.kind === 'movie'
-													? 'transparent'
-													: (entry.accent ?? 'var(--accent)')}
-												style:border-color={entry.accent ?? 'var(--accent)'}
-											></i>
-										{/each}
-									</span>
-								{/if}
-							</button>
-						{/each}
-					{/each}
-				</div>
+								{/each}
+								{#if items.length > 3}<small class="more">+{items.length - 2} more</small>{/if}
+							</span>
+						{/if}
+						<span class="bar" aria-hidden="true"></span>
+					</button>
+				{/each}
+			{/each}
+		</div>
 
-				<!-- Each key is drawn as the grid draws it: a title's chip on a
-				     desktop, its dot on a phone. -->
-				<ul class="legend faint" aria-label="Legend">
-					<li>
-						<span class="mini key-chip"><span class="t">Episode</span></span>
-						<i class="key-dot"></i>
-						<span class="dot-word">Episode</span>
-					</li>
-					<li>
-						<span class="mini film key-chip"><span class="t">Film release</span></span>
-						<i class="key-dot film"></i>
-						<span class="dot-word">Film release</span>
-					</li>
-					<li>
-						<span class="mini seen key-chip"><span class="t">Watched</span></span>
-						<i class="key-dot seen"></i>
-						<span class="dot-word">Watched</span>
-					</li>
-					<li><span class="key-today">{Number(today.slice(8, 10))}</span> Today</li>
-				</ul>
-			</div>
-
-			<aside class="day card" aria-live="polite">
-				<h2>{prettyDate(selected)}</h2>
-				{#if soon(selected) || relativeDate(selected) !== prettyDate(selected)}
-					<p class="faint when">{soon(selected) ?? relativeDate(selected)}</p>
-				{/if}
-				{#if selectedEntries.length}
-					<ul class="agenda list-pane">
-						{#each selectedEntries as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}`)}
-							{@render row(entry, false)}
-						{/each}
-					</ul>
-				{:else}
-					<p class="muted nothing">Nothing on this day.</p>
-				{/if}
-			</aside>
+		<div class="days" aria-live="polite">
+			{#each fromPicked as day (day.date)}
+				<section class="agenda-day" aria-label={listHeading(day.date)}>
+					<h2>{listHeading(day.date)}</h2>
+					{#if day.entries.length}
+						<ul class="agenda">
+							{#each day.entries as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}`)}
+								{@render row(entry)}
+							{/each}
+						</ul>
+					{:else}
+						<p class="muted nothing">Nothing on this day.</p>
+					{/if}
+				</section>
+			{/each}
 		</div>
 	{:else}
-		{#each agendaDays as day (day.date)}
-			<section class="agenda-day" aria-label={day.name}>
-				<h2>
-					<span>{day.name}</span>
-					<span class="aside">{day.aside}</span>
-				</h2>
-				<ul class="agenda list-pane">
-					{#each day.entries as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}`)}
-						{@render row(entry, false)}
-					{/each}
-				</ul>
-			</section>
-		{/each}
-		<a class="events-link" href="/events">
-			<Icon name="ticket" size={16} />
-			Countdowns to the big releases
-			<Icon name="chevron-right" size={14} />
-		</a>
+		<div class="days">
+			{#each agendaDays as day (day.date)}
+				<section class="agenda-day" aria-label={day.name}>
+					<h2>
+						<span>{listHeading(day.date)}</span>
+						<span class="aside">{relativeDate(day.date)}</span>
+					</h2>
+					<ul class="agenda">
+						{#each day.entries as entry (`${entry.id}-${entry.season_number}-${entry.episode_number}`)}
+							{@render row(entry)}
+						{/each}
+					</ul>
+				</section>
+			{/each}
+			<a class="events-link" href="/events">
+				<Icon name="ticket" size={16} />
+				Countdowns to the big releases
+				<Icon name="chevron-right" size={14} />
+			</a>
+		</div>
 	{/if}
 </div>
 
-{#snippet row(entry: Entry, showWhen: boolean)}
+{#snippet row(entry: Entry)}
 	{@const mark = episodeMark(entry.season_number, entry.episode_number, entry.episode_type)}
-	<li>
+	{@const episode = entry.season_number !== null && entry.episode_number !== null}
+	<li class="row">
 		<a href={titleHref(entry)}>
 			{#if entry.poster_path}
 				<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
@@ -401,104 +418,82 @@
 					{/if}
 				</span>
 			</span>
-			{#if entry.watched}
-				<span class="seen-mark" title="Watched"><Icon name="check" size={14} /></span>
-			{/if}
-			{#if showWhen}<span class="when-tag">{relativeDate(entry.date)}</span>{/if}
 		</a>
+		{#if episode && (entry.watched || aired(entry))}
+			<button
+				class="btn icon tick"
+				class:on={entry.watched}
+				aria-pressed={entry.watched}
+				aria-label="{entry.watched ? 'Watched' : 'Mark watched'}: {entry.title} {episodeCode(
+					entry.season_number ?? 0,
+					entry.episode_number ?? 0
+				)}"
+				onclick={() => tick(entry)}
+			>
+				<Icon name="check" size={18} />
+			</button>
+		{/if}
 	</li>
 {/snippet}
 
 <style>
-	/* Grid and the chosen day side by side, so the details are never below
-	   the fold on a desktop. */
-	.layout {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 320px;
-		gap: 26px;
-		align-items: start;
+	.page-head {
+		align-items: center;
+		margin-bottom: 12px;
 	}
 
-	.month {
-		padding: 16px;
-	}
-
-	.monthbar {
+	.title {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		margin: 0 2px 14px;
+		gap: 10px;
+		min-width: 0;
 	}
 
-	.monthbar strong {
-		font-family: var(--font-display);
-		font-size: 1.15rem;
-		letter-spacing: -0.01em;
-	}
-
-	/* Previous, Today, next: one capsule, as everywhere a period is stepped. */
-	.stepper {
+	.steps {
 		display: flex;
-		align-items: stretch;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-		box-shadow: inset 0 1px 0 var(--shine);
-		overflow: hidden;
+		align-items: center;
+		gap: 10px;
 	}
 
-	.stepper button {
-		display: grid;
-		place-items: center;
-		min-height: 32px;
-		padding: 0 11px;
-		border: 0;
-		background: none;
-		color: var(--text-dim);
-		font: inherit;
-		font-size: 0.8rem;
-		font-weight: 650;
-		cursor: pointer;
+	.steps .btn {
+		min-height: 40px;
 	}
 
-	.stepper button:hover {
-		color: var(--text);
-		background: var(--bg-hover);
+	.steps .btn.icon {
+		width: 40px;
 	}
 
-	.stepper .today-btn {
-		border-inline: 1px solid var(--line);
-		color: var(--text);
-	}
-
+	/* Seven columns: the weekdays, then a row a week. */
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
-		gap: 5px;
+		gap: 12px 8px;
 	}
 
 	.dayname {
-		text-align: center;
-		font-size: 0.78rem;
-		font-weight: 650;
-		padding-bottom: 4px;
+		padding-left: 8px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1.35;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+		color: var(--text-faint);
 	}
 
-	/* Days are quiet tiles inside the month's pane: only a day with something
-	   on it, and the day picked, stand out. */
+	/* A day is a small panel of its own, with the titles on it as chips. */
 	.cell {
-		min-height: 96px;
+		min-height: 116px;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
 		gap: 4px;
-		padding: 6px;
-		border-radius: var(--radius-sm);
-		border: 1px solid transparent;
-		background: none;
-		color: var(--text-faint);
+		padding: 8px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--bg-elev);
+		color: var(--text);
+		font: inherit;
 		text-align: left;
 		cursor: pointer;
 		transition:
@@ -507,296 +502,93 @@
 	}
 
 	.cell:hover {
-		background: var(--bg-hover);
+		background: var(--bg-elev-2);
 	}
 
 	.cell.dim {
-		opacity: 0.4;
+		background: color-mix(in srgb, var(--bg-elev) 40%, transparent);
 	}
 
-	.cell.has {
-		color: var(--text);
-		background: var(--bg-elev-2);
-		border-color: var(--line);
+	.cell.dim .num {
+		color: color-mix(in srgb, var(--text-faint) 50%, transparent);
+	}
+
+	.cell.picked {
+		border-color: var(--ring);
+		background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
+	}
+
+	.cell.today {
+		border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+	}
+
+	.num {
+		align-self: flex-start;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		line-height: 1.35;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.cell.today .num {
 		display: inline-grid;
 		place-items: center;
-		min-width: 22px;
+		min-width: 24px;
 		height: 22px;
-		border-radius: var(--radius-pill);
-		background: var(--accent);
+		padding: 0 6px;
+		border-radius: 11px;
+		background: var(--fill);
 		color: var(--accent-ink);
+		font-size: 0.75rem;
 		font-weight: 700;
-	}
-
-	.cell.picked {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-	}
-
-	.num {
-		align-self: flex-start;
-		font-size: 0.78rem;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.titles {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 4px;
 		min-width: 0;
 	}
 
+	/* A title's chip wears the title's own colour, thinly. */
 	.mini {
-		display: flex;
-		align-items: center;
-		gap: 5px;
+		display: block;
 		min-width: 0;
-		padding: 2px 4px 2px 2px;
-		border-radius: 5px;
-		background: var(--bg-elev-2);
-		font-size: 0.68rem;
+		padding: 3px 6px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--tone, var(--text-faint)) 28%, transparent);
+		font-size: 0.6875rem;
+		font-weight: 500;
 		line-height: 1.2;
-	}
-
-	/* A title's chip wears that title: its poster, blurred, under its own
-	   colour, so a month reads as the shows in it. */
-	.mini.toned,
-	.titles .mini:has(.wash) {
-		position: relative;
-		isolation: isolate;
 		overflow: hidden;
-		background: color-mix(in srgb, var(--tone, var(--bg-elev-2)) 62%, #000);
-		color: #fff;
-		text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
-	}
-
-	.mini .wash {
-		position: absolute;
-		inset: -6px;
-		z-index: -2;
-		width: calc(100% + 12px);
-		height: calc(100% + 12px);
-		border-radius: 0;
-		object-fit: cover;
-		filter: blur(6px) saturate(1.4);
-		opacity: 0.75;
-	}
-
-	.mini:has(.wash)::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--tone, #000) 70%, rgb(0 0 0 / 0.35)),
-			color-mix(in srgb, var(--tone, #000) 25%, rgb(0 0 0 / 0.2))
-		);
-	}
-
-	.mini.film {
-		outline: 1px dashed var(--line-strong);
-		outline-offset: -1px;
-	}
-
-	.mini.film:has(.wash) {
-		outline-color: rgb(255 255 255 / 0.55);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.mini.seen {
 		opacity: 0.55;
 	}
 
-	.mini img:not(.wash) {
-		width: 14px;
-		height: 21px;
-		border-radius: 2px;
-		object-fit: cover;
-		flex: none;
-	}
-
-	.mini .t {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
 	.more {
-		font-size: 0.64rem;
+		padding-left: 6px;
+		font-size: 0.6875rem;
 		color: var(--text-faint);
-		padding-left: 2px;
 	}
 
-	.dots {
-		display: none;
-		gap: 3px;
-		flex-wrap: wrap;
-	}
-
-	.dots i {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		border: 1.5px solid transparent;
-	}
-
-	.legend {
-		list-style: none;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 18px;
-		margin: 14px 0 0;
-		padding: 0;
-		font-size: 0.76rem;
-	}
-
-	.legend li {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-	}
-
-	.legend .mini {
-		font-size: 0.72rem;
-		color: var(--text);
-		padding: 2px 6px;
-	}
-
-	.key-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--accent);
-		border: 1.5px solid var(--accent);
-	}
-
-	.key-dot.film {
-		background: transparent;
-	}
-
-	.key-dot.seen {
-		opacity: 0.55;
-	}
-
-	/* A desktop draws chips, so the chip is the key; a phone draws dots. */
-	.key-dot,
-	.dot-word {
+	.bar {
 		display: none;
 	}
 
-	.key-today {
-		display: inline-grid;
-		place-items: center;
-		min-width: 22px;
-		height: 22px;
-		padding: 0 4px;
-		border-radius: var(--radius-pill);
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-		font-size: 0.72rem;
-	}
-
-	.day {
-		position: sticky;
-		top: calc(var(--header-h) + 16px);
-		padding: 18px;
-		max-height: calc(100dvh - var(--header-h) - 40px);
-		overflow-y: auto;
-	}
-
-	.day h2 {
-		font-size: 1.05rem;
-	}
-
-	.when {
-		font-size: 0.8rem;
-		margin: 2px 0 14px;
-	}
-
-	.nothing {
-		font-size: 0.88rem;
-	}
-
-	/* Grouped rows with hairlines between them, as a list of the same kind
-	   of thing is everywhere else. */
-	.events-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		margin-top: 18px;
-		font-size: 0.9rem;
-		font-weight: 600;
-		color: var(--accent);
-		text-decoration: none;
-	}
-
-	.agenda {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	.day .agenda {
-		background: var(--bg-elev-2);
-		box-shadow: none;
-	}
-
-	.agenda a {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 10px 12px;
-		transition: background var(--fast) var(--ease);
-	}
-
-	.agenda a:hover {
-		background: var(--bg-hover);
-	}
-
-	.agenda img,
-	.no-art {
-		width: 32px;
-		aspect-ratio: 2 / 3;
-		border-radius: 4px;
-		object-fit: cover;
-		display: grid;
-		place-items: center;
-		background: var(--bg-elev);
-		color: var(--text-faint);
-		flex: none;
-	}
-
-	.what {
+	/* The day picked and the days after it, as rows. */
+	.days {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
+		gap: 20px;
+		max-width: 820px;
 	}
 
-	.what strong {
-		font-size: 0.88rem;
-	}
-
-	.what .faint {
-		font-size: 0.75rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.seen-mark {
-		color: var(--good);
-		display: grid;
-	}
-
-	.agenda-day {
-		margin-bottom: 22px;
+	.grid + .days {
+		margin-top: 28px;
 	}
 
 	.agenda-day h2 {
@@ -804,67 +596,240 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 12px;
-		margin: 0 2px 10px;
-		font-size: 1.05rem;
+		margin-bottom: 12px;
+		font-size: 1rem;
+		font-weight: 700;
 	}
 
 	.agenda-day .aside {
-		font-size: 0.8rem;
-		font-weight: 600;
+		font-size: 0.75rem;
+		font-weight: 500;
 		color: var(--text-faint);
+	}
+
+	.nothing {
+		font-size: 0.8125rem;
+	}
+
+	.agenda {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 82px;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+	}
+
+	.row a {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.row img,
+	.no-art {
+		flex: none;
+		width: 40px;
+		height: 60px;
+		border-radius: 6px;
+		object-fit: cover;
+		display: grid;
+		place-items: center;
+		background: var(--bg-elev-2);
+		color: var(--text-faint);
+	}
+
+	.what {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.what strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.25;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.what .faint {
+		font-size: 0.75rem;
+		line-height: 1.25;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	/* Premiere and finale, over the show's name. */
 	.mark {
 		display: block;
-		font-size: 0.64rem;
-		font-weight: 800;
-		letter-spacing: 0.08em;
+		font-size: 0.625rem;
+		font-weight: 700;
+		letter-spacing: 0.07em;
 		text-transform: uppercase;
-		color: color-mix(in srgb, var(--glow, var(--accent)) 75%, var(--text));
+		color: var(--accent-tint);
 	}
 
-	.when-tag {
-		font-size: 0.8rem;
+	.row .tick {
+		width: 40px;
+		min-height: 40px;
+	}
+
+	.events-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 0.875rem;
 		font-weight: 600;
 		color: var(--accent);
-		flex: none;
+		text-decoration: none;
 	}
 
-	/* Below a desktop the details sit under the grid and cells show dots. */
-	@media (max-width: 1000px) {
-		.layout {
-			grid-template-columns: 1fr;
+	/* Too narrow for names in a day: the phone's bars from here down. */
+	@media (max-width: 760px) {
+		/* The name and its two steps, then the views with Today at their end. */
+		.page-head {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			align-items: center;
+			gap: 12px 10px;
 		}
 
-		.day {
-			position: static;
-			max-height: none;
+		.title,
+		.steps {
+			display: contents;
 		}
-	}
 
-	@media (max-width: 720px) {
-		.cell {
-			min-height: 0;
-			aspect-ratio: 1;
-			padding: 5px;
+		h1,
+		.segmented {
+			grid-column: 1;
+		}
+
+		.monthly h1 {
+			font-size: 1.625rem;
+		}
+
+		.steps .btn {
+			min-height: 36px;
+		}
+
+		.steps .btn.icon {
+			width: 36px;
+		}
+
+		/* A phone shows Today only when the page has left it. */
+		.today-btn {
+			grid-row: 2;
+			grid-column: 2 / span 2;
+			justify-self: end;
+			padding: 0 12px;
+		}
+
+		.today-btn:not(.away) {
+			display: none;
+		}
+
+		.grid {
+			gap: 6px 7px;
+		}
+
+		.dayname {
+			padding: 0;
+			font-size: 0.6875rem;
+			letter-spacing: 0;
+			text-align: center;
+		}
+
+		.dayname .rest {
+			display: none;
+		}
+
+		.cell,
+		.cell.dim {
+			min-height: 40px;
+			align-items: center;
+			justify-content: center;
+			gap: 3px;
+			padding: 4px 0;
+			border-color: transparent;
+			background: none;
+		}
+
+		.num,
+		.cell.today .num {
+			align-self: center;
+			display: block;
+			min-width: 0;
+			height: auto;
+			padding: 0;
+			background: none;
+			color: inherit;
+			font-size: 0.8125rem;
+			font-weight: 500;
+		}
+
+		.cell.dim .num {
+			color: color-mix(in srgb, var(--text-faint) 45%, transparent);
+		}
+
+		.cell.today .num {
+			color: var(--accent-tint);
+			font-weight: 700;
 		}
 
 		.titles {
 			display: none;
 		}
 
-		.dots {
-			display: flex;
+		.bar {
+			display: block;
+			width: 14px;
+			height: 3px;
+			border-radius: 2px;
 		}
 
-		.key-chip {
-			display: none;
+		.cell.has .bar {
+			background: var(--accent);
 		}
 
-		.key-dot,
-		.dot-word {
-			display: inline-block;
+		.cell.picked {
+			background: var(--fill);
+		}
+
+		.cell.picked .num {
+			color: var(--accent-ink);
+			font-weight: 700;
+		}
+
+		.cell.picked.has .bar {
+			background: var(--accent-ink);
+		}
+
+		.days {
+			gap: 16px;
+		}
+
+		.grid + .days {
+			margin-top: 18px;
 		}
 	}
 </style>

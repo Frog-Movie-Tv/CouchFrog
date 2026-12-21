@@ -2,13 +2,13 @@
 	import { NAME } from '#lib/brand';
 	import { goto, pushState } from '$app/navigation';
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Score from '#lib/components/Score.svelte';
 	import { page } from '$app/state';
 	import { ApiError, api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import AddToShelf from '#lib/components/AddToShelf.svelte';
 	import BookCover from '#lib/components/BookCover.svelte';
-	import { SHEET_QUERY } from '#lib/onscreen';
 	import Icon from '#lib/components/Icon.svelte';
 	import DatePicker from '#lib/components/DatePicker.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -23,9 +23,11 @@
 	import TrackControls from '#lib/components/TrackControls.svelte';
 	import ChapterCount from '#lib/components/ChapterCount.svelte';
 	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
+	import PartsStrip from '#lib/components/PartsStrip.svelte';
+	import VolumeShelves from '#lib/components/VolumeShelves.svelte';
 	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import { inFranchise, inOrder, sourceRef } from '#lib/watch-order';
+	import { inFranchise, inOrder, partsAround, sourceRef } from '#lib/watch-order';
 	import { forgetWatchOrder, keepWatchOrder, watchOrderOf } from '#lib/watch-order-load';
 	import { failure, idParam, type Failure } from '#lib/failure';
 	import { held, letGo, takeOver } from '#lib/held';
@@ -45,7 +47,10 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { sameTitle, titleHref, titleKey } from '#lib/titles';
-	import { showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
+	import { contextMenu, showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
+	import { nextEntry } from '#lib/menus';
+	import { seenIt } from '#lib/add';
+	import { cameFromInside } from '#lib/came.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
@@ -60,7 +65,7 @@
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
-	import { isReading, STATUS_ICON, statusLabel } from '#lib/types';
+	import { isReading, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
 	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
@@ -70,6 +75,10 @@
 	let error = $state<Failure | null>(null);
 	let trailerOpen = $state<string | null>(null);
 	const today = localDay();
+	/** Whether an episode is out: by its moment when there is one, else by its
+	 *  day. One with no day is not offered as the next to tick. */
+	const isOut = (e: { air_date: string | null; air_at?: string | null }) =>
+		e.air_at ? new Date(e.air_at) <= new Date() : !!e.air_date && e.air_date <= today;
 	let outside = $state<TitleScores | null>(null);
 
 	/** Frog's id for the title: the page's own address. */
@@ -321,6 +330,43 @@
 		return [{ source, score: item.tmdb_vote * 10, votes: null }];
 	});
 
+	/** What a site's score is said out of on the line under the name. */
+	const SCORE_SITES: Record<string, { name: string | null; out_of: number }> = {
+		tmdb: { name: null, out_of: 10 },
+		anilist: { name: 'AniList', out_of: 10 },
+		hardcover: { name: 'Hardcover', out_of: 5 },
+		openlibrary: { name: 'Open Library', out_of: 5 },
+		imdb: { name: 'IMDb', out_of: 10 },
+		tomatoes: { name: 'Rotten Tomatoes', out_of: 10 },
+		metacritic: { name: 'Metacritic', out_of: 10 },
+		letterboxd: { name: 'Letterboxd', out_of: 5 },
+		myanimelist: { name: 'MyAnimeList', out_of: 10 }
+	};
+
+	/**
+	 * One score beside the star: the title's own provider's, which is on the
+	 * page from the start, so the line never changes its number as the other
+	 * sites answer. Theirs stand in Information, each under its mark.
+	 */
+	const heroScore = $derived.by(() => {
+		const primary = detail?.external?.primary;
+		const own =
+			primary === 'openlibrary' || primary === 'hardcover'
+				? primary
+				: detail?.anilist_only
+					? 'anilist'
+					: 'tmdb';
+		const s =
+			scores.find((x) => x.source === own && x.score > 0) ?? scores.find((x) => x.score > 0);
+		const site = s ? SCORE_SITES[s.source] : null;
+		if (!s || !site) return null;
+		const value = ((s.score / 100) * site.out_of).toFixed(1);
+		return {
+			text: site.name ? `${value} on ${site.name}` : value,
+			title: `${value} out of ${site.out_of}${site.name ? ` on ${site.name}` : ''}`
+		};
+	});
+
 	const metaLine = $derived.by(() => {
 		if (!item) return [];
 		const bits: string[] = [];
@@ -337,10 +383,7 @@
 		}
 		if (item.tmdb_status && item.kind === 'tv' && !chip) bits.push(item.tmdb_status);
 		if (item.kind === 'book') {
-			if (item.pages) {
-				bits.push(`${item.pages.toLocaleString()} pages`);
-				bits.push(readingTime(item.pages));
-			}
+			if (item.pages) bits.push(`${item.pages.toLocaleString()} pages`);
 			if (item.episode_count) {
 				bits.push(`${item.episode_count} chapter${item.episode_count === 1 ? '' : 's'}`);
 			}
@@ -354,8 +397,10 @@
 			const state = item.tmdb_status ? PUBLISHING[item.tmdb_status] : null;
 			if (state) bits.push(state);
 		} else if (detail?.anilist_only) bits.push('From AniList');
-		// The genres close the same quiet line rather than taking one of their own.
-		if (item.genres.length) bits.push(item.genres.slice(0, 3).join(', '));
+		// The genres close the same quiet line rather than taking one of their
+		// own. A book's line is short, on the line of its score: its genres
+		// and how long it takes stand in its Information.
+		if (item.kind !== 'book') bits.push(...item.genres.slice(0, 3));
 		return [...new Set(bits)];
 	});
 
@@ -415,25 +460,82 @@
 	/** The page's Information: a line only where there is something to say. */
 	const facts = $derived(item ? factRows(item, detail?.facts, comingNext) : []);
 
+	/** A line of the Information panel: words, or names that lead somewhere. */
+	interface InfoRow {
+		label: string;
+		value?: string;
+		links?: { name: string; href: string }[];
+	}
+
+	/**
+	 * The panel beside the name: who made it first, then the facts, with a
+	 * film's length and a book's pages after the day it came out, and the
+	 * studios last. The whole crew and every studio stay under Details.
+	 */
+	const infoRows = $derived.by((): InfoRow[] => {
+		if (!item) return [];
+		const rows: InfoRow[] = facts.map(([label, value]) => ({ label, value }));
+		// With the series' books listed, its row says how many there are.
+		const inSeries = rows.find((r) => r.label === 'Series');
+		if (inSeries && series?.position && seriesBooks.length) {
+			inSeries.value = `${series.name} · book ${place(series.position)} of ${seriesBooks.length}`;
+		}
+		const after = rows.findIndex((r) => r.label === 'Released' || r.label === 'Published') + 1;
+		const extra: InfoRow[] = [];
+		if (item.kind === 'movie' && item.runtime) {
+			extra.push({ label: 'Runtime', value: runtime(item.runtime) });
+		}
+		if (item.kind === 'book') {
+			if (item.pages) {
+				extra.push({ label: 'Pages', value: item.pages.toLocaleString() });
+				extra.push({ label: 'Reading time', value: readingTime(item.pages) });
+			}
+			if (item.genres.length) {
+				extra.push({ label: 'Genres', value: item.genres.slice(0, 3).join(', ') });
+			}
+		}
+		rows.splice(after, 0, ...extra);
+
+		const lead = item.kind === 'movie' ? 'Director' : item.kind === 'tv' ? 'Creator' : null;
+		const makers = lead ? crew.filter((c) => c.jobs.includes(lead)).slice(0, 3) : [];
+		if (lead && makers.length) {
+			rows.unshift({
+				label: makers.length === 1 ? lead : `${lead}s`,
+				links: makers.map((c) => ({ name: c.name, href: `/person/${c.id}` }))
+			});
+		}
+		const writers = item.kind === 'book' ? (detail?.authors ?? []).slice(0, 3) : [];
+		if (writers.length) {
+			rows.unshift({
+				label: writers.length === 1 ? 'Author' : 'Authors',
+				links: writers.map((name) => ({
+					name,
+					href: `/search?q=${encodeURIComponent(name)}&type=books`
+				}))
+			});
+		}
+		if (shownStudios.length) {
+			rows.push({
+				label: shownStudios.length === 1 ? 'Studio' : 'Studios',
+				links: shownStudios.slice(0, 2).map((s) => ({ name: s.name, href: `/studio/${s.id}` }))
+			});
+		}
+		return rows;
+	});
+
 	/** A book's page: its cover drawn as the book, its series named over
 	 *  its name and listed in reading order under the description. */
 	const isBook = $derived(item?.kind === 'book');
 	const series = $derived(detail?.facts?.series ?? null);
 	/** Its place as written: 1.5 is a novella between the first two. */
 	const place = (at: number) => (Number.isInteger(at) ? String(at) : at.toFixed(1));
-	const seriesLine = $derived.by(() => {
-		if (!series) return null;
-		return series.position ? `${series.name}, book ${place(series.position)}` : series.name;
-	});
 	/** Its other books, when Hardcover lists more than this one. */
 	const seriesBooks = $derived((series?.books ?? []).length > 1 ? (series?.books ?? []) : []);
 
 	/** About how long a book takes: some 300 words a page, read at 250 a minute. */
 	function readingTime(pages: number): string {
 		const hours = Math.round((pages * 1.2) / 60);
-		return hours < 1
-			? 'Under an hour to read'
-			: `About ${hours} hour${hours === 1 ? '' : 's'} to read`;
+		return hours < 1 ? 'Under an hour' : `About ${hours} hour${hours === 1 ? '' : 's'}`;
 	}
 
 	const links = $derived(uniqueBy(detail?.links ?? [], (l) => l.site));
@@ -503,6 +605,98 @@
 	let watchOrder = $state<WatchOrder | null>(null);
 	/** Bumped when episodes change outside the season list, which draws them again. */
 	let seasonsVersion = $state(0);
+
+	// --- a phone's page ----------------------------------------------------
+	// A phone has no top bar and, on this page, no tab bar (the layout hides
+	// it and marks `<html data-bare>`): Back, Share and "…" stand on the
+	// picture, and the two things to do with a title are a bar at the foot,
+	// always there. Which of the two layouts is drawn is decided here, not by
+	// hiding one in CSS: the controls keep state, and there is one of each.
+	const phone = new MediaQuery('max-width: 760px');
+	/** The foot's bar: the "…" on the picture opens its menu. */
+	let dock = $state<TrackControls | undefined>();
+
+	/* Back is the browser's own step back when the page before this one was
+	   the app's, so a list comes back scrolled where it was left. */
+	function goBack(e: MouseEvent) {
+		if (!cameFromInside()) return;
+		e.preventDefault();
+		window.history.back();
+	}
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(`${location.origin}/t/${titleId}`);
+			toasts.push('Link copied');
+		} catch {
+			toasts.push('Could not copy the link', 'error');
+		}
+	}
+
+	/** The system's own share sheet where there is one, else the link is copied. */
+	async function share() {
+		if (!item) return;
+		const url = `${location.origin}/t/${titleId}`;
+		if (typeof navigator.share !== 'function') return copyLink();
+		try {
+			await navigator.share({ title: item.name, url });
+		} catch (e) {
+			// Closed without choosing is not a failure; anything else falls back.
+			if (!(e instanceof DOMException && e.name === 'AbortError')) await copyLink();
+		}
+	}
+
+	/** The page read again after a tick from the filled button. */
+	async function reloadAfterTick() {
+		const mine = token;
+		const id = titleId;
+		if (id === null) return;
+		try {
+			const fresh = await api.title(id);
+			if (mine !== token || fresh.item.id !== detail?.item.id) return;
+			cheerIfFinished(detail.item, fresh.item);
+			detail = fresh;
+			seasonsVersion++;
+		} catch {
+			// It is right on the next open.
+		}
+	}
+
+	/**
+	 * What to tick next, as the row's filled button: a film seen, a show's
+	 * next aired episode, the next chapter. The same actions the cards' menus
+	 * run (`seenIt`, `nextEntry`), so each has the same Undo.
+	 */
+	const nextStep = $derived.by((): { label: string; run: () => unknown } | null => {
+		const t = item;
+		if (!t?.entry) return null;
+		if (t.kind === 'movie') {
+			if (t.entry.status === 'completed' || comingFilm) return null;
+			return {
+				label: 'Seen it',
+				run: () => seenIt({ id: t.id, name: t.name, kind: t.kind }, true, reloadAfterTick)
+			};
+		}
+		if (t.entry.status === 'completed' || t.entry.status === 'dropped') return null;
+		if (isReading(t.kind) && t.total_episodes > 0 && t.watched_episodes >= t.total_episodes) {
+			return null;
+		}
+		const up = detail?.next_up;
+		const entry = nextEntry(
+			{ id: t.id, name: t.name, kind: t.kind, status: t.entry.status },
+			{ next: up ? { ...up, aired: isOut(up) } : null, watched: t.watched_episodes },
+			reloadAfterTick
+		);
+		const run = entry?.run;
+		if (!run) return null;
+		const label = isReading(t.kind)
+			? `Chapter ${t.watched_episodes + 1} read`
+			: up
+				? `${episodeCode(up.season_number, up.episode_number)} watched`
+				: 'Watched';
+		return { label, run };
+	});
+
 	const orderKey = $derived(
 		pageId
 			? `${pageId}|${item?.entry?.status ?? ''}|${item?.watched_episodes ?? 0}|${seasonsVersion}`
@@ -529,6 +723,13 @@
 	});
 	const franchise = $derived(watchOrder?.franchise ?? null);
 	const orderOpen = $derived(!!page.state.watchOrder && !!franchise);
+	/**
+	 * A title with a part before or after it says so under its buttons
+	 * (`PartsStrip`). On a chain that strip is the card's three entries, so
+	 * the card under the synopsis is left out; a universe keeps its card,
+	 * which lists more than the nearest two.
+	 */
+	const hasParts = $derived(!!franchise && !!partsAround(franchise));
 	/** The whole order is its own chunk, fetched when it is first opened. */
 	const orderView = () => import('#lib/components/WatchOrderView.svelte');
 	function openOrder() {
@@ -618,22 +819,24 @@
 
 	let shelfPicker = $state<AddToShelf | undefined>();
 
-	/** What the "…" beside the status offers, read as it opens. */
+	/** What the "…" offers besides the library's own lines, read as it opens. */
 	function moreItems(): MenuEntry[] {
-		if (!item?.entry) return [];
+		if (!item) return [];
 		const t = item;
-		const entry = t.entry!;
+		const entry = t.entry;
 		const out: MenuEntry[] = [];
-		if (t.kind === 'movie' && entry.status !== 'completed') {
+		// The filled button marks a film seen; without one, the menu does.
+		if (entry && t.kind === 'movie' && entry.status !== 'completed' && !nextStep) {
 			out.push({ label: 'Mark watched', icon: 'check', run: markFilmWatched });
 		}
-		if (entry.status === 'completed' && !isReading(t.kind)) {
+		if (entry?.status === 'completed' && !isReading(t.kind)) {
 			out.push({ label: 'Watched it again', icon: 'repeat', run: watchedAgain });
 		}
-		if ((history?.rewatches ?? 0) > 0) {
+		if (entry && (history?.rewatches ?? 0) > 0) {
 			out.push({ label: 'Take back a rewatch', icon: 'undo', run: takeBackRewatch });
 		}
 		if (
+			entry &&
 			(t.kind === 'tv' || comingFilm) &&
 			['watching', 'planned', 'paused'].includes(entry.status)
 		) {
@@ -644,7 +847,7 @@
 				run: toggleNotify
 			});
 		}
-		if (t.kind === 'tv' && entry.status !== 'completed' && reachable.together) {
+		if (entry && t.kind === 'tv' && entry.status !== 'completed' && reachable.together) {
 			out.push({
 				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
 				icon: 'users',
@@ -661,12 +864,11 @@
 		if (reachable.recommend) {
 			out.push({ label: 'Recommend', icon: 'share', run: () => recommendTitle(t) });
 		}
-		// A phone has no room for the shelf and note buttons beside the rest,
-		// and the status needs it to say its word.
-		if (window.matchMedia(SHEET_QUERY).matches) {
+		// A phone draws no shelf or note button: they are lines here.
+		if (phone.current) {
 			out.push({
 				label: 'Add to shelf',
-				icon: 'layers',
+				icon: 'bookmark',
 				// After the menu's own click has finished closing things.
 				run: () => void setTimeout(() => shelfPicker?.show(), 0)
 			});
@@ -676,6 +878,7 @@
 				run: () => void setTimeout(openNote, 0)
 			});
 		}
+		out.push({ label: 'Copy link', icon: 'link', run: copyLink });
 		return out;
 	}
 
@@ -1113,17 +1316,17 @@
 	}
 </script>
 
-<!-- A note on any title, from the hero: filled when there is one. -->
+<!-- A note on any title, from the row of buttons: tinted when there is one. -->
 {#snippet noteButton()}
 	<button
 		class="btn icon note-button"
-		class:has-note={!!savedNote}
+		class:on={!!savedNote}
 		title={savedNote ? 'Your note' : 'Add a note'}
 		aria-label={savedNote ? 'Your note' : 'Add a note'}
 		aria-expanded={noting}
 		onclick={openNote}
 	>
-		<Icon name="pencil" size={17} />
+		<Icon name="pencil" size={20} />
 	</button>
 {/snippet}
 
@@ -1199,6 +1402,168 @@
 	</span>
 {/snippet}
 
+<!-- A title this one is tied to, as a row: its cover, what ties them in small
+     capitals, its name and a line of what it is. A right-click, or a hold,
+     opens `menu` where there is one ("Not an adaptation"). -->
+{#snippet linkRow(
+	href: string | null,
+	cover: string | null,
+	tie: string | null,
+	name: string,
+	sub: string,
+	menu?: MenuSource
+)}
+	<svelte:element
+		this={href ? 'a' : 'div'}
+		class="link-row"
+		href={href ?? undefined}
+		use:contextMenu={menu}
+	>
+		<span class="link-cover">
+			{#if cover}<img src={img(cover, 'w92')} alt="" loading="lazy" />{/if}
+		</span>
+		<span class="link-words">
+			{#if tie}<span class="tie">{tie}</span>{/if}
+			<strong>{name}</strong>
+			{#if sub}<span class="sub">{sub}</span>{/if}
+		</span>
+		{#if href}<Icon name="chevron-right" size={16} />{/if}
+	</svelte:element>
+{/snippet}
+
+<!-- Linked, never ordered: a remake's original, the film a series came
+     from, the book a film was made from. -->
+{#snippet relatedRows()}
+	{#each relatedScreens as r (r.kind + r.tmdb_id)}
+		{@render linkRow(
+			titleHref({ id: r.id, kind: r.kind, tmdb_id: r.tmdb_id }),
+			r.poster_path,
+			RELATION_WORD[r.relation] ?? 'Related',
+			r.name,
+			[KIND_LABEL[r.kind], r.year].filter(Boolean).join(' · ')
+		)}
+	{/each}
+	{#each basedOn as b (titleKey(b))}
+		{@render linkRow(
+			titleHref(b),
+			b.poster_path,
+			`Based on the ${b.kind === 'manga' ? 'manga' : 'book'}`,
+			b.name,
+			[b.authors?.[0], b.year].filter(Boolean).join(' · '),
+			adaptationMenu(b)
+		)}
+	{/each}
+	{#each alsoMade as a (titleKey(a))}
+		{@render linkRow(
+			titleHref(a),
+			a.poster_path,
+			'Also adapted as',
+			a.name,
+			[KIND_LABEL[a.kind], a.year].filter(Boolean).join(' · ')
+		)}
+	{/each}
+{/snippet}
+
+<!-- The films and shows made from something read. -->
+{#snippet madeRows()}
+	{#each onScreen as other (titleKey(other))}
+		{@render linkRow(
+			titleHref(other),
+			other.poster_path,
+			null,
+			other.name,
+			[
+				KIND_LABEL[other.kind],
+				other.year,
+				other.in_library ? statusLabel(other.in_library, other.kind) : null
+			]
+				.filter(Boolean)
+				.join(' · '),
+			adaptationMenu(other)
+		)}
+	{/each}
+{/snippet}
+
+<!-- The panel of facts: beside the name on a computer, down the page on a
+     phone. `rows` is false where the tied titles stand as cards of their own. -->
+{#snippet information(rows: boolean)}
+	<aside class="card info" aria-labelledby="info-title">
+		<h2 id="info-title">Information</h2>
+		{#if infoRows.length}
+			<dl>
+				{#each infoRows as row (row.label)}
+					<div class="fact">
+						<dt>{row.label}</dt>
+						<dd>
+							{#if row.links}
+								{#each row.links as link, i (link.href)}{i > 0 ? ', ' : ''}<a href={link.href}
+										>{link.name}</a
+									>{/each}
+							{:else}{row.value}{/if}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
+		{#if rows}{@render relatedRows()}{/if}
+		<Scores {scores} />
+		{#if links.length}
+			<ul class="elsewhere" aria-label="{item?.name ?? ''} elsewhere">
+				{#each links as link (link.site)}
+					<li>
+						<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
+							{link.site}
+							<Icon name="external" size={12} />
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</aside>
+{/snippet}
+
+<!-- A book's series in reading order: covers and their place, this one marked. -->
+{#snippet seriesRow()}
+	{#if seriesBooks.length && series}
+		<section class="block series" id="series">
+			<div class="section-head">
+				<h2>
+					{series.name}{series.position
+						? ` · book ${place(series.position)} of ${seriesBooks.length}`
+						: ''}
+				</h2>
+				<a class="see-all hit" href="/search?q={encodeURIComponent(series.name)}&type=books"
+					>Series</a
+				>
+			</div>
+			<ul class="series-books">
+				{#each seriesBooks as book (book.hardcover_id)}
+					{@const here = book.position === series.position}
+					<li>
+						<svelte:element
+							this={here ? 'span' : 'a'}
+							class="series-book"
+							class:here
+							href={here ? undefined : `/title/hardcover/${book.hardcover_id}`}
+							title={book.name}
+							aria-current={here ? 'page' : undefined}
+						>
+							<span class="series-cover">
+								{#if book.poster_path}
+									<img src={img(book.poster_path, 'w185')} alt={book.name} loading="lazy" />
+								{:else}
+									<span class="series-name">{book.name}</span>
+								{/if}
+							</span>
+							<span class="series-place">{place(book.position)}</span>
+						</svelte:element>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{item ? `${item.name} · ${NAME}` : error ? `${error.heading} · ${NAME}` : NAME}</title>
 </svelte:head>
@@ -1215,6 +1580,7 @@
 		</Empty>
 	</div>
 {:else if detail && item}
+	{@const tied = relatedScreens.length + basedOn.length + alsoMade.length > 0}
 	<article
 		class="title-page"
 		class:tinted={!!accent}
@@ -1241,8 +1607,8 @@
 					fetchpriority="high"
 				/>
 			{:else if isBook}
-				<!-- A book is lit by its cover's colour, on paper: its cover is
-				     drawn as the book itself, not stretched behind it. -->
+				<!-- A book is lit by its cover's colour: its cover is drawn as the
+				     book itself, not stretched behind it. -->
 				<div class="book-light" aria-hidden="true"></div>
 			{:else if item.poster_path}
 				<!-- No picture of its own: its poster, blurred, gives the page its colour. -->
@@ -1265,122 +1631,179 @@
 			{/if}
 			<div class="veil" aria-hidden="true"></div>
 
+			{#if phone.current}
+				<!-- A phone's way back and its two icons, on the picture. -->
+				<div class="hero-top">
+					<a class="btn icon over" href="/" aria-label="Back" onclick={goBack}>
+						<Icon name="chevron-left" size={20} />
+					</a>
+					<span class="hero-top-end">
+						{#if !isReading(item.kind)}
+							<button class="btn icon over" title="Share" aria-label="Share" onclick={share}>
+								<Icon name="share" size={20} />
+							</button>
+						{/if}
+						<button
+							class="btn icon over"
+							title="More"
+							aria-label="More actions"
+							aria-haspopup="menu"
+							onclick={(e) => dock?.openMore(e)}
+						>
+							<Icon name="more" size={20} />
+						</button>
+					</span>
+				</div>
+			{/if}
+
 			<div class="hero-inner">
-				<div class="poster-slot" style:view-transition-name="poster-t{item.id}">
+				<div
+					class="poster-slot"
+					class:blank={!isBook && !item.poster_path}
+					style:view-transition-name="poster-t{item.id}"
+				>
 					{#if isBook}
 						<BookCover
 							src={img(item.poster_path, 'w342')}
 							srcset={item.poster_path
 								? `${img(item.poster_path, 'w342')} 342w, ${img(item.poster_path, 'w500')} 500w`
 								: undefined}
-							sizes="(max-width: 600px) 120px, (max-width: 860px) 170px, 250px"
+							sizes="(max-width: 760px) 150px, 250px"
 							name={item.name}
 							author={detail.authors?.[0] ?? null}
 							pages={item.pages}
 						/>
 					{:else if item.poster_path}
 						<img src={img(item.poster_path, 'w342')} alt="Poster for {item.name}" />
+					{:else}
+						<span class="poster-name" aria-hidden="true">{item.name}</span>
 					{/if}
 				</div>
 
 				<div class="hero-text">
-					{#if item.logo_path}
-						<!-- The logo is the name: the heading holds it, so the page still has one. -->
-						<h1 class="logo-heading">
-							<img
-								class="logo"
-								src={img(item.logo_path, 'w500')}
-								alt={item.name}
-								fetchpriority="high"
-							/>
-						</h1>
-					{:else}
-						{#if isBook && seriesLine}
-							<!-- Its place in the series; with the series' books listed below,
-							     a click goes to them. -->
-							{#if seriesBooks.length}
-								<a class="eyebrow series-line" href="#series">{seriesLine}</a>
-							{:else}
-								<span class="eyebrow series-line">{seriesLine}</span>
-							{/if}
-						{/if}
+					<!-- The name and the two quiet lines under it: beside the poster on
+					     a phone, at the head of the column on a computer. -->
+					<div class="name-block">
 						<h1>{item.name}</h1>
-					{/if}
 
-					{#if detail.tagline}
-						<p class="tagline">{detail.tagline}</p>
-					{/if}
+						{#if detail.authors?.length}
+							<!-- A book's authors have no page here: a name opens their books. -->
+							{@const writers = detail.authors.slice(0, 3)}
+							<p class="byline">
+								{#each writers as name, i (name)}{#if i > 0}{i === writers.length - 1
+											? ' and '
+											: ', '}{/if}<a href="/search?q={encodeURIComponent(name)}&type=books"
+										>{name}</a
+									>{/each}
+							</p>
+						{:else if authors.length}
+							<p class="byline">
+								{#each authors as a, i (a.id)}{#if i > 0}{i === authors.length - 1
+											? ' and '
+											: ', '}{/if}<a href="/person/{a.id}">{a.name}</a>{/each}
+							</p>
+						{/if}
 
-					{#if detail.authors?.length}
-						<!-- A book's authors have no page here: a name opens their books. -->
-						{@const writers = detail.authors.slice(0, 3)}
-						<p class="byline">
-							by
-							{#each writers as name, i (name)}{#if i > 0}{i === writers.length - 1
-										? ' and '
-										: ', '}{/if}<a href="/search?q={encodeURIComponent(name)}&type=books">{name}</a
-								>{/each}
-						</p>
-					{:else if authors.length}
-						<p class="byline">
-							by
-							{#each authors as a, i (a.id)}{#if i > 0}{i === authors.length - 1
-										? ' and '
-										: ', '}{/if}<a href="/person/{a.id}">{a.name}</a>{/each}
-						</p>
-					{/if}
+						{#if !isBook && (chip || metaLine.length)}
+							<!-- Each fact carries its dot in its own left margin, which the
+							     line's edge cuts off: no line starts or ends with one. -->
+							<div class="meta">
+								<div class="meta-flow">
+									<span class="lead">
+										{#if chip}<span class="state-chip">{chip}</span>{/if}
+										{metaLine[0] ?? ''}
+									</span>
+									{#each metaLine.slice(1) as bit (bit)}
+										<span>{bit}</span>
+									{/each}
+								</div>
+							</div>
+						{/if}
 
-					<!-- Each fact carries its dot in its own left margin, which the
-					     line's edge cuts off: no line starts or ends with one. -->
-					<div class="meta">
-						<div class="meta-flow">
-							{#if chip || metaLine.length}
-								<span class="lead">
-									{#if chip}<span class="state-chip">{chip}</span>{/if}
-									{metaLine[0] ?? ''}
-								</span>
-							{/if}
-							{#each metaLine.slice(1) as bit (bit)}
-								<span>{bit}</span>
-							{/each}
+						<!-- One score, then who keeps it here; a book's year and pages
+						     ride the same line, and a phone keeps your own rating on it. -->
+						<div class="meta score-line">
+							<div class="meta-flow">
+								{#if heroScore}
+									<span class="lead score" title={heroScore.title}>
+										<Icon name="star" size={16} filled />
+										<strong>{heroScore.text}</strong>
+									</span>
+								{/if}
+								{#if isBook}
+									{#each metaLine as bit (bit)}
+										<span>{bit}</span>
+									{/each}
+								{/if}
+								<KeepersLine
+									titleId={item.id}
+									kind={item.kind}
+									status={item.entry?.status ?? null}
+								/>
+								{#if phone.current && item.entry}
+									<span class="your-rating">
+										<TrackControls part="rating" {item} onchange={updateItem} />
+									</span>
+								{/if}
+							</div>
 						</div>
 					</div>
 
-					<Scores {scores} />
-					<KeepersLine titleId={item.id} kind={item.kind} status={item.entry?.status ?? null} />
+					{#if isReading(item.kind) && item.entry}
+						<div class="reading"><ChapterCount {item} onchange={updateItem} /></div>
+					{:else if item.total_episodes > 0 && item.entry}
+						<a class="card progress-card" href="#seasons">
+							<span class="progress-words">
+								<strong>{item.watched_episodes} of {item.total_episodes} episodes</strong>
+								{#if detail.next_up}
+									<span class="next">
+										Up next
+										{episodeCode(detail.next_up.season_number, detail.next_up.episode_number)}
+										{#if detail.next_up.air_date && detail.next_up.air_date > today}
+											· {prettyDate(detail.next_up.air_date)}
+											· {airTime(detail.next_up.air_at)}
+										{/if}
+									</span>
+								{/if}
+								<span class="percent">
+									{Math.round((item.watched_episodes / item.total_episodes) * 100)}%
+								</span>
+							</span>
+							<span class="bar">
+								<i style:width="{(item.watched_episodes / item.total_episodes) * 100}%"></i>
+							</span>
+						</a>
+					{/if}
 
-					<!-- Status, rating, favourite and shelves at hand; everything else,
-					     Remove last, behind the "…". -->
-					<div class="actions">
-						<!-- The shelf and the note are icons beside the rest: named, each
-						     was as wide as the status, and the row read as six buttons. -->
-						<TrackControls
-							{item}
-							onchange={updateItem}
-							onepisodes={async (updated) => {
-								await refreshAfterEpisodes(updated);
-								seasonsVersion++;
-							}}
-							more={moreItems}
-						>
+					{#if !phone.current}
+						<!-- What to do with it: the filled button, the status, then icons;
+						     everything else, Remove last, behind the "…". -->
+						<div class="actions">
+							<TrackControls
+								{item}
+								onchange={updateItem}
+								onepisodes={async (updated) => {
+									await refreshAfterEpisodes(updated);
+									seasonsVersion++;
+								}}
+								more={moreItems}
+								next={nextStep}
+							>
+								<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
+								{@render noteButton()}
+								{#if !isReading(item.kind)}
+									<button class="btn icon" title="Share" aria-label="Share" onclick={share}>
+										<Icon name="share" size={20} />
+									</button>
+								{/if}
+							</TrackControls>
+						</div>
+					{:else}
+						<!-- Not drawn on a phone, but there: the "…" opens its list. -->
+						<div class="shelf-holder">
 							<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
-							{#if item.entry}{@render noteButton()}{/if}
-						</TrackControls>
-						{#if !item.entry}
-							<AddToShelf titleId={item.id} name={item.name} />
-							{@render noteButton()}
-							{#if reachable.recommend}
-								<button
-									class="btn icon"
-									title="Recommend"
-									aria-label="Recommend"
-									onclick={() => recommendTitle(item)}
-								>
-									<Icon name="share" size={17} />
-								</button>
-							{/if}
-						{/if}
-					</div>
+						</div>
+					{/if}
 
 					{#if companions.length || justWatched}
 						<button
@@ -1393,29 +1816,6 @@
 							<Icon name="users" size={14} />
 							{companions.length ? withLine(companions) : 'Watched with…'}
 						</button>
-					{/if}
-
-					{#if isReading(item.kind) && item.entry}
-						<div class="reading"><ChapterCount {item} onchange={updateItem} /></div>
-					{:else if item.total_episodes > 0 && item.entry}
-						<a class="progress-line hit" href="#seasons">
-							<span class="bar">
-								<i style:width="{(item.watched_episodes / item.total_episodes) * 100}%"></i>
-							</span>
-							<span class="count">{item.watched_episodes} of {item.total_episodes}</span>
-							{#if detail.next_up}
-								<span class="next">
-									Up next
-									<strong>
-										{episodeCode(detail.next_up.season_number, detail.next_up.episode_number)}
-									</strong>
-									{#if detail.next_up.air_date && detail.next_up.air_date > today}
-										· {prettyDate(detail.next_up.air_date)}
-										· {airTime(detail.next_up.air_at)}
-									{/if}
-								</span>
-							{/if}
-						</a>
 					{/if}
 
 					{#if history && (history.started || history.finished || history.rewatches > 0)}
@@ -1443,153 +1843,70 @@
 						</p>
 					{/if}
 
-					{#if isBook && item.overview}
-						<!-- What the book is about, with the book: under its name and
-						     its buttons, as on the back of its cover. -->
+					{#if franchise && hasParts}
+						<PartsStrip {franchise} onopen={openOrder} />
+					{/if}
+
+					<!-- A phone lists a book's series before what it is about. -->
+					{#if phone.current && isBook}{@render seriesRow()}{/if}
+
+					{#if item.overview || detail.tagline}
+						<!-- What it is about, with the title: under its name and its
+						     buttons, as on the back of a cover. -->
 						<div class="blurb">
-							<p class:clamped={!overviewOpen} use:cut>{item.overview}</p>
-							{#if blurbCut && !overviewOpen}
-								<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+							{#if detail.tagline}<p class="tagline">{detail.tagline}</p>{/if}
+							{#if item.overview}
+								<p class="overview" class:clamped={!overviewOpen} use:cut>{item.overview}</p>
+								{#if blurbCut && !overviewOpen}
+									<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
+								{/if}
 							{/if}
 						</div>
 					{/if}
+
+					{#if phone.current && tied}
+						<!-- A phone has no panel beside the name: each tie is a card. -->
+						<section class="ties" aria-label="Related">{@render relatedRows()}</section>
+					{/if}
+					{#if phone.current && onScreen.length}
+						<section class="ties" aria-labelledby="made-title-phone">
+							<h2 id="made-title-phone">
+								Made from this {item.kind === 'manga' ? 'manga' : 'book'}
+							</h2>
+							{@render madeRows()}
+						</section>
+					{/if}
 				</div>
 
-				{#if isBook && (facts.length || links.length)}
-					<!-- A book's facts stand beside it: it has no crew or studios to
-					     share a Details section with. -->
-					<aside class="book-facts" aria-labelledby="book-facts-title">
-						<h2 class="eyebrow" id="book-facts-title">Information</h2>
-						{#if facts.length}
-							<dl>
-								{#each facts as [label, value] (label)}
-									<div class="fact">
-										<dt>{label}</dt>
-										<dd>{value}</dd>
-									</div>
-								{/each}
-							</dl>
+				{#if !phone.current && (infoRows.length || links.length || tied || onScreen.length)}
+					<div class="side">
+						{#if infoRows.length || links.length || tied}{@render information(true)}{/if}
+						{#if onScreen.length}
+							<section class="card info" aria-labelledby="made-title">
+								<h2 id="made-title">Made from this {item.kind === 'manga' ? 'manga' : 'book'}</h2>
+								{@render madeRows()}
+							</section>
 						{/if}
-						{#if links.length}
-							<ul class="elsewhere" aria-label="{item.name} elsewhere">
-								{#each links as link (link.site)}
-									<li>
-										<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
-											{link.site}
-											<Icon name="external" size={12} />
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</aside>
+					</div>
 				{/if}
 			</div>
 		</header>
 
 		<div class="page body">
+			<!-- Outside Later: the series link scrolls here, so it is on the page
+			     from the start. -->
+			{#if !(phone.current && isBook)}{@render seriesRow()}{/if}
+
+			{#if item.kind === 'manga'}
+				<VolumeShelves titleId={item.id} />
+			{/if}
+
 			<Later>
-				{#if item.overview && !isBook}
-					<section class="block">
-						<p class="overview" class:clamped={!overviewOpen}>{item.overview}</p>
-						{#if !overviewOpen && item.overview.length > 260}
-							<button class="more-text hit" onclick={() => (overviewOpen = true)}>More</button>
-						{/if}
-					</section>
-				{/if}
-
-				{#if relatedScreens.length || basedOn.length || alsoMade.length}
-					<!-- Linked, never ordered: a remake's original, the film a series
-						     came from, the book a film was made from. -->
-					<section class="block related-line" aria-label="Related">
-						<span class="eyebrow">Related</span>
-						<ul>
-							{#each relatedScreens as r (r.kind + r.tmdb_id)}
-								{@const href = titleHref({ id: r.id, kind: r.kind, tmdb_id: r.tmdb_id })}
-								<li>
-									<span class="faint">{RELATION_WORD[r.relation] ?? 'Related'}</span>
-									{#if href}<a {href}>{r.name}</a>{:else}{r.name}{/if}
-									{#if r.year}<span class="faint">({r.year})</span>{/if}
-								</li>
-							{/each}
-							{#each basedOn as b (titleKey(b))}
-								{@const href = titleHref(b)}
-								<li>
-									<span class="faint">Based on</span>
-									{#if href}<a {href}>{b.name}</a>{:else}{b.name}{/if}
-									{#if b.year}<span class="faint">({b.year})</span>{/if}
-									<button
-										class="btn icon ghost tiny"
-										aria-label="More for {b.name}"
-										onclick={(e) => showFrom(e.currentTarget, adaptationMenu(b), e)}
-									>
-										<Icon name="more" size={14} />
-									</button>
-								</li>
-							{/each}
-							{#each alsoMade as a (titleKey(a))}
-								{@const href = titleHref(a)}
-								<li>
-									<span class="faint">Also adapted as</span>
-									{#if href}<a {href}>{a.name}</a>{:else}{a.name}{/if}
-									{#if a.year}<span class="faint">({a.year})</span>{/if}
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
-
-				{#if franchise}
+				{#if franchise && !(hasParts && franchise.shape === 'chain')}
 					<WatchOrderCard {franchise} onopen={openOrder} />
 				{/if}
 
-				{#if watchCard || others.length}
-					<div class="duo">
-						{#if watchCard && providers}
-							<section class="duo-part" aria-labelledby="where-title">
-								<div class="section-head">
-									<h2 id="where-title">
-										{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
-									</h2>
-									{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
-								</div>
-								<div class="card mini-card">
-									{#if hasProviders}
-										<div class="providers">
-											{#each providerGroups as group (group.label)}
-												{@render providerGroup(group.label, group.list)}
-											{/each}
-										</div>
-									{:else}
-										<p class="nowhere">
-											<Icon
-												name={nowhereLine(item, today) === 'In cinemas' ? 'ticket' : 'tv'}
-												size={16}
-											/>
-											{nowhereLine(item, today)}
-										</p>
-									{/if}
-									{#if fromJustWatch}
-										<a
-											class="attribution"
-											href={providers.link ?? 'https://www.justwatch.com'}
-											target="_blank"
-											rel="noreferrer noopener">Availability by JustWatch</a
-										>
-									{/if}
-								</div>
-							</section>
-						{/if}
-						{#if others.length}
-							<section class="duo-part" aria-labelledby="others-title">
-								<div class="section-head"><h2 id="others-title">On {NAME}</h2></div>
-								<div class="card mini-card others">{@render otherList()}</div>
-							</section>
-						{/if}
-					</div>
-				{/if}
-
-				<!-- A note is nothing on the page until there is one: the hero's pencil
+				<!-- A note is nothing on the page until there is one: the pencil
 				     opens it. Saved, it reads as text and a click edits it. -->
 				{#if noting || noteDraft !== null || savedNote}
 					<section class="block notes" id="note" aria-labelledby="note-title">
@@ -1636,27 +1953,6 @@
 					</section>
 				{/if}
 			</Later>
-
-			<!-- Outside Later: the series line over the name scrolls here, so it
-			     is on the page from the start. -->
-			{#if seriesBooks.length && series}
-				<section class="block" id="series">
-					<Rail title={series.name}>
-						{#each seriesBooks as book (book.hardcover_id)}
-							<Poster
-								kind="book"
-								ref={{ hardcover_id: book.hardcover_id }}
-								name={book.name}
-								posterPath={book.poster_path}
-								year={book.year}
-								note={book.position === series.position
-									? 'This book'
-									: `Book ${place(book.position)}`}
-							/>
-						{/each}
-					</Rail>
-				</section>
-			{/if}
 
 			<Later room="300px">
 				{#if item.kind === 'tv' && detail.seasons.length}
@@ -1708,18 +2004,18 @@
 
 			<Later room="300px">
 				{#if cast.length}
-					<section class="block">
-						<Rail title="Cast" width="108px">
+					<section class="block cast">
+						<Rail title="Cast" width={phone.current ? '80px' : '150px'}>
 							{#snippet action()}
 								{#if cast.length > CAST_SHOWN}
 									<button class="see-all hit" onclick={() => (castAll = !castAll)}>
-										{castAll ? 'Show fewer' : `Show all ${cast.length}`}
+										{castAll ? 'Show fewer' : phone.current ? `All ${cast.length}` : 'All cast'}
 									</button>
 								{/if}
 							{/snippet}
 							{#each castShown as person (person.id)}
 								<a class="person" href="/person/{person.id}">
-									<div class="face">
+									<span class="face">
 										{#if person.profile_path}
 											<img src={img(person.profile_path, 'w185')} alt="" loading="lazy" />
 										{:else}
@@ -1728,17 +2024,16 @@
 											<Monogram
 												name={person.name}
 												backdrop={img(item.backdrop_path, 'w300') ?? poster}
-												badge="Actor"
 											/>
 										{/if}
-										{#if person.episodes}
-											<span class="eps"
-												>{person.episodes} {person.episodes === 1 ? 'ep.' : 'eps.'}</span
-											>
-										{/if}
-									</div>
+									</span>
 									<span class="pname">{person.name}</span>
-									{#if person.character}<span class="role faint">{person.character}</span>{/if}
+									{#if person.character}<span class="role">{person.character}</span>{/if}
+									{#if person.episodes}
+										<span class="role eps"
+											>{person.episodes} {person.episodes === 1 ? 'ep.' : 'eps.'}</span
+										>
+									{/if}
 								</a>
 							{/each}
 						</Rail>
@@ -1747,23 +2042,50 @@
 			</Later>
 
 			<Later room="300px">
-				{#if onScreen.length}
-					<section class="block">
-						<Rail title="On screen">
-							{#each onScreen as other (titleKey(other))}
-								<Poster
-									kindBadge
-									kind={other.kind}
-									ref={other}
-									name={other.name}
-									posterPath={other.poster_path}
-									year={other.year}
-									status={other.in_library}
-									menu={adaptationMenu(other)}
-								/>
-							{/each}
-						</Rail>
-					</section>
+				{#if watchCard || others.length}
+					<div class="duo">
+						{#if watchCard && providers}
+							<section class="duo-part" aria-labelledby="where-title">
+								<div class="section-head">
+									<h2 id="where-title">
+										{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
+									</h2>
+									{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
+								</div>
+								<div class="card mini-card">
+									{#if hasProviders}
+										<div class="providers">
+											{#each providerGroups as group (group.label)}
+												{@render providerGroup(group.label, group.list)}
+											{/each}
+										</div>
+									{:else}
+										<p class="nowhere">
+											<Icon
+												name={nowhereLine(item, today) === 'In cinemas' ? 'ticket' : 'tv'}
+												size={16}
+											/>
+											{nowhereLine(item, today)}
+										</p>
+									{/if}
+									{#if fromJustWatch}
+										<a
+											class="attribution"
+											href={providers.link ?? 'https://www.justwatch.com'}
+											target="_blank"
+											rel="noreferrer noopener">Availability by JustWatch</a
+										>
+									{/if}
+								</div>
+							</section>
+						{/if}
+						{#if others.length}
+							<section class="duo-part" aria-labelledby="others-title">
+								<div class="section-head"><h2 id="others-title">On {NAME}</h2></div>
+								<div class="card mini-card others">{@render otherList()}</div>
+							</section>
+						{/if}
+					</div>
 				{/if}
 
 				{#if trailers.length}
@@ -1846,98 +2168,73 @@
 			</Later>
 
 			<Later room="300px">
-				<!-- Who made it and the facts of it: reference, so it comes last but one,
-				     in groups with room between them. -->
-				{#if !isBook && (crew.length || shownStudios.length || facts.length || links.length)}
+				<!-- Everyone who made it, and on a phone the facts of it: reference,
+				     so it comes last but one, in groups with room between them. -->
+				{#if !isBook && (crew.length || shownStudios.length)}
 					<section class="block details" aria-labelledby="details-title">
 						<div class="section-head"><h2 id="details-title">Details</h2></div>
-						<div class="details-grid">
-							<div class="details-made">
-								{#if crew.length}
-									<div class="group">
-										<h3 class="eyebrow">Crew</h3>
-										<ul class="crew-list">
-											{#each crewAll ? crew : crew.slice(0, CREW_SHOWN) as c (c.id)}
-												<li>
-													<a href="/person/{c.id}" class="crew-item">
-														<strong>{c.name}</strong>
-														<span>{c.jobs.join(', ')}</span>
-													</a>
-												</li>
-											{/each}
-										</ul>
-										{#if crew.length > CREW_SHOWN}
-											<button class="chip show-all" onclick={() => (crewAll = !crewAll)}>
-												{crewAll ? 'Show fewer' : `Show all ${crew.length}`}
-											</button>
+						<div class="details-made">
+							{#if crew.length}
+								<div class="group">
+									<h3 class="eyebrow">Crew</h3>
+									<ul class="crew-list">
+										{#each crewAll ? crew : crew.slice(0, CREW_SHOWN) as c (c.id)}
+											<li>
+												<a href="/person/{c.id}" class="crew-item">
+													<strong>{c.name}</strong>
+													<span>{c.jobs.join(', ')}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+									{#if crew.length > CREW_SHOWN}
+										<button class="chip show-all" onclick={() => (crewAll = !crewAll)}>
+											{crewAll ? 'Show fewer' : `Show all ${crew.length}`}
+										</button>
+									{/if}
+								</div>
+							{/if}
+							{#if shownStudios.length}
+								<!-- One shape for every studio: its logo when it has one, else its name. -->
+								<div class="group">
+									<h3 class="eyebrow">{shownStudios.length === 1 ? 'Studio' : 'Studios'}</h3>
+									<ul class="studio-row">
+										{#each allStudios ? shownStudios : shownStudios.slice(0, STUDIOS_SHOWN) as s (s.id)}
+											{@const logo = img(s.logo_path, 'w185')}
+											<li>
+												<a
+													href="/studio/{s.id}"
+													class="studio-chip"
+													title={s.country ? `${s.name} · ${s.country}` : s.name}
+													aria-label={s.name}
+												>
+													{#if logo}
+														<img src={logo} alt="" loading="lazy" decoding="async" />
+													{:else}
+														<span>{s.name}</span>
+													{/if}
+												</a>
+											</li>
+										{/each}
+										{#if !allStudios && shownStudios.length > STUDIOS_SHOWN}
+											<li>
+												<button
+													class="studio-chip more-studios"
+													onclick={() => (allStudios = true)}
+												>
+													<span>{shownStudios.length - STUDIOS_SHOWN} more</span>
+												</button>
+											</li>
 										{/if}
-									</div>
-								{/if}
-								{#if shownStudios.length}
-									<!-- One shape for every studio: its logo when it has one, else its name. -->
-									<div class="group">
-										<h3 class="eyebrow">{shownStudios.length === 1 ? 'Studio' : 'Studios'}</h3>
-										<ul class="studio-row">
-											{#each allStudios ? shownStudios : shownStudios.slice(0, STUDIOS_SHOWN) as s (s.id)}
-												{@const logo = img(s.logo_path, 'w185')}
-												<li>
-													<a
-														href="/studio/{s.id}"
-														class="studio-chip"
-														title={s.country ? `${s.name} · ${s.country}` : s.name}
-														aria-label={s.name}
-													>
-														{#if logo}
-															<img src={logo} alt="" loading="lazy" decoding="async" />
-														{:else}
-															<span>{s.name}</span>
-														{/if}
-													</a>
-												</li>
-											{/each}
-											{#if !allStudios && shownStudios.length > STUDIOS_SHOWN}
-												<li>
-													<button
-														class="studio-chip more-studios"
-														onclick={() => (allStudios = true)}
-													>
-														<span>{shownStudios.length - STUDIOS_SHOWN} more</span>
-													</button>
-												</li>
-											{/if}
-										</ul>
-									</div>
-								{/if}
-							</div>
-							{#if facts.length || links.length}
-								<div class="group facts">
-									<h3 class="eyebrow">Information</h3>
-									{#if facts.length}
-										<dl>
-											{#each facts as [label, value] (label)}
-												<div class="fact">
-													<dt>{label}</dt>
-													<dd>{value}</dd>
-												</div>
-											{/each}
-										</dl>
-									{/if}
-									{#if links.length}
-										<ul class="elsewhere" aria-label="{item.name} elsewhere">
-											{#each links as link (link.site)}
-												<li>
-													<a class="chip" href={link.url} target="_blank" rel="noreferrer noopener">
-														{link.site}
-														<Icon name="external" size={12} />
-													</a>
-												</li>
-											{/each}
-										</ul>
-									{/if}
+									</ul>
 								</div>
 							{/if}
 						</div>
 					</section>
+				{/if}
+
+				{#if phone.current && (infoRows.length || links.length)}
+					<section class="block">{@render information(false)}</section>
 				{/if}
 
 				{#if recommendations.length}
@@ -1960,10 +2257,38 @@
 				{/if}
 			</Later>
 		</div>
+
+		{#if phone.current}
+			<!-- A phone's two buttons, at the foot of the screen for as long as
+			     the page is open: the tab bar steps aside here. -->
+			<div class="act-bar">
+				<TrackControls
+					bind:this={dock}
+					part="bar"
+					{item}
+					onchange={updateItem}
+					onepisodes={async (updated) => {
+						await refreshAfterEpisodes(updated);
+						seasonsVersion++;
+					}}
+					more={moreItems}
+					next={nextStep}
+				/>
+			</div>
+		{/if}
 	</article>
 	{#if orderOpen && franchise}
 		{#await orderView() then { default: WatchOrderView }}
-			<WatchOrderView {franchise} onclose={closeOrder} />
+			<WatchOrderView
+				{franchise}
+				related={relatedScreens}
+				onclose={closeOrder}
+				onchange={() => {
+					// Marked from the order: the page and its order are both read again.
+					seasonsVersion++;
+					void reloadAfterTick();
+				}}
+			/>
 		{/await}
 	{/if}
 {/if}
@@ -2000,11 +2325,6 @@
 		color: var(--text-dim);
 	}
 
-	/* The pencil fills with the accent once there is a note to read. */
-	.note-button.has-note {
-		color: var(--accent);
-	}
-
 	.note-actions {
 		display: flex;
 		justify-content: flex-end;
@@ -2016,12 +2336,10 @@
 	.title-page.tinted {
 		--accent: var(--poster-accent);
 		--accent-ink: var(--poster-ink);
-		/* The poster's colour comes with an ink that reads on it as it is. */
+		/* The poster's colour comes with an ink that reads on it as it is, so
+		   a filled button takes it undeepened. */
 		--accent-deepen: 0%;
-	}
-
-	:global(:root[data-tone='light']) .veil {
-		--veil: var(--bg);
+		--fill: var(--poster-accent);
 	}
 
 	/* On a light page a pale poster colour would vanish as text and icons:
@@ -2029,6 +2347,7 @@
 	:global(:root[data-tone='light']) .title-page.tinted {
 		--accent: color-mix(in oklab, var(--poster-accent) 58%, #000);
 		--accent-ink: #fff;
+		--fill: color-mix(in oklab, var(--poster-accent) 58%, #000);
 	}
 
 	/* The light behind the page shows below the picture, as on every page. */
@@ -2036,52 +2355,40 @@
 		min-height: 100dvh;
 	}
 
-	/* The poster's dark companion sits behind the artwork, which is what makes
-	   two different films feel like two different pages. It fades into the
-	   light below, so nothing shows a seam. */
+	/* A title's page is always longer than the screen. Waiting for it at that
+	   height keeps the footer off the screen, where it stood for a moment and
+	   was then pushed away. */
+	.waiting {
+		min-height: 100dvh;
+	}
+
+	/* --- The head of the page ---------------------------------------------
+	   The picture runs across the top at a height of its own; over it stand
+	   the cover, the name with what to do, and the facts as a panel. The
+	   rows under it begin where the picture ends. */
 	.hero {
+		/* The picture's height, never the words': a hero that grew by a line
+		   when a status or rating was saved must not zoom the picture. */
+		--picture-h: 600px;
 		position: relative;
 		isolation: isolate;
-		background: linear-gradient(var(--page-shade) 40%, transparent);
-		padding: calc(var(--header-h) + 56px) var(--page-pad) 32px;
-	}
-
-	/* With a picture, the picture is the page: it fills the screen, and the
-	   words sit on it where the poster was. */
-	.hero.pictured {
-		/* The picture's height, from the screen alone: tall, with the start
-		   of the page still in sight below it. */
-		--picture-h: 78vh;
-		display: flex;
-		align-items: flex-end;
-		min-height: var(--picture-h);
-		padding: 140px var(--page-pad) 56px;
-		background: transparent;
-	}
-
-	.hero.pictured .hero-inner {
-		width: 100%;
-		min-height: 0;
-	}
-
-	.hero.pictured .poster-slot {
-		display: none;
+		min-height: 608px;
+		padding-top: calc(var(--header-h) + 60px);
 	}
 
 	/* A title with no picture: its poster's smallest copy, stretched and
-	   softened past recognising, fills the hero with its colours and fades into
-	   the page. Stretching does most of the blurring, so the filter stays
-	   small; drawn once, nothing blurs again while the page scrolls. */
+	   softened past recognising, fills the head with its colours and fades
+	   into the page. Stretching does most of the blurring, so the filter
+	   stays small; drawn once, nothing blurs again while the page scrolls. */
 	.wash {
 		position: absolute;
-		inset: 0;
+		inset: 0 0 auto;
 		width: 100%;
-		height: 100%;
+		height: var(--picture-h);
 		object-fit: cover;
 		z-index: -2;
-		filter: blur(18px) saturate(1.6) brightness(0.9);
-		opacity: 1;
-		mask-image: linear-gradient(to top, transparent 0, #000 45%);
+		filter: blur(18px) saturate(1.6) brightness(0.6);
+		mask-image: linear-gradient(to top, transparent 0, #000 60%);
 		pointer-events: none;
 		animation: backdrop-in 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 	}
@@ -2091,20 +2398,17 @@
 		opacity: 0.45;
 	}
 
-	/* As tall as the screen says, never as tall as the words over it: a hero
-	   that grew or shrank by a line when a status or rating was saved zoomed
-	   the picture with it. Past it, the page; its bottom fades anyway. */
 	.backdrop {
 		position: absolute;
 		inset: 0 0 auto;
 		width: 100%;
-		height: var(--picture-h, 100%);
+		height: var(--picture-h);
 		object-fit: cover;
 		object-position: center 18%;
 		z-index: -2;
 		/* The picture fades out itself, so its edge never shows as a line where
 		   the page begins. */
-		mask-image: linear-gradient(to top, transparent 0, #000 36%);
+		mask-image: linear-gradient(to top, transparent 0, #000 40%);
 		animation: backdrop-in 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 	}
 
@@ -2124,15 +2428,15 @@
 		}
 	}
 
-	/* The trailer behind the hero: cut to cover like the picture, faded the
+	/* The trailer behind the head: cut to cover like the picture, faded the
 	   same way at the bottom, out of reach of the pointer. */
 	.ambient {
 		position: absolute;
 		inset: 0 0 auto;
-		height: var(--picture-h, 100%);
+		height: var(--picture-h);
 		overflow: hidden;
 		pointer-events: none;
-		mask-image: linear-gradient(to top, transparent 0, #000 36%);
+		mask-image: linear-gradient(to top, transparent 0, #000 40%);
 		/* Under the picture, never hidden itself: a browser pauses a muted
 		   video nobody can see, and YouTube flashes its button on resuming. */
 		z-index: -3;
@@ -2147,8 +2451,8 @@
 		transition: opacity 700ms ease;
 	}
 
-	/* Larger than the hero on every side: YouTube's title along the top and
-	   its mark in the corner fall outside it. */
+	/* Larger than the picture on every side: YouTube's title along the top
+	   and its mark in the corner fall outside it. */
 	.ambient iframe {
 		position: absolute;
 		top: 50%;
@@ -2166,25 +2470,40 @@
 		}
 	}
 
-	/* The poster, then the words, rise in after the picture. */
+	/* The page's own colour over the picture, a little at the top and whole
+	   where the picture ends, so the words on it read and the rows under it
+	   start on the page. */
+	.veil {
+		position: absolute;
+		inset: 0 0 auto;
+		height: var(--picture-h);
+		z-index: -1;
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--bg) 10%, transparent),
+			color-mix(in srgb, var(--bg) 72%, transparent) 62%,
+			var(--bg)
+		);
+		mask-image: linear-gradient(to top, transparent 0, #000 22%);
+		pointer-events: none;
+	}
+
+	.hero:not(.pictured) .veil {
+		display: none;
+	}
+
+	/* The cover, then the words, rise in after the picture. */
 	.poster-slot {
 		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms backwards;
 	}
 
-	.hero-text > :global(*) {
-		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+	.hero-text > :global(*),
+	.side {
+		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms backwards;
 	}
 
-	.hero-text > :global(*:nth-child(2)) {
-		animation-delay: 60ms;
-	}
-
-	.hero-text > :global(*:nth-child(3)) {
-		animation-delay: 110ms;
-	}
-
-	.hero-text > :global(*:nth-child(n + 4)) {
-		animation-delay: 160ms;
+	.hero-text > :global(*:nth-child(n + 2)) {
+		animation-delay: 120ms;
 	}
 
 	@keyframes rise-in {
@@ -2194,53 +2513,22 @@
 		}
 	}
 
-	/* Shade behind the words, on the left where they sit, fading out with
-	   the picture: the poster's own dark colour under light words, the page's
-	   pale one under dark words. */
-	.veil {
-		--veil: var(--page-shade);
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background:
-			linear-gradient(to right, color-mix(in srgb, var(--veil) 86%, transparent), transparent 66%),
-			linear-gradient(
-				to top,
-				color-mix(in srgb, var(--veil) 72%, transparent) 0,
-				color-mix(in srgb, var(--veil) 40%, transparent) 32%,
-				transparent 58%
-			);
-		mask-image: linear-gradient(to top, transparent 0, #000 28%);
-	}
-
-	/* On a phone the words run the picture's whole width, not its left
-	   third: the shade comes up from under them instead of in from the side,
-	   or the end of a line stood on the bright half of the picture. */
-	@media (max-width: 760px) {
-		.veil {
-			background: linear-gradient(
-				to top,
-				color-mix(in srgb, var(--veil) 90%, transparent) 0,
-				color-mix(in srgb, var(--veil) 70%, transparent) 40%,
-				transparent 76%
-			);
-		}
-	}
-
+	/* Three across: the cover, a column of words 600 wide at most, and the
+	   panel of facts at the page's right edge. */
 	.hero-inner {
 		max-width: 1440px;
 		margin: 0 auto;
-		display: flex;
-		gap: 36px;
-		align-items: flex-end;
-		min-height: 360px;
+		padding: 0 var(--page-pad);
+		display: grid;
+		grid-template-columns: 230px minmax(0, 1fr) 370px;
+		gap: 32px 40px;
+		align-items: start;
 	}
 
 	.poster-slot {
-		flex: none;
-		width: 210px;
+		width: 230px;
 		aspect-ratio: 2 / 3;
-		border-radius: var(--radius);
+		border-radius: 16px;
 		overflow: hidden;
 		box-shadow: var(--shadow-3);
 		background: var(--bg-elev-2);
@@ -2253,123 +2541,48 @@
 		display: block;
 	}
 
+	/* No poster: its name stands where the artwork would. */
+	.poster-slot.blank {
+		display: grid;
+		place-items: center;
+		padding: 16px;
+		border: 1px solid var(--line);
+		box-shadow: none;
+		text-align: center;
+	}
+
+	.poster-name {
+		font-weight: 600;
+		line-height: 1.25;
+		color: var(--text-dim);
+	}
+
+	/* The words and the panel start a little under the cover's top edge. */
 	.hero-text {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 14px;
 		min-width: 0;
-		padding-bottom: 4px;
+		max-width: 600px;
+		padding-top: 6px;
 	}
 
-	.logo {
-		max-width: min(580px, 82vw);
-		max-height: 180px;
-		margin-bottom: 6px;
-		object-fit: contain;
-		object-position: left bottom;
-		filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.6));
-	}
-
-	/* On a dark theme a black logo would vanish into the page; a faint light
-	   halo keeps its outline without changing a coloured one. */
-	:global(:root[data-tone='dark']) .logo {
-		filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.45))
-			drop-shadow(0 0 14px rgb(255 255 255 / 0.12)) drop-shadow(0 4px 18px rgb(0 0 0 / 0.5));
+	.name-block {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		min-width: 0;
 	}
 
 	.hero h1 {
-		font-size: clamp(2.8rem, 6vw, 5rem);
-		letter-spacing: -0.045em;
-	}
-
-	/* Only the logo inside: no line box of its own to add space. */
-	/* A title's page is always longer than the screen. Waiting for it at that
-	   height keeps the footer off the screen, where it stood for a moment and
-	   was then pushed away. */
-	.waiting {
-		min-height: 100dvh;
-	}
-
-	/* The logo's room is kept before it comes, as tall as a logo may be
-	   (`max-height` and its margin), so the words under it never jump. The
-	   hero's words sit at its foot, so a shorter logo leaves room over it and
-	   nothing moves. */
-	.hero h1.logo-heading {
-		display: flex;
-		align-items: flex-end;
-		height: 186px;
-		margin: 0;
-		line-height: 0;
-	}
-
-	.logo-heading .logo {
-		display: block;
-	}
-
-	/* Beside a poster rather than over a picture: a size down. */
-	.hero:not(.pictured) h1 {
-		font-size: clamp(2.2rem, 4.2vw, 3.6rem);
-	}
-
-	.tagline {
-		font-style: italic;
-		color: var(--text-dim);
-		font-size: 0.95rem;
-	}
-
-	.meta {
-		overflow: hidden;
-		font-size: 0.88rem;
-		color: var(--text-dim);
-	}
-
-	/* Over a picture the small words keep an edge of their own: the shade
-	   under them cannot be dark everywhere a picture is bright. */
-	.hero.pictured .meta,
-	.hero.pictured .tagline,
-	.hero.pictured :global(.keepers) {
-		text-shadow:
-			0 1px 2px rgb(0 0 0 / 0.55),
-			0 0 14px rgb(0 0 0 / 0.45);
-	}
-
-	:global(:root[data-tone='light']) .hero.pictured .meta,
-	:global(:root[data-tone='light']) .hero.pictured .tagline,
-	:global(:root[data-tone='light']) .hero.pictured :global(.keepers) {
-		text-shadow: none;
-	}
-
-	.hero.pictured .meta .state-chip {
-		text-shadow: none;
-	}
-
-	.meta-flow {
-		--gap: 18px;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		row-gap: 4px;
-		margin-left: calc(-1 * var(--gap));
-	}
-
-	.meta-flow > span {
-		position: relative;
-		padding-left: var(--gap);
-	}
-
-	.meta-flow > span:not(.lead)::before {
-		content: '·';
-		/* Said by nothing that reads the page aloud, where that is known. */
-		content: '·' / '';
-		position: absolute;
-		left: 0;
-		width: var(--gap);
-		text-align: center;
-		color: var(--text-faint);
+		font-size: 3.25rem;
+		font-weight: 700;
+		line-height: 1.08;
+		letter-spacing: -0.025em;
 	}
 
 	.byline {
-		font-size: 0.98rem;
+		font-size: 0.9375rem;
 		color: var(--text-dim);
 	}
 
@@ -2383,140 +2596,89 @@
 		text-decoration: underline;
 	}
 
-	/* Every control here is one family: the same height, the same pill, the
-	   same surface over the artwork. Only "Add to library" stands out. */
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		margin-top: 8px;
-	}
-
-	.actions :global(.btn),
-	.actions :global(.trigger),
-	.actions :global(.rating > .chip) {
-		height: 42px;
-		min-height: 42px;
-		padding: 0 16px;
-		/* A ring, as every button; over the picture it keeps a frosted fill to read. */
-		border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line-strong));
-		border-radius: var(--radius-btn);
-		background: color-mix(in srgb, var(--bg) 40%, transparent);
-		backdrop-filter: var(--frost);
-		color: var(--text);
-		font-size: 0.88rem;
-		font-weight: 600;
-	}
-
-	.actions :global(.btn:hover),
-	.actions :global(.trigger:hover),
-	.actions :global(.rating > .chip:hover) {
-		border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
-		background: color-mix(
-			in srgb,
-			var(--accent) 14%,
-			color-mix(in srgb, var(--bg) 40%, transparent)
-		);
-	}
-
-	.actions :global(.btn.primary) {
-		background: color-mix(in srgb, var(--accent), #000 var(--accent-deepen, 0%));
-		border-color: transparent;
-		color: var(--accent-ink);
-	}
-
-	.actions :global(.btn.icon),
-	.actions :global(.bell) {
-		width: 42px;
-		padding: 0;
-	}
-
-	.actions :global(.rating > .chip.rated) {
-		color: var(--text);
-	}
-
-	.actions :global(.rating > .chip.rated svg) {
-		color: var(--accent);
-	}
-
-	/* The status menu leads the row, a touch wider than the rest. */
-	.actions :global(.select) {
-		width: auto;
-		min-width: 140px;
-	}
-
-	.reading {
-		margin-top: 6px;
-	}
-
-	.progress-line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px 12px;
-		margin-top: 6px;
-		font-size: 0.84rem;
-		color: var(--text-dim);
-	}
-
-	.progress-line:hover .next strong {
-		color: var(--accent);
-	}
-
-	.count {
-		font-variant-numeric: tabular-nums;
-	}
-
-	.next strong {
-		margin-left: 4px;
-		color: var(--text);
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.bar {
-		display: block;
-		width: min(220px, 40vw);
-		height: 4px;
-		border-radius: var(--radius-pill);
-		background: var(--line-strong);
+	.meta {
 		overflow: hidden;
-	}
-
-	.bar i {
-		display: block;
-		height: 100%;
-		background: var(--accent);
-		transition: width var(--slow) var(--ease);
-	}
-
-	.body {
-		padding-top: 32px;
-	}
-
-	/* One rhythm down the page: every section the same distance from the
-	   next, its heading the same size, its content the page's width. */
-	.body {
-		--section-gap: 48px;
-	}
-
-	.block,
-	.duo {
-		margin-bottom: var(--section-gap);
-	}
-
-	@media (max-width: 600px) {
-		.body {
-			--section-gap: 36px;
-		}
-	}
-
-	.overview {
-		max-width: 72ch;
-		font-size: 1.05rem;
-		line-height: 1.65;
+		font-size: 0.9375rem;
 		color: var(--text-dim);
+	}
+
+	.score-line {
+		font-size: 0.875rem;
+		color: var(--text-faint);
+	}
+
+	/* Nothing to say yet: no empty line between the name and the buttons. */
+	.score-line:not(:has(:global(span))) {
+		display: none;
+	}
+
+	/* Over a picture the small words keep an edge of their own: the shade
+	   under them cannot be dark everywhere a picture is bright. */
+	.hero.pictured .meta {
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.55),
+			0 0 14px rgb(0 0 0 / 0.45);
+	}
+
+	.hero.pictured h1 {
+		text-shadow: 0 2px 20px rgb(0 0 0 / 0.4);
+	}
+
+	.hero.pictured .score-line {
+		color: var(--text-dim);
+	}
+
+	:global(:root[data-tone='light']) .hero.pictured .meta,
+	:global(:root[data-tone='light']) .hero.pictured h1 {
+		text-shadow: none;
+	}
+
+	.hero.pictured .meta .state-chip {
+		text-shadow: none;
+	}
+
+	/* Each fact carries its dot in its own left margin, which the line's edge
+	   cuts off. The counts of who keeps it come from a component of their
+	   own, hence the open selector. */
+	.meta-flow {
+		--gap: 18px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		row-gap: 4px;
+		margin-left: calc(-1 * var(--gap));
+	}
+
+	.meta-flow > :global(span) {
+		position: relative;
+		padding-left: var(--gap);
+	}
+
+	.meta-flow > :global(span:not(.lead):not(.your-rating))::before {
+		content: '·';
+		/* Said by nothing that reads the page aloud, where that is known. */
+		content: '·' / '';
+		position: absolute;
+		left: 0;
+		width: var(--gap);
+		text-align: center;
+		color: var(--text-faint);
+	}
+
+	.score {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.score :global(svg) {
+		color: var(--warn);
+	}
+
+	.score strong {
+		font-size: 0.9375rem;
+		font-weight: 700;
+		color: var(--text);
 	}
 
 	/* Where it stands, first on the quiet line under the name. */
@@ -2533,55 +2695,421 @@
 		margin-right: 4px;
 	}
 
-	/* Related reads with the synopsis it follows, then the page's rhythm. */
-	.block:has(+ .related-line) {
-		margin-bottom: 14px;
-	}
-
-	.related-line {
+	/* What to do with it, in one row: every control 50 high, the filled one
+	   first, the tinted one (a status, or the second thing to do) after it,
+	   then icons. */
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 6px 14px;
+		align-items: center;
+		gap: 10px;
 	}
 
-	.related-line .eyebrow {
-		font-size: 0.82rem;
+	.actions :global(.track) {
+		flex: 1;
+		min-width: 0;
 	}
 
-	.related-line ul {
-		list-style: none;
-		margin: 0;
+	.actions :global(.btn),
+	.actions :global(.trigger),
+	.actions :global(.rating > .chip) {
+		min-height: 50px;
+	}
+
+	.actions :global(.btn.icon),
+	.actions :global(.add .btn) {
+		width: 50px;
 		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px 18px;
 	}
 
-	/* Flowing words: a long name wraps as a sentence does, and the words
-	   around it ("Based on", the year) never break inside themselves. */
-	.related-line li {
-		font-size: 0.9rem;
-		line-height: 1.5;
-	}
-
-	.related-line li > .faint {
-		white-space: nowrap;
-	}
-
-	.related-line li > :global(.btn) {
-		display: inline-flex;
-		vertical-align: middle;
-		margin-left: 2px;
-	}
-
-	.related-line a {
-		color: var(--text);
+	.actions :global(.btn.large) {
+		padding: 0 24px;
 		font-weight: 600;
 	}
 
-	/* The tools wrap under the heading before the word does: a phone broke
-	   "Episodes" after its seventh letter beside the order picker. */
+	.actions :global(.add-first),
+	.actions :global(.next) {
+		min-width: 190px;
+	}
+
+	.actions :global(.start) {
+		min-width: 130px;
+	}
+
+	/* The status reads as the tinted button it stands in for. */
+	.actions :global(.select .trigger),
+	.act-bar :global(.select .trigger) {
+		padding: 0 18px;
+		border-radius: var(--radius-btn);
+		border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+		background: color-mix(in srgb, var(--accent) 10%, transparent);
+		color: var(--accent-tint);
+		font-size: 0.9375rem;
+		font-weight: 600;
+	}
+
+	.actions :global(.rating > .chip) {
+		padding: 0 16px;
+		border-radius: var(--radius-btn);
+		font-size: 0.9375rem;
+	}
+
+	/* The shelf button is its icon at every size; its name is its label. */
+	.actions :global(.add .btn .label) {
+		display: none;
+	}
+
+	/* A phone keeps the shelf list behind its "…": the button is not drawn. */
+	.shelf-holder {
+		display: none;
+	}
+
+	/* How far along, as a panel of its own: the count, what is next, the
+	   share of it, and a bar under them. */
+	.progress-card {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 16px;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.progress-words {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+	}
+
+	.progress-words strong {
+		font-size: 1rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.progress-words .next {
+		font-size: 0.8125rem;
+		color: var(--text-faint);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.progress-words .percent {
+		margin-left: auto;
+		font-size: 0.875rem;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.progress-card:hover .next {
+		color: var(--accent-tint);
+	}
+
+	.bar {
+		display: block;
+		height: 6px;
+		border-radius: 3px;
+		background: var(--line-strong);
+		overflow: hidden;
+	}
+
+	.bar i {
+		display: block;
+		height: 100%;
+		border-radius: 3px;
+		background: var(--accent);
+		transition: width var(--slow) var(--ease);
+	}
+
+	/* Who a show is being watched with: a line, not a control, until tapped. */
+	.with-line {
+		display: inline-flex;
+		align-self: flex-start;
+		align-items: center;
+		gap: 6px;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-dim);
+		font: inherit;
+		font-size: 0.86rem;
+		cursor: pointer;
+	}
+
+	.with-line:hover {
+		color: var(--text);
+	}
+
+	/* What it is about, under the buttons, in the same column as its name. */
+	.blurb {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.tagline {
+		font-style: italic;
+		font-size: 0.9375rem;
+		color: var(--text-dim);
+	}
+
+	.overview {
+		font-size: 0.9375rem;
+		line-height: 1.55;
+		color: var(--text-dim);
+		white-space: pre-line;
+	}
+
+	/* Cut short, its paragraphs run on: an empty line between two of them
+	   could be the last line shown, with only the dots on it. */
+	.overview.clamped {
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-line-clamp: 6;
+		line-clamp: 6;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	/* --- Information --------------------------------------------------------
+	   A panel of labels and what they say, then the titles this one is tied
+	   to, each a row that opens it. */
+	.side {
+		display: flex;
+		flex-direction: column;
+		gap: 40px;
+		min-width: 0;
+		padding-top: 6px;
+	}
+
+	.info {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+		padding: 16px;
+	}
+
+	/* On a picture the panel brings its own shade: the picture may be bright
+	   where it stands, and its labels are quiet. */
+	.hero.pictured .info,
+	.hero.pictured .progress-card,
+	.hero.pictured .reading :global(.card) {
+		background: color-mix(in srgb, var(--bg) 58%, transparent);
+		backdrop-filter: var(--frost);
+	}
+
+	.info h2 {
+		margin-bottom: 4px;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.info dl {
+		margin: 0;
+	}
+
+	/* A label and what it says, side by side: the label keeps its words
+	   whole, the value wraps. */
+	.fact {
+		display: grid;
+		grid-template-columns: 100px minmax(0, 1fr);
+		gap: 12px;
+		padding: 5px 0;
+		font-size: 0.8125rem;
+		line-height: 16px;
+	}
+
+	.fact dt {
+		color: var(--text-faint);
+		overflow-wrap: normal;
+	}
+
+	.fact dd {
+		margin: 0;
+		min-width: 0;
+		font-weight: 500;
+	}
+
+	.fact dd a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.fact dd a:hover {
+		color: var(--accent-tint);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.link-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+		padding: 8px 0;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.link-cover {
+		flex: none;
+		width: 40px;
+		height: 60px;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--bg-elev-2);
+	}
+
+	.link-cover img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.link-words {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.tie {
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+
+	.link-words strong {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+
+	.sub {
+		font-size: 0.75rem;
+		color: var(--text-faint);
+	}
+
+	.link-row > :global(svg) {
+		flex: none;
+		color: var(--text-faint);
+	}
+
+	a.link-row:hover strong {
+		color: var(--accent-tint);
+	}
+
+	.info :global(.scores) {
+		margin-top: 8px;
+	}
+
+	.elsewhere {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* --- The rows under the head ------------------------------------------ */
+	.body {
+		/* One rhythm down the page: every section the same distance from the
+		   next, its heading the same size, its content the page's width. */
+		--section-gap: 48px;
+		padding-top: 32px;
+	}
+
+	.block,
+	.duo {
+		margin-bottom: var(--section-gap);
+	}
+
+	.see-all {
+		color: var(--accent);
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+
+	/* A book's series: covers in reading order with their place under them,
+	   this book's in the accent. */
+	.series {
+		max-width: 860px;
+		/* Reached from a link: its heading clears the top bar. */
+		scroll-margin-top: calc(var(--header-h) + 24px);
+	}
+
+	.series-books {
+		display: flex;
+		gap: 18px;
+		margin: 0;
+		padding: 0 0 4px;
+		list-style: none;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.series-book {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		color: var(--text-faint);
+		font-size: 0.8125rem;
+		font-weight: 500;
+		text-decoration: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.series-cover {
+		display: block;
+		width: 120px;
+		height: 180px;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--bg-elev-2);
+		transition: transform var(--fast) var(--ease);
+	}
+
+	a.series-book:hover .series-cover {
+		transform: translateY(-3px);
+	}
+
+	.series-cover img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.series-name {
+		display: grid;
+		place-items: center;
+		height: 100%;
+		padding: 8px;
+		font-size: 0.6875rem;
+		line-height: 1.25;
+		text-align: center;
+		color: var(--text-dim);
+	}
+
+	.series-book.here {
+		color: var(--accent-tint);
+		font-weight: 700;
+	}
+
 	#seasons > .section-head {
 		flex-wrap: wrap;
 	}
@@ -2596,12 +3124,6 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 8px;
-	}
-
-	.btn.tiny {
-		min-height: 26px;
-		width: 26px;
-		padding: 0;
 	}
 
 	/* Where to watch and who here has it, side by side under the watch order,
@@ -2736,60 +3258,57 @@
 		white-space: nowrap;
 	}
 
+	/* Who is in it: a round portrait, the name, and who they play. */
 	.person {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
 		gap: 6px;
 		min-width: 0;
+		color: inherit;
+		text-align: center;
+		text-decoration: none;
 	}
 
-	/* The whole photograph: portraits are 2:3, and a circle cut through faces. */
 	.face {
 		position: relative;
-		aspect-ratio: 2 / 3;
-		border-radius: var(--radius-sm);
-		overflow: hidden;
-		background: var(--bg-elev-2);
 		display: grid;
 		place-items: center;
+		width: 84px;
+		height: 84px;
+		border-radius: 50%;
+		overflow: hidden;
+		background: var(--bg-elev-2);
 		font-size: 1.3rem;
 		color: var(--text-faint);
 		transition: transform var(--slow) var(--ease);
 	}
 
-	/* How much of a show someone is in, on their picture's corner. */
-	.eps {
-		position: absolute;
-		left: 6px;
-		bottom: 6px;
-		padding: 2px 7px;
-		border-radius: var(--radius-pill);
-		background: rgb(10 12 11 / 0.72);
-		color: #fff;
-		font-size: 0.66rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-
 	.person:hover .face {
-		transform: scale(1.04);
+		transform: scale(1.05);
 	}
 
 	.face img {
 		width: 100%;
 		height: 100%;
-		object-fit: contain;
+		object-fit: cover;
+		object-position: center 22%;
 	}
 
 	.pname {
-		font-size: 0.82rem;
-		font-weight: 550;
+		font-size: 0.8125rem;
+		font-weight: 600;
 		line-height: 1.25;
 	}
 
 	.role {
-		font-size: 0.73rem;
+		font-size: 0.75rem;
 		line-height: 1.25;
+		color: var(--text-faint);
+	}
+
+	.eps {
+		font-variant-numeric: tabular-nums;
 	}
 
 	/* Who made it, three across on a computer and two on a phone, with room
@@ -2918,15 +3437,8 @@
 		color: var(--text);
 	}
 
-	/* Details: who made it beside the facts on a computer, one after the
-	   other on a phone; each group a small heading and room around it. */
-	.details-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-		gap: 32px 56px;
-		align-items: start;
-	}
-
+	/* Details: who made it and where, each group a small heading and room
+	   around it. */
 	.details-made {
 		display: grid;
 		gap: 32px;
@@ -2936,58 +3448,6 @@
 	.details .eyebrow {
 		display: block;
 		margin-bottom: 12px;
-	}
-
-	.facts dl {
-		margin: 0;
-	}
-
-	/* A label and what it says, side by side: the label keeps its words
-	   whole, the value wraps. */
-	.fact {
-		display: grid;
-		grid-template-columns: 130px minmax(0, 1fr);
-		gap: 16px;
-		padding: 7px 0;
-		border-bottom: 1px solid var(--line);
-		font-size: 0.88rem;
-	}
-
-	.fact:first-child {
-		padding-top: 0;
-	}
-
-	.fact dt {
-		color: var(--text-dim);
-		overflow-wrap: normal;
-	}
-
-	.fact dd {
-		margin: 0;
-		min-width: 0;
-	}
-
-	.elsewhere {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.facts dl + .elsewhere {
-		margin-top: 20px;
-	}
-
-	@media (max-width: 860px) {
-		.details-grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
-		.crew-list {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
 	}
 
 	.trailer {
@@ -3229,194 +3689,30 @@
 		border: none;
 	}
 
-	@media (max-width: 860px) {
-		.hero-inner {
-			min-height: 0;
-			gap: 24px;
-		}
-
-		.poster-slot {
-			width: 150px;
-		}
-
-		.hero {
-			padding-top: calc(var(--header-h) + 120px);
-		}
-	}
-
-	/* A phone: the artwork and the logo already say what this is, so the
-	   poster steps aside and the shelf button keeps only its icon. */
-	@media (max-width: 600px) {
-		.poster-slot,
-		.tagline {
-			display: none;
-		}
-
-		.hero {
-			padding-top: calc(var(--header-h) + 150px);
-		}
-
-		/* The picture, the logo and every control on the first screen. */
-		.hero.pictured {
-			--picture-h: 58vh;
-			min-height: var(--picture-h);
-			padding: calc(var(--header-h) + 90px) var(--page-pad) 20px;
-		}
-
-		.logo {
-			max-height: 72px;
-			max-width: min(300px, 74vw);
-		}
-
-		.hero h1.logo-heading {
-			height: 78px;
-		}
-
-		.hero h1 {
-			font-size: clamp(2rem, 9vw, 2.6rem);
-		}
-
-		.actions :global(.btn .label) {
-			display: none;
-		}
-
-		/* As wide as the screen, not as its longest line of words: the row
-		   of buttons under them was as short as the facts happened to be,
-		   and a status lost its last letters for it. */
-		.hero-text {
-			width: 100%;
-		}
-
-		/* One row: the status takes what is left, then rating, favourite and
-		   the "…", which holds the shelves here as well. */
-		.actions {
-			flex-wrap: nowrap;
-		}
-
-		.actions :global(.track) {
-			flex: 1;
-			flex-wrap: nowrap;
-			min-width: 0;
-			gap: 8px;
-			container: track / inline-size;
-		}
-
-		.actions :global(.track > .select) {
-			flex: 1;
-			min-width: 0;
-		}
-
-		.actions :global(.track .add),
-		.actions :global(.track .note-button) {
-			display: none;
-		}
-
-		/* Narrower than a status word: its icon says it (Select.svelte). */
-		.actions :global(.track > .select) {
-			container: select / inline-size;
-		}
-
-		/* Not in the library yet: two buttons of words. They take the row,
-		   each as wide as the other and never narrower than its words, and
-		   the shelf, note and share icons stand under them. On one row the
-		   plus and the arrow were pushed out of their button. */
-		.actions:has(:global(.track > .btn.primary)) {
-			flex-wrap: wrap;
-		}
-
-		.actions :global(.track:has(> .btn.primary)) {
-			flex: 1 0 100%;
-		}
-
-		.actions :global(.track > .btn) {
-			flex: 1 1 0;
-			min-width: max-content;
-			white-space: nowrap;
-		}
-
-		.overview.clamped {
-			display: -webkit-box;
-			-webkit-line-clamp: 5;
-			line-clamp: 5;
-			-webkit-box-orient: vertical;
-			overflow: hidden;
-		}
-
-		.more-text {
-			display: inline;
-		}
-	}
-
-	/* The shelf button is its icon at every size; its name is its label. */
-	.actions :global(.add .btn .label) {
-		display: none;
-	}
-
-	.actions :global(.btn:has(.label)) {
-		width: 42px;
-		padding: 0;
-	}
-
-	/* Who a show is being watched with: a line, not a control, until tapped. */
-	.with-line {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		margin-top: 10px;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--text-dim);
-		font: inherit;
-		font-size: 0.86rem;
-		cursor: pointer;
-	}
-
-	.with-line:hover {
-		color: var(--text);
-	}
-
-	.see-all {
-		color: var(--accent);
-		font: inherit;
-		font-size: 0.86rem;
-		font-weight: 600;
-		text-decoration: none;
-		background: none;
-		border: 0;
-		padding: 0;
-		cursor: pointer;
-	}
-
 	/* --- A book's page ----------------------------------------------------
 	   A book has no wide picture of its own, so its page is not built on one:
-	   the cover stands as the book, in a light taken from its colour, on a
-	   paper grain. The words are set in a book face. */
+	   the cover stands as the book, in a light taken from its colour. */
 	.hero.book {
 		--book-glow: var(--poster-accent, var(--accent));
-		padding: calc(var(--header-h) + 48px) var(--page-pad) 24px;
-		background: linear-gradient(
-			var(--page-shade) 0,
-			color-mix(in srgb, var(--page-shade) 70%, transparent) 55%,
-			transparent
-		);
+		min-height: 568px;
 		overflow: clip;
 	}
 
 	.book-light {
 		position: absolute;
-		inset: 0;
+		inset: 0 0 auto;
+		height: var(--picture-h);
 		z-index: -2;
 		pointer-events: none;
 		background:
 			radial-gradient(
-				38% 62% at 18% 52%,
-				color-mix(in oklab, var(--book-glow) 46%, transparent),
+				38% 62% at 14% 40%,
+				color-mix(in oklab, var(--book-glow) 30%, transparent),
 				transparent 72%
 			),
 			radial-gradient(
 				46% 54% at 88% 8%,
-				color-mix(in oklab, var(--book-glow) 22%, transparent),
+				color-mix(in oklab, var(--book-glow) 14%, transparent),
 				transparent 70%
 			);
 		mask-image: linear-gradient(to top, transparent 0, #000 30%);
@@ -3436,6 +3732,11 @@
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	}
 
+	:global(:root[data-tone='light']) .book-light::after {
+		opacity: 0.14;
+		mix-blend-mode: multiply;
+	}
+
 	@keyframes light-in {
 		from {
 			opacity: 0;
@@ -3448,284 +3749,383 @@
 		}
 	}
 
-	/* Three across on a computer: the book, what it is and is about, and
-	   its facts. Everything starts at the same height, so the page reads as
-	   one spread rather than a picture with words under it. */
-	.hero.book .hero-inner {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) minmax(260px, 330px);
-		grid-template-areas: 'cover words facts';
-		align-items: start;
-		gap: 32px clamp(28px, 4vw, 64px);
-		min-height: 0;
-	}
-
-	.hero.book .hero-inner:not(:has(.book-facts)) {
-		grid-template-columns: auto minmax(0, 1fr);
-		grid-template-areas: 'cover words';
-	}
-
-	.hero.book .poster-slot {
-		grid-area: cover;
-		width: clamp(190px, 19vw, 250px);
-		aspect-ratio: auto;
-		overflow: visible;
-		border-radius: 0;
-		box-shadow: none;
-		background: none;
-		animation: none;
-		/* Room for its pages, which turn out to the right. */
-		margin: 6px 18px 22px 8px;
-	}
-
-	.hero.book .hero-text {
-		grid-area: words;
-		gap: 14px;
-		max-width: 70ch;
-		padding-bottom: 0;
-	}
-
-	/* A name beside a book, not over a picture: sized to its column. */
-	.hero.book h1 {
-		font-size: clamp(2.1rem, 3.7vw, 3.5rem);
-		line-height: 1.05;
-	}
-
-	/* The description belongs to the book: a hairline under the buttons,
-	   then its words, in the same column as its name. */
-	.blurb {
-		margin-top: 10px;
-		padding-top: 18px;
-		border-top: 1px solid var(--line);
-	}
-
-	.blurb p {
-		font-size: 1.02rem;
-		line-height: 1.65;
-		color: var(--text-dim);
-		white-space: pre-line;
-	}
-
-	/* Cut short, its paragraphs run on: an empty line between two of them
-	   could be the last line shown, with only the dots on it. */
-	.blurb p.clamped {
-		white-space: normal;
-		display: -webkit-box;
-		-webkit-line-clamp: 7;
-		line-clamp: 7;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-
-	.blurb .more-text {
-		display: inline-block;
-		margin-top: 8px;
-	}
-
-	.book-facts {
-		grid-area: facts;
-		min-width: 0;
-		padding: 18px 20px 20px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: color-mix(in srgb, var(--bg-elev) 58%, transparent);
-		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms backwards;
-	}
-
-	.book-facts .eyebrow {
-		display: block;
-		margin: 0 0 12px;
-	}
-
-	.book-facts dl {
-		margin: 0;
-	}
-
-	.book-facts .fact {
-		grid-template-columns: 92px minmax(0, 1fr);
-		gap: 12px;
-	}
-
-	.book-facts .fact:last-child {
-		border-bottom: 0;
-	}
-
-	.book-facts dl + .elsewhere {
-		margin-top: 14px;
-	}
-
-	/* Its place in the series, over the name: the app's own label, a link
-	   when the series is listed below. */
-	.series-line {
-		align-self: flex-start;
-		color: var(--text-dim);
-		text-decoration: none;
-	}
-
-	/* Reached from the series line: its heading clears the top bar. */
-	#series {
-		scroll-margin-top: calc(var(--header-h) + 24px);
-	}
-
-	a.series-line:hover {
-		color: var(--text);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	:global(:root[data-tone='light']) .book-light::after {
-		opacity: 0.14;
-		mix-blend-mode: multiply;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.book-light {
 			animation: none;
 		}
 	}
 
-	/* A tablet, or a narrow window: the book beside its words, the facts
-	   under both, two across. */
-	@media (max-width: 1099px) {
+	/* The book stands a little in from the page's edge, with room for its
+	   pages, which turn out to the right. */
+	.hero.book .hero-inner {
+		grid-template-columns: 270px minmax(0, 1fr) 370px;
+	}
+
+	.hero.book .poster-slot {
+		width: 250px;
+		margin: 0 10px 22px;
+		aspect-ratio: auto;
+		overflow: visible;
+		border-radius: 0;
+		box-shadow: none;
+		background: none;
+		animation: none;
+	}
+
+	.hero.book .hero-text {
+		max-width: 560px;
+	}
+
+	.hero.book h1 {
+		font-size: 3rem;
+	}
+
+	.hero.book .byline {
+		font-size: 1.0625rem;
+	}
+
+	.hero.book .byline a {
+		color: var(--accent-tint);
+	}
+
+	.hero.book + .body .series {
+		margin-left: 10px;
+	}
+
+	/* --- A narrower window --------------------------------------------------
+	   The panel of facts leaves the side and stands under the cover and the
+	   words, its panels side by side. */
+	@media (max-width: 1180px) {
+		.hero-inner {
+			grid-template-columns: 230px minmax(0, 1fr);
+		}
+
 		.hero.book .hero-inner {
-			grid-template-columns: auto minmax(0, 1fr);
-			grid-template-areas:
-				'cover words'
-				'facts facts';
+			grid-template-columns: 270px minmax(0, 1fr);
 		}
 
-		.book-facts dl {
-			display: grid;
+		.side {
+			grid-column: 1 / -1;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: flex-start;
+			gap: 16px;
+			padding-top: 0;
+		}
+
+		.side > :global(*) {
+			flex: 1 1 320px;
+		}
+	}
+
+	@media (max-width: 900px) {
+		.hero-inner {
+			grid-template-columns: 180px minmax(0, 1fr);
+			column-gap: 28px;
+		}
+
+		.poster-slot {
+			width: 180px;
+		}
+
+		.hero.book .hero-inner {
+			grid-template-columns: 200px minmax(0, 1fr);
+		}
+
+		.hero.book .poster-slot {
+			width: 180px;
+		}
+
+		.hero h1,
+		.hero.book h1 {
+			font-size: 2.5rem;
+		}
+
+		.duo {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.crew-list {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 0 40px;
-		}
-
-		.book-facts .fact:first-child {
-			padding-top: 7px;
-		}
-
-		.book-facts .fact:last-child {
-			border-bottom: 1px solid var(--line);
 		}
 	}
 
-	@media (max-width: 860px) {
-		.hero.book {
-			padding-top: calc(var(--header-h) + 32px);
+	/* --- A phone -----------------------------------------------------------
+	   The picture runs to the top of the screen with Back, Share and "…" on
+	   it; the poster and the name stand on its lower edge, everything else
+	   runs the screen's width, and the two things to do are a bar at the
+	   foot. The words step out of their column (`display: contents`) so the
+	   name can stand beside the poster. */
+	@media (max-width: 760px) {
+		.hero {
+			--picture-h: calc(356px + env(safe-area-inset-top));
+			min-height: 0;
+			padding-top: calc(192px + env(safe-area-inset-top));
 		}
 
-		.hero.book .poster-slot {
-			width: 170px;
-		}
-	}
-
-	/* A phone keeps the computer's shape: the book on the left, its name,
-	   author and score beside it, then everything else the screen's width.
-	   The words step out of their column (`display: contents`) so each can
-	   take its own place in the grid. */
-	@media (max-width: 600px) {
-		.hero.book {
-			padding: calc(var(--header-h) + 22px) var(--page-pad) 8px;
+		/* No picture to stand on: the poster starts under the buttons. */
+		.hero:not(.pictured) {
+			padding-top: calc(72px + env(safe-area-inset-top));
 		}
 
-		.hero.book .hero-inner,
-		.hero.book .hero-inner:not(:has(.book-facts)) {
-			grid-template-columns: auto minmax(0, 1fr);
-			/* The last row beside the book is elastic: it takes whatever the
-			   book is taller than the words by, so the lines above stay
-			   together instead of being spread down its height. */
-			grid-template-rows: repeat(3, auto) 1fr;
-			grid-template-areas: none;
-			gap: 0 4px;
+		.veil {
+			background: linear-gradient(
+				to bottom,
+				transparent 26%,
+				color-mix(in srgb, var(--bg) 80%, transparent) 70%,
+				var(--bg)
+			);
 		}
 
-		.hero.book .poster-slot {
-			display: block;
-			grid-area: auto;
+		.hero-top {
+			position: absolute;
+			top: calc(10px + env(safe-area-inset-top));
+			left: 16px;
+			right: 16px;
+			z-index: 2;
+			display: flex;
+			justify-content: space-between;
+		}
+
+		.hero-top-end {
+			display: flex;
+			gap: 6px;
+		}
+
+		.hero-top :global(.btn) {
+			border-radius: 14px;
+		}
+
+		.hero-inner,
+		.hero.book .hero-inner {
+			grid-template-columns: 104px minmax(0, 1fr);
+			gap: 18px 14px;
+			padding: 0 20px;
+		}
+
+		.poster-slot {
 			grid-column: 1;
-			grid-row: 1 / span 4;
-			width: 116px;
-			margin: 4px 22px 18px 2px;
+			grid-row: 1;
+			align-self: end;
+			width: 104px;
+			border-radius: 14px;
 		}
 
+		.hero-text,
 		.hero.book .hero-text {
 			display: contents;
 		}
 
-		.hero.book .hero-text > :global(*) {
+		.hero-text > :global(*) {
 			grid-column: 1 / -1;
-			margin-top: 14px;
+			min-width: 0;
 		}
 
-		.hero.book .hero-text > .series-line,
-		.hero.book .hero-text > h1,
-		.hero.book .hero-text > .byline {
+		.hero-text > .name-block {
 			grid-column: 2;
-			margin-top: 0;
-			margin-bottom: 8px;
+			grid-row: 1;
+			align-self: end;
+			gap: 6px;
 		}
 
-		.hero.book .hero-text > :global(.scores) {
-			grid-column: 2;
-			grid-row: 4;
-			align-self: start;
-			margin-top: 2px;
+		.hero h1,
+		.hero.book h1 {
+			font-size: 1.625rem;
+			line-height: 1.15;
+			letter-spacing: -0.02em;
 		}
 
-		.hero.book .hero-text > .series-line {
-			font-size: 0.8rem;
-			margin-bottom: 6px;
+		.byline,
+		.meta {
+			font-size: 0.8125rem;
+		}
+
+		.score-line {
+			font-size: 0.8125rem;
+		}
+
+		.score strong {
+			font-size: 0.875rem;
+			font-weight: 600;
+		}
+
+		.meta-flow {
+			--gap: 14px;
+		}
+
+		/* Your own score, on the line of everyone's: small, so the line keeps
+		   its height. */
+		.your-rating :global(.rating > .chip) {
+			min-height: 28px;
+			padding: 0 10px;
+			font-size: 0.75rem;
+		}
+
+		.overview.clamped {
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+		}
+
+		.progress-card {
+			padding: 14px 16px;
+		}
+
+		/* Each title this one is tied to is a card of its own here. */
+		.ties {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+
+		.ties h2 {
+			font-size: 1.125rem;
+			font-weight: 700;
+		}
+
+		.ties .link-row {
+			min-height: 76px;
+			padding: 0 14px 0 10px;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: var(--bg-elev);
+		}
+
+		.ties .link-cover {
+			width: 38px;
+			height: 56px;
+			border-radius: 6px;
+		}
+
+		.ties .sub {
+			color: var(--text-dim);
+		}
+
+		/* A book: the cover in the middle of the screen, its name under it. */
+		.hero.book {
+			padding-top: calc(48px + env(safe-area-inset-top));
+		}
+
+		.hero.book .hero-inner {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.hero.book .poster-slot {
+			grid-column: 1;
+			grid-row: 1;
+			justify-self: center;
+			width: 150px;
+			margin: 0 0 6px;
+		}
+
+		.hero.book .hero-text > .name-block {
+			grid-column: 1;
+			grid-row: 2;
+			align-items: center;
+			gap: 5px;
+			text-align: center;
 		}
 
 		.hero.book h1 {
-			font-size: clamp(1.45rem, 6.4vw, 1.9rem);
-			line-height: 1.1;
+			font-size: 1.5625rem;
 		}
 
-		.hero.book .hero-text > .meta {
-			margin-top: 0;
+		.hero.book .byline {
+			font-size: 0.9375rem;
 		}
 
-		.blurb {
-			padding-top: 16px;
+		.hero.book .meta-flow {
+			justify-content: center;
 		}
 
-		.blurb p {
-			font-size: 0.98rem;
-			line-height: 1.6;
-		}
-
-		.blurb p.clamped {
-			-webkit-line-clamp: 6;
-			line-clamp: 6;
-		}
-
-		.book-facts {
-			grid-area: auto;
-			grid-column: 1 / -1;
-			margin-top: 22px;
-			padding: 16px 16px 18px;
-		}
-
-		.book-facts dl {
-			display: block;
-		}
-
-		.book-facts .fact:first-child {
-			padding-top: 0;
-		}
-
-		.book-facts .fact:last-child {
-			border-bottom: 0;
-		}
-
-		/* One light, behind the book where it stands. */
 		.book-light {
 			background: radial-gradient(
-				90% 46% at 14% 20%,
-				color-mix(in oklab, var(--book-glow) 44%, transparent),
+				80% 50% at 50% 30%,
+				color-mix(in oklab, var(--book-glow) 34%, transparent),
 				transparent 72%
 			);
+		}
+
+		.series {
+			max-width: none;
+			margin: 0;
+		}
+
+		.series .section-head {
+			margin-bottom: 10px;
+		}
+
+		.series .section-head h2 {
+			font-size: 1.125rem;
+		}
+
+		.series-books {
+			gap: 10px;
+		}
+
+		.series-book {
+			gap: 6px;
+			font-size: 0.75rem;
+		}
+
+		.series-cover {
+			width: 62px;
+			height: 94px;
+			border-radius: 5px;
+		}
+
+		.series-book.here .series-cover {
+			outline: 2px solid var(--accent);
+			outline-offset: -2px;
+		}
+
+		.body {
+			--section-gap: 28px;
+			padding-top: 24px;
+		}
+
+		.body :global(.section-head h2) {
+			font-size: 1.125rem;
+		}
+
+		.face {
+			width: 72px;
+			height: 72px;
+		}
+
+		.pname {
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+			font-size: 0.75rem;
+		}
+
+		.role {
+			font-size: 0.6875rem;
+		}
+
+		/* The two things to do, at the foot for as long as the page is open.
+		   Under the You menu and the dialogs, over the page. */
+		.act-bar {
+			position: fixed;
+			inset: auto 0 0;
+			z-index: 37;
+			padding: 14px 20px max(14px, calc(6px + env(safe-area-inset-bottom)));
+			border-top: 1px solid var(--line-strong);
+			background: color-mix(in srgb, var(--bg) 96%, var(--text));
+		}
+
+		.act-bar :global(.btn),
+		.act-bar :global(.trigger) {
+			min-height: 54px;
+			font-size: 1rem;
+			font-weight: 600;
+		}
+
+		/* A note from the app stands over the bar, never on it. */
+		:global(html:has(.act-bar)) {
+			--dock-lift: 16px;
 		}
 	}
 </style>

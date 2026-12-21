@@ -122,8 +122,10 @@
 
 	/* The same width the tab bar appears at, so a toast always clears it. */
 	@media (max-width: 760px) {
+		/* Above the tab bar, and above anything a page docks over it
+		   (Search's field sets --dock-lift). */
 		.stack {
-			bottom: calc(78px + env(safe-area-inset-bottom));
+			bottom: calc(78px + env(safe-area-inset-bottom) + var(--dock-lift, 0px));
 		}
 	}
 </style>

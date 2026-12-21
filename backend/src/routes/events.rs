@@ -142,8 +142,9 @@ pub async fn set_pin(
 }
 
 /// Gone at once, for everyone, and not made again while TMDB still lists
-/// the film. Its badge stays with whoever holds it, and goes when nobody
-/// does.
+/// the film. Its badge is left as it is, so taking Remove back gives back
+/// an edited badge too; the worker takes an unheld one away when the
+/// event itself is over.
 pub async fn remove(
     AdminAuth(_): AdminAuth,
     State(state): State<AppState>,
@@ -153,11 +154,11 @@ pub async fn remove(
         .await?
         .ok_or_else(missing)?;
     records::mark_removed(&state.pool, row.id).await?;
-    records::drop_unheld_badge(&state.pool, &row.slug).await?;
     Ok(Json(json!({ "removed": true })))
 }
 
-/// Remove taken back. Its badge, if it went, is drawn again by the worker.
+/// Remove taken back. A badge it lacks is drawn again, here or by the
+/// worker.
 pub async fn restore(
     AdminAuth(_): AdminAuth,
     State(state): State<AppState>,

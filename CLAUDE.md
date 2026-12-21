@@ -82,6 +82,9 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/keepers.rs    who here keeps a title, and a show's episode scores by season
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
+  src/hardcover.rs  Hardcover's client: a book search, a book, a series' books;
+                    hardcover/comics.rs is which of its books are comics
+  src/volumes.rs    a manga's volumes by set, each with its own cover, from Hardcover's series
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
@@ -634,43 +637,48 @@ part you are about to touch; change it when the code changes.
 - **Events** (`backend/src/events/`, `EventHero.svelte`,
   `EventTools.svelte`). A countdown on Home to a film's release, made by
   nobody: every six hours `events::auto` reads TMDB's films in cinemas in
-  `FROG_REGION` (`/movie/now_playing`, three pages) and those coming to
-  them (`/discover/movie`, release types 2 and 3, the next 45 days), and
+  `FROG_REGION` (`/movie/now_playing`, three pages) and those coming to them
+  (`/discover/movie`, release types 2 and 3, the next 45 days), and
   `auto::pick` takes the five most popular in cinemas (TMDB popularity 25
   and up) and the three most anticipated still to come (10 and up: a film
-  not out yet is rated far lower, 23 for the most anticipated in Belgium
-  on 2026-12-19). `make::automatic` writes each new one with its day
-  (`make::opening`) and its badge; `cargo run --example events_check`
-  prints what would be picked. An event's `popularity` is TMDB's, written
-  on every read, and orders Home, the most anticipated first. An
-  administrator only takes one away, on the Events page, where each event
-  has its tools under it for administrators alone (on or off for
-  everyone, pin a moment, remove): a removed event is a row marked
-  `removed`, so it is not made again while the film still shows, and
-  Undo restores it. Every event looks like Doomsday's: the title's
-  backdrop and logo, the countdown, its accent. Zero is midnight on the
-  release day where each person is (01:00 where a zone skips midnight),
-  unless a moment is pinned. A film stays an event while TMDB lists it in
-  cinemas (`in_cinemas_at`, three days' grace, at least 7 days and at
-  most 90 from zero: `events::ends`); a season gets 7. Home shows events
-  from 45 days before (`SHOWS_FROM_DAYS`) as a carousel in the featured
-  hero's place: it turns every eight seconds (`events::turn`, `TURN_MS`),
-  stops while the pointer or focus is on it, has arrows and a dot per
-  event (a dot fills as its turn runs), and is swiped on a phone. At
-  zero, or on the first Home open within three days of it, a small burst
-  of confetti plays (`Confetti.svelte`), once per account (`event_seen`),
-  never under reduced motion. Two days after the event is over the worker
-  deletes it; its badge goes with it unless someone holds it
-  (`records::drop_unheld_badge`), and a removed event's unheld badge goes
-  at once, so nobody's badge is ever taken and no unearned badge stays.
-  Hide from Home is per account and also quiets its notifications (a week
-  to go, the day before, out: ref_key `event:{slug}:{milestone}:{user}`,
-  each sent only in its first hours). The badge, Opening Night: {name},
-  is the title's poster in a gold ring, drawn with tiny-skia and kept in
-  the `badge` row (rule `event.{slug}.opening`). It is a moment
-  (`eligible`) from a watch of the film while it is in cinemas
-  (`events::badge_until`), or of an episode of the season in the three
-  days from zero, so a bulk mark never earns it.
+  not out yet is rated far lower, 23 for the most anticipated in Belgium on
+  2026-12-19). A film that gets no event (a re-release whose day here is
+  years back) leaves its place to the next on its list (`auto::next_to_try`,
+  at most two passed over per wanted event): at Christmas the five most
+  popular films in cinemas were re-releases, and Home had one event.
+  `make::automatic` writes each new one with its day (`make::opening`) and
+  its badge; `cargo run --example events_check` prints what would be picked.
+  An event's `popularity` is TMDB's, written on every read, and orders Home,
+  the most anticipated first. An administrator only takes one away, on the
+  Events page, where each event has its tools under it for administrators
+  alone (on or off for everyone, pin a moment, remove): a removed event is a
+  row marked `removed` with its moment (`removed_at`), so it is not made
+  again while the film still shows. Undo restores it, and so does Put back
+  in the page's Removed list. A watch from before that moment still earns
+  its badge (`EventRow::counts_until`); a later one earns none. Every event
+  looks like Doomsday's: the title's backdrop and logo, the countdown, its
+  accent. Zero is midnight on the release day where each person is (01:00
+  where a zone skips midnight), unless a moment is pinned. A film stays an
+  event while TMDB lists it in cinemas (`in_cinemas_at`, three days' grace,
+  at least 7 days and at most 90 from zero: `events::ends`); a season gets
+  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) as a carousel
+  in the featured hero's place: it turns every eight seconds
+  (`events::turn`, `TURN_MS`), stops while the pointer or focus is on it,
+  has arrows and a dot per event (a dot fills as its turn runs), and is
+  swiped on a phone. At zero, or on the first Home open within three days of
+  it, a small burst of confetti plays (`Confetti.svelte`), once per account
+  (`event_seen`), never under reduced motion. Two days after the event is
+  over the worker deletes it; its badge goes with it unless someone holds it
+  (`records::drop_unheld_badge`), and a removed event keeps its badge until
+  then, so Put back gives everything back and nobody's badge is ever taken.
+  Hide from Home is per account and also quiets its notifications (a week to
+  go, the day before, out: ref_key `event:{slug}:{milestone}:{user}`, each
+  sent only in its first hours). The badge, Opening Night: {name}, is the
+  title's poster in a gold ring, drawn with tiny-skia and kept in the
+  `badge` row (rule `event.{slug}.opening`). It is a moment (`eligible`)
+  from a watch of the film while it is in cinemas (`events::badge_until`),
+  or of an episode of the season in the three days from zero, so a bulk mark
+  never earns it.
 - **A badge given is celebrated once** (`BadgeCard.svelte`,
   `inbox::fresh_badge`). `/api/notifications/unread` also answers the
   newest unread badge notification of the last 48 hours, and the layout
@@ -738,18 +746,20 @@ part you are about to touch; change it when the code changes.
   card per series of volumes. Signal (2016) in Trending on 2026-12-08 was
   real: its second season started airing that week.
 - **Search asks for films and shows apart** (`/search/movie`, `/search/tv`,
-  twenty of each a page): TMDB's mixed search shares its twenty with
-  people, so after the quality gate a page could hold no films. Before
-  anything is typed, Search lists the week's trending films and shows
-  with a ranked top ten (each figure stands on its poster's foot,
-  `.poster-room`, so a long name moves nothing); Manga lists AniList's
-  trending or best rated manga and Books Open Library's books of the
-  week (`/api/discover/trending?kind=`, `openlibrary::trending`, read as
-  whole search documents from the index or one keyed search, since the
-  weekly list carries no readers and every book would read as unread).
-  People, Characters and Studios are tabs only once something is typed. A list's
+  twenty of each a page): TMDB's mixed search shares its twenty with people,
+  so after the quality gate a page could hold no films. Before anything is
+  typed, Search lists the week's trending films and shows with a ranked top
+  ten (each figure stands on its poster's foot, `.poster-room`, so a long
+  name moves nothing); Manga lists AniList's trending or best rated manga
+  and Books Open Library's books of the week
+  (`/api/discover/trending?kind=`, `openlibrary::trending`, read as whole
+  search documents from the index or one keyed search, since the weekly list
+  carries no readers and every book would read as unread). People,
+  Characters and Studios are tabs only once something is typed. A list's
   next page loads as its end comes near (`LoadMore`), watched again after
-  every page so a short page never leaves it waiting for a press.
+  every page so a short page never leaves it waiting for a press. The week's
+  books the index turned away (no cover, not English) are asked of Open
+  Library once a day (`trending:docs:`), not on every open of the tab.
 - **A name answers however it is spaced** (`text::closeness`): "#like me",
   "likeme" and "#LikeMe" are the same name, as are "spiderman" and
   "Spider-Man". A title named exactly is listed without TMDB's English
@@ -1079,6 +1089,95 @@ part you are about to touch; change it when the code changes.
   Windows draws no 3D at all, so check the turned book in Chromium
   (`chromium.launch({ channel: 'msedge' })`) and layout and pictures in
   WebKit.
+- **Shelves face out** (`routes/shelves`, `ShelfRow.svelte`,
+  `ShelfCard.svelte`, `FaceOut.svelte`, `lib/books.ts`; the owner's pick
+  over spines, Figma of 2026-12-20). The Shelves page is a row per shelf on
+  a computer (its name, facts and a bar of how much is seen on the left, its
+  covers standing face out on a ledge) and a card per shelf on a phone,
+  which is also Home's Your shelves card. The next title to see wears a NEXT
+  tag, seen ones are dimmed with a check, and what does not fit is a "+N"
+  tile. `tallyOf`, `nextOnShelf` and `shelfNote` in `books.ts` work those
+  out from the bookcase's answer; seen is the server's word
+  (`shelves::bookcase` sends each book's `watched`, as `lengths` counts it),
+  with a guess from status and time left only for an answer without it. One
+  shelf (`routes/shelves/[id]`) is two columns on a computer: its name,
+  three figures (titles, seen, time left), "Next on this shelf" with Seen,
+  and its actions on the left; sort chips, a Covers | List switch and the
+  covers, six to a ledge, on the right. A phone has the same in one column,
+  three covers to a ledge. Seen is the title page's own action (`seenIt` for
+  a film, `nextEntry` for a show in progress or something read), so its Undo
+  is the same. The List view is the plank of spines from before.
+  `?view=list` and `?unseen=1` live in the address beside the sort.
+- **A phone has five tabs** (`+layout.svelte`, `lib/settings.svelte.ts`):
+  Home, Search, Library, Calendar and You. You is a menu over the page
+  (`.you`, `role="menu"`): the profile, then Activity, Stats, People, Rate
+  your library, Badges and Events, then Notifications, Settings, Import &
+  export, What's new, Administration and About. A tab pressed while it is
+  open closes it, and no tab reads as chosen meanwhile. Shelves left the
+  menu for the Library's switch, so the Library tab is the place for
+  `/library`, `/bookshelf` and `/shelves`; a saved `navTabs` loses
+  `/shelves`, and one still in the old default order takes the new one
+  (`current()`). A computer's top bar is as it was, without Shelves.
+- **Every page follows one drawing** (the Figma file approved 2026-12-20,
+  which is the specification for a new page too). A computer's page is
+  1280 wide: its name at 40 px, a line under it, chips (`.chips`, a
+  `role="group"` of `.chip` buttons with `aria-pressed`) where a page
+  narrows, and panels (white at 5%, a 7% stroke, radius 18 to 20) for the
+  detail, often a list beside a narrower column of panels. A phone's inner
+  page opens with `PhoneHead` (Back and the page's name; Back is the
+  browser's own step when the page before was the app's, `lib/came.svelte.ts`),
+  20 px sides, and the side column as chips or under the list. Two things
+  are the owners' call over the drawing: the wordmark's "Frog" stays green
+  (`--brand-frog`) with the mascot beside it in the bar, and the waiting
+  mark is the mascot (`Spinner.svelte`, `.loading-mark` in `app.html`).
+  A form's dialog (`ReportDialog`, `NewShelf`, `PeoplePicker`) has a close
+  button in its corner, its choices as rows with a radio dot or a tick at
+  the end, and under 600 px is a sheet from the foot with a grabber. The
+  library's filter panel picks a kind with chips and yes-or-no filters
+  with switches (`input.toggle-switch`). `AddToShelf` lists each shelf
+  with a tick box and its count (`shelves::holding`). What a drawing shows
+  and the server cannot answer is left out and listed in ROADMAP, never
+  filled with made-up data.
+- **A small pop-up opens beside what was pressed, on a phone too**
+  (`lib/onscreen.ts`; the owner's rule, 2026-12-20). A menu, a list, a
+  score, a day, a colour and a shelf list stand beside their button
+  (`anchorTo`), between the top bar and the tab bar (`screenRoom`, which
+  also takes the on-screen keyboard off the foot). A button that is not
+  drawn has no place: a phone keeps a title's shelf button behind its "…"
+  menu, and the list then opens beside the row pressed there, read once as
+  it opens (`lastPress`); it used to open in the screen's corner. A question
+  with no button of its own ("When did you watch this?") stands beside the
+  last press as well (`besidePress`). A form or a large panel (New shelf,
+  the filters, Recommend, sign in, a report) is a centred dialog on a
+  computer and a sheet from the foot on a phone (`SHEET_QUERY`; `anchorTo`'s
+  `sheet` leaves a panel to that CSS).
+- **A phone keeps two things docked over the tab bar** (`.search-dock` in
+  `routes/search`, `.act-dock` in `routes/t/[id]`; both `z-index` 37, under
+  the You menu's 39 and the tabs' 40). Search's field and its filters sit at
+  the foot and ride up with the keyboard (`visualViewport`, `--keys`); above
+  760 px the dock is no box at all (`display: contents`). A title's buttons
+  (`TrackControls` a second time) come in once the hero's own row has
+  scrolled away under the top bar (an `IntersectionObserver` on `.actions`).
+  Either sets `--dock-lift` on `<html>`, which `Toasts` and `BadgeCard` add
+  to their foot so a note never covers a dock.
+- **A phone lists; a computer shows cards** (`LibraryBrowser.svelte`,
+  `TitleRow.svelte`, `ContinueCard.svelte`). Under 760 px your library in
+  poster style is rows: a small cover, the name, a line of what is next ("S2
+  · E4 next · 6 left", "Chapter 12 next", else year, kind and status;
+  `rowLine`), its progress, and a tick that is Home's (`nextOf`,
+  `menus::nextEntry`). The statuses are one scrolling row beside an icon for
+  the filters, and Select titles moved into the "…" menu. Search's films,
+  shows and anime are rows too (`TitleRow`, with + or the title's menu at
+  the end), three to a part in All with "See all N" (`ROW_SHOWS`); books,
+  manga and comics keep their covers. Home's Continue watching is a compact
+  row with the tick as a filled square.
+- **Before and next** (`PartsStrip.svelte`, `watch-order.ts`'s `partsAround`
+  and `partWhen`). Under a title's buttons: the part before it and whether
+  it is seen, this one, and the next with its day while that is still to
+  come ("31 Dec · 12 days", "Date to be announced"). It is a shorter drawing
+  of the watch order the page already carries, so it costs no request:
+  neighbours on the main line for a chain, the thread's nearest in a
+  universe, and nothing for a title that stands alone or is an extra.
 - **Administration → Database is read only and keeps secrets back**
   (`backend/src/dbview.rs`). A new column named with hash, secret, token,
   key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
@@ -1131,22 +1230,25 @@ part you are about to touch; change it when the code changes.
 - **Adding a title** (`frontend/src/lib/add.ts`) is one place for every +:
   Search's, a title page's Add to library, and the menu's. The + asks for a
   status in the shared context menu (`chooseStatus`, which `showFrom` opens
-  under a button; a sheet on a phone) with the likely choice focused, unless
-  Settings → Watching's `addStatus` names one. Completed asks when, as moving
-  a title there does. It sends bulk `add` (`bulk::add`), which never touches a
-  title already in the library and answers the ids it added, so Undo is a
-  bulk `remove` of exactly those. The same action takes TMDB refs
+  under a button, on a phone as well) with the likely choice focused, unless
+  Settings → Watching's `addStatus` names one. Completed asks when, as
+  moving a title there does. It sends bulk `add` (`bulk::add`), which never
+  touches a title already in the library and answers the ids it added, so
+  Undo is a bulk `remove` of exactly those. The same action takes TMDB refs
   (`bulk::resolve_refs`, at most `MAX_ADD` per request), which is how a
-  studio's titles go in: Select on its page (`PickBar.svelte`, `addMany`,
-  a hundred to a request). Saved settings from before carry `defaultStatus`
+  studio's titles go in: Select on its page (`PickBar.svelte`, `addMany`, a
+  hundred to a request). Saved settings from before carry `defaultStatus`
   over only when it was not the Watchlist (`current()` in
   `lib/settings.svelte.ts`).
-- **An Activity card** (`ActivityCard.svelte`, `lib/activity.ts`) stands
-  on the title's backdrop (a book's or manga's blurred cover when it has
-  none) under a shade dark in every theme, so its words are always light;
-  how much was watched is a figure beside the name (`activityAmount`). A
-  day that holds a season's last listed episode, not a rewatch, says
-  "completed season N of …" (`Summary.finished_season`); the show's own
+- **An Activity card** (`ActivityCard.svelte`, `lib/activity.ts`) stands on
+  the title's backdrop (a book's or manga's blurred cover when it has none)
+  under a shade dark in every theme, so its words are always light; how much
+  was watched is a figure beside the name (`activityAmount`). A day that
+  holds a season's last listed episode, not a rewatch, says "completed
+  season N of …" (`Summary.finished_season`), unless TMDB says a later
+  episode of that season is still to air (`next_air_season`,
+  `next_air_episode`): TMDB often lists only what has aired, and a weekly
+  show's newest episode read as its season's end every week; the show's own
   last episode still says finished.
 - **Your people** (`backend/src/activity.rs`, `/api/home/activity`) is its own
   request, so nobody who switched the row off reads other accounts. Fourteen
@@ -1692,45 +1794,125 @@ part you are about to touch; change it when the code changes.
   it with no cover, and a book search lists only works with one. The key
   goes in `/opt/frog/production/.env`.
 - **Books** (`openlibrary/`, `adaptations.rs`, `bookshelf.rs`,
-  `LibraryBrowser` with `books`). Open Library's works, English only: a
-  work counts when it has an English edition, or lists no language and has
-  a Latin name. Nobody needs a key or an account anywhere: the server asks
+  `LibraryBrowser` with `books`). Open Library's works, English only: a work
+  counts when it has an English edition, or lists no language and has a
+  Latin name. Nobody needs a key or an account anywhere: the server asks
   Open Library and Wikidata itself, one call a second (three for Open
-  Library with `FROG_CONTACT`, which only goes in the User-Agent). A book
-  is kind `book`; its authors are `created_by` people with ids
+  Library with `FROG_CONTACT`, which only goes in the User-Agent). A book is
+  kind `book`; its authors are `created_by` people with ids
   `-(1_000_000_000_000 + n)` (`openlibrary::author_id`), which no TMDB
-  person can have, and are shown as names only. Books and manga never
-  reach the Library, its counts or any film-and-show figure: the Library
-  is `store::Shelf::Watch` and the Bookshelf `Shelf::Read` (`shelf=read`),
-  manga and books together. They are one menu item, Library, with a
-  Library | Bookshelf switch for its heading once there is something to
-  read, unless Settings → Watching hides it, which also hides it on the
-  profile. On desktop the Bookshelf draws spines (`SpineRows.svelte`,
-  `books::readWidth` and `rowsOf`): a hovered or focused spine turns its
-  cover out, and a click opens it; phones keep the cards. Read by the chapter like manga (`progress`, `chapter_read`);
-  Open Library has no chapter counts, so readers set one on the page for
-  everyone (`catalog::set_chapters`, at most 2,000). The frontend asks
-  `isReading(kind)` wherever manga used to be the only thing read.
-  Adaptations go both ways: a book's page shows the films and shows made
-  from it (Wikidata, by its Open Library keys, else its English name and
-  first author), a film's page the book or manga it is based on, a manga's
-  page its anime (AniList's relations too). A Wikidata work that lists
-  more than one Open Library record (`wikidata::Found.several`, a series
-  filed as one work) is taken as a film's source only when its name is
-  the film's exactly: Dune (2021) read "Based on Dune Messiah". An anime's source comes from
-  AniList's relations by AniList id, or through `anime_map` for a TMDB
-  show: a SOURCE edge to a manga, or an ADAPTATION edge only when the
-  anime's own `source` says it came from writing (Gachiakuta files its
-  manga as ADAPTATION; Cowboy Bebop, an original, must find none). A
-  sequel season climbs PARENT and PREQUEL up to four steps to the first. Looked up once a month per
-  title, asked apart from the page so it never waits on Wikidata. The
-  lookup runs in a task of its own (`AppState.looking_up` keeps one per
-  title); the request waits at most 1.5 s and otherwise answers what is
-  kept with `pending`, and the page asks again at 2, 4, 8 and 16 s. The
-  page's request hangs on the title's id alone, so a tick never resets it.
-  The rest of a franchise is the watch order's (below). "Not an
-  adaptation" keeps the pair as removed for good, for everyone. Goodreads
-  and StoryGraph imports match by ISBN first (`docs/IMPORTS.md`).
+  person can have, and are shown as names only. Books and manga never reach
+  the Library, its counts or any film-and-show figure: the Library is
+  `store::Shelf::Watch` and the Bookshelf `Shelf::Read` (`shelf=read`),
+  manga and books together. They are one menu item, Library, whose heading
+  carries a Watch | Read | Shelves switch (`LibrarySwitch.svelte`, on all
+  three pages); Read shows once there is something to read, unless Settings
+  → Watching hides it, which also hides it on the profile. On desktop the
+  Bookshelf draws spines (`SpineRows.svelte`, `books::readWidth` and
+  `rowsOf`): a hovered or focused spine turns its cover out, and a click
+  opens it; phones keep the cards. Read by the chapter like manga
+  (`progress`, `chapter_read`); Open Library has no chapter counts, so
+  readers set one on the page for everyone (`catalog::set_chapters`, at most
+  2,000). The frontend asks `isReading(kind)` wherever manga used to be the
+  only thing read. Adaptations go both ways: a book's page shows the films
+  and shows made from it (Wikidata, by its Open Library keys, else its
+  English name and first author), a film's page the book or manga it is
+  based on, a manga's page its anime (AniList's relations too). A Wikidata
+  work that lists more than one Open Library record
+  (`wikidata::Found.several`, a series filed as one work) is taken as a
+  film's source only when its name is the film's exactly: Dune (2021) read
+  "Based on Dune Messiah". An anime's source comes from AniList's relations
+  by AniList id, or through `anime_map` for a TMDB show: a SOURCE edge to a
+  manga, or an ADAPTATION edge only when the anime's own `source` says it
+  came from writing (Gachiakuta files its manga as ADAPTATION; Cowboy Bebop,
+  an original, must find none). A sequel season climbs PARENT and PREQUEL up
+  to four steps to the first. Looked up once a month per title, asked apart
+  from the page so it never waits on Wikidata. The lookup runs in a task of
+  its own (`AppState.looking_up` keeps one per title); the request waits at
+  most 1.5 s and otherwise answers what is kept with `pending`, and the page
+  asks again at 2, 4, 8 and 16 s. The page's request hangs on the title's id
+  alone, so a tick never resets it. The rest of a franchise is the watch
+  order's (below). "Not an adaptation" keeps the pair as removed for good,
+  for everyone. Goodreads and StoryGraph imports match by ISBN first
+  (`docs/IMPORTS.md`).
+- **Comics are Hardcover's books, narrowed** (`hardcover/comics.rs`,
+  `/api/search/comics`, `browse::comics`). Only with `HARDCOVER_TOKEN`;
+  without it the answer is empty, since Open Library has no mark for a
+  comic. Hardcover has no one mark either, measured on 2026-12-20 over
+  Invincible, Batman, Saga, The Walking Dead, Spider-Man and X-Men: its
+  category "Graphic Novel" (`book_category_id` 4) is right when set and
+  often is not (Batman, Vol. 1: I Am Gotham and half of The Walking
+  Dead's volumes are plain "Book"), and its genres "Comics", "Graphic
+  Novels" and "Comics & Graphic Novels" miss others the category has
+  (The Killing Joke is filed under "Superheroes" alone). So its search is
+  asked for either (`comics::FILTER`, a Typesense `filter_by`), and
+  `comics::kind` reads each hit again: a book with a comics genre, an
+  audiobook and nobody who drew it is prose (Stanisław Lem's novel The
+  Invincible was the first answer for "invincible"), and manga, which
+  carries the same marks (every volume of Berserk), is told by a genre
+  or tag that starts with the word, Hardcover's light-novel category, or
+  "Manga" in its name or its series', and left to Manga. A manga word
+  further into a genre is no mark: readers gave Saga's sixth volume
+  "Anime & Manga" among ten genres. A manga Hardcover files under "Comics" alone
+  leaves when AniList's Manga list has it by that name
+  (`comics::without_manga`), unless a book of that name has a hundred
+  readers here: Saga must not leave for a manga called Saga. Collected
+  editions stay (nearly every one is a "compilation" at Hardcover), so
+  none of the book rules about sets are used; a box set and an audio drama
+  go. The name is asked as typed, not in plain words: Hardcover keeps
+  "Spider-Man" as one word, so "spider man" found 27 comics, mostly
+  others, where "spider-man" and "spiderman" find 1,368. Two or three
+  words are therefore also asked with each pair run together, in the same
+  request (`comics::spellings`, one GraphQL call with an alias a
+  spelling). Hardcover answers a name with anything sharing a word of it
+  ("project hail mary" brought 83 comics with "project" in their names),
+  so only what answers the words stays, however they are spaced. A series
+  named (`comics::series_asked`: the series of the best read hit whose
+  series, without what stands in brackets after it, is exactly the words,
+  2 to 60 places, never its "(Single Issues)") lists one collected
+  edition for each place in order; "Batman (1940-2011)" has 686 places and
+  is a publisher's line, not something read in order. Every book filed
+  under the series named then stands in the series' order
+  (`comics::series_in_order`), whatever it is called: the book rule leaves
+  a book alone when its own name answers better than its series, and half
+  of a comic's books are named for the series and a colon, so "Invincible:
+  Compendium, Vol. 2" (place 10) stood first for "invincible", over volume
+  1. Every card is a
+  Hardcover book like any other (`hardcover_id`, opened at
+  `/title/hardcover/{id}`); nothing on it says comic, the endpoint does.
+  Known limits: a film's novelisation filed under "Comics" with no
+  audiobook reads exactly like a comic, and a misspelt name lists nothing.
+  `cargo run --example hardcover_check -- comics invincible` prints the
+  real answer.
+- **A manga lists its volumes, each with its own cover** (`volumes.rs`,
+  `/api/t/{id}/volumes`). AniList counts a manga's volumes and has one
+  cover for all of them; Hardcover keeps each volume as a book in a
+  series, and every other printing as a series of its own. For a title of
+  kind `manga`, with Hardcover's key, the page gets sets: the plain
+  volumes first, then each printing (Berserk, Berserk Deluxe Edition;
+  Vagabond, Vagabond Omnibus, Vagabond VIZBIG Omnibus Edition), six at
+  most. Hardcover's series search is asked by the manga's name
+  (`hardcover::series_named`), and `volumes::choose` keeps a series whose
+  name is the manga's, or the manga's and words that name a printing
+  (`EDITION_WORDS`, "2-in-1"), that holds a book and may be by the same
+  maker: one name word shared is enough, because AniList writes Kentarou
+  Miura and Hardcover Kentaro Miura. "Berserk of Gluttony" starts with
+  Berserk and is another work; four series are called "Invincible". The
+  chosen series' books come in one call (`hardcover::series_sets`), and
+  each place keeps one (`hardcover::one_per_place`): Berserk's first place
+  holds volume 1 (798 readers), the Deluxe Edition's first book, which is
+  volumes 1 to 3 (266), and two German omnibuses, so an entry that is
+  that place alone stands before one that spans several (Hardcover's
+  `compilation` on the entry, or `details` such as "1-3"), then the most
+  read with a cover. Both answers are kept a week (`hardcover:named:`,
+  `hardcover:sets:`). The page never waits: the lookup is a task of its
+  own, the request waits 1.5 s and otherwise answers `pending`, as
+  adaptations do. A book's `cover` is a picture path like a Hardcover
+  book's `poster_path` (`img(cover)`), and it opens at
+  `/title/hardcover/{hardcover_id}`. Hardcover's series do not say their
+  language, so a translated printing named like an English one lists too
+  (the German Berserk Master Edition). `cargo run --example hardcover_check
+  -- volumes 30002` prints Berserk's.
 - **Watch orders** (`backend/src/watch_order/`, `WatchOrderCard.svelte`,
   `WatchOrderView.svelte`, `lib/watch-order.ts`). Where a title sits in its
   franchise: a card under the synopsis (a few entries around it with your

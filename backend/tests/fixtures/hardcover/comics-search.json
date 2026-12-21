@@ -1,0 +1,5905 @@
+{
+ "invincible": [
+  {
+   "id": "265922",
+   "title": "The Invincible",
+   "author_names": [
+    "Stanisław Lem",
+    "Bill Johnston"
+   ],
+   "release_year": 1964,
+   "rating": 3.981012658227848,
+   "ratings_count": 158,
+   "users_count": 482,
+   "genres": [
+    "Science Fiction",
+    "Fantasy",
+    "Adventure",
+    "Space",
+    "Comics",
+    "Dystopian",
+    "Aliens",
+    "Astronauts",
+    "Interplanetary voyages",
+    "Classics"
+   ],
+   "tags": [
+    "Weak Character Development",
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "Plot driven",
+    "A mix driven",
+    "claude-rec"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": true,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30777128/065e3715e5733d08fc96c9845da78e6d69d882a9.jpeg"
+   }
+  },
+  {
+   "id": "1049200",
+   "title": "Invincible, Compendium Vol. 1",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Cory Walker"
+   ],
+   "release_year": 2003,
+   "rating": 4.416666666666667,
+   "ratings_count": 138,
+   "users_count": 263,
+   "genres": [
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Aliens",
+    " strips",
+    " etc",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "Loveable Characters",
+    "Strong Character Development",
+    "A mix driven",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible Compendium",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31070291/f37bbdaf-a839-40ab-9032-a9317f0373cc.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "476461",
+   "title": "Invincible, Vol. 1: Family Matters",
+   "author_names": [
+    "Robert Kirkman",
+    "Cory Walker",
+    "Aubrey Sitterson"
+   ],
+   "release_year": 2003,
+   "rating": 3.857142857142857,
+   "ratings_count": 119,
+   "users_count": 232,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [
+    "Plot driven",
+    "Weak Character Development",
+    "Loveable Characters",
+    "Not Diverse Characters",
+    "ebook",
+    "library"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Editor",
+    "Introduction",
+    "Contributor"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/28463633/bb434d9d85db63aef3c2dbb760b42158e431fcb2.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "962904",
+   "title": "Invincible: Compendium, Vol. 2",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Cory Walker"
+   ],
+   "release_year": 2011,
+   "rating": 4.495049504950495,
+   "ratings_count": 101,
+   "users_count": 178,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Adventure",
+    "Young Adult",
+    "Aliens"
+   ],
+   "tags": [
+    "A mix driven",
+    "Diverse Characters",
+    "Loveable Characters",
+    "Strong Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible Compendium",
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30987882/67b31448-c249-4361-9334-91c4c56d649d.jpg"
+   },
+   "featured_series": {
+    "position": 10.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "1049201",
+   "title": "Invincible Compendium, Vol. 3",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Nathan Fairbairn"
+   ],
+   "release_year": 2018,
+   "rating": 4.510989010989011,
+   "ratings_count": 91,
+   "users_count": 158,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [
+    "hoopla",
+    "Loveable Characters",
+    "A mix driven",
+    "Strong Character Development",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)",
+    "Invincible Compendium"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31073460/e35e3ea3-c776-47e8-9938-4ef03a86c117.jpg"
+   },
+   "featured_series": {
+    "position": 18.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "372781",
+   "title": "Invincible, Volume 1",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2023,
+   "rating": 4.246376811594203,
+   "ratings_count": 69,
+   "users_count": 116,
+   "genres": [
+    "Fantasy",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible Definitive Edition"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/18802443/844833-L.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 135160,
+     "name": "Invincible Definitive Edition",
+     "primary_books_count": 17
+    }
+   }
+  },
+  {
+   "id": "550441",
+   "title": "Invincible, Vol. 3: Perfect Strangers",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Cory Walker"
+   ],
+   "release_year": 2003,
+   "rating": 4.235849056603773,
+   "ratings_count": 53,
+   "users_count": 107,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/60180524/c91a911ed653b1cb23c3669cb708c5ce99c4aa72.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "603230",
+   "title": "Invincible, Vol. 5: The Facts Of Life",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2005,
+   "rating": 4.194444444444445,
+   "ratings_count": 54,
+   "users_count": 102,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/31763544/6d64590e35e304376f83f06556f34c3cf854fb7c.jpeg"
+   },
+   "featured_series": {
+    "position": 5.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550531",
+   "title": "Invincible, Vol. 6: A Different World",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2006,
+   "rating": 4.303921568627451,
+   "ratings_count": 51,
+   "users_count": 94,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/47689341/a13d49a644566328ec83fd9b0683bee4f769423c.jpeg"
+   },
+   "featured_series": {
+    "position": 6.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "1807432",
+   "title": "Invincible, Vol. 2: Eight Is Enough",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Cory Walker"
+   ],
+   "release_year": 2003,
+   "rating": 3.895348837209302,
+   "ratings_count": 43,
+   "users_count": 94,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/54350/215e02cba8ac9b8efd396c9fcc27b04164021918.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550524",
+   "title": "Invincible, Vol. 7: Three's Company",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2006,
+   "rating": 4.206521739130435,
+   "ratings_count": 46,
+   "users_count": 86,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Single Issues)",
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508430/1d63237a8500771c1e3797946927807ac66006d1.jpeg"
+   },
+   "featured_series": {
+    "position": 7.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "53180",
+   "title": "Invincible, Vol. 8: My Favorite Martian",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2004,
+   "rating": 4.26829268292683,
+   "ratings_count": 41,
+   "users_count": 82,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)",
+    "Invencible Edición española",
+    "Invincible (French Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/698428/fca70e96c1270adb45c44a198cf3aa7354b26628.jpeg"
+   },
+   "featured_series": {
+    "position": 8.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550483",
+   "title": "Invincible, Vol. 9: Out of This World",
+   "author_names": [
+    "Bill Crabtree",
+    "Ryan Ottley",
+    "Robert Kirkman"
+   ],
+   "release_year": 2007,
+   "rating": 4.26829268292683,
+   "ratings_count": 41,
+   "users_count": 81,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invencible Edición española",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508383/ae7d8612-2a77-4389-aa61-23ef397210a9.png"
+   },
+   "featured_series": {
+    "position": 9.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550508",
+   "title": "Invincible, Vol. 4: Head of the Class",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2005,
+   "rating": 3.9,
+   "ratings_count": 35,
+   "users_count": 77,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Creator"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/4202710/109499ca5b75ffe8a3787a807b8afe82b2667caa.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "302240",
+   "title": "Invincible: Ultimate Collection, Vol. 2",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Todd Nauck"
+   ],
+   "release_year": 2004,
+   "rating": 4.348837209302325,
+   "ratings_count": 43,
+   "users_count": 74,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Aliens",
+    "Graphic Novels"
+   ],
+   "tags": [
+    "A mix driven",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Introduction"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/45955917/e02c2857dc71175d3574b6700e73a15c426de78c.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550492",
+   "title": "Invincible, Vol. 11: Happy Days",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Jason   Howard"
+   ],
+   "release_year": 2009,
+   "rating": 4.171428571428572,
+   "ratings_count": 35,
+   "users_count": 69,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7335888/2cf1818116af0253f6349ddae6f54cfc7318cd48.jpeg"
+   },
+   "featured_series": {
+    "position": 11.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550497",
+   "title": "Invincible, Vol. 12: Still Standing",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2010,
+   "rating": 4.514285714285714,
+   "ratings_count": 35,
+   "users_count": 66,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508400/7778318-L.jpg"
+   },
+   "featured_series": {
+    "position": 12.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550451",
+   "title": "Invincible, Vol. 13: Growing Pains",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2010,
+   "rating": 4.242424242424242,
+   "ratings_count": 33,
+   "users_count": 66,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invencible Edición española",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508344/9110859-L.jpg"
+   },
+   "featured_series": {
+    "position": 13.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550488",
+   "title": "Invincible, Vol. 14: The Viltrumite War",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2011,
+   "rating": 4.409090909090909,
+   "ratings_count": 33,
+   "users_count": 64,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Invencible Edición española",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)",
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/26291099/d747c261ea404d35d8cadd4f4cd94dd153fcaaff.jpeg"
+   },
+   "featured_series": {
+    "position": 14.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "2997784",
+   "title": "Invincible, Vol. 10: Who's the Boss?",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "FCO Plascencia"
+   ],
+   "release_year": 2009,
+   "rating": 4.212121212121212,
+   "ratings_count": 33,
+   "users_count": 63,
+   "genres": [
+    "Aliens",
+    "Adventure",
+    "Comics",
+    "Young Adult",
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Science Fiction",
+    "Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/1961764/3682125e095e8a54fe401066c4d1ad749e1efef8.jpeg"
+   },
+   "featured_series": {
+    "position": 10.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "550449",
+   "title": "Invincible, Vol. 15: Get Smart",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "John Rauch"
+   ],
+   "release_year": 2012,
+   "rating": 4.359375,
+   "ratings_count": 32,
+   "users_count": 62,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist",
+    "Cover Art"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (Single Issues)",
+    "Invencible Edición española",
+    "Invincible (French Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508342/a027ffe2c46c6bda2423186a21477a5b57eedc2f.jpeg"
+   },
+   "featured_series": {
+    "position": 15.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "603819",
+   "title": "Invincible, Vol. 16: Family Ties",
+   "author_names": [
+    "Ryan Ottley",
+    "Corey Walker",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2012,
+   "rating": 4.466666666666667,
+   "ratings_count": 30,
+   "users_count": 59,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Inker",
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invencible Edición española",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7381598/fbc99a0d6e0864d7f2b9acd2cb67e8a72f7259cf.jpeg"
+   },
+   "featured_series": {
+    "position": 16.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "603820",
+   "title": "Invincible, Vol. 17: What's Happening",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley",
+    "Cory Walker"
+   ],
+   "release_year": 2013,
+   "rating": 4.25,
+   "ratings_count": 32,
+   "users_count": 59,
+   "genres": [
+    "Brothers",
+    "Young Adult",
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Aliens",
+    "War",
+    "Space",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Inker"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/4287570/d4c0133850de26d3817741bf182408db85a58b13.jpeg"
+   },
+   "featured_series": {
+    "position": 17.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "603818",
+   "title": "Invincible, Vol. 18: Death of Everyone",
+   "author_names": [
+    "Robert Kirkman",
+    "Ryan Ottley"
+   ],
+   "release_year": 2013,
+   "rating": 4.346153846153846,
+   "ratings_count": 26,
+   "users_count": 55,
+   "genres": [
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Aliens",
+    "Young Adult",
+    "Space"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30574383/17818461._SX98_.jpg"
+   },
+   "featured_series": {
+    "position": 18.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "603815",
+   "title": "Invincible, Vol. 21: Modern Family",
+   "author_names": [
+    "Ryan Ottley",
+    "Cliff Rathburn",
+    "Jean-François Beaulieu"
+   ],
+   "release_year": 2015,
+   "rating": 4.2,
+   "ratings_count": 25,
+   "users_count": 54,
+   "genres": [
+    "Dystopian",
+    "Adventure",
+    "Comics",
+    "Fantasy",
+    "Aliens",
+    "Science Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author"
+   ],
+   "series_names": [
+    "Invincible (Collected Editions)",
+    "Invincible (French Collected Editions)",
+    "Invincible (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7381602/d66e1e334020afc65a0baae9f469d0f194ab93f3.jpeg"
+   },
+   "featured_series": {
+    "position": 21.0,
+    "series": {
+     "id": 5194,
+     "name": "Invincible (Collected Editions)",
+     "primary_books_count": 25
+    }
+   }
+  }
+ ],
+ "batman": [
+  {
+   "id": "435823",
+   "title": "Batman: The Killing Joke",
+   "author_names": [
+    "Alan Moore",
+    "Brian Bolland",
+    "Tim Sale"
+   ],
+   "release_year": 1988,
+   "rating": 4.25224071702945,
+   "ratings_count": 781,
+   "users_count": 1215,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [
+    "Character driven",
+    "Unloveable Characters",
+    "Strong Character Development",
+    "Weak Character Development",
+    "Not Diverse Characters",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Introduction"
+   ],
+   "series_names": [
+    "Batman: One-Shots",
+    "Batman Post-Crisis",
+    "Batman",
+    "Batman: The Killing Joke"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/9865524/6153604246367368-9780930289454.jpg.gif"
+   },
+   "featured_series": {
+    "position": 45.0,
+    "series": {
+     "id": 60639,
+     "name": "Batman Post-Crisis",
+     "primary_books_count": 201
+    }
+   }
+  },
+  {
+   "id": "781958",
+   "title": "Batman: Year One",
+   "author_names": [
+    "Frank Miller",
+    "David Mazzucchelli",
+    "Richmond Lewis"
+   ],
+   "release_year": 1988,
+   "rating": 4.27062937062937,
+   "ratings_count": 715,
+   "users_count": 1138,
+   "genres": [
+    "Superheroes"
+   ],
+   "tags": [
+    "Not Diverse Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Unloveable Characters",
+    "Plot driven",
+    "A mix driven"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator",
+    "Colorist",
+    "Letterer",
+    "Introduction"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman (1940-2011)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/2003396/df3117a74f810327461f9563b0568c1edc156421.jpeg"
+   },
+   "featured_series": {
+    "position": 404.0,
+    "series": {
+     "id": 6378,
+     "name": "Batman (1940-2011)",
+     "primary_books_count": 686
+    }
+   }
+  },
+  {
+   "id": "428317",
+   "title": "Batman: Hush",
+   "author_names": [
+    "Jeph Loeb",
+    "Jim Lee",
+    "Scott Williams"
+   ],
+   "release_year": 2002,
+   "rating": 4.132183908045977,
+   "ratings_count": 261,
+   "users_count": 425,
+   "genres": [
+    "Literary Fiction",
+    "Comics & Graphic Novels",
+    "superhero",
+    "Science Fiction",
+    "Adventure",
+    "Comics",
+    "Fantasy",
+    "Graphic Novels",
+    "Young Adult"
+   ],
+   "tags": [
+    "A mix driven",
+    "Diverse Characters",
+    "Weak Character Development",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Graphic Novel; Published 2002; 2000s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Modern Batman Collections",
+    "Batman: Hush",
+    "Batman",
+    "DC Compact Comics",
+    "Batman Post-Crisis",
+    "Batman (1940-2011)",
+    "DC Comics Absolute Edition"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/27501202/3ec0e15114e326894b184c09430bffd1b82e4f29.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 6187,
+     "name": "Batman: Hush",
+     "primary_books_count": 2
+    }
+   }
+  },
+  {
+   "id": "955464",
+   "title": "Batman: The Man Who Laughs",
+   "author_names": [
+    "Ed Brubaker",
+    "Doug Mahnke",
+    "Patrick Zircher"
+   ],
+   "release_year": 2005,
+   "rating": 3.778846153846154,
+   "ratings_count": 104,
+   "users_count": 155,
+   "genres": [
+    "Adventure",
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Comics",
+    "Batman (Fictitious character)",
+    "Detective and mystery stories",
+    "Superheroes",
+    "Literary Fiction"
+   ],
+   "tags": [
+    "Weak Character Development",
+    "Not Diverse Characters",
+    "Comics; Published 2005; 2000s; 21th century",
+    "Character driven",
+    "Loveable Characters",
+    "Plot driven"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman Post-Crisis",
+    "Batman",
+    "Detective Comics (1937-2011)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30980505/119f05da08b2822b21bb83a07ac3ca20817bfc7b.jpeg"
+   },
+   "featured_series": {
+    "position": 784.0,
+    "series": {
+     "id": 65010,
+     "name": "Detective Comics (1937-2011)",
+     "primary_books_count": 682
+    }
+   }
+  },
+  {
+   "id": "1132930",
+   "title": "Batman: Whatever Happened to the Caped Crusader?",
+   "author_names": [
+    "Neil Gaiman",
+    "Andy Kubert",
+    "Scott Williams"
+   ],
+   "release_year": 2009,
+   "rating": 4.018072289156627,
+   "ratings_count": 83,
+   "users_count": 141,
+   "genres": [
+    "Graphic Novels",
+    "Young Adult",
+    "Science Fiction",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Literature",
+    "Juvenile Fiction",
+    "Batman (Fictitious character)",
+    "Fantasy",
+    "Literary Fiction"
+   ],
+   "tags": [
+    "Comics; Published 2009; 2000s; 21th century"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman (1940-2011)",
+    "Batman Post-Crisis",
+    "Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31156997/7ce147183f3529e44f3ceb38f5ef0679f49410ec.jpeg"
+   },
+   "featured_series": {
+    "position": 686.0,
+    "series": {
+     "id": 6378,
+     "name": "Batman (1940-2011)",
+     "primary_books_count": 686
+    }
+   }
+  },
+  {
+   "id": "307710",
+   "title": "Batman: Gotham by Gaslight",
+   "author_names": [
+    "Brian Augustyn",
+    "Mike Mignola",
+    "P. Craig Russell"
+   ],
+   "release_year": 1989,
+   "rating": 3.532467532467532,
+   "ratings_count": 77,
+   "users_count": 132,
+   "genres": [
+    "Graphic Novels",
+    "Comics & Graphic Novels",
+    "Science Fiction",
+    "Mystery",
+    "Batman (Fictitious character)",
+    "Classics",
+    "Literature",
+    "Humor",
+    "Comics",
+    " etc"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Introduction"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman: One-Shots",
+    "Batman: Elseworlds",
+    "Victorian Batman",
+    "Elseworlds"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/10397861/920491bd5b3c9059a02b1a833d30b0df6ca8ef6f.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 11557,
+     "name": "Victorian Batman",
+     "primary_books_count": 4
+    }
+   }
+  },
+  {
+   "id": "428057",
+   "title": "Batman: Under the Red Hood",
+   "author_names": [
+    "Judd Winick",
+    "Doug Mahnke",
+    "Paul Lee"
+   ],
+   "release_year": 2006,
+   "rating": 4.284313725490196,
+   "ratings_count": 51,
+   "users_count": 99,
+   "genres": [
+    "Science Fiction",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Adventure",
+    "Young Adult",
+    "Graphic Novels",
+    "Batman (Fictitious character)"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman (1940-2011)",
+    "Batman: Under the Hood",
+    "Batman",
+    "DC Compact Comics"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/30422882/9183973101242742-batman_underredhood_5b05b9184d8119.10035715.jpg"
+   },
+   "featured_series": {
+    "position": 635.0,
+    "series": {
+     "id": 6378,
+     "name": "Batman (1940-2011)",
+     "primary_books_count": 686
+    }
+   }
+  },
+  {
+   "id": "438192",
+   "title": "Batman, Vol. 1: I Am Gotham",
+   "author_names": [
+    "Tom King",
+    "Scott Snyder",
+    "Mikel Janín"
+   ],
+   "release_year": 2017,
+   "rating": 3.479591836734694,
+   "ratings_count": 49,
+   "users_count": 88,
+   "genres": [
+    "Comics",
+    "Comics & Graphic Novels",
+    "Adventure",
+    "Fantasy",
+    "Science Fiction",
+    "Graphic Novels",
+    "Young Adult",
+    "Literature"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist",
+    "Penciller",
+    "Inker",
+    "Colorist",
+    "Letterer"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman (2016)",
+    "Batman (2016) (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/12252050/78a18b955773a55df2ee7e918ddcb577971045b1.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "603601",
+   "title": "Batman: R.I.P.",
+   "author_names": [
+    "Grant Morrison",
+    "Tony S. Daniel",
+    "Sandu Florea"
+   ],
+   "release_year": 2008,
+   "rating": 3.606382978723405,
+   "ratings_count": 47,
+   "users_count": 81,
+   "genres": [
+    "Adventure",
+    "Graphic Novels",
+    "Juvenile Fiction",
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Penciller",
+    "Inker",
+    "Colorist",
+    "Letterer",
+    "Cover Artist"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman (1940-2011)",
+    "Batman by Morrison",
+    "Grant Morrison's Absolute Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/59845467/8db7df97ec9b847ace794c55858a4ae04f4397c6.jpeg"
+   },
+   "featured_series": {
+    "position": 676.0,
+    "series": {
+     "id": 6378,
+     "name": "Batman (1940-2011)",
+     "primary_books_count": 686
+    }
+   }
+  },
+  {
+   "id": "526608",
+   "title": "Batman: Batman und Sohn",
+   "author_names": [
+    "Grant Morrison",
+    "Andy Kubert",
+    "John Van Fleet"
+   ],
+   "release_year": 2005,
+   "rating": 3.489583333333333,
+   "ratings_count": 48,
+   "users_count": 77,
+   "genres": [
+    "Literary Fiction",
+    "Comics"
+   ],
+   "tags": [
+    "Comics; Published 2005; 2000s; 21th century"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman (1940-2011)",
+    "Batman by Morrison",
+    "Modern Batman Collections"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30480870/bc89abd18cdc40b03b2cebf6c60707f854fc5fe3.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 6378,
+     "name": "Batman (1940-2011)",
+     "primary_books_count": 686
+    }
+   }
+  },
+  {
+   "id": "1177260",
+   "title": "Batman: The Night of the Owls",
+   "author_names": [
+    "Scott Snyder",
+    "Various",
+    "Greg Capullo"
+   ],
+   "release_year": 2013,
+   "rating": 3.985714285714286,
+   "ratings_count": 35,
+   "users_count": 60,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "DC Comics",
+    "Graphic Novels",
+    "Fantasy",
+    "Young Adult"
+   ],
+   "tags": [
+    "Batman"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman (2011)",
+    "Detective Comics (2011) (Single Issues)",
+    "Batman: The Dark Knight (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31201866/44d91430aef8802dc8f08638d08e4adc6f6dfa26.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 8096,
+     "name": "Batman (2011)",
+     "primary_books_count": 10
+    }
+   }
+  },
+  {
+   "id": "267664",
+   "title": "Batman: Knightfall, Part One: Broken Bat",
+   "author_names": [
+    "Doug Moench",
+    "Chuck Dixon",
+    "Alan Grant"
+   ],
+   "release_year": 1993,
+   "rating": 3.6875,
+   "ratings_count": 32,
+   "users_count": 53,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics",
+    "DC Comics",
+    "Adventure",
+    "Science Fiction",
+    "Graphic Novels",
+    "Fantasy"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman: Knightfall",
+    "Batman",
+    "Batman Post-Crisis"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/60839006/eea953de45b71afe105a9394054306fa98844cfe.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 11895,
+     "name": "Batman: Knightfall",
+     "primary_books_count": 9
+    }
+   }
+  },
+  {
+   "id": "482676",
+   "title": "Batman and Robin, Volume 1: Born to Kill",
+   "author_names": [
+    "Peter J. Tomasi",
+    "Patrick Gleason",
+    "Mick Gray"
+   ],
+   "release_year": 2012,
+   "rating": 3.716216216216216,
+   "ratings_count": 37,
+   "users_count": 52,
+   "genres": [
+    "Graphic Novels",
+    "Comics",
+    "Fantasy",
+    "Science Fiction",
+    "Comics & Graphic Novels",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Penciller",
+    "Inker",
+    "Colorist",
+    "Letterer"
+   ],
+   "series_names": [
+    "Batman and Robin (2011)",
+    "Batman and Robin (2011) (Single Issues)",
+    "Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30422884/a483938c6a3cdb51df13af09c8a895cca5268a8f.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 8936,
+     "name": "Batman and Robin (2011)",
+     "primary_books_count": 7
+    }
+   }
+  },
+  {
+   "id": "603588",
+   "title": "Batman & Robin, Vol. 2: Batman vs. Robin",
+   "author_names": [
+    "Grant Morrison",
+    "Cameron Stewart",
+    "Andy Clarke"
+   ],
+   "release_year": 2010,
+   "rating": 3.87037037037037,
+   "ratings_count": 27,
+   "users_count": 52,
+   "genres": [
+    "Comics",
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics & Graphic Novels",
+    "Batman (Fictitious character)"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist",
+    "Penciller",
+    "Inker"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman by Morrison",
+    "Modern Batman Collections",
+    "Batman and Robin (2009) (Collected Editions)",
+    "Batman and Robin (2009) (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30574103/b844e2453d1597c04d89fc61965f1f3e3c13589d.jpeg"
+   },
+   "featured_series": {
+    "position": 7.0,
+    "series": {
+     "id": 261120,
+     "name": "Batman and Robin (2009) (Single Issues)",
+     "primary_books_count": 26
+    }
+   }
+  },
+  {
+   "id": "603599",
+   "title": "Batman: Year 100",
+   "author_names": [
+    "Paul Pope"
+   ],
+   "release_year": 2006,
+   "rating": 3.462962962962963,
+   "ratings_count": 27,
+   "users_count": 51,
+   "genres": [
+    "Graphic Novels",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Comics & Graphic Novels / Crime & Mystery",
+    "Comics & Graphic Novels / Superheroes",
+    "Comics & Graphic Novels / Dystopian",
+    "Fantasy",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman: Elseworlds",
+    "Batman: Miniseries",
+    "Batman: Year 100"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30574117/42ecbba941eb9bcb6ca720f42e99e00c45203668.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 31357,
+     "name": "Batman: Year 100",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "625696",
+   "title": "Batman, Vol. 3: I Am Bane",
+   "author_names": [
+    "Tom King",
+    "Mitch Gerads",
+    "Danny Miki"
+   ],
+   "release_year": 2017,
+   "rating": 3.827586206896552,
+   "ratings_count": 29,
+   "users_count": 50,
+   "genres": [
+    "Comics",
+    "Fantasy",
+    "Comics & Graphic Novels",
+    "Science Fiction",
+    "Adventure",
+    "Comics & Graphic Novels / Superheroes",
+    "Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/60110569/151e4cee0d9f21a452f7a3c6f721a03322f013f6.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "604295",
+   "title": "The Batman Adventures: Mad Love",
+   "author_names": [
+    "Paul Dini",
+    "Bruce Timm"
+   ],
+   "release_year": 1993,
+   "rating": 4.0,
+   "ratings_count": 30,
+   "users_count": 49,
+   "genres": [
+    "Comics",
+    "Graphic Novels",
+    "Science Fiction",
+    "Young Adult",
+    "Adventure",
+    "Fantasy",
+    "Classics",
+    "Batman (Fictitious character)"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman: One-Shots",
+    "Batman Adventures",
+    "Batman",
+    "Batman Adventures (1992-1995)",
+    "DC Animated Universe",
+    "The Batman Adventures (1992-1995)",
+    "Harley Quinn: One-Shots"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/4479808/d2a2f49760f4b57114f21d491dbc0b305f262bfa.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 47651,
+     "name": "Harley Quinn: One-Shots",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1582238",
+   "title": "Batman: No Man's Land",
+   "author_names": [
+    "Greg Rucka"
+   ],
+   "release_year": 2000,
+   "rating": 3.944444444444444,
+   "ratings_count": 18,
+   "users_count": 48,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Comics & Graphic Novels",
+    "Young Adult",
+    "Graphic Novels",
+    "Adventure fiction",
+    "Superheroes"
+   ],
+   "tags": [
+    "dark",
+    "fast-paced",
+    "adventurous",
+    "Superheroes"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": true,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman Novels",
+    "Batman: No Man's Land"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/26248690/1c2a6cd3500d6b53c19e57851c23b9112931c60a.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "482675",
+   "title": "Batman: Noël",
+   "author_names": [
+    "Lee Bermejo",
+    "Jim Lee"
+   ],
+   "release_year": 2011,
+   "rating": 3.96551724137931,
+   "ratings_count": 29,
+   "users_count": 46,
+   "genres": [
+    "Graphic Novels",
+    "Comics",
+    "Science Fiction",
+    "Young Adult",
+    "Fantasy",
+    "Adventure",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "A mix driven",
+    "Strong Character Development",
+    "Unloveable Characters",
+    "Not Diverse Characters"
+   ],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Foreword"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman: One-Shots"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/4203359/7497efda8fc6f0745ca5f56c9871db6fe752dcc5.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "465885",
+   "title": "Batman, Vol. 2: I Am Suicide",
+   "author_names": [
+    "Tom King",
+    "Mikel Janín",
+    "Mitch Gerads"
+   ],
+   "release_year": 2017,
+   "rating": 3.62962962962963,
+   "ratings_count": 27,
+   "users_count": 46,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics",
+    "Fantasy",
+    "Science Fiction",
+    "Adventure",
+    "Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist",
+    "Colorist",
+    "Letterer"
+   ],
+   "series_names": [
+    "Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30383563/d657c38a85bff69c0abeffb21fa00819f94498ee.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "133844",
+   "title": "Batman: Heart of Hush",
+   "author_names": [
+    "Paul Dini",
+    "Dustin Nguyen",
+    "Derek Fridolfs"
+   ],
+   "release_year": 2009,
+   "rating": 3.666666666666667,
+   "ratings_count": 24,
+   "users_count": 44,
+   "genres": [
+    "Science Fiction",
+    "Comics & Graphic Novels / Superheroes",
+    "Comics & Graphic Novels / Science Fiction",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Adventure",
+    "Fantasy",
+    "Graphic Novels",
+    "Batman (Fictitious character)",
+    "Young Adult"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman: Hush",
+    "Batman Detective",
+    "Batman Post-Crisis",
+    "Detective Comics (1937-2011)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30649865/e0582e092143fd89be8325c0bfddfaf5f766c295.jpeg"
+   },
+   "featured_series": {
+    "position": 846.0,
+    "series": {
+     "id": 65010,
+     "name": "Detective Comics (1937-2011)",
+     "primary_books_count": 682
+    }
+   }
+  },
+  {
+   "id": "822283",
+   "title": "Batman: Ego and Other Tails",
+   "author_names": [
+    "Darwyn Cooke",
+    "Paul Grist",
+    "Tim Sale"
+   ],
+   "release_year": 2007,
+   "rating": 4.076923076923077,
+   "ratings_count": 26,
+   "users_count": 43,
+   "genres": [
+    "Comics",
+    "Adventure",
+    "Batman (Fictitious character)",
+    "Science Fiction",
+    "Fantasy",
+    " strips",
+    "Comics & Graphic Novels",
+    " etc"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Batman",
+    "Batman: Gotham Knights (Single Issues)",
+    "Solo"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30833464/a6cbe6b5-c357-4893-87b9-a7c1c5b2b78a.jpg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 2387,
+     "name": "Batman",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "545209",
+   "title": "Batman",
+   "author_names": [
+    "Craig Shaw Gardner"
+   ],
+   "release_year": 1988,
+   "rating": 3.571428571428572,
+   "ratings_count": 7,
+   "users_count": 22,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Mystery",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Tim Burton’s Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30502178/c527b1af8147310d4de05525628114da5fba5ace.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 151130,
+     "name": "Tim Burton’s Batman",
+     "primary_books_count": 4
+    }
+   }
+  },
+  {
+   "id": "2432641",
+   "title": "Batman",
+   "author_names": [
+    "Brian Azzarello",
+    "Eduardo Risso"
+   ],
+   "release_year": 2011,
+   "rating": 3.5,
+   "ratings_count": 2,
+   "users_count": 2,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Batman"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/2528955/0047130c4e6f04955bc0a11cb1dd32369a799c3b.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 238774,
+     "name": "Batman",
+     "primary_books_count": 2
+    }
+   }
+  },
+  {
+   "id": "2174230",
+   "title": "Batman",
+   "author_names": [
+    "Alan Grant"
+   ],
+   "release_year": 1995,
+   "rating": 5.0,
+   "ratings_count": 1,
+   "users_count": 1,
+   "genres": [
+    "Science Fiction",
+    "Comics",
+    "Young Adult"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32389330/19c9904b34dae0e0f41b287989eb6f1d3aff7be1.jpeg"
+   }
+  }
+ ],
+ "saga": [
+  {
+   "id": "427608",
+   "title": "Saga, Vol. 1",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2012,
+   "rating": 4.394601542416453,
+   "ratings_count": 1167,
+   "users_count": 2072,
+   "genres": [
+    "Science Fiction"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "A mix driven",
+    "Loveable Characters",
+    "Weak Character Development",
+    "Strong Character Development",
+    "Unloveable Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7332766/bb26e1d17b6545939d90f898bf3d25328f56c9b2.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "844795",
+   "title": "Saga, Vol. 2",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2013,
+   "rating": 4.488011283497884,
+   "ratings_count": 709,
+   "users_count": 1026,
+   "genres": [
+    "Science Fiction"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Loveable Characters",
+    "Strong Character Development",
+    "A mix driven",
+    "Unloveable Characters",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/9524216/537161e56962bb2b7eb682ed463c149d0eac4885.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "428579",
+   "title": "Saga, Vol. 3",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2013,
+   "rating": 4.505008347245409,
+   "ratings_count": 599,
+   "users_count": 882,
+   "genres": [
+    "Science Fiction"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "A mix driven",
+    "Character driven",
+    "Unloveable Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrations"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30680339/6c946b0873560f73245a73f502af38b849930129.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "427610",
+   "title": "Saga, Vol. 4",
+   "author_names": [
+    "Fiona Staples",
+    "Brian K. Vaughan"
+   ],
+   "release_year": 2014,
+   "rating": 4.468190854870775,
+   "ratings_count": 503,
+   "users_count": 796,
+   "genres": [
+    "Science Fiction"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Strong Character Development",
+    "A mix driven",
+    "Unloveable Characters",
+    "Loveable Characters",
+    "Graphic Novel; Published 2014; 2010s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Writer"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/7639517/0a77b231f51ae6198c9403325c112ab264aa4e71.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "427641",
+   "title": "Saga, Vol. 5",
+   "author_names": [
+    "Fiona Staples",
+    "Brian K. Vaughan"
+   ],
+   "release_year": 2015,
+   "rating": 4.400684931506849,
+   "ratings_count": 438,
+   "users_count": 687,
+   "genres": [
+    "Science Fiction"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "A mix driven",
+    "Unloveable Characters",
+    "Loveable Characters",
+    "Strong Character Development",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Artist",
+    "Writer"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/18878192/44c7c8756e54890e1933e285720286fbc533d1bc.jpeg"
+   },
+   "featured_series": {
+    "position": 5.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "427883",
+   "title": "Saga, Vol. 6",
+   "author_names": [
+    "Brian K. Vaughan"
+   ],
+   "release_year": 2016,
+   "rating": 4.475675675675675,
+   "ratings_count": 370,
+   "users_count": 619,
+   "genres": [
+    "Graphic Novels",
+    "Science Fiction",
+    "Space",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens",
+    " etc",
+    "Anime & Manga"
+   ],
+   "tags": [
+    "A mix driven",
+    "Diverse Characters",
+    "Strong Character Development",
+    "Unloveable Characters",
+    "Loveable Characters",
+    "Not Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30390642/497a78c7013fd0698527a44e110693096ef2d075.jpeg"
+   },
+   "featured_series": {
+    "position": 6.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "427580",
+   "title": "Saga, Vol. 7",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2017,
+   "rating": 4.455089820359281,
+   "ratings_count": 334,
+   "users_count": 561,
+   "genres": [
+    "Graphic Novels",
+    "Adventure",
+    "Science Fiction",
+    "Space",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens",
+    " etc"
+   ],
+   "tags": [
+    "A mix driven",
+    "Diverse Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Unloveable Characters",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/23847020/075f407e1f3e5a24738ee54cd95f73cb33aa373b.jpeg"
+   },
+   "featured_series": {
+    "position": 7.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "427897",
+   "title": "Saga, Vol. 8",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2017,
+   "rating": 4.470588235294118,
+   "ratings_count": 289,
+   "users_count": 495,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Space",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens",
+    "Space Opera"
+   ],
+   "tags": [
+    "Strong Character Development",
+    "Diverse Characters",
+    "A mix driven",
+    "Loveable Characters",
+    "Unloveable Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30390660/d3b6b708d8f4ab508344c371bee98aa217150b7d.jpeg"
+   },
+   "featured_series": {
+    "position": 8.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "449600",
+   "title": "Saga, Vol. 9",
+   "author_names": [
+    "Fiona Staples",
+    "Brian K. Vaughan"
+   ],
+   "release_year": 2018,
+   "rating": 4.562745098039215,
+   "ratings_count": 255,
+   "users_count": 434,
+   "genres": [
+    "Science Fiction",
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens",
+    "Graphic Novels",
+    "Space Opera"
+   ],
+   "tags": [
+    "Strong Character Development",
+    "A mix driven",
+    "Diverse Characters",
+    "Loveable Characters",
+    "Unloveable Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Artist",
+    "Writer"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7332711/c07225d398d46633e868352a9aa7d2f28a71ec8d.jpeg"
+   },
+   "featured_series": {
+    "position": 9.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "1133023",
+   "title": "Saga, Book One",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2012,
+   "rating": 4.619186046511628,
+   "ratings_count": 172,
+   "users_count": 301,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Science Fiction",
+    "Space",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Loveable Characters",
+    "Strong Character Development",
+    "Weak Character Development",
+    "Unloveable Characters",
+    "A mix driven"
+   ],
+   "book_category_id": 8,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30401057/a18bbd9f4b7a231f4366f7ef101d2fca15f7073e.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "1630158",
+   "title": "Saga, Vol. 10",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2012,
+   "rating": 4.248,
+   "ratings_count": 125,
+   "users_count": 274,
+   "genres": [
+    "Space",
+    "Extraterrestrial beings",
+    "Dystopian",
+    "Aliens",
+    "Comics & Graphic Novels",
+    "Comics",
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "War"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Loveable Characters",
+    "A mix driven",
+    "Strong Character Development",
+    "Unloveable Characters",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/1371534/3823ed2ef4aed3432cf0dabe7480930e544f3a10.jpeg"
+   },
+   "featured_series": {
+    "position": 10.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "440126",
+   "title": "Saga #1",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples",
+    "Csaba Rusznyák"
+   ],
+   "release_year": 2012,
+   "rating": 4.427710843373494,
+   "ratings_count": 166,
+   "users_count": 261,
+   "genres": [
+    "Science Fiction",
+    "Adventure",
+    "Space",
+    "Comics",
+    "War",
+    "Dystopian",
+    "Aliens",
+    "Fantasy",
+    "LGBTQ"
+   ],
+   "tags": [
+    "Strong Character Development",
+    "A mix driven",
+    "Loveable Characters",
+    "Diverse Characters",
+    "Graphic Novel; Published 2012; 2010s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "Saga (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30404835/e588636d-dee7-4c69-b0d3-5aa94d991b7f.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5958,
+     "name": "Saga (Single Issues)",
+     "primary_books_count": 72
+    }
+   }
+  },
+  {
+   "id": "1087892",
+   "title": "Vinland Saga (2‐in‐1 Omnibus), Vol. 1",
+   "author_names": [
+    "Makoto Yukimura",
+    "Stephen Paul",
+    "Makoto Yukimura"
+   ],
+   "release_year": 2006,
+   "rating": 4.403846153846154,
+   "ratings_count": 78,
+   "users_count": 206,
+   "genres": [
+    "Historical Fiction",
+    "Manga",
+    "Adventure",
+    "Comics & Graphic Novels",
+    "History",
+    "Epic",
+    "Fantasy",
+    "Historical",
+    "Young Adult",
+    "Comics"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "graphic novel",
+    "male author",
+    "Shōnen"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator",
+    "Illustrator",
+    "Cover Artist"
+   ],
+   "series_names": [
+    "Vinland Saga",
+    "Vinland Saga (2‐in‐1 Omnibus)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/9882843/280a213f-1794-4edf-b72f-bedd5eeedec1.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 266080,
+     "name": "Vinland Saga (2‐in‐1 Omnibus)",
+     "primary_books_count": 15
+    }
+   }
+  },
+  {
+   "id": "730315",
+   "title": "Saga, Compendium One",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2019,
+   "rating": 4.76984126984127,
+   "ratings_count": 63,
+   "users_count": 134,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Comics",
+    "Space",
+    "Comics & Graphic Novels",
+    "War",
+    "LGBTQ",
+    "Science Fiction"
+   ],
+   "tags": [
+    "Loveable Characters",
+    "A mix driven",
+    "Strong Character Development",
+    "Diverse Characters",
+    "graphic novel",
+    "Not Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/30725440/13290217-d39b-4095-a28b-1fbfa8741582.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "342409",
+   "title": "Saga, Book Two",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2017,
+   "rating": 4.692307692307693,
+   "ratings_count": 78,
+   "users_count": 121,
+   "genres": [
+    "Science Fiction",
+    "Adventure",
+    "Space",
+    "Comics",
+    "War",
+    "LGBTQ",
+    "Dystopian",
+    "Aliens",
+    "Fantasy",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "Character driven",
+    "Loveable Characters",
+    "Weak Character Development",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/38925603/14e11aaa7e1b13cb1e0cf9f49bc63ce96c74220f.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  },
+  {
+   "id": "1553466",
+   "title": "Saga, Vol. 12",
+   "author_names": [
+    "Brian K. Vaughan",
+    "Fiona Staples"
+   ],
+   "release_year": 2025,
+   "rating": 3.815789473684211,
+   "ratings_count": 38,
+   "users_count": 120,
+   "genres": [
+    "Fantasy",
+    "Comics",
+    "Aliens",
+    "Comics & Graphic Novels",
+    "Science Fiction",
+    "Graphic Novels",
+    "Adventure",
+    "Space",
+    "LGBTQ",
+    "War"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "Loveable Characters",
+    "Character driven",
+    "Weak Character Development",
+    "2025 Release; 2020s; Modern Discovery; Goodreads 2020-2025 Collection; Graphic Novels",
+    "A mix driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Saga"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/30410662/3948693897735798.jpg"
+   },
+   "featured_series": {
+    "position": 12.0,
+    "series": {
+     "id": 5476,
+     "name": "Saga",
+     "primary_books_count": 12
+    }
+   }
+  }
+ ],
+ "the walking dead": [
+  {
+   "id": "129496",
+   "title": "The Walking Dead, Vol. 1: Days Gone Bye",
+   "author_names": [
+    "Robert Kirkman",
+    "Tony Moore"
+   ],
+   "release_year": 2004,
+   "rating": 4.19281663516068,
+   "ratings_count": 529,
+   "users_count": 808,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Dystopias",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Juvenile Fiction",
+    "Comics & Graphic Novels",
+    "Horror"
+   ],
+   "tags": [
+    "Unloveable Characters",
+    "Strong Character Development",
+    "Diverse Characters",
+    "Character driven",
+    "wrong-format",
+    "A mix driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/4843817/a323d9ce7614add43afe54d28c92a20417a4c4be.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "427779",
+   "title": "The Walking Dead Compendium One",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2009,
+   "rating": 4.421428571428572,
+   "ratings_count": 210,
+   "users_count": 343,
+   "genres": [
+    "Dystopian",
+    " strips",
+    " etc",
+    "Comics",
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "Diverse Characters",
+    "A mix driven",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Weak Character Development",
+    "Unloveable Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "The Walking Dead",
+    "The Walking Dead Compendium"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/2076978/eff56a1f4f415b13e810c02ab5febb9e1a987aad.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "429148",
+   "title": "The Walking Dead, Vol. 3: Safety Behind Bars",
+   "author_names": [
+    "Robert Kirkman",
+    "Charlie Adlard",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2005,
+   "rating": 4.137195121951219,
+   "ratings_count": 164,
+   "users_count": 273,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Dystopias",
+    "Comics & Graphic Novels",
+    "Education",
+    "Horror"
+   ],
+   "tags": [
+    "Character driven",
+    "Graphic Novel; Published 2005; 2000s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/34563743/db476f847313ff4f6f73fe75b42ed99d8ab8319d.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "1475347",
+   "title": "The Walking Dead, Vol. 2: Miles Behind Us",
+   "author_names": [
+    "Robert Kirkman",
+    "Charlie Adlard",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2004,
+   "rating": 4.110714285714286,
+   "ratings_count": 140,
+   "users_count": 237,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Graphic Novels",
+    "General",
+    "Comics",
+    "Fantasy",
+    "Adventure",
+    "Cannibalism",
+    "Dystopian",
+    "Science Fiction",
+    "Horror"
+   ],
+   "tags": [
+    "Character driven",
+    "A mix driven",
+    "Strong Character Development",
+    "Unloveable Characters",
+    "Diverse Characters",
+    "Graphic Novel; Published 2004; 2000s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": true,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/books/438038/2936552-L.jpg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "429150",
+   "title": "The Walking Dead, Vol. 5: The Best Defense",
+   "author_names": [
+    "Robert Kirkman",
+    "Charlie Adlard",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2006,
+   "rating": 4.086466165413534,
+   "ratings_count": 133,
+   "users_count": 236,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Graphic Novels",
+    "Humor",
+    "General",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "Character driven",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/48544975/9f99c6f819469b1d92ffbe7e4f8ed37b27d0c5c7.jpeg"
+   },
+   "featured_series": {
+    "position": 5.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "429136",
+   "title": "The Walking Dead, Vol. 8: Made to Suffer",
+   "author_names": [
+    "Robert Kirkman"
+   ],
+   "release_year": 2008,
+   "rating": 4.318965517241379,
+   "ratings_count": 116,
+   "users_count": 199,
+   "genres": [
+    "Humor",
+    "General",
+    "Fantasy",
+    "Dystopias",
+    "Dystopian",
+    "Comics",
+    "Juvenile Fiction",
+    "Science Fiction",
+    "Adventure",
+    "Horror"
+   ],
+   "tags": [
+    "Graphic Novel; Published 2008; 2000s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/12546745/94542076641822f8823f5efb0800270373ecb8c7.jpeg"
+   },
+   "featured_series": {
+    "position": 8.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "429119",
+   "title": "The Walking Dead, Vol. 6: This Sorrowful Life",
+   "author_names": [
+    "Robert Kirkman",
+    "Charlie Adlard",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2007,
+   "rating": 4.135135135135135,
+   "ratings_count": 111,
+   "users_count": 195,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Dystopian",
+    "Comics & Graphic Novels",
+    "General",
+    "Epidemics",
+    "Education"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/47671356/8bab32dbec1b8df1f0c92e557190516c71bbaa96.jpeg"
+   },
+   "featured_series": {
+    "position": 6.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  },
+  {
+   "id": "429163",
+   "title": "The Walking Dead, Vol. 9: Here We Remain",
+   "author_names": [
+    "Robert Kirkman",
+    "Charlie Adlard",
+    "Cliff Rathburn"
+   ],
+   "release_year": 2009,
+   "rating": 4.140186915887851,
+   "ratings_count": 107,
+   "users_count": 190,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Dystopian",
+    "Comics",
+    "Dystopias"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Inker",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Walking Dead"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/23712965/fe719699-ce27-475a-b33a-160951303d17.jpg"
+   },
+   "featured_series": {
+    "position": 9.0,
+    "series": {
+     "id": 5845,
+     "name": "The Walking Dead",
+     "primary_books_count": 32
+    }
+   }
+  }
+ ],
+ "spider-man": [
+  {
+   "id": "587664",
+   "title": "Spider-Man: Blue",
+   "author_names": [
+    "Jeph Loeb",
+    "Tim Sale"
+   ],
+   "release_year": 2002,
+   "rating": 3.981012658227848,
+   "ratings_count": 79,
+   "users_count": 139,
+   "genres": [
+    "Comics",
+    "Adventure",
+    "Science Fiction",
+    "Fantasy",
+    "Comics & Graphic Novels",
+    "Young Adult",
+    "Graphic Novels"
+   ],
+   "tags": [
+    "Character driven",
+    "Strong Character Development",
+    "Unloveable Characters",
+    "Not Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Spider-Man: Blue",
+    "Spider-Man: Miniseries",
+    "Spider-Man - Le storie indimenticabili",
+    "Marvel Knights: Yellow, Blue, Gray & White"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30554345/6e1df08f-3077-45f0-bdca-e669d81a6349.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 29448,
+     "name": "Spider-Man: Blue",
+     "primary_books_count": 6
+    }
+   }
+  },
+  {
+   "id": "587701",
+   "title": "Ultimate Spider-Man, Volume 1: Power and Responsibility",
+   "author_names": [
+    "Bill Jemas",
+    "Brian Michael Bendis"
+   ],
+   "release_year": 2001,
+   "rating": 4.2,
+   "ratings_count": 75,
+   "users_count": 123,
+   "genres": [
+    "Comics",
+    "Fantasy",
+    "Young Adult",
+    "Science Fiction",
+    "Adventure",
+    "Literary Fiction",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [
+    "Comics; Published 2001; 2000s; 21th century"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Ultimate Spider-Man (Collected Editions)",
+    "Ultimate Spider-Man (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/1741891/caa91b7996eed899d418bfaa7be93d6fd146d665.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 8117,
+     "name": "Ultimate Spider-Man (Collected Editions)",
+     "primary_books_count": 22
+    }
+   }
+  },
+  {
+   "id": "604357",
+   "title": "The Amazing Spider-Man: Kraven's Last Hunt",
+   "author_names": [
+    "J.M. DeMatteis",
+    "Mike Zeck"
+   ],
+   "release_year": 1987,
+   "rating": 4.077586206896552,
+   "ratings_count": 58,
+   "users_count": 100,
+   "genres": [
+    "General",
+    "Graphic Novels",
+    "Comics",
+    " strips",
+    "Adventure",
+    "Science fiction comic books",
+    " etc",
+    "Fantasy",
+    "Comics & Graphic Novels",
+    "Science Fiction"
+   ],
+   "tags": [
+    "Weak Character Development",
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "Plot driven"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "The Amazing Spider-Man (1963-1998)",
+    "Spider-Man - La collection anniversaire",
+    "The Spectacular Spider-Man (1976)",
+    "Web of Spider-Man (1985)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/32965400/3d8afb7ff54613abcd603991b48ef11c1a228f2a.jpeg"
+   },
+   "featured_series": {
+    "position": 293.0,
+    "series": {
+     "id": 64040,
+     "name": "The Amazing Spider-Man (1963-1998)",
+     "primary_books_count": 400
+    }
+   }
+  },
+  {
+   "id": "467377",
+   "title": "Spider-Man: Life Story",
+   "author_names": [
+    "Chip Zdarsky",
+    "Mark Bagley"
+   ],
+   "release_year": 2019,
+   "rating": 3.947916666666667,
+   "ratings_count": 48,
+   "users_count": 91,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Literature"
+   ],
+   "tags": [
+    "Loveable Characters",
+    "Diverse Characters",
+    "Plot driven",
+    "Weak Character Development",
+    "Character driven",
+    "Strong Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Spider-Man: Life Story",
+    "Spider-Man: Miniseries"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30385061/baad131a6dcd6deb8232d313d0645a1b8ea4d391.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 14351,
+     "name": "Spider-Man: Life Story",
+     "primary_books_count": 7
+    }
+   }
+  },
+  {
+   "id": "1447250",
+   "title": "Ultimate Spider-Man, Vol. 1: Married with Children",
+   "author_names": [
+    "Jonathan Hickman"
+   ],
+   "release_year": 2024,
+   "rating": 4.568965517241379,
+   "ratings_count": 29,
+   "users_count": 60,
+   "genres": [
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Young Adult",
+    "Adventure"
+   ],
+   "tags": [
+    "Character driven",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Not Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Ultimate Spider-Man (2024)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/31488147/8822623318346721.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 129010,
+     "name": "Ultimate Spider-Man (2024)",
+     "primary_books_count": 2
+    }
+   }
+  },
+  {
+   "id": "1135503",
+   "title": "Marvel Masterworks: The Amazing Spider-Man, Vol. 1",
+   "author_names": [
+    "Stan Lee",
+    "Steve Ditko",
+    "Jack Kirby"
+   ],
+   "release_year": 1964,
+   "rating": 3.807692307692307,
+   "ratings_count": 26,
+   "users_count": 56,
+   "genres": [
+    "Graphic Novels",
+    "Humor",
+    "Comics",
+    "Young Adult",
+    "Adventure",
+    "Science Fiction",
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Classics"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Letterer",
+    "Colorist",
+    "Introduction"
+   ],
+   "series_names": [
+    "Marvel Masterworks: The Amazing Spider-Man",
+    "Marvel Masterworks",
+    "Amazing Adult Fantasy (1961)",
+    "The Amazing Spider-Man (1963-1998)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/4051488/59492a299c1eac81fb9ab42649f593aaa3778b7b.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 15446,
+     "name": "Marvel Masterworks: The Amazing Spider-Man",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "149616",
+   "title": "Ultimate Spider-Man, Volume 2: Learning Curve",
+   "author_names": [
+    "Brian Michael Bendis",
+    "Mark Bagley"
+   ],
+   "release_year": 2001,
+   "rating": 4.210526315789473,
+   "ratings_count": 38,
+   "users_count": 54,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Humor",
+    "General",
+    " strips",
+    " etc"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Contributor",
+    "Writer"
+   ],
+   "series_names": [
+    "Ultimate Spider-Man (Collected Editions)",
+    "Ultimate Spider-Man (Single Issues)",
+    "Spider-Man - La collection anniversaire"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/2064872/68927cc8-5c15-4dad-9767-5f0088e7d904.jpg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 8117,
+     "name": "Ultimate Spider-Man (Collected Editions)",
+     "primary_books_count": 22
+    }
+   }
+  },
+  {
+   "id": "887749",
+   "title": "Spider-Man: Birth of Venom",
+   "author_names": [
+    "Tom DeFalco",
+    "David Michelinie",
+    "John Byrne"
+   ],
+   "release_year": 2007,
+   "rating": 4.21875,
+   "ratings_count": 16,
+   "users_count": 36,
+   "genres": [
+    "Comics",
+    "Fantasy",
+    "Science Fiction",
+    "Young Adult",
+    "Humor",
+    "Aliens"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Illustrations",
+    "Text"
+   ],
+   "series_names": [
+    "Web of Spider-Man (1985)",
+    "Spider-Man",
+    "The Amazing Spider-Man (1963-1998)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30907677/fdba63da53620a2ba9e11cd8ed68800008247d15.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 17495,
+     "name": "Web of Spider-Man (1985)",
+     "primary_books_count": 125
+    }
+   }
+  },
+  {
+   "id": "130976",
+   "title": "Spider-Man: Reign",
+   "author_names": [
+    "Kaare Andrews"
+   ],
+   "release_year": 2007,
+   "rating": 2.821428571428572,
+   "ratings_count": 14,
+   "users_count": 26,
+   "genres": [
+    " strips",
+    " etc",
+    "Graphic Novels",
+    "Comics",
+    "Fantasy",
+    "General",
+    "Science Fiction",
+    "Dystopian",
+    "Comics & Graphic Novels",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Spider-Man: Miniseries",
+    "Coleção Definitiva do Homem-Aranha",
+    "Spider-Man (collected editions)",
+    "Spider-Man: Reign"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/14482875/3b2e33b71ae183a225f238b970f7eb4b6c6ef4ca.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 14352,
+     "name": "Spider-Man: Miniseries",
+     "primary_books_count": 51
+    }
+   }
+  },
+  {
+   "id": "634060",
+   "title": "Spider-Man: Back in Black",
+   "author_names": [
+    "J. Michael Straczynski",
+    "Peter David",
+    "Ron Cliquet"
+   ],
+   "release_year": 2007,
+   "rating": 3.571428571428572,
+   "ratings_count": 7,
+   "users_count": 14,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics",
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Young Adult"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Friendly Neighborhood Spider-Man (2005) (Single Issues)",
+    "The Amazing Spider-Man (1999) (Collected Editions)",
+    "The Amazing Spider-Man (1999) (Single Issues)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7388704/8e2255bb5ebd3e7f0e9910e28d8110aa8f5b9699.jpeg"
+   },
+   "featured_series": {
+    "position": 17.0,
+    "series": {
+     "id": 34551,
+     "name": "Friendly Neighborhood Spider-Man (2005) (Single Issues)",
+     "primary_books_count": 24
+    }
+   }
+  },
+  {
+   "id": "1830399",
+   "title": "The Amazing Spider-Man, Vol. 6: Happy Birthday",
+   "author_names": [
+    "J. Michael Straczynski",
+    "John Romita Jr."
+   ],
+   "release_year": 2004,
+   "rating": 4.0,
+   "ratings_count": 8,
+   "users_count": 11,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Comics",
+    "Science fiction",
+    "Fantasy",
+    "Young Adult",
+    "Romance",
+    "Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Amazing Spider-Man (1999) (Collected Editions)",
+    "The Amazing Spider-Man (1999) (Single Issues)",
+    "Spider-Man"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/15429703/06e4f66a47e26240de395489186f7e19fb483c18.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 29427,
+     "name": "Spider-Man",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "587675",
+   "title": "The Amazing Spider-Man, Vol. 7: The Book of Ezekiel",
+   "author_names": [
+    "J. Michael Straczynski",
+    "John Romita Jr."
+   ],
+   "release_year": 2004,
+   "rating": 3.625,
+   "ratings_count": 8,
+   "users_count": 11,
+   "genres": [
+    "Juvenile Fiction",
+    "Comics & Graphic Novels",
+    "Adventure",
+    "Comics",
+    "Science Fiction",
+    "Young Adult",
+    "Fantasy",
+    "Romance"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Spider-Man",
+    "El Asombroso Spiderman (Marvel Saga)",
+    "The Amazing Spider-Man (1999) (Collected Editions)",
+    "The Amazing Spider-Man (1999) (Single Issues)",
+    "Spider-Man (collected editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/book_mappings/7336390/934c81a8ae91f04b6e16cb0f0544f3694dcff432.jpeg"
+   },
+   "featured_series": {
+    "position": 11.0,
+    "series": {
+     "id": 66289,
+     "name": "The Amazing Spider-Man (1999) (Collected Editions)",
+     "primary_books_count": 50
+    }
+   }
+  }
+ ],
+ "spider man": [
+  {
+   "id": "587676",
+   "title": "Marvel Knights Spider-Man",
+   "author_names": [
+    "Mark Millar",
+    "Terry Dodson",
+    "Frank Cho"
+   ],
+   "release_year": 2004,
+   "rating": 3.857142857142857,
+   "ratings_count": 7,
+   "users_count": 10,
+   "genres": [
+    "Science fiction comic books",
+    " strips",
+    " etc",
+    "Fantasy",
+    "Humor",
+    "General",
+    "Young Adult",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Marvel Knights: Spider-Man (2004) (Single Issues)",
+    "Marvel Ultimate Collection / Complete Collection",
+    "Spider-Man",
+    "Marvel Knights/Sensational Spider-Man (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/46270356/24e5f174240b39b2a02717e38c356f718e868dd3.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 12446,
+     "name": "Marvel Ultimate Collection / Complete Collection",
+     "primary_books_count": 19
+    }
+   }
+  },
+  {
+   "id": "16875",
+   "title": "Spider Man: The Secret Story Of Marvel's World Famous Wall Crawler",
+   "author_names": [
+    "Roger Stern"
+   ],
+   "release_year": 1980,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 3,
+   "genres": [
+    "Comics",
+    "Heroes",
+    "Fiction",
+    "Adventure",
+    "Young Adult",
+    " strips",
+    " etc",
+    "Science Fiction",
+    "Fantasy",
+    "Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Spider-Man: Hobgoblin Lives"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/3347687/b13408033fbda67eda05611a868aec4dfd20d9d4.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 83161,
+     "name": "Spider-Man: Hobgoblin Lives",
+     "primary_books_count": 1
+    }
+   }
+  },
+  {
+   "id": "2520277",
+   "title": "Spider Man: Chance Encounters",
+   "author_names": [
+    "David Michelinie",
+    "Todd McFarlane"
+   ],
+   "release_year": 1996,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 1,
+   "genres": [
+    "Graphic Novels",
+    "Science Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Spider-Man (1990)",
+    "The Amazing Spider-Man (1963-1998)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32814705/7b0b140cdb42c60be62d996c2fea073459cc1c07.jpeg"
+   },
+   "featured_series": {
+    "position": 13.0,
+    "series": {
+     "id": 17494,
+     "name": "Spider-Man (1990)",
+     "primary_books_count": 25
+    }
+   }
+  },
+  {
+   "id": "2446291",
+   "title": "Spider Man: Carnage",
+   "author_names": [
+    "David Michelinie",
+    "Mark Bagley"
+   ],
+   "release_year": 1993,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 1,
+   "genres": [
+    "Comics",
+    " strips",
+    " etc",
+    "Science Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [
+    "The Amazing Spider-Man (1963-1998)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/2575617/12174f0fad53ac227a06855514c6f097cee32dba.jpeg"
+   },
+   "featured_series": {
+    "position": 361.0,
+    "series": {
+     "id": 218362,
+     "name": "The Amazing Spider-Man (1963-1998)",
+     "primary_books_count": 6
+    }
+   }
+  },
+  {
+   "id": "2372682",
+   "title": "Spider Man 2: The Movie",
+   "author_names": [
+    "Roberto Aguirre-Sacasa",
+    "Ron Lim",
+    "Pat Olliffe"
+   ],
+   "release_year": 2004,
+   "rating": 4.0,
+   "ratings_count": 1,
+   "users_count": 1,
+   "genres": [
+    "Comics",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator"
+   ],
+   "series_names": [],
+   "image": {
+    "url": null
+   }
+  },
+  {
+   "id": "1757019",
+   "title": "Spider Man and Iron Man: Sabotage",
+   "author_names": [
+    "Pierce Askegren",
+    "Danny Fingeroth"
+   ],
+   "release_year": 1997,
+   "rating": 5.0,
+   "ratings_count": 1,
+   "users_count": 1,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Science Fiction",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Doom's Day",
+    "Marvel Berkley/Byron Preiss Productions Prose Novels"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/34408607/99b8b9d51351b67d9913fc00fc170f63597c6c94.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 33921,
+     "name": "Marvel Berkley/Byron Preiss Productions Prose Novels",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "1229648",
+   "title": "So I'm a Spider, So What? Manga, Vol. 1",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Tsukasa Kiryu"
+   ],
+   "release_year": 2017,
+   "rating": 4.142857142857143,
+   "ratings_count": 7,
+   "users_count": 24,
+   "genres": [
+    "Fantasy",
+    "Comics",
+    "Young Adult",
+    "Adventure",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Original Creator",
+    "Character Design",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31254688/f319483f62c7e9fee57394775c49121317875e58.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1639501",
+   "title": "So I'm a Spider, So What? Manga, Vol. 2",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2018,
+   "rating": 4.5,
+   "ratings_count": 2,
+   "users_count": 9,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31720305/5c5ffbd5bae816627b7d9926ea8fb7edf6f591c6.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "2508586",
+   "title": "The Amazing Spider-Man, Vol 8: Spider Man's First Hunt",
+   "author_names": [
+    "Zeb Wells",
+    "Patrick Gleason",
+    "Ed McGuiness"
+   ],
+   "release_year": 2024,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 1,
+   "genres": [
+    " strips",
+    " etc",
+    "Adventure",
+    "Science Fiction",
+    "Comics",
+    "Fantasy"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist",
+    "Penciller",
+    "Inker",
+    "Colorist",
+    "Letterer"
+   ],
+   "series_names": [
+    "The Amazing Spider-Man (2022) (Collected Editions)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32801384/044d59c42b1e6ca28c52edaceaba577fa638a330.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 52363,
+     "name": "The Amazing Spider-Man (2022) (Collected Editions)",
+     "primary_books_count": 5
+    }
+   }
+  },
+  {
+   "id": "1639500",
+   "title": "So I'm a Spider, So What? Manga, Vol. 7",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba"
+   ],
+   "release_year": 2019,
+   "rating": 3.5,
+   "ratings_count": 2,
+   "users_count": 8,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Science Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Visual Art",
+    "Author"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31720307/aa5d7db22590a65f9879f4b0727d6762ed01e51e.jpeg"
+   },
+   "featured_series": {
+    "position": 7.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1522991",
+   "title": "So I'm a Spider, So What? Manga, Vol. 8",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba"
+   ],
+   "release_year": 2020,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 7,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Young Adult Fiction",
+    "Literature"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31578500/0e7ee302-d725-4a87-85a4-9ff6f7e03992.jpg"
+   },
+   "featured_series": {
+    "position": 8.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1639503",
+   "title": "So I'm a Spider, So What? Manga, Vol. 9",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Tsukasa Kiryu"
+   ],
+   "release_year": 2020,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Imaginary wars and battles",
+    "Literature"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Artist",
+    "Original Creator",
+    "Character Design"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31720306/28db82e1-eb83-4ded-8e51-0aa665d5733c.jpg"
+   },
+   "featured_series": {
+    "position": 9.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1639502",
+   "title": "So I'm a Spider, So What? Manga, Vol. 11",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Tsukasa Kiryu"
+   ],
+   "release_year": 2022,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Comics",
+    " strips"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Visual Art",
+    "Author",
+    "Character Design"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/61806468/78e41c06e59e45f2fab4ab0789add58ecd63699b.jpeg"
+   },
+   "featured_series": {
+    "position": 11.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1522993",
+   "title": "So I'm a Spider, So What? Manga, Vol. 6",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2019,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Science Fiction"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31578503/2370cb665cbeb06d3276011bf014523fed4b5d08.jpeg"
+   },
+   "featured_series": {
+    "position": 6.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1522992",
+   "title": "So I'm a Spider, So What? Manga, Vol. 5",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2019,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31578502/4c1ce02f88b5c8577bc4034f4166ed03fb528315.jpeg"
+   },
+   "featured_series": {
+    "position": 5.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1522989",
+   "title": "So I'm a Spider, So What? Manga, Vol. 3",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2018,
+   "rating": 4.0,
+   "ratings_count": 1,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31578497/e369f74de07141d8ddf88b2e8177f1a411216545.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1522988",
+   "title": "So I'm a Spider, So What? Manga, Vol. 4",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2018,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 6,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Author",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31578496/42b3eaaab8a2f720ea6be1fd878f6b701399814d.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "1639499",
+   "title": "So I'm a Spider, So What? Manga, Vol. 10",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Tsukasa Kiryu"
+   ],
+   "release_year": 2021,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 5,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Adventure",
+    "Comics",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Visual Art",
+    "Original Creator",
+    "Character Design"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31720303/ea43b603-a74a-4a5e-b082-416eab19445e.jpg"
+   },
+   "featured_series": {
+    "position": 10.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "2062990",
+   "title": "So I'm a Spider, So What? Manga, Vol. 12",
+   "author_names": [
+    "Asahiro Kakashi",
+    "Okina Baba",
+    "Jennifer McKeon"
+   ],
+   "release_year": 2023,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 4,
+   "genres": [
+    "Demonology",
+    "Fantasy",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Illustrator",
+    "Original Creator",
+    "Translation",
+    "Adapter"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32247712/cb19a4b6-3fd5-4fa5-9887-e96c24f91761.jpg"
+   },
+   "featured_series": {
+    "position": 12.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "2053449",
+   "title": "So I'm a Spider, So What? Manga, Vol. 13",
+   "author_names": [
+    "Okina Baba",
+    "Asahiro Kakashi"
+   ],
+   "release_year": 2024,
+   "rating": 5.0,
+   "ratings_count": 1,
+   "users_count": 3,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32230780/9dc14a8f-5f19-47c6-9e3a-927e0c7d6abb.jpg"
+   },
+   "featured_series": {
+    "position": 13.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "2062981",
+   "title": "So I'm a Spider, So What? Manga, Vol. 14",
+   "author_names": [
+    "Okina Baba",
+    "Jenny McKeon"
+   ],
+   "release_year": 2024,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 2,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Science Fiction",
+    "Adventure",
+    "Young Adult"
+   ],
+   "tags": [],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32247703/3252e6ac-4426-46ae-aa6d-fe35cc02dce7.jpg"
+   },
+   "featured_series": {
+    "position": 14.0,
+    "series": {
+     "id": 25280,
+     "name": "So I'm a Spider, So What? (Manga)",
+     "primary_books_count": 14
+    }
+   }
+  },
+  {
+   "id": "925007",
+   "title": "So I'm a Spider, So What?, Vol. 3 (Light Novel)",
+   "author_names": [
+    "Okina Baba",
+    "Tsukasa Kiryu",
+    "Jenny McKeon"
+   ],
+   "release_year": 2016,
+   "rating": 4.329545454545454,
+   "ratings_count": 44,
+   "users_count": 108,
+   "genres": [
+    "Comics & Graphic Novels",
+    "Fantasy",
+    "Adventure",
+    "light-novels",
+    "Science Fiction And Fantasy",
+    "Isekai",
+    "Young Adult",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 10,
+   "compilation": false,
+   "has_audiobook": true,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Translator"
+   ],
+   "series_names": [
+    "So I'm a Spider, So What? Light Novel"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30949959/e0cdc7df-c675-468c-9430-92989df24f7f.jpg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 25281,
+     "name": "So I'm a Spider, So What? Light Novel",
+     "primary_books_count": 16
+    }
+   }
+  },
+  {
+   "id": "2068561",
+   "title": "Lycoris Recoil, Vol. 3",
+   "author_names": [
+    "Spider Lily",
+    "Yasunori Bizen",
+    "Kiki Piatkowska"
+   ],
+   "release_year": 2025,
+   "rating": 5.0,
+   "ratings_count": 1,
+   "users_count": 2,
+   "genres": [
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist",
+    "Translator",
+    "Letterer"
+   ],
+   "series_names": [
+    "Lycoris Recoil (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32254841/25a99d55dcc72eab3f378ccc279ca17a632208f7.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 148894,
+     "name": "Lycoris Recoil (Manga)",
+     "primary_books_count": 6
+    }
+   }
+  },
+  {
+   "id": "2068560",
+   "title": "Lycoris Recoil, Vol. 2",
+   "author_names": [
+    "Yasunori Bizen",
+    "Spider Lily",
+    "Kiki Piatkowska"
+   ],
+   "release_year": 2025,
+   "rating": 3.0,
+   "ratings_count": 1,
+   "users_count": 2,
+   "genres": [
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Artist",
+    "Author",
+    "Translator",
+    "Letterer"
+   ],
+   "series_names": [
+    "Lycoris Recoil (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32254838/2d999a78e6ad0670572163f3fe23c5fab349d60a.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 148894,
+     "name": "Lycoris Recoil (Manga)",
+     "primary_books_count": 6
+    }
+   }
+  },
+  {
+   "id": "2068562",
+   "title": "Lycoris Recoil, Vol. 4",
+   "author_names": [
+    "Spider Lily",
+    "Yasunori Bizen",
+    "Kiki Piatkowska"
+   ],
+   "release_year": 2025,
+   "rating": 0.0,
+   "ratings_count": 0,
+   "users_count": 1,
+   "genres": [
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist",
+    "Translator",
+    "Letterer"
+   ],
+   "series_names": [
+    "Lycoris Recoil (Manga)"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/32254843/41da94e3-e1f0-4a57-a01a-2da08e0dfda7.webp"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 148894,
+     "name": "Lycoris Recoil (Manga)",
+     "primary_books_count": 6
+    }
+   }
+  }
+ ],
+ "project hail mary": [
+  {
+   "id": "1182041",
+   "title": "Magical Girl Raising Project, Vol. 1",
+   "author_names": [
+    "Asari Endou",
+    "Pochi Edoya"
+   ],
+   "release_year": 2017,
+   "rating": 3.75,
+   "ratings_count": 8,
+   "users_count": 14,
+   "genres": [
+    "Fantasy",
+    "Young Adult",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Magic"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Artist"
+   ],
+   "series_names": [
+    "Magical Girl Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/34032391/d6edc5a03b2b62a618f32045773d1e59513ada0e.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 80786,
+     "name": "Magical Girl Raising Project",
+     "primary_books_count": 13
+    }
+   }
+  },
+  {
+   "id": "782046",
+   "title": "Neon Genesis Evangelion: The Shinji Ikari Raising Project Volume 1",
+   "author_names": [
+    "Osamu Takahashi",
+    "Michael Gombos"
+   ],
+   "release_year": 2006,
+   "rating": 3.227272727272728,
+   "ratings_count": 11,
+   "users_count": 14,
+   "genres": [
+    "Comics",
+    "Young Adult",
+    "Science Fiction",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "Neon Genesis Evangelion: The Shinji Ikari Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30785731/eb3000acee665eaf0f43904705b7e30dbecf374b.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 47322,
+     "name": "Neon Genesis Evangelion: The Shinji Ikari Raising Project",
+     "primary_books_count": 18
+    }
+   }
+  },
+  {
+   "id": "1514161",
+   "title": "The Marvels Project: Birth of The Super Heroes",
+   "author_names": [
+    "Ed Brubaker",
+    "Steve Epting"
+   ],
+   "release_year": 2010,
+   "rating": 3.333333333333333,
+   "ratings_count": 3,
+   "users_count": 8,
+   "genres": [
+    "Fantasy",
+    "Adventure",
+    "Science Fiction",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Illustrator"
+   ],
+   "series_names": [
+    "Marvels (Collected Editions)",
+    "The Marvels Project",
+    "Coleccionable Marvel Héroes"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31568536/60dea25ebd9824029e14296e5a925686f0d08caa.jpeg"
+   },
+   "featured_series": {
+    "position": null,
+    "series": {
+     "id": 15508,
+     "name": "Marvels (Collected Editions)",
+     "primary_books_count": 5
+    }
+   }
+  },
+  {
+   "id": "1661773",
+   "title": "Tsugumi Project, Tome 1",
+   "author_names": [
+    "Ippatu"
+   ],
+   "release_year": 2019,
+   "rating": 2.666666666666667,
+   "ratings_count": 3,
+   "users_count": 6,
+   "genres": [
+    "Science Fiction",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Tsugumi Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31748581/3dd18cd5c430b348cf92ddc1af45c3d977875863.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 147323,
+     "name": "Tsugumi Project",
+     "primary_books_count": 2
+    }
+   }
+  },
+  {
+   "id": "1128983",
+   "title": "Neon Genesis Evangelion: The Shinji Ikari Raising Project Volume 3",
+   "author_names": [
+    "Osamu Takahashi"
+   ],
+   "release_year": 2007,
+   "rating": 3.666666666666667,
+   "ratings_count": 3,
+   "users_count": 4,
+   "genres": [
+    "Young Adult",
+    "Science Fiction",
+    "Comics",
+    " etc",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Neon Genesis Evangelion: The Shinji Ikari Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31153036/f0fd0cc242f7d932b7152da125cbd4b2e70f2794.jpeg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 47322,
+     "name": "Neon Genesis Evangelion: The Shinji Ikari Raising Project",
+     "primary_books_count": 18
+    }
+   }
+  },
+  {
+   "id": "2174913",
+   "title": "Mermaid Project, episode 1",
+   "author_names": [
+    "Luiz Eduardo de Oliveira (Leo)",
+    "Fred Simon",
+    "Corine Jamar"
+   ],
+   "release_year": 2012,
+   "rating": 4.0,
+   "ratings_count": 1,
+   "users_count": 4,
+   "genres": [
+    "Comics",
+    "Science Fiction",
+    "Fantasy",
+    "Adventure"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Writer",
+    "Artist"
+   ],
+   "series_names": [
+    "Mermaid Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/1658836/d080f860ab5121c7cf9245683debaf32eaf31371.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 140756,
+     "name": "Mermaid Project",
+     "primary_books_count": 5
+    }
+   }
+  },
+  {
+   "id": "1129178",
+   "title": "Neon Genesis Evangelion: The Shinji Ikari Raising Project Volume 6",
+   "author_names": [
+    "Osamu Takahashi"
+   ],
+   "release_year": 2008,
+   "rating": 3.666666666666667,
+   "ratings_count": 3,
+   "users_count": 4,
+   "genres": [
+    "Science Fiction",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Neon Genesis Evangelion: The Shinji Ikari Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31153231/18f43079ede4a40c7b16ce00ee7a1da823921e6d.jpeg"
+   },
+   "featured_series": {
+    "position": 6.0,
+    "series": {
+     "id": 47322,
+     "name": "Neon Genesis Evangelion: The Shinji Ikari Raising Project",
+     "primary_books_count": 18
+    }
+   }
+  },
+  {
+   "id": "1128706",
+   "title": "Neon Genesis Evangelion: The Shinji Ikari Raising Project Volume 4",
+   "author_names": [
+    "Osamu Takahashi"
+   ],
+   "release_year": 2007,
+   "rating": 3.333333333333333,
+   "ratings_count": 3,
+   "users_count": 4,
+   "genres": [
+    "Young Adult",
+    "Science Fiction",
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Neon Genesis Evangelion: The Shinji Ikari Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31152759/36762aa676f3db69aed6b45e220d95f2c84ec9b6.jpeg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 47322,
+     "name": "Neon Genesis Evangelion: The Shinji Ikari Raising Project",
+     "primary_books_count": 18
+    }
+   }
+  },
+  {
+   "id": "2215158",
+   "title": "Project MK-Ultra: Sex, Drugs and the CIA",
+   "author_names": [
+    "Stewart Kenneth Moore"
+   ],
+   "release_year": 2021,
+   "rating": 5.0,
+   "ratings_count": 1,
+   "users_count": 3,
+   "genres": [
+    "Comics"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Adapter"
+   ],
+   "series_names": [
+    "Project MK-Ultra: Sex, Drugs and the CIA"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/1823759/bc25bca9a41d4e4d68f450cfc84aeab6c7b01adb.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 224926,
+     "name": "Project MK-Ultra: Sex, Drugs and the CIA",
+     "primary_books_count": 2
+    }
+   }
+  },
+  {
+   "id": "1658459",
+   "title": "Neon Genesis Evangelion: The Shinji Ikari Raising Project, Vol. 2",
+   "author_names": [
+    "Osamu Takahashi"
+   ],
+   "release_year": 2006,
+   "rating": 3.0,
+   "ratings_count": 2,
+   "users_count": 3,
+   "genres": [
+    "Young Adult",
+    "Science Fiction",
+    "Comics",
+    " strips",
+    "Comics & Graphic Novels"
+   ],
+   "tags": [],
+   "book_category_id": 1,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Neon Genesis Evangelion: The Shinji Ikari Raising Project"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/31744175/0fa80a51881c4bd374d47365efc0b40bbe4220cb.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 47322,
+     "name": "Neon Genesis Evangelion: The Shinji Ikari Raising Project",
+     "primary_books_count": 18
+    }
+   }
+  }
+ ],
+ "berserk": [
+  {
+   "id": "813620",
+   "title": "Berserk, Vol. 1",
+   "author_names": [
+    "Kentaro Miura"
+   ],
+   "release_year": 1990,
+   "rating": 4.26099706744868,
+   "ratings_count": 341,
+   "users_count": 798,
+   "genres": [
+    "Fantasy",
+    "Manga",
+    "Comics",
+    "Comics & Graphic Novels",
+    "Horror",
+    "Dark Fantasy",
+    "Classics",
+    "Adventure",
+    "Media Tie-In",
+    "Epic Fantasy"
+   ],
+   "tags": [
+    "Weak Character Development",
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "A mix driven",
+    "Character driven",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/editions/30823333/615fe078-1fae-4358-a880-8c15fa18f758.jpg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "470606",
+   "title": "Berserk, Vol. 2",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1991,
+   "rating": 4.21067415730337,
+   "ratings_count": 178,
+   "users_count": 384,
+   "genres": [
+    "Manga",
+    "Sword and Sorcery",
+    "Dark Fantasy",
+    "Epic Fantasy"
+   ],
+   "tags": [
+    "Unloveable Characters",
+    "Weak Character Development",
+    "Not Diverse Characters",
+    "Plot driven",
+    "A mix driven",
+    "Diverse Characters"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30391446/5bd85728-afdb-4e19-88e9-b45ad2689263.jpg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "908187",
+   "title": "Berserk, Vol. 3",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1991,
+   "rating": 4.341379310344828,
+   "ratings_count": 145,
+   "users_count": 336,
+   "genres": [
+    "Manga",
+    "Dark Fantasy",
+    "Epic Fantasy",
+    "Sword and Sorcery"
+   ],
+   "tags": [
+    "Not Diverse Characters",
+    "Unloveable Characters",
+    "A mix driven",
+    "Weak Character Development",
+    "Strong Character Development",
+    "Plot driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30508297/ed90b65c-1729-4818-8ace-13d59b0310c1.jpg"
+   },
+   "featured_series": {
+    "position": 3.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "908188",
+   "title": "Berserk, Vol. 4",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1992,
+   "rating": 4.434108527131783,
+   "ratings_count": 129,
+   "users_count": 303,
+   "genres": [
+    "Sword and Sorcery",
+    "Manga",
+    "Dark Fantasy",
+    "Epic Fantasy"
+   ],
+   "tags": [
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "Strong Character Development",
+    "A mix driven",
+    "Weak Character Development",
+    "Character driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30534550/670b4328-6d2c-4cd8-a439-baccd93badcf.jpg"
+   },
+   "featured_series": {
+    "position": 4.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "908184",
+   "title": "Berserk, Vol. 5",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1993,
+   "rating": 4.398305084745763,
+   "ratings_count": 118,
+   "users_count": 283,
+   "genres": [
+    "Adventure",
+    "Dark Fantasy",
+    "Epic Fantasy",
+    "Manga",
+    "Sword and Sorcery"
+   ],
+   "tags": [
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "A mix driven",
+    "Strong Character Development",
+    "Weak Character Development",
+    "Character driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30534549/fca2dcd3-1b8a-4baa-a7c0-d87eff386e28.jpg"
+   },
+   "featured_series": {
+    "position": 5.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "584889",
+   "title": "Berserk Deluxe Edition, Vol. 1",
+   "author_names": [
+    "Kentaro Miura",
+    "Jason DeAngelis"
+   ],
+   "release_year": 2019,
+   "rating": 4.361313868613139,
+   "ratings_count": 137,
+   "users_count": 266,
+   "genres": [
+    "Dark Fantasy",
+    "Manga"
+   ],
+   "tags": [
+    "Unloveable Characters",
+    "Not Diverse Characters",
+    "Weak Character Development",
+    "A mix driven",
+    "Plot driven",
+    "Character driven"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "Berserk Deluxe Edition",
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/external_data/33245308/d072504362a6604db551274ee324ffe5bdb322dd.jpeg"
+   },
+   "featured_series": {
+    "position": 1.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "908183",
+   "title": "Berserk, Vol. 7",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1994,
+   "rating": 4.464285714285714,
+   "ratings_count": 98,
+   "users_count": 256,
+   "genres": [
+    "Manga",
+    "Sword and Sorcery",
+    "Dark Fantasy",
+    "Epic Fantasy"
+   ],
+   "tags": [
+    "Not Diverse Characters",
+    "A mix driven",
+    "Unloveable Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30534548/fe32fae5-7129-4933-aa8a-0552adc4681c.jpg"
+   },
+   "featured_series": {
+    "position": 7.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "908181",
+   "title": "Berserk, Vol. 8",
+   "author_names": [
+    "Kentaro Miura",
+    "Kentaro Miura",
+    "Kentaro Miura"
+   ],
+   "release_year": 1994,
+   "rating": 4.554347826086956,
+   "ratings_count": 92,
+   "users_count": 242,
+   "genres": [
+    "Manga",
+    "Dark Fantasy",
+    "Epic Fantasy",
+    "Sword and Sorcery"
+   ],
+   "tags": [
+    "A mix driven",
+    "Not Diverse Characters",
+    "Unloveable Characters",
+    "Loveable Characters",
+    "Strong Character Development",
+    "Weak Character Development"
+   ],
+   "book_category_id": 4,
+   "compilation": false,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Illustrator",
+    "Cover Artist",
+    "Translator",
+    "Editor"
+   ],
+   "series_names": [
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30534547/ed7161d5-8825-4a10-b22a-402ff80e35ae.jpg"
+   },
+   "featured_series": {
+    "position": 8.0,
+    "series": {
+     "id": 3408,
+     "name": "Berserk",
+     "primary_books_count": 43
+    }
+   }
+  },
+  {
+   "id": "584888",
+   "title": "Berserk Deluxe Edition Volume 2",
+   "author_names": [
+    "Kentaro Miura",
+    "Jason DeAngelis",
+    "Duane Johnson"
+   ],
+   "release_year": 1992,
+   "rating": 4.50625,
+   "ratings_count": 80,
+   "users_count": 148,
+   "genres": [
+    "Dark Fantasy",
+    "Manga"
+   ],
+   "tags": [
+    "Not Diverse Characters",
+    "Strong Character Development",
+    "Loveable Characters",
+    "Plot driven",
+    "A mix driven"
+   ],
+   "book_category_id": 4,
+   "compilation": true,
+   "has_audiobook": false,
+   "contribution_types": [
+    "Author",
+    "Translator"
+   ],
+   "series_names": [
+    "Berserk Deluxe Edition",
+    "Berserk"
+   ],
+   "image": {
+    "url": "https://assets.hardcover.app/edition/30550650/6dc562f8d398e224668c973ba3daa97985e81c1f.jpeg"
+   },
+   "featured_series": {
+    "position": 2.0,
+    "series": {
+     "id": 29179,
+     "name": "Berserk Deluxe Edition",
+     "primary_books_count": 14
+    }
+   }
+  }
+ ]
+}

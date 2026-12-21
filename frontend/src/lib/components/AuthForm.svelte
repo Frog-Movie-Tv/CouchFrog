@@ -166,6 +166,7 @@
 					type="email"
 					bind:value={email}
 					autocomplete="email"
+					placeholder="you@example.com"
 					required
 					autocapitalize="off"
 					spellcheck="false"
@@ -176,14 +177,7 @@
 
 		{#if !forgetting}
 			<div class="field">
-				<span class="label-row">
-					<label for="auth-password">Password</label>
-					{#if mode === 'in'}
-						<button type="button" class="link quiet" onclick={() => forget(true)}
-							>Forgot password?</button
-						>
-					{/if}
-				</span>
+				<label for="auth-password">Password</label>
 				<div class="secret">
 					<input
 						id="auth-password"
@@ -191,6 +185,7 @@
 						type={reveal ? 'text' : 'password'}
 						bind:value={password}
 						autocomplete={choosing ? 'new-password' : 'current-password'}
+						placeholder={choosing ? 'Choose a password' : undefined}
 						required
 						minlength={choosing ? 8 : undefined}
 					/>
@@ -205,7 +200,10 @@
 						<span class="unseen">{reveal ? 'Hide password' : 'Show password'}</span>
 					</button>
 				</div>
-				{#if choosing}<small class="faint">At least 8 characters.</small>{/if}
+				<!-- The rule, said while a password is still too short for it. -->
+				{#if choosing && password.length > 0 && password.length < 8}
+					<small class="faint">At least 8 characters.</small>
+				{/if}
 			</div>
 
 			{#if mode !== 'setup'}
@@ -234,7 +232,7 @@
 	{/if}
 
 	{#if !forgetting || (!asked && session.status?.mail)}
-		<button class="btn primary wide" type="submit" disabled={busy}>
+		<button class="btn primary large wide" type="submit" disabled={busy}>
 			{busy
 				? 'Working…'
 				: forgetting
@@ -248,20 +246,21 @@
 	{/if}
 
 	{#if forgetting}
-		<button class="btn ghost wide" type="button" onclick={() => forget(false)}
-			>Back to sign in</button
-		>
+		<button class="link under" type="button" onclick={() => forget(false)}>Back to sign in</button>
 	{:else if askCode}
 		<button
-			class="btn ghost wide"
+			class="link under"
 			type="button"
 			onclick={() => {
 				askCode = false;
 				error = null;
 			}}>Back</button
 		>
+	{:else if mode === 'in'}
+		<button type="button" class="link under" onclick={() => forget(true)}>Forgot password?</button>
 	{:else if mode === 'up'}
 		<p class="faint small">
+			{#if session.status?.mail}We send one link to confirm the address.{/if}
 			By creating an account you agree to the <a href="/terms">Terms</a> and the
 			<a href="/privacy">Privacy policy</a>.
 		</p>
@@ -289,19 +288,41 @@
 		gap: 16px;
 	}
 
+	/* The frame's field: its name at 13 over a 46px box a shade lighter
+	   than the panel it stands in. */
+	.field > span,
+	.field > label {
+		color: var(--text-dim);
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 16px;
+	}
+
+	.auth .input {
+		min-height: 46px;
+		border-color: color-mix(in srgb, var(--text) 12%, transparent);
+		background: var(--bg-elev-2);
+	}
+
+	.auth .input:focus {
+		border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+	}
+
+	.auth .input::placeholder {
+		color: var(--text-faint);
+	}
+
 	.wide {
 		width: 100%;
-		padding: 12px;
-		margin-top: 4px;
 	}
 
 	.notice {
 		margin: 0;
 		padding: 10px 13px;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		background: var(--bg-elev-2);
 		border: 1px solid var(--line-strong);
-		font-size: 0.84rem;
+		font-size: 0.8125rem;
 	}
 
 	.notice.error {
@@ -324,18 +345,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.label-row {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.label-row .quiet {
-		font-size: 0.8rem;
-		font-weight: 500;
-	}
-
 	.secret {
 		position: relative;
 		display: block;
@@ -349,14 +358,14 @@
 	.reveal {
 		position: absolute;
 		top: 50%;
-		right: 6px;
+		right: 7px;
 		transform: translateY(-50%);
 		display: grid;
 		place-items: center;
 		width: 32px;
 		height: 32px;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: 10px;
 		background: none;
 		color: var(--text-faint);
 		cursor: pointer;
@@ -376,34 +385,45 @@
 		white-space: nowrap;
 	}
 
+	.field small,
+	.hint {
+		font-size: 0.75rem;
+	}
+
 	.hint {
 		margin: -6px 0 0;
-		font-size: 0.8rem;
 	}
 
 	.remember {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		font-size: 0.86rem;
+		font-size: 0.8125rem;
 		color: var(--text-dim);
+	}
+
+	.remember input {
+		accent-color: var(--fill);
 	}
 
 	.small {
 		margin: 0;
-		font-size: 0.78rem;
+		font-size: 0.75rem;
+		line-height: 1.45;
 		text-align: center;
 	}
 
-	/* The frog's own green, never a browser's link blue. */
 	.small a {
-		color: var(--brand-frog);
+		color: var(--text-dim);
 		text-decoration: underline;
 	}
 
+	/* The other way in, under a hairline. */
 	.switch {
 		margin: 0;
-		font-size: 0.86rem;
+		padding-top: 16px;
+		border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+		font-size: 0.875rem;
 		text-align: center;
 	}
 
@@ -411,7 +431,7 @@
 		border: 0;
 		padding: 0;
 		background: none;
-		color: var(--brand-frog);
+		color: var(--accent);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -419,5 +439,12 @@
 
 	.link:hover {
 		text-decoration: underline;
+	}
+
+	/* A second action, in words under the button. */
+	.under {
+		align-self: center;
+		font-size: 0.8125rem;
+		line-height: 16px;
 	}
 </style>

@@ -1,0 +1,889 @@
+{
+ "series": [
+  {
+   "id": 3408,
+   "name": "Berserk",
+   "author": {
+    "name": "Kentaro Miura"
+   },
+   "books": [
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1",
+     "book": {
+      "id": 813620,
+      "title": "Berserk, Vol. 1",
+      "release_year": 1990,
+      "users_count": 798,
+      "ratings_count": 341,
+      "rating": 4.26099706744868,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/editions/30823333/615fe078-1fae-4358-a880-8c15fa18f758.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-3",
+     "book": {
+      "id": 584889,
+      "title": "Berserk Deluxe Edition, Vol. 1",
+      "release_year": 2019,
+      "users_count": 266,
+      "ratings_count": 137,
+      "rating": 4.361313868613139,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/33245308/d072504362a6604db551274ee324ffe5bdb322dd.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Jason DeAngelis"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-2",
+     "book": {
+      "id": 1216859,
+      "title": "Maximum Berserk 1",
+      "release_year": 2016,
+      "users_count": 19,
+      "ratings_count": 11,
+      "rating": 4.454545454545454,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31241934/5622da801273e38c5a10da059cb0baa499d38c0d.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Writer"
+       },
+       {
+        "author": {
+         "name": "Marc Bernabé"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-2",
+     "book": {
+      "id": 852789,
+      "title": "Berserk Max Band 1",
+      "release_year": 2006,
+      "users_count": 5,
+      "ratings_count": 3,
+      "rating": 3.3333333333333335,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/30868070/bbdab045740c5105458efadcd3991f78acafaca4.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Jon Schmitt-Weigand"
+        },
+        "contribution": "Translator"
+       },
+       {
+        "author": {
+         "name": "John Schmitt-Weigand"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 2,
+     "compilation": false,
+     "details": "2",
+     "book": {
+      "id": 470606,
+      "title": "Berserk, Vol. 2",
+      "release_year": 1991,
+      "users_count": 384,
+      "ratings_count": 178,
+      "rating": 4.21067415730337,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/30391446/5bd85728-afdb-4e19-88e9-b45ad2689263.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Illustrator"
+       },
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Cover Artist"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": false,
+     "details": "3",
+     "book": {
+      "id": 908187,
+      "title": "Berserk, Vol. 3",
+      "release_year": 1991,
+      "users_count": 336,
+      "ratings_count": 145,
+      "rating": 4.341379310344828,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/30508297/ed90b65c-1729-4818-8ace-13d59b0310c1.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Illustrator"
+       },
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Cover Artist"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": true,
+     "details": "3-4",
+     "book": {
+      "id": 1216857,
+      "title": "Maximum Berserk 2",
+      "release_year": 2023,
+      "users_count": 10,
+      "ratings_count": 7,
+      "rating": 4.857142857142857,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/60374024/05d150bb40d2707c67e41f3779900c12653ffb7a.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Writer"
+       },
+       {
+        "author": {
+         "name": "Marc Bernabé"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 5194,
+   "name": "Invincible (Collected Editions)",
+   "author": {
+    "name": "Robert Kirkman"
+   },
+   "books": [
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-9",
+     "book": {
+      "id": 1049200,
+      "title": "Invincible, Compendium Vol. 1",
+      "release_year": 2003,
+      "users_count": 263,
+      "ratings_count": 138,
+      "rating": 4.416666666666667,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31070291/f37bbdaf-a839-40ab-9032-a9317f0373cc.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Artist"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Artist"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1",
+     "book": {
+      "id": 476461,
+      "title": "Invincible, Vol. 1: Family Matters",
+      "release_year": 2003,
+      "users_count": 232,
+      "ratings_count": 119,
+      "rating": 3.857142857142857,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/28463633/bb434d9d85db63aef3c2dbb760b42158e431fcb2.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Illustrator"
+       },
+       {
+        "author": {
+         "name": "Aubrey Sitterson"
+        },
+        "contribution": "Editor"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1-4",
+     "book": {
+      "id": 1567888,
+      "title": "Invincible omnibus., Vol. 1",
+      "release_year": null,
+      "users_count": 10,
+      "ratings_count": 6,
+      "rating": 4.583333333333333,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31633123/b161966e80b6bf31923c699b7c184e37eb02db4b.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Illustrator"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Illustrator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1-3",
+     "book": {
+      "id": 1348155,
+      "title": "Invencible: Ultimate Collection, Volumen 1",
+      "release_year": 2005,
+      "users_count": 7,
+      "ratings_count": 3,
+      "rating": 4.0,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31373129/11f0740f23f7c324c2159e1a8fcd54c5b0f579e9.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Drawings"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Drawings"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1-5",
+     "book": {
+      "id": 1567892,
+      "title": "The Complete Invincible Library, Volume 1",
+      "release_year": 2007,
+      "users_count": 3,
+      "ratings_count": 2,
+      "rating": 4.0,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31633127/4974eb1c8d6fc5de4159c4cd8cf3e4eb091753df.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Bill Crabtree"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 2,
+     "compilation": false,
+     "details": null,
+     "book": {
+      "id": 1807432,
+      "title": "Invincible, Vol. 2: Eight Is Enough",
+      "release_year": 2003,
+      "users_count": 94,
+      "ratings_count": 43,
+      "rating": 3.895348837209302,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/54350/215e02cba8ac9b8efd396c9fcc27b04164021918.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Artist"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Artist"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": false,
+     "details": "3",
+     "book": {
+      "id": 550441,
+      "title": "Invincible, Vol. 3: Perfect Strangers",
+      "release_year": 2003,
+      "users_count": 107,
+      "ratings_count": 53,
+      "rating": 4.235849056603773,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/60180524/c91a911ed653b1cb23c3669cb708c5ce99c4aa72.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Robert Kirkman"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Ryan Ottley"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Cory Walker"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 7414,
+   "name": "Vagabond",
+   "author": {
+    "name": "Takehiko Inoue"
+   },
+   "books": [
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1",
+     "book": {
+      "id": 445213,
+      "title": "Vagabond, Vol. 1",
+      "release_year": 1999,
+      "users_count": 282,
+      "ratings_count": 102,
+      "rating": 4.426470588235294,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/26253772/b380ec61-4dae-4d8e-a273-7423392a0c59.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Eiji Yoshikawa"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Yuki Oniki"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-3",
+     "book": {
+      "id": 2111696,
+      "title": "Vagabond (Omnibus), Vol. 1",
+      "release_year": 2008,
+      "users_count": 79,
+      "ratings_count": 27,
+      "rating": 4.37037037037037,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/32211857/08c168f5-8b3c-4eff-80ea-87d3a4eb191a.jpg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-2",
+     "book": {
+      "id": 3096036,
+      "title": "Vagabond (2-in-1 Omnibus), Vol. 1",
+      "release_year": 2024,
+      "users_count": 2,
+      "ratings_count": 0,
+      "rating": null,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/4604753/fb57ac19b9abbd4728cbda152d29332264dcd413.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Holger Hermann Haupt"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 2,
+     "compilation": false,
+     "details": "2",
+     "book": {
+      "id": 1132037,
+      "title": "Vagabond, Vol. 2",
+      "release_year": 1999,
+      "users_count": 44,
+      "ratings_count": 17,
+      "rating": 4.5588235294117645,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/856673/258ff3dc02ce5efad89073e5c1693f1f7f94685a.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": false,
+     "details": "3",
+     "book": {
+      "id": 1882674,
+      "title": "Vagabond, Vol. 3",
+      "release_year": 1999,
+      "users_count": 65,
+      "ratings_count": 27,
+      "rating": 4.592592592592593,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31744514/e684bb86a17ea2c6454297169a6a750268a50af7.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": true,
+     "details": "5-6",
+     "book": {
+      "id": 3096039,
+      "title": "Vagabond (2-in-1 Omnibus), Vol. 3",
+      "release_year": 2025,
+      "users_count": 1,
+      "ratings_count": 0,
+      "rating": null,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/4606141/625a2f1c3efbb63129434a795a8223095e865236.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Holger Hermann Haupt"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": true,
+     "details": "3-4",
+     "book": {
+      "id": 3096037,
+      "title": "Vagabond (2-in-1 Omnibus), Vol. 2",
+      "release_year": 2024,
+      "users_count": 1,
+      "ratings_count": 0,
+      "rating": null,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/4606113/3d24f07c54b8b804b32f6a1f9d44a20728dd0e9b.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Holger Hermann Haupt"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 29179,
+   "name": "Berserk Deluxe Edition",
+   "author": {
+    "name": "Kentaro Miura"
+   },
+   "books": [
+    {
+     "position": 1,
+     "compilation": false,
+     "details": "1",
+     "book": {
+      "id": 584889,
+      "title": "Berserk Deluxe Edition, Vol. 1",
+      "release_year": 2019,
+      "users_count": 266,
+      "ratings_count": 137,
+      "rating": 4.361313868613139,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/33245308/d072504362a6604db551274ee324ffe5bdb322dd.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Jason DeAngelis"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-11",
+     "book": {
+      "id": 2098014,
+      "title": "Berserk Deluxe Books 1-11",
+      "release_year": 2022,
+      "users_count": 2,
+      "ratings_count": 1,
+      "rating": 5.0,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/32291967/ef64f0c8859aec5c0fd2e0e81933918bb4a49384.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 1,
+     "compilation": true,
+     "details": "1-9",
+     "book": {
+      "id": 1626854,
+      "title": "Berserk Deluxe Edition Series",
+      "release_year": 2020,
+      "users_count": 1,
+      "ratings_count": 1,
+      "rating": 5.0,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/31704962/26ae76eac0ecad533cf4f048857fefa328e12cf3.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    },
+    {
+     "position": 2,
+     "compilation": false,
+     "details": "2",
+     "book": {
+      "id": 584888,
+      "title": "Berserk Deluxe Edition Volume 2",
+      "release_year": 1992,
+      "users_count": 148,
+      "ratings_count": 80,
+      "rating": 4.50625,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/edition/30550650/6dc562f8d398e224668c973ba3daa97985e81c1f.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Jason DeAngelis"
+        },
+        "contribution": "Translator"
+       },
+       {
+        "author": {
+         "name": "Duane Johnson"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    },
+    {
+     "position": 3,
+     "compilation": false,
+     "details": "3",
+     "book": {
+      "id": 665471,
+      "title": "Berserk Deluxe Edition Volume 3",
+      "release_year": 1994,
+      "users_count": 122,
+      "ratings_count": 59,
+      "rating": 4.694915254237288,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/46436382/8d287327e19707c4850f175b1a43d7a953bccb7d.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Kentaro Miura"
+        },
+        "contribution": "Author"
+       },
+       {
+        "author": {
+         "name": "Duane Johnson"
+        },
+        "contribution": "Translator"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 306565,
+   "name": "Vagabond VIZBIG Omnibus Edition",
+   "author": {
+    "name": "Takehiko Inoue"
+   },
+   "books": [
+    {
+     "position": 7,
+     "compilation": false,
+     "details": "7",
+     "book": {
+      "id": 2982369,
+      "title": "[Vagabond, Vol. 7 (VIZBIG Edition)] [By: Inoue, Takehiko]",
+      "release_year": 2005,
+      "users_count": 1,
+      "ratings_count": 1,
+      "rating": 4.0,
+      "cached_image": {
+       "url": "https://assets.hardcover.app/external_data/4297164/490592efba1315b26936ec068bca2c42b18348d6.jpeg"
+      },
+      "cached_contributors": [
+       {
+        "author": {
+         "name": "Takehiko Inoue"
+        },
+        "contribution": "Author"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

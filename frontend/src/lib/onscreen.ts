@@ -1,5 +1,25 @@
-/** Phones draw menus as sheets from the bottom instead; see each menu's CSS. */
+/** A phone: forms and large panels are sheets from the bottom there (see
+ *  each one's CSS). Small choices (a menu, a list, a score, a day, a shelf)
+ *  open beside what was pressed on a phone too, since 2026-12-20. */
 export const SHEET_QUERY = '(max-width: 600px)';
+
+/**
+ * The part of the screen a pop-up may use: under the top bar and over the
+ * phone's tab bar, less `pad`, with the on-screen keyboard taken off the
+ * foot. Both bars are fixed and frosted, and a menu drawn over one read as
+ * part of it.
+ */
+export function screenRoom(pad = 8): { head: number; foot: number } {
+	const view = window.visualViewport?.height ?? window.innerHeight;
+	// Drawn at all (`offsetParent` is null for a fixed bar, so it cannot say).
+	const drawn = (el: HTMLElement | null): el is HTMLElement =>
+		!!el && el.getClientRects().length > 0;
+	const tabs = document.querySelector<HTMLElement>("nav.tabs[aria-label='Sections']");
+	const bar = document.querySelector<HTMLElement>('header.bar');
+	const tabTop = drawn(tabs) ? tabs.getBoundingClientRect().top : view;
+	const barFoot = drawn(bar) ? bar.getBoundingClientRect().bottom : 0;
+	return { head: Math.max(0, barFoot) + pad, foot: Math.min(view, tabTop) - pad };
+}
 
 /**
  * Keeps a menu inside the window: moved sideways when it would run off an
@@ -43,39 +63,54 @@ export function onScreen(node: HTMLElement, sheet = true) {
  * long list scrolls inside the window instead of running off it. It follows
  * the button through scrolling, and is never narrower than the button. For a
  * panel moved out of its container with `portal`, since a pane with
- * `overflow: hidden` cuts off anything drawn inside it; on a phone it is left
- * to its sheet CSS.
+ * `overflow: hidden` cuts off anything drawn inside it. On a phone as well
+ * (a shelf picker and a day picker were sheets there until 2026-12-20),
+ * between the top bar and the tab bar; `{ anchor, sheet: true }` leaves a
+ * panel to its sheet CSS on a phone instead.
  */
-export function anchorTo(node: HTMLElement, anchor: HTMLElement | undefined) {
+export function anchorTo(
+	node: HTMLElement,
+	given: HTMLElement | undefined | { anchor: HTMLElement | undefined; sheet?: boolean }
+) {
 	const pad = 8;
 	const gap = 8;
+	const read = (g: typeof given) =>
+		g && 'anchor' in g ? g : { anchor: g as HTMLElement | undefined, sheet: false };
+	let { anchor, sheet } = read(given);
+	// A button that is not drawn has no place of its own: a phone keeps a
+	// title's shelf button behind its "…" menu, and the list then opens
+	// beside the row pressed there. Read once, so a press inside the list
+	// never moves it.
+	const pressedAt = lastPress();
 	const place = () => {
 		node.style.maxHeight = '';
-		if (!anchor || window.matchMedia(SHEET_QUERY).matches) {
+		const own = anchor?.getBoundingClientRect();
+		const a = own && (own.width || own.height) ? own : pressedAt;
+		if (!a || (sheet && window.matchMedia(SHEET_QUERY).matches)) {
 			node.style.left = '';
 			node.style.top = '';
 			node.style.minWidth = '';
 			return;
 		}
-		const a = anchor.getBoundingClientRect();
-		node.style.minWidth = `${Math.round(a.width)}px`;
+		node.style.minWidth = `${Math.round(Math.min(a.width, window.innerWidth - 2 * pad))}px`;
 		const r = node.getBoundingClientRect();
 		const left = Math.min(
 			Math.max(pad, a.right - r.width),
 			Math.max(pad, window.innerWidth - pad - r.width)
 		);
-		const below = window.innerHeight - pad - (a.bottom + gap);
-		const above = a.top - gap - pad;
+		const { head, foot } = screenRoom(pad);
+		const below = foot - (a.bottom + gap);
+		const above = a.top - gap - head;
 		let height = r.height;
 		let top = a.bottom + gap;
 		if (height > below) {
 			if (height <= above) {
 				top = a.top - gap - height;
 			} else if (above > below) {
-				height = above;
-				top = pad;
+				height = Math.max(above, 120);
+				top = head;
 			} else {
-				height = below;
+				height = Math.max(below, 120);
 			}
 			if (height < r.height) node.style.maxHeight = `${Math.floor(height)}px`;
 		}
@@ -87,14 +122,85 @@ export function anchorTo(node: HTMLElement, anchor: HTMLElement | undefined) {
 	window.addEventListener('resize', place);
 	window.addEventListener('scroll', place, true);
 	return {
-		update(next: HTMLElement | undefined) {
-			anchor = next;
+		update(next: typeof given) {
+			({ anchor, sheet } = read(next));
 			place();
 		},
 		destroy() {
 			cancelAnimationFrame(frame);
 			window.removeEventListener('resize', place);
 			window.removeEventListener('scroll', place, true);
+		}
+	};
+}
+
+/*
+ * What was pressed last, for a question that opens with no button of its
+ * own to stand beside ("When did you watch this?" comes from a tick, a
+ * menu's row, a card's button). Kept as the box it had when pressed: a
+ * menu's row is gone by the time its question opens.
+ */
+let pressed: { box: DOMRect; at: number } | null = null;
+if (typeof window !== 'undefined') {
+	const note = (e: Event) => {
+		const hit = e.target instanceof Element ? e.target : null;
+		const el = hit?.closest('button, a, [role^="menuitem"], [role="button"], label') ?? hit;
+		if (el) pressed = { box: el.getBoundingClientRect(), at: performance.now() };
+	};
+	window.addEventListener('pointerdown', note, { capture: true, passive: true });
+	// A key press on a focused button is a press as well.
+	window.addEventListener(
+		'keydown',
+		(e) => {
+			if (e.key === 'Enter' || e.key === ' ') note(e);
+		},
+		{ capture: true, passive: true }
+	);
+}
+
+/** How long a press still says where a question belongs. */
+const PRESS_LASTS_MS = 4000;
+
+/** The box of what was pressed just now, or nothing after a while. */
+function lastPress(): DOMRect | null {
+	return pressed && performance.now() - pressed.at < PRESS_LASTS_MS ? pressed.box : null;
+}
+
+/**
+ * Places a `position: fixed` card beside what was pressed just before it
+ * opened: under it, left edges lined up, above it when there is no room
+ * below, and always between the top bar and the phone's tab bar. With no
+ * recent press it is left where its CSS puts it (the middle of the screen).
+ * It stays where it opened: the page under it cannot scroll, and what was
+ * pressed may be gone.
+ */
+export function besidePress(node: HTMLElement) {
+	const from = lastPress();
+	if (!from) return {};
+	const pad = 8;
+	const gap = 8;
+	const place = () => {
+		const { head, foot } = screenRoom(pad);
+		node.style.inset = 'auto';
+		node.style.margin = '0';
+		node.style.maxHeight = `${Math.floor(foot - head)}px`;
+		const r = node.getBoundingClientRect();
+		const left = Math.min(Math.max(pad, from.left), Math.max(pad, innerWidth - pad - r.width));
+		let top = from.bottom + gap;
+		if (top + r.height > foot) top = from.top - gap - r.height;
+		top = Math.min(Math.max(head, top), Math.max(head, foot - r.height));
+		node.style.left = `${Math.round(left)}px`;
+		node.style.top = `${Math.round(top)}px`;
+	};
+	place();
+	// Its own height changes (a day picker opens inside it): keep it on screen.
+	const watch = new ResizeObserver(place);
+	watch.observe(node);
+	window.addEventListener('resize', place);
+	return {
+		destroy() {
+			watch.disconnect();
+			window.removeEventListener('resize', place);
 		}
 	};
 }
@@ -122,16 +228,7 @@ export function dropFrom(
 	const place = () => {
 		if (!anchor) return;
 		const a = anchor.getBoundingClientRect();
-		const view = window.visualViewport?.height ?? window.innerHeight;
-		const tabs = document.querySelector<HTMLElement>("nav.tabs[aria-label='Sections']");
-		// Drawn at all (`offsetParent` is null for a fixed bar, so it cannot say).
-		const drawn = (el: HTMLElement | null): el is HTMLElement =>
-			!!el && el.getClientRects().length > 0;
-		const tabTop = drawn(tabs) ? tabs.getBoundingClientRect().top : view;
-		const foot = Math.min(view, tabTop) - pad;
-		const bar = document.querySelector<HTMLElement>('header.bar');
-		const barFoot = drawn(bar) ? bar.getBoundingClientRect().bottom : 0;
-		const head = Math.max(0, barFoot) + pad;
+		const { head, foot } = screenRoom(pad);
 		if (a.top < head - pad || a.bottom > foot + pad) {
 			away?.();
 			return;

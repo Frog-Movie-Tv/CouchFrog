@@ -40,6 +40,43 @@
 		/>
 		<!-- The mark, until the app draws: the layout takes it away. -->
 		<style>
+			/* The mark while something loads, a green arc circling it. One
+			   element: the server reads the mark up to its first closing
+			   div (seo.rs). Spinner.svelte wears the same class. Where
+			   @property is unknown the arc stands still. */
+			@property --turn {
+				syntax: '<angle>';
+				inherits: false;
+				initial-value: 0deg;
+			}
+			.loading-mark {
+				box-sizing: border-box;
+				width: 64px;
+				height: 64px;
+				padding: 10px;
+				border: 3px solid transparent;
+				border-radius: 50%;
+				--arc: var(--brand-frog, #6cc46b);
+				background:
+					linear-gradient(var(--bg, #05060b), var(--bg, #05060b)) padding-box,
+					conic-gradient(
+							from var(--turn),
+							color-mix(in srgb, var(--arc) 16%, transparent) 0 55%,
+							var(--arc)
+						)
+						border-box;
+				animation: loading-turn 1s linear infinite;
+			}
+			@keyframes loading-turn {
+				to {
+					--turn: 360deg;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.loading-mark {
+					animation: none;
+				}
+			}
 			#splash {
 				position: fixed;
 				inset: 0;
@@ -130,7 +167,9 @@
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
-		<div id="splash" aria-hidden="true"><img src="/icon.svg" width="64" height="64" alt="" /></div>
+		<div id="splash" aria-hidden="true">
+			<img class="loading-mark" src="/icon.svg" width="64" height="64" alt="" />
+		</div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

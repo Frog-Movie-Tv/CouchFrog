@@ -22,11 +22,52 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   the badge itself.
 - **Trending manga and books.** Search opens Manga with what is trending on AniList and Books with what
   readers picked up this week, each with its top ten.
+- **A phone app of its own.** Five tabs: Home, Search, Library, Calendar
+  and You. Search keeps its field at your thumb, a title keeps its buttons
+  in reach as you scroll, and the library is a list you can tick from.
+- **Shelves face out.** Every shelf shows its covers, what is next on it
+  and how much is left, with Seen one press away.
+- **Before and next.** A film or show that is part of a series says what
+  comes before it, whether you have seen it, and what comes next and when.
+- **Comics.** Search has a Comics tab for collected editions and graphic
+  novels, a series in reading order.
+- **Manga by the volume.** A manga's page lists its volumes with their
+  covers, and its deluxe and omnibus editions in rows of their own.
+- **A new look on every page.** Each page opens with its name, chips to
+  narrow it and panels for the detail, drawn for a computer and for a phone.
 
 ### Improvements
 
 - An Opening Night badge can be earned for as long as the film is in
   cinemas.
+- The whole watch order is a page: every part in order, Seen it on each
+  film, and what it comes from beside it.
+- A person's page says how many of their titles you have seen, with chips
+  for acting, crew and what is in your library. A studio's says the same.
+- People are cards with Follow on each, and chips for whom you follow and
+  who follows you.
+- Notifications have chips for Unread and For you, and the switches for
+  what you are told stand beside the list.
+- Compare is a page of its own: your taste match, what you both have from
+  the biggest difference down, and their titles to add in one press.
+- A profile shows pinned and recent titles beside its figures, favourite
+  genres and badges.
+- Rate your library deals posters, with its keys listed beside the deck.
+- Search has its sort beside the field, and its kinds are chips.
+- Import shows each source as a card.
+- More like this has chips for films and shows.
+- A profile's badges have chips for held and still to come.
+- A new loading mark.
+- Settings groups its choices in panels, and Administration shows people,
+  reports and the server side by side.
+- The library's filters pick a kind with chips and favourites with a
+  switch, and say how many titles they leave.
+- Add to shelf says how many titles each shelf holds.
+- Recommend is in a title's "…" menu.
+- Recommend has its note ready under the names, and its button says how
+  many it goes to.
+- On a phone, New shelf, Recommend and a report rise from the foot of the
+  screen.
 - Top 10 this week stands every poster on one line, and the 10 is easier to
   read.
 - People, Characters and Studios appear in Search once you type a name.
@@ -37,6 +78,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The library's sort menu holds its order too, and its statuses and New
   episodes stand in one row over the search.
 - An event on Home says where it opens as a quiet label.
+- Library, Bookshelf and Shelves are one place, with a switch over them.
+- On a phone a menu, a score, a date and a shelf list open beside what you
+  pressed, and a note or a badge rises clear of the buttons at the foot.
+- Continue watching on a phone is a compact list with a tick on each row.
+- An event taken away can be put back from the Events page.
 - On a phone, the library's filters fit in half the screen, and a title's
   Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the
@@ -54,8 +100,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   open.
 - A profile's Library and Bookshelf tabs keep your place on a phone.
 - The transparency slider in Settings holds still while you drag it.
-- The phone's More menu and the badge card sit clear of the install tip and
-  the tab bar.
+- The badge card sits clear of the install tip and the tab bar.
 - Pressing Next episode before the new one starts playing no longer logs
   it as watched in the browser extension.
 - **A book search lists the books people read.** A series' name lists its

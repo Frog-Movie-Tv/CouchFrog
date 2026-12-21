@@ -3,16 +3,19 @@
 	import { afterNavigate } from '$app/navigation';
 	import { backCloses } from '#lib/layers.svelte';
 	import { menu, type MenuEntry, type MenuItem } from '#lib/menu.svelte';
-	import { SHEET_QUERY } from '#lib/onscreen';
+	import { SHEET_QUERY, screenRoom } from '#lib/onscreen';
 	import Icon from './Icon.svelte';
 
 	/*
-	 * The one context menu, drawn where `menu.open` says. On a computer it
-	 * opens at the pointer and is kept on screen; on a phone, or after a hold
-	 * on any touch screen, it is a sheet along the bottom. A choice that has
-	 * choices of its own opens beside it on a computer, as soon as the pointer
-	 * rests on it; on a sheet it opens as a second level in the same place,
-	 * with a way back.
+	 * The one context menu, drawn where `menu.open` says: at the pointer, or
+	 * beside what was pressed or held, on a phone as on a computer, and kept
+	 * on screen between the top bar and the phone's tab bar. It was a sheet
+	 * along the bottom on a phone until 2026-12-20; the owners chose small
+	 * choices beside the thing they belong to, and sheets only for forms. A
+	 * choice that has choices of its own opens beside it on a computer, as
+	 * soon as the pointer rests on it; on a phone or after a hold (`stacked`)
+	 * it opens as a second level in the same place, with a way back, since a
+	 * finger cannot hover and a phone has no room beside.
 	 */
 
 	/** One level: what it is called, and its entries, or null while they load. */
@@ -23,7 +26,7 @@
 
 	let levels = $state<Level[]>([]);
 	let busy = $state(false);
-	let sheet = $state(false);
+	let stacked = $state(false);
 	/** Where the page stood when the menu opened: a scroll since is a change of mind. */
 	let scrolledFrom = 0;
 	let panel: HTMLDivElement | undefined = $state();
@@ -58,7 +61,7 @@
 			busy = false;
 			return;
 		}
-		sheet = now.touch || matchMedia(SHEET_QUERY).matches;
+		stacked = now.touch || matchMedia(SHEET_QUERY).matches;
 		scrolledFrom = window.scrollY;
 		levels = [{ title: now.source.title, entries: now.source.items() }];
 	});
@@ -67,16 +70,18 @@
 	// screen, and again whenever a level changes its size.
 	$effect(() => {
 		const now = menu.open;
-		if (!now || !panel || sheet) return;
+		if (!now || !panel) return;
 		void level;
 		const pad = 8;
+		const { head, foot } = screenRoom(pad);
+		panel.style.maxHeight = `${Math.floor(foot - head)}px`;
 		const r = panel.getBoundingClientRect();
 		let x = now.x;
 		let y = now.y;
 		if (x + r.width > innerWidth - pad) x = Math.max(pad, innerWidth - pad - r.width);
-		if (y + r.height > innerHeight - pad) y = Math.max(pad, innerHeight - pad - r.height);
-		panel.style.left = `${Math.round(x)}px`;
-		panel.style.top = `${Math.round(y)}px`;
+		if (y + r.height > foot) y = Math.max(head, foot - r.height);
+		panel.style.left = `${Math.round(Math.max(pad, x))}px`;
+		panel.style.top = `${Math.round(Math.max(head, y))}px`;
 	});
 
 	// Beside the menu, level with its row; on the left when the right is full.
@@ -141,7 +146,7 @@
 
 	/** The pointer resting on a row: open what it holds, or close what another row opened. */
 	function hover(e: PointerEvent, entry: MenuItem) {
-		if (sheet || e.pointerType === 'touch') return;
+		if (stacked || e.pointerType === 'touch') return;
 		const anchor = e.currentTarget as HTMLElement;
 		clearTimeout(hoverTimer);
 		if (entry.children && !entry.disabled) {
@@ -156,7 +161,7 @@
 		if (busy || item.disabled) return;
 		// On a computer a row with choices opens them beside it; a second
 		// click on it leaves them open.
-		if (item.children && !sheet && from) return openFlyout(item, from);
+		if (item.children && !stacked && from) return openFlyout(item, from);
 		if (item.children) {
 			flyout = null;
 			const depth = levels.length;
@@ -224,7 +229,7 @@
 					(x) => x !== 'rule' && x.label === list[at]?.dataset.label
 				);
 				if (!entry || entry === 'rule' || !entry.children) break;
-				if (sheet) void pick(entry);
+				if (stacked) void pick(entry);
 				else void openFlyout(entry, list[at], true);
 				break;
 			}
@@ -240,7 +245,7 @@
 	onscroll={() => {
 		// The event for a scroll that brought the card into view can land
 		// after the click that opened the menu; only a real move closes it.
-		if (menu.open && !sheet && Math.abs(window.scrollY - scrolledFrom) > 4) menu.close();
+		if (menu.open && Math.abs(window.scrollY - scrolledFrom) > 4) menu.close();
 	}}
 	onresize={() => menu.close()}
 />
@@ -249,7 +254,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="catch"
-		class:scrim={sheet}
+		class:scrim={stacked}
 		onpointerdown={() => menu.close()}
 		oncontextmenu={(e) => {
 			e.preventDefault();
@@ -258,7 +263,7 @@
 	></div>
 	<div
 		class="menu"
-		class:sheet
+		class:stacked
 		class:busy
 		role="menu"
 		aria-label={levels[0].title ?? 'Actions'}
@@ -266,7 +271,6 @@
 		bind:this={panel}
 		{onkeydown}
 	>
-		{#if sheet}<div class="handle" aria-hidden="true"></div>{/if}
 		{#if levels.length > 1}
 			<button class="item back" role="menuitem" onclick={back}>
 				<span class="ic"><Icon name="chevron-left" size={16} /></span>
@@ -291,7 +295,7 @@
 			{/each}
 		{/if}
 
-		{#if flyout && !sheet}
+		{#if flyout && !stacked}
 			<div
 				class="menu flyout"
 				role="menu"
@@ -319,7 +323,7 @@
 {/if}
 
 {#snippet row(entry: MenuItem, top: boolean)}
-	{@const opens = top && !!entry.children && !sheet}
+	{@const opens = top && !!entry.children && !stacked}
 	<button
 		class="item"
 		class:danger={entry.danger}
@@ -341,7 +345,7 @@
 				/>{/if}
 		</span>
 		<span class="label">{entry.label}</span>
-		{#if entry.key && !sheet}<kbd class="key">{entry.key}</kbd>{/if}
+		{#if entry.key && !stacked}<kbd class="key">{entry.key}</kbd>{/if}
 		{#if entry.children}<span class="more"><Icon name="chevron-right" size={15} /></span>{/if}
 	</button>
 {/snippet}
@@ -353,8 +357,10 @@
 		z-index: 80;
 	}
 
+	/* A phone's page dims a little under a menu, so the menu reads as the
+	   one thing to answer; a computer's does not. */
 	.scrim {
-		background: rgba(0, 0, 0, 0.5);
+		background: rgba(0, 0, 0, 0.36);
 		animation: fade 160ms var(--ease) backwards;
 	}
 
@@ -486,42 +492,15 @@
 		margin: 4px 2px;
 	}
 
-	/* A sheet along the bottom, where a thumb reaches it. */
-	.menu.sheet {
-		inset: auto 0 0 0;
-		min-width: 0;
-		max-width: none;
-		max-height: 80dvh;
-		padding: 0 10px calc(14px + env(safe-area-inset-bottom));
-		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-		border-width: 1px 0 0;
-		transform-origin: bottom center;
-		animation: rise 220ms var(--ease) backwards;
+	/* Rows a thumb can hit, in the same menu beside what was pressed. */
+	.stacked .title {
+		padding: 9px 12px 7px;
+		font-size: 0.84rem;
 	}
 
-	@keyframes rise {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
-		}
-	}
-
-	.handle {
-		width: 42px;
-		height: 4px;
-		border-radius: var(--radius-pill);
-		background: var(--line-strong);
-		margin: 10px auto 4px;
-	}
-
-	.sheet .title {
-		padding: 10px 12px 8px;
-		font-size: 0.86rem;
-	}
-
-	.sheet .item {
-		min-height: 48px;
-		padding: 10px 12px;
-		font-size: 0.96rem;
+	.stacked .item {
+		min-height: 44px;
+		padding: 9px 12px;
+		font-size: 0.94rem;
 	}
 </style>

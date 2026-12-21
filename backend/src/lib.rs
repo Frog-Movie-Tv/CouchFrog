@@ -72,6 +72,7 @@ pub mod transfer;
 pub mod tvmaze;
 pub mod two_factor;
 pub mod uptime;
+pub mod volumes;
 pub mod watch_order;
 pub mod wikidata;
 

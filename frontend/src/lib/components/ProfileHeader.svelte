@@ -152,11 +152,10 @@
 			? [{ id: 'bookshelf', label: 'Bookshelf', href: `${base}/bookshelf` }]
 			: []),
 		...(kept.has('ratings') ? [] : [{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` }]),
-		{ id: 'badges', label: 'Badges', href: `${base}/badges` },
-		...(profile.me || !session.authenticated || kept.has('library')
-			? []
-			: [{ id: 'compare', label: 'Compare', href: `${base}/compare` }])
+		{ id: 'badges', label: 'Badges', href: `${base}/badges` }
 	] as { id: ProfileTab; label: string; href: string }[]);
+	/** Compare stands beside Follow: a page of its own, for someone else's open library. */
+	const comparable = $derived(!profile.me && session.authenticated && !kept.has('library'));
 </script>
 
 <svelte:window
@@ -217,6 +216,13 @@
 						{#if !following}<Icon name="user-plus" size={15} />{/if}
 						{following ? 'Following' : 'Follow'}
 					</button>
+					{#if comparable}
+						<a
+							class="btn"
+							href="{base}/compare"
+							aria-current={tab === 'compare' ? 'page' : undefined}>Compare</a
+						>
+					{/if}
 					{#if session.authenticated}
 						<button
 							class="btn icon"
@@ -241,9 +247,10 @@
 		{/if}
 	</div>
 
-	<nav class="tabs segmented" aria-label="Profile" bind:this={nav} data-sveltekit-reset="false">
+	<nav class="tabs chips" aria-label="Profile" bind:this={nav} data-sveltekit-reset="false">
 		{#each tabs as t (t.id)}
 			<a
+				class="chip"
 				href={t.href}
 				onclick={keepPlace}
 				class:on={tab === t.id}
@@ -524,11 +531,15 @@
 		color: var(--accent);
 	}
 
-	/* The shared segmented control, on the page's own column. */
+	/* The profile's parts as chips, on the page's own column. */
 	.tabs {
 		scroll-margin-top: 84px;
 		margin: 22px 0 0 max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
 		max-width: calc(100% - 2 * var(--page-pad));
+	}
+
+	.tabs .chip {
+		text-decoration: none;
 	}
 
 	/* A phone: the picture and name centred under the banner, large enough
@@ -562,14 +573,18 @@
 			text-align: center;
 		}
 
+		/* One row that scrolls, to the screen's edge. */
 		.tabs {
-			width: auto;
-			margin-inline: var(--page-pad);
+			max-width: none;
+			margin-inline: 0;
+			padding-inline: var(--page-pad);
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
-		.tabs a {
-			flex: 1;
-			padding-inline: 6px;
+		.tabs .chip {
+			flex: none;
 		}
 	}
 

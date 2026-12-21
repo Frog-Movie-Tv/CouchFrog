@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { session } from '#lib/session.svelte';
 	import { untrack } from 'svelte';
+	import { addFrom } from '#lib/add';
 	import { api, img } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -16,7 +17,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { viewerZone } from '#lib/day';
 	import { failure, type Failure } from '#lib/failure';
-	import { airTime, clockTime, episodeCode, plural } from '#lib/format';
+	import { airTime, clockTime, plural } from '#lib/format';
 	import { episodeMark } from '#lib/episode-mark';
 	import { titleHref } from '#lib/titles';
 	import type { AiringDay, AiringFilters, AiringItem } from '#lib/types';
@@ -170,6 +171,14 @@
 		});
 	}
 
+	/** "Sat", for a day's tile. */
+	function dayShort(date: string): string {
+		return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
+			weekday: 'short',
+			timeZone: 'UTC'
+		});
+	}
+
 	function dayDate(date: string): string {
 		return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
 			day: 'numeric',
@@ -254,6 +263,47 @@
 		return !!week && item.air_date < week.today;
 	}
 
+	/** "E19" in a first season, "S2 · E3" after it. */
+	function code(item: AiringItem): string {
+		return item.season > 1 ? `S${item.season} · E${item.episode}` : `E${item.episode}`;
+	}
+
+	/** Its time as a card's caption says it. */
+	function when(item: AiringItem): string {
+		if (item.air_at) return clockTime(item.air_at);
+		return item.usual_at ? `usually ${clockTime(item.usual_at)}` : airTime(null);
+	}
+
+	/** What a row has room for after the code: the episode, how soon, where. */
+	function rest(item: AiringItem): string {
+		return [
+			item.more ? plural(item.more + 1, 'episode') : named(item),
+			item.air_at ? fromNow(item.air_at) : null,
+			item.network
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+
+	let adding = $state<string | null>(null);
+
+	/** A row's +: the same + as Search's, asking for a status as Settings says. */
+	async function add(item: AiringItem, ev: MouseEvent) {
+		adding = `${item.kind}${item.tmdb_id}`;
+		// Called once it is in and again if its Undo is pressed: in, then out.
+		let calls = 0;
+		try {
+			await addFrom(
+				{ id: item.id, kind: item.kind, tmdb_id: item.tmdb_id, name: item.name },
+				ev.currentTarget as HTMLElement,
+				ev,
+				() => (item.in_list = ++calls % 2 === 1)
+			);
+		} finally {
+			adding = null;
+		}
+	}
+
 	/** Out within three hours. */
 	function soon(item: AiringItem): boolean {
 		if (!item.air_at) return false;
@@ -264,43 +314,67 @@
 
 <!-- Everything on TMDB this week, Calendar's Airing view. -->
 <div class="airing">
-	<div class="airing-head">
-		<div class="lead">
-			<p class="sub">
-				{week?.ready && weekTotal ? `${weekName} · ${plural(weekTotal, 'title')} on air` : weekName}
-			</p>
-			<button
-				class="fold hit"
-				aria-expanded={filtersOpen}
-				aria-controls="airing-filters"
-				onclick={() => (filtersOpen = !filtersOpen)}
-			>
-				<Icon name="filter" size={14} />
-				Filters
-				{#if folded}<span class="count">{folded}</span>{/if}
-			</button>
-		</div>
+	<div class="bar">
+		{#if week?.days.length}
+			<nav class="days" aria-label="Days">
+				{#each week.days as day (day.date)}
+					<button
+						class:on={day.date === shown?.date}
+						aria-current={day.date === shown?.date ? 'date' : undefined}
+						aria-label="{dayName(day.date)} {dayDate(day.date)}: {plural(day.total, 'title')}"
+						onclick={() => (picked = day.date)}
+					>
+						<span class="dname">{dayShort(day.date)}</span>
+						<strong>{Number(day.date.slice(8, 10))}</strong>
+					</button>
+				{/each}
+			</nav>
+		{/if}
 		<div class="controls">
 			{#if session.authenticated}
-				<div class="segmented" role="group" aria-label="Shows">
-					<button class="chip" class:on={list === 'all'} onclick={() => (list = 'all')}>All</button>
-					<button class="chip" class:on={list === 'mine'} onclick={() => (list = 'mine')}>
-						My list
-					</button>
+				<div class="chips" role="group" aria-label="Shows">
+					<button
+						class="chip"
+						class:on={list === 'all'}
+						aria-pressed={list === 'all'}
+						onclick={() => (list = 'all')}>Everything</button
+					>
+					<button
+						class="chip"
+						class:on={list === 'mine'}
+						aria-pressed={list === 'mine'}
+						onclick={() => (list = 'mine')}>My shows</button
+					>
 				</div>
 			{/if}
-			<div class="weekbar">
-				<button aria-label="Previous week" disabled={!canBack || loading} onclick={() => offset--}>
-					<Icon name="chevron-left" size={16} />
+			<div class="tools">
+				<button
+					class="btn icon hit"
+					aria-label="Previous week"
+					disabled={!canBack || loading}
+					onclick={() => offset--}
+				>
+					<Icon name="chevron-left" size={18} />
 				</button>
 				<button
-					class="range"
-					disabled={offset === 0}
-					title={offset === 0 ? undefined : 'Back to this week'}
-					onclick={() => (offset = 0)}>{range || weekName}</button
+					class="btn icon hit"
+					aria-label="Next week"
+					disabled={!canForward || loading}
+					onclick={() => offset++}
 				>
-				<button aria-label="Next week" disabled={!canForward || loading} onclick={() => offset++}>
-					<Icon name="chevron-right" size={16} />
+					<Icon name="chevron-right" size={18} />
+				</button>
+				<button
+					class="btn fold hit"
+					class:on={filtersOpen}
+					aria-expanded={filtersOpen}
+					aria-controls="airing-filters"
+					aria-label={folded ? `Filters, ${folded} set` : 'Filters'}
+					onclick={() => (filtersOpen = !filtersOpen)}
+				>
+					<Icon name="filter" size={18} />
+					<span class="word">Filters</span>
+					{#if folded}<span class="count">{folded}</span>{/if}
 				</button>
 			</div>
 		</div>
@@ -327,6 +401,14 @@
 		<Select label="Genre" value={genre} options={genreOptions} onchange={(v) => (genre = v)} />
 	</div>
 
+	<p class="sub">
+		{week?.ready && weekTotal ? `${weekName} · ${plural(weekTotal, 'title')} on air` : weekName}
+		{#if range}· {range}{/if}
+		{#if offset !== 0}
+			<button class="back" onclick={() => (offset = 0)}>Back to this week</button>
+		{/if}
+	</p>
+
 	{#if loading && !week}
 		<Spinner label="Loading what is airing" />
 	{:else if failed && !week}
@@ -346,96 +428,89 @@
 			<Empty art="rest" title="Nothing on" hint="No episodes are listed for this week yet." />
 		{/if}
 	{:else if week && shown}
-		<div class="layout" class:stale={loading} aria-busy={loading}>
-			<nav class="days" aria-label="Days">
-				{#each week.days as day (day.date)}
-					<button
-						class:on={day.date === shown.date}
-						aria-current={day.date === shown.date ? 'date' : undefined}
-						onclick={() => (picked = day.date)}
-					>
-						<span class="dname">
-							<strong>{dayName(day.date)}</strong>
-							<span class="faint">{dayDate(day.date)}</span>
-						</span>
-						<span class="n">{day.total}</span>
-					</button>
-				{/each}
-			</nav>
-
-			<div class="list">
-				{#if !shownItems.length}
-					<p class="nothing faint">Nothing on this day.</p>
-				{/if}
-				{#each parts as part (part.name)}
-					<section aria-label={part.name}>
-						<h2 class="part">{part.name}</h2>
-						<ul>
-							{#each part.items as item (`${item.kind}${item.tmdb_id}`)}
-								{@const mark =
-									item.kind === 'tv'
-										? episodeMark(item.season, item.episode, item.episode_type)
-										: null}
-								<li>
-									<a
-										class="item"
-										class:aired={aired(item)}
-										class:soon={soon(item)}
-										href={titleHref({ id: item.id, kind: item.kind, tmdb_id: item.tmdb_id })}
-									>
+		<div class="list" class:stale={loading} aria-busy={loading}>
+			{#if !shownItems.length}
+				<p class="nothing faint">Nothing on this day.</p>
+			{/if}
+			{#each parts as part (part.name)}
+				<section aria-label={part.name}>
+					<h2 class="part">{part.name}</h2>
+					<ul>
+						{#each part.items as item (`${item.kind}${item.tmdb_id}`)}
+							{@const mark =
+								item.kind === 'tv'
+									? episodeMark(item.season, item.episode, item.episode_type)
+									: null}
+							{@const more = item.kind === 'tv' ? rest(item) : ''}
+							<li class:aired={aired(item)} class:soon={soon(item)} class:mine={item.in_list}>
+								<a
+									class="item"
+									href={titleHref({ id: item.id, kind: item.kind, tmdb_id: item.tmdb_id })}
+									title={more || undefined}
+								>
+									<span class="time" class:tba={!item.air_at}>
+										{#if item.kind === 'movie'}
+											Film
+										{:else if placedAt(item)}
+											{clockTime(placedAt(item))}
+										{:else}
+											TBA
+										{/if}
+									</span>
+									<span class="art">
 										{#if item.poster_path}
-											<img src={img(item.poster_path, 'w92')} alt="" loading="lazy" />
+											<img src={img(item.poster_path, 'w342')} alt="" loading="lazy" />
 										{:else}
 											<span class="no-art"
-												><Icon name={item.kind === 'movie' ? 'film' : 'tv'} size={14} /></span
+												><Icon name={item.kind === 'movie' ? 'film' : 'tv'} size={18} /></span
 											>
 										{/if}
-										<span class="what">
-											<span class="top">
-												<strong class="name">{item.name}</strong>
-												{#if item.in_list}<span class="mine">In your list</span>{/if}
-											</span>
-											{#if mark}<span class="mark">{mark}</span>{/if}
+									</span>
+									<span class="what">
+										<strong class="name">{item.name}</strong>
+										<span class="cap">
 											{#if item.kind === 'movie'}
-												<span class="line faint">
-													Film · {item.release_type === 4 ? 'Digital' : 'In cinemas'}
-												</span>
+												Film · {item.release_type === 4 ? 'Digital' : 'In cinemas'}
 											{:else}
-												<span class="line faint">
-													{episodeCode(item.season, item.episode)}
-													{#if item.more}
-														· {plural(item.more + 1, 'episode')}
-													{:else if named(item)}
-														· {named(item)}
-													{/if}
-												</span>
-												<span class="line faint">
-													<span class="time" class:tba={!item.air_at}
-														>{!item.air_at && item.usual_at
-															? `Usually ${clockTime(item.usual_at)}`
-															: airTime(item.air_at)}</span
-													>
-													{#if item.air_at}· <span class="rel">{fromNow(item.air_at)}</span>{/if}
-													{#if item.network}· {item.network}{/if}
-												</span>
+												{#if mark}<span class="mark">{mark}</span> ·{/if}
+												{code(item)}
+												<span class="at">· {when(item)}</span>
+												{#if !item.air_at && item.usual_at}<span class="usual">· usually</span>{/if}
+												{#if more}<span class="rest">· {more}</span>{/if}
 											{/if}
 										</span>
-									</a>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/each}
-				{#if shownItems.length < shown.total}
-					<button
-						class="btn ghost more"
-						disabled={growing === shown.date}
-						onclick={() => showMore(shown)}
-					>
-						{growing === shown.date ? 'Loading…' : `Show more (${shown.total - shownItems.length})`}
-					</button>
-				{/if}
-			</div>
+									</span>
+									{#if item.in_list}<span class="sr-only">In your list</span>{/if}
+								</a>
+								{#if item.in_list}
+									<span class="btn icon on act" title="In your list" aria-hidden="true">
+										<Icon name="check" size={18} />
+									</span>
+								{:else if session.authenticated}
+									<button
+										class="btn icon act"
+										aria-label="Add {item.name} to your library"
+										aria-haspopup="menu"
+										disabled={adding === `${item.kind}${item.tmdb_id}`}
+										onclick={(ev) => add(item, ev)}
+									>
+										<Icon name="plus" size={18} />
+									</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
+			{#if shownItems.length < shown.total}
+				<button
+					class="btn ghost more"
+					disabled={growing === shown.date}
+					onclick={() => showMore(shown)}
+				>
+					{growing === shown.date ? 'Loading…' : `Show more (${shown.total - shownItems.length})`}
+				</button>
+			{/if}
 		</div>
 	{/if}
 
@@ -453,85 +528,130 @@
 </div>
 
 <style>
-	/* The week and its controls, under the Calendar's own head. */
-	.airing-head {
+	.airing {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+
+	/* The week as seven tiles, then whose shows, the week's steps and Filters. */
+	.bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 12px 20px;
-		margin-bottom: 20px;
+		gap: 12px 16px;
 	}
 
-	.airing-head .sub {
-		color: var(--text-dim);
-		font-size: 0.95rem;
-	}
-
-	.controls {
+	.days {
+		flex: 1 1 auto;
 		display: flex;
-		flex-wrap: wrap;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.days button {
+		flex: 0 1 120px;
+		min-width: 0;
+		height: 56px;
+		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: 10px;
-	}
-
-	/* Only a phone folds its filters. */
-	.fold {
-		display: none;
-	}
-
-	/* Previous, the week, next: one capsule. */
-	.weekbar {
-		display: flex;
-		align-items: stretch;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev);
-		box-shadow: inset 0 1px 0 var(--shine);
-		overflow: hidden;
-	}
-
-	.weekbar button {
-		display: grid;
-		place-items: center;
-		padding: 0 12px;
-		min-height: 34px;
-		border: 0;
-		background: none;
-		color: var(--text-dim);
+		justify-content: center;
+		gap: 1px;
+		border: 1px solid transparent;
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--bg-elev) 100%, var(--line));
+		color: var(--text);
+		font: inherit;
 		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			border-color var(--fast) var(--ease);
 	}
 
-	.weekbar button:hover:not(:disabled) {
-		color: var(--text);
-		background: var(--bg-hover);
+	.days button:hover {
+		background: var(--bg-elev-2);
 	}
 
-	.weekbar button:disabled {
-		opacity: 0.4;
-		cursor: default;
+	.dname {
+		font-size: 0.625rem;
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+		color: var(--text-faint);
 	}
 
-	.weekbar .range {
-		min-width: 8.5rem;
-		padding: 0 6px;
-		border-inline: 1px solid var(--line);
-		color: var(--text);
-		font-size: 0.84rem;
-		font-weight: 650;
+	.days strong {
+		font-size: 1.125rem;
+		font-weight: 700;
+		line-height: 1.2;
 		font-variant-numeric: tabular-nums;
 	}
 
-	.weekbar .range:disabled {
-		opacity: 1;
+	.days button.on {
+		border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+		background: color-mix(in srgb, var(--accent) 24%, transparent);
 	}
 
+	.days button.on .dname {
+		color: var(--accent-tint);
+	}
+
+	.controls {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.chips {
+		flex-wrap: nowrap;
+		gap: 8px;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.tools .btn {
+		min-height: 40px;
+	}
+
+	.tools .btn.icon {
+		width: 40px;
+	}
+
+	.fold {
+		gap: 8px;
+		padding: 0 14px;
+	}
+
+	.fold .count {
+		display: inline-grid;
+		place-items: center;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: var(--radius-pill);
+		background: var(--fill);
+		color: var(--accent-ink);
+		font-size: 0.6875rem;
+		font-weight: 700;
+	}
+
+	/* The kinds, the search and the genre wait behind Filters. */
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
-		margin-bottom: 24px;
+	}
+
+	.filters:not(.open) {
+		display: none;
 	}
 
 	.filters .search {
@@ -540,223 +660,175 @@
 		max-width: 360px;
 	}
 
-	.layout {
-		display: grid;
-		grid-template-columns: 200px minmax(0, 1fr);
-		gap: 28px;
-		align-items: start;
-		transition: opacity var(--fast) var(--ease);
+	.sub {
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: var(--text-faint);
 	}
 
-	.layout.stale {
-		opacity: 0.55;
-	}
-
-	/* The week down the side; the chosen day carries the accent. */
-	.days {
-		position: sticky;
-		top: calc(var(--header-h) + 16px);
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.days button {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 9px 12px;
+	.back {
+		margin-left: 6px;
+		padding: 0;
 		border: 0;
-		border-left: 2px solid transparent;
-		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		background: none;
-		color: var(--text-dim);
-		text-align: left;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 600;
 		cursor: pointer;
 	}
 
-	.days button:hover {
-		color: var(--text);
-		background: var(--bg-hover);
-	}
-
-	.days button.on {
-		border-left-color: var(--accent);
-		background: var(--bg-elev);
-		color: var(--text);
-	}
-
-	.dname {
+	.list {
 		display: flex;
 		flex-direction: column;
+		gap: 14px;
 		min-width: 0;
-		line-height: 1.3;
+		transition: opacity var(--fast) var(--ease);
 	}
 
-	.dname strong {
-		font-size: 0.88rem;
-		font-weight: 650;
-	}
-
-	.dname .faint {
-		font-size: 0.74rem;
-	}
-
-	.n {
-		min-width: 26px;
-		padding: 2px 6px;
-		border-radius: var(--radius-pill);
-		background: var(--bg-elev-2);
-		font-size: 0.72rem;
-		font-weight: 650;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
+	.list.stale {
+		opacity: 0.55;
 	}
 
 	.part {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0 0 10px;
-		color: var(--text-faint);
-		font-size: 0.7rem;
+		margin-bottom: 14px;
+		font-size: 1.125rem;
 		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
 	}
 
-	.part::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: var(--line);
+	section {
+		margin-bottom: 8px;
 	}
 
-	section + section {
-		margin-top: 22px;
-	}
-
+	/* Fixed widths, never fractions: one show on a day stays a poster. */
 	ul {
 		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, 146px);
+		gap: 20px 16px;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+	}
+
+	li {
+		position: relative;
+		min-width: 0;
+	}
+
+	li.aired {
+		opacity: 0.55;
 	}
 
 	.item {
+		position: relative;
 		display: flex;
-		align-items: center;
-		gap: 12px;
+		flex-direction: column;
 		min-width: 0;
-		padding: 8px 12px 8px 8px;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--line);
-		border-left: 3px solid var(--line);
-		background: var(--bg-elev);
-		transition:
-			border-color var(--fast) var(--ease),
-			opacity var(--fast) var(--ease);
+		color: inherit;
+		text-decoration: none;
 	}
 
-	.item:hover {
-		border-color: var(--line-strong);
+	.time,
+	.act,
+	.usual,
+	.rest {
+		display: none;
 	}
 
-	.item.soon {
-		border-left-color: var(--accent);
+	.art {
+		position: relative;
+		display: block;
+		width: 146px;
+		height: 219px;
+		border-radius: 10px;
+		overflow: hidden;
+		background: var(--bg-elev-2);
 	}
 
-	.item.aired {
-		opacity: 0.6;
-	}
-
-	.item.aired:hover {
-		opacity: 1;
-	}
-
-	.item img,
+	.art img,
 	.no-art {
-		width: 40px;
-		aspect-ratio: 2 / 3;
-		border-radius: 5px;
+		width: 100%;
+		height: 100%;
 		object-fit: cover;
 		display: grid;
 		place-items: center;
-		background: var(--bg-elev-2);
 		color: var(--text-faint);
-		flex: none;
+	}
+
+	/* A shade at the cover's foot, so the name over it reads on any poster. */
+	.art::after {
+		content: '';
+		position: absolute;
+		inset: 45% 0 0;
+		background: linear-gradient(to top, rgb(5 6 11 / 0.88), transparent);
+	}
+
+	/* In your list: a bar of the accent along the cover's foot. */
+	li.mine .art::before {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		z-index: 1;
+		height: 4px;
+		background: var(--accent);
 	}
 
 	.what {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
+		display: contents;
 	}
 
-	.top {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-
+	/* The cover is 219 tall, so the name's foot is 7px (11 with the bar) above that. */
 	.name {
-		min-width: 0;
-		font-size: 0.9rem;
+		position: absolute;
+		left: 7px;
+		right: 7px;
+		top: 212px;
+		transform: translateY(-100%);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.line {
-		font-size: 0.76rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.time {
-		color: var(--text-dim);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.time.tba {
-		color: var(--text-faint);
-	}
-
-	.soon .rel {
-		color: var(--accent);
-		font-weight: 650;
-	}
-
-	.mine {
-		flex: none;
-		padding: 1px 7px;
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-		color: var(--accent);
-		font-size: 0.66rem;
+		font-size: 0.9375rem;
 		font-weight: 700;
+		line-height: 1.2;
+		color: rgb(255 255 255 / 0.92);
+	}
+
+	li.mine .name {
+		top: 208px;
+	}
+
+	.cap {
+		margin-top: 6px;
+		font-size: 0.75rem;
+		line-height: 1.25;
+		color: var(--text-faint);
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.mark {
+		font-weight: 600;
+		color: var(--accent-tint);
+	}
+
+	li.soon .at {
+		color: var(--accent-tint);
 	}
 
 	.more {
-		margin-top: 16px;
+		align-self: flex-start;
 	}
 
 	.nothing {
 		margin: 0;
-		font-size: 0.88rem;
+		font-size: 0.8125rem;
 	}
 
 	.credit {
-		margin: 32px 0 0;
-		font-size: 0.76rem;
+		margin: 18px 0 0;
+		font-size: 0.75rem;
 		text-align: center;
 	}
 
@@ -764,72 +836,90 @@
 		text-decoration: underline;
 	}
 
-	@media (max-width: 1000px) {
-		ul {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	/* A phone: two rows of controls before the days. The week's line with
-	   Filters; whose shows beside the week. Opened, Filters adds the search
-	   beside the genre and the kinds under them. */
-	@media (max-width: 760px) {
-		.airing-head {
-			margin-bottom: 16px;
+	/* The tiles cannot all be 120 wide beside the controls: those go under. */
+	@media (max-width: 1180px) {
+		.bar {
+			flex-wrap: wrap;
 		}
 
-		.lead {
-			flex: 1 1 100%;
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 12px;
+		.days {
+			flex-basis: 100%;
 		}
 
-		.fold {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			min-height: 30px;
-			padding: 0 12px;
-			border: 1px solid var(--line);
-			border-radius: var(--radius-pill);
-			background: var(--bg-elev);
-			color: var(--text-dim);
-			font-size: 0.82rem;
-			font-weight: 600;
-			cursor: pointer;
-		}
-
-		.fold[aria-expanded='true'] {
-			border-color: var(--line-strong);
-			color: var(--text);
-		}
-
-		.fold .count {
-			display: inline-grid;
-			place-items: center;
-			min-width: 18px;
-			height: 18px;
-			padding: 0 5px;
-			border-radius: var(--radius-pill);
-			background: var(--accent);
-			color: var(--accent-ink);
-			font-size: 0.7rem;
-		}
-
-		.filters:not(.open) {
-			display: none;
+		.days button {
+			flex: 1 1 0;
 		}
 
 		.controls {
-			width: 100%;
-			flex-wrap: nowrap;
+			flex: 1 1 100%;
 			justify-content: space-between;
 		}
+	}
 
-		.weekbar .range {
+	@media (max-width: 380px) {
+		.controls,
+		.chips,
+		.tools {
+			gap: 6px;
+		}
+
+		.chips > .chip {
+			padding: 0 10px;
+		}
+	}
+
+	/* A phone: the week across the screen, and a row a show. */
+	@media (max-width: 760px) {
+		.airing {
+			gap: 12px;
+		}
+
+		.days {
+			gap: 7px;
+		}
+
+		.days button {
+			height: 50px;
+		}
+
+		.days strong {
+			font-size: 0.9375rem;
+		}
+
+		.chips > .chip {
+			min-height: 36px;
+		}
+
+		.tools .btn {
+			min-height: 36px;
+		}
+
+		.tools .btn.icon,
+		.fold {
+			width: 36px;
+			padding: 0;
+		}
+
+		.fold .word {
+			display: none;
+		}
+
+		/* Two chips and three buttons are wider than a 360 px phone: the
+		   chips tighten, and on anything narrower they scroll. */
+		.controls {
 			min-width: 0;
+		}
+
+		.controls .chips {
+			min-width: 0;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+
+		.fold .count {
+			position: absolute;
+			top: -6px;
+			right: -6px;
 		}
 
 		.filters {
@@ -852,45 +942,106 @@
 			grid-column: 1 / -1;
 			justify-self: start;
 		}
-	}
 
-	/* A phone: the days become a row that scrolls on its own. */
-	@media (max-width: 760px) {
-		.layout {
+		.part {
+			margin-bottom: 10px;
+			font-size: 1rem;
+		}
+
+		ul {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 18px;
+			gap: 10px;
 		}
 
-		.days {
-			position: static;
-			flex-direction: row;
-			gap: 6px;
-			overflow-x: auto;
-			scrollbar-width: none;
-			margin-inline: calc(-1 * var(--page-pad));
-			padding-inline: var(--page-pad);
-		}
-
-		.days button {
-			flex: none;
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 4px;
+		li {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			min-height: 72px;
+			padding: 8px 14px;
 			border: 1px solid var(--line);
-			border-radius: var(--radius-sm);
+			border-radius: 18px;
+			background: var(--bg-elev);
 		}
 
-		.days button.on {
-			border-color: var(--accent);
+		.item {
+			flex: 1;
+			flex-direction: row;
+			align-items: center;
+			gap: 10px;
 		}
-	}
 
-	/* Premiere and finale, under the show's name. */
-	.mark {
-		font-size: 0.64rem;
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: color-mix(in srgb, var(--glow, var(--accent)) 75%, var(--text));
+		.time {
+			flex: none;
+			display: block;
+			width: 40px;
+			font-size: 0.8125rem;
+			font-weight: 600;
+			line-height: 1.2;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-dim);
+			overflow-wrap: normal;
+		}
+
+		.time.tba {
+			color: var(--text-faint);
+		}
+
+		li.soon .time {
+			color: var(--accent-tint);
+		}
+
+		.art {
+			flex: none;
+			width: 36px;
+			height: 54px;
+			border-radius: 6px;
+		}
+
+		.art::after,
+		li.mine .art::before {
+			content: none;
+		}
+
+		.what {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+			min-width: 0;
+		}
+
+		.name,
+		li.mine .name {
+			position: static;
+			transform: none;
+			display: block;
+			font-weight: 600;
+			line-height: 1.25;
+			color: var(--text);
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+
+		.cap {
+			margin-top: 0;
+		}
+
+		/* The time has its own column here. */
+		.at {
+			display: none;
+		}
+
+		.usual,
+		.rest {
+			display: inline;
+		}
+
+		.act {
+			flex: none;
+			display: inline-flex;
+			width: 38px;
+			min-height: 38px;
+		}
 	}
 </style>

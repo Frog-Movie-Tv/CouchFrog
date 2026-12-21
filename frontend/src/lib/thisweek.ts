@@ -27,3 +27,19 @@ export function episodeRange(entry: AiringEntry): string {
 			: episodeCode(last.season_number, last.episode_number);
 	return `${start}–${end}`;
 }
+
+/** "S5 · E3" for one, "S5 · E3–E4" for a run of them, as Home's cards and
+ * the Library say an episode. Specials beside regular episodes stay out of
+ * the range, as in `episodeRange`. */
+export function episodeSpan(entry: AiringEntry): string {
+	const regular = entry.episodes.filter((e) => e.season_number > 0);
+	const run = regular.length ? regular : entry.episodes;
+	const first = run[0];
+	const last = run[run.length - 1];
+	if (!first) return '';
+	const start = `S${first.season_number} · E${first.episode_number}`;
+	if (run.length === 1) return start;
+	return last.season_number === first.season_number
+		? `${start}–E${last.episode_number}`
+		: `${start} – S${last.season_number} · E${last.episode_number}`;
+}

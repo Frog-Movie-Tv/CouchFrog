@@ -655,6 +655,17 @@ pub async fn keepers(
     )))
 }
 
+/// A manga's volumes, each with its own cover, as sets: the plain volumes
+/// and each other printing (`volumes`). Its own request, so the page never
+/// waits for Hardcover; `pending` says to ask again.
+pub async fn volumes(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    Ok(Json(json!(crate::volumes::of(&state, title_id).await?)))
+}
+
 /// A show's seasons with every episode's score: the ratings grid and the
 /// season rows, with the viewer's own watches when signed in.
 pub async fn episode_scores(

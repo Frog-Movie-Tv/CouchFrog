@@ -167,6 +167,21 @@ export interface EntryRecord {
 }
 
 /** A film or show as a provider lists it: not necessarily in Frog yet. */
+/** One collected volume of a manga, as Hardcover lists it. */
+export interface Volume {
+	position: number | null;
+	name: string;
+	cover: string | null;
+	hardcover_id: number;
+	year: number | null;
+}
+
+/** A manga's volumes by edition: the plain volumes, a deluxe or omnibus run. */
+export interface VolumeSets {
+	pending?: boolean;
+	sets: { name: string; books: Volume[] }[];
+}
+
 export interface SearchItem {
 	kind: Kind;
 	/** TMDB's id; null for an anime only AniList has. */
@@ -691,6 +706,8 @@ export interface Book {
 	minutes: number;
 	/** What is left of it to watch. */
 	left: number;
+	/** Seen or read through, as the shelf counts it. */
+	watched?: boolean;
 }
 
 /** How long a title on a shelf is, and how much is left, in minutes. */

@@ -3,6 +3,7 @@ import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
+	VolumeSets,
 	FreshBadge,
 	TitleMerge,
 	Rewind,
@@ -581,6 +582,12 @@ export const api = {
 			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
 			signal
 		),
+	/** Comics and graphic novels by name, from Hardcover: collected editions,
+	 *  a named series in reading order. `pending` while it is still asked. */
+	searchComics: (q: string, signal?: AbortSignal) =>
+		get<{ comics: SearchItem[]; pending?: boolean }>(`/api/search/comics${qs({ q })}`, signal),
+	/** A manga's collected volumes, one set per edition (Deluxe, Omnibus…). */
+	volumes: (id: number) => get<VolumeSets>(`/api/t/${id}/volumes`),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 
@@ -614,7 +621,7 @@ export const api = {
 	/** The confetti played here; `first` is false when another device played it. */
 	eventSeen: (slug: string) =>
 		send<{ first: boolean }>('POST', `/api/events/${encodeURIComponent(slug)}/seen`, {}),
-	adminEvents: () => get<{ events: EventSummary[] }>('/api/admin/events'),
+	adminEvents: () => get<{ events: EventSummary[]; removed?: EventSummary[] }>('/api/admin/events'),
 	setEventOn: (slug: string, on: boolean) =>
 		send<{ on: boolean }>('PUT', `/api/admin/events/${encodeURIComponent(slug)}/state`, { on }),
 	pinEvent: (slug: string, at: string | null) =>
@@ -680,7 +687,9 @@ export const api = {
 	reorderShelf: (id: number, titleIds: number[]) =>
 		send<{ ok: true }>('PUT', `/api/shelves/${id}/items/order`, { title_ids: titleIds }),
 	titleShelves: (titleId: number) =>
-		get<{ shelves: { id: number; name: string; on: boolean }[] }>(`/api/t/${titleId}/shelves`),
+		get<{ shelves: { id: number; name: string; on: boolean; count?: number }[] }>(
+			`/api/t/${titleId}/shelves`
+		),
 	notifications: (before?: number) =>
 		get<{
 			items: Notice[];

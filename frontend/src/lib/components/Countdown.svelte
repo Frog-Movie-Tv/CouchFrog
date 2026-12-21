@@ -36,8 +36,8 @@
 	const tiles = $derived([
 		{ n: parts.days, unit: parts.days === 1 ? 'day' : 'days' },
 		{ n: parts.hours, unit: 'hours' },
-		{ n: parts.minutes, unit: 'min' },
-		{ n: parts.seconds, unit: 'sec' }
+		{ n: parts.minutes, unit: 'minutes' },
+		{ n: parts.seconds, unit: 'seconds' }
 	]);
 	/** Read out to the minute: a voice reading every second is noise. */
 	const spoken = $derived(
@@ -46,8 +46,7 @@
 </script>
 
 <div class="countdown" class:compact role="timer" aria-label={spoken}>
-	{#each tiles as t, i (t.unit)}
-		{#if i > 0}<span class="sep" aria-hidden="true"></span>{/if}
+	{#each tiles as t, i (i)}
 		<div class="part" aria-hidden="true">
 			<span class="n">{i === 0 ? t.n : pad(t.n)}</span>
 			<span class="unit">{t.unit}</span>
@@ -56,72 +55,66 @@
 </div>
 
 <style>
-	/* One strip of glass with the four figures in a row: a clock, not four cards. */
+	/* Four tiles of dark glass, a figure each: the picture behind them may be
+	   anything, so they bring their own ground. A page sizes them with
+	   `--tile-w`, `--tile-h` and `--tile-n`. */
 	.countdown {
-		display: inline-flex;
-		align-items: center;
-		gap: 18px;
-		padding: 12px 24px 11px;
-		border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-		border-radius: 20px;
-		background: color-mix(in srgb, var(--bg) 34%, transparent);
-		backdrop-filter: var(--frost);
-		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent),
-			0 18px 40px -24px rgb(0 0 0 / 0.7);
+		display: flex;
+		gap: 10px;
+		max-width: 100%;
 		overflow-wrap: normal;
 	}
 
 	.part {
+		/* A width, not a flex basis: a row that is only as wide as its
+		   content measures its tiles by their width. */
+		flex: 0 1 auto;
+		width: var(--tile-w, 92px);
+		min-width: 0;
+		height: var(--tile-h, 70px);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		min-width: 2.6ch;
-	}
-
-	.sep {
-		align-self: stretch;
-		width: 1px;
-		margin: 4px 0;
-		background: color-mix(in srgb, var(--text) 14%, transparent);
+		justify-content: center;
+		gap: 1px;
+		border: 1px solid var(--line-strong);
+		border-radius: 16px;
+		/* The page's own colour, half clear: dark on a dark theme, pale on a
+		   light one, so the figures in `--text` always read. */
+		background: color-mix(in srgb, var(--bg) 50%, transparent);
 	}
 
 	.n {
-		font-size: 2.1rem;
+		font-size: var(--tile-n, 1.75rem);
 		font-weight: 700;
-		line-height: 1;
-		letter-spacing: -0.035em;
+		line-height: 1.2;
 		font-variant-numeric: tabular-nums;
 		color: var(--text);
 	}
 
 	.unit {
-		margin-top: 5px;
-		font-size: 0.62rem;
-		font-weight: 600;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
+		font-size: 0.625rem;
+		font-weight: 500;
+		line-height: 1.2;
 		color: var(--text-dim);
 	}
 
 	.compact {
-		gap: 14px;
-		padding: 9px 18px 8px;
-		border-radius: 16px;
+		--tile-w: 80px;
+		--tile-h: 62px;
+		--tile-n: 1.5rem;
 	}
 
-	.compact .n {
-		font-size: 1.6rem;
-	}
-
-	@media (max-width: 480px) {
+	/* A phone: the four share the row. */
+	@media (max-width: 760px) {
 		.countdown {
-			gap: 12px;
-			padding: 10px 16px 9px;
+			--tile-h: 62px;
+			--tile-n: 1.5rem;
 		}
 
-		.n {
-			font-size: 1.75rem;
+		.part {
+			flex: 1 1 0;
+			width: auto;
 		}
 	}
 </style>

@@ -7,11 +7,11 @@
 //! last as long as it is in cinemas. An event an administrator took away
 //! stays away (`records::mark_removed`).
 //!
-//! `pick` is the decision, on plain values.
+//! `ranked` and `next_to_try` are the decision, on plain values.
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::records;
 use super::SHOWS_FROM_DAYS;
@@ -35,6 +35,10 @@ pub const MIN_COMING_POPULARITY: f64 = 10.0;
 /// Pages of the now-playing list read to know what is still in cinemas
 /// (twenty films a page); only the first decides what gets an event.
 const NOW_PAGES: i64 = 3;
+/// How many films that turn out to get no event (a re-release whose day
+/// here is years back, a film with no day here) are passed over per wanted
+/// event before a list is left for the next reading. Each costs a call.
+const PASSED_OVER: usize = 2;
 
 /// One film as TMDB lists it.
 #[derive(Debug, Clone, PartialEq)]
@@ -64,34 +68,72 @@ pub fn read_list(page: &Value) -> Vec<Listed> {
         .collect()
 }
 
-/// Which films get an event: the `IN_CINEMAS` most popular out now above
-/// `MIN_POPULARITY`, and the `COMING` most popular of those coming above
+/// The films that may get an event, the most popular first: those out
+/// now above `MIN_POPULARITY`, and those coming above
 /// `MIN_COMING_POPULARITY`.
 /// A film on both lists (an early preview) counts as in cinemas. The
 /// coming list is TMDB's answer for this region's release days already;
 /// a film's `day` there is its first release anywhere, so it is not read
 /// here (`make::automatic` checks the day it opens here).
-pub fn pick<'a>(now: &'a [Listed], coming: &'a [Listed]) -> Vec<&'a Listed> {
+pub fn ranked<'a>(now: &'a [Listed], coming: &'a [Listed]) -> (Vec<&'a Listed>, Vec<&'a Listed>) {
     let fit = |floor: f64| move |l: &&Listed| !l.adult && l.popularity >= floor;
     let mut out: Vec<&Listed> = Vec::new();
     let mut by_pop: Vec<&Listed> = now.iter().filter(fit(MIN_POPULARITY)).collect();
     by_pop.sort_by(|a, b| b.popularity.total_cmp(&a.popularity));
     for l in by_pop {
-        if out.len() == IN_CINEMAS {
-            break;
-        }
         if !out.iter().any(|o| o.tmdb_id == l.tmdb_id) {
             out.push(l);
         }
     }
-    let mut by_pop: Vec<&Listed> = coming
+    let mut soon: Vec<&Listed> = coming
         .iter()
         .filter(fit(MIN_COMING_POPULARITY))
         .filter(|l| !now.iter().any(|n| n.tmdb_id == l.tmdb_id))
         .collect();
-    by_pop.sort_by(|a, b| b.popularity.total_cmp(&a.popularity));
-    out.extend(by_pop.into_iter().take(COMING));
-    out
+    soon.sort_by(|a, b| b.popularity.total_cmp(&a.popularity));
+    (out, soon)
+}
+
+/// The first choice: the `IN_CINEMAS` most popular out now and the
+/// `COMING` most popular of those coming. What `events_check` prints; the
+/// worker goes further down a list when one of these gets no event
+/// (`next_to_try`).
+pub fn pick<'a>(now: &'a [Listed], coming: &'a [Listed]) -> Vec<&'a Listed> {
+    let (out, soon) = ranked(now, coming);
+    let mut picked: Vec<&Listed> = out.into_iter().take(IN_CINEMAS).collect();
+    picked.extend(soon.into_iter().take(COMING));
+    picked
+}
+
+/// The next film of a ranked list to make an event for, until `wanted` of
+/// the list have one. `standing` are the films with an event (true) and
+/// those whose event an administrator took away (false): the first counts,
+/// the second stays away and leaves its place to the next film. `refused`
+/// are the films tried in this reading that got none: at Christmas the
+/// most popular films in cinemas are re-releases, which used up the five
+/// places and left Home with one event.
+pub fn next_to_try<'a>(
+    ranked: &[&'a Listed],
+    wanted: usize,
+    standing: &HashMap<i64, bool>,
+    refused: &HashSet<i64>,
+) -> Option<&'a Listed> {
+    if refused.len() >= wanted * PASSED_OVER {
+        return None;
+    }
+    let mut have = 0;
+    for l in ranked {
+        if have == wanted {
+            return None;
+        }
+        match standing.get(&l.tmdb_id) {
+            Some(true) => have += 1,
+            Some(false) => {}
+            None if refused.contains(&l.tmdb_id) => {}
+            None => return Some(l),
+        }
+    }
+    None
 }
 
 /// Whether TMDB's lists are due again.
@@ -165,7 +207,7 @@ pub async fn refresh_if_due(state: &AppState) -> AppResult<()> {
     for l in &playing {
         listed.insert(l.tmdb_id, (l.popularity, true));
     }
-    let mut have: HashMap<i64, ()> = HashMap::new();
+    let mut have: HashMap<i64, bool> = HashMap::new();
     for row in records::all(pool).await? {
         let Some(title_id) = row.title_id else {
             continue;
@@ -176,35 +218,53 @@ pub async fn refresh_if_due(state: &AppState) -> AppResult<()> {
         if t.kind != "movie" || row.season.is_some() {
             continue;
         }
-        have.insert(t.id, ());
+        have.insert(t.id, !row.removed);
         if let Some((pop, in_cinemas)) = listed.get(&t.id) {
             records::set_listed(pool, row.id, Some(*pop), *in_cinemas).await?;
         }
     }
 
-    for l in pick(&playing, &soon) {
-        if have.contains_key(&l.tmdb_id) {
-            continue;
-        }
-        let in_cinemas = playing.iter().any(|p| p.tmdb_id == l.tmdb_id);
-        let id = ExternalId::tmdb("movie", l.tmdb_id);
-        let title_id = match catalog::find(pool, &id).await? {
-            Some(found) => found,
-            None => match catalog::ensure(state, &id).await {
-                Ok((found, ..)) => found,
-                Err(e) => {
-                    tracing::warn!(tmdb = l.tmdb_id, error = %e, "a film for an event could not be read");
-                    continue;
-                }
-            },
-        };
-        match super::make::automatic(state, title_id, l.popularity, in_cinemas).await {
-            Ok(Some(slug)) => tracing::info!(event = %slug, "an event made itself"),
-            Ok(None) => {}
-            Err(e) => tracing::warn!(title = title_id, error = %e, "an event could not be made"),
+    let (out_now, to_come) = ranked(&playing, &soon);
+    for (list, wanted, in_cinemas) in [(out_now, IN_CINEMAS, true), (to_come, COMING, false)] {
+        let mut refused: HashSet<i64> = HashSet::new();
+        while let Some(l) = next_to_try(&list, wanted, &have, &refused) {
+            if made(state, l, in_cinemas).await? {
+                have.insert(l.tmdb_id, true);
+            } else {
+                refused.insert(l.tmdb_id);
+            }
         }
     }
     Ok(())
+}
+
+/// One film's event made, when it gets one.
+async fn made(state: &AppState, l: &Listed, in_cinemas: bool) -> AppResult<bool> {
+    let pool = &state.pool;
+    let id = ExternalId::tmdb("movie", l.tmdb_id);
+    let title_id = match catalog::find(pool, &id).await? {
+        Some(found) => found,
+        None => match catalog::ensure(state, &id).await {
+            Ok((found, ..)) => found,
+            Err(e) => {
+                tracing::warn!(tmdb = l.tmdb_id, error = %e, "a film for an event could not be read");
+                return Ok(false);
+            }
+        },
+    };
+    Ok(
+        match super::make::automatic(state, title_id, l.popularity, in_cinemas).await {
+            Ok(Some(slug)) => {
+                tracing::info!(event = %slug, "an event made itself");
+                true
+            }
+            Ok(None) => false,
+            Err(e) => {
+                tracing::warn!(title = title_id, error = %e, "an event could not be made");
+                false
+            }
+        },
+    )
 }
 
 #[cfg(test)]
@@ -250,6 +310,53 @@ mod tests {
         let coming = vec![film(1, 50.0, "2027-01-02"), film(4, 40.0, "2027-01-05")];
         let picked: Vec<i64> = pick(&now, &coming).iter().map(|l| l.tmdb_id).collect();
         assert_eq!(picked, vec![1, 4]);
+    }
+
+    #[test]
+    fn a_film_that_gets_no_event_leaves_its_place_to_the_next() {
+        let now: Vec<Listed> = (1..=9)
+            .map(|i| film(i, 30.0 + i as f64, "2026-12-10"))
+            .collect();
+        let (list, _) = ranked(&now, &[]);
+        let mut standing: HashMap<i64, bool> = HashMap::new();
+        let mut refused: HashSet<i64> = HashSet::new();
+        // 9 and 8 are re-releases: tried, and refused by the day they
+        // opened. 7 was taken away by an administrator.
+        standing.insert(7, false);
+        let mut made = Vec::new();
+        while let Some(l) = next_to_try(&list, IN_CINEMAS, &standing, &refused) {
+            if l.tmdb_id >= 8 {
+                refused.insert(l.tmdb_id);
+            } else {
+                standing.insert(l.tmdb_id, true);
+                made.push(l.tmdb_id);
+            }
+        }
+        assert_eq!(made, vec![6, 5, 4, 3, 2]);
+    }
+
+    #[test]
+    fn events_already_standing_count_toward_the_five() {
+        let now: Vec<Listed> = (1..=9)
+            .map(|i| film(i, 30.0 + i as f64, "2026-12-10"))
+            .collect();
+        let (list, _) = ranked(&now, &[]);
+        let standing: HashMap<i64, bool> = [9, 8, 7, 6, 5].into_iter().map(|i| (i, true)).collect();
+        assert!(next_to_try(&list, IN_CINEMAS, &standing, &HashSet::new()).is_none());
+    }
+
+    #[test]
+    fn a_list_of_nothing_but_refusals_is_left_for_the_next_reading() {
+        let now: Vec<Listed> = (1..=40)
+            .map(|i| film(i, 30.0 + i as f64, "2026-12-10"))
+            .collect();
+        let (list, _) = ranked(&now, &[]);
+        let standing = HashMap::new();
+        let mut refused: HashSet<i64> = HashSet::new();
+        while let Some(l) = next_to_try(&list, IN_CINEMAS, &standing, &refused) {
+            refused.insert(l.tmdb_id);
+        }
+        assert_eq!(refused.len(), IN_CINEMAS * PASSED_OVER);
     }
 
     #[test]

@@ -253,7 +253,7 @@ async function overlays(page) {
 		await look('filters', () =>
 			page.getByRole('button', { name: 'Filters', exact: false }).first().click()
 		);
-		await look('More sheet', () => page.getByRole('button', { name: 'More' }).click());
+		await look('You menu', () => page.getByRole('button', { name: 'You', exact: true }).click());
 	}
 	return found;
 }

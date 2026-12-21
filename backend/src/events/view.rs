@@ -37,6 +37,37 @@ pub async fn known(pool: &SqlitePool, with_off: bool) -> AppResult<Vec<Known>> {
     Ok(out)
 }
 
+/// Every event a badge can still rest on: those switched on, and with
+/// them the ones an administrator took away, which give nothing new but
+/// keep what was earned before (`EventRow::counts_until`).
+pub async fn earning(pool: &SqlitePool) -> AppResult<Vec<Known>> {
+    let mut out = Vec::new();
+    for row in records::all(pool).await? {
+        let (Some(title_id), Some(day)) = (row.title_id, row.day()) else {
+            continue;
+        };
+        if row.on() {
+            out.push(Known { row, day, title_id });
+        }
+    }
+    Ok(out)
+}
+
+/// The events an administrator took away, for the Events page to offer
+/// back while they are kept.
+pub async fn taken_away(pool: &SqlitePool) -> AppResult<Vec<Known>> {
+    let mut out = Vec::new();
+    for row in records::all(pool).await? {
+        let (Some(title_id), Some(day)) = (row.title_id, row.day()) else {
+            continue;
+        };
+        if row.removed {
+            out.push(Known { row, day, title_id });
+        }
+    }
+    Ok(out)
+}
+
 pub async fn one(pool: &SqlitePool, slug: &str, with_off: bool) -> AppResult<Option<Known>> {
     Ok(known(pool, with_off)
         .await?
@@ -164,7 +195,16 @@ pub async fn list(pool: &SqlitePool, user_id: i64, admin: bool) -> AppResult<Val
         events.push(v);
     }
     events.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
-    Ok(json!({ "events": events, "all_hidden": viewer.all_hidden }))
+    // What an administrator took away, for administrators only: Undo
+    // lasts as long as its toast, and this is how one comes back after.
+    let mut removed = Vec::new();
+    if admin {
+        for k in taken_away(pool).await? {
+            removed.push(summary(pool, &viewer, &k, &facts).await?);
+        }
+        removed.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
+    }
+    Ok(json!({ "events": events, "removed": removed, "all_hidden": viewer.all_hidden }))
 }
 
 /// An event's badge, and whether this account holds it.

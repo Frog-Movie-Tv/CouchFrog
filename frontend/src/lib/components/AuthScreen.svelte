@@ -1,20 +1,16 @@
 <script lang="ts">
-	import { NAME, TONE, pageTitle, wordParts } from '#lib/brand';
+	import { NAME, pageTitle } from '#lib/brand';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AuthForm, { type FormMode } from '#lib/components/AuthForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Mascot from '#lib/components/Mascot.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import { session } from '#lib/session.svelte';
 
 	/** Sign-in and sign-up share this screen; /signup opens it on the second. */
 	let { up = false }: { up?: boolean } = $props();
 
 	const setup = $derived(session.needsSetup);
-	/** The name as the logo writes it: its second half in the frog's green. */
-	const [first, wordSecond] = wordParts(NAME);
-	const second = TONE === 'two' ? wordSecond : '';
-	const plain = TONE === 'two' ? '' : wordSecond;
 	const mode = $derived<FormMode>(setup ? 'setup' : up ? 'up' : 'in');
 	const next = $derived.by(() => {
 		const asked = page.url.searchParams.get('next') ?? '/';
@@ -42,39 +38,57 @@
 
 <div class="screen">
 	{#if !setup}
-		<a class="home btn" href="/"><Icon name="chevron-left" size={16} /> Home</a>
+		<a class="home btn" href="/" aria-label="Home">
+			<Icon name="chevron-left" size={18} /> <span>Home</span>
+		</a>
 	{/if}
-	<div class="card panel">
-		<div class="head">
-			<a class="mark" href="/" aria-label="{NAME}, front page"><Mascot pose="wave" size={112} /></a>
-			<h1 class="wordmark">
-				{setup ? 'Set up ' : up ? 'Join ' : ''}{first}{plain}{#if second}<span class="frog"
-						>{second}</span
-					>{/if}
-			</h1>
-			{#if setup}
-				<p class="muted">Choose the account you will sign in with.</p>
+	<div class="middle">
+		<div class="panel">
+			<div class="head">
+				<a class="mark" href="/" aria-label="{NAME}, front page"><Logo size={52} /></a>
+				<h1>{setup ? `Set up ${NAME}` : up ? 'Create your account' : 'Sign in'}</h1>
+				<p class="muted">
+					{setup
+						? 'Choose the account you will sign in with.'
+						: up
+							? 'Free, with no ads.'
+							: 'Welcome back.'}
+				</p>
+			</div>
+
+			{#if session.offline}
+				<p class="notice">Cannot reach the server.</p>
 			{/if}
+
+			{#key mode}
+				<AuthForm {mode} onDone={done} onSwitch={setup ? undefined : swap} />
+			{/key}
 		</div>
-
-		{#if session.offline}
-			<p class="notice">Cannot reach the server.</p>
-		{/if}
-
-		{#key mode}
-			<AuthForm {mode} onDone={done} onSwitch={setup ? undefined : swap} />
-		{/key}
 	</div>
+	<!-- The layout's footer is not drawn on these screens, so the pages about
+	     the site are named here, as the frame has them. -->
+	<nav class="about" aria-label="About {NAME}">
+		<a href="/about">About</a>
+		<a href="/whats-new">What's new</a>
+		<a href="/privacy">Privacy</a>
+		<a href="/terms">Terms</a>
+	</nav>
 </div>
 
 <style>
 	.screen {
+		position: relative;
+		display: flex;
+		flex-direction: column;
 		min-height: 100dvh;
+	}
+
+	/* The panel stands in the middle of what is over the links. */
+	.middle {
+		flex: 1;
 		display: grid;
 		place-items: center;
 		padding: 24px;
-		position: relative;
-		overflow: hidden;
 	}
 
 	/* A way back to the front page for anyone who came here to look around. */
@@ -83,54 +97,105 @@
 		top: max(16px, env(safe-area-inset-top));
 		left: 16px;
 		z-index: 1;
-		display: inline-flex;
-		align-items: center;
 		gap: 4px;
 		padding-left: 12px;
 	}
 
 	.panel {
-		position: relative;
-		width: min(100%, 390px);
-		padding: 30px;
+		width: min(100%, 440px);
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+		padding: 32px;
+		border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+		border-radius: 24px;
+		background: var(--bg-elev);
 	}
 
 	.head {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		margin-bottom: 4px;
+		gap: 16px;
 		text-align: center;
 	}
 
-	/* Pip says hello from the middle, sat a little into the card's top edge. */
 	.mark {
 		display: block;
-		margin: -18px auto 0;
-		filter: drop-shadow(0 10px 20px color-mix(in srgb, var(--accent) 30%, transparent));
+		line-height: 0;
 	}
 
 	h1 {
-		font-size: 1.6rem;
-	}
-
-	.frog {
-		color: var(--brand-frog);
+		font-size: 1.75rem;
+		line-height: 34px;
 	}
 
 	.head p {
-		font-size: 0.86rem;
+		margin: 0;
+		font-size: 0.875rem;
+		line-height: 17px;
 	}
 
 	.notice {
+		margin: 0;
 		padding: 10px 13px;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		background: var(--bg-elev-2);
 		border: 1px solid var(--line-strong);
-		font-size: 0.84rem;
+		font-size: 0.8125rem;
+	}
+
+	.about {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 21px;
+		padding: 0 24px 32px;
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 16px;
+	}
+
+	.about a {
+		color: var(--text-faint);
+	}
+
+	.about a:hover {
+		color: var(--text);
+	}
+
+	/* A phone: no panel, the form on the page itself under a square Back,
+	   from the top and not the middle, so the keyboard never covers it. */
+	@media (max-width: 760px) {
+		.middle {
+			place-items: start stretch;
+			padding: calc(env(safe-area-inset-top, 0px) + 80px) 20px 24px;
+		}
+
+		.home {
+			top: calc(env(safe-area-inset-top, 0px) + 10px);
+			left: 18px;
+			width: var(--tap);
+			min-height: var(--tap);
+			padding: 0;
+			border-color: var(--on-picture-line);
+			background: var(--on-picture);
+		}
+
+		.home span {
+			display: none;
+		}
+
+		.panel {
+			width: 100%;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+
+		/* Terms and Privacy are named in the form; the rest is on Home. */
+		.about {
+			display: none;
+		}
 	}
 </style>

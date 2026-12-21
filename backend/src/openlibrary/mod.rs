@@ -1062,14 +1062,34 @@ pub async fn trending(state: &AppState) -> AppResult<Vec<SearchItem>> {
     if !missing.is_empty() {
         let keys: Vec<String> = missing.iter().map(|w| format!("/works/OL{w}W")).collect();
         let q = format!("key:({})", keys.join(" OR "));
-        // Not cached: the index keeps what it finds, so next time these
-        // are no longer missing.
-        let found = get(state, &search_path(&q, missing.len()), &Asker(None)).await?;
-        let more = docs_of(found);
-        if let Err(e) = index::keep(&state.pool, &more).await {
-            tracing::warn!(error = %e, "books not kept in the index");
+        // Kept a day, under the works asked for: the index keeps only what
+        // a search would list, so a work it turns away (no cover, not
+        // English) stayed missing and was asked of Open Library again on
+        // every open of the tab. A failure leaves the list with what the
+        // index has, rather than no list at all.
+        let asked = missing
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(".");
+        match cached_days(
+            state,
+            &format!("trending:docs:1:{asked}"),
+            &search_path(&q, missing.len()),
+            &Asker(None),
+            1,
+        )
+        .await
+        {
+            Ok(found) => {
+                let more = docs_of(found);
+                if let Err(e) = index::keep(&state.pool, &more).await {
+                    tracing::warn!(error = %e, "books not kept in the index");
+                }
+                docs.extend(more);
+            }
+            Err(e) => tracing::warn!(error = %e, "trending books not read in full"),
         }
-        docs.extend(more);
     }
     let at = |d: &Value| {
         d["key"]

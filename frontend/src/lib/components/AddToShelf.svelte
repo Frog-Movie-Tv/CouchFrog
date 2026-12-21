@@ -25,7 +25,7 @@
 		() => (open = false)
 	);
 	let creating = $state(false);
-	let shelves = $state<{ id: number; name: string; on: boolean }[] | null>(null);
+	let shelves = $state<{ id: number; name: string; on: boolean; count?: number }[] | null>(null);
 	let root: HTMLDivElement | undefined = $state();
 	let button: HTMLButtonElement | undefined = $state();
 	// The menu lives at the end of the page while open, so nothing the title
@@ -51,15 +51,18 @@
 		}
 	}
 
-	async function toggle(shelf: { id: number; name: string; on: boolean }) {
+	async function toggle(shelf: { id: number; name: string; on: boolean; count?: number }) {
 		const on = !shelf.on;
+		const count = shelf.count;
 		shelf.on = on;
+		if (count !== undefined) shelf.count = Math.max(0, count + (on ? 1 : -1));
 		try {
 			if (on) await api.addToShelf(shelf.id, titleId);
 			else await api.removeFromShelf(shelf.id, titleId);
 			toasts.push(on ? `Added to ${shelf.name}` : `Removed from ${shelf.name}`);
 		} catch (e) {
 			shelf.on = !on;
+			shelf.count = count;
 			toasts.error(e);
 		}
 	}
@@ -90,7 +93,7 @@
 		title="Add to shelf"
 		onclick={toggleMenu}
 	>
-		<Icon name="layers" size={17} /> <span class="label">Add to shelf</span>
+		<Icon name="bookmark" size={20} /> <span class="label">Add to shelf</span>
 	</button>
 
 	{#if open && shelves}
@@ -98,7 +101,7 @@
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<div class="scrim" onclick={() => (open = false)}></div>
 			<div class="menu" role="menu" aria-label="Shelves" bind:this={panel} use:anchorTo={button}>
-				<div class="handle" aria-hidden="true"></div>
+				<p class="eyebrow">Add to shelf</p>
 				{#each shelves as shelf (shelf.id)}
 					<button
 						class="item"
@@ -106,15 +109,16 @@
 						aria-checked={shelf.on}
 						onclick={() => toggle(shelf)}
 					>
-						<span class="tick"
-							>{#if shelf.on}<Icon name="check" size={15} />{/if}</span
+						<span class="box" class:on={shelf.on}
+							>{#if shelf.on}<Icon name="check" size={12} />{/if}</span
 						>
 						<span class="label">{shelf.name}</span>
+						{#if shelf.count !== undefined}<span class="count">{shelf.count}</span>{/if}
 					</button>
 				{/each}
 				{#if shelves.length}<hr />{/if}
 				<button
-					class="item"
+					class="item new"
 					role="menuitem"
 					onclick={() => {
 						open = false;
@@ -180,14 +184,52 @@
 		background: var(--bg-hover);
 	}
 
-	.tick {
+	.eyebrow {
+		margin: 0;
+		padding: 8px 10px 6px;
+		font-size: 0.66rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+
+	.tick,
+	.box {
+		flex: none;
 		width: 16px;
+		height: 16px;
 		display: grid;
 		place-items: center;
 		color: var(--accent);
 	}
 
+	.box {
+		border: 1.5px solid var(--text-faint);
+		border-radius: 5px;
+	}
+
+	.box.on {
+		border-color: var(--fill, var(--accent));
+		background: var(--fill, var(--accent));
+		color: var(--accent-ink);
+	}
+
+	.count {
+		flex: none;
+		font-size: 0.76rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--text-faint);
+	}
+
+	.new {
+		color: var(--accent-tint, var(--accent));
+		font-weight: 600;
+	}
+
 	.label {
+		flex: 1;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -199,55 +241,30 @@
 		margin: 4px 2px;
 	}
 
-	.scrim,
-	.handle {
+	/* A phone's page dims a little under it, as under a card's menu. */
+	.scrim {
 		display: none;
 	}
 
-	/* A phone: a sheet along the bottom, as a card's menu is, over a dimmed
-	   page. Anchored, it ran past the right edge and widened the page. */
 	@media (max-width: 600px) {
 		.scrim {
 			display: block;
 			position: fixed;
 			inset: 0;
 			z-index: var(--layer-popup-scrim);
-			background: rgb(0 0 0 / 0.45);
+			background: rgb(0 0 0 / 0.36);
 			animation: scrim-in 160ms ease backwards;
 		}
 
 		.menu {
 			z-index: var(--layer-popup);
-			inset: auto 0 0 0;
-			min-width: 0;
-			max-width: none;
-			max-height: 80dvh;
-			padding: 0 10px calc(14px + env(safe-area-inset-bottom));
-			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-			border-width: 1px 0 0;
-			animation: rise 220ms var(--ease) backwards;
-		}
-
-		.handle {
-			display: block;
-			width: 42px;
-			height: 4px;
-			border-radius: var(--radius-pill);
-			background: var(--line-strong);
-			margin: 10px auto 4px;
+			max-width: calc(100vw - 16px);
 		}
 
 		.item {
-			min-height: 48px;
-			padding: 10px 12px;
-			font-size: 0.96rem;
-		}
-	}
-
-	@keyframes rise {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
+			min-height: 44px;
+			padding: 9px 12px;
+			font-size: 0.94rem;
 		}
 	}
 

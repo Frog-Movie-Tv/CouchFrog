@@ -21,46 +21,67 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 
 ## To build
 
-- **The look, drawn and waiting on the owners** (Figma, "CouchFrog -
-  buttons and phone rework", 2026-12-19; nothing of it is built). Five
-  button styles to choose from (A glass pill as today, B soft block, C
-  white key, D chunky, E hairline caps). A phone app of its own: a tab bar
-  of five, Home with the hero and Up next under it, a title's actions in a
-  bar at the bottom, search docked over the tabs, Library as rows with a
-  Watch, Read and Shelves switch. Shelves on a phone and a computer as
-  covers face out on a ledge, in place of spines. Build what the owners
-  pick, one page at a time.
-- **A hero that fills itself.** Today an administrator makes each event.
-  Drawn: a countdown for a film or season from the account's library or
-  watchlist, or the next part of something seen, that comes out within 45
-  days; "Out now" for 7 days after; what is trending when nothing is near;
-  an event made by hand still first. It moves on by itself and can be
-  swiped. Needs the release days per account (`release::FOLLOWED`,
-  `airing::film_opens`) read into `/api/home`.
-- **Before and next on a title's page.** Drawn as a strip under the name:
-  what comes before (and whether it is seen), this one, what is next with
-  its day. The watch order already knows all three
-  (`WatchOrderCard.svelte`); the strip is a shorter drawing of it, and
-  needs a not-yet-released next part's day.
-- **Manga by the volume, with each volume's cover** (Vagabond, Berserk and
-  its Deluxe Edition). Looked up on 2026-12-19: Hardcover keeps them as
-  series (Vagabond 36 volumes, Berserk Deluxe Edition 14, Berserk 43), with
-  covers and a free key, and no list of chapters per volume. Two things
-  stop it today: `hardcover::series_books` drops every `compilation`, and
-  `literature.rs` and `quality.rs` keep manga out of Books. A manga's page
-  would list its volumes from Hardcover's series, matched to AniList by
-  name. MangaDex has volume covers and which chapters are in a volume, for
-  the original volumes only, and its terms ask for credit, its covers
-  through our own cache, and no ads or paid service. No source says which
-  chapters a Deluxe or VIZBIG volume holds.
-- **Comics** (Invincible, Marvel's). Looked up on 2026-12-19: Marvel's own
-  API is gone, ComicVine is for non-commercial use and needs a key, Metron
-  an account. Hardcover has comics as collected editions (Invincible
-  Compendium, Batman, The Walking Dead, Saga; Marvel only in part), all
-  marked `compilation`, which a book search leaves out today. The free
-  route is Hardcover's collected editions as a kind of their own beside
-  Books and Manga; single issues would need the Grand Comics Database,
-  whose cover rights are unclear.
+- **The phone's title page from the drawing** (Figma, "CouchFrog -
+  buttons and phone rework", approved 2026-12-20). Built: the five tabs
+  and You, Home's compact list, search docked over the tabs, Library as
+  rows with its switch, a title's actions in a bar once its own buttons
+  scroll away, shelves face out. Not built: the drawing's title page that
+  fills the screen with no tab bar; the page keeps its hero and tabs.
+- **A hero from your own library.** Events make themselves from what is in
+  cinemas and coming to them. Still to build: a countdown for a film or
+  season from the account's library or watchlist, or the next part of
+  something seen, that comes out within 45 days. Needs the release days
+  per account (`release::FOLLOWED`, `airing::film_opens`) read into
+  `/api/home`.
+- **An event made by hand.** Since events make themselves an administrator
+  can only take one away or put it back. Give Administration a way to add
+  one for a title the rules do not pick (a season, a small film).
+- **Read a manga by the volume.** A manga's page lists its volumes and
+  editions from Hardcover; each opens as a book of its own. Still to
+  build: ticking a volume moves the manga's chapters. No source says which
+  chapters a Deluxe or VIZBIG volume holds; MangaDex has that for the
+  original volumes only, and its terms ask for credit, its covers through
+  our own cache, and no ads or paid service.
+- **Comics as a kind of their own.** Search's Comics tab lists Hardcover's
+  collected editions and graphic novels, kept as books. Still to build: a
+  list before anything is typed, a Comics half on the Bookshelf, and
+  single issues, which would need the Grand Comics Database, whose cover
+  rights are unclear. Hardcover has Marvel only in part.
+- **Shelves:** a Seen button for a show not started yet (the shelf's
+  answer names no first episode that is out), a description and a Share
+  button for a shelf (there is no such data).
+- **What the drawings show and the server cannot answer yet** (Figma of
+  2026-12-20, each left out of its page rather than faked):
+  - People: a third line on each card (taste match, what they are watching
+    or reading, how many films). `PersonSummary` carries none of it.
+  - Notifications: Watched on a new-episode line (tick it from the list),
+    Follow back on a new-follower line, and a switch for film releases
+    apart from episodes (Frog has one releases setting).
+  - A studio's titles newest first: they are paged in TMDB's order, so a
+    sort needs the server.
+  - Remind me, on a watch order's part that is not out yet and on an event.
+  - Compare: "You agree most on", by genre.
+  - Import: a short line per source ("Viewing activity"); the cards cut the
+    long instruction to one line.
+  - Administration: when each account joined, as a column.
+- **Where a page still differs from its drawing** (Figma of 2026-12-20):
+  - Settings → Appearance: under the themes the drawing has one "Look"
+    group; the page keeps Glow, Transparency, Mascot, Cards and Title
+    pages apart, and Account's rows keep their icon tiles.
+  - The sign-in sheet over a page is the full sign-in screen (mascot,
+    Keep me signed in, Forgot password); the drawing is a compact form.
+  - New shelf has no "Kind of shelf" line over its three choices.
+  - Welcome on a phone keeps the tab bar, which the drawing leaves out;
+    leaving by a tab counts as welcomed.
+  - "Seen it" marks at once with Undo (2.3.0); the drawing asks when.
+    The owners decide which stands.
+- **Badges open by kind**, the drawing lists them newest first. The default
+  is `lib/badge-board.ts`'s and also decides what the address means;
+  change it there if the owners want the flat list.
+- **A title added from a phone's search rows leaves the list** it was
+  added from, and is not in a fresh answer for the same words either.
+  Seen on 2026-12-20 with "Jodorowsky's Dune"; it looks like the server's
+  ranking once the title is in the catalogue. Not looked into.
 - **Bookshelf titles still Open Library's.** A book kept before Hardcover
   came stays Open Library's, with its cover and facts. Moving each to its
   Hardcover book (by ISBN) touches people's own rows, so it wants a dry

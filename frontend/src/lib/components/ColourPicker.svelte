@@ -182,7 +182,12 @@
 		<!-- Out on <body>: a settings list clips what overflows it. -->
 		<div class="layer" data-popup bind:this={layer} use:portal>
 			<div class="scrim" aria-hidden="true" onpointerdown={close}></div>
-			<div class="panel" role="dialog" aria-label={label} use:anchorTo={trigger}>
+			<div
+				class="panel"
+				role="dialog"
+				aria-label={label}
+				use:anchorTo={{ anchor: trigger, sheet: true }}
+			>
 				<div class="swatches">
 					{#each SWATCHES as colour (colour)}
 						<button

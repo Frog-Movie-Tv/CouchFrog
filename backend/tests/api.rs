@@ -5405,6 +5405,95 @@ async fn undated_watches_and_titles_taken_out_stay_off_the_activity_row() {
     );
 }
 
+/// TMDB often lists only the episodes of a weekly show that have aired,
+/// so the newest one is the last Frog holds for its season. That is no
+/// season's end while TMDB says a later episode of it is still to air.
+#[tokio::test]
+async fn a_season_still_airing_is_not_completed_by_its_newest_episode() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let id = someone_to_see(&h, &member).await;
+    let now = "2026-01-01T00:00:00Z";
+    sqlx::query(
+        "INSERT INTO title (id, kind, name, refreshed_at, next_air_season, next_air_episode)
+         VALUES (9390, 'tv', 'Weekly Show', ?, 2, 4)",
+    )
+    .bind(now)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    for (season, episode) in [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3)] {
+        sqlx::query(
+            "INSERT INTO episode (title_id, season_number, episode_number, name)
+             VALUES (9390, ?, ?, 'An episode')",
+        )
+        .bind(season)
+        .bind(episode)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at)
+         VALUES (?, 9390, 'watching', ?, ?)",
+    )
+    .bind(id)
+    .bind(now)
+    .bind(now)
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let watch_episode = async |season: i64, episode: i64| {
+        sqlx::query("DELETE FROM watch_event WHERE user_id = ? AND title_id = 9390")
+            .bind(id)
+            .execute(&h.state.pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, undated)
+             SELECT ?, 9390, e.id, ?, 0 FROM episode e
+              WHERE e.title_id = 9390 AND e.season_number = ? AND e.episode_number = ?",
+        )
+        .bind(id)
+        .bind((chrono::Utc::now() - chrono::Duration::hours(1)).stamp())
+        .bind(season)
+        .bind(episode)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    };
+    let card = async || {
+        activity(&h, &owner)
+            .await
+            .into_iter()
+            .find(|i| i["title"]["name"] == json!("Weekly Show"))
+            .expect("the show's card")
+    };
+
+    // Season 2's newest episode, with episode 4 still to air.
+    watch_episode(2, 3).await;
+    assert!(card()
+        .await
+        .get("finished_season")
+        .is_none_or(Value::is_null));
+
+    // Season 1 is over: TMDB's next episode is another season's.
+    watch_episode(1, 2).await;
+    assert_eq!(card().await["finished_season"], json!(1));
+
+    // And season 2 once nothing more of it is to air.
+    sqlx::query("UPDATE title SET next_air_season = NULL, next_air_episode = NULL WHERE id = 9390")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    watch_episode(2, 3).await;
+    let done = card().await;
+    assert!(
+        done["finished_season"] == json!(2) || done["did"] == json!("finished"),
+        "{done:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_note_appears_nowhere_in_what_others_see() {
     let h = Harness::new().await;

@@ -17,6 +17,7 @@
 	import PrivacySettings from '#lib/components/settings/PrivacySettings.svelte';
 	import CalendarFeed from '#lib/components/settings/CalendarFeed.svelte';
 	import InstallApp from '#lib/components/settings/InstallApp.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import { toasts } from '#lib/toast.svelte';
 
 	// The page is the frame: which group is open, and the way back from
@@ -73,6 +74,7 @@
 </svelte:head>
 
 <div class="page">
+	<PhoneHead title="Settings" back="/" />
 	<h1 class="title">Settings</h1>
 
 	<div class="layout">
@@ -133,43 +135,37 @@
 </div>
 
 <style>
+	/* A phone has its own header with the page name. */
 	.title {
-		margin-bottom: 22px;
+		margin-bottom: 24px;
 	}
 
 	.layout {
 		display: grid;
-		grid-template-columns: 210px minmax(0, 1fr);
-		gap: 34px;
+		grid-template-columns: 240px minmax(0, 1fr);
+		gap: 40px;
 		align-items: start;
 	}
 
-	/* The groups: one pane, each group's icon on a quiet tile that turns to
-	   the page's ink on the open one. */
+	/* The groups: a plain list, the open one on a lighter plate. */
 	.tabs {
 		position: sticky;
 		top: calc(var(--header-h) + 16px);
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 6px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--bg-elev);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			var(--shadow-2);
+		gap: 4px;
 	}
 
 	.tabs a {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 8px 10px;
-		border-radius: var(--radius-sm);
+		height: 40px;
+		padding: 0 14px;
+		border-radius: var(--radius-btn);
 		color: var(--text-dim);
 		text-decoration: none;
-		font-weight: 600;
+		font-size: 15px;
+		font-weight: 500;
 		white-space: nowrap;
 		transition:
 			background var(--fast) var(--ease),
@@ -178,7 +174,7 @@
 
 	.tabs a:hover {
 		color: var(--text);
-		background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+		background: var(--bg-elev);
 	}
 
 	.tabs a.on {
@@ -186,17 +182,9 @@
 		background: var(--bg-hover);
 	}
 
-	.tabs a :global(.icon) {
-		box-sizing: content-box;
-		padding: 5px;
-		border-radius: 8px;
-		background: var(--bg-elev-2);
-		color: var(--text-dim);
-	}
-
-	.tabs a.on :global(.icon) {
-		background: var(--text);
-		color: var(--bg);
+	/* The frame names the groups in words only. */
+	.tabs :global(.icon) {
+		display: none;
 	}
 
 	.intro {
@@ -204,30 +192,70 @@
 		font-size: 0.88rem;
 	}
 
+	.block {
+		margin-bottom: 28px;
+	}
+
+	/* One look for every group's panels and rows (each group draws its own
+	   markup, so the shared parts are set here): a 20px panel, rows with a
+	   15px name, a 12.5px hint and the control at the end. */
+	.panel > :global(.block) {
+		margin-bottom: 28px;
+	}
+
+	.panel :global(.list-pane) {
+		border-radius: 20px;
+		padding: 6px 0;
+	}
+
+	.panel :global(.list-pane > .row) {
+		border-top: 0;
+		padding: 12px 16px;
+		min-height: 60px;
+	}
+
+	.panel :global(.row .label strong) {
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	.panel :global(.row .label .faint) {
+		font-size: 12.5px;
+	}
+
 	@media (max-width: 860px) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 18px;
+			gap: 8px;
 		}
 
-		/* One capsule that scrolls sideways, so every group is one tap away. */
+		/* Chips that scroll sideways, so every group is one tap away. */
 		.tabs {
 			position: static;
 			flex-direction: row;
+			gap: 8px;
 			overflow-x: auto;
 			min-width: 0;
-			padding: 4px;
-			border-radius: var(--radius-pill);
 			scrollbar-width: none;
 		}
 
 		.tabs a {
-			padding: 6px 14px 6px 6px;
-			border-radius: var(--radius-pill);
+			height: 36px;
+			padding: 0 14px;
+			border: 1px solid var(--ring-chip);
+			font-size: 13px;
+			font-weight: 600;
+		}
+
+		.tabs a.on {
+			background: var(--fill);
+			border-color: var(--fill);
 		}
 	}
 
-	.block {
-		margin-bottom: 44px;
+	@media (max-width: 760px) {
+		.title {
+			display: none;
+		}
 	}
 </style>

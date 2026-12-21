@@ -11,9 +11,7 @@
 		climbed,
 		fromAddress,
 		grouped,
-		highlights,
 		narrow,
-		secret,
 		share,
 		sorted,
 		toAddress,
@@ -25,6 +23,7 @@
 	import BadgeDetail from '#lib/components/BadgeDetail.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import ProfileShell from '#lib/components/ProfileShell.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -86,16 +85,13 @@
 
 	const all = $derived(board ? toCards(board) : []);
 	const accounts = $derived(board?.accounts ?? 0);
-	const total = $derived(Math.max(0, (board?.total ?? 0) - secret(all)));
-	const earnedCount = $derived(all.filter((c) => c.earned).length);
-	const percent = $derived(total ? Math.round((earnedCount / total) * 100) : 0);
 	/* One card a ladder, at its highest step; the steps are in its detail. */
 	const listed = $derived(climbed(all));
+	const heldCount = $derived(listed.filter((c) => c.earned).length);
 	const shown = $derived(sorted(narrow(listed, { show, group, query }), sort));
 	const sections = $derived(
 		sort === 'kind' ? grouped(shown) : [{ id: 'all', label: '', about: '', cards: shown }]
 	);
-	const best = $derived(highlights(all));
 	const open = $derived(all.find((c) => c.id === openId) ?? null);
 	const ladderOf = (c: BadgeCard) =>
 		c.ladder
@@ -146,8 +142,17 @@
 	}
 </script>
 
-<ProfileShell tab="badges">
+<ProfileShell tab="badges" bare>
 	{#snippet children(profile)}
+		{@const base = `/people/${encodeURIComponent(profile.username)}`}
+		{@const name = profile.display_name || profile.username}
+		<PhoneHead title="Badges" back={base} />
+		<a class="back" href={base}><Icon name="chevron-left" size={15} /> {name}</a>
+		<h1>Badges</h1>
+		{#if board}
+			<p class="sub">{count(heldCount)} held · {count(listed.length - heldCount)} still to come</p>
+		{/if}
+
 		{#if failed}
 			<Empty art="failed" title="Badges could not be loaded" hint="The server did not answer.">
 				<button
@@ -161,50 +166,6 @@
 		{:else if board === null}
 			<Spinner label="Loading badges" />
 		{:else}
-			<section class="summary card" aria-label="Badges earned">
-				<div class="tally">
-					<p>
-						<strong>{count(earnedCount)}</strong>
-						<span class="dim">of {count(total)} earned</span>
-					</p>
-					<div
-						class="meter"
-						role="progressbar"
-						aria-label="Badges earned"
-						aria-valuemin={0}
-						aria-valuemax={total}
-						aria-valuenow={earnedCount}
-					>
-						<span style:width="{percent}%"></span>
-					</div>
-					<span class="faint percent">{percent}% of everything there is</span>
-				</div>
-				{#if best.newest}
-					{@const c = best.newest}
-					<button class="pick" onclick={() => (openId = c.id)}>
-						<img src={c.small} alt="" width="48" height="48" />
-						<span>
-							<span class="faint">Newest</span>
-							<strong>{c.name}</strong>
-							{#if c.day}<span class="faint">{day(c.day)}</span>{/if}
-						</span>
-					</button>
-				{/if}
-				{#if profile.me && best.next}
-					{@const c = best.next}
-					<button class="pick" onclick={() => (openId = c.id)}>
-						<img class="grey" src={c.small} alt="" width="48" height="48" />
-						<span>
-							<span class="faint">Next up</span>
-							<strong>{c.name}</strong>
-							{#if c.progress}<span class="faint"
-									>{count(c.progress.have)} of {count(c.progress.need)}</span
-								>{/if}
-						</span>
-					</button>
-				{/if}
-			</section>
-
 			{#if profile.me && held.length}
 				<section class="beside card" aria-labelledby="beside-title">
 					<div class="beside-text">
@@ -259,37 +220,43 @@
 			{/if}
 
 			<div class="tools">
-				<div class="searchbar">
-					<Icon name="search" size={17} />
-					<input
-						bind:value={query}
-						type="search"
-						placeholder="Search badges"
-						aria-label="Search badges"
-						autocomplete="off"
-						spellcheck="false"
-						enterkeyhint="search"
-					/>
-				</div>
-				<div class="segmented" role="group" aria-label="Show">
-					<button class:on={show === 'all'} onclick={() => (show = 'all')}>All</button>
-					<button class:on={show === 'earned'} onclick={() => (show = 'earned')}>Earned</button>
-					<button class:on={show === 'locked'} onclick={() => (show = 'locked')}
-						>Still to earn</button
+				<div class="chips" role="group" aria-label="Show">
+					<button class="chip" class:on={show === 'all'} onclick={() => (show = 'all')}
+						>All {count(listed.length)}</button
+					>
+					<button class="chip" class:on={show === 'earned'} onclick={() => (show = 'earned')}
+						>Held {count(heldCount)}</button
+					>
+					<button class="chip" class:on={show === 'locked'} onclick={() => (show = 'locked')}
+						>To come {count(listed.length - heldCount)}</button
 					>
 				</div>
-				<Select
-					label="Kind"
-					value={group}
-					options={groupOptions}
-					onchange={(v) => (group = v as BadgeGroup | 'all')}
-				/>
-				<Select
-					label="Sort"
-					value={sort}
-					options={SORTS.filter((s) => !s.own || profile.me)}
-					onchange={(v) => (sort = v as Sort)}
-				/>
+				<div class="right">
+					<div class="searchbar">
+						<Icon name="search" size={16} />
+						<input
+							bind:value={query}
+							type="search"
+							placeholder="Search badges"
+							aria-label="Search badges"
+							autocomplete="off"
+							spellcheck="false"
+							enterkeyhint="search"
+						/>
+					</div>
+					<Select
+						label="Kind"
+						value={group}
+						options={groupOptions}
+						onchange={(v) => (group = v as BadgeGroup | 'all')}
+					/>
+					<Select
+						label="Sort"
+						value={sort}
+						options={SORTS.filter((s) => !s.own || profile.me)}
+						onchange={(v) => (sort = v as Sort)}
+					/>
+				</div>
 			</div>
 
 			{#if !shown.length}
@@ -316,61 +283,47 @@
 						{#each section.cards as c, i (c.id)}
 							<li style="--i: {Math.min(i, 18)}">
 								<button class="badge-card" class:locked={!c.earned} onclick={() => (openId = c.id)}>
-									<img src={c.small} alt="" width="56" height="56" loading="lazy" />
-									<span class="names">
-										<strong>{c.name}</strong>
-										{#if c.description}<span class="about">{c.description}</span>{/if}
-										<span class="foot">
-											{#if c.earned && c.ahead?.progress}
-												{@const next = c.ahead.progress}
-												<span class="progress" title="Next: {c.ahead.name}">
-													<span class="step">Step {(c.step ?? 0) + 1} of {c.steps}</span>
-													<span
-														class="meter small"
-														role="progressbar"
-														aria-label="On to {c.ahead.name}: {count(next.have)} of {count(
-															next.need
-														)}"
-														aria-valuemin={0}
-														aria-valuemax={next.need}
-														aria-valuenow={next.have}
-													>
-														<span
-															style:width="{Math.min(1, next.have / Math.max(1, next.need)) * 100}%"
-														></span>
-													</span>
-												</span>
-											{:else if c.earned && c.held}
-												<span class="when"
-													><Icon name="check" size={12} />
-													{c.held.earned_on
-														? day(c.held.earned_on)
-														: prettyDate(c.held.awarded_at)}</span
-												>
-											{:else if c.progress}
-												<span class="progress">
-													<span
-														class="meter small"
-														role="progressbar"
-														aria-label="{c.name}: {count(c.progress.have)} of {count(
-															c.progress.need
-														)}"
-														aria-valuemin={0}
-														aria-valuemax={c.progress.need}
-														aria-valuenow={c.progress.have}
-													>
-														<span style:width="{share(c) * 100}%"></span>
-													</span>
-													<span class="numbers"
-														>{count(c.progress.have)} / {count(c.progress.need)}</span
-													>
-												</span>
-											{/if}
-											{#if c.difficulty}
-												<span class="level d{c.difficulty}">{DIFFICULTY[c.difficulty - 1]}</span>
-											{/if}
+									<img src={c.small} alt="" width="72" height="72" loading="lazy" />
+									<strong>{c.name}</strong>
+									{#if c.earned && c.ahead?.progress}
+										{@const next = c.ahead.progress}
+										<span
+											class="meter"
+											title="Next: {c.ahead.name}"
+											role="progressbar"
+											aria-label="On to {c.ahead.name}: {count(next.have)} of {count(next.need)}"
+											aria-valuemin={0}
+											aria-valuemax={next.need}
+											aria-valuenow={next.have}
+										>
+											<span style:width="{Math.min(1, next.have / Math.max(1, next.need)) * 100}%"
+											></span>
 										</span>
-									</span>
+										<span class="small">Step {(c.step ?? 0) + 1} of {c.steps}</span>
+									{:else if c.earned && c.held}
+										<span class="small"
+											>Held since {c.held.earned_on
+												? day(c.held.earned_on)
+												: prettyDate(c.held.awarded_at)}</span
+										>
+									{:else if c.progress}
+										<span
+											class="meter"
+											role="progressbar"
+											aria-label="{c.name}: {count(c.progress.have)} of {count(c.progress.need)}"
+											aria-valuemin={0}
+											aria-valuemax={c.progress.need}
+											aria-valuenow={c.progress.have}
+										>
+											<span style:width="{share(c) * 100}%"></span>
+										</span>
+										<span class="small">{count(c.progress.have)} of {count(c.progress.need)}</span>
+									{:else if c.description}
+										<span class="small">{c.description}</span>
+									{/if}
+									{#if c.difficulty}
+										<span class="level d{c.difficulty}">{DIFFICULTY[c.difficulty - 1]}</span>
+									{/if}
 								</button>
 							</li>
 						{/each}
@@ -396,88 +349,35 @@
 </ProfileShell>
 
 <style>
-	.summary {
-		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+	.back {
+		display: inline-flex;
 		align-items: center;
-		gap: 16px;
-		padding: 18px 20px;
-		margin-bottom: 12px;
-	}
-
-	.tally {
-		display: grid;
-		gap: 8px;
-	}
-
-	.tally p {
-		margin: 0;
-		display: flex;
-		align-items: baseline;
 		gap: 6px;
+		margin-bottom: 14px;
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--accent-tint);
+		text-decoration: none;
 	}
 
-	.tally strong {
-		font-family: var(--font-display);
-		font-size: 1.8rem;
+	h1 {
+		font-size: 2.5rem;
 		font-weight: 700;
-		font-variant-numeric: tabular-nums;
+		line-height: 1.15;
 	}
 
-	.dim {
+	.sub {
+		margin: 12px 0 16px;
+		font-size: 0.9375rem;
 		color: var(--text-dim);
-	}
-
-	.percent {
-		font-size: 0.8rem;
-	}
-
-	.pick {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-		padding: 10px 12px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
-		background: var(--bg-elev);
-		color: inherit;
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			border-color var(--fast) var(--ease),
-			transform var(--fast) var(--ease);
-	}
-
-	.pick:hover {
-		border-color: var(--line-strong);
-		transform: translateY(-1px);
-	}
-
-	.pick > span {
-		display: grid;
-		min-width: 0;
-		font-size: 0.85rem;
-	}
-
-	.pick strong {
-		font-size: 0.95rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.grey {
-		filter: grayscale(1);
-		opacity: 0.55;
 	}
 
 	.meter {
 		display: block;
-		height: 8px;
+		align-self: stretch;
+		height: 5px;
 		border-radius: 999px;
-		background: var(--bg-elev-2);
+		background: var(--seg-on);
 		overflow: hidden;
 	}
 
@@ -487,11 +387,6 @@
 		border-radius: inherit;
 		background: var(--accent);
 		transition: width 600ms var(--ease);
-	}
-
-	.meter.small {
-		height: 5px;
-		flex: 1;
 	}
 
 	.beside {
@@ -590,21 +485,34 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.chips,
+	.right {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.right {
 		gap: 10px;
-		margin: 4px 0 8px;
 	}
 
 	.searchbar {
-		flex: 1 1 220px;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 0 14px;
-		background: var(--bg-elev);
-		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-pill);
+		width: 220px;
+		height: 38px;
+		padding: 0 12px;
+		background: var(--bg-elev-2);
+		border: 1px solid transparent;
+		border-radius: var(--radius-btn);
 		color: var(--text-faint);
-		transition: border-color var(--fast) var(--ease);
 	}
 
 	.searchbar:focus-within {
@@ -614,12 +522,12 @@
 	.searchbar input {
 		flex: 1;
 		min-width: 0;
-		padding: 9px 0;
 		background: none;
 		border: none;
 		outline: none;
 		color: var(--text);
 		font: inherit;
+		font-size: 0.8125rem;
 	}
 
 	.none {
@@ -632,8 +540,6 @@
 
 	.group h2 {
 		margin: 0;
-		font-size: 1.05rem;
-		font-weight: 650;
 	}
 
 	.group h2 .faint {
@@ -648,19 +554,15 @@
 
 	.grid {
 		list-style: none;
-		margin: 12px 0 0;
+		margin: 0;
 		padding: 0;
 		display: grid;
-		/* Three at most, two on a narrower screen, one on a phone. */
-		grid-template-columns: repeat(
-			auto-fill,
-			minmax(min(100%, max(320px, calc((100% - 24px) / 3))), 1fr)
-		);
-		gap: 12px;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		align-items: start;
+		gap: 16px;
 	}
 
 	.grid li {
-		display: flex;
 		animation: card-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i) * 18ms);
 	}
@@ -673,29 +575,27 @@
 	}
 
 	.badge-card {
-		flex: 1;
+		width: 100%;
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: 14px;
-		min-width: 0;
-		padding: 12px 14px;
+		gap: 8px;
+		padding: 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		color: inherit;
+		color: var(--text);
 		font: inherit;
-		text-align: left;
+		text-align: center;
 		cursor: pointer;
 		transition:
 			border-color var(--fast) var(--ease),
-			transform var(--fast) var(--ease),
-			box-shadow var(--fast) var(--ease);
+			transform var(--fast) var(--ease);
 	}
 
 	.badge-card:hover {
 		border-color: var(--line-strong);
 		transform: translateY(-2px);
-		box-shadow: 0 10px 24px rgb(0 0 0 / 0.14);
 	}
 
 	.badge-card:focus-visible {
@@ -704,14 +604,14 @@
 	}
 
 	.badge-card > img {
-		flex: none;
-		width: 56px;
-		height: 56px;
-		transition: transform var(--fast) var(--ease);
+		width: 72px;
+		height: 72px;
 	}
 
-	.badge-card:hover > img {
-		transform: scale(1.05) rotate(-3deg);
+	.badge-card strong {
+		font-size: 0.875rem;
+		font-weight: 600;
+		line-height: 1.2;
 	}
 
 	.locked > img {
@@ -723,81 +623,41 @@
 		color: var(--text-dim);
 	}
 
-	.names {
-		flex: 1;
-		display: grid;
-		align-content: center;
-		gap: 3px;
-		min-width: 0;
-	}
-
-	.names strong {
-		font-size: 0.98rem;
-		overflow-wrap: anywhere;
-	}
-
-	.about {
-		color: var(--text-dim);
-		font-size: 0.84rem;
-		line-height: 1.35;
-	}
-
-	.foot {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		margin-top: 4px;
-		font-size: 0.76rem;
+	.small {
+		font-size: 0.75rem;
 		color: var(--text-faint);
 	}
 
-	.when {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		color: var(--good);
-		font-weight: 600;
-	}
-
 	.level {
-		margin-left: auto;
+		font-size: 0.6875rem;
 		font-weight: 600;
-	}
-
-	.level.d4,
-	.level.d5 {
-		color: var(--text-dim);
-	}
-
-	/* Takes the room beside the level, or its meter has no width. */
-	.progress {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 220px;
-	}
-
-	.numbers {
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
+		color: var(--text-faint);
 	}
 
 	@media (max-width: 760px) {
-		.summary {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		.back,
+		h1 {
+			display: none;
 		}
 
-		.tally {
-			grid-column: 1 / -1;
+		.sub {
+			margin: 0 0 14px;
+			font-size: 0.8125rem;
 		}
-	}
 
-	@media (max-width: 600px) {
-		.summary {
-			grid-template-columns: minmax(0, 1fr);
-			padding: 14px 16px;
+		.grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 14px;
+		}
+
+		.badge-card > img {
+			width: 64px;
+			height: 64px;
+		}
+
+		.right,
+		.searchbar {
+			width: 100%;
 		}
 
 		.beside {
@@ -810,10 +670,6 @@
 			max-width: none;
 			justify-content: flex-start;
 		}
-
-		.searchbar {
-			flex-basis: 100%;
-		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -822,16 +678,8 @@
 		}
 
 		.badge-card,
-		.badge-card:hover,
-		.badge-card:hover > img {
+		.badge-card:hover {
 			transform: none;
 		}
-	}
-
-	.step {
-		flex: none;
-		font-size: 0.72rem;
-		font-weight: 700;
-		color: var(--text-dim);
 	}
 </style>

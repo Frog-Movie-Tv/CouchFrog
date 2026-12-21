@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { backCloses } from '#lib/layers.svelte';
-	import { inPopup, SHEET_QUERY } from '#lib/onscreen';
+	import { inPopup, screenRoom } from '#lib/onscreen';
 	import { formatScore, fromDisplay, scale, toDisplay } from '#lib/format';
 	import { settings } from '#lib/settings.svelte';
 	import { sliding } from '#lib/score-entry';
@@ -60,8 +60,9 @@
 	 * The menu opens at the top of the page, not inside the button's own box:
 	 * a title's hero and an episode row are layers of their own, and a menu
 	 * left inside one ended under the tab bar with its last scores cut off.
-	 * On a computer it sits under the button, or over it when there is no
-	 * room below; on a phone it is a sheet above the tab bar (see the CSS).
+	 * It sits under the button, or over it when there is no room below, on
+	 * a phone as on a computer (a sheet there until 2026-12-20), between the
+	 * top bar and the phone's tab bar.
 	 * Inside a sheet or dialog as well, over it: left in place there it was
 	 * cut off by the sheet's edge.
 	 */
@@ -69,21 +70,19 @@
 		const menu = node.querySelector<HTMLElement>('.pop');
 		document.body.appendChild(node);
 		const place = () => {
-			if (!menu || !root || window.matchMedia(SHEET_QUERY).matches) return;
+			if (!menu || !root) return;
 			const pad = 8;
+			const { head, foot } = screenRoom(pad);
+			menu.style.maxHeight = `${Math.floor(foot - head)}px`;
 			const at = root.getBoundingClientRect();
 			const tall = menu.offsetHeight;
-			const below = window.innerHeight - at.bottom - pad;
-			menu.style.top = '';
-			menu.style.bottom = '';
-			if (below >= tall + 6 || below >= at.top) {
-				menu.style.top = `${Math.round(at.bottom + 6)}px`;
-			} else {
-				menu.style.bottom = `${Math.round(window.innerHeight - at.top + 6)}px`;
-			}
+			let top = at.bottom + 6;
+			if (top + tall > foot && at.top - 6 - tall >= head) top = at.top - 6 - tall;
+			top = Math.min(Math.max(head, top), Math.max(head, foot - tall));
+			menu.style.top = `${Math.round(top)}px`;
 			const width = menu.offsetWidth;
 			const left = Math.min(Math.max(pad, at.right - width), window.innerWidth - width - pad);
-			menu.style.left = `${Math.round(left)}px`;
+			menu.style.left = `${Math.round(Math.max(pad, left))}px`;
 		};
 		place();
 		window.addEventListener('resize', place);
@@ -382,8 +381,7 @@
 		background: color-mix(in srgb, var(--bad) 10%, transparent);
 	}
 
-	/* A phone: the menu rises from the bottom, always whole and in reach,
-	   over a dimmed page. */
+	/* A phone's page dims a little under it, as under a card's menu. */
 	.scrim {
 		display: none;
 	}
@@ -394,29 +392,13 @@
 			position: fixed;
 			inset: 0;
 			z-index: var(--layer-popup-scrim);
-			background: rgb(0 0 0 / 0.45);
+			background: rgb(0 0 0 / 0.36);
 			animation: scrim-in 160ms ease backwards;
 		}
 
 		.pop.lifted {
-			position: fixed;
-			z-index: var(--layer-popup);
-			top: auto;
-			left: 10px;
-			right: 10px;
-			bottom: calc(10px + env(safe-area-inset-bottom));
 			min-width: 0;
-			max-height: 70dvh;
-			overflow-y: auto;
-			border-radius: 18px;
-			animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-		}
-	}
-
-	@keyframes sheet-up {
-		from {
-			transform: translateY(24px);
-			opacity: 0;
+			max-width: calc(100vw - 16px);
 		}
 	}
 

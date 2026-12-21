@@ -168,30 +168,23 @@ export const DEFAULTS: Settings = {
 	addStatus: 'ask',
 
 	landingPage: '/',
-	homeRows: ['continue', 'thisweek', 'activity', 'because'],
+	// The same rows as `HOME_LAYOUT`, so a new account opens on it.
+	homeRows: ['continue', 'thisweek', 'shelves', 'reading', 'activity', 'because'],
 
 	clock24: true,
 
 	dataSaver: false,
-	navOrder: [
-		'/',
-		'/library',
-		'/shelves',
-		'/search',
-		'/calendar',
-		'/activity',
-		'/stats',
-		'/settings'
-	],
+	navOrder: ['/', '/library', '/search', '/calendar', '/activity', '/stats', '/settings'],
 	navHidden: [],
-	navTabs: ['/', '/library', '/search', '/calendar'],
+	navTabs: ['/', '/search', '/library', '/calendar'],
 	lastSeenVersion: ''
 };
 
 export const NAV_PAGES: { href: string; label: string; icon: string; fixed?: boolean }[] = [
 	{ href: '/', label: 'Home', icon: 'home', fixed: true },
-	{ href: '/library', label: 'Library', icon: 'grid' },
-	{ href: '/shelves', label: 'Shelves', icon: 'layers' },
+	// Shelves are the Library's third half (`LibrarySwitch`), not a place of
+	// their own in the menu since 2026-12-20.
+	{ href: '/library', label: 'Library', icon: 'books' },
 	{ href: '/search', label: 'Search', icon: 'search' },
 	{ href: '/calendar', label: 'Calendar', icon: 'calendar' },
 	{ href: '/activity', label: 'Activity', icon: 'users' },
@@ -202,18 +195,21 @@ export const NAV_PAGES: { href: string; label: string; icon: string; fixed?: boo
 /** Most pages a phone tab bar holds before the More tab. */
 export const MAX_TABS = 4;
 
-/** Home as a new account has it: one idea a row, shelves first. */
-export const HOME_LAYOUT = ['shelves', 'continue', 'reading', 'thisweek', 'activity', 'because'];
+/**
+ * Home as a new account has it: what to watch next and what airs this week
+ * first, side by side with Coming up, then the shelves and the rest.
+ */
+export const HOME_LAYOUT = ['continue', 'thisweek', 'shelves', 'reading', 'activity', 'because'];
 
 export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 	{ id: 'shelves', label: 'Your shelves', hint: 'Every shelf, one tap away' },
 	{
 		id: 'continue',
-		label: 'Continue watching',
+		label: 'Keep going',
 		hint: 'Films and shows you are part-way through, then those waiting on an episode'
 	},
 	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
-	{ id: 'thisweek', label: 'Airing this week', hint: 'Episodes due in the next seven days' },
+	{ id: 'thisweek', label: 'This week', hint: 'Episodes due in the next seven days' },
 	{ id: 'activity', label: 'Activity', hint: `What everyone on ${NAME} has been watching` },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },
 	{ id: 'recent', label: 'Recently added', hint: 'The newest films and shows in your library' },
@@ -283,6 +279,17 @@ export function current(saved: unknown): Partial<Settings> {
 				.map((href) => (href in to ? to[href] : href))
 				.filter((href, i, all): href is string => !!href && all.indexOf(href) === i);
 		}
+	}
+	// The phone's tabs stand in the order they are listed since 2026-12-20,
+	// Search beside Home where a thumb rests. A list still as it was by
+	// default takes the new order; one somebody chose is theirs.
+	const tabs = kept.navTabs;
+	if (Array.isArray(tabs) && tabs.join() === '/,/library,/search,/calendar') {
+		kept.navTabs = ['/', '/search', '/library', '/calendar'];
+	}
+	// Shelves left the menu for the Library's switch.
+	if (Array.isArray(kept.navTabs)) {
+		kept.navTabs = kept.navTabs.filter((href) => href !== '/shelves');
 	}
 	if (kept.landingPage === '/airing') kept.landingPage = '/calendar';
 	if (kept.landingPage === '/diary') kept.landingPage = '/activity';

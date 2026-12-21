@@ -192,8 +192,8 @@ pub async fn reorder_items(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// The hand-picked shelves and watchlists, and whether this title is on each:
-/// the title page's "Add to shelf" menu.
+/// The hand-picked shelves and watchlists, how many titles each holds and
+/// whether this title is on it: the title page's "Add to shelf" menu.
 pub async fn for_title(
     auth: Auth,
     State(state): State<AppState>,
@@ -201,6 +201,6 @@ pub async fn for_title(
 ) -> AppResult<Json<Value>> {
     let rows = shelves::holding(&state.pool, auth.user_id(), title_id).await?;
     Ok(Json(json!({
-        "shelves": rows.into_iter().map(|(id, name, on)| json!({ "id": id, "name": name, "on": on })).collect::<Vec<_>>()
+        "shelves": rows.into_iter().map(|(id, name, on, count)| json!({ "id": id, "name": name, "on": on, "count": count })).collect::<Vec<_>>()
     })))
 }
