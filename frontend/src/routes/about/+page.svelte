@@ -2,7 +2,6 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { BRAND, NAME, REPOSITORY, TONE, WORDMARK, pageTitle, wordParts } from '#lib/brand';
 	import Icon from '#lib/components/Icon.svelte';
-	import Mascot, { type Pose } from '#lib/components/Mascot.svelte';
 	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import { offline } from '#lib/offline.svelte';
 	import { session } from '#lib/session.svelte';
@@ -80,21 +79,29 @@
 	/** The name as the logo writes it: its second half in the brand's tint. */
 	const [first, second] = wordParts(NAME);
 
+	/** Who made it and who tried it first, one row each. */
+	const people = [
+		...authors.map((a) => ({ ...a })),
+		{ name: 'Daan Vangompel', role: 'Playtesting', href: '' }
+	];
+	const initials = (name: string) =>
+		name
+			.split(' ')
+			.map((w) => w[0])
+			.slice(0, 2)
+			.join('');
+
+	/** Built with: the first few, the rest one press away. */
+	const FEW = 6;
+	let allCredits = $state(false);
+	const shownCredits = $derived(allCredits ? credits : credits.slice(0, FEW));
+
 	/* A phone lists the page's parts as rows that open in place; a computer
 	   shows them all, so there a part's name is only a heading. A link to
 	   `#credits` (the footer's old notice, other sites) opens Data. */
 	const phone = new MediaQuery('(max-width: 760px)');
 	let open = $state<string | null>(location.hash === '#credits' ? 'data' : null);
 	const shut = (id: string) => phone.current && open !== id;
-
-	/** Pip jumps when tapped, and settles again after one jump. */
-	let pose = $state<Pose>('idle');
-	let settle: ReturnType<typeof setTimeout> | undefined;
-	function jump() {
-		pose = 'happy';
-		clearTimeout(settle);
-		settle = setTimeout(() => (pose = 'idle'), 1800);
-	}
 </script>
 
 <svelte:head>
@@ -124,9 +131,6 @@
 
 	<div class="main">
 		<header class="head">
-			<button class="pip" aria-label="Pip, {NAME}'s mascot" onclick={jump}>
-				<Mascot {pose} size={64} />
-			</button>
 			<h1 class="wordmark">
 				{first}{#if second}<span class:frog={TONE === 'two'}>{second}</span>{/if}
 			</h1>
@@ -246,36 +250,40 @@
 	<div class="side">
 		<section class="part">
 			{@render heading('made', 'Made by')}
-			<ul class="inside names" id="about-made" hidden={shut('made')}>
-				{#each authors as author (author.name)}
+			<ul class="inside people" id="about-made" hidden={shut('made')}>
+				{#each people as person (person.name)}
 					<li>
-						<a href={author.href} target="_blank" rel="noreferrer noopener">{author.name}</a>
-						<span>{author.role}</span>
+						<span class="initials" aria-hidden="true">{initials(person.name)}</span>
+						<span class="who">
+							{#if person.href}
+								<a href={person.href} target="_blank" rel="noreferrer noopener">{person.name}</a>
+							{:else}
+								<strong>{person.name}</strong>
+							{/if}
+							<span>{person.role}</span>
+						</span>
 					</li>
 				{/each}
-			</ul>
-		</section>
-
-		<section class="part">
-			{@render heading('testing', 'Playtesting')}
-			<ul class="inside names" id="about-testing" hidden={shut('testing')}>
-				<li>
-					<strong>Daan Vangompel</strong>
-					<span>Playtester</span>
-				</li>
 			</ul>
 		</section>
 
 		<section class="part">
 			{@render heading('built', 'Built with')}
-			<ul class="inside names" id="about-built" hidden={shut('built')}>
-				{#each credits as credit (credit.name)}
-					<li>
-						<a href={credit.href} target="_blank" rel="noreferrer noopener">{credit.name}</a>
-						<span>{credit.role}</span>
-					</li>
-				{/each}
-			</ul>
+			<div class="inside" id="about-built" hidden={shut('built')}>
+				<ul class="credits">
+					{#each shownCredits as credit (credit.name)}
+						<li>
+							<a href={credit.href} target="_blank" rel="noreferrer noopener">{credit.name}</a>
+							<span>{credit.role}</span>
+						</li>
+					{/each}
+				</ul>
+				{#if credits.length > FEW}
+					<button class="btn ghost small all" onclick={() => (allCredits = !allCredits)}>
+						{allCredits ? 'Fewer' : `All ${credits.length}`}
+					</button>
+				{/if}
+			</div>
 		</section>
 
 		<section class="part">
@@ -379,29 +387,6 @@
 		height: 52px;
 	}
 
-	/* Pip sits on a pad wider than the frog: drawn a size up, let over the
-	   edge of the 52px place the frame gives the mark. */
-	.pip {
-		flex: none;
-		width: 52px;
-		height: 52px;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: none;
-		line-height: 0;
-		cursor: pointer;
-	}
-
-	.pip :global(.pip) {
-		margin: -6px;
-	}
-
-	.pip:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 4px;
-	}
-
 	h1 {
 		font-size: 2.375rem;
 		line-height: 46px;
@@ -436,12 +421,19 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		align-items: start;
+		align-items: stretch;
 		gap: 16px;
 	}
 
+	/* Every card as tall as the tallest, whatever its words. */
+	.places > li {
+		display: flex;
+	}
+
 	.place {
+		flex: 1;
 		display: grid;
+		align-content: start;
 		justify-items: start;
 		gap: 6px;
 		padding: 16px;
@@ -551,29 +543,81 @@
 		width: auto;
 	}
 
-	.names {
+	.people {
 		list-style: none;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 10px;
+		margin-top: 6px;
 	}
 
-	.names[hidden] {
+	.people[hidden] {
 		display: none;
 	}
 
-	.names li {
+	.people li {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 8px;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
 	}
 
-	.names a,
-	.names strong {
+	.initials {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		background: var(--accent-soft);
+		color: var(--accent-tint);
+		font-size: 0.75rem;
+		font-weight: 700;
+	}
+
+	.who {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		font-size: 0.75rem;
+		line-height: 17px;
+	}
+
+	.who a,
+	.who strong {
 		color: var(--text);
+		font-size: 0.875rem;
 		font-weight: 600;
+		text-decoration: none;
+	}
+
+	/* Two across, each name over what it is for. */
+	.credits {
+		list-style: none;
+		margin: 6px 0 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 14px;
+	}
+
+	.credits li {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		font-size: 0.72rem;
+		line-height: 16px;
+	}
+
+	.credits a {
+		font-size: 0.84rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.all {
+		margin-top: 12px;
 	}
 
 	.more {
@@ -671,17 +715,6 @@
 		.head {
 			gap: 7px;
 			height: 34px;
-		}
-
-		.pip {
-			width: 34px;
-			height: 34px;
-		}
-
-		.pip :global(.pip) {
-			width: 42px;
-			height: 42px;
-			margin: -4px;
 		}
 
 		h1 {

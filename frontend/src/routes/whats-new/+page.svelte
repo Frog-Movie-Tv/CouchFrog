@@ -300,15 +300,24 @@
 		gap: 10px;
 	}
 
+	/* A hanging bullet: every line of a note starts under its first word. */
 	.group li {
+		position: relative;
+		padding-left: 16px;
 		color: var(--text-dim);
 		font-size: 0.875rem;
 		line-height: 21px;
 	}
 
-	/* The frame's bullet: in the line, the next lines back at the edge. */
 	.group li::before {
-		content: '\2022\a0\a0';
+		content: '';
+		position: absolute;
+		left: 3px;
+		top: 8.5px;
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--text-faint);
 	}
 
 	.group li :global(strong) {
@@ -511,6 +520,10 @@
 		.group li {
 			font-size: 0.8125rem;
 			line-height: 19px;
+		}
+
+		.group li::before {
+			top: 7.5px;
 		}
 
 		.folded {

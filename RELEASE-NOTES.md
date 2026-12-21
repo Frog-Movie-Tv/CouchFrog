@@ -119,6 +119,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Activity page.
 - Glass Light has more depth: panels lift off the page and lines take a
   touch of colour.
+- Settings → Statuses shows each status with its icon in its colour, its
+  name and the label as it will look.
+- Import shows each service by its logo, and the file box says what the
+  import brings and which files it takes. AniList has a card that opens
+  Connections.
+- What's new keeps every line of a note beside its bullet.
+- About is tidier: the three cards are one size, and who made it and what
+  it is built with are easier to scan.
+- Administration's Server panel lists each backup, update and rollback on
+  its own row, with when it happened.
 
 ### Fixes
 
