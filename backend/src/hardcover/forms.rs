@@ -35,6 +35,14 @@ pub const BOOKS_ONLY: &str = "book_category_id:!=[4,10] && genres:!=[`Comics`,`G
 `Graphic Novels & Comics`]";
 
 /// Hardcover's category for a graphic novel, and for a light novel.
+/// The other side of `BOOKS_ONLY`: what Hardcover files as comics, manga
+/// or light novels. Asked beside a book search, its series say which books
+/// belong to a comic: Hardcover files Saga's third volume and Maus II as
+/// plain books and their series' other volumes as graphic novels.
+pub const DRAWN_ONLY: &str = "book_category_id:=[4,10] || genres:=[`Comics`,`Graphic Novels`,\
+`Comics & Graphic Novels`,`Manga`,`Manhwa`,`Manhua`,`Light Novel`,`Light Novels`,`Webtoon`,\
+`Graphic Novels & Comics`]";
+
 const GRAPHIC_NOVEL: i64 = 4;
 const LIGHT_NOVEL: i64 = 10;
 
@@ -134,10 +142,46 @@ const DRAWN: [&str; 9] = [
 /// penciller, an inker, a colourist or a letterer.
 const COMICS_ONLY: [&str; 5] = ["pencil", "ink", "color", "colour", "letter"];
 
+/// A name with an issue's number after it: "Watchmen #4: Watchmaker",
+/// "Saga #01", "Batman #1 (2016)". Hardcover keeps a novel's place in its
+/// series apart from its name, so a number after "#" that ends the name or
+/// comes before a colon or a bracket is a comic's single issue. "The #1
+/// Ladies' Detective Agency" goes on with words and is a name.
+pub fn issue_named(name: &str) -> bool {
+    let mut rest = name;
+    while let Some(at) = rest.find('#') {
+        let before = &rest[..at];
+        rest = &rest[at + 1..];
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        if digits == 0 || before.trim().is_empty() {
+            continue;
+        }
+        let after = rest[digits..].trim_start();
+        if after.is_empty() || after.starts_with([':', '(', '-', '\u{2013}']) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether credits as Hardcover words them ("Writer", "Artist",
+/// "Colorist") are a comic's: a penciller, inker, colourist or letterer, or
+/// an artist beside a writer on a book with no audiobook. A novel's
+/// pictures are its illustrator's.
+pub fn drawn_credits(roles: &[&str], audiobook: bool) -> bool {
+    let roles: Vec<String> = roles.iter().map(|r| r.to_lowercase()).collect();
+    roles
+        .iter()
+        .any(|r| COMICS_ONLY.iter().any(|c| r.contains(c)))
+        || (!audiobook && roles.iter().any(|r| r == "artist"))
+}
+
 /// Words in a series' name that say it is a comic's printing: Hardcover
 /// files Marvel's and DC's under "… (Collected Editions)" and "… (Single
 /// Issues)", and Viz's under "… (VIZBIG Edition)".
-const PRINTINGS: [&str; 7] = [
+const PRINTINGS: [&str; 9] = [
+    "comics",
+    "absolute edition",
     "collected editions",
     "single issues",
     "trade paperbacks",
@@ -163,6 +207,10 @@ pub fn kind(hit: &Hit<'_>) -> Kind {
         return Kind::Manga;
     }
     if hit.category == Some(GRAPHIC_NOVEL) {
+        return Kind::Comic;
+    }
+    if hit.names.first().is_some_and(|n| issue_named(n)) || drawn_credits(&hit.roles, hit.audiobook)
+    {
         return Kind::Comic;
     }
     let roles: Vec<String> = hit.roles.iter().map(|r| r.to_lowercase()).collect();
@@ -199,6 +247,20 @@ pub fn is_book(doc: &Value) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_issue_or_a_drawn_book_is_a_comic() {
+        assert!(issue_named("Watchmen #4: Watchmaker"));
+        assert!(issue_named("Saga #01"));
+        assert!(issue_named("Batman #1 (2016)"));
+        assert!(!issue_named("The #1 Ladies' Detective Agency"));
+        assert!(!issue_named("#1 Fan"));
+        assert!(!issue_named("Dune"));
+        assert!(drawn_credits(&["Writer", "Artist"], false));
+        assert!(drawn_credits(&["Writer", "Colorist"], true));
+        assert!(!drawn_credits(&["Author", "Illustrator"], false));
+        assert!(!drawn_credits(&["Author", "Artist"], true));
+    }
+
     use super::*;
 
     #[test]

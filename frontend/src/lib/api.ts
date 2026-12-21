@@ -573,7 +573,7 @@ export const api = {
 	/** Manga alone, asked beside `searchMore`: AniList answers well before
 	 *  the people and studios that request also waits for. */
 	searchManga: (q: string, signal?: AbortSignal) =>
-		get<{ manga: SearchItem[] }>(`/api/search/manga${qs({ q })}`, signal),
+		get<{ manga: SearchItem[]; pending?: boolean }>(`/api/search/manga${qs({ q })}`, signal),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
 	 *  Open Library is asked too. `pending` says more is on its way, and

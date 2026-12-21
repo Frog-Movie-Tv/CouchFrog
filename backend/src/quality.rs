@@ -744,6 +744,42 @@ const READ_AS_A_BOOK: f64 = 100.0;
 /// A book well older than the manga of its name is where the manga came
 /// from and stays: AniList lists a 2008 manga of The Great Gatsby, and the
 /// 1925 novel was left out of its own search for it.
+/// What follows a manga's name on a book that is the manga's own material:
+/// a printing (Berserk Max, the Kanzenban), its art book, its guide.
+const MANGA_MATERIAL: [&str; 16] = [
+    "max",
+    "kanzenban",
+    "perfect edition",
+    "deluxe",
+    "illustration book",
+    "illustrations",
+    "artbook",
+    "art book",
+    "art works",
+    "artworks",
+    "official guide",
+    "guide book",
+    "guidebook",
+    "fanbook",
+    "databook",
+    "character book",
+];
+
+/// Whether `name` is the manga named `manga` (folded by `plain`) and one of
+/// `MANGA_MATERIAL` after it: "Berserk max", "Berserk Illustration Book".
+/// "Berserk: Written in Darkness", a study of it, is a book.
+fn about_the_manga(name: &str, manga: &str) -> bool {
+    let name = plain(name);
+    let Some(rest) = name.strip_prefix(manga).filter(|r| r.starts_with(' ')) else {
+        return false;
+    };
+    let rest = format!(" {} ", rest.trim());
+    rest.len() > 2
+        && MANGA_MATERIAL
+            .iter()
+            .any(|m| rest.starts_with(&format!(" {m} ")))
+}
+
 pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
     let manga_names: Vec<String> = manga.iter().map(|m| plain(&m.name)).collect();
     let is_source = |book: &SearchItem, name: &str| {
@@ -779,8 +815,11 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         if b.in_library.is_some() {
             return true;
         }
-        // A numbered volume of a listed manga is that manga, however read.
-        if volume_of(&b.name).is_some_and(|work| manga_names.contains(&work)) {
+        // A numbered volume of a listed manga is that manga, however read,
+        // and so is its art book, guide or a printing's name.
+        if volume_of(&b.name).is_some_and(|work| manga_names.contains(&work))
+            || manga_names.iter().any(|m| about_the_manga(&b.name, m))
+        {
             return false;
         }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
@@ -802,6 +841,15 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mangas_own_material_is_the_manga() {
+        assert!(about_the_manga("Berserk max", "berserk"));
+        assert!(about_the_manga("Berserk Illustration Book", "berserk"));
+        assert!(!about_the_manga("Berserk: Written in Darkness", "berserk"));
+        assert!(!about_the_manga("Berserk", "berserk"));
+        assert!(!about_the_manga("Maximum Ride", "maximum"));
+    }
 
     #[test]
     fn a_printings_volume_names_its_work() {

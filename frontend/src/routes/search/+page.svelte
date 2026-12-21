@@ -350,16 +350,26 @@
 			askingMore = ask;
 			// The same moment as the rest, so the server asks AniList once
 			// for both; the manga are shown the moment AniList has answered.
-			api
-				.searchManga(q, ask.signal)
-				.then((res) => {
-					if (mine !== moreToken) return;
-					mangaFound = uniqueBy(res.manga ?? [], titleKey);
-					mangaFor = q;
-				})
-				.catch(() => {
-					// `more` carries the manga too, and fills them in below.
-				});
+			// AniList busy: the server says `pending` and finishes behind, so
+			// the manga are asked again rather than read as none.
+			const askManga = (tries: number) =>
+				api
+					.searchManga(q, ask.signal)
+					.then((res) => {
+						if (mine !== moreToken) return;
+						if (res.pending && !res.manga?.length && tries < BOOKS_AGAIN.length) {
+							setTimeout(() => {
+								if (mine === moreToken) void askManga(tries + 1);
+							}, BOOKS_AGAIN[tries]);
+							return;
+						}
+						mangaFound = uniqueBy(res.manga ?? [], titleKey);
+						mangaFor = q;
+					})
+					.catch(() => {
+						// `more` carries the manga too, and fills them in below.
+					});
+			void askManga(0);
 			api
 				.searchMore(q, ask.signal)
 				.then((res) => {

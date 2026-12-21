@@ -101,14 +101,22 @@ pub async fn manga_alone(
         return Ok(Json(json!({ "manga": [] })));
     }
     let work = text::work_named(term);
-    let named = by_name(&state, &work).await.unwrap_or(Value::Null);
-    let found = manga(&state, viewer.user_id(), &work, &named)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "manga search failed");
-            Vec::new()
-        });
-    Ok(Json(json!({ "manga": found })))
+    let named = by_name(&state, &work).await;
+    // AniList slow or busy: the search finishes behind and is kept a day, so
+    // the page asks again rather than reading it as no manga.
+    let pending = named.is_none() && state.config.anilist.is_some() && work.chars().count() >= 2;
+    let found = manga(
+        &state,
+        viewer.user_id(),
+        &work,
+        &named.unwrap_or(Value::Null),
+    )
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "manga search failed");
+        Vec::new()
+    });
+    Ok(Json(json!({ "manga": found, "pending": pending })))
 }
 
 /// AniList's manga and characters for a name, in one call, or nothing when
@@ -436,10 +444,10 @@ async fn from_hardcover(
         }
     };
     crate::ranking::without_little_read(&mut found, term);
-    // Hardcover answered: what it has is the answer, none included. Open
-    // Library is for when Hardcover cannot be asked, never for a name whose
-    // books it had and Books leaves out (a manga's volumes, a comic's).
-    Some(found)
+    // A name Hardcover knows nothing of is asked of Open Library. One whose
+    // answers were all a manga's volumes or comics is answered as none:
+    // Open Library would only bring them back under Books.
+    (!found.is_empty() || !docs.is_empty()).then_some(found)
 }
 
 /// Comics by name, from Metron, one card per series (`crate::metron`).

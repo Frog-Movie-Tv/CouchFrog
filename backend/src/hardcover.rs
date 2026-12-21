@@ -256,6 +256,16 @@ fn series_books(listed: &Value) -> Vec<Value> {
         if audio_drama(&name) || book["compilation"].as_bool() == Some(true) || readers < 1 {
             continue;
         }
+        // A comic's issues are Metron's, under Comics.
+        let roles: Vec<&str> = book["cached_contributors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["contribution"].as_str())
+            .collect();
+        if forms::issue_named(&name) || forms::drawn_credits(&roles, false) {
+            continue;
+        }
         let card = json!({
             "hardcover_id": id,
             "name": name,
@@ -388,7 +398,7 @@ pub fn as_item(doc: &Value) -> Option<Value> {
 /// then guides and songbooks, never *Catching Fire*.
 pub fn series_asked(docs: &[Value], term: &str) -> Option<i64> {
     docs.iter()
-        .filter(|doc| doc["compilation"].as_bool() != Some(true))
+        .filter(|doc| doc["compilation"].as_bool() != Some(true) && forms::is_book(doc))
         .filter_map(|doc| {
             let series = &doc["featured_series"]["series"];
             let name = series["name"].as_str()?;
@@ -431,6 +441,15 @@ pub fn series_listed(data: &Value) -> Vec<SearchItem> {
         if audio_drama(&name) || book["compilation"].as_bool() == Some(true) || readers < 1 {
             continue;
         }
+        let roles: Vec<&str> = book["cached_contributors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["contribution"].as_str())
+            .collect();
+        if forms::issue_named(&name) || forms::drawn_credits(&roles, false) {
+            continue;
+        }
         let authors: Vec<&str> = book["cached_contributors"]
             .as_array()
             .into_iter()
@@ -466,8 +485,42 @@ pub fn series_listed(data: &Value) -> Vec<SearchItem> {
 
 /// The documents in a search answer, in its order. Its `results` are
 /// Typesense's answer, sent as an object (or, once, as text).
+///
+/// A book search also asks for comics and manga by the same words
+/// (`drawn`, `forms::DRAWN_ONLY`). A book in a series those are read in
+/// more than its books is a comic's volume filed as a book: Saga's third
+/// volume, Maus II, a Batman miniseries. A series of novels that holds a
+/// few comic adaptations (Dune, The Witcher, A Song of Ice and Fire) is
+/// read far more as books and keeps them.
 pub fn documents(data: &Value) -> Vec<Value> {
-    hits(&data["search"]["results"])
+    let books = hits(&data["search"]["results"]);
+    let drawn = hits(&data["drawn"]["results"]);
+    let readers_by_series = |docs: &[Value]| {
+        let mut by: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+        for doc in docs {
+            for series in series_ids(doc) {
+                *by.entry(series).or_default() += doc["users_count"].as_i64().unwrap_or(0).max(1);
+            }
+        }
+        by
+    };
+    let (as_books, as_drawn) = (readers_by_series(&books), readers_by_series(&drawn));
+    let a_comics = |series: &i64| {
+        as_drawn.get(series).copied().unwrap_or(0) > as_books.get(series).copied().unwrap_or(0)
+    };
+    books
+        .into_iter()
+        .filter(|doc| !series_ids(doc).iter().any(a_comics))
+        .collect()
+}
+
+fn series_ids(doc: &Value) -> Vec<i64> {
+    doc["series_ids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(number)
+        .collect()
 }
 
 /// The documents of one search's `results`.
@@ -602,8 +655,9 @@ pub fn shape(book: &Value) -> Option<Value> {
 
 // --- calls -------------------------------------------------------------------------
 
-const SEARCH: &str = "query FrogSearch($q: String!, $n: Int!, $f: String!) {
+const SEARCH: &str = "query FrogSearch($q: String!, $n: Int!, $f: String!, $g: String!) {
   search(query: $q, query_type: \"Book\", per_page: $n, page: 1, filter_by: $f) { results }
+  drawn: search(query: $q, query_type: \"Book\", per_page: $n, page: 1, filter_by: $g) { results }
 }";
 
 const BOOK: &str = "query FrogBook($id: Int!) {
@@ -632,7 +686,7 @@ const SERIES: &str = "query FrogSeries($id: Int!) {
 }";
 
 fn search_key(term: &str) -> String {
-    format!("search:2:{term}")
+    format!("search:3:{term}")
 }
 
 fn series_key(id: i64) -> String {
@@ -670,7 +724,7 @@ pub async fn search(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let data = post(
         state,
         SEARCH,
-        json!({ "q": term, "n": SEARCH_LIMIT, "f": forms::BOOKS_ONLY }),
+        json!({ "q": term, "n": SEARCH_LIMIT, "f": forms::BOOKS_ONLY, "g": forms::DRAWN_ONLY }),
     )
     .await?;
     keep(state, &search_key(&term), &data).await?;
