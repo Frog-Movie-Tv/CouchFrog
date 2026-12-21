@@ -11,10 +11,10 @@
 //! like any other title. Its ISBNs are kept beside it, so an import or an
 //! Open Library search lands on the same title.
 //!
-//! Two more things are read from it, each with its own module for the
-//! decisions: comics and graphic novels, which are its books under a mark
-//! of their own (`comics`), and a manga's volumes, which it keeps as the
-//! books of a series (`crate::volumes`, through `series_named` and
+//! It is asked for books only: comics are Metron's and manga AniList's
+//! (`forms` tells them apart). One more thing is read from it: a manga's
+//! volumes, which it keeps as the books of a series, shown only on the
+//! manga's own page (`crate::volumes`, through `series_named` and
 //! `series_sets` here).
 //!
 //! The API is in beta: Hardcover says it may change and that it may reset
@@ -38,13 +38,13 @@ use crate::state::AppState;
 use crate::timing::Timed;
 use crate::tmdb::models::SearchItem;
 
-pub mod comics;
+pub mod forms;
 
 /// How long an answer is kept. Books change slowly.
 const KEEP_DAYS: i64 = 7;
 
 /// Results a search asks for.
-const SEARCH_LIMIT: i64 = 25;
+const SEARCH_LIMIT: i64 = 40;
 
 /// The longest a "slow down" is waited out before the call counts as failed
 /// and Open Library is asked instead.
@@ -489,10 +489,11 @@ fn hits(results: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// Hardcover's documents as the cards a search lists, each book once.
+/// Hardcover's documents as the cards a search lists, each book once:
+/// books only, never a comic or manga (`forms`).
 pub fn listed(docs: &[Value]) -> Vec<SearchItem> {
     let mut out: Vec<SearchItem> = Vec::new();
-    for doc in docs {
+    for doc in docs.iter().filter(|doc| forms::is_book(doc)) {
         let Some(item) = as_item(doc).and_then(|v| SearchItem::from_value(&v, Some("book"))) else {
             continue;
         };
@@ -601,8 +602,8 @@ pub fn shape(book: &Value) -> Option<Value> {
 
 // --- calls -------------------------------------------------------------------------
 
-const SEARCH: &str = "query FrogSearch($q: String!, $n: Int!) {
-  search(query: $q, query_type: \"Book\", per_page: $n, page: 1) { results }
+const SEARCH: &str = "query FrogSearch($q: String!, $n: Int!, $f: String!) {
+  search(query: $q, query_type: \"Book\", per_page: $n, page: 1, filter_by: $f) { results }
 }";
 
 const BOOK: &str = "query FrogBook($id: Int!) {
@@ -631,7 +632,7 @@ const SERIES: &str = "query FrogSeries($id: Int!) {
 }";
 
 fn search_key(term: &str) -> String {
-    format!("search:1:{term}")
+    format!("search:2:{term}")
 }
 
 fn series_key(id: i64) -> String {
@@ -666,7 +667,12 @@ pub async fn search(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     if let Some(data) = kept(state, &search_key(&term)).await? {
         return Ok(documents(&data));
     }
-    let data = post(state, SEARCH, json!({ "q": term, "n": SEARCH_LIMIT })).await?;
+    let data = post(
+        state,
+        SEARCH,
+        json!({ "q": term, "n": SEARCH_LIMIT, "f": forms::BOOKS_ONLY }),
+    )
+    .await?;
     keep(state, &search_key(&term), &data).await?;
     Ok(documents(&data))
 }
@@ -689,71 +695,6 @@ fn typed(term: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase()
-}
-
-/// One search for each spelling of a name, in a single request: `s0` is
-/// the name as typed.
-fn comics_query(spellings: usize) -> String {
-    let names: String = (0..spellings)
-        .map(|at| format!(", $q{at}: String!"))
-        .collect();
-    let asks: String = (0..spellings)
-        .map(|at| {
-            format!(
-                "  s{at}: search(query: $q{at}, query_type: \"Book\", per_page: $n, page: 1, \
-                 filter_by: $f) {{ results }}\n"
-            )
-        })
-        .collect();
-    format!("query FrogComics($n: Int!, $f: String!{names}) {{\n{asks}}}")
-}
-
-fn comics_key(term: &str) -> String {
-    format!("comics:1:{term}")
-}
-
-/// The documents of a comics answer: each spelling's, the name as typed
-/// first, each book once.
-fn comics_documents(data: &Value) -> Vec<Value> {
-    let mut out: Vec<Value> = Vec::new();
-    let mut at = 0;
-    while let Some(asked) = data.get(format!("s{at}")) {
-        for doc in hits(&asked["results"]) {
-            if !out.iter().any(|o| o["id"] == doc["id"]) {
-                out.push(doc);
-            }
-        }
-        at += 1;
-    }
-    out
-}
-
-/// Hardcover's comics and graphic novels for a name (`comics::FILTER`),
-/// asked or from the last week's answer.
-pub async fn comics(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
-    let term = typed(term);
-    if term.is_empty() {
-        return Ok(Vec::new());
-    }
-    if let Some(data) = kept(state, &comics_key(&term)).await? {
-        return Ok(comics_documents(&data));
-    }
-    let spellings = comics::spellings(&term);
-    let mut variables = json!({ "n": SEARCH_LIMIT, "f": comics::FILTER });
-    for (at, spelling) in spellings.iter().enumerate() {
-        variables[format!("q{at}")] = json!(spelling);
-    }
-    let data = post(state, &comics_query(spellings.len()), variables).await?;
-    keep(state, &comics_key(&term), &data).await?;
-    Ok(comics_documents(&data))
-}
-
-/// `comics` from what is kept, without asking: `None` when Hardcover has
-/// not answered this name in the last week.
-pub async fn kept_comics(state: &AppState, term: &str) -> AppResult<Option<Vec<Value>>> {
-    Ok(kept(state, &comics_key(&typed(term)))
-        .await?
-        .map(|data| comics_documents(&data)))
 }
 
 const SERIES_NAMED: &str = "query FrogSeriesNamed($q: String!, $n: Int!) {

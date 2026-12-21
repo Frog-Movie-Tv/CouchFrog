@@ -175,7 +175,7 @@ pub async fn work_out(state: &AppState, title_id: i64) -> AppResult<()> {
 pub async fn for_page(state: &AppState, user_id: i64, title_id: i64) -> AppResult<Value> {
     let row = catalog::get_title(&state.pool, title_id).await?;
     // A manga or book is only ever a source.
-    if matches!(row.kind.as_str(), "manga" | "book") {
+    if matches!(row.kind.as_str(), "manga" | "book" | "comic") {
         return Ok(json!({ "pending": false, "franchise": null, "related": [] }));
     }
     let refs = refs_of(state, title_id).await?;

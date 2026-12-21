@@ -243,7 +243,7 @@ pub fn continues(watched: i64, total: i64, has_next: bool) -> bool {
 /// once a chapter is read: its chapters are often not counted (a manga still
 /// coming out, a book nobody has counted yet), and nothing about it airs.
 pub fn in_progress(kind: &str, watched: i64, total: i64, has_next: bool) -> bool {
-    if matches!(kind, "manga" | "book") {
+    if matches!(kind, "manga" | "book" | "comic") {
         watched > 0
     } else {
         continues(watched, total, has_next)
@@ -482,7 +482,7 @@ pub async fn set_count(
             .bind(title_id)
             .fetch_one(pool)
             .await?;
-    if matches!(kind.as_str(), "manga" | "book") {
+    if matches!(kind.as_str(), "manga" | "book" | "comic") {
         if count > before {
             let now = chrono::Utc::now().stamp();
             store::record_reads(pool, user_id, title_id, (before, count), &now, "manual").await?;

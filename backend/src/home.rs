@@ -84,7 +84,7 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
     // the way the Library and the Bookshelf are two halves.
     let (reading, in_flight): (Vec<UpNext>, Vec<UpNext>) = in_flight
         .into_iter()
-        .partition(|u| matches!(u.item.title.kind.as_str(), "manga" | "book"));
+        .partition(|u| matches!(u.item.title.kind.as_str(), "manga" | "book" | "comic"));
     let reading: Vec<UpNext> = reading
         .into_iter()
         .filter(|u| {

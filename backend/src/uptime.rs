@@ -52,8 +52,8 @@ pub const PROBES: [(&str, &str); 9] = [
     ("Hardcover", "https://api.hardcover.app/v1/graphql"),
     // Scores from other sites.
     ("MDBList", "https://api.mdblist.com/"),
-    // Title logos where TMDB has none.
-    ("fanart.tv", "https://webservice.fanart.tv/v3/movies/603"),
+    // Comics, when the instance has its key.
+    ("Metron", "https://metron.cloud/api/"),
     // Sign-up's check that a person is signing up.
     (
         "Cloudflare Turnstile",

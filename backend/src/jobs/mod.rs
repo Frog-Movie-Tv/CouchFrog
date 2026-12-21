@@ -29,9 +29,6 @@ const CREDITS_BATCH: i64 = 25;
 /// runs every 15 minutes, so this hears about a failed one well within that.
 const OPS_TICK: Duration = Duration::from_secs(60 * 5);
 
-/// Logos from fanart.tv for tracked titles that have none, a batch at a time.
-const LOGO_TICK: Duration = Duration::from_secs(60 * 10);
-
 /// Air times from AniList and TVmaze, a batch of shows at a time
 /// (`crate::airtime`); each show is worked out again every few hours.
 const AIRTIME_TICK: Duration = Duration::from_secs(60 * 2);
@@ -67,7 +64,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 15] = [
+const JOBS: [Job; 14] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -83,10 +80,6 @@ const JOBS: [Job; 15] = [
     Job {
         name: "ops",
         run: |s| Box::pin(async move { watch_ops(&s).await }),
-    },
-    Job {
-        name: "logos",
-        run: |s| Box::pin(async move { fill_logos(&s).await }),
     },
     Job {
         name: "air times",
@@ -240,11 +233,6 @@ async fn watch_orders(state: &AppState) -> Next {
     } else {
         Some(WATCH_ORDER_TICK)
     }
-}
-
-async fn fill_logos(state: &AppState) -> Next {
-    crate::fanart::fill_due(state).await;
-    Some(LOGO_TICK)
 }
 
 async fn fill_airtimes(state: &AppState) -> Next {

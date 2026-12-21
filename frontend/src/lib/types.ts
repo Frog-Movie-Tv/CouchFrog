@@ -1,10 +1,20 @@
 import { settings } from './settings.svelte';
 
-export type Kind = 'movie' | 'tv' | 'manga' | 'book';
+export type Kind = 'movie' | 'tv' | 'manga' | 'book' | 'comic';
 
-/** Whether a kind of title is read, by the chapter, rather than watched. */
+/** Whether a kind of title is read, by the chapter or the issue, rather than watched. */
 export function isReading(kind: Kind | null | undefined): boolean {
-	return kind === 'manga' || kind === 'book';
+	return kind === 'manga' || kind === 'book' || kind === 'comic';
+}
+
+/** What one step of something read is called: a comic goes by the issue. */
+export function stepWord(kind: Kind | null | undefined): 'issue' | 'chapter' {
+	return kind === 'comic' ? 'issue' : 'chapter';
+}
+
+/** `stepWord` with a capital, to start a line. */
+export function StepWord(kind: Kind | null | undefined): 'Issue' | 'Chapter' {
+	return kind === 'comic' ? 'Issue' : 'Chapter';
 }
 
 export type Status = 'watching' | 'completed' | 'planned' | 'paused' | 'dropped';
@@ -33,7 +43,7 @@ const READING_LABEL: Partial<Record<Status, string>> = {
 export function statusLabel(status: Status, kind?: Kind | null): string {
 	const own = settings.current.statusNames?.[status]?.trim();
 	if (own) return own;
-	return ((kind === 'manga' || kind === 'book') && READING_LABEL[status]) || STATUS_LABEL[status];
+	return (isReading(kind) && READING_LABEL[status]) || STATUS_LABEL[status];
 }
 
 /**
@@ -56,7 +66,8 @@ export const KIND_LABEL: Record<Kind, string> = {
 	movie: 'Film',
 	tv: 'Show',
 	manga: 'Manga',
-	book: 'Book'
+	book: 'Book',
+	comic: 'Comic'
 };
 
 /** The icon that stands for each kind of title. */
@@ -64,7 +75,8 @@ export const KIND_ICON: Record<Kind, 'film' | 'tv' | 'book-open' | 'books'> = {
 	movie: 'film',
 	tv: 'tv',
 	manga: 'book-open',
-	book: 'books'
+	book: 'books',
+	comic: 'book-open'
 };
 
 export interface Palette {
@@ -176,6 +188,43 @@ export interface Volume {
 	year: number | null;
 }
 
+/** One issue of a comic series, as Metron lists it, in reading order. */
+export interface Issue {
+	id: number;
+	/** Its place in the series' reading order, from 1. */
+	place: number;
+	/** Its number as printed: "1", "½", "Annual 1". */
+	number: string;
+	name: string | null;
+	cover_date: string | null;
+	store_date: string | null;
+	image: string | null;
+}
+
+/** A comic's universe and the series in it, oldest first. */
+export interface ComicUniverse {
+	universe: {
+		id: number;
+		name: string;
+		designation: string | null;
+		desc: string | null;
+		publisher: string | null;
+	};
+	/** Where this comic stands among `series`, when it does. */
+	at: number | null;
+	series: {
+		metron_id: number;
+		/** Frog's id, when Frog keeps it. */
+		id?: number;
+		name: string;
+		year_began: number | null;
+		year_end: number | null;
+		issue_count: number | null;
+		series_type: string | null;
+		here: boolean;
+	}[];
+}
+
 /** A manga's volumes by edition: the plain volumes, a deluxe or omnibus run. */
 export interface VolumeSets {
 	pending?: boolean;
@@ -192,6 +241,8 @@ export interface SearchItem {
 	openlibrary_id?: number | null;
 	/** Hardcover's book, for a book found there. */
 	hardcover_id?: number | null;
+	/** Metron's series, for a comic. */
+	metron_id?: number | null;
 	/** Who wrote a book. */
 	authors?: string[];
 	/** Frog's id, when the title is in your library. */
@@ -427,10 +478,17 @@ export interface TitleDetail {
 		imdb: string[];
 		openlibrary?: number[];
 		hardcover?: number[];
-		primary: 'tmdb' | 'anilist' | 'openlibrary' | 'hardcover' | null;
+		metron?: number[];
+		primary: 'tmdb' | 'anilist' | 'openlibrary' | 'hardcover' | 'metron' | null;
 	};
-	/** A book's authors, by name. */
+	/** A book's authors, or a comic's writers and artists, by name. */
 	authors?: string[];
+	/** A comic's publisher, imprint and format, and the years it ran. */
+	publisher?: string | null;
+	imprint?: string | null;
+	series_type?: string | null;
+	year_began?: number | null;
+	year_end?: number | null;
 	/** How many editions Open Library lists of a book. */
 	editions?: number | null;
 	/** Known from AniList alone: no TMDB entry, so no cast, seasons or links. */

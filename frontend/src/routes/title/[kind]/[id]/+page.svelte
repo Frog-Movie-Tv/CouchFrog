@@ -35,7 +35,12 @@
 		// AniList-only titles once had negative ids here; they still open.
 		const id = /^-?\d{1,12}$/.test(idText) ? Number(idText) : 0;
 		const known =
-			k === 'movie' || k === 'tv' || k === 'anilist' || k === 'openlibrary' || k === 'hardcover';
+			k === 'movie' ||
+			k === 'tv' ||
+			k === 'anilist' ||
+			k === 'openlibrary' ||
+			k === 'hardcover' ||
+			k === 'metron';
 		if (!known || id === 0 || (k === 'anilist' && id < 0)) {
 			error = {
 				missing: true,
@@ -47,7 +52,7 @@
 		}
 		try {
 			const detail = await api.titleAt(
-				k as 'movie' | 'tv' | 'anilist' | 'openlibrary' | 'hardcover',
+				k as 'movie' | 'tv' | 'anilist' | 'openlibrary' | 'hardcover' | 'metron',
 				id
 			);
 			if (mine !== token) return;

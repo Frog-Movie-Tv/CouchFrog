@@ -6,7 +6,7 @@
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { withLine } from '#lib/together';
-	import { isReading, type UpNextEntry } from '#lib/types';
+	import { isReading, type UpNextEntry, StepWord, stepWord } from '#lib/types';
 
 	interface Props {
 		entry: UpNextEntry;
@@ -54,7 +54,7 @@
 
 	/** Where you are, in a few words: "S3 · E7 next". */
 	const line = $derived.by(() => {
-		if (manga) return `Chapter ${item.watched_episodes + 1} next`;
+		if (manga) return `${StepWord(item.kind)} ${item.watched_episodes + 1} next`;
 		if (next?.aired) return item.watched_episodes === 0 ? `Start · ${code}` : `${code} next`;
 		if (next)
 			return next.air_date ? `${code} · ${prettyDate(next.air_date)}` : `${code} · date to come`;
@@ -62,7 +62,8 @@
 	});
 	/** The lead card has room for more: how long it runs and what is left. */
 	const facts = $derived.by(() => {
-		if (manga) return `Chapter ${item.watched_episodes + 1} · ${item.watched_episodes} read`;
+		if (manga)
+			return `${StepWord(item.kind)} ${item.watched_episodes + 1} · ${item.watched_episodes} read`;
 		if (next?.aired)
 			return [
 				code,
@@ -84,7 +85,7 @@
 				? `${episodeCode(next.season_number, next.episode_number)} ${next.name}`
 				: '',
 			item.total_episodes > 0
-				? `${item.watched_episodes} of ${item.total_episodes} ${manga ? 'chapters' : 'episodes'}`
+				? `${item.watched_episodes} of ${item.total_episodes} ${manga ? `${stepWord(item.kind)}s` : 'episodes'}`
 				: '',
 			item.last_watched_at
 				? `last ${manga ? 'read' : 'watched'} ${relativeDate(item.last_watched_at)}`
@@ -96,7 +97,7 @@
 	);
 	const tickLabel = $derived(
 		manga
-			? `Mark chapter ${item.watched_episodes + 1} read`
+			? `Mark ${stepWord(item.kind)} ${item.watched_episodes + 1} read`
 			: next
 				? `Mark ${episodeCode(next.season_number, next.episode_number)} watched`
 				: ''

@@ -682,6 +682,50 @@ fn bare_volume(name: &str) -> Option<String> {
     (last.chars().all(|c| c.is_ascii_digit()) && !base.is_empty()).then(|| base.to_string())
 }
 
+/// Words that mark a volume's number in a printing's name, in the languages
+/// Hardcover's records come in: "One Piece, Vol. 25", "One Piece, Band 33",
+/// "One Piece n° 100", "Berserk Tome 3".
+const VOLUME_WORDS: [&str; 11] = [
+    "vol", "vols", "volume", "volumen", "band", "tome", "tomo", "n", "no", "nr", "numero",
+];
+
+/// Words that name a printing rather than the work: "Vagabond (Omnibus)",
+/// "Vagabond (VIZBIG Edition)", "One Piece Edição 3 em 1".
+const PRINTING_WORDS: [&str; 15] = [
+    "omnibus",
+    "vizbig",
+    "edition",
+    "edicao",
+    "edicion",
+    "deluxe",
+    "perfect",
+    "master",
+    "collector",
+    "collectors",
+    "3",
+    "2",
+    "in",
+    "em",
+    "1",
+];
+
+/// The work a volume of a printing belongs to: "Vagabond (Omnibus), Vol. 1"
+/// is Vagabond, "One Piece, Vol. 25: The 100 Million Berry War" is One
+/// Piece, "One Piece Edição 3 em 1, Vol. 3" is One Piece. `None` for a name
+/// with no volume's number in it. Pure.
+pub fn volume_of(name: &str) -> Option<String> {
+    let words: Vec<String> = plain(name).split(' ').map(str::to_string).collect();
+    let at = words.windows(2).position(|w| {
+        VOLUME_WORDS.contains(&w[0].as_str())
+            && w[1].chars().next().is_some_and(|c| c.is_ascii_digit())
+    })?;
+    let mut base: Vec<&str> = words[..at].iter().map(String::as_str).collect();
+    while base.last().is_some_and(|w| PRINTING_WORDS.contains(w)) {
+        base.pop();
+    }
+    (!base.is_empty()).then(|| base.join(" "))
+}
+
 /// Years a book must be older than a manga of its name to be the book the
 /// manga was drawn from, not a record of the manga.
 const SOURCE_YEARS: i32 = 5;
@@ -735,6 +779,10 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         if b.in_library.is_some() {
             return true;
         }
+        // A numbered volume of a listed manga is that manga, however read.
+        if volume_of(&b.name).is_some_and(|work| manga_names.contains(&work)) {
+            return false;
+        }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
         let own_book = series.is_none() && b.popularity.unwrap_or(0.0) >= READ_AS_A_BOOK;
         if manga_names.contains(&whole) && !is_source(b, &whole) && !own_book {
@@ -754,6 +802,33 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_printings_volume_names_its_work() {
+        assert_eq!(
+            volume_of("Vagabond (Omnibus), Vol. 1").as_deref(),
+            Some("vagabond")
+        );
+        assert_eq!(
+            volume_of("One Piece, Vol. 25: The 100 Million Berry War").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(
+            volume_of("One Piece, Band 33: Davy Back Fight!!").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(volume_of("One Piece n° 100").as_deref(), Some("one piece"));
+        assert_eq!(
+            volume_of("One Piece Edição 3 em 1, Vol. 3").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(
+            volume_of("[Vagabond, Vol. 7 (VIZBIG Edition)] [By…").as_deref(),
+            Some("vagabond")
+        );
+        assert_eq!(volume_of("Fahrenheit 451"), None);
+        assert_eq!(volume_of("Dune"), None);
+    }
 
     fn rules() -> &'static Thresholds {
         thresholds()

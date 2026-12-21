@@ -111,7 +111,7 @@ async fn title(pool: &SqlitePool, id: i64) -> AppResult<Option<String>> {
         }
     }
     if let Some(n) = t.episode_count.filter(|n| *n > 0) {
-        let label = if matches!(t.kind.as_str(), "manga" | "book") {
+        let label = if matches!(t.kind.as_str(), "manga" | "book" | "comic") {
             "Chapters"
         } else {
             "Episodes"
@@ -335,6 +335,10 @@ impl Card {
             )
         } else if let Some(a) = i.anilist_id {
             format!("/title/anilist/{a}")
+        } else if let Some(h) = i.hardcover_id {
+            format!("/title/hardcover/{h}")
+        } else if let Some(m) = i.metron_id {
+            format!("/title/metron/{m}")
         } else {
             format!("/title/openlibrary/{}", i.openlibrary_id?)
         };
@@ -395,6 +399,7 @@ fn kind_word(kind: &str) -> &'static str {
         "tv" => "Show",
         "manga" => "Manga",
         "book" => "Book",
+        "comic" => "Comic",
         _ => "Title",
     }
 }

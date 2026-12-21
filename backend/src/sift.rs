@@ -328,6 +328,7 @@ mod tests {
             anilist_id: None,
             openlibrary_id: None,
             hardcover_id: None,
+            metron_id: None,
             authors: Vec::new(),
             left_out: None,
             around: false,

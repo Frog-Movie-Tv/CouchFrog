@@ -71,7 +71,7 @@
 </script>
 
 <script lang="ts">
-	import { isReading } from '#lib/types';
+	import { isReading, StepWord } from '#lib/types';
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { addFrom } from '#lib/add';
@@ -494,7 +494,7 @@
 										{fresh
 											? 'Start watching'
 											: isReading(item.kind)
-												? `Chapter ${item.watched_episodes + 1}`
+												? `${StepWord(item.kind)} ${item.watched_episodes + 1}`
 												: next
 													? 'Next episode'
 													: 'Open'}

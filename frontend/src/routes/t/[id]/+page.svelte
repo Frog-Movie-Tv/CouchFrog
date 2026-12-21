@@ -25,6 +25,8 @@
 	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
 	import PartsStrip from '#lib/components/PartsStrip.svelte';
 	import VolumeShelves from '#lib/components/VolumeShelves.svelte';
+	import ComicIssues from '#lib/components/ComicIssues.svelte';
+	import ComicUniverse from '#lib/components/ComicUniverse.svelte';
 	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { inFranchise, inOrder, partsAround, sourceRef } from '#lib/watch-order';
@@ -396,6 +398,12 @@
 			}
 			const state = item.tmdb_status ? PUBLISHING[item.tmdb_status] : null;
 			if (state) bits.push(state);
+		} else if (item.kind === 'comic') {
+			if (detail?.publisher) bits.push(detail.publisher);
+			if (item.episode_count) {
+				bits.push(`${item.episode_count} issue${item.episode_count === 1 ? '' : 's'}`);
+			}
+			if (item.tmdb_status) bits.push(item.tmdb_status === 'Ended' ? 'Finished' : 'Ongoing');
 		} else if (detail?.anilist_only) bits.push('From AniList');
 		// The genres close the same quiet line rather than taking one of their
 		// own. A book's line is short, on the line of its score: its genres
@@ -485,6 +493,14 @@
 		if (item.kind === 'movie' && item.runtime) {
 			extra.push({ label: 'Runtime', value: runtime(item.runtime) });
 		}
+		if (item.kind === 'comic') {
+			if (item.episode_count) extra.push({ label: 'Issues', value: String(item.episode_count) });
+			if (detail?.imprint) extra.push({ label: 'Imprint', value: detail.imprint });
+			if (detail?.series_type) extra.push({ label: 'Format', value: detail.series_type });
+			if (item.genres.length) {
+				extra.push({ label: 'Genres', value: item.genres.slice(0, 3).join(', ') });
+			}
+		}
 		if (item.kind === 'book') {
 			if (item.pages) {
 				extra.push({ label: 'Pages', value: item.pages.toLocaleString() });
@@ -504,13 +520,15 @@
 				links: makers.map((c) => ({ name: c.name, href: `/person/${c.id}` }))
 			});
 		}
-		const writers = item.kind === 'book' ? (detail?.authors ?? []).slice(0, 3) : [];
+		const writers =
+			item.kind === 'book' || item.kind === 'comic' ? (detail?.authors ?? []).slice(0, 3) : [];
 		if (writers.length) {
+			const comic = item.kind === 'comic';
 			rows.unshift({
-				label: writers.length === 1 ? 'Author' : 'Authors',
+				label: comic ? 'Made by' : writers.length === 1 ? 'Author' : 'Authors',
 				links: writers.map((name) => ({
 					name,
-					href: `/search?q=${encodeURIComponent(name)}&type=books`
+					href: `/search?q=${encodeURIComponent(name)}&type=${comic ? 'comics' : 'books'}`
 				}))
 			});
 		}
@@ -690,7 +708,7 @@
 		const run = entry?.run;
 		if (!run) return null;
 		const label = isReading(t.kind)
-			? `Chapter ${t.watched_episodes + 1} read`
+			? `${t.kind === 'comic' ? 'Issue' : 'Chapter'} ${t.watched_episodes + 1} read`
 			: up
 				? `${episodeCode(up.season_number, up.episode_number)} watched`
 				: 'Watched';
@@ -1899,6 +1917,9 @@
 
 			{#if item.kind === 'manga'}
 				<VolumeShelves titleId={item.id} />
+			{:else if item.kind === 'comic'}
+				<ComicIssues {item} onchange={updateItem} />
+				<ComicUniverse titleId={item.id} />
 			{/if}
 
 			<Later>

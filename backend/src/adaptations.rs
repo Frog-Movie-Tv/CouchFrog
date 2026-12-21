@@ -66,7 +66,7 @@ const WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Whether a kind of title is written (a source) or watched (a screen).
 pub fn is_source(kind: &str) -> bool {
-    matches!(kind, "book" | "manga")
+    matches!(kind, "book" | "manga" | "comic")
 }
 
 /// The ids a title goes by on either side of a pair.

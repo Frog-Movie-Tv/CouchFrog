@@ -300,7 +300,7 @@ async fn apply_one(
             store::set_local_progress(pool, user_id, title_id, count.max(have)).await?;
         }
     }
-    if kind == "manga" || kind == "book" {
+    if kind == "manga" || kind == "book" || kind == "comic" {
         for read in item.reads.iter().filter(|r| r.chapter > 0) {
             if chrono::DateTime::parse_from_rfc3339(&read.read_at).is_err() {
                 continue;

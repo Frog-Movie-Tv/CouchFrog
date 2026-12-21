@@ -254,13 +254,14 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
             }
             head.kind = match kind.as_str() {
                 "movie" => "video.movie",
-                "book" | "manga" => "book",
+                "book" | "manga" | "comic" => "book",
                 _ => "video.tv_show",
             };
             head.index &= !matches!(tier.as_deref(), Some("hidden" | "blocked"));
             let schema = match kind.as_str() {
                 "movie" => "Movie",
                 "book" | "manga" => "Book",
+                "comic" => "ComicSeries",
                 _ => "TVSeries",
             };
             let mut data = json!({
@@ -363,7 +364,7 @@ async fn add_facts(pool: &SqlitePool, id: i64, kind: &str, data: &mut Value) -> 
                 data["duration"] = json!(format!("PT{}H{}M", m / 60, m % 60));
             }
         }
-        "book" | "manga" => {
+        "book" | "manga" | "comic" => {
             // Shared: credits belong to the title.
             let authors: Vec<(String,)> = sqlx::query_as(
                 "SELECT name FROM title_person WHERE title_id = ? AND role = 'creator'
@@ -468,7 +469,7 @@ fn title_description(kind: &str, title: &str, overview: Option<&str>) -> String 
     };
     let what = match kind {
         "movie" => "where to watch it, ratings and what your friends think",
-        "book" | "manga" => "chapters, ratings and what your friends think",
+        "book" | "manga" | "comic" => "chapters, ratings and what your friends think",
         _ => "episodes, air dates and what your friends think",
     };
     shorten(
@@ -700,7 +701,7 @@ fn backdrop_sizes(path: &str) -> String {
     )
 }
 
-/// A title's backdrop and logo, asked for with the page. The app names
+/// A title's backdrop, or a book's cover, asked for with the page. The app names
 /// them only once it has the title, after every script: on a phone that
 /// left the largest picture on the page until last.
 pub fn first_pictures(head: &Head) -> String {
@@ -710,12 +711,6 @@ pub fn first_pictures(head: &Head) -> String {
             "<link rel=\"preload\" as=\"image\" imagesrcset=\"{}\" imagesizes=\"100vw\" \
              fetchpriority=\"high\" />\n",
             backdrop_sizes(backdrop)
-        ));
-    }
-    if let Some(logo) = &head.logo {
-        out.push_str(&format!(
-            "<link rel=\"preload\" as=\"image\" href=\"{}\" fetchpriority=\"high\" />\n",
-            picture("w500", logo)
         ));
     }
     // The same choice of sizes as `BookCover` on the title page, or the
@@ -936,7 +931,7 @@ mod tests {
     }
 
     #[test]
-    fn a_titles_page_brings_its_backdrop_and_asks_for_its_logo() {
+    fn a_titles_page_brings_its_backdrop_and_no_logo() {
         let page = "<body><div id=\"splash\" aria-hidden=\"true\"><img alt=\"\" /></div></body>";
         let head = Head {
             backdrop: Some("/b&d.jpg".into()),
@@ -957,7 +952,8 @@ mod tests {
             "imagesrcset=\"/img/w780/b&amp;d.jpg 780w, /img/w1280/b&amp;d.jpg 1280w\" \
              imagesizes=\"100vw\""
         ));
-        assert!(asks.contains("href=\"/img/w500/logo.png\""));
+        // The hero draws no logo, so none is asked for.
+        assert!(!asks.contains("logo.png"));
         // A book's page has no backdrop: its cover is asked for instead.
         let book = Head {
             cover: Some("/hardcover/edition/1/c.jpg".into()),

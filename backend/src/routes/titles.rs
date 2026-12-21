@@ -29,7 +29,8 @@ pub struct EpisodeView {
 
 /// A title as a provider's address names it: `movie/550` and `tv/1399` are
 /// TMDB's, `anilist/21` AniList's, `openlibrary/82563` Open Library's
-/// work `OL82563W`, `hardcover/382620` Hardcover's book. `tv/-21` is how an AniList-only title was
+/// work `OL82563W`, `hardcover/382620` Hardcover's book, `metron/5537`
+/// Metron's comic series. `tv/-21` is how an AniList-only title was
 /// addressed before Frog had ids of its own, and still finds it.
 pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
     match kind {
@@ -38,6 +39,7 @@ pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
         "anilist" if id > 0 => Ok(ExternalId::AniList(id)),
         "openlibrary" if id > 0 => Ok(ExternalId::OpenLibrary(id)),
         "hardcover" if id > 0 => Ok(ExternalId::Hardcover(id)),
+        "metron" if id > 0 => Ok(ExternalId::Metron(id)),
         _ => Err(AppError::NotFound("no such title".into())),
     }
 }
@@ -110,14 +112,10 @@ async fn detail_of(
     title_id: i64,
     read: Option<Value>,
 ) -> AppResult<Json<Value>> {
-    let (mut row, raw) = match read {
+    let (row, raw) = match read {
         Some(raw) => (catalog::get_title(&state.pool, title_id).await?, raw),
         None => catalog::load(state, title_id).await?,
     };
-    // fanart.tv draws logos for films and shows only.
-    if row.logo_path.is_none() && row.kind != "book" {
-        row.logo_path = crate::fanart::first_look(state, title_id).await;
-    }
     let kind = row.kind.clone();
     let external = catalog::externals(&state.pool, title_id).await?;
     let anilist_only = external.primary == Some("anilist");
@@ -196,6 +194,12 @@ async fn detail_of(
         // A book's authors, who are no TMDB people to open.
         "authors": raw.get("authors").cloned().unwrap_or(json!([])),
         "editions": raw.get("editions").cloned(),
+        // A comic's publisher, imprint, format and run, from Metron.
+        "publisher": raw.get("publisher").cloned(),
+        "imprint": raw.get("imprint").cloned(),
+        "series_type": raw.get("series_type").cloned(),
+        "year_began": raw.get("year_began").cloned(),
+        "year_end": raw.get("year_end").cloned(),
     })))
 }
 
@@ -664,6 +668,24 @@ pub async fn volumes(
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     Ok(Json(json!(crate::volumes::of(&state, title_id).await?)))
+}
+
+/// A comic's issues in reading order.
+pub async fn issues(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    Ok(Json(crate::metron::page_issues(&state, title_id).await?))
+}
+
+/// A comic's universe and its series in reading order.
+pub async fn universe(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    Ok(Json(crate::metron::page_universe(&state, title_id).await?))
 }
 
 /// A show's seasons with every episode's score: the ratings grid and the

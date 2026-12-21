@@ -81,7 +81,7 @@ impl Outcome {
 
 pub fn decide(g: &Gathered) -> Outcome {
     match g.seed.kind.as_str() {
-        "manga" | "book" => Outcome::none(Reason::Reading, Vec::new()),
+        "manga" | "book" | "comic" => Outcome::none(Reason::Reading, Vec::new()),
         _ if g.seed.anime => anime(g),
         _ => screen(g),
     }

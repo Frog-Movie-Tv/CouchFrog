@@ -172,13 +172,14 @@ export function nextEntry(
 	const id = t.id;
 	if (isReading(t.kind)) {
 		const chapter = progress.watched + 1;
+		const part = t.kind === 'comic' ? 'issue' : 'chapter';
 		return {
-			label: `Mark chapter ${chapter} read`,
+			label: `Mark ${part} ${chapter} read`,
 			icon: 'check',
 			run: async () => {
 				try {
 					await api.track(id, { progress: chapter });
-					toasts.undoable(`Marked chapter ${chapter} read`, async () => {
+					toasts.undoable(`Marked ${part} ${chapter} read`, async () => {
 						await api.track(id, { progress: chapter - 1 });
 						await changed();
 					});

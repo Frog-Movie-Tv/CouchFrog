@@ -77,6 +77,9 @@ pub struct SearchItem {
     /// Hardcover's book, for a book found there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hardcover_id: Option<i64>,
+    /// Metron's series, for a comic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metron_id: Option<i64>,
     /// Who wrote a book, for telling two of the same name apart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<String>,
@@ -144,7 +147,7 @@ impl SearchItem {
         let kind = force_kind
             .map(str::to_string)
             .or_else(|| str_at(v, "media_type"))?;
-        if !matches!(kind.as_str(), "movie" | "tv" | "manga" | "book") {
+        if !matches!(kind.as_str(), "movie" | "tv" | "manga" | "book" | "comic") {
             return None;
         }
         let name = str_at(v, "title").or_else(|| str_at(v, "name"))?;
@@ -170,10 +173,11 @@ impl SearchItem {
         let (tmdb_id, anilist_id, openlibrary_id) = match source.as_deref() {
             Some("anilist") => (None, Some(raw_id), None),
             Some("openlibrary") => (None, None, Some(raw_id)),
-            Some("hardcover") => (None, None, None),
+            Some("hardcover" | "metron") => (None, None, None),
             _ => (Some(raw_id), None, None),
         };
         let hardcover_id = (source.as_deref() == Some("hardcover")).then_some(raw_id);
+        let metron_id = (source.as_deref() == Some("metron")).then_some(raw_id);
         let genre_ids: Vec<i64> = v
             .get("genre_ids")
             .and_then(Value::as_array)
@@ -187,6 +191,7 @@ impl SearchItem {
             anilist_id,
             openlibrary_id,
             hardcover_id,
+            metron_id,
             authors: v
                 .get("authors")
                 .and_then(Value::as_array)
@@ -234,7 +239,10 @@ impl SearchItem {
             (Some(id), _, _) => Some(crate::catalog::ExternalId::tmdb(&self.kind, id)),
             (None, Some(id), _) => Some(crate::catalog::ExternalId::AniList(id)),
             (None, None, Some(work)) => Some(crate::catalog::ExternalId::OpenLibrary(work)),
-            (None, None, None) => self.hardcover_id.map(crate::catalog::ExternalId::Hardcover),
+            (None, None, None) => self
+                .hardcover_id
+                .map(crate::catalog::ExternalId::Hardcover)
+                .or_else(|| self.metron_id.map(crate::catalog::ExternalId::Metron)),
         }
     }
 
@@ -249,6 +257,7 @@ impl SearchItem {
                 (None, None) if self.hardcover_id.is_some() => {
                     self.hardcover_id == other.hardcover_id
                 }
+                (None, None) if self.metron_id.is_some() => self.metron_id == other.metron_id,
                 (None, None) => self.anilist_id.is_some() && self.anilist_id == other.anilist_id,
                 _ => false,
             }

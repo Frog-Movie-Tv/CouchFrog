@@ -1,14 +1,15 @@
-//! Comics and manga volumes against what Hardcover really answered.
+//! Telling Hardcover's books from its comics and manga, and a manga's
+//! volumes, against what Hardcover really answered.
 //!
 //! `fixtures/hardcover` holds answers recorded from its API on 2026-12-20,
 //! cut to the fields Frog reads: `comics-search` is its book search
-//! narrowed to comics (`hardcover::comics::FILTER`) for eight names,
+//! narrowed to comics and manga for eight names (`hardcover::forms` tells
+//! which is which; Frog's comics come from Metron, never from here),
 //! `series-search` its series search for "berserk" and "vagabond", and
 //! `series-sets` five series with the entries of their first three places.
 //! No call is made: the answers are read from disk.
 
-use frog::hardcover::comics::{self, Kind};
-use frog::tmdb::models::SearchItem;
+use frog::hardcover::forms::{self, Kind};
 use frog::volumes::{self, Manga};
 use serde_json::Value;
 
@@ -33,21 +34,9 @@ fn searched(term: &str) -> Vec<Value> {
 fn of_kind(term: &str, kind: Kind) -> Vec<String> {
     searched(term)
         .iter()
-        .filter(|doc| comics::kind(&comics::hit(doc)) == kind)
+        .filter(|doc| forms::kind(&forms::hit(doc)) == kind)
         .filter_map(|doc| doc["title"].as_str().map(str::to_string))
         .collect()
-}
-
-/// What a comics search for `term` lists from the recorded answer, as the
-/// route does without a database: the cards, then the comics rules.
-fn listed(term: &str) -> Vec<SearchItem> {
-    let mut found = comics::listed(&searched(term));
-    comics::screen(&mut found, term, &[]);
-    found
-}
-
-fn names(items: &[SearchItem]) -> Vec<&str> {
-    items.iter().map(|i| i.name.as_str()).collect()
 }
 
 #[test]
@@ -120,87 +109,6 @@ fn manga_is_told_apart_from_comics() {
     assert!(of_kind("spider man", Kind::Comic)
         .iter()
         .any(|n| n == "Marvel Knights Spider-Man"));
-}
-
-#[test]
-fn a_comics_search_keeps_collected_editions_and_leaves_out_the_rest() {
-    let found = listed("invincible");
-    let listed_names = names(&found);
-    assert!(!listed_names.contains(&"The Invincible"));
-    for name in [
-        "Invincible, Compendium Vol. 1",
-        "Invincible, Vol. 1: Family Matters",
-        "Invincible: Ultimate Collection, Vol. 2",
-    ] {
-        assert!(listed_names.contains(&name), "{name}: {listed_names:?}");
-    }
-    // Each is a Hardcover book, filed under the series' bare name.
-    let first = found
-        .iter()
-        .find(|i| i.name == "Invincible, Vol. 1: Family Matters")
-        .unwrap();
-    assert_eq!(first.kind, "book");
-    assert_eq!(first.hardcover_id, Some(476461));
-    assert_eq!(first.series[0].name, "Invincible");
-    assert_eq!(first.series[0].place, Some(1.0));
-    assert!(first
-        .poster_path
-        .as_deref()
-        .is_some_and(|p| p.starts_with("/hardcover/")));
-
-    // No manga, and nothing that only shares a word with what was typed.
-    assert_eq!(names(&listed("berserk")), Vec::<&str>::new());
-    assert_eq!(names(&listed("project hail mary")), Vec::<&str>::new());
-    let saga = listed("saga");
-    assert!(!names(&saga).iter().any(|n| n.contains("Vinland")));
-    assert!(names(&saga).contains(&"Saga, Compendium One"));
-}
-
-#[test]
-fn a_series_named_is_asked_for_and_a_publishers_line_is_not() {
-    // "Invincible (Collected Editions)", 25 places.
-    assert_eq!(
-        comics::series_asked(&searched("invincible"), "invincible"),
-        Some(5194)
-    );
-    assert_eq!(comics::series_asked(&searched("saga"), "saga"), Some(5476));
-    assert_eq!(
-        comics::series_asked(&searched("the walking dead"), "walking dead"),
-        Some(5845)
-    );
-    // "Batman (1940-2011)" has 686 places and "Batman" one book.
-    assert_eq!(comics::series_asked(&searched("batman"), "batman"), None);
-    assert_eq!(
-        comics::series_asked(&searched("spider-man"), "spider-man"),
-        None
-    );
-    // Manga is never the series meant here.
-    assert_eq!(comics::series_asked(&searched("berserk"), "berserk"), None);
-}
-
-#[test]
-fn a_comic_series_lists_one_collected_edition_for_each_place() {
-    let sets = recorded("series-sets");
-    let invincible = sets["series"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["id"] == 5194)
-        .unwrap();
-    let found = comics::series_listed(invincible);
-    // The first place is volume 1 (232 readers), not the compendium that
-    // holds volumes 1 to 9 (263), nor an omnibus Hardcover left unmarked.
-    assert_eq!(
-        names(&found),
-        [
-            "Invincible, Vol. 1: Family Matters",
-            "Invincible, Vol. 2: Eight Is Enough",
-            "Invincible, Vol. 3: Perfect Strangers"
-        ]
-    );
-    assert_eq!(found[1].series[0].name, "Invincible");
-    assert_eq!(found[1].series[0].place, Some(2.0));
-    assert_eq!(found[0].authors, ["Robert Kirkman"]);
 }
 
 /// The series Hardcover's series search gave for a name.
@@ -352,8 +260,8 @@ mod routes {
 
     use super::recorded;
 
-    /// Hardcover's GraphQL, answering from the recorded files: a comics
-    /// search by the name asked, a series search by name, series by id.
+    /// Hardcover's GraphQL, answering from the recorded files: a series
+    /// search by name, series by id.
     async fn graphql(
         State(calls): State<Arc<AtomicUsize>>,
         Json(body): Json<Value>,
@@ -370,10 +278,7 @@ mod routes {
                 .collect();
             json!({ "results": { "hits": hits } })
         };
-        let data = if query.contains("FrogComics") {
-            let name = asked["q0"].as_str().unwrap_or_default();
-            json!({ "s0": results(&recorded("comics-search")[name]) })
-        } else if query.contains("FrogSeriesNamed") {
+        let data = if query.contains("FrogSeriesNamed") {
             let name = asked["q"].as_str().unwrap_or_default();
             json!({ "search": results(&recorded("series-search")[name]) })
         } else if query.contains("FrogSeriesSets") {
@@ -431,7 +336,7 @@ mod routes {
                 secure_cookies: false,
                 session_days: 7,
                 anilist: None,
-                fanart: None,
+                metron: None,
                 tvmaze_url: "http://127.0.0.1:9".into(),
                 books: BookSources {
                     openlibrary_url: base.clone(),
@@ -487,52 +392,6 @@ mod routes {
     }
 
     #[tokio::test]
-    async fn a_comics_search_lists_a_series_in_order_and_is_kept() {
-        let h = Harness::new(true).await;
-        // While someone types, only what Hardcover already answered.
-        let (status, body) = h.get("/api/search/comics?q=invincible&kept=1").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, json!({ "comics": [], "pending": true }));
-        assert_eq!(h.asked(), 0);
-
-        let (status, body) = h.get("/api/search/comics?q=invincible").await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        assert_eq!(body["pending"], json!(false));
-        let comics = body["comics"].as_array().unwrap();
-        let names: Vec<&str> = comics.iter().filter_map(|c| c["name"].as_str()).collect();
-        assert!(!names.contains(&"The Invincible"), "{names:?}");
-        assert!(
-            names.contains(&"Invincible, Compendium Vol. 1"),
-            "{names:?}"
-        );
-        // The series' volumes come in its order, whoever reads them most.
-        let at = |name: &str| names.iter().position(|n| *n == name).unwrap();
-        assert!(
-            at("Invincible, Vol. 1: Family Matters") < at("Invincible, Vol. 2: Eight Is Enough")
-        );
-        assert!(
-            at("Invincible, Vol. 2: Eight Is Enough") < at("Invincible, Vol. 3: Perfect Strangers")
-        );
-        // Each is a Hardcover book, and says nothing of the rules.
-        for comic in comics {
-            assert_eq!(comic["kind"], json!("book"));
-            assert!(comic["hardcover_id"].as_i64().is_some(), "{comic}");
-            assert!(comic.get("left_out").is_none());
-        }
-        // The search and the series: two calls, and none the second time.
-        assert_eq!(h.asked(), 2);
-        let (_, again) = h.get("/api/search/comics?q=invincible&kept=1").await;
-        assert_eq!(again["comics"], body["comics"]);
-        assert_eq!(h.asked(), 2);
-
-        // Manga has its own list, and a name too short asks nothing.
-        let (_, body) = h.get("/api/search/comics?q=berserk").await;
-        assert_eq!(body, json!({ "comics": [], "pending": false }));
-        let (_, body) = h.get("/api/search/comics?q=b").await;
-        assert_eq!(body, json!({ "comics": [], "pending": false }));
-    }
-
-    #[tokio::test]
     async fn a_manga_lists_its_volumes_by_set_and_a_film_lists_none() {
         let h = Harness::new(true).await;
         let (status, body) = h.get("/api/t/9001/volumes").await;
@@ -567,7 +426,7 @@ mod routes {
     }
 
     #[tokio::test]
-    async fn without_hardcovers_key_both_answer_empty() {
+    async fn without_keys_comics_and_volumes_answer_empty() {
         let h = Harness::new(false).await;
         let (status, body) = h.get("/api/search/comics?q=invincible").await;
         assert_eq!(status, StatusCode::OK);

@@ -309,10 +309,11 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
         .bind(user_id)
         .fetch_all(pool)
         .await?;
-    let reading: Vec<CardRow> = sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book')")))
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
+    let reading: Vec<CardRow> =
+        sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book', 'comic')")))
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
     let favourites: Vec<CardRow> = sqlx::query_as(
         "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
@@ -341,7 +342,7 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     let (chapters,): (i64,) = sqlx::query_as(
         "SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
            JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind IN ('manga', 'book')",
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'book', 'comic')",
     )
     .bind(user_id)
     .fetch_one(pool)

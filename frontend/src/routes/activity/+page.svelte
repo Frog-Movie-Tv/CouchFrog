@@ -18,6 +18,7 @@
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import type { ActivityItem, PersonSummary } from '#lib/types';
+	import { isReading } from '#lib/types';
 
 	// What was watched, two ways: by everyone here, or your own diary. One
 	// page, the view in the address so Back, a link and a reload keep it.
@@ -182,7 +183,7 @@
 	});
 
 	function sharedLine(s: Shared): string {
-		const verb = s.title.kind === 'manga' || s.title.kind === 'book' ? 'read' : 'watched';
+		const verb = isReading(s.title.kind) ? 'read' : 'watched';
 		return s.names.length === 1
 			? `${s.names[0]} ${verb} it`
 			: `${s.names.length} of them ${verb} it`;

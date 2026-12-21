@@ -159,7 +159,7 @@ fn rated_filter(scope: &Scope) -> String {
     } else {
         format!(
             "{} AND l.rating IS NOT NULL
-             AND l.title_id IN (SELECT id FROM title WHERE kind NOT IN ('manga', 'book'))",
+             AND l.title_id IN (SELECT id FROM title WHERE kind NOT IN ('manga', 'book', 'comic'))",
             scope.mine()
         )
     }
@@ -181,7 +181,7 @@ async fn mean_rating(scope: &Scope, pool: &SqlitePool) -> AppResult<Option<f64>>
 async fn library_by_status(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<(String, i64)>> {
     Ok(sqlx::query_as(
         "SELECT l.status, COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind NOT IN ('manga', 'book')
+          WHERE l.user_id = ? AND t.kind NOT IN ('manga', 'book', 'comic')
           GROUP BY l.status",
     )
     .bind(user_id)
@@ -587,7 +587,7 @@ async fn reading(
     q: &StatsQuery,
     kind: &'static str,
 ) -> AppResult<Value> {
-    if !matches!(kind, "manga" | "book") {
+    if !matches!(kind, "manga" | "book" | "comic") {
         return Err(AppError::BadRequest("only manga and books are read".into()));
     }
     if q.year.is_some_and(|y| !(1900..=2100).contains(&y)) {

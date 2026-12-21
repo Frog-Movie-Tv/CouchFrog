@@ -63,6 +63,53 @@ pub enum Closeness {
     Loose,
 }
 
+/// Words that name a printing of a manga, not the manga: "vagabond
+/// omnibus", "berserk deluxe edition", "one piece 3-in-1", "naruto vol 3".
+const PRINTING: [&str; 14] = [
+    "omnibus",
+    "vizbig",
+    "deluxe",
+    "edition",
+    "perfect",
+    "master",
+    "collector's",
+    "collectors",
+    "3-in-1",
+    "2-in-1",
+    "box",
+    "set",
+    "vol",
+    "volume",
+];
+
+/// What a search for a printing asks AniList: the name without the words
+/// that name the printing ("vagabond omnibus" is Vagabond), and without a
+/// volume's number after them. A name of nothing else is left as typed.
+pub fn work_named(term: &str) -> String {
+    let words: Vec<&str> = term.split_whitespace().collect();
+    let kept: Vec<&str> = words
+        .iter()
+        .enumerate()
+        .filter(|(at, w)| {
+            let w = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != '\'');
+            let lower = w.to_lowercase();
+            let number_after_volume = lower.chars().all(|c| c.is_ascii_digit())
+                && *at > 0
+                && matches!(
+                    words[at - 1].to_lowercase().trim_end_matches('.'),
+                    "vol" | "volume"
+                );
+            !PRINTING.contains(&lower.trim_end_matches('.')) && !number_after_volume
+        })
+        .map(|(_, w)| *w)
+        .collect();
+    if kept.is_empty() || kept.len() == words.len() {
+        term.to_string()
+    } else {
+        kept.join(" ")
+    }
+}
+
 /// `typed` is `words` of the query.
 pub fn closeness(name: &str, typed: &[String]) -> Closeness {
     let have = words(name);
@@ -95,6 +142,16 @@ pub fn closeness(name: &str, typed: &[String]) -> Closeness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_printing_asks_for_its_work() {
+        assert_eq!(work_named("Vagabond Omnibus"), "Vagabond");
+        assert_eq!(work_named("berserk deluxe edition"), "berserk");
+        assert_eq!(work_named("one piece vol. 3"), "one piece");
+        assert_eq!(work_named("naruto 3-in-1"), "naruto");
+        assert_eq!(work_named("dune"), "dune");
+        assert_eq!(work_named("omnibus"), "omnibus");
+    }
 
     fn close(name: &str, typed: &str) -> Closeness {
         closeness(name, &words(typed))

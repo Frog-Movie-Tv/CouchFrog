@@ -64,7 +64,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import type { Kind, SharedItem, Status } from '#lib/types';
-	import { isReading, KIND_LABEL, STATUS_ICON, STATUSES, statusLabel } from '#lib/types';
+	import { isReading, KIND_LABEL, STATUS_ICON, STATUSES, statusLabel, StepWord } from '#lib/types';
 
 	interface Props {
 		/** Whose library, read only. Left out, it is your own. */
@@ -188,7 +188,7 @@
 			if (isReading(item.kind)) {
 				if (item.watched_episodes <= 0) return 'Not started';
 				const of = item.total_episodes > 0 ? ` of ${item.total_episodes}` : '';
-				return `Chapter ${item.watched_episodes}${of}`;
+				return `${StepWord(item.kind)} ${item.watched_episodes}${of}`;
 			}
 			const left = item.total_episodes - item.watched_episodes;
 			const bits: string[] = [];

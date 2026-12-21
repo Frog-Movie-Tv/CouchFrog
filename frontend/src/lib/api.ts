@@ -4,6 +4,8 @@ import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
 	VolumeSets,
+	Issue,
+	ComicUniverse,
 	FreshBadge,
 	TitleMerge,
 	Rewind,
@@ -582,8 +584,15 @@ export const api = {
 			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
 			signal
 		),
-	/** Comics and graphic novels by name, from Hardcover: collected editions,
-	 *  a named series in reading order. `pending` while it is still asked. */
+	/** A comic's issues in reading order, from Metron; `pending` while it is asked. */
+	issues: (id: number) => get<{ issues: Issue[]; pending?: boolean }>(`/api/t/${id}/issues`),
+
+	/** A comic's universe and its series in the order they began. */
+	comicUniverse: (id: number) =>
+		get<{ order: ComicUniverse | null; pending?: boolean }>(`/api/t/${id}/universe`),
+
+	/** Comics by name, from Metron: one card per series, its issues inside.
+	 *  `pending` while it is still asked. */
 	searchComics: (q: string, signal?: AbortSignal) =>
 		get<{ comics: SearchItem[]; pending?: boolean }>(`/api/search/comics${qs({ q })}`, signal),
 	/** A manga's collected volumes, one set per edition (Deluxe, Omnibus…). */
@@ -773,7 +782,7 @@ export const api = {
 		send<Adaptations>('DELETE', `/api/t/${titleId}/adaptations${qs({ provider, key })}`),
 
 	/** A title as a provider names it (`tv/1399`, `anilist/21`): opens it, and the answer carries Frog's id. */
-	titleAt: (kind: Kind | 'anilist' | 'openlibrary' | 'hardcover', id: number) =>
+	titleAt: (kind: Kind | 'anilist' | 'openlibrary' | 'hardcover' | 'metron', id: number) =>
 		get<TitleDetail>(`/api/titles/${kind}/${id}`),
 	/** A title by Frog's id. Everything below goes by it too. */
 	title: (titleId: number) =>
@@ -895,5 +904,6 @@ export async function frogId(t: TitleRef): Promise<number> {
 	if (t.anilist_id) return (await api.titleAt('anilist', t.anilist_id)).item.id;
 	if (t.openlibrary_id) return (await api.titleAt('openlibrary', t.openlibrary_id)).item.id;
 	if (t.hardcover_id) return (await api.titleAt('hardcover', t.hardcover_id)).item.id;
+	if (t.metron_id) return (await api.titleAt('metron', t.metron_id)).item.id;
 	throw new Error('That title cannot be found.');
 }

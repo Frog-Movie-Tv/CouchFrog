@@ -1098,7 +1098,7 @@ async fn local_progress(
         "SELECT l.title_id, COALESCE(l.progress, 0)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?
-            AND (t.kind = 'book'
+            AND (t.kind IN ('book', 'comic')
                  OR (EXISTS (SELECT 1 FROM title_external x
                               WHERE x.title_id = t.id AND x.provider = 'anilist'
                                 AND x.is_primary = 1)
@@ -1116,7 +1116,7 @@ async fn local_progress(
 /// which every manga is.
 pub async fn is_counted(pool: &SqlitePool, title_id: i64) -> AppResult<bool> {
     let (counted,): (bool,) = sqlx::query_as(
-        "SELECT EXISTS (SELECT 1 FROM title WHERE id = ?1 AND kind = 'book')
+        "SELECT EXISTS (SELECT 1 FROM title WHERE id = ?1 AND kind IN ('book', 'comic'))
             OR (EXISTS (SELECT 1 FROM title_external x
                          WHERE x.title_id = ?1 AND x.provider = 'anilist' AND x.is_primary = 1)
                 AND NOT EXISTS (SELECT 1 FROM episode e
@@ -1195,7 +1195,7 @@ impl Shelf {
     fn kinds(self) -> &'static str {
         match self {
             Self::Watch => "('movie', 'tv')",
-            Self::Read => "('manga', 'book')",
+            Self::Read => "('manga', 'book', 'comic')",
         }
     }
 
@@ -1203,7 +1203,7 @@ impl Shelf {
     pub fn holds(self, kind: &str) -> bool {
         match self {
             Self::Watch => matches!(kind, "movie" | "tv"),
-            Self::Read => matches!(kind, "manga" | "book"),
+            Self::Read => matches!(kind, "manga" | "book" | "comic"),
         }
     }
 }
@@ -1240,7 +1240,7 @@ impl LibraryFilter {
                 q.push(" AND t.kind = ").push_bind(kind.clone());
             }
             None if self.shelf.is_none() => {
-                q.push(" AND t.kind != 'book'");
+                q.push(" AND t.kind NOT IN ('book', 'comic')");
             }
             None => {}
         }

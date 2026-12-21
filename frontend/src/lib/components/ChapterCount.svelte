@@ -42,6 +42,8 @@
 	}
 
 	const book = $derived(item.kind === 'book');
+	/** What one step is called: a comic is read by the issue. */
+	const part = $derived(item.kind === 'comic' ? 'Issue' : 'Chapter');
 	let editingTotal = $state(false);
 
 	async function setTotal(raw: string) {
@@ -76,8 +78,8 @@
 	<div class="line">
 		<!-- The chapter reads as words; its number is a field, and for a book
 		     the total beside it is set by tapping it. -->
-		<span class="count" role="group" aria-label="Chapters read">
-			<span>Chapter</span>
+		<span class="count" role="group" aria-label="{part}s read">
+			<span>{part}</span>
 			<input
 				type="number"
 				inputmode="numeric"
@@ -85,7 +87,7 @@
 				max={total ?? undefined}
 				value={count}
 				style:width="{String(count).length + 0.6}ch"
-				aria-label="Chapters read"
+				aria-label="{part}s read"
 				onchange={(e) => set(Number(e.currentTarget.value))}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') e.currentTarget.blur();

@@ -50,6 +50,8 @@ pub enum ExternalId {
     /// A Hardcover book, by its id: a book's provider when this Frog has
     /// Hardcover's key and found it there.
     Hardcover(i64),
+    /// A comic series on Metron, by its id: every comic's provider.
+    Metron(i64),
     /// An ISBN-13, for finding a book an import names that way.
     Isbn(String),
 }
@@ -69,6 +71,7 @@ impl ExternalId {
             ExternalId::Imdb(_) => "imdb",
             ExternalId::OpenLibrary(_) => "openlibrary",
             ExternalId::Hardcover(_) => "hardcover",
+            ExternalId::Metron(_) => "metron",
             ExternalId::Isbn(_) => "isbn",
         }
     }
@@ -81,6 +84,7 @@ impl ExternalId {
             ExternalId::Imdb(id) => id.clone(),
             ExternalId::OpenLibrary(id) => format!("OL{id}W"),
             ExternalId::Hardcover(id) => id.to_string(),
+            ExternalId::Metron(id) => id.to_string(),
             ExternalId::Isbn(isbn) => isbn.clone(),
         }
     }
@@ -106,6 +110,9 @@ impl ExternalId {
                     .filter(|n: &i64| *n > 0)?,
             )),
             "hardcover" => Some(ExternalId::Hardcover(
+                key.parse().ok().filter(|n: &i64| *n > 0)?,
+            )),
+            "metron" => Some(ExternalId::Metron(
                 key.parse().ok().filter(|n: &i64| *n > 0)?,
             )),
             "isbn" => crate::openlibrary::isbn13(key).map(ExternalId::Isbn),
@@ -136,8 +143,11 @@ pub struct Externals {
     /// Hardcover's books, by their id.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hardcover: Vec<i64>,
+    /// Metron's comic series, by their id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub metron: Vec<i64>,
     /// The provider the metadata comes from: "tmdb", "anilist",
-    /// "openlibrary", "hardcover", or none.
+    /// "openlibrary", "hardcover", "metron", or none.
     pub primary: Option<&'static str>,
 }
 
@@ -168,6 +178,8 @@ impl Externals {
             ExternalId::OpenLibrary(_) => {}
             ExternalId::Hardcover(id) if !self.hardcover.contains(&id) => self.hardcover.push(id),
             ExternalId::Hardcover(_) => {}
+            ExternalId::Metron(id) if !self.metron.contains(&id) => self.metron.push(id),
+            ExternalId::Metron(_) => {}
             // Only for finding a book; nothing shows them.
             ExternalId::Isbn(_) => {}
         }
@@ -373,8 +385,9 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
         ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
         ExternalId::Hardcover(book) => ensure_hardcover(state, *book).await,
+        ExternalId::Metron(series) => ensure_metron(state, *series).await,
         ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(format!(
-            "{} reads titles from TMDB, AniList, Open Library or Hardcover.",
+            "{} reads titles from TMDB, AniList, Open Library, Hardcover or Metron.",
             crate::brand::NAME
         ))),
     }
@@ -657,6 +670,33 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
     }
     drop(conn);
     open_library_twin(state, title_id, isbns);
+    Ok((title_id, detail))
+}
+
+/// A comic series from Metron, in TMDB's shape (`metron::detail`): its
+/// issues are its chapters. Metron out of reach, a comic Frog has opens
+/// with what it kept.
+async fn ensure_metron(state: &AppState, series: i64) -> AppResult<(i64, Value)> {
+    let pool = &state.pool;
+    let asked = ExternalId::Metron(series);
+    let existing = find_exact(pool, &asked).await?;
+    let detail = match crate::metron::detail(state, series).await {
+        Ok(detail) => detail,
+        Err(e) => {
+            let Some(title_id) = existing else {
+                return Err(e);
+            };
+            if matches!(e, AppError::NotFound(_)) {
+                mark_gone(pool, &asked).await?;
+            }
+            tracing::debug!(series, error = %e, "Metron detail unavailable; using what is kept");
+            let row = get_title(pool, title_id).await?;
+            return Ok((title_id, kept_detail(&row)));
+        }
+    };
+    let core = TitleCore::from_detail("comic", &detail)
+        .ok_or_else(|| AppError::Other(anyhow::anyhow!("Metron gave a comic no name")))?;
+    let title_id = keep(state, &asked, &core, &detail).await?;
     Ok((title_id, detail))
 }
 

@@ -670,6 +670,10 @@ async fn from_library(
                     Some(ExternalId::Hardcover(b)) => Some(b),
                     _ => None,
                 },
+                metron_id: match source {
+                    Some(ExternalId::Metron(m)) => Some(m),
+                    _ => None,
+                },
                 authors: Vec::new(),
                 left_out: None,
                 around: false,
@@ -829,6 +833,10 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 },
                 hardcover_id: match source {
                     Some(ExternalId::Hardcover(b)) => Some(b),
+                    _ => None,
+                },
+                metron_id: match source {
+                    Some(ExternalId::Metron(m)) => Some(m),
                     _ => None,
                 },
                 authors: Vec::new(),
@@ -1021,6 +1029,7 @@ mod tests {
             anilist_id: None,
             openlibrary_id: None,
             hardcover_id: None,
+            metron_id: None,
             authors: Vec::new(),
             left_out: None,
             around: false,

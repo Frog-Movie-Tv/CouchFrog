@@ -345,7 +345,7 @@ async fn watches(
          SELECT s.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, s.at, 0,
                 NULL, NULL, 0, 0, l.status = 'completed', s.to_status
            FROM status_change s
-           JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book')
+           JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book', 'comic')
            JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
           WHERE s.user_id = ?1 AND s.to_status IN ('planned', 'watching', 'completed')
             AND (?2 IS NULL OR s.at >= ?2) AND s.at < ?3

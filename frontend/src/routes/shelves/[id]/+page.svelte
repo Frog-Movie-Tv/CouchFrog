@@ -34,7 +34,8 @@
 		type LibraryItem,
 		type SearchItem,
 		type Shelf,
-		type ShelfRules as Rules
+		type ShelfRules as Rules,
+		StepWord
 	} from '#lib/types';
 	import { uniqueBy } from '#lib/unique';
 
@@ -115,7 +116,7 @@
 		const parts = [KIND_LABEL[next.kind]];
 		if (next.kind === 'movie') parts.push(runtime(length?.left || next.runtime));
 		else if (isReading(next.kind)) {
-			if (next.entry) parts.push(`Chapter ${next.watched_episodes + 1} next`);
+			if (next.entry) parts.push(`${StepWord(next.kind)} ${next.watched_episodes + 1} next`);
 		} else {
 			const at = next.next_episode;
 			if (at) parts.push(`Next ${episodeCode(at.season, at.episode)}`);

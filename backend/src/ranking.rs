@@ -60,6 +60,8 @@ const VOTES_KNOWN: f64 = 20_000.0;
 const MEMBERS_KNOWN: f64 = 300_000.0;
 /// Open Library reading logs at which a book is (Dune has 9,000).
 const READERS_KNOWN: f64 = 5_000.0;
+/// Issues that make a comic series as known as any: a long run.
+const ISSUES_KNOWN: f64 = 300.0;
 
 /// What a typed year adds to the title of that year.
 const YEAR_NAMED: f64 = 150.0;
@@ -71,6 +73,9 @@ const KEPT: f64 = 60.0;
 fn reach(item: &SearchItem) -> f64 {
     let (count, known) = if item.kind == "book" {
         (item.popularity.unwrap_or(0.0), READERS_KNOWN)
+    } else if item.kind == "comic" {
+        // Metron counts no readers; a long run is the better known one.
+        (item.popularity.unwrap_or(0.0), ISSUES_KNOWN)
     } else if item.tmdb_id.is_none() && item.anilist_id.is_some() {
         (item.popularity.unwrap_or(0.0), MEMBERS_KNOWN)
     } else {
