@@ -58,6 +58,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Import shows each source as a card.
 - Books lists books only: comics are under Comics and manga under Manga,
   with their art books and deluxe printings.
+- Watch orders keep a studio's other films and remakes out, hold every show
+  of a franchise, keep shorts and anthologies beside the story, and read
+  Steins;Gate and Steins;Gate 0 as one order.
+- A name typed without its apostrophe finds it, as Omniscient Readers
+  Viewpoint does.
 - Searching a manga's printing, such as an omnibus, finds the manga.
 - More like this has chips for films and shows.
 - A profile's badges have chips for held and still to come.
