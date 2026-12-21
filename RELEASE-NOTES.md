@@ -175,6 +175,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   and Copy link stay in the "…" menu.
 - A title's watch order shows once, beside its buttons, with the whole
   order a press away.
+- A title is no longer listed among its own story's other adaptations.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

@@ -758,9 +758,26 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
     out.based_on = one_per_story(std::mem::take(&mut out.based_on));
     out.adapted_as = one_per_screen(std::mem::take(&mut out.adapted_as));
     if !is_source(&row.kind) {
-        out.also = also_made(state, &ids, &pairs_of(&state.pool, &row.kind, &ids).await?).await?;
+        let also = also_made(state, &ids, &pairs_of(&state.pool, &row.kind, &ids).await?).await?;
+        let year = row
+            .release_date
+            .as_deref()
+            .and_then(|d| d.get(..4))
+            .and_then(|y| y.parse().ok());
+        out.also = not_itself(also, &row.kind, year, &row.name);
     }
     Ok(out)
+}
+
+/// What else was made from a story, without the page's own title: a TMDB
+/// show the anime lists know as an AniList entry is paired under that
+/// entry's id, which the title does not carry, and THE ONE PIECE (2027)
+/// listed itself among the One Piece manga's other screens.
+fn not_itself(list: Vec<SearchItem>, kind: &str, year: Option<i32>, name: &str) -> Vec<SearchItem> {
+    let own = crate::text::words(name).concat();
+    list.into_iter()
+        .filter(|i| i.kind != kind || i.year != year || crate::text::words(&i.name).concat() != own)
+        .collect()
 }
 
 /// The most other screens of a story a page lists.
@@ -925,6 +942,34 @@ mod story_tests {
         ]);
         let names: Vec<_> = kept.iter().map(|i| (i.tmdb_id, i.anilist_id)).collect();
         assert_eq!(names, vec![(Some(1218925), None), (None, Some(204429))]);
+    }
+
+    #[test]
+    fn a_title_is_not_among_its_own_storys_other_screens() {
+        let show = |name: &str, year: i32| SearchItem {
+            kind: "tv".into(),
+            name: name.into(),
+            year: Some(year),
+            ..SearchItem::default()
+        };
+        let kept = not_itself(
+            vec![
+                show("One Piece Log: Fish-Man Island Saga", 2024),
+                show("THE ONE PIECE", 2027),
+                show("The One Piece", 2015),
+            ],
+            "tv",
+            Some(2027),
+            "The One Piece",
+        );
+        let names: Vec<_> = kept.iter().map(|i| (i.name.as_str(), i.year)).collect();
+        assert_eq!(
+            names,
+            vec![
+                ("One Piece Log: Fish-Man Island Saga", Some(2024)),
+                ("The One Piece", Some(2015))
+            ]
+        );
     }
 
     #[test]
