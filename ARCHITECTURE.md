@@ -546,10 +546,11 @@ pure SPA. The Rust server owns routing and falls back to `index.html`.
   page's own root, never on the theme. The values live only in
   `lib/profile-colours.ts`, one for the light themes and one for the dark,
   and `tests/profile-colours.test.mjs` holds every pair to 4.5:1.
-  `banner_layout` (classic or vertical) and `banner_height` (short, tall,
-  full) sit beside `banner_position`, which serves both shapes. Vertical on
-  a wide screen, `ProfileShell` is a grid and `ProfileHeader` goes
-  `display: contents`, so its column and its tabs land in their own areas.
+  A banner goes across the top: `banner_height` (short, tall, full) sits
+  beside `banner_top_position`, which follows `banner_position` until it is
+  chosen. `app_user.banner_layout` is retired and read by nothing: it held
+  "vertical" for a banner as a column, which is gone, so those profiles
+  show theirs across the top.
 - **An event on Home is the hero and nothing else.** `EventHero` replaces
   the featured carousel while an event is live, turns at zero by the
   browser's clock, and plays `Confetti` (a canvas over the hero alone, about

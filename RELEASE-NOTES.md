@@ -52,6 +52,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   the biggest difference down, and their titles to add in one press.
 - A profile shows pinned and recent titles beside its figures, favourite
   genres and badges.
+- A profile's banner always runs across the top, at the height you choose.
 - Rate your library deals posters, with its keys listed beside the deck.
 - Search has its sort beside the field, and its kinds are chips.
 - Import shows each source as a card.
@@ -100,6 +101,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   dialog shows whole and on top, and choosing in it leaves what opened it
   open.
 - A profile's Library and Bookshelf tabs keep your place on a phone.
+- A film's watch order holds its own series, not every film its studio
+  made: Monsters, Inc. leads to Monsters University, not to Finding Nemo.
 - The transparency slider in Settings holds still while you drag it.
 - The badge card sits clear of the install tip, the tab bar and a note
   with Undo.

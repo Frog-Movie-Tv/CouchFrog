@@ -296,3 +296,19 @@ fn a_franchise_released_out_of_story_order_keeps_release_order() {
     assert!(!f.has_story_order());
     assert!(!f.source_material.is_empty());
 }
+
+#[test]
+fn a_studio_list_of_films_is_no_watch_order() {
+    // Wikidata files every Pixar film under one series, its list of Pixar
+    // films. That is a list, not a story.
+    let (_, out) = case("chain-monsters-inc");
+    let f = out.franchise.expect("an order");
+    assert_eq!(f.shape, Shape::Chain);
+    assert_eq!(f.name, "Monsters, Inc.");
+    let all: Vec<&str> = f.entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(all.contains(&"Monsters, Inc."), "{all:?}");
+    assert!(all.contains(&"Monsters University"), "{all:?}");
+    for other in ["Toy Story", "Finding Nemo", "Cars", "Up"] {
+        assert!(!all.contains(&other), "{other} is in it: {all:?}");
+    }
+}

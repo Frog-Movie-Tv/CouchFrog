@@ -197,8 +197,6 @@ pub fn check_colour(
     }
 }
 
-/// Where a banner goes: across the top, or a portrait column on the left.
-pub const LAYOUTS: [&str; 2] = ["classic", "vertical"];
 /// How tall a banner across the top is; full shows the whole picture.
 pub const HEIGHTS: [&str; 3] = ["short", "tall", "full"];
 
@@ -220,21 +218,18 @@ pub fn check_choice(value: &str, allowed: &[&str], what: &str) -> AppResult<Opti
 /// How a profile looks, as its owner set it.
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct Look {
-    /// "x% y%": which part of the banner the column shows.
+    /// "x% y%": the banner's first position, from before the band had its own.
     pub banner_position: Option<String>,
-    /// "x% y%": which band shows across the top. Nothing means the column's.
+    /// "x% y%": which band shows across the top. Nothing means the first one.
     pub banner_top_position: Option<String>,
     pub profile_color: Option<String>,
     pub profile_shade: Option<String>,
-    /// "classic" or "vertical"; nothing is classic.
-    pub banner_layout: Option<String>,
     /// "short", "tall" or "full"; nothing is short.
     pub banner_height: Option<String>,
 }
 
-/// (banner position, colour, shade, layout, height, top position)
+/// (banner position, colour, shade, height, top position)
 type LookRow = (
-    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -242,28 +237,23 @@ type LookRow = (
     Option<String>,
 );
 
+// `app_user.banner_layout` is retired and read by nothing: a banner only goes
+// across the top, so a row that still says "vertical" is drawn that way too.
 pub async fn look(pool: &SqlitePool, user_id: i64) -> AppResult<Look> {
-    let (
-        banner_position,
-        profile_color,
-        profile_shade,
-        banner_layout,
-        banner_height,
-        banner_top_position,
-    ): LookRow = sqlx::query_as(
-        "SELECT banner_position, profile_color, profile_shade, banner_layout, banner_height,
-                banner_top_position
-           FROM app_user WHERE id = ?",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
+    let (banner_position, profile_color, profile_shade, banner_height, banner_top_position): LookRow =
+        sqlx::query_as(
+            "SELECT banner_position, profile_color, profile_shade, banner_height,
+                    banner_top_position
+               FROM app_user WHERE id = ?",
+        )
+        .bind(user_id)
+        .fetch_one(pool)
+        .await?;
     Ok(Look {
         banner_position,
         banner_top_position,
         profile_color,
         profile_shade,
-        banner_layout,
         banner_height,
     })
 }
@@ -510,14 +500,10 @@ mod tests {
     }
 
     #[test]
-    fn a_banner_takes_only_the_layouts_and_heights_offered() {
-        use super::{check_choice, HEIGHTS, LAYOUTS};
-        assert_eq!(
-            check_choice("vertical", &LAYOUTS, "layout").unwrap(),
-            Some("vertical".into())
-        );
-        assert_eq!(check_choice(" ", &LAYOUTS, "layout").unwrap(), None);
-        assert!(check_choice("sideways", &LAYOUTS, "layout").is_err());
+    fn a_banner_takes_only_the_heights_offered() {
+        use super::{check_choice, HEIGHTS};
+        assert_eq!(check_choice(" ", &HEIGHTS, "height").unwrap(), None);
+        assert!(check_choice("huge", &HEIGHTS, "height").is_err());
         assert_eq!(
             check_choice("full", &HEIGHTS, "height").unwrap(),
             Some("full".into())

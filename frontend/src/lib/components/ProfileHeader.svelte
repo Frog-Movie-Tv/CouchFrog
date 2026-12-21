@@ -40,14 +40,9 @@
 	const whole = $derived(
 		profile.banner ?? (profile.banner_backdrop ? img(profile.banner_backdrop, 'original') : null)
 	);
-	const vertical = $derived(profile.banner_layout === 'vertical');
 	const height = $derived(profile.banner_height ?? 'short');
-	/** The column's strip, or the band across the top, which follows it until chosen. */
-	const focus = $derived(
-		(vertical
-			? profile.banner_position
-			: (profile.banner_top_position ?? profile.banner_position)) ?? undefined
-	);
+	/** The band across the top, which follows the first position until chosen. */
+	const focus = $derived(profile.banner_top_position ?? profile.banner_position ?? undefined);
 	let opened = $state(false);
 
 	let busy = $state(false);
@@ -164,12 +159,7 @@
 	}}
 />
 
-<header
-	class="hero"
-	class:vertical
-	class:tall={height === 'tall' && !vertical}
-	class:full={height === 'full' && !vertical && !!banner}
->
+<header class="hero" class:tall={height === 'tall'} class:full={height === 'full' && !!banner}>
 	<div class="side">
 		{#if banner}
 			<button class="banner" aria-label="Open the banner" onclick={() => (opened = true)}>
@@ -182,7 +172,7 @@
 
 		<div class="identity">
 			<span class="picture">
-				<Avatar src={profile.avatar} name={profile.username} size={vertical ? 96 : 112} />
+				<Avatar src={profile.avatar} name={profile.username} size={112} />
 			</span>
 			<div class="names">
 				<div class="name-line">
@@ -297,11 +287,6 @@
 		   the page rather than a picture on it, as a title page's is. */
 		margin: calc((var(--header-h) + 24px) * -1) 0 28px;
 		animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-	}
-
-	/* The column, narrow, keeps the page's own width and starts at the bar. */
-	.hero.vertical {
-		margin: -24px calc(var(--page-pad) * -1) 28px;
 	}
 
 	@keyframes rise {
@@ -644,109 +629,6 @@
 	@keyframes whole-in {
 		from {
 			opacity: 0;
-		}
-	}
-
-	/* Vertical, on a phone or a narrow window: the same picture as a tall
-	   banner across the top, everything else under it. */
-	.vertical .banner {
-		height: min(125vw, 72dvh);
-	}
-
-	/* Vertical on a wide screen: the banner stands as a portrait column on
-	   the left, with who it is at its foot, and stays in view while the
-	   rest scrolls. ProfileShell's grid places the column and the tabs. */
-	@media (min-width: 900px) {
-		.hero.vertical {
-			display: contents;
-		}
-
-		/* The column is the screen's height, the picture filling it, and who
-		   it is sits over its foot on a fade to the page. */
-		.vertical .side {
-			grid-area: side;
-			/* Pinned to the screen where the page puts it, so it never moves,
-			   whatever the page under it does. Lined up with the page's column. */
-			position: fixed;
-			top: calc(var(--header-h) + 24px);
-			left: max(var(--page-pad), calc((100% - 1440px) / 2 + var(--page-pad)));
-			width: var(--side-w);
-			z-index: 2;
-			height: calc(100dvh - var(--header-h) - 48px);
-			min-height: 420px;
-			display: flex;
-			flex-direction: column;
-			justify-content: flex-end;
-			border-radius: 22px;
-			overflow: hidden;
-			isolation: isolate;
-		}
-
-		.vertical .banner {
-			position: absolute;
-			inset: 0;
-			z-index: -1;
-			height: auto;
-			border-radius: inherit;
-			/* The column keeps its shape: its own shade fades the foot. */
-			mask-image: none;
-		}
-
-		.vertical .shade {
-			background: linear-gradient(
-				to top,
-				var(--bg) 0,
-				color-mix(in srgb, var(--bg) 82%, transparent) 26%,
-				transparent 62%
-			);
-		}
-
-		.vertical .identity {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 10px;
-			max-width: none;
-			margin: 0;
-			padding: 0 20px;
-		}
-
-		.vertical .names {
-			width: 100%;
-			padding-bottom: 0;
-		}
-
-		.vertical h1 {
-			font-size: clamp(1.5rem, 2.2vw, 2.1rem);
-		}
-
-		.vertical .edit {
-			margin: 0;
-		}
-
-		/* A long bio keeps to a few lines, so the picture stays the column. */
-		.vertical .bio,
-		.vertical .private {
-			max-width: none;
-			margin: 12px 0 0;
-			padding: 0 20px;
-		}
-
-		.vertical .bio {
-			display: -webkit-box;
-			-webkit-line-clamp: 5;
-			line-clamp: 5;
-			-webkit-box-orient: vertical;
-			overflow: hidden;
-		}
-
-		.vertical .side > :last-child {
-			margin-bottom: 20px;
-		}
-
-		.vertical .tabs {
-			grid-area: tabs;
-			margin: 0 0 22px;
-			max-width: 100%;
 		}
 	}
 

@@ -1942,7 +1942,12 @@ part you are about to touch; change it when the code changes.
   the Dragon and A Knight of the Seven Kingdoms) is not a universe but joins
   the chain as a franchise. A TMDB keyword that names one only proposes a
   title, which Wikidata must also place there (X-Men '97 carries the MCU
-  keyword and is not in it). AniList's adverts (three minutes or less in
+  keyword and is not in it). A P179 series whose members belong to media
+  franchises (P8345) with nothing in common is a list, not a story, and
+  adds nothing to a chain (`decide::is_a_list`): Wikidata files every Pixar
+  film under "list of Pixar films", which made Monsters, Inc.'s order all
+  thirty of them, under the name Toy Story.
+  AniList's adverts (three minutes or less in
   all) are left out, and an ALTERNATIVE film beside a TV or ONA series is a
   recap ("Retells the series"). A universe's card shows a thread: earlier and later
   titles whose top-billed characters the title shares (names folded,
@@ -1981,9 +1986,9 @@ part you are about to touch; change it when the code changes.
   `watch_order_check` example prints what a title comes to
   (`-- movie 438631`, or `tv` or `anilist` and an id) and, with
   `--record <case>`, writes a fixture for `tests/watch_order.rs`, which runs
-  thirteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
+  fourteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
   Attack on Titan, One Piece, Fate, Monogatari, Ghostbusters, Black Mirror,
-  Fargo, Oppenheimer).
+  Fargo, Oppenheimer, Monsters, Inc.).
 - **AniList is counted by the minute, and a search goes first**
   (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
   2026-12-19 every call waited 2.1 s behind the one before, a search

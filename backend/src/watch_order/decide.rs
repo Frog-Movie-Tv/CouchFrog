@@ -221,6 +221,22 @@ fn same_franchise(a: Option<&WdItem>, b: Option<&WdItem>) -> bool {
     }
 }
 
+/// Whether a Wikidata series (P179) is a list rather than one story: two of
+/// its members belong to media franchises with nothing in common. A
+/// studio's films are filed that way ("list of Pixar films" holds Toy Story
+/// and Monsters, Inc.), and taken as a chain they made every Pixar film one
+/// watch order.
+fn is_a_list(g: &Gathered, series: &str) -> bool {
+    let named: Vec<&WdItem> = g
+        .wikidata
+        .iter()
+        .filter(|w| !w.franchises.is_empty() && w.series.iter().any(|s| s == series))
+        .collect();
+    named
+        .iter()
+        .any(|a| named.iter().any(|b| !same_franchise(Some(a), Some(b))))
+}
+
 /// An earlier work of the same name and kind among `keys`: what `key` is a
 /// remake or reboot of.
 fn original_of<'a>(g: &'a Gathered, key: &str, keys: &[String]) -> Option<&'a Screen> {
@@ -294,7 +310,7 @@ fn screen(g: &Gathered) -> Outcome {
         i += 1;
     }
     for s in series {
-        if series_size(s) > SERIES_MOST {
+        if series_size(s) > SERIES_MOST || is_a_list(g, s) {
             continue;
         }
         for item in g.wikidata.iter().filter(|w| w.series.contains(s)) {
