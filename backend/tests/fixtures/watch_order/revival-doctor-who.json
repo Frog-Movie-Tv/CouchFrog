@@ -1,0 +1,141 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "Doctor Who",
+    "tmdb": "tv/57243",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q126960117",
+      "tmdb": "tv/239770",
+      "types": [
+        "television series"
+      ],
+      "follows": [
+        {
+          "qid": "Q39243484",
+          "tmdb": "tv/57243"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q98137611"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q39243484",
+      "tmdb": "tv/57243",
+      "types": [
+        "television series",
+        "speculative fiction"
+      ],
+      "follows": [],
+      "followed_by": [
+        {
+          "qid": "Q126960117",
+          "tmdb": "tv/239770"
+        }
+      ],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q98137611"
+      ],
+      "universes": []
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "tv/239770": {
+      "kind": "tv",
+      "tmdb_id": 239770,
+      "name": "Doctor Who",
+      "date": "2024-05-11",
+      "poster_path": "/2JP6NSmBwxg75uTcIHiv5R8PpPi.jpg",
+      "characters": [
+        "the doctor",
+        "belinda chandra",
+        "ruby sunday",
+        "mrs flood",
+        "susan triad",
+        "carla sunday",
+        "cherry sunday",
+        "kate lethbridge stewart",
+        "colonel christofer ibrahim",
+        "the vlinx",
+        "melanie bush",
+        "rose noble",
+        "poppy",
+        "shirley bingham",
+        "conrad clark",
+        "the rani"
+      ],
+      "keywords": [
+        "space travel",
+        "time travel",
+        "time machine",
+        "alien",
+        "doctor",
+        "space adventure",
+        "science fiction",
+        "history",
+        "adventure"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/57243": {
+      "kind": "tv",
+      "tmdb_id": 57243,
+      "name": "Doctor Who",
+      "date": "2005-03-26",
+      "poster_path": "/lHfmc6d8pOVFrD0eOKPiDbjeucG.jpg",
+      "characters": [
+        "the doctor",
+        "yasmin yaz khan",
+        "dan lewis",
+        "amy pond",
+        "daleks",
+        "cybermen",
+        "daleks|cybermen",
+        "clara oswald",
+        "rose tyler",
+        "rory williams",
+        "graham o brien",
+        "ryan sinclair",
+        "martha jones",
+        "missy",
+        "river song",
+        "who",
+        "donna noble",
+        "bill potts",
+        "nardole",
+        "captain jack harkness",
+        "jackie tyler",
+        "mickey smith",
+        "dalek",
+        "dalek operator"
+      ],
+      "keywords": [
+        "time travel",
+        "time machine",
+        "alien"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

@@ -1980,9 +1980,21 @@ part you are about to touch; change it when the code changes.
   `watch_order_check` example prints what a title comes to
   (`-- movie 438631`, or `tv` or `anilist` and an id) and, with
   `--record <case>`, writes a fixture for `tests/watch_order.rs`, which runs
-  thirteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
+  seventeen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
   Attack on Titan, One Piece, Fate, Monogatari, Ghostbusters, Black Mirror,
-  Fargo, Oppenheimer).
+  Fargo, Oppenheimer, Toy Story, Spider-Man 2002, The Walking Dead, Doctor
+  Who). Learnt checking them against published orders on 2026-12-21: a
+  studio's line is filed as a P179 series too (every Pixar film), so a
+  series counts only when half its members share one of the title's P8345
+  franchises; a reboot with its own TMDB collection is no remake of an
+  earlier namesake a wider series brings in (Raimi's Spider-Man and the
+  1977 TV film); a show that follows one of its own name carries it on
+  (Doctor Who), while films of one name stay remakes; a franchise under
+  twelve holds its later shows even when none names another (Daryl Dixon);
+  a short is an extra; Related lists only what `quality` lists, since a
+  pornographic parody is "based on" its show as well. An AniList episode
+  filed as another ending of one series and the prequel of another joins
+  the two (Steins;Gate's 23β, `relations::bridge`).
 - **AniList is counted by the minute, and a search goes first**
   (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
   2026-12-19 every call waited 2.1 s behind the one before, a search

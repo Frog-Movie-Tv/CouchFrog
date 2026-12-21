@@ -296,3 +296,57 @@ fn a_franchise_released_out_of_story_order_keeps_release_order() {
     assert!(!f.has_story_order());
     assert!(!f.source_material.is_empty());
 }
+
+#[test]
+fn a_studios_line_of_films_is_no_franchise() {
+    // Wikidata files every Pixar film in one series beside Toy Story's own.
+    let (_, out) = case("chain-toy-story");
+    let f = out.franchise.expect("an order");
+    let all: Vec<&str> = f.entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(all.contains(&"Toy Story 4"), "{all:?}");
+    for other in ["A Bug's Life", "Monsters, Inc.", "Coco"] {
+        assert!(!all.contains(&other), "{other} in {all:?}");
+    }
+    // Its shorts are extras, never numbered.
+    assert_eq!(find(&f.entries, "Small Fry").role, Role::Special);
+}
+
+#[test]
+fn a_reboots_own_line_is_no_remake() {
+    // A wider series brings in the 1977 TV film of the same name.
+    let (_, out) = case("chain-spider-man-2002");
+    assert_eq!(out.reason, Reason::Chain);
+    let f = out.franchise.expect("an order");
+    assert_eq!(
+        names(&f.entries, Role::Main),
+        ["Spider-Man", "Spider-Man 2", "Spider-Man 3"]
+    );
+}
+
+#[test]
+fn a_small_franchise_holds_its_shows_and_no_parody() {
+    let (_, out) = case("franchise-walking-dead");
+    let f = out.franchise.expect("an order");
+    let all: Vec<&str> = f.entries.iter().map(|e| e.name.as_str()).collect();
+    for show in [
+        "Fear the Walking Dead",
+        "The Walking Dead: Dead City",
+        "The Walking Dead: Daryl Dixon",
+    ] {
+        assert!(all.contains(&show), "{show} missing from {all:?}");
+    }
+    assert!(!all.contains(&"Talking Dead"), "{all:?}");
+    assert!(
+        out.related.iter().all(|r| !r.name.contains("Parody")),
+        "{:?}",
+        out.related
+    );
+}
+
+#[test]
+fn a_revival_of_one_name_carries_the_show_on() {
+    let (_, out) = case("revival-doctor-who");
+    let f = out.franchise.expect("an order");
+    assert_eq!(f.entries.len(), 2);
+    assert!(f.entries.iter().all(|e| e.name == "Doctor Who"));
+}
