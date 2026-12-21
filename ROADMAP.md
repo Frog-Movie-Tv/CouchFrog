@@ -4,8 +4,8 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 2.2.0 Leopard Frog, at couchfrog.com.
-**Next:** Mossy Frog, from `main`.
+**Release:** 2.3.2 Mossy Frog, at couchfrog.com.
+**Next:** Mossy Frog's next release, from `main`.
 
 ## Since 2.0 opened
 
@@ -18,6 +18,10 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   `install.sh` on production, and submit couchfrog.com at
   hstspreload.org. Every name under it must stay HTTPS for good: leaving
   the list takes months.
+- **Two database copies to delete.** Before wrong book titles were taken
+  out on 2026-12-22, each server's database was copied to
+  `/home/ubuntu/frog-*before-books-cleanup-20261222.db`. Delete both once
+  the release that keeps comics and manga out of Books is live.
 
 ## To build
 
@@ -42,11 +46,14 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   chapters a Deluxe or VIZBIG volume holds; MangaDex has that for the
   original volumes only, and its terms ask for credit, its covers through
   our own cache, and no ads or paid service.
-- **Comics as a kind of their own.** Search's Comics tab lists Hardcover's
-  collected editions and graphic novels, kept as books. Still to build: a
-  list before anything is typed, a Comics half on the Bookshelf, and
-  single issues, which would need the Grand Comics Database, whose cover
-  rights are unclear. Hardcover has Marvel only in part.
+- **Comics, what Metron cannot say.** Comics are Metron's series, with
+  their issues and universe. Still to build: a list before anything is
+  typed (Metron has no trending), a Comics half on the Bookshelf, and a
+  name typed as one word ("spiderman" finds nothing; Metron matches the
+  name as written, so ask again with the words apart). Graphic novels
+  Metron does not carry (Fun Home, Ghost World) are found nowhere now that
+  Books leaves comics out: a source for them, or a way to keep Hardcover's
+  graphic novels as comics, is still to choose.
 - **Shelves:** a Seen button for a show not started yet (the shelf's
   answer names no first episode that is out), a description and a Share
   button for a shelf (there is no such data).
@@ -100,6 +107,10 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   Frog keeps and Airing's shows. Give the Anime, Manga and Books tabs a next page (AniList's `page`, Open
   Library's `offset`); they stop at the first today. Link a book's card to
   its film in the list itself, not only on the two pages.
+- **Records that are not books, on the Open Library path.** With
+  Hardcover answering, they rarely show; when a search falls to Open
+  Library, fan fiction and Literature Connections study editions can
+  still list.
 - **Books Open Library files under another name** are not found by the
   name on the cover: Septology is "Other Name" there, The Discomfort of
   Evening is "Discomfort of the Evening". An English edition's title is
@@ -152,6 +163,15 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   phone and a desktop, in all five themes, for spacing, type sizes, button
   styles and empty, loading and error states.
 
+- **Watch orders, what the sources leave out.** Shrek's order lacks Puss
+  in Boots: The Last Wish, which Wikidata files in no series or franchise
+  with it. Naruto's films read as "this title" because the anime map links
+  them to the show. The Witcher's books hold places such as 1.5 and 2.5 in
+  their series, read in order but shown without the number. A season
+  AniList splits is drawn as its parts, but its episode ratings grid keeps
+  TMDB's numbering. Dune (1984)'s order now holds only its own tellings
+  (the miniseries), and the Villeneuve films stand apart; the owners
+  decide whether a remake should name its original's line under Related.
 - **Watch orders, by hand.** `watch_order_override` fixes a wrong entry
   (leave out, role, story place) but has no screen yet: add one to
   Administration. Where to watch reads `FROG_REGION` for everyone; let an

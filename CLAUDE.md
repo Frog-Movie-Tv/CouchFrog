@@ -451,6 +451,10 @@ part you are about to touch; change it when the code changes.
   each eye. The PNGs come from the same shapes through `make-icons.mjs`'s
   own rasteriser, which fills paths by scanline (a per-sample test was
   far too slow at 512 px) and knows linear and radial gradients.
+  Pip, the animated frog on the lily pad (`Mascot.svelte`), wears the
+  same head: the outline, light, muzzle, cheeks and eye rings scaled from
+  the 64 grid (x × 2 + 36, y × 2 + 21), with gradients named per drawing
+  (`$props.id()`), since a page can hold several Pips.
 
 - **Air times and notifications** (`backend/src/airtime.rs`, `tvmaze.rs`,
   `announce.rs`). `airtime::resolve` gives each TMDB episode its day and,
@@ -1849,7 +1853,12 @@ part you are about to touch; change it when the code changes.
   asks again at 2, 4, 8 and 16 s. The page's request hangs on the title's id
   alone, so a tick never resets it. The rest of a franchise is the watch
   order's (below). "Not an adaptation" keeps the pair as removed for good,
-  for everyone. Goodreads and StoryGraph imports match by ISBN first
+  for everyone. AniList and TMDB both answer "made from this manga", so
+  an AniList-only card that TMDB lists too (same kind, year and name
+  without spaces or marks) is left out (`adaptations::one_per_screen`):
+  Chainsaw Man's Reze Arc showed twice. On a manga's or book's page what
+  was made from it stands under the description, two across, never in
+  the side column. Goodreads and StoryGraph imports match by ISBN first
   (`docs/IMPORTS.md`).
 - **Comics are Metron's** (`metron/`, `/api/search/comics`,
   `/t/{id}/issues`, `/t/{id}/universe`, `ComicIssues.svelte`,
@@ -2001,7 +2010,15 @@ part you are about to touch; change it when the code changes.
   a short is an extra; Related lists only what `quality` lists, since a
   pornographic parody is "based on" its show as well. An AniList episode
   filed as another ending of one series and the prequel of another joins
-  the two (Steins;Gate's 23β, `relations::bridge`).
+  the two (Steins;Gate's 23β, `relations::bridge`). A remake takes its own
+  line out of the original's order (`decide.rs`, `remade`): its Wikidata
+  series the original is not in, and whatever of the franchise came after
+  it, so Dune (1984) holds the miniseries and not Villeneuve's films;
+  Wikidata's "follows" was tried for this and has Ghostbusters: Afterlife
+  follow the 2016 remake. A member the franchise alone brings in, of
+  another kind than the title, is a spin-off (Dune: Prophecy). Migration
+  202612211400 marks every kept order due, so a release with new rules
+  works them out again rather than waiting the seven days.
 - **A season AniList splits is shown as its parts** (`anilist::season_parts`,
   `SeasonList.svelte`). TMDB keeps Frieren as one season of 38 episodes;
   the anime map places AniList's Season 2 at its episode 29. A show's JSON
