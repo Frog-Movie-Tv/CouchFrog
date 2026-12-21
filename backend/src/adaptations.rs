@@ -589,7 +589,23 @@ async fn card(state: &AppState, provider: &str, key: &str) -> Option<SearchItem>
             .await
             .ok(),
         ExternalId::OpenLibrary(work) => {
-            crate::openlibrary::item(state, *work).await.ok().flatten()
+            let item = crate::openlibrary::item(state, *work).await.ok().flatten();
+            // A book Frog keeps already (a Hardcover book linked to this work
+            // by its ISBN) is drawn as Frog keeps it: Open Library's work
+            // can carry another language's name ("Marsjanin" for The Martian).
+            match kept_book(state, &id).await {
+                Some(kept) => Some(match item {
+                    Some(mut i) => {
+                        i.name = kept.name;
+                        i.poster_path = kept.poster_path.or(i.poster_path);
+                        i.hardcover_id = kept.hardcover_id.or(i.hardcover_id);
+                        i.id = Some(kept.id);
+                        i
+                    }
+                    None => kept.as_item(*work),
+                }),
+                None => item,
+            }
         }
         _ => None,
     };
@@ -597,6 +613,55 @@ async fn card(state: &AppState, provider: &str, key: &str) -> Option<SearchItem>
         tracing::debug!(provider, key, "an adaptation's other side was not found");
     }
     found
+}
+
+/// A book Frog keeps, as much of it as a card needs.
+struct KeptBook {
+    id: i64,
+    name: String,
+    poster_path: Option<String>,
+    year: Option<i32>,
+    hardcover_id: Option<i64>,
+}
+
+impl KeptBook {
+    fn as_item(self, work: i64) -> SearchItem {
+        SearchItem {
+            kind: "book".into(),
+            openlibrary_id: Some(work),
+            hardcover_id: self.hardcover_id,
+            id: Some(self.id),
+            name: self.name,
+            poster_path: self.poster_path,
+            year: self.year,
+            ..SearchItem::default()
+        }
+    }
+}
+
+async fn kept_book(state: &AppState, id: &ExternalId) -> Option<KeptBook> {
+    let title_id = catalog::find(&state.pool, id).await.ok()??;
+    let row = catalog::get_title(&state.pool, title_id).await.ok()?;
+    if row.kind != "book" {
+        return None;
+    }
+    let hardcover_id = catalog::externals(&state.pool, title_id)
+        .await
+        .ok()?
+        .hardcover
+        .first()
+        .copied();
+    Some(KeptBook {
+        id: row.id,
+        year: row
+            .release_date
+            .as_deref()
+            .and_then(|d| d.get(..4))
+            .and_then(|y| y.parse().ok()),
+        name: row.name,
+        poster_path: row.poster_path,
+        hardcover_id,
+    })
 }
 
 /// What a title was made from and what was made from it, looked up when it
