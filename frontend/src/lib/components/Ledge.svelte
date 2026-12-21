@@ -10,43 +10,43 @@
 </script>
 
 <!-- The floating ledge every shelf stands on, the Shelves page's and the
-     Bookshelf's: a thin lit edge with no case around it, its colour from the
-     shelf (`--glow`, else the accent). -->
+     Bookshelf's: a hairline with a faint floor under it, its progress and
+     glint in the shelf's colour (`--glow`, else the accent). -->
 <div class="ledge" class:sheen style:--done={done} aria-hidden="true"></div>
 
 <style>
+	/* A hairline the covers stand on, with a quiet floor of light under it:
+	   the panels' stroke, not a plank (the owners' call, 2026-12-21). */
 	.ledge {
 		position: relative;
-		height: 6px;
-		margin: 0 4px;
-		border-radius: 3px;
+		height: 12px;
+		margin: 0 2px;
+		border-top: 1px solid var(--line-strong);
 		background: linear-gradient(
 			180deg,
-			color-mix(in srgb, var(--text) 30%, var(--bg)),
-			color-mix(in srgb, var(--text) 12%, var(--bg))
+			color-mix(in srgb, var(--text) 5%, transparent),
+			transparent
 		);
-		box-shadow:
-			inset 0 1px 0 var(--shine),
-			0 16px 22px -12px rgb(0 0 0 / 0.45);
+		border-radius: 0 0 var(--pop-radius) var(--pop-radius);
 	}
 
+	/* How much is seen, along the line itself. */
 	.ledge::after {
 		content: '';
 		position: absolute;
 		left: 0;
-		bottom: 0;
+		top: -1px;
 		width: calc(var(--done) * 100%);
-		height: 2px;
-		border-radius: 2px;
+		height: 1px;
 		background: var(--glow, var(--accent));
+		box-shadow: 0 0 8px var(--glow, var(--accent));
 	}
 
 	.sheen::before {
 		content: '';
 		position: absolute;
-		inset: 0 0 auto;
+		inset: -1px 0 auto;
 		height: 1px;
-		border-radius: inherit;
 		background: linear-gradient(
 			90deg,
 			transparent 0 38%,

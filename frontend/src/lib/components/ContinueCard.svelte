@@ -146,6 +146,7 @@
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
 		transition: border-color var(--fast) var(--ease);
+		box-shadow: var(--lift);
 	}
 
 	.keep:hover,

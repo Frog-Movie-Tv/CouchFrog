@@ -70,10 +70,10 @@
 {:else}
 	<a class="card" href={titleHref(item.title)}>
 		<span class="room" aria-hidden="true">
-			{#if backdrop}
-				<img class="back" src={backdrop} alt="" loading="lazy" decoding="async" />
-			{:else if poster}
-				<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
+			<!-- Its colour, not its picture: a logo or a face read through the
+			     words, as the Activity page's rows never let it. -->
+			{#if poster || backdrop}
+				<img class="back blurred" src={poster ?? backdrop} alt="" loading="lazy" decoding="async" />
 			{/if}
 			<span class="shade"></span>
 		</span>
@@ -115,6 +115,7 @@
 		background: var(--bg-elev);
 		color: #fff;
 		text-decoration: none;
+		box-shadow: var(--lift);
 	}
 
 	/* A row is the title's own colour coming in from the right: its cover,
@@ -146,7 +147,8 @@
 		);
 	}
 
-	.row .back.blurred {
+	.row .back.blurred,
+	.card .back.blurred {
 		filter: blur(32px) saturate(1.8);
 	}
 

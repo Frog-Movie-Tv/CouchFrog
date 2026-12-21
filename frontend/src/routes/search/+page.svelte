@@ -1149,6 +1149,7 @@
 	{@const place = bookPlace(item)}
 	<div class="result">
 		<Poster
+			labelled
 			{first}
 			book={isReading(item.kind)}
 			kindBadge={!isReading(item.kind)}

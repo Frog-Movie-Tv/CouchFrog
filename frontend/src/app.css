@@ -100,6 +100,9 @@
 	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--shadow-2: 0 10px 24px rgba(0, 0, 0, 0.5);
 	--shadow-3: 0 40px 80px -28px rgba(0, 0, 0, 0.85);
+	/* What a panel stands out by: a lit top edge on a dark theme, a soft
+	   tinted shadow on a light one. */
+	--lift: inset 0 1px 0 var(--shine);
 
 	/* --- the light behind the page, from the theme's three glows -------- */
 	--room:
@@ -183,12 +186,12 @@
 	--accent-tint: var(--accent);
 	--on-picture: rgba(5, 6, 11, 0.5);
 
-	--bg: #eef1f7;
-	--room-1: rgba(120, 170, 255, 0.55);
-	--room-2: rgba(220, 170, 255, 0.45);
-	--room-3: rgba(140, 230, 210, 0.45);
-	--bg-elev: rgba(255, 255, 255, 0.5);
-	--bg-elev-2: rgba(255, 255, 255, 0.46);
+	--bg: #eceff8;
+	--room-1: rgba(120, 165, 255, 0.6);
+	--room-2: rgba(200, 160, 255, 0.5);
+	--room-3: rgba(130, 225, 205, 0.45);
+	--bg-elev: rgba(255, 255, 255, 0.66);
+	--bg-elev-2: rgba(255, 255, 255, 0.55);
 	--bg-hover: color-mix(in srgb, var(--accent) 11%, rgba(255, 255, 255, 0.9));
 	--bg-float: rgb(250, 250, 253);
 	--bg-bar: rgba(250, 251, 255, 0.78);
@@ -199,8 +202,8 @@
 	--text: #111216;
 	--text-dim: #43454f;
 	--text-faint: #5c5f6b;
-	--line: rgba(20, 24, 40, 0.1);
-	--line-strong: rgba(20, 24, 40, 0.18);
+	--line: rgba(50, 40, 120, 0.1);
+	--line-strong: rgba(50, 40, 120, 0.18);
 
 	--accent: #6246ea;
 	--accent-ink: #ffffff;
@@ -223,6 +226,9 @@
 	--shadow-2: 0 18px 40px -18px rgba(30, 40, 80, 0.28);
 	--shadow-3: 0 40px 80px -30px rgba(30, 40, 80, 0.35);
 	--pop-shadow: 0 16px 36px -14px rgba(30, 40, 80, 0.32), 0 0 0 1px rgba(20, 24, 40, 0.04);
+	--lift:
+		inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(40, 40, 110, 0.06),
+		0 10px 26px -16px rgba(60, 50, 150, 0.3);
 }
 
 /* Two of Glass's own fills, which the other themes work out from theirs. */
@@ -915,6 +921,7 @@ textarea.input {
 	background: var(--bg-elev);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
+	box-shadow: var(--lift);
 }
 
 /* Rows grouped in one pane with hairlines between them, the way a phone's
@@ -927,6 +934,7 @@ textarea.input {
 	background: var(--bg-elev);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
+	box-shadow: var(--lift);
 }
 
 .list-pane > * + * {

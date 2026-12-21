@@ -276,8 +276,15 @@ each with its own throwaway database.
   click elsewhere asks `inPopup` first (`lib/onscreen.ts`).
 - A status is a solid label (`.status-tag` in `app.css`): filled with its
   `--status` colour, words in `--status-ink` (`--status-on`, or the ink
-  `accent.ts` picks for a colour someone chose). On a card it stands on
-  the cover's lower left.
+  `accent.ts` picks for a colour someone chose). Only Search's cards wear
+  it (`Poster`'s `labelled`), on the cover's lower left: everywhere else
+  the page already says what is yours (the owners' call, 2026-12-21).
+- A pop-up (a menu, a list, a score, a day, a colour, a shelf list, the
+  account menu, a filter) is squared and compact: `--pop-radius` (10),
+  `--pop-pad`, rows of 34 px rounded `--pop-row-radius`, `--pop-shadow`,
+  on `--bg-float`. A status in a menu stands on a tile of its colour, the
+  chosen row ticked at its end. Chosen on 2026-12-21 from three drawn
+  directions; a new pop-up takes the same tokens.
 - The accent follows Settings → Appearance's glow (`lib/glow.ts`'s
   `glowColour`), made readable on the theme by `lib/accent.ts`'s
   `accentFrom`, which keeps the hue and moves only the lightness.

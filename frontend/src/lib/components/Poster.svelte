@@ -69,6 +69,12 @@
 		cover?: boolean;
 		/** What a `cover` card says under its picture: "S2 · E4 next · 6 left". */
 		line?: string | null;
+		/**
+		 * Its status as a label on the cover. Only Search's cards carry one
+		 * (the owners' call, 2026-12-21): there it says what is already
+		 * yours among strangers; anywhere else the page already says it.
+		 */
+		labelled?: boolean;
 	}
 
 	let {
@@ -97,6 +103,7 @@
 		book = false,
 		cover = false,
 		line = null,
+		labelled = false,
 		...rest
 	}: Props = $props();
 
@@ -243,7 +250,7 @@
 			<!-- Where it stands in your library, on the cover's foot, so the
 			     words under the cover are the name and how far along. -->
 			{#snippet state()}
-				{#if status && show.showBadge && selected === undefined}
+				{#if status && labelled && show.showBadge && selected === undefined}
 					<span
 						title={statusLabel(status, kind)}
 						class="state status-tag"

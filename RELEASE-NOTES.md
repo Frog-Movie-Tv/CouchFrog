@@ -111,6 +111,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The year filter offers this year and each decade, and on a phone a
   filter opens above its chips.
 - On a phone, your picture in the top bar opens your profile.
+- Title cards leave their status to the line under them; Search's cards
+  still show what is already in your library.
+- Home's shelves are compact cards with their first covers fanned out,
+  and shelves stand on a fine line instead of a plank.
+- Activity on Home wears the title's colours, softly blurred, like the
+  Activity page.
+- Glass Light has more depth: panels lift off the page and lines take a
+  touch of colour.
 
 ### Fixes
 
