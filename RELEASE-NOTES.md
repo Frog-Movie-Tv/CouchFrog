@@ -138,6 +138,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   opens when pressed.
 - A profile's figures fit at every width, and a phone shows three covers to
   a row.
+- Pip, the frog on the lily pad, has the logo's face: one rounded head, light
+  from above and ringed eyes, in every pose and every mascot.
 
 ### Fixes
 
