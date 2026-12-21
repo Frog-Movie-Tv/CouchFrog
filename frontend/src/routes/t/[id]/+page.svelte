@@ -1721,13 +1721,15 @@
 						<h1>{item.name}</h1>
 
 						{#if detail.authors?.length}
-							<!-- A book's authors have no page here: a name opens their books. -->
+							<!-- A writer has no page here: a name opens their books, or their comics. -->
 							{@const writers = detail.authors.slice(0, 3)}
 							<p class="byline">
 								{#each writers as name, i (name)}{#if i > 0}{i === writers.length - 1
 											? ' and '
-											: ', '}{/if}<a href="/search?q={encodeURIComponent(name)}&type=books"
-										>{name}</a
+											: ', '}{/if}<a
+										href="/search?q={encodeURIComponent(name)}&type={item.kind === 'comic'
+											? 'comics'
+											: 'books'}">{name}</a
 									>{/each}
 							</p>
 						{:else if authors.length}
