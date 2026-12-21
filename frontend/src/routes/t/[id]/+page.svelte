@@ -71,6 +71,14 @@
 	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
+	/** AniList's names for the parts of a split season, from the watch order the page carries. */
+	const partNames = $derived(
+		Object.fromEntries(
+			(detail?.watch_order?.franchise?.entries ?? [])
+				.filter((e) => e.anilist_id !== null && e.anilist_id !== undefined)
+				.map((e) => [e.anilist_id as number, e.name])
+		) as Record<number, string>
+	);
 	/** Who this show is being watched with now: a quiet line once anyone is. */
 	let companions = $state<Companion[]>([]);
 	let loading = $state(true);
@@ -2015,6 +2023,10 @@
 									seasons={detail.seasons}
 									ratings={detail.ratings ?? []}
 									initialSeason={detail.next_up?.season_number ?? null}
+									initialEpisode={detail.next_up?.episode_number ?? null}
+									parts={detail.season_parts ?? []}
+									{partNames}
+									showName={item.name}
 									onprogress={refreshAfterEpisodes}
 								/>
 							{/key}

@@ -61,6 +61,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Watch orders keep a studio's other films and remakes out, hold every show
   of a franchise, keep shorts and anthologies beside the story, and read
   Steins;Gate and Steins;Gate 0 as one order.
+- An anime whose seasons TMDB keeps as one, such as Frieren, shows each of
+  its seasons as a tab of its own, numbered from its first episode.
 - A name typed without its apostrophe finds it, as Omniscient Readers
   Viewpoint does.
 - Searching a manga's printing, such as an omnibus, finds the manga.

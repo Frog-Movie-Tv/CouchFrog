@@ -113,6 +113,21 @@ pub async fn tick_aired(
     marking: &Marking,
     specials: &[i64],
 ) -> AppResult<()> {
+    tick_aired_in(pool, user_id, title_id, season, None, marking, specials).await
+}
+
+/// `tick_aired` within one stretch of a season's episodes, first to last:
+/// one AniList entry where AniList splits a TMDB season (Frieren's second
+/// season is TMDB's episodes 29 on).
+pub async fn tick_aired_in(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    season: Option<i64>,
+    episodes: Option<(i64, i64)>,
+    marking: &Marking,
+    specials: &[i64],
+) -> AppResult<()> {
     let mode = marking.mode();
     let chosen = marking.chosen()?;
 
@@ -132,6 +147,7 @@ pub async fn tick_aired(
           WHERE e.title_id = ?1
             AND (?5 IS NOT NULL OR e.season_number > 0)
             AND (?5 IS NULL OR e.season_number = ?5)
+            AND (?7 IS NULL OR e.episode_number BETWEEN ?7 AND ?8)
             AND ",
         crate::released!(),
         "
@@ -145,6 +161,8 @@ pub async fn tick_aired(
     .bind(chosen.as_deref())
     .bind(season)
     .bind(user_id)
+    .bind(episodes.map(|r| r.0))
+    .bind(episodes.map(|r| r.1))
     .execute(pool)
     .await?;
 

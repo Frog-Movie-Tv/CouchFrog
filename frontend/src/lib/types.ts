@@ -462,6 +462,8 @@ export interface TitleDetail {
 	providers: ProviderGroup;
 	provider_region: string;
 	seasons: SeasonSummary[];
+	/** Seasons AniList tells as several: Frieren's one TMDB season is its first two. */
+	season_parts?: SeasonPart[];
 	recommendations: SearchItem[];
 	similar: SearchItem[];
 	/** Where it sits in its franchise, sent with the page (`/api/t/{id}/watch-order` again later). */
@@ -642,6 +644,14 @@ export interface OtherWatcher {
 }
 
 /** A season, or a part of one that AniList counts as its own entry. */
+/** One AniList entry inside a TMDB season, by TMDB's episode numbers. */
+export interface SeasonPart {
+	season: number;
+	first_episode: number;
+	last_episode: number;
+	anilist_id: number;
+}
+
 export interface RatingUnit {
 	season: number;
 	first_episode: number;

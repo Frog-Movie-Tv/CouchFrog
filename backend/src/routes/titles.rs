@@ -159,6 +159,19 @@ async fn detail_of(
         None
     };
 
+    // A season AniList tells as several (Frieren's one TMDB season is its
+    // first two), for the page's season tabs.
+    let season_parts = match (&external.tmdb, kind.as_str()) {
+        (Some(t), "tv") => {
+            let counts: Vec<(i64, i64)> = models::seasons(&raw)
+                .iter()
+                .map(|s| (s.season_number, s.episode_count))
+                .collect();
+            crate::anilist::parts_of_show(&state.pool, t.id, &counts).await?
+        }
+        _ => Vec::new(),
+    };
+
     Ok(Json(json!({
         "item": item,
         "history": history,
@@ -177,6 +190,7 @@ async fn detail_of(
         "providers": models::providers(&raw, state.tmdb.region()),
         "provider_region": state.tmdb.region(),
         "seasons": models::seasons(&raw),
+        "season_parts": season_parts,
         "recommendations": models::related(&raw, "recommendations", 18),
         "similar": models::related(&raw, "similar", 18),
         "watch_order": watch_order,

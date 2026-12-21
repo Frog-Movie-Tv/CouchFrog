@@ -850,10 +850,18 @@ export const api = {
 			}
 		),
 
-	setSeasonWatched: (titleId: number, season: number, watched: boolean, when?: WhenAnswer) =>
+	/** A season, or with `range` one AniList part of it, by TMDB's episode numbers. */
+	setSeasonWatched: (
+		titleId: number,
+		season: number,
+		watched: boolean,
+		when?: WhenAnswer,
+		range?: { from: number; to: number }
+	) =>
 		send<{ item: LibraryItem }>('POST', `/api/t/${titleId}/episodes/${season}/watch`, {
 			watched,
-			...when
+			...when,
+			...range
 		}),
 
 	setShowWatched: (titleId: number, watched: boolean, when?: WhenAnswer) =>

@@ -2106,6 +2106,18 @@ pub async fn clear_season_watches(
     title_id: i64,
     season: Option<i64>,
 ) -> AppResult<()> {
+    clear_watches_in(pool, user_id, title_id, season, None).await
+}
+
+/// `clear_season_watches` within one stretch of a season's episodes, first
+/// to last (an AniList part of a TMDB season).
+pub async fn clear_watches_in(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    season: Option<i64>,
+    episodes: Option<(i64, i64)>,
+) -> AppResult<()> {
     sqlx::query(
         "DELETE FROM watch_event
           WHERE user_id = ?3
@@ -2113,11 +2125,14 @@ pub async fn clear_season_watches(
                 SELECT id FROM episode
                  WHERE title_id = ?1
                    AND (?2 IS NOT NULL OR season_number > 0)
-                   AND (?2 IS NULL OR season_number = ?2))",
+                   AND (?2 IS NULL OR season_number = ?2)
+                   AND (?4 IS NULL OR episode_number BETWEEN ?4 AND ?5))",
     )
     .bind(title_id)
     .bind(season)
     .bind(user_id)
+    .bind(episodes.map(|r| r.0))
+    .bind(episodes.map(|r| r.1))
     .execute(pool)
     .await?;
     Ok(())

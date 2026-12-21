@@ -1995,6 +1995,17 @@ part you are about to touch; change it when the code changes.
   pornographic parody is "based on" its show as well. An AniList episode
   filed as another ending of one series and the prequel of another joins
   the two (Steins;Gate's 23β, `relations::bridge`).
+- **A season AniList splits is shown as its parts** (`anilist::season_parts`,
+  `SeasonList.svelte`). TMDB keeps Frieren as one season of 38 episodes;
+  the anime map places AniList's Season 2 at its episode 29. A show's JSON
+  carries `season_parts` (a TMDB season two or more entries start inside,
+  the first at episode 1), and the page draws each part as a season tab
+  named from the AniList entry in the watch order it already carries
+  ("Season 2" once the show's own name is taken off), numbering its
+  episodes from 1. Watches stay on TMDB's episodes; a part's Mark watched
+  sends `from` and `to` with the season (`bulk::tick_aired_in`,
+  `store::clear_watches_in`). 133 TMDB seasons were split this way on
+  2026-12-21.
 - **AniList is counted by the minute, and a search goes first**
   (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
   2026-12-19 every call waited 2.1 s behind the one before, a search

@@ -14,6 +14,7 @@
 		LibraryItem,
 		RatingUnit,
 		SeasonDetail,
+		SeasonPart,
 		SeasonSummary
 	} from '#lib/types';
 	import Rating from './Rating.svelte';
@@ -21,15 +22,15 @@
 
 	/** How many episodes an opened season shows before "Show all". */
 	const WINDOW = 12;
-	/** Seasons opened out in full. */
-	const opened = new SvelteSet<number>();
+	/** Seasons (tabs, by key) opened out in full. */
+	const opened = new SvelteSet<string>();
 
 	/**
 	 * The episodes a season shows: twelve, from just before the first one
 	 * not yet watched, so where you are is always in sight. A long season
 	 * drew every card at once (55 for one arc of One Piece).
 	 */
-	function windowOf(season: number, episodes: EpisodeView[]) {
+	function windowOf(season: string, episodes: EpisodeView[]) {
 		const all = uniqueBy(episodes, (e) => e.episode_number);
 		if (opened.has(season) || all.length <= WINDOW + 3) return { shown: all, hidden: 0 };
 		const next = all.findIndex((e) => !e.watched);
@@ -43,6 +44,14 @@
 		seasons: SeasonSummary[];
 		/** Which season to open on first paint, usually the one you are on. */
 		initialSeason?: number | null;
+		/** And the episode, which says which part of a split season. */
+		initialEpisode?: number | null;
+		/** Seasons AniList tells as several, each part a tab of its own. */
+		parts?: SeasonPart[];
+		/** AniList's names for those parts, by AniList id. */
+		partNames?: Record<number, string>;
+		/** The show's own name, which a part's name starts with. */
+		showName?: string;
 		/** The show's backdrop, for episodes TMDB has no still of. */
 		fallbackStill?: string | null;
 		/** Its poster, for a show with no backdrop either. */
@@ -56,6 +65,10 @@
 		titleId,
 		seasons,
 		initialSeason = null,
+		initialEpisode = null,
+		parts = [],
+		partNames = {},
+		showName = '',
 		fallbackStill = null,
 		fallbackPoster = null,
 		ratings = [],
@@ -64,7 +77,7 @@
 
 	// `undefined` means "nothing clicked yet", so the default can keep tracking
 	// the props without freezing their first value.
-	let chosen = $state<number | undefined>(undefined);
+	let chosen = $state<string | undefined>(undefined);
 	/** Seasons in order, specials last: they are rarely where you start. */
 	const ordered = $derived(
 		uniqueBy(
@@ -75,8 +88,96 @@
 			(s) => s.season_number
 		)
 	);
-	const open = $derived(chosen ?? initialSeason ?? ordered[0]?.season_number ?? null);
-	const current = $derived(ordered.find((s) => s.season_number === open) ?? null);
+	/**
+	 * A tab: a season, or one AniList part of a season AniList splits, by
+	 * TMDB's episode numbers from `from` to `to`.
+	 */
+	interface Tab {
+		key: string;
+		season: SeasonSummary;
+		from: number;
+		to: number | null;
+		name: string;
+		count: number;
+	}
+
+	const fold = (t: string) =>
+		t
+			.toLowerCase()
+			.normalize('NFKD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/[’'`]/g, "'");
+
+	/** "Frieren: Beyond Journey's End Season 2" under Frieren is "Season 2". */
+	function partLabel(name: string | undefined, season: SeasonSummary, index: number): string {
+		if (!name) return `Part ${index + 1}`;
+		const a = fold(name);
+		const b = fold(showName);
+		let n = 0;
+		while (n < a.length && n < b.length && a[n] === b[n]) n++;
+		// Back to a word's edge, so "Season" is never cut to "eason".
+		while (n > 0 && n < name.length && /\w/.test(name[n]) && /\w/.test(name[n - 1])) n--;
+		const rest = name
+			.slice(n)
+			.replace(/^[\s:–—-]+/, '')
+			.trim();
+		if (n === 0) return name;
+		return rest || (index === 0 ? season.name : `Part ${index + 1}`);
+	}
+
+	const tabs = $derived.by((): Tab[] =>
+		ordered.flatMap((season): Tab[] => {
+			const own = parts
+				.filter((p) => p.season === season.season_number)
+				.sort((a, b) => a.first_episode - b.first_episode);
+			if (own.length < 2) {
+				return [
+					{
+						key: `${season.season_number}`,
+						season,
+						from: 1,
+						to: null,
+						name: season.name,
+						count: season.episode_count
+					}
+				];
+			}
+			return own.map((p, i) => ({
+				key: `${season.season_number}:${p.first_episode}`,
+				season,
+				from: p.first_episode,
+				to: p.last_episode,
+				name: partLabel(partNames[p.anilist_id], season, i),
+				count: p.last_episode - p.first_episode + 1
+			}));
+		})
+	);
+	/** The tab a season and episode fall in. */
+	function tabAt(season: number | null, episode: number | null): Tab | undefined {
+		if (season === null) return undefined;
+		const own = tabs.filter((t) => t.season.season_number === season);
+		return (
+			own.find(
+				(t) => episode !== null && episode >= t.from && (t.to === null || episode <= t.to)
+			) ?? own[0]
+		);
+	}
+	const open = $derived(
+		chosen ?? tabAt(initialSeason, initialEpisode)?.key ?? tabs[0]?.key ?? null
+	);
+	const currentTab = $derived(tabs.find((t) => t.key === open) ?? null);
+	const current = $derived(currentTab?.season ?? null);
+	/** A tab's own episodes, from a season's. */
+	const inTab = (tab: Tab, episodes: EpisodeView[]) =>
+		tab.to === null
+			? episodes
+			: episodes.filter((e) => e.episode_number >= tab.from && e.episode_number <= (tab.to ?? 0));
+	/** An episode's number in its tab: AniList counts a part from 1. */
+	const numberIn = (tab: Tab, ep: EpisodeView) => ep.episode_number - tab.from + 1;
+	const codeIn = (tab: Tab, ep: EpisodeView) =>
+		tab.to === null
+			? episodeCode(ep.season_number, ep.episode_number)
+			: `E${String(numberIn(tab, ep)).padStart(2, '0')}`;
 	let loaded = $state<Record<number, SeasonDetail>>({});
 	let loading = $state<number | null>(null);
 	let busy = $state<string | null>(null);
@@ -117,7 +218,8 @@
 	}
 
 	$effect(() => {
-		if (open !== null && !loaded[open] && loading !== open) void fetchSeason(open);
+		const season = current?.season_number ?? null;
+		if (season !== null && !loaded[season] && loading !== season) void fetchSeason(season);
 	});
 
 	async function fetchSeason(season: number) {
@@ -239,20 +341,23 @@
 		}
 	}
 
-	async function toggleSeason(season: number, watched: boolean) {
+	async function toggleSeason(tab: Tab, watched: boolean) {
+		const season = tab.season.season_number;
 		// A season marked is watched today, as the diary then shows; clearing
 		// it needs no date.
 		const when = watched ? NOW : undefined;
+		const range = tab.to === null ? undefined : { from: tab.from, to: tab.to };
 
-		const cleared = watched ? [] : (loaded[season]?.episodes.filter((e) => e.watched) ?? []);
+		const cleared = watched
+			? []
+			: inTab(tab, loaded[season]?.episodes ?? []).filter((e) => e.watched);
 		busy = `season-${season}`;
 		try {
-			const { item } = await api.setSeasonWatched(titleId, season, watched, when);
+			const { item } = await api.setSeasonWatched(titleId, season, watched, when, range);
 			onprogress?.(item);
 			await fetchSeason(season);
 			if (cleared.length) {
-				const name = seasons.find((s) => s.season_number === season)?.name ?? `Season ${season}`;
-				toasts.undoable(`Unmarked ${name}`, () => restore(season, cleared));
+				toasts.undoable(`Unmarked ${tab.name}`, () => restore(season, cleared));
 			}
 		} catch (e) {
 			toasts.error(e);
@@ -347,14 +452,14 @@
 		measure();
 	});
 
-	function seasonWatched(season: number): boolean {
-		const detail = loaded[season];
-		return !!detail?.episodes.length && detail.episodes.every((e) => e.watched);
+	function tabWatched(tab: Tab): boolean {
+		const episodes = inTab(tab, loaded[tab.season.season_number]?.episodes ?? []);
+		return !!episodes.length && episodes.every((e) => e.watched);
 	}
 </script>
 
 <div class="seasons">
-	{#if ordered.length > 1}
+	{#if tabs.length > 1}
 		<div class="tabs-wrap" class:fade-left={canLeft} class:fade-right={canRight}>
 			{#if canLeft}
 				<button class="tab-arrow left" aria-label="Earlier seasons" onclick={() => nudge(-1)}>
@@ -368,15 +473,15 @@
 				bind:this={tabsEl}
 				onscroll={measure}
 			>
-				{#each ordered as season (season.season_number)}
+				{#each tabs as tab (tab.key)}
 					<button
 						role="tab"
 						class="season-tab"
-						class:on={open === season.season_number}
-						aria-selected={open === season.season_number}
-						onclick={() => (chosen = season.season_number)}
+						class:on={open === tab.key}
+						aria-selected={open === tab.key}
+						onclick={() => (chosen = tab.key)}
 					>
-						{season.name}
+						{tab.name}
 					</button>
 				{/each}
 			</div>
@@ -388,20 +493,25 @@
 		</div>
 	{/if}
 
-	{#if current}
+	{#if current && currentTab}
 		{@const season = current}
+		{@const tab = currentTab}
 		{@const detail = loaded[season.season_number]}
-		{@const units = unitsOf(season.season_number)}
-		{@const whole = units.length === 1 && units[0].first_episode === 1 ? units[0] : null}
-		{@const started = !!season.air_date && season.air_date <= today}
-		<section class="season" aria-label={season.name}>
+		{@const eps = detail ? inTab(tab, detail.episodes) : []}
+		{@const units = unitsOf(season.season_number).filter(
+			(u) => u.first_episode >= tab.from && (tab.to === null || u.first_episode <= tab.to)
+		)}
+		{@const whole = units.length === 1 && units[0].first_episode === tab.from ? units[0] : null}
+		{@const began = (tab.to === null ? null : eps[0]?.air_date) ?? season.air_date}
+		{@const started = !!began && began <= today}
+		<section class="season" aria-label={tab.name}>
 			<header class="season-head">
 				<div class="season-title">
-					<h3>{season.name}</h3>
+					<h3>{tab.name}</h3>
 					<span class="faint">
-						{season.episode_count}
-						{season.episode_count === 1 ? 'episode' : 'episodes'}
-						{#if season.air_date}· {season.air_date.slice(0, 4)}{/if}
+						{tab.count}
+						{tab.count === 1 ? 'episode' : 'episodes'}
+						{#if began}· {began.slice(0, 4)}{/if}
 					</span>
 				</div>
 				<div class="season-actions">
@@ -438,18 +548,17 @@
 						<button
 							class="btn small"
 							disabled={busy === `season-${season.season_number}`}
-							onclick={() =>
-								toggleSeason(season.season_number, !seasonWatched(season.season_number))}
+							onclick={() => toggleSeason(tab, !tabWatched(tab))}
 						>
-							<Icon name={seasonWatched(season.season_number) ? 'x' : 'check'} size={14} />
-							{seasonWatched(season.season_number) ? 'Unmark' : 'Mark watched'}
+							<Icon name={tabWatched(tab) ? 'x' : 'check'} size={14} />
+							{tabWatched(tab) ? 'Unmark' : 'Mark watched'}
 						</button>
 					{/if}
 				</div>
 			</header>
 
 			{#if units.length > 1}
-				<ul class="parts" aria-label="Parts of {season.name}">
+				<ul class="parts" aria-label="Parts of {tab.name}">
 					{#each units as u (unitKey(u))}
 						<li>
 							<span class="part-name">
@@ -474,7 +583,7 @@
 
 			{#if !detail}
 				<ul class="episodes" aria-busy="true" aria-label="Loading episodes">
-					{#each Array(Math.min(season.episode_count || 6, 8)) as _, i (i)}
+					{#each Array(Math.min(tab.count || 6, 8)) as _, i (i)}
 						<li class="episode">
 							<span class="still skeleton"></span>
 							<span class="line-skel skeleton"></span>
@@ -484,9 +593,9 @@
 				</ul>
 			{:else if view === 'list'}
 				<ul class="ep-list">
-					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
+					{#each windowOf(tab.key, eps).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
-						{@const code = episodeCode(ep.season_number, ep.episode_number)}
+						{@const code = codeIn(tab, ep)}
 						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="ep-row" class:watched={ep.watched} class:future={unaired(ep)}>
 							<button
@@ -500,7 +609,7 @@
 							>
 								<Icon name="check" size={14} />
 							</button>
-							<span class="code">{ep.episode_number}</span>
+							<span class="code">{numberIn(tab, ep)}</span>
 							<div class="row-body">
 								{#if mark}<span class="mark">{mark}</span>{/if}
 								<span class="name">
@@ -543,9 +652,9 @@
 				</ul>
 			{:else}
 				<ul class="episodes">
-					{#each windowOf(season.season_number, detail.episodes).shown as ep (ep.episode_number)}
+					{#each windowOf(tab.key, eps).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
-						{@const code = episodeCode(ep.season_number, ep.episode_number)}
+						{@const code = codeIn(tab, ep)}
 						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="episode" class:watched={ep.watched} class:future={unaired(ep)}>
 							<div class="still" class:blurred={blurStill(ep)}>
@@ -609,10 +718,10 @@
 				</ul>
 			{/if}
 			{#if detail}
-				{@const hidden = windowOf(season.season_number, detail.episodes).hidden}
+				{@const hidden = windowOf(tab.key, eps).hidden}
 				{#if hidden > 0}
-					<button class="btn ghost small show-all" onclick={() => opened.add(season.season_number)}>
-						Show all {detail.episodes.length}
+					<button class="btn ghost small show-all" onclick={() => opened.add(tab.key)}>
+						Show all {eps.length}
 					</button>
 				{/if}
 			{/if}
