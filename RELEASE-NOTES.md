@@ -170,6 +170,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Narrow phones show whole words on a title's docked buttons and an event's
   buttons.
 - Swiping between events on Home no longer moves the tab bar.
+- Firefox's console stays quiet on a title with a trailer.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

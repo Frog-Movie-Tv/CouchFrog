@@ -577,6 +577,14 @@
 		seen.observe(node);
 		return { destroy: () => seen.disconnect() };
 	}
+	/**
+	 * What a trailer's frame may use. Firefox supports none of these names in
+	 * `allow` and warns about each one on every title, while Chromium needs
+	 * autoplay to start a trailer with sound: Firefox gets no list, which
+	 * changes nothing there.
+	 */
+	const firefox = /firefox/i.test(navigator.userAgent);
+	const frameAllow = (list: string) => (firefox ? undefined : list);
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	/** More like this never lists the title's own franchise: the watch order has it. */
 	const recommendations = $derived(
@@ -1651,7 +1659,7 @@
 						title="Trailer"
 						tabindex="-1"
 						referrerpolicy="strict-origin-when-cross-origin"
-						allow="autoplay; encrypted-media"
+						allow={frameAllow('autoplay; encrypted-media')}
 					></iframe>
 				</div>
 			{/if}
@@ -2147,7 +2155,9 @@
 											src="https://www.youtube-nocookie.com/embed/{playing.key}?autoplay=1&enablejsapi=1"
 											title={playing.name}
 											referrerpolicy="strict-origin-when-cross-origin"
-											allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+											allow={frameAllow(
+												'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture'
+											)}
 											allowfullscreen
 										></iframe>
 									{/key}
