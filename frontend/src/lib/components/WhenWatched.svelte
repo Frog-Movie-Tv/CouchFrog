@@ -199,13 +199,13 @@
 	.scrim {
 		position: fixed;
 		inset: 0;
-		z-index: 95;
+		z-index: var(--layer-popup-scrim);
 		background: rgba(0, 0, 0, 0.36);
 	}
 
 	.dialog {
 		position: fixed;
-		z-index: 96;
+		z-index: var(--layer-popup);
 		/* The middle of the screen until `besidePress` puts it beside what
 		   was pressed; centred without a transform, which the entrance
 		   animates. */
@@ -216,12 +216,12 @@
 		max-height: calc(100dvh - 40px);
 		overflow-y: auto;
 		padding: 16px;
-		border-radius: var(--radius);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 	}
 
 	h2 {

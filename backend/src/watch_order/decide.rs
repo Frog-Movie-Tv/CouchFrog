@@ -392,6 +392,7 @@ fn screen(g: &Gathered) -> Outcome {
             }
         }
     }
+    let mut by_franchise: Vec<String> = Vec::new();
     // A franchise too small to be a universe holds the shows made in it
     // even when none names another (The Walking Dead's Daryl Dixon and Dead
     // City, from the comic): each joins, when it is worth listing.
@@ -416,6 +417,9 @@ fn screen(g: &Gathered) -> Outcome {
         };
         if members.len() < UNIVERSE_MIN {
             for k in members {
+                if !chain.contains(k) && !spun.contains(k) {
+                    by_franchise.push(k.clone());
+                }
                 if g.screens
                     .get(k)
                     .is_some_and(|s| s.listable && !s.documentary && later(s))
@@ -511,6 +515,7 @@ fn screen(g: &Gathered) -> Outcome {
     // A chain. Shows TMDB has by the collection's name join it as extras,
     // unless they began first: then the franchise began as a show.
     let seed_animated = g.screens.get(&seed).is_some_and(|s| s.animated);
+    let seed_kind = g.screens.get(&seed).map(|s| s.kind.as_str());
     let mut entries: Vec<Entry> = Vec::new();
     for k in &chain {
         // Remakes within it: Ghostbusters (2016) stands in Wikidata's
@@ -529,7 +534,11 @@ fn screen(g: &Gathered) -> Outcome {
                 // A short (Doc Brown Saves the World, a ride's film) is an
                 // extra of the chain, never a numbered part of it.
                 Role::Special
-            } else if spun.contains(k) && s.animated != seed_animated {
+            } else if (spun.contains(k) && s.animated != seed_animated)
+                || (by_franchise.contains(k) && Some(s.kind.as_str()) != seed_kind)
+            {
+                // Told another way (the cartoons of Ghostbusters), or a show
+                // the franchise alone brings beside films (Dune: Prophecy).
                 Role::SpinOff
             } else {
                 Role::Main

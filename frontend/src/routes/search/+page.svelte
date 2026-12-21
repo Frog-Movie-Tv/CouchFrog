@@ -232,6 +232,14 @@
 	 *  shrink, so the docked field would sit under the keys: the visual
 	 *  viewport says where the screen really ends (as `dropFrom` reads it). */
 	let keys = $state(0);
+	/** How tall the docked field and its filters stand on a phone (0 elsewhere):
+	 *  a filter's panel opens above them, never over the chips it came from. */
+	let dockTall = $state(0);
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--dock-tall', `${dockTall}px`);
+		return () => root.style.removeProperty('--dock-tall');
+	});
 	$effect(() => {
 		const view = window.visualViewport;
 		if (!phone || !view) {
@@ -630,6 +638,17 @@
 	}
 
 	/** A year applies as soon as all four digits are in; clearing it clears it. */
+	/** A year's quick choices: this year and the last four decades, then older. */
+	const thisYear = new Date().getFullYear();
+	const YEAR_SPANS = [
+		{ label: 'This year', from: thisYear, to: thisYear },
+		...[0, 1, 2, 3].map((back) => {
+			const from = Math.floor(thisYear / 10) * 10 - back * 10;
+			return { label: `${from}s`, from, to: from + 9 };
+		}),
+		{ label: 'Older', from: null, to: Math.floor(thisYear / 10) * 10 - 31 }
+	];
+
 	function yearInput(value: string, was: number | null): number | null {
 		const v = value.trim();
 		if (!v) return null;
@@ -1300,7 +1319,12 @@
 	<!-- On a phone these two are docked at the foot of the screen, over the tab
 	     bar and over the keyboard when it is up; on a computer the dock is no
 	     box at all (`display: contents`). -->
-	<div class="search-dock" class:afloat={keys > 0} style:--keys="{keys}px">
+	<div
+		class="search-dock"
+		class:afloat={keys > 0}
+		style:--keys="{keys}px"
+		bind:clientHeight={dockTall}
+	>
 		<div class="searchbar">
 			<div class="box">
 				<Icon name="search" size={19} />
@@ -1384,6 +1408,20 @@
 									oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
 								/>
 							</label>
+						</div>
+						<div class="spans" role="group" aria-label="Quick choices">
+							{#each YEAR_SPANS as span (span.label)}
+								{@const on = fromYear === span.from && toYear === span.to}
+								<button
+									class="chip small"
+									class:on
+									aria-pressed={on}
+									onclick={() => {
+										fromYear = on ? null : span.from;
+										toYear = on ? null : span.to;
+									}}>{span.label}</button
+								>
+							{/each}
 						</div>
 					</FilterMenu>
 				{/if}
@@ -1794,9 +1832,18 @@
 	.years {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 10px;
-		width: 240px;
+		gap: 8px;
+		width: 248px;
 		max-width: 100%;
+	}
+
+	.spans {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		width: 248px;
+		max-width: 100%;
+		margin-top: 10px;
 	}
 
 	.list {
@@ -1814,12 +1861,13 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 9px 10px;
+		min-height: 34px;
+		padding: 6px 9px;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text);
-		font-size: 0.9rem;
+		font-size: 0.875rem;
 		text-align: left;
 		cursor: pointer;
 	}

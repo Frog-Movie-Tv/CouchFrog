@@ -296,12 +296,12 @@
 		flex-direction: column;
 		gap: 12px;
 		padding: 14px;
-		border-radius: var(--radius);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		animation: pop 180ms var(--spring) backwards;
 	}
 

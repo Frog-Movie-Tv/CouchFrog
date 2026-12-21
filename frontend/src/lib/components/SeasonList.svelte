@@ -596,6 +596,7 @@
 					{#each windowOf(tab.key, eps).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = codeIn(tab, ep)}
+						{@const said = tab.to === null ? code : `${tab.name} ${code}`}
 						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="ep-row" class:watched={ep.watched} class:future={unaired(ep)}>
 							<button
@@ -603,7 +604,7 @@
 								class:on={ep.watched}
 								disabled={busy === key || unaired(ep)}
 								aria-pressed={ep.watched}
-								aria-label={unaired(ep) ? `${code} has not aired yet` : `Mark ${code} watched`}
+								aria-label={unaired(ep) ? `${said} has not aired yet` : `Mark ${said} watched`}
 								title={unaired(ep) ? 'Not out yet' : 'Mark watched'}
 								onclick={() => toggle(ep)}
 							>
@@ -655,6 +656,7 @@
 					{#each windowOf(tab.key, eps).shown as ep (ep.episode_number)}
 						{@const key = `${ep.season_number}-${ep.episode_number}`}
 						{@const code = codeIn(tab, ep)}
+						{@const said = tab.to === null ? code : `${tab.name} ${code}`}
 						{@const mark = episodeMark(ep.season_number, ep.episode_number, ep.episode_type)}
 						<li class="episode" class:watched={ep.watched} class:future={unaired(ep)}>
 							<div class="still" class:blurred={blurStill(ep)}>
@@ -670,7 +672,7 @@
 									class:on={ep.watched}
 									disabled={busy === key || unaired(ep)}
 									aria-pressed={ep.watched}
-									aria-label={unaired(ep) ? `${code} has not aired yet` : `Mark ${code} watched`}
+									aria-label={unaired(ep) ? `${said} has not aired yet` : `Mark ${said} watched`}
 									title={unaired(ep) ? 'Not out yet' : 'Mark watched'}
 									onclick={() => toggle(ep)}
 								>

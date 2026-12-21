@@ -119,6 +119,13 @@
 	   opened from inside any of them. */
 	--layer-popup: 320;
 	--layer-popup-scrim: 319;
+	/* Every pop-up's shape (menus, lists, a score, a day, a colour, a shelf
+	   list): squared and compact, chosen over a softer, roomier panel on
+	   2026-12-21. Rows inside it round to --pop-row-radius. */
+	--pop-radius: 10px;
+	--pop-row-radius: 6px;
+	--pop-pad: 4px;
+	--pop-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.25);
 
 	--gap: 16px;
 	/* 1280 of content on a 1440 screen. */
@@ -215,6 +222,7 @@
 	--shadow-1: 0 1px 2px rgba(30, 40, 80, 0.12);
 	--shadow-2: 0 18px 40px -18px rgba(30, 40, 80, 0.28);
 	--shadow-3: 0 40px 80px -30px rgba(30, 40, 80, 0.35);
+	--pop-shadow: 0 16px 36px -14px rgba(30, 40, 80, 0.32), 0 0 0 1px rgba(20, 24, 40, 0.04);
 }
 
 /* Two of Glass's own fills, which the other themes work out from theirs. */
@@ -607,6 +615,14 @@ kbd,
 .chip:hover {
 	color: var(--text);
 	background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* Inside a pop-up, where rows are 34 px. */
+.chip.small {
+	min-height: 28px;
+	padding: 0 10px;
+	border-radius: var(--pop-row-radius);
+	font-size: 0.78rem;
 }
 
 .chip.on {

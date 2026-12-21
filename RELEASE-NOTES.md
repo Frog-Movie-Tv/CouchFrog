@@ -104,9 +104,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - The browser extension's note wears the new logo.
 - When the browser extension finds something already watched, Rewatch on
   its note logs it again.
+- Menus, lists and pickers are smaller and squarer, and choosing a status
+  shows each one in its own colour.
+- Notes stack two high at most, the newest on top, and the same note again
+  counts up instead of adding another.
+- The year filter offers this year and each decade, and on a phone a
+  filter opens above its chips.
+- On a phone, your picture in the top bar opens your profile.
 
 ### Fixes
 
+- A menu opened inside the watch order, such as a title's +, opens over
+  it, and Escape closes only the menu.
+- Dune: Prophecy is a spin-off in Dune's watch order, not its next part.
 - A list, score, date or colour opened inside the filters, a sheet or a
   dialog shows whole and on top, and choosing in it leaves what opened it
   open.
