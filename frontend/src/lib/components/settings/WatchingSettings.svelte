@@ -345,7 +345,7 @@
 
 	.statuses {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
 		gap: 10px;
 	}
 
@@ -410,8 +410,9 @@
 		gap: 5px;
 	}
 
+	/* A dropdown goes under its words on a phone; a switch stays beside them. */
 	@media (max-width: 720px) {
-		.row {
+		.row:not(:has(.toggle-switch)) {
 			align-items: flex-start;
 			flex-direction: column;
 			gap: 10px;

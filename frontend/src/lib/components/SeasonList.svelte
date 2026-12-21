@@ -182,6 +182,8 @@
 	let loading = $state<number | null>(null);
 	let busy = $state<string | null>(null);
 	let noteFor = $state<string | null>(null);
+	/** Episodes whose synopsis is open in full: two lines until pressed. */
+	const readOut = new SvelteSet<string>();
 	/** Ratings changed here, ahead of the page reloading the title. */
 	let rated = $state<Record<string, number | null>>({});
 
@@ -618,7 +620,14 @@
 									{#if ep.watch_count > 1}<span class="times-inline">×{ep.watch_count}</span>{/if}
 								</span>
 								{#if ep.overview && !blurStill(ep)}
-									<p class="overview">{ep.overview}</p>
+									<button
+										class="overview"
+										class:open={readOut.has(key)}
+										aria-expanded={readOut.has(key)}
+										title={readOut.has(key) ? undefined : 'Read it all'}
+										onclick={() => (readOut.has(key) ? readOut.delete(key) : readOut.add(key))}
+										>{ep.overview}</button
+									>
 								{/if}
 								{#if noteFor === key}
 									<textarea
@@ -890,16 +899,28 @@
 		overflow-wrap: normal;
 	}
 
+	/* Two lines, and the whole of it once pressed. */
 	.overview {
 		margin-top: 4px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
 		font-size: 0.8rem;
 		line-height: 1.45;
 		color: var(--text-faint);
+		text-align: left;
+		cursor: pointer;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+
+	.overview.open {
+		display: block;
+		color: var(--text-dim);
 	}
 
 	.row-meta {

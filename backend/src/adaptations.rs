@@ -602,7 +602,7 @@ async fn card(state: &AppState, provider: &str, key: &str) -> Option<SearchItem>
                         i.id = Some(kept.id);
                         i
                     }
-                    None => kept.as_item(*work),
+                    None => kept.into_item(*work),
                 }),
                 None => item,
             }
@@ -625,7 +625,7 @@ struct KeptBook {
 }
 
 impl KeptBook {
-    fn as_item(self, work: i64) -> SearchItem {
+    fn into_item(self, work: i64) -> SearchItem {
         SearchItem {
             kind: "book".into(),
             openlibrary_id: Some(work),
@@ -756,6 +756,7 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
     });
     out.adapted_as.sort_by_key(|i| i.year.unwrap_or(9999));
     out.based_on = one_per_story(std::mem::take(&mut out.based_on));
+    out.adapted_as = one_per_screen(std::mem::take(&mut out.adapted_as));
     if !is_source(&row.kind) {
         out.also = also_made(state, &ids, &pairs_of(&state.pool, &row.kind, &ids).await?).await?;
     }
@@ -813,6 +814,23 @@ fn one_per_story(list: Vec<SearchItem>) -> Vec<SearchItem> {
         .collect();
     list.into_iter()
         .filter(|i| i.kind != "book" || !manga.contains(&crate::text::words(&i.name).concat()))
+        .collect()
+}
+
+/// One card per film or show: AniList and TMDB each name an anime made from
+/// a manga, and a film TMDB keeps came a second time as AniList's own entry
+/// ("Chainsaw Man – The Movie: Reze Arc" beside "Chainsaw Man - The Movie:
+/// Reze Arc"). An AniList-only card goes when a TMDB card of the same kind,
+/// year and name, its punctuation aside, is listed.
+fn one_per_screen(list: Vec<SearchItem>) -> Vec<SearchItem> {
+    let key = |i: &SearchItem| (i.kind.clone(), i.year, crate::text::words(&i.name).concat());
+    let tmdb: Vec<_> = list
+        .iter()
+        .filter(|i| i.tmdb_id.is_some())
+        .map(key)
+        .collect();
+    list.into_iter()
+        .filter(|i| i.tmdb_id.is_some() || !tmdb.contains(&key(i)))
         .collect()
 }
 
@@ -878,6 +896,35 @@ mod story_tests {
             name: name.into(),
             ..SearchItem::default()
         }
+    }
+
+    #[test]
+    fn anilists_copy_of_a_film_tmdb_lists_goes() {
+        let film = |name: &str, tmdb: Option<i64>, anilist: Option<i64>, year: i32| SearchItem {
+            kind: "movie".into(),
+            name: name.into(),
+            tmdb_id: tmdb,
+            anilist_id: anilist,
+            year: Some(year),
+            ..SearchItem::default()
+        };
+        let kept = one_per_screen(vec![
+            film(
+                "Chainsaw Man – The Movie: Reze Arc",
+                None,
+                Some(171627),
+                2025,
+            ),
+            film(
+                "Chainsaw Man - The Movie: Reze Arc",
+                Some(1218925),
+                None,
+                2025,
+            ),
+            film("Chainsaw Man: Shikaku-hen", None, Some(204429), 2027),
+        ]);
+        let names: Vec<_> = kept.iter().map(|i| (i.tmdb_id, i.anilist_id)).collect();
+        assert_eq!(names, vec![(Some(1218925), None), (None, Some(204429))]);
     }
 
     #[test]

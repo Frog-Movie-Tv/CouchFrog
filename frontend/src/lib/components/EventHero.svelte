@@ -274,7 +274,8 @@
 							{:else if !t.entry}
 								<button class="btn primary large" disabled={busy} onclick={watchlist}>
 									<Icon name="plus" size={20} />
-									Add to watchlist
+									<span><span class="long">Add to w</span><span class="short">W</span>atchlist</span
+									>
 								</button>
 								<a class="btn large" href={titleHref(t)}>{seeIt}</a>
 							{:else}
@@ -348,6 +349,9 @@
 		border-radius: var(--radius-lg);
 		background: var(--bg-elev);
 		touch-action: pan-y;
+		/* The words slide in from either side: past the screen's edge they
+		   widened a phone's page for a moment, and its tab bar moved with it. */
+		overflow-x: clip;
 	}
 
 	.backdrop,
@@ -463,6 +467,10 @@
 
 	.hero-actions .more {
 		width: 50px;
+	}
+
+	.short {
+		display: none;
 	}
 
 	/* The turn through Home's events: a mark each at the card's lower left,
@@ -632,8 +640,25 @@
 		}
 
 		.hero-actions .btn.primary {
-			flex: 1;
+			flex: 1 1 auto;
 			min-width: 0;
+		}
+
+		/* Every word stays whole: the filled button takes what is left. */
+		.hero-actions .btn {
+			white-space: nowrap;
+		}
+
+		.hero-actions .btn:not(.primary):not(.more) {
+			flex: none;
+		}
+
+		.long {
+			display: none;
+		}
+
+		.short {
+			display: inline;
 		}
 
 		.dots {

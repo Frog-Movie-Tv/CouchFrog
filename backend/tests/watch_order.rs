@@ -71,6 +71,19 @@ fn a_film_series_with_a_show_has_it_as_an_extra() {
 }
 
 #[test]
+fn an_original_leaves_its_remake_and_the_remakes_sequels_out() {
+    // Seen from Dune (1984), Dune (2021) is a remake, and Villeneuve's Part
+    // Two and Part Three are its line, not the 1984 film's.
+    let (_, out) = case("remake-dune-1984");
+    if let Some(f) = out.franchise {
+        assert_eq!(names(&f.entries, Role::Main), ["Dune"]);
+        assert!(!f.entries.iter().any(|e| e.name.starts_with("Dune: Part")));
+        assert!(!f.entries.iter().any(|e| e.year() == Some(2021)));
+        assert!(!f.entries.iter().any(|e| e.name == "Dune: Prophecy"));
+    }
+}
+
+#[test]
 fn a_series_and_its_spin_offs_are_one_chain_and_a_remake_abroad_is_related() {
     let (_, out) = case("chain-breaking-bad");
     let f = out.franchise.expect("an order");

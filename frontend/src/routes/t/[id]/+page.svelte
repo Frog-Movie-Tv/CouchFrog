@@ -1894,9 +1894,11 @@
 						<!-- A phone has no panel beside the name: each tie is a card. -->
 						<section class="ties" aria-label="Related">{@render relatedRows()}</section>
 					{/if}
-					{#if phone.current && onScreen.length}
-						<section class="ties" aria-labelledby="made-title-phone">
-							<h2 id="made-title-phone">
+					{#if onScreen.length}
+						<!-- Under the words on a computer too: beside them, a manga's
+						     films and shows ran far below everything else. -->
+						<section class="ties made" aria-labelledby="made-title">
+							<h2 id="made-title">
 								Made from this {item.kind === 'manga' ? 'manga' : 'book'}
 							</h2>
 							{@render madeRows()}
@@ -1904,15 +1906,9 @@
 					{/if}
 				</div>
 
-				{#if !phone.current && (infoRows.length || links.length || tied || onScreen.length)}
+				{#if !phone.current && (infoRows.length || links.length || tied)}
 					<div class="side">
-						{#if infoRows.length || links.length || tied}{@render information(true)}{/if}
-						{#if onScreen.length}
-							<section class="card info" aria-labelledby="made-title">
-								<h2 id="made-title">Made from this {item.kind === 'manga' ? 'manga' : 'book'}</h2>
-								{@render madeRows()}
-							</section>
-						{/if}
+						{@render information(true)}
 					</div>
 				{/if}
 			</div>
@@ -2976,6 +2972,43 @@
 		text-underline-offset: 3px;
 	}
 
+	/* Each title this one is tied to is a card of its own: under the words,
+	   as many across as the column holds. */
+	.ties {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+		gap: 10px;
+	}
+
+	.ties.made {
+		margin-top: 22px;
+	}
+
+	.ties h2 {
+		grid-column: 1 / -1;
+		font-size: 1.125rem;
+		font-weight: 700;
+	}
+
+	.ties .link-row {
+		min-height: 76px;
+		padding: 0 14px 0 10px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+		box-shadow: var(--lift);
+	}
+
+	.ties .link-cover {
+		width: 38px;
+		height: 56px;
+		border-radius: 6px;
+	}
+
+	.ties .sub {
+		color: var(--text-dim);
+	}
+
 	.link-row {
 		display: flex;
 		align-items: center;
@@ -3438,14 +3471,14 @@
 		white-space: nowrap;
 	}
 
-	/* Phones clamp a long overview (below); a computer shows it whole. */
+	/* A description cut short (six lines, three on a phone) opens in full. */
 	.more-text {
-		display: none;
+		display: inline-block;
 		margin-top: 6px;
 		padding: 0;
 		border: none;
 		background: none;
-		color: var(--text);
+		color: var(--accent-tint);
 		font: inherit;
 		font-size: 0.9rem;
 		font-weight: 600;
@@ -4001,36 +4034,6 @@
 
 		.progress-card {
 			padding: 14px 16px;
-		}
-
-		/* Each title this one is tied to is a card of its own here. */
-		.ties {
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-		}
-
-		.ties h2 {
-			font-size: 1.125rem;
-			font-weight: 700;
-		}
-
-		.ties .link-row {
-			min-height: 76px;
-			padding: 0 14px 0 10px;
-			border: 1px solid var(--line);
-			border-radius: 18px;
-			background: var(--bg-elev);
-		}
-
-		.ties .link-cover {
-			width: 38px;
-			height: 56px;
-			border-radius: 6px;
-		}
-
-		.ties .sub {
-			color: var(--text-dim);
 		}
 
 		/* A book: the cover in the middle of the screen, its name under it. */

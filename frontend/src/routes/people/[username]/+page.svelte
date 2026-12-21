@@ -108,104 +108,112 @@
 	{#snippet children(profile: Profile)}
 		{@const base = `/people/${encodeURIComponent(profile.username)}`}
 		{@const most = Math.max(1, ...profile.genres.map((g) => g.titles))}
-		<div class="overview">
-			<div class="main">
-				{#if profile.pinned.length}
-					<section class="block">
-						<div class="section-head"><h2>Pinned</h2></div>
-						<div class="pins">
-							{#each profile.pinned as card (card.id)}
-								<Poster
-									kind={card.kind}
-									ref={card}
-									name={card.name}
-									posterPath={card.poster_path}
-									rating={card.rating}
-								/>
-							{/each}
-						</div>
-					</section>
-				{/if}
+		<div class="room">
+			<div class="overview">
+				<div class="main">
+					{#if profile.pinned.length}
+						<section class="block">
+							<div class="section-head"><h2>Pinned</h2></div>
+							<div class="pins">
+								{#each profile.pinned as card (card.id)}
+									<Poster
+										kind={card.kind}
+										ref={card}
+										name={card.name}
+										posterPath={card.poster_path}
+										rating={card.rating}
+									/>
+								{/each}
+							</div>
+						</section>
+					{/if}
 
-				{#if profile.recent.length}
-					<section class="block">
-						<div class="section-head">
-							<h2>Lately</h2>
-							{#if !profile.hidden?.includes('library')}
-								<a class="see" href="{base}/library">Library</a>
-							{/if}
-						</div>
-						<div class="pins">
-							{#each profile.recent.slice(0, 10) as card (card.id)}
-								<Poster
-									kind={card.kind}
-									ref={card}
-									name={card.name}
-									posterPath={card.poster_path}
-									rating={card.rating}
-								/>
-							{/each}
-						</div>
-					</section>
-				{/if}
+					{#if profile.recent.length}
+						<section class="block">
+							<div class="section-head">
+								<h2>Lately</h2>
+								{#if !profile.hidden?.includes('library')}
+									<a class="see" href="{base}/library">Library</a>
+								{/if}
+							</div>
+							<div class="pins">
+								{#each profile.recent.slice(0, 10) as card (card.id)}
+									<Poster
+										kind={card.kind}
+										ref={card}
+										name={card.name}
+										posterPath={card.poster_path}
+										rating={card.rating}
+									/>
+								{/each}
+							</div>
+						</section>
+					{/if}
 
-				{@render underWay('Watching now', profile.watching)}
-				{@render underWay('Reading now', profile.reading ?? [])}
+					{@render underWay('Watching now', profile.watching)}
+					{@render underWay('Reading now', profile.reading ?? [])}
 
-				{#if !profile.pinned.length && !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
-					<Empty art="rest" title="Nothing here yet" />
-				{/if}
+					{#if !profile.pinned.length && !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
+						<Empty art="rest" title="Nothing here yet" />
+					{/if}
 
-				{@render rail('Favourites', profile.favourites)}
-			</div>
-
-			<aside class="side">
-				<div class="tiles" hidden={!profile.stats}>
-					{#each tiles(profile) as t, i (t.label)}
-						<div class="tile card" style="--i: {i}">
-							<strong
-								>{#if 'rating' in t}<Score
-										value={t.rating}
-										empty="—"
-									/>{:else}{t.value}{/if}</strong
-							>
-							<span class="what">{t.label}</span>
-							{#if t.sub}<span class="faint">{t.sub}</span>{/if}
-						</div>
-					{/each}
+					{@render rail('Favourites', profile.favourites)}
 				</div>
 
-				{#if profile.genres.length}
-					<section class="card panel">
-						<h2>Favourite genres</h2>
-						<ul class="genres">
-							{#each profile.genres as g (g.name)}
-								<li>
-									<span class="genre">{g.name}</span>
-									<span class="track"><i style:width="{(g.titles / most) * 100}%"></i></span>
-									<strong>{g.titles}</strong>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
+				<aside class="side">
+					<div class="tiles" hidden={!profile.stats}>
+						{#each tiles(profile) as t, i (t.label)}
+							<div class="tile card" style="--i: {i}">
+								<strong
+									>{#if 'rating' in t}<Score
+											value={t.rating}
+											empty="—"
+										/>{:else}{t.value}{/if}</strong
+								>
+								<span class="what">{t.label}</span>
+								{#if t.sub}<span class="faint">{t.sub}</span>{/if}
+							</div>
+						{/each}
+					</div>
 
-				{#if profile.badges?.length}
-					<section class="card panel">
-						<div class="panel-head">
-							<h2>Badges</h2>
-							<a class="see" href="{base}/badges">All badges</a>
-						</div>
-						<Badges badges={profile.badges} size={48} most={5} tally={false} />
-					</section>
-				{/if}
-			</aside>
+					{#if profile.genres.length}
+						<section class="card panel">
+							<h2>Favourite genres</h2>
+							<ul class="genres">
+								{#each profile.genres as g (g.name)}
+									<li>
+										<span class="genre">{g.name}</span>
+										<span class="track"><i style:width="{(g.titles / most) * 100}%"></i></span>
+										<strong>{g.titles}</strong>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/if}
+
+					{#if profile.badges?.length}
+						<section class="card panel">
+							<div class="panel-head">
+								<h2>Badges</h2>
+								<a class="see" href="{base}/badges">All badges</a>
+							</div>
+							<Badges badges={profile.badges} size={48} most={5} tally={false} />
+						</section>
+					{/if}
+				</aside>
+			</div>
 		</div>
 	{/snippet}
 </ProfileShell>
 
 <style>
-	/* What they watch on the left, their figures in a column beside it. */
+	/* What they watch on the left, their figures in a column beside it, when
+	   the page has the room: measured on the page's own width, since a tall
+	   banner takes a column of its own beside it. */
+	.room {
+		container-type: inline-size;
+	}
+
 	.overview {
 		display: grid;
 		gap: 28px 40px;
@@ -216,18 +224,35 @@
 		min-width: 0;
 	}
 
-	@media (min-width: 1000px) {
+	@container (min-width: 960px) {
 		.overview {
 			grid-template-columns: minmax(0, 840fr) minmax(0, 400fr);
 			align-items: start;
 		}
 	}
 
+	/* Without the column, the panels stand side by side under the rest. */
+	@container (min-width: 640px) and (max-width: 959.98px) {
+		.side {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0 16px;
+			align-items: start;
+		}
+
+		.side .tiles {
+			grid-column: 1 / -1;
+		}
+	}
+
+	/* As many figures across as fit whole: a word never breaks letter by
+	   letter in a narrow one. */
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
 		gap: 12px;
 		margin-bottom: 16px;
+		overflow-wrap: normal;
 	}
 
 	.panel {
@@ -437,8 +462,10 @@
 			font-size: 1.25rem;
 		}
 
+		/* Three covers to a row, the screen's width shared between them. */
 		.pins {
-			grid-template-columns: repeat(auto-fill, 112px);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 12px 10px;
 		}
 	}
 

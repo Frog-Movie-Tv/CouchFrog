@@ -129,6 +129,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   it is built with are easier to scan.
 - Administration's Server panel lists each backup, update and rollback on
   its own row, with when it happened.
+- Before and next under a title shows each part's cover, its place in the
+  order and whether you have seen it, with how much of the whole you have
+  seen and a button for the whole order.
+- What was made from a manga or a book stands under its description, two
+  across, instead of in a long column beside it.
+- A long description opens in full with More, and an episode's synopsis
+  opens when pressed.
+- A profile's figures fit at every width, and a phone shows three covers to
+  a row.
 
 ### Fixes
 
@@ -151,6 +160,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - On a phone a title's two main buttons share a row, with the small ones
   under it.
 - A film's page names the book it was made from.
+- A film made from a manga is listed once under it, not once from each
+  source.
+- Watch orders are worked out again with this release's rules. Dune (1984)
+  no longer takes in Villeneuve's films.
+- Settings on a phone keeps every switch beside its words.
+- Narrow phones show whole words on a title's docked buttons and an event's
+  buttons.
+- Swiping between events on Home no longer moves the tab bar.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

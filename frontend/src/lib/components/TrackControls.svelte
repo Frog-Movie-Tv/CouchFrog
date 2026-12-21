@@ -295,7 +295,9 @@
 					onclick={() => save({ status: 'watching' })}
 				>
 					<Icon name={isReading(kind) ? 'book-open' : 'play'} size={20} />
-					<span class="words">{isReading(kind) ? 'Start reading' : 'Start watching'}</span>
+					<span class="words"
+						>Start<span class="roomy">{isReading(kind) ? ' reading' : ' watching'}</span></span
+					>
 				</button>
 			{/if}
 			{#if part === 'row'}
@@ -370,6 +372,15 @@
 	.bar {
 		flex-wrap: nowrap;
 		gap: 8px;
+		container-type: inline-size;
+	}
+
+	/* A narrow phone keeps the verbs whole: "Add" and "Start", never
+	   "Add to li…" and "Start wat…". */
+	@container (max-width: 400px) {
+		.roomy {
+			display: none;
+		}
 	}
 
 	.bar > .primary,

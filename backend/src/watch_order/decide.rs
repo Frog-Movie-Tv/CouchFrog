@@ -378,6 +378,10 @@ fn screen(g: &Gathered) -> Outcome {
             push(k, &mut spun);
         }
     }
+    // What a world or a franchise alone brings in, with no sequel or source
+    // naming it: a spin-off when it is another kind than the title (Dune:
+    // Prophecy, a show, beside the films).
+    let mut by_franchise: Vec<String> = Vec::new();
     // A world too small to be a universe is a franchise: the shows set in
     // it join the chain (House of the Dragon beside Game of Thrones), each a
     // spin-off when told another way.
@@ -388,11 +392,13 @@ fn screen(g: &Gathered) -> Outcome {
     {
         for k in &u.members {
             if !chain.contains(k) {
+                if !spun.contains(k) {
+                    by_franchise.push(k.clone());
+                }
                 push(k, &mut spun);
             }
         }
     }
-    let mut by_franchise: Vec<String> = Vec::new();
     // A franchise too small to be a universe holds the shows made in it
     // even when none names another (The Walking Dead's Daryl Dixon and Dead
     // City, from the comic): each joins, when it is worth listing.
@@ -516,11 +522,51 @@ fn screen(g: &Gathered) -> Outcome {
     // unless they began first: then the franchise began as a show.
     let seed_animated = g.screens.get(&seed).is_some_and(|s| s.animated);
     let seed_kind = g.screens.get(&seed).map(|s| s.kind.as_str());
+    // Remakes within it: Ghostbusters (2016) stands in Wikidata's sequence
+    // between Ghostbusters II and Afterlife. A series a remake is in and the
+    // title is not is the remake's line, not the original's: seen from Dune
+    // (1984), Dune (2021) is a remake, and Part Two and Part Three, of
+    // Villeneuve's series, go with it. Wikidata's follows cannot say this:
+    // it has Afterlife follow the 2016 film.
+    let remakes: Vec<&String> = chain
+        .iter()
+        .filter(|k| **k != seed && original_of(g, k, &chain).is_some())
+        .collect();
+    let their_series: Vec<&String> = remakes
+        .iter()
+        .filter_map(|r| wd(g, r))
+        .flat_map(|w| &w.series)
+        .filter(|s| !seed_wd.is_some_and(|sw| sw.series.contains(*s)))
+        .collect();
+    // What only the world or the franchise brought in after the first remake
+    // came is the remake's too: Dune: Prophecy is not the 1984 film's.
+    let first_remake = remakes
+        .iter()
+        .filter_map(|k| g.screens.get(*k)?.date.clone())
+        .min();
+    let after_remake = |k: &String| {
+        by_franchise.contains(k)
+            && match (
+                g.screens.get(k).and_then(|s| s.date.as_ref()),
+                &first_remake,
+            ) {
+                (Some(d), Some(r)) => d >= r,
+                _ => false,
+            }
+    };
+    let remade: Vec<&String> = chain
+        .iter()
+        .filter(|k| {
+            remakes.contains(k)
+                || (**k != seed
+                    && (after_remake(k)
+                        || wd(g, k)
+                            .is_some_and(|w| w.series.iter().any(|s| their_series.contains(&s)))))
+        })
+        .collect();
     let mut entries: Vec<Entry> = Vec::new();
     for k in &chain {
-        // Remakes within it: Ghostbusters (2016) stands in Wikidata's
-        // sequence between Ghostbusters II and Afterlife.
-        if original_of(g, k, &chain).is_some() {
+        if remade.contains(&k) || (*k != seed && original_of(g, k, &chain).is_some()) {
             continue;
         }
         if let Some(s) = g.screens.get(k) {

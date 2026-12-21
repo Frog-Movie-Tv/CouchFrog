@@ -562,8 +562,9 @@
 		}
 	}
 
+	/* A dropdown goes under its words on a phone; a switch stays beside them. */
 	@media (max-width: 720px) {
-		.row {
+		.row:not(:has(.toggle-switch)) {
 			align-items: flex-start;
 			flex-direction: column;
 			gap: 10px;
