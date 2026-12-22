@@ -20,8 +20,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   arrows and a swipe on a phone.
 - **Badges celebrate.** Earning one plays a short celebration with
   the badge itself.
-- **Trending manga and books.** Search opens Manga with what is trending on AniList and Books with what
-  readers picked up this week, each with its top ten.
+- **Trending manga, books and comics.** Search opens Manga with what is
+  trending on AniList, Books with what readers are on this week and Comics
+  with the most read ones, each with its top ten.
 - **A phone app of its own.** Five tabs: Home, Search, Library, Calendar
   and You. Search keeps its field at your thumb, a title keeps its buttons
   in reach as you scroll, and the library is a list you can tick from.
@@ -29,10 +30,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   and how much is left, with Seen one press away.
 - **Before and next.** A film or show that is part of a series says what
   comes before it, whether you have seen it, and what comes next and when.
-- **Comics.** Search has a Comics tab for collected editions and graphic
-  novels, a series in reading order.
+- **Comics.** Search has a Comics tab with every series once. A comic's
+  page lists its issues from #1 to the last, read one press at a time,
+  and its universe's series in the order they began.
 - **Manga by the volume.** A manga's page lists its volumes with their
-  covers, and its deluxe and omnibus editions in rows of their own.
+  covers, and its deluxe and omnibus editions. Mark a volume read and the
+  manga moves with it: the first starts it, the last completes it. Choose
+  the edition you own, and the volumes counted are its own.
 - **A new look on every page.** Each page opens with its name, chips to
   narrow it and panels for the detail, drawn for a computer and for a phone.
 
@@ -52,9 +56,31 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   the biggest difference down, and their titles to add in one press.
 - A profile shows pinned and recent titles beside its figures, favourite
   genres and badges.
+- A profile's banner always runs across the top, at the height you choose.
 - Rate your library deals posters, with its keys listed beside the deck.
 - Search has its sort beside the field, and its kinds are chips.
 - Import shows each source as a card.
+- Books lists books only: comics are under Comics and manga under Manga,
+  with their art books and deluxe printings.
+- Watch orders keep a studio's other films and remakes out, hold every show
+  of a franchise, keep shorts and anthologies beside the story, and read
+  Steins;Gate and Steins;Gate 0 as one order.
+- Books are read by the page when their chapters are not known.
+- Volumes finished show in the library, the diary, Activity and Home.
+- The novels made from a manga are listed on its page.
+- Books, manga and comics stand on every list as books of one size, with
+  sharper covers.
+- Comics hold graphic novels too, such as Fun Home and Ghost World, and a
+  comic that changed publisher is one series, as Black Hole is.
+- Comic and book searches answer faster.
+- Stats counts comics on their own, by the issue.
+- Activity is calmer: one list a day, with the covers for colour.
+- The browser extension wears the site's look.
+- An anime whose seasons TMDB keeps as one, such as Frieren, shows each of
+  its seasons as a tab of its own, numbered from its first episode.
+- A name typed without its apostrophe finds it, as Omniscient Readers
+  Viewpoint does.
+- Searching a manga's printing, such as an omnibus, finds the manga.
 - More like this has chips for films and shows.
 - A profile's badges have chips for held and still to come.
 - A new loading mark.
@@ -88,18 +114,59 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the
   title's own picture, with the name and how much was watched up front.
-- The status page also follows Hardcover, MDBList, fanart.tv and
-  Cloudflare Turnstile.
+- The status page also follows Hardcover, MDBList, Metron,
+  Wikipedia and Cloudflare Turnstile.
 - The browser extension's note wears the new logo.
 - When the browser extension finds something already watched, Rewatch on
   its note logs it again.
+- Menus, lists and pickers are smaller and squarer, and choosing a status
+  shows each one in its own colour.
+- Notes stack two high at most, the newest on top, and the same note again
+  counts up instead of adding another.
+- The year filter offers this year and each decade, and on a phone a
+  filter opens above its chips.
+- On a phone, your picture in the top bar opens your profile.
+- Title cards leave their status to the line under them; Search's cards
+  still show what is already in your library.
+- Home's shelves are compact cards with their first covers fanned out,
+  and shelves stand on a fine line instead of a plank.
+- Activity on Home wears the title's colours, softly blurred, like the
+  Activity page.
+- Glass Light has more depth: panels lift off the page and lines take a
+  touch of colour.
+- Settings → Statuses shows each status with its icon in its colour, its
+  name and the label as it will look.
+- Import shows each service by its logo, and the file box says what the
+  import brings and which files it takes. AniList has a card that opens
+  Connections.
+- What's new keeps every line of a note beside its bullet.
+- About is tidier: the three cards are one size, and who made it and what
+  it is built with are easier to scan.
+- Administration's Server panel lists each backup, update and rollback on
+  its own row, with when it happened.
+- Before and next under a title shows each part's cover, its place in the
+  order and whether you have seen it, with how much of the whole you have
+  seen and a button for the whole order.
+- What a title was made from, and what was made from it, stands under its
+  description as one strip of covers.
+- A long description opens in full with More, and an episode's synopsis
+  opens when pressed.
+- A profile's figures fit at every width, and a phone shows three covers to
+  a row.
+- Pip, the frog on the lily pad, has the logo's face: one rounded head, light
+  from above and ringed eyes, in every pose and every mascot.
 
 ### Fixes
 
+- A menu opened inside the watch order, such as a title's +, opens over
+  it, and Escape closes only the menu.
+- Dune: Prophecy is a spin-off in Dune's watch order, not its next part.
 - A list, score, date or colour opened inside the filters, a sheet or a
   dialog shows whole and on top, and choosing in it leaves what opened it
   open.
 - A profile's Library and Bookshelf tabs keep your place on a phone.
+- A film's watch order holds its own series, not every film its studio
+  made: Monsters, Inc. leads to Monsters University, not to Finding Nemo.
 - The transparency slider in Settings holds still while you drag it.
 - The badge card sits clear of the install tip, the tab bar and a note
   with Undo.
@@ -112,6 +179,60 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - On a phone a title's two main buttons share a row, with the small ones
   under it.
 - A film's page names the book it was made from.
+- A film made from a manga is listed once under it, not once from each
+  source.
+- Watch orders are worked out again with this release's rules. Dune (1984)
+  no longer takes in Villeneuve's films.
+- Settings on a phone keeps every switch beside its words.
+- Narrow phones show whole words on a title's docked buttons and an event's
+  buttons.
+- Swiping between events on Home no longer moves the tab bar.
+- Firefox's console stays quiet on a title with a trailer.
+- A name made of small words finds its book, as The City & the City does.
+- A translation no longer lists beside the book in a series.
+- A comic's issues show as soon as its page opens.
+- A manga's volume is never a book of its own in a library.
+- Share on a title recommends it to someone here; the system's share sheet
+  and Copy link stay in the "…" menu.
+- A title's watch order shows once, beside its buttons, with the whole
+  order a press away.
+- A title is no longer listed among its own story's other adaptations.
+- Manga stay out of Books: a saga's volumes, its parts, novels, art books
+  and Japanese printings now belong to its manga page.
+- More manga show their volumes, Monster and JoJolion among them, and a
+  printing shows only when its first volume and a few more are there.
+- Search's Genre filter is a short list that scrolls, and In my library
+  shows its tick boxes as they should be.
+- Book search no longer lists books that only share a word with what you
+  typed, and manga printings in Japanese or another language stay out.
+- Pluto, Trigun, Parasyte, Claymore, InuYasha and Uzumaki now show their
+  volumes, and a manga search puts the series most people read first.
+- Stats has a Comics half of its own, counted in issues, apart from manga
+  and books.
+- A title's other adaptations stand in its Information as a row of small
+  covers with their years, each named as you point at it.
+- Comics search finds a series filed without its "The" (Neil Gaiman's
+  Sandman), and a comic's collected volumes stay out of Books.
+- Home's featured title reads clearly on a phone in the light themes, and
+  its facts never start a line with a dot.
+- On a phone: Search's field is solid enough to read over any poster, a
+  shelf's buttons read in the light themes, Activity's Feed and Diary
+  share a row with whose watches, and Stats' figures stand level.
+- Airing leaves out an episode name that only repeats its date.
+- Books searched by a series' name list the novels first: "dune" opens
+  with Frank Herbert's Dune, and a manga's name lists no books while you
+  type.
+- People puts the best known first: "nolan" opens with Christopher Nolan.
+- A film or show made from a video game, a board game or a toy line no
+  longer names a book of the same name as its source.
+- A title's back, share and "…" buttons read over its picture in the light
+  themes, and on a narrow phone its next-episode button keeps the episode
+  whole.
+- The top bar stays readable over a bright picture at any transparency.
+- A Books, Manga or Comics tab with nothing found points to the reading
+  tab that has it.
+- Comparing on your own profile says so at once, and Administration's
+  Badges and Database have a way back on a phone.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

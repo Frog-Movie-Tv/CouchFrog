@@ -71,7 +71,7 @@ export const SOURCES: SourceFormat[] = [
 	},
 	{
 		id: 'frog',
-		label: `${NAME} backup`,
+		label: NAME,
 		hint: `A ${BRAND.slug}-library.json written by this app.`,
 		accept: '.json'
 	}
@@ -389,6 +389,15 @@ function readFrogJson(text: string): Incoming[] {
 			row.reads = (t.reads as { chapter?: unknown; read_at?: unknown }[])
 				.filter((r) => typeof r.chapter === 'number' && typeof r.read_at === 'string')
 				.map((r) => ({ chapter: r.chapter as number, read_at: r.read_at as string }));
+		}
+		if (Array.isArray(t.volumes)) {
+			row.volumes = (t.volumes as { edition?: unknown; volume?: unknown; read_at?: unknown }[])
+				.filter((v) => typeof v.edition === 'number' && typeof v.volume === 'number')
+				.map((v) => ({
+					edition: v.edition as number,
+					volume: v.volume as number,
+					read_at: typeof v.read_at === 'string' ? v.read_at : null
+				}));
 		}
 		// Who watches were with: kept by username, which this Frog matches
 		// against its own accounts.

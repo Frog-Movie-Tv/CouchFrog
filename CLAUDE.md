@@ -18,8 +18,8 @@ when it ships. How things work lives here, under **How things work**.
 
 - **Zero cost.** No paid APIs, no AI/LLM features, no services that need a card,
   no runtime CDNs (fonts and icons are bundled). TMDB's free key, and the free
-  MDBList, fanart.tv and Hardcover keys (all optional), are the only credentials. AniList,
-  TVmaze, Open Library and Wikidata are read without one. If something would cost money, say so and
+  MDBList, Hardcover and Metron keys (all optional), are the only credentials. AniList,
+  TVmaze, Open Library, Wikidata and Wikipedia are read without one. If something would cost money, say so and
   leave it out.
 - **TMDB is the source of truth for what exists.** Which shows and episodes
   exist, their names, pictures, numbers and popularity come from TMDB. When an
@@ -41,10 +41,10 @@ when it ships. How things work lives here, under **How things work**.
   naming whose it is fails `backend/tests/scoping.rs`, and that is a real
   guard, not a style rule — it is what stops one account seeing another's.
 - **Never print or commit `TMDB_API_KEY`, `MDBLIST_API_KEY`,
-  or `FANART_API_KEY`.** They live in `.env`, which is
+  `HARDCOVER_TOKEN` or `METRON_API_KEY`.** They live in `.env`, which is
   gitignored. MDBList's key travels in the request's address, so errors from
-  those requests are logged without it (`ratings::quiet`); fanart.tv's goes in
-  a header.
+  those requests are logged without it (`ratings::quiet`); Hardcover's and
+  Metron's go in a header.
 - **Product voice everywhere the user reads** — UI copy, changelog, README.
   Short, confident, neutral, like Apple TV or Letterboxd. Never explain the
   implementation or the roadmap in the UI. Never write "alpha", "finally",
@@ -71,7 +71,6 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
   src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
   src/extension.rs  the extension: resolve a page, log, undo, the popup's list
-  src/fanart.rs     title logos from fanart.tv where TMDB has none
   src/openlibrary/  Open Library: English books, search, ISBNs, subjects → genres;
                     index.rs is the books Frog has seen, which a search answers from first
                     and puts a misspelt name right from; series.rs is what series they are in
@@ -83,8 +82,16 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
   src/hardcover.rs  Hardcover's client: a book search, a book, a series' books;
-                    hardcover/comics.rs is which of its books are comics
-  src/volumes.rs    a manga's volumes by set, each with its own cover, from Hardcover's series
+                    hardcover/forms.rs keeps its comics and manga out of Books
+  src/metron/       comics: Metron's client, a search by series, a series'
+                    issues and its universe (mod), their shapes (shape.rs) and
+                    every series read ahead (index.rs)
+  src/comics.rs     the Comics tab: Metron's series, and Hardcover's graphic novels it lacks
+  src/older_books.rs  books kept from Open Library, moved to Hardcover by ISBN
+  src/turns.rs      one question to a provider at a time, for each thing asked
+  src/volumes.rs    a manga's volumes by set, ticking them, the edition someone follows;
+                    volumes/holds.rs is which volumes a deluxe or an omnibus holds
+  src/wikipedia/    which chapters each volume of a manga holds, from its chapter lists
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
@@ -275,8 +282,15 @@ each with its own throwaway database.
   click elsewhere asks `inPopup` first (`lib/onscreen.ts`).
 - A status is a solid label (`.status-tag` in `app.css`): filled with its
   `--status` colour, words in `--status-ink` (`--status-on`, or the ink
-  `accent.ts` picks for a colour someone chose). On a card it stands on
-  the cover's lower left.
+  `accent.ts` picks for a colour someone chose). Only Search's cards wear
+  it (`Poster`'s `labelled`), on the cover's lower left: everywhere else
+  the page already says what is yours (the owners' call, 2026-12-21).
+- A pop-up (a menu, a list, a score, a day, a colour, a shelf list, the
+  account menu, a filter) is squared and compact: `--pop-radius` (10),
+  `--pop-pad`, rows of 34 px rounded `--pop-row-radius`, `--pop-shadow`,
+  on `--bg-float`. A status in a menu stands on a tile of its colour, the
+  chosen row ticked at its end. Chosen on 2026-12-21 from three drawn
+  directions; a new pop-up takes the same tokens.
 - The accent follows Settings → Appearance's glow (`lib/glow.ts`'s
   `glowColour`), made readable on the theme by `lib/accent.ts`'s
   `accentFrom`, which keeps the hue and moves only the lightness.
@@ -443,6 +457,10 @@ part you are about to touch; change it when the code changes.
   each eye. The PNGs come from the same shapes through `make-icons.mjs`'s
   own rasteriser, which fills paths by scanline (a per-sample test was
   far too slow at 512 px) and knows linear and radial gradients.
+  Pip, the animated frog on the lily pad (`Mascot.svelte`), wears the
+  same head: the outline, light, muzzle, cheeks and eye rings scaled from
+  the 64 grid (x × 2 + 36, y × 2 + 21), with gradients named per drawing
+  (`$props.id()`), since a page can hold several Pips.
 
 - **Air times and notifications** (`backend/src/airtime.rs`, `tvmaze.rs`,
   `announce.rs`). `airtime::resolve` gives each TMDB episode its day and,
@@ -876,7 +894,7 @@ part you are about to touch; change it when the code changes.
   their own names, so the status page still answers when the app is down;
   it reads `/status.json`, which the `uptime` job fills, checking every
   provider Frog reads (`uptime::PROBES`: TMDB, AniList, TVmaze, Open
-  Library, Wikidata, Hardcover, MDBList, fanart.tv and Cloudflare
+  Library, Wikidata, Wikipedia, Hardcover, MDBList, Metron and Cloudflare
   Turnstile) at an address that needs no key, where a 400 or 401 still
   counts as up. They wear the
   app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
@@ -907,7 +925,8 @@ part you are about to touch; change it when the code changes.
   image, which skips migrations it does not know (`set_ignore_missing`) and
   has to run on the newer schema. A destructive change takes two releases;
   `docs/DEVELOPMENT.md` has the rule. One taken in a single release raises
-  `db::SCHEMA_GENERATION` (2 since 1.5.0 dropped `title_airing`), so a failed
+  `db::SCHEMA_GENERATION` (2 since 1.5.0 dropped `title_airing`; 3 since
+  2.4.0 turned a book's chapters into pages and added comics), so a failed
   update restores the snapshot instead. If the previous image still fails,
   `update.sh` puts back the plain snapshot it took just before the update.
   `db::heal_line_endings` forgives a checksum that differs only in line
@@ -1681,6 +1700,9 @@ part you are about to touch; change it when the code changes.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.
+  Transparency (Settings → Appearance) clears the top bar only up to 40
+  of its 100 (`BAR_CLEAR_MOST` in `lib/settings.svelte.ts`): at 100 its
+  white links vanished over a bright backdrop.
 - **Keyed lists throw in production.** A repeated key in a Svelte `{#each}` takes
   the whole page down, not just a warning. Anything a provider or a saved setting
   feeds goes through `uniqueBy`, and `models` narrows TMDB's lists as well.
@@ -1829,7 +1851,9 @@ part you are about to touch; change it when the code changes.
   work that lists more than one Open Library record
   (`wikidata::Found.several`, a series filed as one work) is taken as a
   film's source only when its name is the film's exactly: Dune (2021) read
-  "Based on Dune Messiah". An anime's source comes from AniList's relations
+  "Based on Dune Messiah". A game or a toy (a video game, its series or
+  franchise, a board game, a toyline) is never a source: Arcane read "Based
+  on the book League of Legends", an art book of that name. An anime's source comes from AniList's relations
   by AniList id, or through `anime_map` for a TMDB show: a SOURCE edge to a
   manga, or an ADAPTATION edge only when the anime's own `source` says it
   came from writing (Gachiakuta files its manga as ADAPTATION; Cowboy Bebop,
@@ -1841,57 +1865,60 @@ part you are about to touch; change it when the code changes.
   asks again at 2, 4, 8 and 16 s. The page's request hangs on the title's id
   alone, so a tick never resets it. The rest of a franchise is the watch
   order's (below). "Not an adaptation" keeps the pair as removed for good,
-  for everyone. Goodreads and StoryGraph imports match by ISBN first
+  for everyone. AniList and TMDB both answer "made from this manga", so
+  an AniList-only card that TMDB lists too (same kind, year and name
+  without spaces or marks) is left out (`adaptations::one_per_screen`):
+  Chainsaw Man's Reze Arc showed twice. On a manga's or book's page what
+  was made from it stands under the description, two across, never in
+  the side column. Goodreads and StoryGraph imports match by ISBN first
   (`docs/IMPORTS.md`).
-- **Comics are Hardcover's books, narrowed** (`hardcover/comics.rs`,
-  `/api/search/comics`, `browse::comics`). Only with `HARDCOVER_TOKEN`;
-  without it the answer is empty, since Open Library has no mark for a
-  comic. Hardcover has no one mark either, measured on 2026-12-20 over
-  Invincible, Batman, Saga, The Walking Dead, Spider-Man and X-Men: its
-  category "Graphic Novel" (`book_category_id` 4) is right when set and
-  often is not (Batman, Vol. 1: I Am Gotham and half of The Walking
-  Dead's volumes are plain "Book"), and its genres "Comics", "Graphic
-  Novels" and "Comics & Graphic Novels" miss others the category has
-  (The Killing Joke is filed under "Superheroes" alone). So its search is
-  asked for either (`comics::FILTER`, a Typesense `filter_by`), and
-  `comics::kind` reads each hit again: a book with a comics genre, an
-  audiobook and nobody who drew it is prose (Stanisław Lem's novel The
-  Invincible was the first answer for "invincible"), and manga, which
-  carries the same marks (every volume of Berserk), is told by a genre
-  or tag that starts with the word, Hardcover's light-novel category, or
-  "Manga" in its name or its series', and left to Manga. A manga word
-  further into a genre is no mark: readers gave Saga's sixth volume
-  "Anime & Manga" among ten genres. A manga Hardcover files under "Comics" alone
-  leaves when AniList's Manga list has it by that name
-  (`comics::without_manga`), unless a book of that name has a hundred
-  readers here: Saga must not leave for a manga called Saga. Collected
-  editions stay (nearly every one is a "compilation" at Hardcover), so
-  none of the book rules about sets are used; a box set and an audio drama
-  go. The name is asked as typed, not in plain words: Hardcover keeps
-  "Spider-Man" as one word, so "spider man" found 27 comics, mostly
-  others, where "spider-man" and "spiderman" find 1,368. Two or three
-  words are therefore also asked with each pair run together, in the same
-  request (`comics::spellings`, one GraphQL call with an alias a
-  spelling). Hardcover answers a name with anything sharing a word of it
-  ("project hail mary" brought 83 comics with "project" in their names),
-  so only what answers the words stays, however they are spaced. A series
-  named (`comics::series_asked`: the series of the best read hit whose
-  series, without what stands in brackets after it, is exactly the words,
-  2 to 60 places, never its "(Single Issues)") lists one collected
-  edition for each place in order; "Batman (1940-2011)" has 686 places and
-  is a publisher's line, not something read in order. Every book filed
-  under the series named then stands in the series' order
-  (`comics::series_in_order`), whatever it is called: the book rule leaves
-  a book alone when its own name answers better than its series, and half
-  of a comic's books are named for the series and a colon, so "Invincible:
-  Compendium, Vol. 2" (place 10) stood first for "invincible", over volume
-  1. Every card is a
-  Hardcover book like any other (`hardcover_id`, opened at
-  `/title/hardcover/{id}`); nothing on it says comic, the endpoint does.
-  Known limits: a film's novelisation filed under "Comics" with no
-  audiobook reads exactly like a comic, and a misspelt name lists nothing.
-  `cargo run --example hardcover_check -- comics invincible` prints the
-  real answer.
+- **Comics are Metron's** (`metron/`, `/api/search/comics`,
+  `/t/{id}/issues`, `/t/{id}/universe`, `ComicIssues.svelte`,
+  `ComicUniverse.svelte`). Only with `METRON_API_KEY`; without it the
+  Comics tab is empty. A comic is a series there, kind `comic`, provider
+  `metron` (its series id), opened at `/title/metron/{id}`: one card per
+  series, never an issue, and collected editions (trade paperbacks,
+  hardcovers, omnibuses, digital chapters) are left out of search
+  (`shape::REPRINTS`), because each holds issues the series already lists.
+  Its issues read like a manga's chapters (`progress`, `chapter_read`),
+  numbered #1 to the last in order and the specials (#½, #0, annuals)
+  after them (`shape::issues`), so "Issue 12 read" is #12; a press on an
+  issue's cover marks up to it, with Undo. A series' universe (Metron's,
+  from its first issue: Ultimate, Earth 1610) lists that universe's series
+  in the order they began, the page's own marked, folded to three either
+  side (`shape::universe_order`, at most `UNIVERSE_MOST`). Metron allows 20
+  calls a minute and 5,000 a day: `metron::Pace` keeps under 18 and 4,500,
+  everything nobody waits on stops at 12, answers are kept (a search a day,
+  a series' issues a week), and a page never waits more than 1.5 s
+  (`pending`, asked again as books are). Covers come through `/img/metron/…`
+  (`images.rs`, `static.metron.cloud`). Metron's data is CC BY-SA 4.0, said
+  on About. Known limits: a name typed as one word ("spiderman") finds
+  nothing, since Metron matches the name as written; a universe is what
+  Metron tags on a series' first issue, so a series it never tagged has
+  none. **This laptop cannot reach metron.cloud** (the connection times
+  out, its pictures load); the servers can. To try it here, open a SOCKS
+  tunnel through a server and point `METRON_API_URL` at a small relay.
+- **Books never hold a comic or a manga** (`hardcover/forms.rs`,
+  `literature.rs`'s `Why::Comic`, `quality::books_without_manga`). Hardcover
+  is asked with a filter that leaves out its graphic novels, light novels
+  and comics and manga genres (`BOOKS_ONLY`), and, in the same request,
+  for only those (`DRAWN_ONLY`): a book in a series read more as comics
+  than as books goes (`hardcover::documents`; Saga's third volume and Maus
+  II are filed as plain books, while Dune and The Witcher keep their
+  novels beside a few comic adaptations). A name with an issue's number
+  ("Watchmen #4: Watchmaker") or credits for a penciller, inker,
+  colourist, letterer, or an artist on a book with no audiobook, is a comic
+  (`forms::issue_named`, `drawn_credits`), in a searched series' books too.
+  A manga's volumes, printings and art books ("Berserk Max", "Berserk
+  Illustration Book") leave for Manga (`about_the_manga`), and a printing
+  typed in Manga ("vagabond omnibus") asks AniList for its work
+  (`text::work_named`). On the Open Library path, a comics house
+  (`COMIC_HOUSES`) or a subject only a comic carries (the Times' graphic
+  books lists, superheroes, Batman as a character; never "Graphic novels",
+  which The Hobbit carries for one edition) leaves a record out, and with
+  it the other records of that name by the same author. A name Hardcover
+  knows nothing of still goes to Open Library; one whose answers were all
+  comics or manga answers none.
 - **A manga lists its volumes, each with its own cover** (`volumes.rs`,
   `/api/t/{id}/volumes`). AniList counts a manga's volumes and has one
   cover for all of them; Hardcover keeps each volume as a book in a
@@ -1921,6 +1948,47 @@ part you are about to touch; change it when the code changes.
   language, so a translated printing named like an English one lists too
   (the German Berserk Master Edition). `cargo run --example hardcover_check
   -- volumes 30002` prints Berserk's.
+- **Volumes tick, and finish the manga** (`volumes.rs`, `wikipedia/`,
+  `VolumeShelves.svelte`, `ReadCard.svelte`, `PUT /api/t/{id}/volume`).
+  Someone without AniList reads a manga here by its volumes. A press puts
+  it in the library as Reading, and the last volume of one that has ended
+  completes it; Undo takes back exactly that. A place stays one count of
+  chapters, AniList's: which chapters a volume holds comes from Wikipedia's
+  chapter lists, kept only when they add up (`wikipedia::lists::decide`),
+  and never from an average, because volumes differ. Where no list adds up
+  (Berserk, Akira, Bleach) a volume is ticked by hand (`volume_read`,
+  `Set.by_hand`) and the chapters stay what they were; once a list appears
+  those ticks count as its chapters (`catch_up`). A deluxe or an omnibus is
+  only ticked for whoever says they read that one
+  (`library_entry.edition`, `/edition`), or one chapter would finish ten
+  books. Nothing about volumes is written to AniList, which is read only.
+  A manga's lists are read once for everyone, one request a second
+  (`volume_lists`). A volume is never a title of its own: opening one leads
+  to its manga (`manga_of_book`), and those kept as books before 2026-12-22
+  are merged into it by the "manga volumes" job (`gather_strays`). A press
+  while the volumes are being looked up waits for them (`settled`): two
+  readers of one manga share one lookup, and the second press used to be
+  refused.
+- **Metron is read ahead** (`metron/index.rs`, `comics.rs`). Its whole list
+  of series and every first issue's cover are read once, some 370 calls in
+  the first hours after a start, then only what changed. A comic search
+  answers from that; until it is full, Metron is asked. A series whose first
+  issue follows the last of an older one of the same name is that comic
+  going on (Black Hole, two publishers) and shows as one. A series that
+  starts late with nothing before it is right as it is: Prophet (2012)
+  begins at #21. What Metron lacks comes from Hardcover's graphic novels:
+  a book whole in itself, or a series only when Hardcover holds every
+  volume of it in English (`hardcover::whole_series`). Comics before
+  anything is typed is `comics::popular`, by Hardcover's readers, since
+  Metron counts none; the worker prepares it every hour.
+- **Covers in lists are one size** (`BookCover.svelte`'s `card`). A card is
+  always 2:3; a cover of another shape stands whole over a blurred copy of
+  itself, so a row's books share one height. They used to take each
+  cover's own shape. Hardcover's covers are its readers' uploads and some
+  are small; no larger one exists to ask for.
+- **A book is read by the page when its chapters are not known**
+  (`catalog::READ_TOTAL`, `chapter_read.span`, `PageAsk.svelte`), and by the
+  chapter when they are.
 - **Watch orders** (`backend/src/watch_order/`, `WatchOrderCard.svelte`,
   `WatchOrderView.svelte`, `lib/watch-order.ts`). Where a title sits in its
   franchise: a card under the synopsis (a few entries around it with your
@@ -1942,7 +2010,12 @@ part you are about to touch; change it when the code changes.
   the Dragon and A Knight of the Seven Kingdoms) is not a universe but joins
   the chain as a franchise. A TMDB keyword that names one only proposes a
   title, which Wikidata must also place there (X-Men '97 carries the MCU
-  keyword and is not in it). AniList's adverts (three minutes or less in
+  keyword and is not in it). A P179 series whose members belong to media
+  franchises (P8345) with nothing in common is a list, not a story, and
+  adds nothing to a chain (`decide::is_a_list`): Wikidata files every Pixar
+  film under "list of Pixar films", which made Monsters, Inc.'s order all
+  thirty of them, under the name Toy Story.
+  AniList's adverts (three minutes or less in
   all) are left out, and an ALTERNATIVE film beside a TV or ONA series is a
   recap ("Retells the series"). A universe's card shows a thread: earlier and later
   titles whose top-billed characters the title shares (names folded,
@@ -1981,9 +2054,40 @@ part you are about to touch; change it when the code changes.
   `watch_order_check` example prints what a title comes to
   (`-- movie 438631`, or `tv` or `anilist` and an id) and, with
   `--record <case>`, writes a fixture for `tests/watch_order.rs`, which runs
-  thirteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
+  nineteen of them (John Wick, Dune, Breaking Bad, Hawkeye in the MCU,
   Attack on Titan, One Piece, Fate, Monogatari, Ghostbusters, Black Mirror,
-  Fargo, Oppenheimer).
+  Fargo, Oppenheimer, Monsters, Inc., Toy Story, Spider-Man 2002, The
+  Walking Dead, Doctor Who). Learnt checking them against published orders
+  on 2026-12-21: a studio's line is filed as a P179 series too (every Pixar
+  film), so beside `is_a_list` a series counts only when half its members
+  share one of the title's P8345 franchises (`a_line`); a reboot with its own TMDB collection is no remake of an
+  earlier namesake a wider series brings in (Raimi's Spider-Man and the
+  1977 TV film); a show that follows one of its own name carries it on
+  (Doctor Who), while films of one name stay remakes; a franchise under
+  twelve holds its later shows even when none names another (Daryl Dixon);
+  a short is an extra; Related lists only what `quality` lists, since a
+  pornographic parody is "based on" its show as well. An AniList episode
+  filed as another ending of one series and the prequel of another joins
+  the two (Steins;Gate's 23β, `relations::bridge`). A remake takes its own
+  line out of the original's order (`decide.rs`, `remade`): its Wikidata
+  series the original is not in, and whatever of the franchise came after
+  it, so Dune (1984) holds the miniseries and not Villeneuve's films;
+  Wikidata's "follows" was tried for this and has Ghostbusters: Afterlife
+  follow the 2016 remake. A member the franchise alone brings in, of
+  another kind than the title, is a spin-off (Dune: Prophecy). Migration
+  202612211400 marks every kept order due, so a release with new rules
+  works them out again rather than waiting the seven days.
+- **A season AniList splits is shown as its parts** (`anilist::season_parts`,
+  `SeasonList.svelte`). TMDB keeps Frieren as one season of 38 episodes;
+  the anime map places AniList's Season 2 at its episode 29. A show's JSON
+  carries `season_parts` (a TMDB season two or more entries start inside,
+  the first at episode 1), and the page draws each part as a season tab
+  named from the AniList entry in the watch order it already carries
+  ("Season 2" once the show's own name is taken off), numbering its
+  episodes from 1. Watches stay on TMDB's episodes; a part's Mark watched
+  sends `from` and `to` with the season (`bulk::tick_aired_in`,
+  `store::clear_watches_in`). 133 TMDB seasons were split this way on
+  2026-12-21.
 - **AniList is counted by the minute, and a search goes first**
   (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
   2026-12-19 every call waited 2.1 s behind the one before, a search

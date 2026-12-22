@@ -21,9 +21,9 @@ pub struct Config {
     /// MDBList, for IMDb, Rotten Tomatoes and Metacritic scores. Without a
     /// key those simply do not appear.
     pub mdblist: Option<MdbListClient>,
-    /// fanart.tv, for title logos TMDB has none of. Without a key titles
-    /// simply keep the logo TMDB gives, or none.
-    pub fanart: Option<FanartClient>,
+    /// Metron, for comics (`METRON_API_KEY`, free with an account).
+    /// Without a key there are no comics.
+    pub metron: Option<MetronClient>,
     /// TVmaze's public API, for the moment an episode airs. It needs no key.
     /// Only tests point this elsewhere.
     pub tvmaze_url: String,
@@ -64,6 +64,8 @@ pub struct BookSources {
     pub openlibrary_url: String,
     pub covers_url: String,
     pub wikidata_url: String,
+    /// Wikipedia's API, for which chapters a manga's volumes hold.
+    pub wikipedia_url: String,
     /// An address Open Library and Wikidata may write to about this Frog's
     /// requests (`FROG_CONTACT`). Open Library lets a caller that names one
     /// ask three times as often. Optional: without it Frog asks once a second.
@@ -79,6 +81,7 @@ impl BookSources {
             openlibrary_url: env_or("OPENLIBRARY_API_URL", "https://openlibrary.org"),
             covers_url: env_or("OPENLIBRARY_COVERS_URL", "https://covers.openlibrary.org"),
             wikidata_url: env_or("WIKIDATA_SPARQL_URL", "https://query.wikidata.org/sparql"),
+            wikipedia_url: env_or("WIKIPEDIA_API_URL", "https://en.wikipedia.org/w/api.php"),
             contact: env_opt("FROG_CONTACT"),
             hardcover: Hardcover::from_env(),
         }
@@ -90,6 +93,7 @@ impl BookSources {
             openlibrary_url: "http://127.0.0.1:9".into(),
             covers_url: "http://127.0.0.1:9".into(),
             wikidata_url: "http://127.0.0.1:9".into(),
+            wikipedia_url: "http://127.0.0.1:9".into(),
             contact: None,
             hardcover: None,
         }
@@ -132,20 +136,19 @@ impl std::fmt::Debug for Hardcover {
     }
 }
 
-/// A free personal key from fanart.tv. Sent as a header, so it is in no
-/// address and no log.
+/// A personal key from a Metron account (metron.cloud), sent as a Bearer
+/// token, so it is in no address and no log.
 #[derive(Clone)]
-pub struct FanartClient {
-    pub key: String,
-    /// Only tests point these elsewhere.
+pub struct MetronClient {
+    pub token: String,
+    /// Its API, `…/api`; only tests point it elsewhere.
     pub api_url: String,
-    pub assets_url: String,
 }
 
 /// Never the key: a config dump must not carry it.
-impl std::fmt::Debug for FanartClient {
+impl std::fmt::Debug for MetronClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FanartClient")
+        f.debug_struct("MetronClient")
             .field("api_url", &self.api_url)
             .finish_non_exhaustive()
     }
@@ -260,11 +263,19 @@ impl Config {
                 api_url: env_or("MDBLIST_API_URL", "https://api.mdblist.com"),
                 budget: Arc::default(),
             }),
-            fanart: env_opt("FANART_API_KEY").map(|key| FanartClient {
-                key,
-                api_url: env_or("FANART_API_URL", "https://webservice.fanart.tv/v3"),
-                assets_url: env_or("FANART_ASSETS_URL", "https://assets.fanart.tv"),
-            }),
+            metron: env_opt("METRON_API_KEY")
+                .map(|token| {
+                    token
+                        .strip_prefix("Bearer ")
+                        .unwrap_or(&token)
+                        .trim()
+                        .to_string()
+                })
+                .filter(|token| !token.is_empty())
+                .map(|token| MetronClient {
+                    token,
+                    api_url: env_or("METRON_API_URL", "https://metron.cloud/api"),
+                }),
             tvmaze_url: env_or("TVMAZE_API_URL", "https://api.tvmaze.com"),
             extension_releases: env_or(
                 "FROG_EXTENSION_RELEASES",

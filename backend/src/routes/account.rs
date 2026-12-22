@@ -56,7 +56,6 @@ pub async fn get(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Va
         "banner_top_position": look.banner_top_position,
         "profile_color": look.profile_color,
         "profile_shade": look.profile_shade,
-        "banner_layout": look.banner_layout,
         "banner_height": look.banner_height,
         "pins": serde_json::from_str::<Value>(&row.8).unwrap_or(json!([])),
         "pinned": pinned,
@@ -322,14 +321,12 @@ pub struct ProfileBody {
     pub banner_backdrop: Option<String>,
     /// "x% y%", which part of the banner shows. Empty resets it.
     pub banner_position: Option<String>,
-    /// "x% y%", which band shows across the top. Empty follows the column's.
+    /// "x% y%", which band shows across the top. Empty follows `banner_position`.
     pub banner_top_position: Option<String>,
     pub pins: Option<Vec<Pin>>,
     /// A colour from the list, or empty for the theme's own.
     pub profile_color: Option<String>,
     pub profile_shade: Option<String>,
-    /// "classic" or "vertical"; empty goes back to classic.
-    pub banner_layout: Option<String>,
     /// "short", "tall" or "full"; empty goes back to short.
     pub banner_height: Option<String>,
 }
@@ -435,10 +432,6 @@ pub async fn set_profile(
         if let Some(field) = field {
             account::set_profile_field(pool, me, field).await?;
         }
-    }
-    if let Some(layout) = &body.banner_layout {
-        let layout = profiles::check_choice(layout, &profiles::LAYOUTS, "banner layout")?;
-        account::set_profile_field(pool, me, ProfileField::BannerLayout(layout.as_deref())).await?;
     }
     if let Some(height) = &body.banner_height {
         let height = profiles::check_choice(height, &profiles::HEIGHTS, "banner height")?;

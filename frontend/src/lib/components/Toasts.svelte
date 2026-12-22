@@ -12,13 +12,18 @@
 	// How tall the stack stands, for what shares its place (BadgeCard): a
 	// celebration drawn over a toast kept Undo from being pressed.
 	let tall = $state(0);
+
+	/** The newest two, newest on top: a stack never stands taller than that. */
+	const shown = $derived(toasts.items.slice(-2).reverse());
+	/** What waits under them, still timing out on its own. */
+	const more = $derived(Math.max(0, toasts.items.length - 2));
 	$effect(() => {
 		document.documentElement.style.setProperty('--toasts-tall', tall ? `${tall + 8}px` : '0px');
 	});
 </script>
 
 <div class="stack" role="region" aria-label="Notifications" bind:clientHeight={tall}>
-	{#each toasts.items as toast (toast.id)}
+	{#each shown as toast, i (toast.id)}
 		<div
 			class="toast"
 			class:cheer={toast.cheer}
@@ -26,7 +31,10 @@
 			transition:fly={{ y: 14, duration: 180 }}
 		>
 			{#if toast.cheer}<span class="pip"><Mascot pose="happy" size={52} /></span>{/if}
-			<span class="message">{toast.message}</span>
+			<span class="message"
+				>{toast.message}{#if toast.count}<b class="times"> ×{toast.count}</b>{/if}</span
+			>
+			{#if i === 1 && more}<span class="more" aria-label="{more} more">+{more}</span>{/if}
 
 			{#if toast.action}
 				<button class="action" onclick={() => act(toast)}>
@@ -51,7 +59,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		z-index: 80;
+		/* Over every sheet and dialog (they stop at 301), so an Undo offered
+		   inside the watch order is seen; under a pop-up's 320. */
+		z-index: 310;
 		pointer-events: none;
 		width: min(440px, calc(100vw - 28px));
 	}
@@ -61,13 +71,13 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 11px 11px 11px 15px;
-		border-radius: var(--radius-sm);
+		padding: 9px 9px 9px 14px;
+		border-radius: var(--pop-radius);
 		border: 1px solid var(--line-strong);
 		background: var(--bg-float);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		font-size: 0.86rem;
 	}
 
@@ -92,12 +102,28 @@
 		min-width: 0;
 	}
 
+	.times {
+		color: var(--text-faint);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.more {
+		flex: none;
+		padding: 2px 7px;
+		border-radius: var(--pop-row-radius);
+		background: var(--bg-hover);
+		color: var(--text-dim);
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+
 	.action {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		padding: 5px 11px;
-		border-radius: var(--radius-pill);
+		padding: 5px 10px;
+		border-radius: var(--pop-row-radius);
 		border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 		background: var(--accent-soft);
 		color: var(--text);

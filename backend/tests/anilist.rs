@@ -302,7 +302,7 @@ impl Harness {
                 anime_ids_url: format!("{base}/anime_ids.json"),
                 anime_lists_url: format!("{base}/anime_lists.json"),
             }),
-            fanart: None,
+            metron: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
             turnstile: None,

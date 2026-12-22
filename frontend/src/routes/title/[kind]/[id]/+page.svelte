@@ -20,10 +20,21 @@
 	let error = $state<Failure | null>(null);
 	let token = 0;
 
-	const NOT_ON_TMDB = {
-		title: "This title isn't on TMDB",
-		hint: 'The link may be wrong, or TMDB has removed it.'
+	/** The site each kind of address belongs to, as a reader knows it. */
+	const SOURCES: Record<string, string> = {
+		movie: 'TMDB',
+		tv: 'TMDB',
+		anilist: 'AniList',
+		openlibrary: 'Open Library',
+		hardcover: 'Hardcover',
+		metron: 'Metron',
+		'hardcover-series': 'Hardcover'
 	};
+
+	const notOn = (source: string) => ({
+		title: `This title isn't on ${source}`,
+		hint: `The link may be wrong, or ${source} has removed it.`
+	});
 
 	$effect(() => {
 		void open(kind, raw);
@@ -34,27 +45,31 @@
 		error = null;
 		// AniList-only titles once had negative ids here; they still open.
 		const id = /^-?\d{1,12}$/.test(idText) ? Number(idText) : 0;
-		const known =
-			k === 'movie' || k === 'tv' || k === 'anilist' || k === 'openlibrary' || k === 'hardcover';
-		if (!known || id === 0 || (k === 'anilist' && id < 0)) {
+		const source = Object.hasOwn(SOURCES, k) ? SOURCES[k] : null;
+		if (!source || id === 0 || (k === 'anilist' && id < 0)) {
 			error = {
 				missing: true,
 				heading: 'Not found',
-				title: known ? NOT_ON_TMDB.title : "That isn't a film or a show",
-				hint: known ? NOT_ON_TMDB.hint : 'Check the address, or search for it instead.'
+				...(source
+					? notOn(source)
+					: {
+							title: "That isn't a film or a show",
+							hint: 'Check the address, or search for it instead.'
+						})
 			};
 			return;
 		}
 		try {
 			const detail = await api.titleAt(
-				k as 'movie' | 'tv' | 'anilist' | 'openlibrary' | 'hardcover',
+				k as
+					'movie' | 'tv' | 'anilist' | 'openlibrary' | 'hardcover' | 'hardcover-series' | 'metron',
 				id
 			);
 			if (mine !== token) return;
 			await goto(`/t/${detail.item.id}`, { replaceState: true });
 		} catch (e) {
 			if (mine !== token) return;
-			error = failure(e, NOT_ON_TMDB);
+			error = failure(e, notOn(source), source);
 		}
 	}
 </script>

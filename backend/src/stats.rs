@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{FromRow, SqlitePool};
 
+use crate::catalog::PAGES_EACH;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -159,7 +160,7 @@ fn rated_filter(scope: &Scope) -> String {
     } else {
         format!(
             "{} AND l.rating IS NOT NULL
-             AND l.title_id IN (SELECT id FROM title WHERE kind NOT IN ('manga', 'book'))",
+             AND l.title_id IN (SELECT id FROM title WHERE kind NOT IN ('manga', 'book', 'comic'))",
             scope.mine()
         )
     }
@@ -181,7 +182,7 @@ async fn mean_rating(scope: &Scope, pool: &SqlitePool) -> AppResult<Option<f64>>
 async fn library_by_status(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<(String, i64)>> {
     Ok(sqlx::query_as(
         "SELECT l.status, COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind NOT IN ('manga', 'book')
+          WHERE l.user_id = ? AND t.kind NOT IN ('manga', 'book', 'comic')
           GROUP BY l.status",
     )
     .bind(user_id)
@@ -490,15 +491,16 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         .await?;
 
     let library = library_by_status(pool, user_id).await?;
-    let (manga,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind = 'manga'",
+    let (manga, comics): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(t.kind = 'manga'), 0), COALESCE(SUM(t.kind = 'comic'), 0)
+           FROM library_entry l JOIN title t ON t.id = l.title_id
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'comic')",
     )
     .bind(user_id)
     .fetch_one(pool)
     .await?;
-    // The bookshelf holds manga and books; the books are the rest of it.
-    let books = crate::bookshelf::count(pool, user_id).await? - manga;
+    // The bookshelf holds manga, comics and books; the books are the rest.
+    let books = crate::bookshelf::count(pool, user_id).await? - manga - comics;
 
     // The person watched with most, among those this account may still see.
     let shown = crate::store::shown_to(pool, user_id).await?;
@@ -523,6 +525,7 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         // Whether there is a manga half to offer.
         "manga": manga,
         "books": books,
+        "comics": comics,
         "totals": {
             "films": films,
             "episodes": episodes,
@@ -580,15 +583,22 @@ pub async fn books(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
     reading(state, user_id, q, "book").await
 }
 
-/// A reading half of Stats, for manga or books (`kind`, one of the two).
+/// The comics half of Stats: the same as manga's, counted in issues.
+pub async fn comics(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<Value> {
+    reading(state, user_id, q, "comic").await
+}
+
+/// A reading half of Stats, for manga, books or comics (`kind`).
 async fn reading(
     state: &AppState,
     user_id: i64,
     q: &StatsQuery,
     kind: &'static str,
 ) -> AppResult<Value> {
-    if !matches!(kind, "manga" | "book") {
-        return Err(AppError::BadRequest("only manga and books are read".into()));
+    if !matches!(kind, "manga" | "book" | "comic") {
+        return Err(AppError::BadRequest(
+            "only manga, books and comics are read".into(),
+        ));
     }
     if q.year.is_some_and(|y| !(1900..=2100).contains(&y)) {
         return Err(AppError::BadRequest(
@@ -625,9 +635,11 @@ async fn reading(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT (SELECT COUNT(*) FROM ({titles})),
                     CASE WHEN ?2 = '' THEN
-                         (SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
+                         (SELECT CAST(COALESCE(ROUND(SUM(l.progress * {PAGES_EACH})), 0) AS INTEGER)
+                            FROM library_entry l JOIN title t ON t.id = l.title_id
                            WHERE l.user_id = ?1 AND l.title_id IN ({titles}))
-                    ELSE (SELECT COUNT(*) FROM chapter_read r
+                    ELSE (SELECT CAST(COALESCE(ROUND(SUM(r.span * {PAGES_EACH})), 0) AS INTEGER)
+                            FROM chapter_read r JOIN title t ON t.id = r.title_id
                            WHERE r.user_id = ?1 AND substr(r.read_at, 1, 4) = ?2
                              AND r.title_id IN ({titles})) END,
                     (SELECT COUNT(*) FROM library_entry l
@@ -651,7 +663,9 @@ async fn reading(
     // Chapters read by month in a year, by year over all time.
     let unit_len = if q.year.is_some() { 7 } else { 4 };
     let read: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
+        "SELECT substr(r.read_at, 1, {unit_len}) AS unit,
+                CAST(ROUND(SUM(r.span * {PAGES_EACH})) AS INTEGER)
+           FROM chapter_read r JOIN title t ON t.id = r.title_id
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY unit ORDER BY unit"
@@ -731,7 +745,8 @@ async fn reading(
 
     // Best first, then what was read furthest.
     let top: Vec<MangaTopRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT t.id, t.name, t.poster_path, COALESCE(l.progress, 0), l.rating
+        "SELECT t.id, t.name, t.poster_path,
+                CAST(ROUND(COALESCE(l.progress, 0) * {PAGES_EACH}) AS INTEGER), l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})
           ORDER BY l.rating IS NULL, l.rating DESC, COALESCE(l.progress, 0) DESC
@@ -746,7 +761,7 @@ async fn reading(
     // narrow every chart to the bar someone picks (`lib/stats-filter.ts`).
     let fact_rows: Vec<MangaFactRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.name, t.poster_path, t.genres_json, l.status, l.rating,
-                COALESCE(l.progress, 0)
+                CAST(ROUND(COALESCE(l.progress, 0) * {PAGES_EACH}) AS INTEGER)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})"
     )))
@@ -755,7 +770,9 @@ async fn reading(
     .fetch_all(pool)
     .await?;
     let reads: Vec<(i64, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT r.title_id, substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
+        "SELECT r.title_id, substr(r.read_at, 1, {unit_len}) AS unit,
+                CAST(ROUND(SUM(r.span * {PAGES_EACH})) AS INTEGER)
+           FROM chapter_read r JOIN title t ON t.id = r.title_id
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY r.title_id, unit"
@@ -892,7 +909,7 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
     let unit = unit_of(q.unit.as_deref())?;
     let pool = &state.pool;
 
-    if matches!(q.half.as_deref(), Some("manga" | "books")) {
+    if matches!(q.half.as_deref(), Some("manga" | "books" | "comics")) {
         let me = user_id;
         let year = q.year.map(|y| y.to_string()).unwrap_or_default();
         let unit = unit.unwrap_or_default();

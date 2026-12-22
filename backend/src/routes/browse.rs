@@ -59,14 +59,17 @@ pub async fn more(
             "give me something to search for".into(),
         ));
     }
+    // A printing typed ("vagabond omnibus") finds its manga: AniList knows
+    // the work, and Hardcover's printings show only on its page.
+    let work = text::work_named(term);
     let (people, studios, named) = tokio::join!(
         people(&state, term),
         studios(&state, term),
-        by_name(&state, term)
+        by_name(&state, &work)
     );
     let named = named.unwrap_or(Value::Null);
     let characters = characters(&state, term, &named).await;
-    let manga = manga(&state, viewer.user_id(), term, &named).await;
+    let manga = manga(&state, viewer.user_id(), &work, &named).await;
     let anime = anime(&state, viewer.user_id(), term, &named).await;
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
         r.unwrap_or_else(|e| {
@@ -97,14 +100,23 @@ pub async fn manga_alone(
     if term.is_empty() {
         return Ok(Json(json!({ "manga": [] })));
     }
-    let named = by_name(&state, term).await.unwrap_or(Value::Null);
-    let found = manga(&state, viewer.user_id(), term, &named)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "manga search failed");
-            Vec::new()
-        });
-    Ok(Json(json!({ "manga": found })))
+    let work = text::work_named(term);
+    let named = by_name(&state, &work).await;
+    // AniList slow or busy: the search finishes behind and is kept a day, so
+    // the page asks again rather than reading it as no manga.
+    let pending = named.is_none() && state.config.anilist.is_some() && work.chars().count() >= 2;
+    let found = manga(
+        &state,
+        viewer.user_id(),
+        &work,
+        &named.unwrap_or(Value::Null),
+    )
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "manga search failed");
+        Vec::new()
+    });
+    Ok(Json(json!({ "manga": found, "pending": pending })))
 }
 
 /// AniList's manga and characters for a name, in one call, or nothing when
@@ -238,8 +250,12 @@ pub async fn books(
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
     if crate::hardcover::enabled(&state) {
         match from_hardcover(&state, user_id, term, kept_only).await {
-            Some(found) => return Ok(Json(json!({ "books": found }))),
-            None if kept_only => {
+            Hardcover::Found(found) => return Ok(Json(json!({ "books": found }))),
+            // Hardcover is still looking: its answer is kept as it comes, and
+            // the page asks again. Open Library's list in its place was the
+            // weaker answer, and the page settled on it.
+            Hardcover::Slow => return Ok(Json(json!({ "books": [], "pending": true }))),
+            Hardcover::Unanswered if kept_only => {
                 // Hardcover not yet asked about this name: nothing stands in
                 // for it while someone types, and the page asks again. Open
                 // Library's kept books used to, and a list of its records
@@ -253,7 +269,7 @@ pub async fn books(
                     return Ok(Json(json!({ "books": [], "pending": true })));
                 }
             }
-            None => {}
+            Hardcover::Unanswered => {}
         }
     }
     let (found, pending) = books_for(&state, user_id, term, &q).await?;
@@ -359,44 +375,67 @@ async fn respelled(
     Ok(Some((spelled, found)))
 }
 
-/// Hardcover's books for a name, listed as Open Library's are, when it has
-/// any to list. `None` sends the search on to Open Library: nothing found,
-/// an error (a reset key, a changed API), or no answer within `BOOKS_WAIT`;
+/// Hardcover's books for a name, listed as Open Library's are. `None` sends
+/// the search on to Open Library: an error (a reset key, a changed API), or
+/// no answer within `BOOKS_WAIT`;
 /// a slow search goes on behind and is kept for the next ask. With
 /// `kept_only` Hardcover is not asked, only last week's answer read.
-async fn from_hardcover(
+/// What Hardcover says about a book search.
+enum Hardcover {
+    /// Its books, none included when all it had were comics or manga.
+    Found(Vec<SearchItem>),
+    /// Still asking after `BOOKS_WAIT`; the search finishes behind.
+    Slow,
+    /// Not asked yet (`kept`), failed, or knew nothing of the name: Open
+    /// Library answers.
+    Unanswered,
+}
+
+async fn from_hardcover(state: &AppState, user_id: i64, term: &str, kept_only: bool) -> Hardcover {
+    match hardcover_books(state, user_id, term, kept_only).await {
+        Ok(Some(found)) => Hardcover::Found(found),
+        Ok(None) => Hardcover::Unanswered,
+        Err(Slow) => Hardcover::Slow,
+    }
+}
+
+/// Hardcover took longer than `BOOKS_WAIT`.
+struct Slow;
+
+async fn hardcover_books(
     state: &AppState,
     user_id: i64,
     term: &str,
     kept_only: bool,
-) -> Option<Vec<SearchItem>> {
+) -> Result<Option<Vec<SearchItem>>, Slow> {
     let (docs, named) = if kept_only {
-        let docs = crate::hardcover::kept_search(state, term)
+        let Some(docs) = crate::hardcover::kept_search(state, term)
             .await
             .ok()
-            .flatten()?;
-        (docs, None)
+            .flatten()
+        else {
+            return Ok(None);
+        };
+        // The manga AniList answered for these words, if it was asked: the
+        // whole question asks it, and Books gives way to manga the same way
+        // while someone types as after ("berserk" counted four novels).
+        let named = anilist::media::kept_by_name(state, &text::work_named(term)).await;
+        (docs, named)
     } else {
-        let (owned, typed) = (state.clone(), term.to_string());
-        let asking = tokio::spawn(async move { crate::hardcover::search(&owned, &typed).await });
         // AniList is asked beside it, to tell which books are manga.
         let (asked, named) = tokio::join!(
-            timeout(BOOKS_WAIT, asking),
+            timeout(BOOKS_WAIT, crate::hardcover::search(state, term)),
             manga_named(state, term, MANGA_FOR_BOOKS)
         );
         match asked {
-            Ok(Ok(Ok(docs))) => (docs, named),
-            Ok(Ok(Err(e))) => {
-                tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
-                return None;
-            }
+            Ok(Ok(docs)) => (docs, named),
             Ok(Err(e)) => {
-                tracing::warn!(error = %e, "Hardcover search stopped");
-                return None;
+                tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
+                return Ok(None);
             }
             Err(_) => {
-                tracing::info!("Hardcover search slow; Open Library is asked");
-                return None;
+                tracing::info!("Hardcover search slow; the page asks again");
+                return Err(Slow);
             }
         }
     };
@@ -428,147 +467,29 @@ async fn from_hardcover(
         Ok(found) => found,
         Err(e) => {
             tracing::warn!(error = %e, "Hardcover's books not listed");
-            return None;
+            return Ok(None);
         }
     };
+    crate::sift::books_close(&mut found, term);
+    crate::literature::without_translations(&mut found);
     crate::ranking::without_little_read(&mut found, term);
-    (!found.is_empty()).then_some(found)
+    // A name Hardcover knows nothing of is asked of Open Library. One whose
+    // answers were all a manga's volumes or comics is answered as none:
+    // Open Library would only bring them back under Books.
+    Ok((!found.is_empty() || !docs.is_empty()).then_some(found))
 }
 
-/// Comics and graphic novels by name, from Hardcover, marked with what is
-/// on the bookshelf already: `/api/search/books` narrowed to what
-/// `hardcover::comics` calls a comic, collected editions kept and manga
-/// left to Manga. Each is a Hardcover book like any other.
-///
-/// `kept` reads only what Hardcover answered in the last week, as Books
-/// does on every key. `pending` says Hardcover has not answered yet (it is
-/// asked behind the answer and kept) and the page asks again. Without
-/// Hardcover's key there are no comics: Open Library has no mark for them.
+/// Comics by name (`crate::comics`): Metron's, one card per series, and the
+/// graphic novels it lacks.
 pub async fn comics(
     viewer: Viewer,
     State(state): State<AppState>,
     Query(q): Query<BooksQuery>,
 ) -> AppResult<Json<Value>> {
     let term = crate::routes::search::checked_term(&q.q)?;
-    if term.chars().count() < 2 || !crate::hardcover::enabled(&state) {
-        return Ok(Json(json!({ "comics": [], "pending": false })));
-    }
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
-    let (found, pending) = comics_found(&state, viewer.user_id(), term, kept_only).await;
+    let (found, pending) = crate::comics::search(&state, viewer.user_id(), term, kept_only).await;
     Ok(Json(json!({ "comics": found, "pending": pending })))
-}
-
-/// Hardcover's comics for a name as a search lists them, and whether it is
-/// still being asked. A failure (a reset key, a changed API) is logged and
-/// lists nothing; a search slower than `BOOKS_WAIT` goes on behind and is
-/// kept for the next ask.
-async fn comics_found(
-    state: &AppState,
-    user_id: i64,
-    term: &str,
-    kept_only: bool,
-) -> (Vec<SearchItem>, bool) {
-    let (docs, named) = if kept_only {
-        match crate::hardcover::kept_comics(state, term).await {
-            Ok(Some(docs)) => (docs, None),
-            Ok(None) => return (Vec::new(), true),
-            Err(e) => {
-                tracing::warn!(error = %e, "kept comics not read");
-                return (Vec::new(), false);
-            }
-        }
-    } else {
-        let (owned, typed) = (state.clone(), term.to_string());
-        let asking = tokio::spawn(async move { crate::hardcover::comics(&owned, &typed).await });
-        // AniList is asked beside it, to tell which comics are manga.
-        let (asked, named) = tokio::join!(
-            timeout(BOOKS_WAIT, asking),
-            manga_named(state, term, MANGA_FOR_BOOKS)
-        );
-        match asked {
-            Ok(Ok(Ok(docs))) => (docs, named),
-            Ok(Ok(Err(e))) => {
-                tracing::info!(error = %e, "Hardcover comics search failed");
-                return (Vec::new(), false);
-            }
-            Ok(Err(e)) => {
-                tracing::warn!(error = %e, "Hardcover comics search stopped");
-                return (Vec::new(), false);
-            }
-            Err(_) => return (Vec::new(), true),
-        }
-    };
-    let mut found = crate::hardcover::comics::listed(&docs);
-    // A series named: its collected editions, one for each place.
-    if let Some(series) = crate::hardcover::comics::series_asked(&docs, term) {
-        let asked = timeout(
-            SERIES_WAIT,
-            crate::hardcover::series_sets(state, &[series], kept_only),
-        )
-        .await;
-        match asked {
-            Ok(Ok(Some(data))) => {
-                for book in crate::hardcover::comics::series_listed(&data["series"][0]) {
-                    match found.iter_mut().find(|o| o.same_as(&book)) {
-                        // The search's own card stands; it only learns its place.
-                        Some(listed) if listed.series.is_empty() => listed.series = book.series,
-                        Some(_) => {}
-                        None => found.push(book),
-                    }
-                }
-            }
-            Ok(Ok(None)) => {}
-            Ok(Err(e)) => tracing::info!(error = %e, series, "Hardcover series not read"),
-            Err(_) => tracing::info!(series, "Hardcover series slow; listed without it"),
-        }
-    }
-    match shown_comics(state, user_id, term, found, named).await {
-        Ok(found) => (found, false),
-        Err(e) => {
-            tracing::warn!(error = %e, "Hardcover's comics not listed");
-            (Vec::new(), false)
-        }
-    }
-}
-
-/// Comic cards as a search lists them: what is no comic left out, a listed
-/// manga's volumes given to Manga, the best answer first and a series named
-/// in its order. `named` is AniList's answer for the name, when there is
-/// one.
-async fn shown_comics(
-    state: &AppState,
-    user_id: i64,
-    term: &str,
-    mut found: Vec<SearchItem>,
-    named: Option<Value>,
-) -> AppResult<Vec<SearchItem>> {
-    let mut manga = match named {
-        Some(named) => anilist::media::manga_found(state, &named, term)
-            .await
-            .unwrap_or_default(),
-        None => Vec::new(),
-    };
-    // Only manga the Manga list shows, as for books.
-    if crate::routes::search::listed(state, user_id, &mut manga, term)
-        .await
-        .is_err()
-    {
-        manga.clear();
-    }
-    crate::routes::search::listed(state, user_id, &mut found, term).await?;
-    crate::hardcover::comics::screen(&mut found, term, &manga);
-    crate::ranking::mark(&mut found, term);
-    crate::ranking::humble_namesakes(&mut found, term);
-    crate::ranking::series_in_order(&mut found, term);
-    crate::hardcover::comics::series_in_order(&mut found, term);
-    found.sort_by(|a, b| {
-        b.rank
-            .unwrap_or(0.0)
-            .partial_cmp(&a.rank.unwrap_or(0.0))
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    crate::ranking::without_little_read(&mut found, term);
-    Ok(found)
 }
 
 /// How long a book search waits for a series' books after Hardcover's own
@@ -578,7 +499,10 @@ const SERIES_WAIT: Duration = Duration::from_millis(1200);
 /// AniList's answer for a name when it comes within `wait`, to tell which
 /// books are manga.
 async fn manga_named(state: &AppState, term: &str, wait: Duration) -> Option<Value> {
-    timeout(wait, by_name(state, term)).await.ok().flatten()
+    timeout(wait, by_name(state, &text::work_named(term)))
+        .await
+        .ok()
+        .flatten()
 }
 
 /// Open Library's documents for a name with the kept ones it did not send
@@ -621,8 +545,9 @@ async fn shown_items(
     mut found: Vec<SearchItem>,
     named: Option<Value>,
 ) -> AppResult<Vec<SearchItem>> {
+    let work = text::work_named(term);
     let mut manga = match named {
-        Some(named) => anilist::media::manga_found(state, &named, term)
+        Some(named) => anilist::media::manga_found(state, &named, &work)
             .await
             .unwrap_or_default(),
         None => Vec::new(),
@@ -630,7 +555,7 @@ async fn shown_items(
     // Only manga the Manga list shows: a book gives way to the manga it is
     // a record of, not to anything AniList has by that name. Min Jin Lee's
     // *Pachinko* was gone for a manga too little read to be listed at all.
-    if crate::routes::search::listed(state, user_id, &mut manga, term)
+    if crate::routes::search::listed(state, user_id, &mut manga, &work)
         .await
         .is_err()
     {
@@ -642,6 +567,17 @@ async fn shown_items(
     crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
+    // Comics as the Comics tab has them, if it has asked: Metron is slow and
+    // counted, so Books never asks it.
+    let (comics, _) = crate::comics::search(state, user_id, term, true).await;
+    crate::quality::books_without_comics(&mut found, &comics);
+    // Other printings of a comic, whether or not Comics lists it: one
+    // Hardcover holds only half of belongs nowhere.
+    let drawn = match crate::hardcover::drawn(state, term, true).await {
+        Ok(Some(docs)) => crate::hardcover::graphic_novels(&docs),
+        _ => Vec::new(),
+    };
+    crate::quality::books_without_printings(&mut found, &drawn, term);
     crate::ranking::mark(&mut found, term);
     crate::ranking::humble_namesakes(&mut found, term);
     crate::ranking::series_in_order(&mut found, term);
@@ -741,10 +677,14 @@ async fn names_a_title(state: &AppState, typed: &[String]) -> bool {
     })
 }
 
+/// How many times better known the best answer is before a person named
+/// exactly what was typed stops leading the list.
+const NAMESAKE_PERSON: f64 = 20.0;
+
 async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let raw = state.tmdb.search_person(term).await?;
     let typed = text::words(term);
-    let mut found: Vec<(Closeness, usize, Value)> = raw["results"]
+    let mut found: Vec<(Closeness, usize, f64, Value)> = raw["results"]
         .as_array()
         .into_iter()
         .flatten()
@@ -796,6 +736,7 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
             Some((
                 text::closeness(&name, &typed),
                 i,
+                p["popularity"].as_f64().unwrap_or(0.0),
                 json!({
                     "id": p["id"].as_i64()?,
                     "name": name,
@@ -815,8 +756,31 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
         // Someone by this name exists; aliases of others are noise.
         found.retain(|f| f.0 < Closeness::Loose);
     }
-    found.sort_by_key(|f| (f.0, f.1));
-    Ok(found.into_iter().map(|f| f.2).collect())
+    // Someone named exactly what was typed but known twenty times less than
+    // the best known answer is only a namesake, listed after the rest:
+    // "nolan" listed two actors called Nolan, with no photo, over
+    // Christopher Nolan.
+    let best = found.iter().map(|f| f.2).fold(0.0, f64::max);
+    for f in &mut found {
+        if f.0 < Closeness::AllWords && f.2 * NAMESAKE_PERSON < best {
+            f.0 = Closeness::Loose;
+        }
+    }
+    // A surname answers a word as well as a first name does, so a name that
+    // starts with the words and one that holds them all stand together, the
+    // better known first: TMDB listed Nolan North, Nolan Gould and Nolan
+    // Hemmings over Christopher Nolan.
+    let tier = |c: Closeness| match c {
+        Closeness::Starts => Closeness::AllWords,
+        other => other,
+    };
+    found.sort_by(|a, b| {
+        tier(a.0)
+            .cmp(&tier(b.0))
+            .then(b.2.total_cmp(&a.2))
+            .then(a.1.cmp(&b.1))
+    });
+    Ok(found.into_iter().map(|f| f.3).collect())
 }
 
 /// One company's row, ready for ranking.

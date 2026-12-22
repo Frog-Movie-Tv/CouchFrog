@@ -32,7 +32,12 @@ const key = (() => {
 	const line = readFileSync(env, 'utf8')
 		.split(/\r?\n/)
 		.find((l) => l.startsWith('TMDB_API_KEY='));
-	return line ? line.slice('TMDB_API_KEY='.length).trim() : '';
+	return line
+		? line
+				.slice('TMDB_API_KEY='.length)
+				.replace(/\s#.*$/, '')
+				.trim()
+		: '';
 })();
 if (!key) {
 	console.error('TMDB_API_KEY is needed in .env');

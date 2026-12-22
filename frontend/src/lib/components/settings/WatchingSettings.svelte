@@ -10,7 +10,8 @@
 	import { deviceZone } from '#lib/day';
 	import { SCORE_FORMATS, type ScoreFormat } from '#lib/format';
 	import { settings } from '#lib/settings.svelte';
-	import { STATUS_LABEL, STATUSES, type Status, statusLabel } from '#lib/types';
+	import { STATUS_ICON, STATUS_LABEL, STATUSES, type Status, statusLabel } from '#lib/types';
+	import Icon from '#lib/components/Icon.svelte';
 
 	/** Watching: how ratings read, and what tracking does by default. */
 	const s = $derived(settings.current);
@@ -199,11 +200,22 @@
 	<div class="section-head"><h2>Statuses</h2></div>
 	<p class="faint lead">Call a status what you like and give it its own colour.</p>
 
-	<div class="rows list-pane">
+	<!-- One tile a status: its icon in its colour, its name, its colour, and
+	     the label as cards and pages will show it. -->
+	<div class="statuses">
 		{#each STATUSES as st (st)}
 			{@const own = s.statusNames?.[st] ?? ''}
-			<div class="row status-row">
-				<span class="swatch" data-status={st} aria-hidden="true"></span>
+			<div class="status-tile" data-status={st}>
+				<div class="tile-head">
+					<span class="icon-tile" aria-hidden="true"><Icon name={STATUS_ICON[st]} size={18} /></span
+					>
+					<span class="was">{STATUS_LABEL[st]}</span>
+					<ColourPicker
+						value={colourOf(st)}
+						label="Colour for {statusLabel(st)}"
+						onchange={(c) => recolour(st, c)}
+					/>
+				</div>
 				<input
 					class="input name"
 					value={own}
@@ -212,20 +224,20 @@
 					aria-label="Name for {STATUS_LABEL[st]}"
 					onchange={(e) => rename(st, e.currentTarget.value)}
 				/>
-				<ColourPicker
-					value={colourOf(st)}
-					label="Colour for {statusLabel(st)}"
-					onchange={(c) => recolour(st, c)}
-				/>
-				{#if own || s.statusColors?.[st]}
-					<button
-						class="btn ghost small"
-						onclick={() => {
-							rename(st, '');
-							recolour(st, null);
-						}}>Reset</button
+				<div class="tile-foot">
+					<span class="status-tag" data-status={st}
+						><Icon name={STATUS_ICON[st]} size={12} />{own || STATUS_LABEL[st]}</span
 					>
-				{/if}
+					{#if own || s.statusColors?.[st]}
+						<button
+							class="btn ghost small"
+							onclick={() => {
+								rename(st, '');
+								recolour(st, null);
+							}}>Reset</button
+						>
+					{/if}
+				</div>
 			</div>
 		{/each}
 	</div>
@@ -331,28 +343,76 @@
 		font-size: 0.86rem;
 	}
 
-	.status-row {
-		justify-content: flex-start;
+	.statuses {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+		gap: 10px;
+	}
+
+	.status-tile {
+		display: flex;
+		flex-direction: column;
 		gap: 12px;
-		cursor: default;
+		min-width: 0;
+		padding: 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--bg-elev);
+		box-shadow: var(--lift);
 	}
 
-	.swatch {
+	.tile-head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.icon-tile {
 		flex: none;
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
-		background: var(--status);
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: var(--radius-btn);
+		color: var(--status);
+		background: color-mix(in srgb, var(--status) 16%, transparent);
 	}
 
-	.status-row .name {
+	.was {
 		flex: 1;
 		min-width: 0;
-		max-width: 260px;
+		overflow: hidden;
+		color: var(--text-faint);
+		font-size: 0.78rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
+	.status-tile .name {
+		width: 100%;
+	}
+
+	.tile-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		min-height: 24px;
+	}
+
+	.tile-foot .status-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	/* A dropdown goes under its words on a phone; a switch stays beside them. */
 	@media (max-width: 720px) {
-		.row:not(.status-row) {
+		.row:not(:has(.toggle-switch)) {
 			align-items: flex-start;
 			flex-direction: column;
 			gap: 10px;

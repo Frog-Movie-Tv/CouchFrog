@@ -136,7 +136,7 @@ impl Harness {
                 anime_ids_url: base.clone(),
                 anime_lists_url: base.clone(),
             }),
-            fanart: None,
+            metron: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
             turnstile: None,

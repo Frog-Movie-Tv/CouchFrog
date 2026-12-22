@@ -670,8 +670,17 @@ async fn from_library(
                     Some(ExternalId::Hardcover(b)) => Some(b),
                     _ => None,
                 },
+                metron_id: match source {
+                    Some(ExternalId::Metron(m)) => Some(m),
+                    _ => None,
+                },
+                hardcover_series_id: match source {
+                    Some(ExternalId::HardcoverSeries(s)) => Some(s),
+                    _ => None,
+                },
                 authors: Vec::new(),
                 left_out: None,
+                novel: false,
                 around: false,
                 series: Vec::new(),
                 rank: None,
@@ -721,6 +730,30 @@ fn next_page(raw: &Value, page: u32) -> Option<u32> {
     (page < total.min(LAST_PAGE)).then_some(page + 1)
 }
 
+/// The books read most this week: Hardcover's, or Open Library's when this
+/// Frog has no key for it or it does not answer.
+async fn books_of_the_week(state: &AppState) -> AppResult<Vec<SearchItem>> {
+    if crate::hardcover::enabled(state) {
+        // Hardcover's calls wait their turn with no end of their own: past
+        // this the page is Open Library's rather than a queue of waiting.
+        // Asked in a task of its own, so a slow answer is still kept for
+        // the next visitor instead of being dropped with this request.
+        let wait = std::time::Duration::from_secs(4);
+        let theirs = state.clone();
+        let asked = tokio::spawn(async move { crate::hardcover::trending(&theirs).await });
+        match tokio::time::timeout(wait, asked).await {
+            Ok(Ok(Ok(books))) if !books.is_empty() => return Ok(books),
+            Ok(Ok(Ok(_))) => {}
+            Ok(Ok(Err(e))) => {
+                tracing::info!(error = %e, "the week's books not read from Hardcover");
+            }
+            Ok(Err(e)) => tracing::warn!(error = %e, "the week's books: the task stopped"),
+            Err(_) => tracing::info!("the week's books: Hardcover took too long"),
+        }
+    }
+    crate::openlibrary::trending(state).await
+}
+
 /// What Search shows before anything is typed: this week's trending titles,
 /// or the best rated of all time, films and shows together, page by page.
 pub async fn trending(
@@ -730,15 +763,17 @@ pub async fn trending(
 ) -> AppResult<Json<Value>> {
     let page = q.page.unwrap_or(1).clamp(1, LAST_PAGE);
     let top = q.list.as_deref() == Some("top");
-    // Manga and books are one page each: AniList's forty, Open Library's
-    // sixty, which is more than a week's list needs.
+    // Manga, books and comics are one page each: forty to a hundred, which
+    // is more than a list to look through needs.
     let read = match q.kind.as_deref() {
         Some("manga") => Some(crate::anilist::media::manga_list(&state, top).await?),
-        Some("books") => Some(crate::openlibrary::trending(&state).await?),
+        Some("books") => Some(books_of_the_week(&state).await?),
+        Some("comics") => Some(crate::comics::popular(&state).await?),
         _ => None,
     };
     if let Some(found) = read {
-        let books = q.kind.as_deref() == Some("books");
+        // A comic has neither, nor has a book.
+        let books = q.kind.as_deref() != Some("manga");
         // Books are one card per work already (`openlibrary::listed`), and
         // `unique_items` tells cards apart by TMDB and AniList ids, which
         // a book has neither of.
@@ -750,6 +785,12 @@ pub async fn trending(
         listed(&state, viewer.user_id(), &mut items, "").await?;
         if books {
             crate::literature::screen(&mut items, "");
+        }
+        if q.kind.as_deref() == Some("comics") {
+            // Two comics may share a name; the list has told them apart.
+            return Ok(Json(
+                serde_json::json!({ "results": items, "next_page": null }),
+            ));
         }
         crate::quality::one_each(&mut items);
         return Ok(Json(
@@ -831,8 +872,17 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                     Some(ExternalId::Hardcover(b)) => Some(b),
                     _ => None,
                 },
+                metron_id: match source {
+                    Some(ExternalId::Metron(m)) => Some(m),
+                    _ => None,
+                },
+                hardcover_series_id: match source {
+                    Some(ExternalId::HardcoverSeries(s)) => Some(s),
+                    _ => None,
+                },
                 authors: Vec::new(),
                 left_out: None,
+                novel: false,
                 around: false,
                 series: Vec::new(),
                 rank: None,
@@ -1021,8 +1071,11 @@ mod tests {
             anilist_id: None,
             openlibrary_id: None,
             hardcover_id: None,
+            metron_id: None,
+            hardcover_series_id: None,
             authors: Vec::new(),
             left_out: None,
+            novel: false,
             around: false,
             series: Vec::new(),
             rank: None,

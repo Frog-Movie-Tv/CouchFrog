@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { api } from '#lib/api';
 	import { episodeCode } from '#lib/format';
-	import type { ScoreCell, ScoreSeason } from '#lib/types';
+	import { splitRows } from '#lib/season-parts';
+	import type { ScoreCell, ScoreSeason, SeasonPart } from '#lib/types';
 	import Icon from './Icon.svelte';
 
 	/*
@@ -14,11 +15,14 @@
 		titleId: number;
 		/** Bumped when episodes are ticked, so the rows follow. */
 		version?: number;
+		/** The seasons AniList splits, each a row of its own. */
+		parts?: SeasonPart[];
 	}
 
-	let { titleId, version = 0 }: Props = $props();
+	let { titleId, version = 0, parts = [] }: Props = $props();
 
-	let seasons = $state<ScoreSeason[]>([]);
+	let answer = $state<ScoreSeason[]>([]);
+	const seasons = $derived(splitRows(answer, parts));
 
 	$effect(() => {
 		const id = titleId;
@@ -27,7 +31,7 @@
 		api
 			.episodeScores(id)
 			.then((r) => {
-				if (current) seasons = r.seasons;
+				if (current) answer = r.seasons;
 			})
 			.catch(() => {
 				// The episode list below says the same, one season at a time.
@@ -113,9 +117,9 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each seasons as s (s.season)}
+							{#each seasons as s (s.key)}
 								<tr>
-									<th scope="row" class="s">S{s.season}</th>
+									<th scope="row" class="s">{s.short}</th>
 									{#each s.episodes as c (c.episode)}
 										<td
 											class="cell"
@@ -152,10 +156,10 @@
 		     the rows stand in for it only where it is not drawn. -->
 		{#if !showGrid}
 			<ul class="rows">
-				{#each shownSeasons as s (s.season)}
+				{#each shownSeasons as s (s.key)}
 					{@const out = Math.max(s.aired, 0)}
 					<li>
-						<span class="sname">Season {s.season}</span>
+						<span class="sname">{s.label}</span>
 						<span
 							class="bar"
 							role="img"

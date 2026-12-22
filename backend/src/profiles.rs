@@ -197,8 +197,6 @@ pub fn check_colour(
     }
 }
 
-/// Where a banner goes: across the top, or a portrait column on the left.
-pub const LAYOUTS: [&str; 2] = ["classic", "vertical"];
 /// How tall a banner across the top is; full shows the whole picture.
 pub const HEIGHTS: [&str; 3] = ["short", "tall", "full"];
 
@@ -220,21 +218,18 @@ pub fn check_choice(value: &str, allowed: &[&str], what: &str) -> AppResult<Opti
 /// How a profile looks, as its owner set it.
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct Look {
-    /// "x% y%": which part of the banner the column shows.
+    /// "x% y%": the banner's first position, from before the band had its own.
     pub banner_position: Option<String>,
-    /// "x% y%": which band shows across the top. Nothing means the column's.
+    /// "x% y%": which band shows across the top. Nothing means the first one.
     pub banner_top_position: Option<String>,
     pub profile_color: Option<String>,
     pub profile_shade: Option<String>,
-    /// "classic" or "vertical"; nothing is classic.
-    pub banner_layout: Option<String>,
     /// "short", "tall" or "full"; nothing is short.
     pub banner_height: Option<String>,
 }
 
-/// (banner position, colour, shade, layout, height, top position)
+/// (banner position, colour, shade, height, top position)
 type LookRow = (
-    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -242,28 +237,23 @@ type LookRow = (
     Option<String>,
 );
 
+// `app_user.banner_layout` is retired and read by nothing: a banner only goes
+// across the top, so a row that still says "vertical" is drawn that way too.
 pub async fn look(pool: &SqlitePool, user_id: i64) -> AppResult<Look> {
-    let (
-        banner_position,
-        profile_color,
-        profile_shade,
-        banner_layout,
-        banner_height,
-        banner_top_position,
-    ): LookRow = sqlx::query_as(
-        "SELECT banner_position, profile_color, profile_shade, banner_layout, banner_height,
-                banner_top_position
-           FROM app_user WHERE id = ?",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
+    let (banner_position, profile_color, profile_shade, banner_height, banner_top_position): LookRow =
+        sqlx::query_as(
+            "SELECT banner_position, profile_color, profile_shade, banner_height,
+                    banner_top_position
+               FROM app_user WHERE id = ?",
+        )
+        .bind(user_id)
+        .fetch_one(pool)
+        .await?;
     Ok(Look {
         banner_position,
         banner_top_position,
         profile_color,
         profile_shade,
-        banner_layout,
         banner_height,
     })
 }
@@ -285,9 +275,11 @@ pub struct Facts {
     /// Films, episodes, the library, genres and streaks, computed by the
     /// stats page's own definitions (`stats::figures`), so the two agree.
     pub figures: crate::stats::Figures,
-    /// Chapters read, of every manga and book in the library: the reading
-    /// half, counted apart as Stats counts it.
+    /// Chapters and issues read, of every manga and comic in the library:
+    /// the reading half, counted apart as Stats counts it.
     pub chapters: i64,
+    /// Pages read, of every book (`catalog::PAGES_EACH`).
+    pub pages: i64,
     /// Titles marked favourite, films, shows and manga alike.
     pub favourites_count: i64,
     /// (kind, updated_at) of each picture uploaded.
@@ -309,10 +301,11 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
         .bind(user_id)
         .fetch_all(pool)
         .await?;
-    let reading: Vec<CardRow> = sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book')")))
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
+    let reading: Vec<CardRow> =
+        sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book', 'comic')")))
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
     let favourites: Vec<CardRow> = sqlx::query_as(
         "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
@@ -338,11 +331,15 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     let pinned = pinned(pool, user_id, pins_json).await?;
 
     let figures = crate::stats::figures(pool, user_id).await?;
-    let (chapters,): (i64,) = sqlx::query_as(
-        "SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
+    let (chapters, pages): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT COALESCE(SUM(CASE WHEN t.kind <> 'book' THEN l.progress END), 0),
+                CAST(COALESCE(ROUND(SUM(CASE WHEN t.kind = 'book'
+                                             THEN l.progress * {} END)), 0) AS INTEGER)
+           FROM library_entry l
            JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind IN ('manga', 'book')",
-    )
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'book', 'comic')",
+        crate::catalog::PAGES_EACH
+    )))
     .bind(user_id)
     .fetch_one(pool)
     .await?;
@@ -366,6 +363,7 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
         pinned,
         figures,
         chapters,
+        pages,
         favourites_count,
         images,
     })
@@ -395,12 +393,16 @@ pub async fn pinned(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResu
 }
 
 /// How many chapters a manga has, as its title keeps it.
-pub async fn chapter_count(pool: &SqlitePool, title_id: i64) -> AppResult<i64> {
-    let (total,): (Option<i64>,) = sqlx::query_as("SELECT episode_count FROM title WHERE id = ?")
-        .bind(title_id)
-        .fetch_one(pool)
-        .await?;
-    Ok(total.unwrap_or(0))
+pub async fn chapter_count(pool: &SqlitePool, title_id: i64) -> AppResult<(i64, bool)> {
+    let (total, by_page): (Option<i64>, bool) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {}, {} FROM title t WHERE t.id = ?",
+        crate::catalog::READ_TOTAL,
+        crate::catalog::BY_PAGE
+    )))
+    .bind(title_id)
+    .fetch_one(pool)
+    .await?;
+    Ok((total.unwrap_or(0), by_page))
 }
 
 /// (kind, id, name, poster, status, rating)
@@ -510,14 +512,10 @@ mod tests {
     }
 
     #[test]
-    fn a_banner_takes_only_the_layouts_and_heights_offered() {
-        use super::{check_choice, HEIGHTS, LAYOUTS};
-        assert_eq!(
-            check_choice("vertical", &LAYOUTS, "layout").unwrap(),
-            Some("vertical".into())
-        );
-        assert_eq!(check_choice(" ", &LAYOUTS, "layout").unwrap(), None);
-        assert!(check_choice("sideways", &LAYOUTS, "layout").is_err());
+    fn a_banner_takes_only_the_heights_offered() {
+        use super::{check_choice, HEIGHTS};
+        assert_eq!(check_choice(" ", &HEIGHTS, "height").unwrap(), None);
+        assert!(check_choice("huge", &HEIGHTS, "height").is_err());
         assert_eq!(
             check_choice("full", &HEIGHTS, "height").unwrap(),
             Some("full".into())

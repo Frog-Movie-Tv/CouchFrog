@@ -41,7 +41,7 @@ impl Harness {
             secure_cookies: false,
             session_days: 7,
             anilist: None,
-            fanart: None,
+            metron: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: frog::config::BookSources::offline(),
             turnstile: None,
@@ -548,7 +548,7 @@ async fn a_profile_wears_only_colours_from_the_list() {
 }
 
 #[tokio::test]
-async fn a_banner_takes_only_the_layouts_and_heights_offered() {
+async fn a_banner_takes_only_the_heights_offered() {
     let h = Harness::new().await;
     let (owner, member) = two_accounts(&h).await;
     h.put(
@@ -561,12 +561,11 @@ async fn a_banner_takes_only_the_layouts_and_heights_offered() {
     let (code, me) = h
         .put(
             "/api/account/profile",
-            json!({ "banner_layout": "vertical", "banner_height": "full", "banner_position": "30% 70%" }),
+            json!({ "banner_height": "full", "banner_position": "30% 70%" }),
             Some(&member),
         )
         .await;
     assert_eq!(code, StatusCode::OK, "{me:?}");
-    assert_eq!(me["banner_layout"], "vertical");
     assert_eq!(me["banner_height"], "full");
     assert_eq!(
         me["banner_position"], "30% 70%",
@@ -574,12 +573,9 @@ async fn a_banner_takes_only_the_layouts_and_heights_offered() {
     );
 
     let (_, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
-    assert_eq!(profile["banner_layout"], "vertical");
     assert_eq!(profile["banner_height"], "full");
 
     for bad in [
-        json!({ "banner_layout": "sideways" }),
-        json!({ "banner_layout": "Vertical" }),
         json!({ "banner_height": "huge" }),
         json!({ "banner_height": "100vh" }),
     ] {
@@ -592,16 +588,49 @@ async fn a_banner_takes_only_the_layouts_and_heights_offered() {
     let (_, me) = h
         .put(
             "/api/account/profile",
-            json!({ "banner_layout": "", "banner_height": "" }),
+            json!({ "banner_height": "" }),
             Some(&member),
         )
         .await;
-    assert_eq!(me["banner_layout"], Value::Null);
     assert_eq!(me["banner_height"], Value::Null);
 }
 
+/// A banner only goes across the top now. An account that chose the column
+/// before, and an app still open from before that sends the choice, both
+/// have to keep working.
 #[tokio::test]
-async fn each_banner_layout_keeps_its_own_focus() {
+async fn a_banner_once_set_vertical_goes_across_the_top() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    h.put(
+        "/api/account/profile",
+        json!({ "public": true }),
+        Some(&member),
+    )
+    .await;
+    sqlx::query("UPDATE app_user SET banner_layout = 'vertical' WHERE username = 'zjef'")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+
+    let (code, profile) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK, "{profile:?}");
+    assert!(profile.get("banner_layout").is_none(), "{profile:?}");
+
+    let (code, me) = h
+        .put(
+            "/api/account/profile",
+            json!({ "banner_layout": "vertical", "banner_height": "tall" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{me:?}");
+    assert!(me.get("banner_layout").is_none(), "{me:?}");
+    assert_eq!(me["banner_height"], "tall");
+}
+
+#[tokio::test]
+async fn the_band_across_the_top_keeps_its_own_focus() {
     let h = Harness::new().await;
     let (owner, member) = two_accounts(&h).await;
     h.put(
@@ -619,7 +648,7 @@ async fn each_banner_layout_keeps_its_own_focus() {
         )
         .await;
     assert_eq!(code, StatusCode::OK, "{me:?}");
-    assert_eq!(me["banner_position"], "30% 50%", "the column's strip");
+    assert_eq!(me["banner_position"], "30% 50%", "the first position");
     assert_eq!(
         me["banner_top_position"], "50% 12.5%",
         "the band across the top"
@@ -640,7 +669,7 @@ async fn each_banner_layout_keeps_its_own_focus() {
         assert_eq!(code, StatusCode::BAD_REQUEST, "{bad}");
     }
 
-    // Empty goes back to following the column's.
+    // Empty goes back to following the first position.
     let (_, me) = h
         .put(
             "/api/account/profile",

@@ -128,13 +128,17 @@ pub fn sources_query(screen: &Screen) -> String {
     // (by its number in the series, else the earliest) stands for it. Comics
     // other than manga, characters and teams (the Avengers) and companies
     // (Marvel Comics) are what a film draws on, not a book it was made from:
-    // Open Library has only unrelated books by those names.
+    // Open Library has only unrelated books by those names. So are games and
+    // toys (video games, their series and franchises, board games, toys and
+    // toylines): Arcane read "Based on the book League of Legends", an art
+    // book of that name.
     format!(
         "SELECT ?work ?ol ?manga ?name ?author ?part ?partOl ?ord ?date WHERE {{
            ?screen wdt:{property} \"{id}\" ; wdt:P144 ?work .
            FILTER (EXISTS {{ ?work wdt:P8731 [] }} || NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q1004 }})
            FILTER NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q14897293 }}
            FILTER NOT EXISTS {{ ?work wdt:P31/wdt:P279* wd:Q43229 }}
+           FILTER NOT EXISTS {{ ?work wdt:P31 ?game . VALUES ?game {{ wd:Q7889 wd:Q7058673 wd:Q141546978 wd:Q131436 wd:Q11422 wd:Q57663626 }} }}
            OPTIONAL {{ ?work wdt:P648 ?ol }}
            OPTIONAL {{ ?work wdt:P8731 ?manga }}
            OPTIONAL {{ ?work rdfs:label ?name FILTER (lang(?name) = \"en\") }}
@@ -697,5 +701,11 @@ mod tests {
             tmdb_id: 1399
         })
         .contains("P4983 \"1399\""));
+        // Arcane is made from a video game, Transformers from a toyline.
+        let q = sources_query(&Screen {
+            kind: "movie",
+            tmdb_id: 1858,
+        });
+        assert!(q.contains("wd:Q7889") && q.contains("wd:Q57663626"));
     }
 }

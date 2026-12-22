@@ -14,7 +14,7 @@ const CSS = `
 .toast {
 	position: fixed; right: 20px; bottom: 20px; z-index: 2147483647;
 	display: flex; align-items: center; gap: 12px; max-width: min(420px, calc(100vw - 40px));
-	padding: 12px 14px; border-radius: 16px;
+	padding: 12px 14px; border-radius: 14px;
 	background: rgba(27, 28, 37, 0.97); color: #f5f5f7;
 	border: 1px solid rgba(255, 255, 255, 0.11);
 	box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
@@ -25,13 +25,15 @@ const CSS = `
 .actions { display: flex; gap: 6px; flex: none; }
 button {
 	font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer;
-	padding: 8px 12px; border-radius: 999px; border: 0;
-	background: rgba(255, 255, 255, 0.1); color: #f5f5f7;
+	min-height: 32px; padding: 0 12px; border-radius: 10px;
+	border: 1px solid rgba(149, 128, 242, 0.38); background: transparent; color: #f5f5f7;
 }
-button.primary { background: #7060b5; color: #fff; }
+button:hover { background: rgba(149, 128, 242, 0.12); }
+button.primary, button.primary:hover { background: #7060b6; border-color: transparent; color: #fff; }
 @media (prefers-color-scheme: light) {
 	.toast { background: rgba(250, 250, 253, 0.98); color: #111216; border-color: rgba(20, 24, 40, 0.1); }
-	button:not(.primary) { color: #111216; background: rgba(20, 24, 40, 0.06); }
+	button:not(.primary) { color: #111216; border-color: rgba(98, 70, 234, 0.38); }
+	button.primary, button.primary:hover { background: #6246ea; }
 }
 button:focus-visible { outline: 2px solid #9580f2; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }

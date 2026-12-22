@@ -113,9 +113,7 @@
 			<Logo height={24} />
 			{#if me}<span class="faint">{me.username}</span>{/if}
 		</div>
-		<button class="btn ghost small" onclick={() => browser.runtime.openOptionsPage()}
-			>Settings</button
-		>
+		<button class="btn small" onclick={() => browser.runtime.openOptionsPage()}>Settings</button>
 	</header>
 
 	{#if connected === false}
@@ -131,7 +129,7 @@
 		<section class="card now" data-testid="now">
 			{#if m && !searching}
 				<div class="line">
-					<span class="faint small-caps">
+					<span class="faint state">
 						{view?.state === 'logged'
 							? 'Logged'
 							: view?.state === 'seen'
@@ -169,7 +167,7 @@
 							onclick={() => act({ type: 'confirm', tab: tab! })}>Log</button
 						>
 					{/if}
-					<button class="btn ghost" onclick={openSearch}>Not this</button>
+					<button class="btn" onclick={openSearch}>Not this</button>
 				</div>
 			{:else if searching || view?.state === 'unknown'}
 				<h2>What are you watching?</h2>
@@ -230,7 +228,7 @@
 								)
 							: ''}</button
 					>
-					{#if m}<button class="btn ghost" onclick={() => (searching = false)}>Back</button>{/if}
+					{#if m}<button class="btn" onclick={() => (searching = false)}>Back</button>{/if}
 				</div>
 				<p class="faint hint">{NAME} remembers your answer for {view?.domain ?? 'this site'}.</p>
 			{:else}
@@ -274,7 +272,7 @@
 								>Retry</button
 							>
 							<button
-								class="btn ghost small danger"
+								class="btn small danger"
 								onclick={() => onQueue({ type: 'discard', id: f.id })}>Discard</button
 							>
 						</span>
@@ -313,11 +311,6 @@
 		font-size: 12px;
 	}
 
-	.small {
-		padding: 6px 10px;
-		font-size: 12px;
-	}
-
 	.empty {
 		display: flex;
 		flex-direction: column;
@@ -334,7 +327,7 @@
 	.problem {
 		margin: 0;
 		padding: 8px 12px;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		background: color-mix(in srgb, var(--bad) 16%, transparent);
 		color: var(--bad);
 		font-size: 13px;
@@ -356,18 +349,16 @@
 		gap: 8px;
 	}
 
-	.small-caps {
+	.state {
 		font-size: 12px;
-		font-weight: 650;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
+		font-weight: 600;
 	}
 
 	.bar {
 		height: 4px;
 		margin-top: 10px;
 		border-radius: 4px;
-		background: var(--bg-elev-2);
+		background: color-mix(in srgb, var(--text) 14%, transparent);
 		overflow: hidden;
 	}
 
@@ -416,7 +407,7 @@
 		gap: 2px;
 		padding: 8px 10px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		background: var(--bg-elev-2);
 		color: var(--text);
 		font: inherit;
@@ -440,8 +431,8 @@
 		margin-top: 10px;
 	}
 
-	.hint {
-		margin: 8px 0 0;
+	.now .hint {
+		margin: 12px 0 0;
 		font-size: 12px;
 	}
 

@@ -36,7 +36,7 @@ const OCI_STATUS: &str = "https://ocistatus.oraclecloud.com/api/v2/status.json";
 /// The services Frog reads from, with an address on each that needs no key.
 /// One that wants a key answers this address with 400 or 401, which still
 /// says it is there (`judge`): only no answer, or a 5xx, is down.
-pub const PROBES: [(&str, &str); 9] = [
+pub const PROBES: [(&str, &str); 10] = [
     ("TMDB", "https://api.themoviedb.org/3/configuration"),
     ("AniList", "https://graphql.anilist.co"),
     ("TVmaze", "https://api.tvmaze.com/shows/1"),
@@ -48,12 +48,17 @@ pub const PROBES: [(&str, &str); 9] = [
         "Wikidata",
         "https://www.wikidata.org/w/api.php?action=query&meta=siteinfo&format=json",
     ),
+    // Which chapters a manga's volumes hold.
+    (
+        "Wikipedia",
+        "https://en.wikipedia.org/w/api.php?action=query&meta=siteinfo&format=json",
+    ),
     // Books' first source, when the instance has its key.
     ("Hardcover", "https://api.hardcover.app/v1/graphql"),
     // Scores from other sites.
     ("MDBList", "https://api.mdblist.com/"),
-    // Title logos where TMDB has none.
-    ("fanart.tv", "https://webservice.fanart.tv/v3/movies/603"),
+    // Comics, when the instance has its key.
+    ("Metron", "https://metron.cloud/api/"),
     // Sign-up's check that a person is signing up.
     (
         "Cloudflare Turnstile",

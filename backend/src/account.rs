@@ -110,7 +110,7 @@ pub async fn end_session(pool: &SqlitePool, user_id: i64, prefix: &str) -> AppRe
 pub enum ProfileField<'a> {
     DisplayName(Option<&'a str>),
     Bio(Option<&'a str>),
-    /// The column's strip ("x% y%").
+    /// The banner's first position ("x% y%").
     BannerPosition(Option<&'a str>),
     /// The band shown across the top ("x% y%").
     BannerTopPosition(Option<&'a str>),
@@ -118,8 +118,6 @@ pub enum ProfileField<'a> {
     /// A colour and its shade, both names from `profiles::COLOURS`.
     Colour(Option<&'a str>, Option<&'a str>),
     Shade(&'a str),
-    /// "classic" or "vertical", from `profiles::LAYOUTS`.
-    BannerLayout(Option<&'a str>),
     /// "short", "tall" or "full", from `profiles::HEIGHTS`.
     BannerHeight(Option<&'a str>),
 }
@@ -150,9 +148,6 @@ pub async fn set_profile_field(
         }
         ProfileField::Shade(shade) => {
             sqlx::query("UPDATE app_user SET profile_shade = ? WHERE id = ?").bind(shade)
-        }
-        ProfileField::BannerLayout(layout) => {
-            sqlx::query("UPDATE app_user SET banner_layout = ? WHERE id = ?").bind(layout)
         }
         ProfileField::BannerHeight(height) => {
             sqlx::query("UPDATE app_user SET banner_height = ? WHERE id = ?").bind(height)

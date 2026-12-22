@@ -34,7 +34,9 @@
 		type LibraryItem,
 		type SearchItem,
 		type Shelf,
-		type ShelfRules as Rules
+		type ShelfRules as Rules,
+		StepWord,
+		byPage
 	} from '#lib/types';
 	import { uniqueBy } from '#lib/unique';
 
@@ -115,7 +117,11 @@
 		const parts = [KIND_LABEL[next.kind]];
 		if (next.kind === 'movie') parts.push(runtime(length?.left || next.runtime));
 		else if (isReading(next.kind)) {
-			if (next.entry) parts.push(`Chapter ${next.watched_episodes + 1} next`);
+			if (next.entry && byPage(next)) {
+				if (next.watched_episodes) parts.push(`Page ${next.watched_episodes}`);
+			} else if (next.entry) {
+				parts.push(`${StepWord(next.kind)} ${next.watched_episodes + 1} next`);
+			}
 		} else {
 			const at = next.next_episode;
 			if (at) parts.push(`Next ${episodeCode(at.season, at.episode)}`);
@@ -166,7 +172,7 @@
 		const run = entry?.run;
 		if (!entry || !run) return null;
 		return {
-			word: reading ? 'Read' : 'Seen',
+			word: byPage(item) ? 'Update page' : reading ? 'Read' : 'Seen',
 			label: entry.label,
 			run: async () => {
 				await run();
@@ -505,7 +511,7 @@
 			<div class="about">
 				<div class="top">
 					{#if phone}
-						<a class="btn icon over" href="/shelves" aria-label="Shelves" title="Shelves">
+						<a class="btn icon tap" href="/shelves" aria-label="Shelves" title="Shelves">
 							<Icon name="chevron-left" size={18} />
 						</a>
 						<div class="top-tools">
@@ -516,7 +522,7 @@
 							{:else}
 								{#if shelf.kind !== 'smart' && items.length}
 									<button
-										class="btn icon over"
+										class="btn icon tap"
 										aria-label="Edit"
 										title="Edit"
 										onclick={() => (editing = true)}
@@ -525,7 +531,7 @@
 									</button>
 								{/if}
 								<button
-									class="btn icon over"
+									class="btn icon tap"
 									aria-label="Rename"
 									title="Rename"
 									onclick={startRename}
@@ -533,7 +539,7 @@
 									<Icon name="pencil" size={18} />
 								</button>
 								<button
-									class="btn icon over"
+									class="btn icon tap"
 									aria-label="Shelf options"
 									aria-haspopup="menu"
 									title="Options"
@@ -954,6 +960,14 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
+	}
+
+	/* A plain page's buttons: the ring at a finger's size, not the dark
+	   glass of a button over a picture, which a light theme drew as grey
+	   squares. */
+	.tap {
+		width: var(--tap);
+		min-height: var(--tap);
 	}
 
 	.top-tools {

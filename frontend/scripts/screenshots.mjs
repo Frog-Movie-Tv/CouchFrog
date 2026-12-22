@@ -62,7 +62,11 @@ function tmdbKey() {
 	const env = join(repo, '.env');
 	if (!existsSync(env)) return '';
 	for (const line of readFileSync(env, 'utf8').split(/\r?\n/)) {
-		if (line.startsWith('TMDB_API_KEY=')) return line.slice('TMDB_API_KEY='.length).trim();
+		if (line.startsWith('TMDB_API_KEY='))
+			return line
+				.slice('TMDB_API_KEY='.length)
+				.replace(/\s#.*$/, '')
+				.trim();
 	}
 	return '';
 }
@@ -209,7 +213,7 @@ async function seed() {
 	for (const entry of SEED.slice(0, 6)) picks.push(idOf(await titleApi(entry.kind, entry.id)));
 	await must('POST', '/api/shelves', { name: 'Comfort watches', kind: 'manual', title_ids: picks });
 
-	// A profile of its own: a colour, a banner standing up, pins and badges.
+	// A profile of its own: a colour, a banner, pins and badges.
 	const library = await (await must('GET', '/api/library?sort=rating&order=desc&limit=20')).json();
 	const backdrop = library.items.find((i) => i.backdrop_path)?.backdrop_path ?? '';
 	await must('PUT', '/api/account/profile', {
@@ -218,7 +222,6 @@ async function seed() {
 		bio: 'Sci-fi on Fridays, anime on Sundays, and always one more episode.',
 		profile_color: 'frog',
 		profile_shade: 'medium',
-		banner_layout: 'vertical',
 		banner_backdrop: backdrop,
 		pins: picks.slice(0, 4).map((title_id) => ({ title_id }))
 	});

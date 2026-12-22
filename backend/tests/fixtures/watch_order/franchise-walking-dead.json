@@ -1,0 +1,703 @@
+{
+  "seed": {
+    "kind": "tv",
+    "name": "The Walking Dead",
+    "tmdb": "tv/1402",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q110938096",
+      "tmdb": "tv/136248",
+      "types": [
+        "anthology series",
+        "television series",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q232737",
+          "tmdb": "tv/1402"
+        },
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q113554948",
+      "tmdb": "tv/226340",
+      "types": [
+        "web series",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q18844725",
+          "tmdb": "tv/62286"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q99429862"
+      ]
+    },
+    {
+      "qid": "Q113838713",
+      "tmdb": "tv/194583",
+      "types": [
+        "drama film",
+        "drama television series",
+        "zombie apocalyptic fiction",
+        "television series",
+        "horror fiction",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q116148366",
+      "tmdb": "tv/211684",
+      "types": [
+        "zombie apocalyptic fiction",
+        "television series",
+        "horror fiction",
+        "horror television series",
+        "zombie apocalyptic television program"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q116873394",
+      "tmdb": "tv/206586",
+      "types": [
+        "drama film",
+        "zombie apocalyptic fiction",
+        "television series",
+        "horror fiction",
+        "horror television series",
+        "zombie apocalyptic television program"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q232737",
+          "tmdb": "tv/1402"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q18844725",
+      "tmdb": "tv/62286",
+      "types": [
+        "spin-off",
+        "drama television series",
+        "television series",
+        "horror television series",
+        "lgbt-related television series",
+        "post-apocalyptic television series",
+        "zombie apocalyptic television program"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q232737",
+          "tmdb": "tv/1402"
+        },
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q99429862"
+      ]
+    },
+    {
+      "qid": "Q232737",
+      "tmdb": "tv/1402",
+      "types": [
+        "drama television series",
+        "television series",
+        "horror television series",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [
+        {
+          "qid": "Q1030478",
+          "tmdb": null
+        },
+        {
+          "qid": "Q18844725",
+          "tmdb": "tv/62286"
+        },
+        {
+          "qid": "Q23892586",
+          "tmdb": "movie/281655"
+        },
+        {
+          "qid": "Q110938096",
+          "tmdb": "tv/136248"
+        },
+        {
+          "qid": "Q113554948",
+          "tmdb": "tv/226340"
+        },
+        {
+          "qid": "Q116873394",
+          "tmdb": "tv/206586"
+        }
+      ],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q113137726"
+      ]
+    },
+    {
+      "qid": "Q23892586",
+      "tmdb": "movie/281655",
+      "types": [
+        "film",
+        "pornographic film",
+        "pornographic parody film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q232737",
+          "tmdb": "tv/1402"
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [],
+      "universes": []
+    },
+    {
+      "qid": "Q39370",
+      "tmdb": "tv/42021",
+      "types": [
+        "talk show",
+        "television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q99429862"
+      ]
+    },
+    {
+      "qid": "Q48743920",
+      "tmdb": "tv/233436",
+      "types": [
+        "web series",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [],
+      "derivatives": [],
+      "series": [
+        "Q232737"
+      ],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q99429862"
+      ]
+    },
+    {
+      "qid": "Q77422787",
+      "tmdb": "tv/94305",
+      "types": [
+        "drama television series",
+        "television series",
+        "post-apocalyptic television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q232737",
+          "tmdb": "tv/1402"
+        },
+        {
+          "qid": "Q340181",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q3177580"
+      ],
+      "universes": [
+        "Q99429862"
+      ]
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/281655": {
+      "kind": "movie",
+      "tmdb_id": 281655,
+      "name": "The Walking Dead: A Hardcore Parody",
+      "date": "2013-07-03",
+      "poster_path": "/t9dvk0PLSjGBEoMmq35lEtvou5b.jpg",
+      "characters": [
+        "michonne",
+        "andrea",
+        "lori",
+        "purple haired big boob orgy zombie",
+        "blonde rv zombie slut",
+        "hospital dick sucking zombie",
+        "brunette big boob orgy zombie",
+        "sophia|zombie sophia"
+      ],
+      "keywords": [
+        "porn parody"
+      ],
+      "listable": false,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/136248": {
+      "kind": "tv",
+      "tmdb_id": 136248,
+      "name": "Tales of the Walking Dead",
+      "date": "2022-08-14",
+      "poster_path": "/zRMUHvTgQ79zteQafNI46Nd9XFm.jpg",
+      "characters": [
+        "evie",
+        "joe",
+        "blair crawford",
+        "gina",
+        "dee",
+        "eric",
+        "idalia",
+        "davon"
+      ],
+      "keywords": [
+        "anthology",
+        "apocalypse",
+        "zombie",
+        "spin off",
+        "based on graphic novel",
+        "zombie apocalypse",
+        "horror"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/1402": {
+      "kind": "tv",
+      "tmdb_id": 1402,
+      "name": "The Walking Dead",
+      "date": "2010-10-31",
+      "poster_path": "/ng3cMtxYKt1OSQYqFlnKWnVsqNO.jpg",
+      "characters": [
+        "maggie greene",
+        "daryl dixon",
+        "negan smith",
+        "carol peletier",
+        "rosita espinosa",
+        "gabriel stokes",
+        "aaron",
+        "eugene porter",
+        "michonne hawthorne",
+        "rick grimes",
+        "carl grimes",
+        "glenn rhee",
+        "ezekiel sutton",
+        "tara chambler",
+        "jerry",
+        "sasha williams",
+        "morgan jones",
+        "beth greene",
+        "alden",
+        "yumiko okumura",
+        "magna",
+        "enid",
+        "judith grimes",
+        "lydia"
+      ],
+      "keywords": [
+        "post-apocalyptic future",
+        "gore",
+        "undead",
+        "survival",
+        "zombie",
+        "based on graphic novel",
+        "horror"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/194583": {
+      "kind": "tv",
+      "tmdb_id": 194583,
+      "name": "The Walking Dead: Dead City",
+      "date": "2023-06-18",
+      "poster_path": "/wq3vuQzQgbS83zX3malAFWMsSwX.jpg",
+      "characters": [
+        "maggie rhee",
+        "negan",
+        "luis",
+        "hershel rhee",
+        "renata",
+        "dillard",
+        "the croat",
+        "perlie armstrong",
+        "ginny",
+        "the dama",
+        "lucia narvaez",
+        "titicaca",
+        "benjamin pierce",
+        "cockenspiel",
+        "tommaso",
+        "amaia",
+        "yvette",
+        "solmari",
+        "linus",
+        "fabian",
+        "nina",
+        "bruegel"
+      ],
+      "keywords": [
+        "post-apocalyptic future",
+        "survival",
+        "zombie",
+        "spin off",
+        "based on graphic novel",
+        "manhattan, new york city"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/206586": {
+      "kind": "tv",
+      "tmdb_id": 206586,
+      "name": "The Walking Dead: The Ones Who Live",
+      "date": "2024-02-25",
+      "poster_path": "/ywbacot78IuNhGW4uVZPxxxVTkm.jpg",
+      "characters": [
+        "rick grimes",
+        "michonne",
+        "jadis stokes",
+        "major general johnathan beale",
+        "pearl thorne"
+      ],
+      "keywords": [
+        "spin off",
+        "based on graphic novel",
+        "military",
+        "zombie apocalypse",
+        "depressed",
+        "horror",
+        "cliche",
+        "compassionate"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/211684": {
+      "kind": "tv",
+      "tmdb_id": 211684,
+      "name": "The Walking Dead: Daryl Dixon",
+      "date": "2023-09-10",
+      "poster_path": "/sP5QdW9FN18XWcA4ROz3MPAQBTx.jpg",
+      "characters": [
+        "daryl dixon",
+        "carol peletier",
+        "antonio",
+        "federico",
+        "paz",
+        "roberto",
+        "justina",
+        "stephane codron",
+        "isabelle carriere",
+        "laurent",
+        "sylvie",
+        "marion genet",
+        "fallou boukar",
+        "losang",
+        "henri lafleur",
+        "quinn",
+        "mort vivant dans la douve",
+        "emile",
+        "jacinta",
+        "sergio",
+        "marga",
+        "anna valery",
+        "ash patel",
+        "sabine"
+      ],
+      "keywords": [
+        "europe",
+        "future",
+        "zombie",
+        "spin off",
+        "based on graphic novel",
+        "zombie apocalypse"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/226340": {
+      "kind": "tv",
+      "tmdb_id": 226340,
+      "name": "Fear the Walking Dead: Dead in the Water",
+      "date": "2022-04-10",
+      "poster_path": "/kayTdmzIZli4S0njuQjhI8i5clf.jpg",
+      "characters": [
+        "jason riley",
+        "pierce",
+        "winokur",
+        "ginger",
+        "captain renwick",
+        "lieutenant alvarez",
+        "middlebrook",
+        "bacon",
+        "park"
+      ],
+      "keywords": [
+        "submarine",
+        "survival",
+        "zombie apocalypse",
+        "walking dead",
+        "horror"
+      ],
+      "listable": true,
+      "short": true,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/233436": {
+      "kind": "tv",
+      "tmdb_id": 233436,
+      "name": "The Walking Dead: Red Machete",
+      "date": "2017-10-22",
+      "poster_path": "/8gILQcNOrMFNzKqN307vih44G7a.jpg",
+      "characters": [
+        "mandy",
+        "david",
+        "alyssa",
+        "derek",
+        "joe",
+        "tony"
+      ],
+      "keywords": [
+        "zombie",
+        "walking dead",
+        "web series",
+        "webisode",
+        "horror"
+      ],
+      "listable": false,
+      "short": true,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/42021": {
+      "kind": "tv",
+      "tmdb_id": 42021,
+      "name": "Talking Dead",
+      "date": "2011-10-16",
+      "poster_path": "/wEsDfVvYNsAgmJeynSQGuLKyhcJ.jpg",
+      "characters": [
+        "self host"
+      ],
+      "keywords": [
+        "after show"
+      ],
+      "listable": false,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/62286": {
+      "kind": "tv",
+      "tmdb_id": 62286,
+      "name": "Fear the Walking Dead",
+      "date": "2015-08-23",
+      "poster_path": "/eKt4ELpQZUKGZCKIDobEbwHwk3I.jpg",
+      "characters": [
+        "morgan jones",
+        "madison clark",
+        "victor strand",
+        "luciana galvez",
+        "dwight",
+        "grace mukherjee",
+        "sherry",
+        "troy otto",
+        "alicia clark",
+        "daniel salazar",
+        "june",
+        "charlie",
+        "nick clark",
+        "althea szewczyk przygocki",
+        "john dorie",
+        "sarah rabinowitz",
+        "travis manawa",
+        "ofelia salazar",
+        "wes",
+        "chris manawa",
+        "jeremiah otto",
+        "wendell rabinowitz",
+        "jake otto"
+      ],
+      "keywords": [
+        "surreal",
+        "post-apocalyptic future",
+        "survival",
+        "spin off",
+        "based on graphic novel",
+        "death",
+        "zombie apocalypse",
+        "survive",
+        "horror"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/94305": {
+      "kind": "tv",
+      "tmdb_id": 94305,
+      "name": "The Walking Dead: World Beyond",
+      "date": "2020-10-04",
+      "poster_path": "/6HanIV2hTLE2w7A5bI1KJb3bTL7.jpg",
+      "characters": [
+        "iris bennett",
+        "hope bennett",
+        "silas plaskett",
+        "elton ortiz",
+        "felix carlucci",
+        "huck mallick",
+        "leopold bennett",
+        "lyla bellshaw",
+        "elizabeth kublek",
+        "percy",
+        "will campbell",
+        "jadis stokes",
+        "dennis graham",
+        "frank newton",
+        "indira",
+        "asha",
+        "diane pierce",
+        "ellis",
+        "brody",
+        "robin",
+        "mason beale",
+        "barca",
+        "kari bennett"
+      ],
+      "keywords": [
+        "post-apocalyptic future",
+        "gore",
+        "undead",
+        "survival",
+        "zombie",
+        "spin off",
+        "based on graphic novel",
+        "horror",
+        "depressing",
+        "cliche",
+        "embarrassed",
+        "pretentious"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

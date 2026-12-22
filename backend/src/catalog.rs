@@ -50,6 +50,11 @@ pub enum ExternalId {
     /// A Hardcover book, by its id: a book's provider when this Frog has
     /// Hardcover's key and found it there.
     Hardcover(i64),
+    /// A comic Hardcover keeps as a series of volumes and Metron lacks
+    /// (Tintin), by the series' id: `hardcover`'s too, keyed `series/4794`.
+    HardcoverSeries(i64),
+    /// A comic series on Metron, by its id: every comic's provider.
+    Metron(i64),
     /// An ISBN-13, for finding a book an import names that way.
     Isbn(String),
 }
@@ -68,7 +73,8 @@ impl ExternalId {
             ExternalId::AniList(_) => "anilist",
             ExternalId::Imdb(_) => "imdb",
             ExternalId::OpenLibrary(_) => "openlibrary",
-            ExternalId::Hardcover(_) => "hardcover",
+            ExternalId::Hardcover(_) | ExternalId::HardcoverSeries(_) => "hardcover",
+            ExternalId::Metron(_) => "metron",
             ExternalId::Isbn(_) => "isbn",
         }
     }
@@ -81,6 +87,8 @@ impl ExternalId {
             ExternalId::Imdb(id) => id.clone(),
             ExternalId::OpenLibrary(id) => format!("OL{id}W"),
             ExternalId::Hardcover(id) => id.to_string(),
+            ExternalId::HardcoverSeries(id) => format!("series/{id}"),
+            ExternalId::Metron(id) => id.to_string(),
             ExternalId::Isbn(isbn) => isbn.clone(),
         }
     }
@@ -105,7 +113,16 @@ impl ExternalId {
                     .ok()
                     .filter(|n: &i64| *n > 0)?,
             )),
+            "hardcover" if key.starts_with("series/") => Some(ExternalId::HardcoverSeries(
+                key.strip_prefix("series/")?
+                    .parse()
+                    .ok()
+                    .filter(|n: &i64| *n > 0)?,
+            )),
             "hardcover" => Some(ExternalId::Hardcover(
+                key.parse().ok().filter(|n: &i64| *n > 0)?,
+            )),
+            "metron" => Some(ExternalId::Metron(
                 key.parse().ok().filter(|n: &i64| *n > 0)?,
             )),
             "isbn" => crate::openlibrary::isbn13(key).map(ExternalId::Isbn),
@@ -136,8 +153,14 @@ pub struct Externals {
     /// Hardcover's books, by their id.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hardcover: Vec<i64>,
+    /// Hardcover's comic series, by their id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hardcover_series: Vec<i64>,
+    /// Metron's comic series, by their id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub metron: Vec<i64>,
     /// The provider the metadata comes from: "tmdb", "anilist",
-    /// "openlibrary", "hardcover", or none.
+    /// "openlibrary", "hardcover", "metron", or none.
     pub primary: Option<&'static str>,
 }
 
@@ -168,6 +191,12 @@ impl Externals {
             ExternalId::OpenLibrary(_) => {}
             ExternalId::Hardcover(id) if !self.hardcover.contains(&id) => self.hardcover.push(id),
             ExternalId::Hardcover(_) => {}
+            ExternalId::HardcoverSeries(id) if !self.hardcover_series.contains(&id) => {
+                self.hardcover_series.push(id)
+            }
+            ExternalId::HardcoverSeries(_) => {}
+            ExternalId::Metron(id) if !self.metron.contains(&id) => self.metron.push(id),
+            ExternalId::Metron(_) => {}
             // Only for finding a book; nothing shows them.
             ExternalId::Isbn(_) => {}
         }
@@ -337,6 +366,17 @@ pub struct TitleRow {
     pub pages: Option<i64>,
 }
 
+impl TitleRow {
+    /// How many steps there are to it: episodes, chapters, issues, or for a
+    /// book whose chapters nobody counted its pages (`READ_TOTAL`).
+    pub fn read_total(&self) -> i64 {
+        self.episode_count
+            .filter(|n| *n > 0)
+            .or(self.pages)
+            .unwrap_or(0)
+    }
+}
+
 /// The columns of `TitleRow`, for queries that read titles with `t` as the
 /// title's alias.
 pub const TITLE_COLUMNS: &str = "t.id, t.kind, t.name, t.overview, t.poster_path, t.backdrop_path,
@@ -373,8 +413,9 @@ pub async fn ensure(state: &AppState, id: &ExternalId) -> AppResult<(i64, Value)
         ExternalId::AniList(media_id) => ensure_anilist(state, *media_id).await,
         ExternalId::OpenLibrary(work) => ensure_openlibrary(state, *work).await,
         ExternalId::Hardcover(book) => ensure_hardcover(state, *book).await,
+        ExternalId::HardcoverSeries(_) | ExternalId::Metron(_) => ensure_comic(state, id).await,
         ExternalId::Imdb(_) | ExternalId::Isbn(_) => Err(AppError::BadRequest(format!(
-            "{} reads titles from TMDB, AniList, Open Library or Hardcover.",
+            "{} reads titles from TMDB, AniList, Open Library, Hardcover or Metron.",
             crate::brand::NAME
         ))),
     }
@@ -621,6 +662,16 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
             return Ok((title_id, detail));
         }
     }
+    // A manga's volume is its manga: opened, added or imported, it is read
+    // there, volume by volume (`volumes::tick`).
+    if existing.is_none() {
+        let drawn = detail["comic"].as_bool() == Some(true);
+        let name = detail["name"].as_str().unwrap_or("");
+        if let Some(manga) = crate::volumes::manga_of_book(pool, name, drawn).await? {
+            let row = get_title(pool, manga).await?;
+            return Ok((manga, kept_detail(&row)));
+        }
+    }
     // A book Hardcover merged into another is that other one.
     let id = match detail["id"].as_i64() {
         Some(other) if other != book => ExternalId::Hardcover(other),
@@ -641,7 +692,13 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
             return Ok((title_id, detail));
         }
     }
-    let core = TitleCore::from_detail("book", &detail)
+    // A graphic novel is a comic, unless Frog has kept it as a book already.
+    let kind = match find_exact(pool, &id).await? {
+        Some(kept) => get_title(pool, kept).await?.kind,
+        None if detail["comic"].as_bool() == Some(true) => "comic".to_string(),
+        None => "book".to_string(),
+    };
+    let core = TitleCore::from_detail(&kind, &detail)
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("Hardcover gave a book no name")))?;
     let title_id = keep(state, &id, &core, &detail).await?;
     if id != asked {
@@ -657,6 +714,51 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
     }
     drop(conn);
     open_library_twin(state, title_id, isbns);
+    Ok((title_id, detail))
+}
+
+/// A comic series, Metron's or one Hardcover holds whole, in TMDB's shape
+/// (`metron::detail`, `hardcover::comic_detail`): its issues or volumes are
+/// its chapters. Its source out of reach, a comic Frog has opens with what
+/// it kept.
+async fn ensure_comic(state: &AppState, asked: &ExternalId) -> AppResult<(i64, Value)> {
+    let pool = &state.pool;
+    // A series that carries an older one on is that comic (`metron::index`).
+    let run = match asked {
+        ExternalId::Metron(id) => crate::metron::index::run(pool, *id).await?,
+        _ => Vec::new(),
+    };
+    let first = run.first().map(|id| ExternalId::Metron(*id));
+    let asked = first.as_ref().unwrap_or(asked);
+    let existing = find_exact(pool, asked).await?;
+    let asking = match asked {
+        ExternalId::HardcoverSeries(id) => crate::hardcover::comic_detail(state, *id).await,
+        ExternalId::Metron(id) => crate::metron::detail(state, *id).await,
+        _ => Err(AppError::BadRequest("not a comic's id".into())),
+    };
+    let detail = match asking {
+        Ok(detail) => detail,
+        Err(e) => {
+            let Some(title_id) = existing else {
+                return Err(e);
+            };
+            if matches!(e, AppError::NotFound(_)) {
+                mark_gone(pool, asked).await?;
+            }
+            tracing::debug!(id = asked.key(), error = %e, "comic unavailable; using what is kept");
+            let row = get_title(pool, title_id).await?;
+            return Ok((title_id, kept_detail(&row)));
+        }
+    };
+    let core = TitleCore::from_detail("comic", &detail)
+        .ok_or_else(|| AppError::Other(anyhow::anyhow!("a comic came with no name")))?;
+    let title_id = keep(state, asked, &core, &detail).await?;
+    let mut conn = pool.acquire().await?;
+    for part in run.iter().skip(1) {
+        if let Err(e) = link(&mut conn, title_id, &ExternalId::Metron(*part), false).await {
+            tracing::debug!(title_id, part, error = %e, "a comic's later series not linked");
+        }
+    }
     Ok((title_id, detail))
 }
 
@@ -692,12 +794,34 @@ fn open_library_twin(state: &AppState, title_id: i64, isbns: Vec<String>) {
     });
 }
 
-/// The most chapters a book's count may say.
+/// The most chapters a book's count may say, and the most pages.
 pub const MAX_CHAPTERS: i64 = 2_000;
+pub const MAX_PAGES: i64 = 20_000;
 
-/// How many chapters a book has, as a reader counted them. Open Library
-/// does not know, so whoever reads it first says, and anyone may correct
-/// it; `None` forgets the count. Only for books.
+/// Pages a chapter counts as where one of the two is not known.
+pub const PAGES_A_CHAPTER: i64 = 12;
+
+/// Whether a title `t` is a book read by the page: nobody has counted its
+/// chapters. SQL, for the queries that read progress.
+pub const BY_PAGE: &str = "(t.kind = 'book' AND COALESCE(t.episode_count, 0) = 0)";
+
+/// How far a title `t` that is read goes: its chapters or issues, else its
+/// pages.
+pub const READ_TOTAL: &str = "COALESCE(NULLIF(t.episode_count, 0), NULLIF(t.pages, 0))";
+
+/// How many pages one step in a title `t` is, so books read by the chapter
+/// and by the page add up in Stats. 1 for anything but a book by chapters.
+pub const PAGES_EACH: &str =
+    "(CASE WHEN t.kind <> 'book' OR COALESCE(t.episode_count, 0) = 0 THEN 1.0
+         WHEN t.pages > 0 THEN 1.0 * t.pages / t.episode_count ELSE 12.0 END)";
+
+/// How many chapters a book has, as a reader counted them. No source
+/// knows, so whoever reads it first says, and anyone may correct it;
+/// `None` forgets the count. Only for books.
+///
+/// A book with its chapters counted is read by the chapter, any other by
+/// the page, so the first count and the last taken away turn everyone's
+/// place in it from one into the other.
 pub async fn set_chapters(
     pool: &SqlitePool,
     title_id: i64,
@@ -709,15 +833,167 @@ pub async fn set_chapters(
             "A book has at most {MAX_CHAPTERS} chapters here."
         )));
     }
-    let done = sqlx::query("UPDATE title SET episode_count = ? WHERE id = ? AND kind = 'book'")
+    let mut tx = pool.begin().await?;
+    let book: Option<(Option<i64>, Option<i64>)> =
+        sqlx::query_as("SELECT episode_count, pages FROM title WHERE id = ? AND kind = 'book'")
+            .bind(title_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((before, pages)) = book else {
+        return Err(AppError::BadRequest(
+            "Only a book's chapters are counted by hand.".into(),
+        ));
+    };
+    sqlx::query("UPDATE title SET episode_count = ? WHERE id = ?")
         .bind(chapters)
+        .bind(title_id)
+        .execute(&mut *tx)
+        .await?;
+    if let Some(by) = step_change(
+        before.filter(|n| *n > 0),
+        chapters,
+        pages.filter(|n| *n > 0),
+    ) {
+        rescale(&mut tx, title_id, by).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Turn everyone's place in a book into the same place where one step is
+/// `by` of what it was: from chapters to pages, or to an edition of another
+/// length.
+async fn rescale(conn: &mut SqliteConnection, title_id: i64, by: f64) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE library_entry SET progress = CAST(ROUND(progress * ?1) AS INTEGER)
+          WHERE title_id = ?2 AND progress > 0",
+    )
+    .bind(by)
+    .bind(title_id)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "UPDATE chapter_read
+            SET chapter = MAX(1, CAST(ROUND(chapter * ?1) AS INTEGER)),
+                span = MAX(1, CAST(ROUND(chapter * ?1) AS INTEGER)
+                              - CAST(ROUND((chapter - span) * ?1) AS INTEGER))
+          WHERE title_id = ?2",
+    )
+    .bind(by)
+    .bind(title_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Books Open Library still describes that were not looked up at Hardcover
+/// lately, as (id, name).
+pub async fn open_library_books(pool: &SqlitePool, most: i64) -> AppResult<Vec<(i64, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT t.id, t.name FROM title t
+           JOIN title_external x ON x.title_id = t.id AND x.is_primary = 1
+          WHERE t.kind = 'book' AND t.merged_into IS NULL AND x.provider = 'openlibrary'
+            AND NOT EXISTS (SELECT 1 FROM tmdb_cache c
+                             WHERE c.cache_key = ? || t.id AND c.expires_at > ?)
+          ORDER BY t.id LIMIT ?",
+    )
+    .bind(crate::hardcover::LOOKED_UP)
+    .bind(Utc::now().stamp())
+    .bind(most)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Let Hardcover describe a book Open Library did. The title stays the same
+/// one and keeps Open Library's id beside it. A book read by the page keeps
+/// its readers at the same place in Hardcover's edition. `false` when that
+/// Hardcover book is already another title here, which nothing joins unasked.
+pub async fn move_to_hardcover(
+    state: &AppState,
+    title_id: i64,
+    book: &ExternalId,
+) -> AppResult<bool> {
+    let ExternalId::Hardcover(asked) = book else {
+        return Ok(false);
+    };
+    let detail = crate::hardcover::detail(state, *asked).await?;
+    // A book Hardcover merged into another is that other one.
+    let id = ExternalId::Hardcover(detail["id"].as_i64().unwrap_or(*asked));
+    if find(&state.pool, &id)
+        .await?
+        .is_some_and(|other| other != title_id)
+    {
+        return Ok(false);
+    }
+    let pages = TitleCore::from_detail("book", &detail)
+        .and_then(|core| core.pages)
+        .filter(|n| *n > 0);
+    let mut tx = state.pool.begin().await?;
+    let (chapters, before): (Option<i64>, Option<i64>) =
+        sqlx::query_as("SELECT episode_count, pages FROM title WHERE id = ? AND kind = 'book'")
+            .bind(title_id)
+            .fetch_one(&mut *tx)
+            .await?;
+    let by_page = chapters.unwrap_or(0) == 0;
+    if let (true, Some(before), Some(after)) = (by_page, before.filter(|n| *n > 0), pages) {
+        if before != after {
+            rescale(&mut tx, title_id, after as f64 / before as f64).await?;
+        }
+    }
+    sqlx::query("UPDATE title SET pages = COALESCE(?, pages) WHERE id = ?")
+        .bind(pages)
+        .bind(title_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE title_external SET is_primary = 0 WHERE title_id = ?")
+        .bind(title_id)
+        .execute(&mut *tx)
+        .await?;
+    link(&mut tx, title_id, &id, false).await?;
+    sqlx::query(
+        "UPDATE title_external SET is_primary = 1
+          WHERE title_id = ? AND provider = ? AND external_id = ?",
+    )
+    .bind(title_id)
+    .bind(id.provider())
+    .bind(id.key())
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    ensure(state, &id).await?;
+    Ok(true)
+}
+
+/// What a place in a book is multiplied by when its chapters are counted
+/// for the first time (pages to chapters) or no longer (back to pages);
+/// `None` when it goes on in the same steps. Pure.
+fn step_change(before: Option<i64>, after: Option<i64>, pages: Option<i64>) -> Option<f64> {
+    let each = |chapters: i64| pages.map_or(PAGES_A_CHAPTER as f64, |p| p as f64 / chapters as f64);
+    match (before, after) {
+        (None, Some(n)) => Some(1.0 / each(n)),
+        (Some(n), None) => Some(each(n)),
+        _ => None,
+    }
+}
+
+/// How many pages a book has, for one that came without a length. The
+/// count is the same for everyone reading it; a source that knows better
+/// writes over it.
+pub async fn set_pages(pool: &SqlitePool, title_id: i64, pages: i64) -> AppResult<()> {
+    if !(1..=MAX_PAGES).contains(&pages) {
+        return Err(AppError::BadRequest(format!(
+            "A book has 1 to {MAX_PAGES} pages here."
+        )));
+    }
+    let done = sqlx::query("UPDATE title SET pages = ? WHERE id = ? AND kind = 'book'")
+        .bind(pages)
         .bind(title_id)
         .execute(pool)
         .await?
         .rows_affected();
     if done == 0 {
         return Err(AppError::BadRequest(
-            "Only a book's chapters are counted by hand.".into(),
+            "Only a book's pages are counted by hand.".into(),
         ));
     }
     Ok(())
@@ -1447,6 +1723,17 @@ pub async fn coming(pool: &SqlitePool, title_id: i64) -> AppResult<Option<Coming
         air_date,
         air_at,
     }))
+}
+
+/// Send a title's address to another's, for good: what accounts kept of it
+/// has been moved already.
+pub async fn merge_title(pool: &SqlitePool, from: i64, to: i64) -> AppResult<()> {
+    sqlx::query("UPDATE title SET merged_into = ? WHERE id = ? AND merged_into IS NULL")
+        .bind(to)
+        .bind(from)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// The title a merged one now points at, if it was merged.

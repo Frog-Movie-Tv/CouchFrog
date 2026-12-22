@@ -4,6 +4,8 @@ import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
 	VolumeSets,
+	Issue,
+	ComicUniverse,
 	FreshBadge,
 	TitleMerge,
 	Rewind,
@@ -560,7 +562,11 @@ export const api = {
 	keepers: (id: number) => get<Keepers>(`/api/t/${id}/keepers`),
 	episodeScores: (id: number) => get<{ seasons: ScoreSeason[] }>(`/api/t/${id}/episode-scores`),
 	/** Before anything is typed: films and shows, or `kind`'s own list. */
-	trending: (list: 'trending' | 'top' = 'trending', page = 1, kind?: 'manga' | 'books') =>
+	trending: (
+		list: 'trending' | 'top' = 'trending',
+		page = 1,
+		kind?: 'manga' | 'books' | 'comics'
+	) =>
 		get<{ results: SearchItem[]; next_page?: number | null }>(
 			`/api/discover/trending${qs({ list: list === 'top' ? 'top' : undefined, page: page > 1 ? page : undefined, kind })}`
 		),
@@ -571,7 +577,7 @@ export const api = {
 	/** Manga alone, asked beside `searchMore`: AniList answers well before
 	 *  the people and studios that request also waits for. */
 	searchManga: (q: string, signal?: AbortSignal) =>
-		get<{ manga: SearchItem[] }>(`/api/search/manga${qs({ q })}`, signal),
+		get<{ manga: SearchItem[]; pending?: boolean }>(`/api/search/manga${qs({ q })}`, signal),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
 	 *  Open Library is asked too. `pending` says more is on its way, and
@@ -582,12 +588,36 @@ export const api = {
 			`/api/search/books${qs({ q, kept: kept ? 1 : undefined })}`,
 			signal
 		),
-	/** Comics and graphic novels by name, from Hardcover: collected editions,
-	 *  a named series in reading order. `pending` while it is still asked. */
+	/** A comic's issues in reading order, or its `volumes` where it is a series
+	 *  of books; `pending` while it is asked. */
+	issues: (id: number) =>
+		get<{ issues: Issue[]; volumes?: boolean; pending?: boolean }>(`/api/t/${id}/issues`),
+
+	/** A comic's universe and its series in the order they began. */
+	comicUniverse: (id: number) =>
+		get<{ order: ComicUniverse | null; pending?: boolean }>(`/api/t/${id}/universe`),
+
+	/** Comics by name, from Metron: one card per series, its issues inside.
+	 *  `pending` while it is still asked. */
 	searchComics: (q: string, signal?: AbortSignal) =>
 		get<{ comics: SearchItem[]; pending?: boolean }>(`/api/search/comics${qs({ q })}`, signal),
 	/** A manga's collected volumes, one set per edition (Deluxe, Omnibus…). */
 	volumes: (id: number) => get<VolumeSets>(`/api/t/${id}/volumes`),
+	/** Follow a manga in one of its printings, or in its own volumes (0). */
+	followEdition: (id: number, edition: number) =>
+		send<{ edition: number }>('PUT', `/api/t/${id}/edition`, { edition }),
+	/**
+	 * Read up to the end of a volume of one printing (null for the one
+	 * followed), or from it on not read.
+	 * A manga not in the library goes in; `before` is what `unmark` puts
+	 * back, empty when it was not there.
+	 */
+	tickVolume: (id: number, edition: number | null, volume: number, read: boolean) =>
+		send<{ item: LibraryItem; before: EntryRecord[] }>('PUT', `/api/t/${id}/volume`, {
+			edition,
+			volume,
+			read
+		}),
 	studio: (id: number, page = 1) =>
 		get<StudioDetail>(`/api/studios/${id}${qs({ page: page > 1 ? page : undefined })}`),
 
@@ -748,14 +778,18 @@ export const api = {
 	rewind: (year?: number, month?: number) =>
 		get<Rewind>(`/api/stats/rewind${year ? `?year=${year}${month ? `&month=${month}` : ''}` : ''}`),
 	statsNarrow: (
-		half: 'watching' | 'manga' | 'books',
+		half: 'watching' | 'manga' | 'books' | 'comics',
 		ids: number[],
 		year?: number,
 		unit?: string
 	) => get<StatsNarrow>(`/api/stats/narrow${qs({ half, year, unit, ids: ids.join(',') })}`),
 	mangaStats: (year?: number) => get<MangaStats>(`/api/stats/manga${qs({ year })}`),
 	bookStats: (year?: number) => get<MangaStats>(`/api/stats/books${qs({ year })}`),
+	comicStats: (year?: number) => get<MangaStats>(`/api/stats/comics${qs({ year })}`),
 	/** How many chapters a book has, as its readers count them. */
+	/** How many pages a book has, for one that came without a length. */
+	setPages: (titleId: number, pages: number) =>
+		send<{ pages: number }>('PUT', `/api/t/${titleId}/pages`, { pages }),
 	setChapters: (titleId: number, chapters: number | null) =>
 		send<{ chapters: number | null }>('PUT', `/api/t/${titleId}/chapters`, { chapters }),
 	/** What a title was made from, and what was made from it. */
@@ -773,8 +807,10 @@ export const api = {
 		send<Adaptations>('DELETE', `/api/t/${titleId}/adaptations${qs({ provider, key })}`),
 
 	/** A title as a provider names it (`tv/1399`, `anilist/21`): opens it, and the answer carries Frog's id. */
-	titleAt: (kind: Kind | 'anilist' | 'openlibrary' | 'hardcover', id: number) =>
-		get<TitleDetail>(`/api/titles/${kind}/${id}`),
+	titleAt: (
+		kind: Kind | 'anilist' | 'openlibrary' | 'hardcover' | 'hardcover-series' | 'metron',
+		id: number
+	) => get<TitleDetail>(`/api/titles/${kind}/${id}`),
 	/** A title by Frog's id. Everything below goes by it too. */
 	title: (titleId: number) =>
 		get<TitleDetail>(`/api/t/${titleId}`).then((t) => {
@@ -841,10 +877,18 @@ export const api = {
 			}
 		),
 
-	setSeasonWatched: (titleId: number, season: number, watched: boolean, when?: WhenAnswer) =>
+	/** A season, or with `range` one AniList part of it, by TMDB's episode numbers. */
+	setSeasonWatched: (
+		titleId: number,
+		season: number,
+		watched: boolean,
+		when?: WhenAnswer,
+		range?: { from: number; to: number }
+	) =>
 		send<{ item: LibraryItem }>('POST', `/api/t/${titleId}/episodes/${season}/watch`, {
 			watched,
-			...when
+			...when,
+			...range
 		}),
 
 	setShowWatched: (titleId: number, watched: boolean, when?: WhenAnswer) =>
@@ -895,5 +939,9 @@ export async function frogId(t: TitleRef): Promise<number> {
 	if (t.anilist_id) return (await api.titleAt('anilist', t.anilist_id)).item.id;
 	if (t.openlibrary_id) return (await api.titleAt('openlibrary', t.openlibrary_id)).item.id;
 	if (t.hardcover_id) return (await api.titleAt('hardcover', t.hardcover_id)).item.id;
+	if (t.metron_id) return (await api.titleAt('metron', t.metron_id)).item.id;
+	if (t.hardcover_series_id) {
+		return (await api.titleAt('hardcover-series', t.hardcover_series_id)).item.id;
+	}
 	throw new Error('That title cannot be found.');
 }

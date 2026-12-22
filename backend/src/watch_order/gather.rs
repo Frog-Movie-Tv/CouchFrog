@@ -53,7 +53,7 @@ pub async fn gather(state: &AppState, title_id: i64) -> AppResult<Gathered> {
         },
         ..Gathered::default()
     };
-    if matches!(row.kind.as_str(), "manga" | "book") {
+    if matches!(row.kind.as_str(), "manga" | "book" | "comic") {
         return Ok(g);
     }
 

@@ -119,6 +119,18 @@ async fn graphql(State(sites): State<Sites>, Json(body): Json<Value>) -> Respons
         return Json(json!({ "data": { "search": { "results": { "hits": hits } } } }))
             .into_response();
     }
+    if query.contains("FrogEditions") {
+        let asked = vars["isbns"].to_string();
+        sites.heard("hardcover:editions".into());
+        let editions: Vec<Value> = asked
+            .contains("9781649377371")
+            .then(
+                || json!({ "book": { "id": 1001, "title": "Fourth Wing", "users_count": 90000 } }),
+            )
+            .into_iter()
+            .collect();
+        return Json(json!({ "data": { "editions": editions } })).into_response();
+    }
     let id = vars["id"].as_i64().unwrap_or(0);
     sites.heard(format!("hardcover:book:{id}"));
     let books: Vec<Value> = book_row(id).into_iter().collect();
@@ -160,6 +172,17 @@ async fn ol_work() -> Json<Value> {
     Json(json!({ "description": "From Open Library." }))
 }
 
+/// The editions of a work: Fourth Wing's in English.
+async fn ol_editions(State(sites): State<Sites>, Path(key): Path<String>) -> Json<Value> {
+    sites.heard(format!("openlibrary:editions:{key}"));
+    let isbns = if key == "OL29226517W" {
+        json!(["978-1-64937-737-1"])
+    } else {
+        json!([])
+    };
+    Json(json!({ "entries": [{ "isbn_13": isbns }] }))
+}
+
 async fn ol_isbn(State(sites): State<Sites>, Path(isbn): Path<String>) -> Response {
     sites.heard(format!("openlibrary:isbn:{isbn}"));
     if isbn == "9781649377371.json" {
@@ -194,6 +217,7 @@ impl Harness {
             .route("/graphql", post(graphql))
             .route("/search.json", get(ol_search))
             .route("/works/{key}", get(ol_work))
+            .route("/works/{key}/editions.json", get(ol_editions))
             .route("/isbn/{isbn}", get(ol_isbn))
             .route("/edition/7/cover.jpg", get(cover))
             .with_state(sites.clone());
@@ -218,12 +242,13 @@ impl Harness {
             secure_cookies: false,
             session_days: 7,
             anilist: None,
-            fanart: None,
+            metron: None,
             tvmaze_url: "http://127.0.0.1:9".into(),
             books: BookSources {
                 openlibrary_url: base.clone(),
                 covers_url: base.clone(),
                 wikidata_url: format!("{base}/sparql"),
+                wikipedia_url: "http://127.0.0.1:9".into(),
                 contact: None,
                 hardcover: Some(Hardcover {
                     token: "test-token".into(),
@@ -367,6 +392,79 @@ async fn a_book_kept_from_open_library_is_not_made_twice() {
     let (_, page) = h.get(&format!("/api/t/{id}")).await;
     assert_eq!(page["external"]["primary"], json!("openlibrary"), "{page}");
     assert_eq!(page["external"]["hardcover"], json!([1001]), "{page}");
+}
+
+#[tokio::test]
+async fn an_older_book_moves_to_hardcover_and_keeps_its_readers_place() {
+    let h = Harness::new().await;
+    let pool = &h.state.pool;
+    // Two books from Open Library: one Hardcover has, one it does not.
+    for (id, name, work) in [
+        (501, "Fourth Wing", "OL29226517W"),
+        (502, "Rollin", "OL77W"),
+    ] {
+        sqlx::query(
+            "INSERT INTO title (id, kind, name, pages, refreshed_at) VALUES (?, 'book', ?, 996, '')",
+        )
+        .bind(id)
+        .bind(name)
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO title_external (title_id, provider, external_id, is_primary, added_at)
+             VALUES (?, 'openlibrary', ?, 1, '')",
+        )
+        .bind(id)
+        .bind(work)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO app_user (id, username, password_hash, created_at) VALUES (9, 'reader', '', '')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO library_entry (user_id, title_id, status, progress, added_at, updated_at)
+         VALUES (9, 501, 'watching', 400, '', '')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+
+    assert_eq!(frog::older_books::move_due(&h.state).await, 2);
+    let primary = |id: i64| async move {
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT provider, external_id FROM title_external WHERE title_id = ? AND is_primary = 1",
+        )
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    };
+    assert_eq!(primary(501).await, [("hardcover".into(), "1001".into())]);
+    assert_eq!(primary(502).await, [("openlibrary".into(), "OL77W".into())]);
+    // Hardcover's edition is half as long: page 400 of 996 is 200 of 498.
+    let (pages, progress): (i64, i64) = sqlx::query_as(
+        "SELECT t.pages, l.progress FROM title t JOIN library_entry l ON l.title_id = t.id
+          WHERE t.id = 501 AND l.user_id = 9",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!((pages, progress), (498, 200));
+    // Open Library's id still opens it, and neither is asked about again.
+    let kept: Option<(i64,)> = sqlx::query_as(
+        "SELECT title_id FROM title_external WHERE provider = 'openlibrary' AND external_id = 'OL29226517W'",
+    )
+    .fetch_optional(pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, Some((501,)));
+    assert_eq!(frog::older_books::move_due(&h.state).await, 0);
 }
 
 #[tokio::test]

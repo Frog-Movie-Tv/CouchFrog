@@ -9,7 +9,8 @@
 
 	interface Props {
 		item: ActivityItem;
-		/** One line across, as Activity lists them: who and what, then the cover. */
+		/** One line across on a plain panel, as Activity lists them: who and
+		 *  what, then the cover. Its day stands over it, so it says none. */
 		row?: boolean;
 	}
 
@@ -45,23 +46,11 @@
 
 {#if row}
 	<a class="row" href={titleHref(item.title)}>
-		<span class="room" aria-hidden="true">
-			{#if poster}
-				<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
-			{:else if backdrop}
-				<img class="back blurred" src={backdrop} alt="" loading="lazy" decoding="async" />
-			{/if}
-			<span class="shade"></span>
-		</span>
-		<Avatar src={item.who.avatar} name={item.who.username} size={40} />
+		<Avatar src={item.who.avatar} name={item.who.username} size={36} />
 		<span class="words">
 			<span class="did">{name} {did}</span>
 			<strong class="title">{item.title.name}</strong>
-			<span class="foot">
-				{#if amount}<span>{amount} ·</span>{/if}
-				<span>{relativeDate(item.at)}</span>
-				{#if company}<span class="with">· {company}</span>{/if}
-			</span>
+			{#if company}<span class="with">{company}</span>{/if}
 		</span>
 		<span class="cover" aria-hidden="true">
 			{#if poster}<img src={poster} alt="" loading="lazy" decoding="async" />{/if}
@@ -70,10 +59,10 @@
 {:else}
 	<a class="card" href={titleHref(item.title)}>
 		<span class="room" aria-hidden="true">
-			{#if backdrop}
-				<img class="back" src={backdrop} alt="" loading="lazy" decoding="async" />
-			{:else if poster}
-				<img class="back blurred" src={poster} alt="" loading="lazy" decoding="async" />
+			<!-- Its colour, not its picture: a logo or a face read through the
+			     words, as the Activity page's rows never let it. -->
+			{#if poster || backdrop}
+				<img class="back blurred" src={poster ?? backdrop} alt="" loading="lazy" decoding="async" />
 			{/if}
 			<span class="shade"></span>
 		</span>
@@ -115,38 +104,32 @@
 		background: var(--bg-elev);
 		color: #fff;
 		text-decoration: none;
+		box-shadow: var(--lift);
 	}
 
-	/* A row is the title's own colour coming in from the right: its cover,
-	   blurred, under a shade that is dark at the words' side in every theme. */
+	/* A row is words on the page's own panel, nothing behind them: a page of
+	   covers' colours was hard to look at. Its day's panel draws the edges. */
 	.row {
-		position: relative;
-		isolation: isolate;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 14px;
 		min-width: 0;
-		min-height: 82px;
-		padding: 10px 14px;
-		overflow: hidden;
-		border: 1px solid var(--line);
-		border-radius: 18px;
-		background: rgb(18 19 26);
-		color: #fff;
+		min-height: 76px;
+		padding: 10px 16px;
+		color: var(--text);
 		text-decoration: none;
+		transition: background-color var(--fast) var(--ease);
 	}
 
-	.row .shade,
-	.row:hover .shade {
-		background: linear-gradient(
-			90deg,
-			rgb(18 19 26) 0%,
-			rgb(18 19 26 / 0.55) 55%,
-			rgb(18 19 26 / 0.12) 100%
-		);
+	.row:hover {
+		background: color-mix(in srgb, var(--text) 4%, transparent);
 	}
 
-	.row .back.blurred {
+	.row:focus-visible {
+		outline-offset: -3px;
+	}
+
+	.card .back.blurred {
 		filter: blur(32px) saturate(1.8);
 	}
 
@@ -155,38 +138,37 @@
 		text-shadow: none;
 	}
 
-	.did {
-		font-size: 0.8125rem;
+	.did,
+	.title,
+	.row .with {
 		line-height: 1.25;
-		color: rgb(255 255 255 / 0.76);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.did {
+		font-size: 0.8125rem;
+		color: var(--text-dim);
 	}
 
 	.title {
 		font-size: 0.9375rem;
 		font-weight: 600;
-		line-height: 1.25;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
-	.row .foot {
-		margin-top: 0;
+	.row .with {
 		font-size: 0.75rem;
-		line-height: 1.25;
-		color: rgb(255 255 255 / 0.6);
+		color: var(--text-faint);
 	}
 
 	.cover {
 		flex: none;
-		width: 40px;
-		height: 60px;
+		width: 38px;
+		height: 57px;
 		border-radius: 6px;
 		overflow: hidden;
-		background: rgb(255 255 255 / 0.08);
+		background: var(--bg-elev-2);
 	}
 
 	.cover img {

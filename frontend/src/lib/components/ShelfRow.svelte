@@ -3,7 +3,13 @@
 	import { statusLabel, type ShelfRules } from '#lib/types';
 
 	// The rules editor's own words for each choice.
-	const KINDS = { movie: 'Films', tv: 'Shows', manga: 'Manga', book: 'Books' } as const;
+	const KINDS = {
+		movie: 'Films',
+		tv: 'Shows',
+		manga: 'Manga',
+		book: 'Books',
+		comic: 'Comics'
+	} as const;
 	const PROGRESS = {
 		unstarted: 'Not started',
 		started: 'In progress',

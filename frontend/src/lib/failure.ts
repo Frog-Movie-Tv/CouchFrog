@@ -16,8 +16,14 @@ export interface Failure {
  * never shown here: it is written for the log, and on a detail page it reads
  * like a stack trace ("TMDB has nothing at /tv/…"). Only the kind of failure
  * decides what the page says; `missing` is the page's own wording for a 404.
+ * `source` is the site the page's details come from, or null where the page
+ * cannot tell which one it was.
  */
-export function failure(e: unknown, missing: { title: string; hint: string }): Failure {
+export function failure(
+	e: unknown,
+	missing: { title: string; hint: string },
+	source: string | null = 'TMDB'
+): Failure {
 	const status = e instanceof ApiError ? e.status : -1;
 	if (status === 404 || status === 400) {
 		return { missing: true, heading: 'Not found', ...missing };
@@ -34,7 +40,7 @@ export function failure(e: unknown, missing: { title: string; hint: string }): F
 		return {
 			missing: false,
 			heading: 'Something went wrong',
-			title: "TMDB isn't answering",
+			title: source ? `${source} isn't answering` : "The details can't be loaded",
 			hint: 'Try again in a minute.'
 		};
 	}
@@ -43,7 +49,7 @@ export function failure(e: unknown, missing: { title: string; hint: string }): F
 			missing: false,
 			heading: 'Unavailable',
 			title: "Details aren't available",
-			hint: `${NAME} isn't connected to TMDB yet.`
+			hint: source ? `${NAME} isn't connected to ${source} yet.` : 'Try again in a minute.'
 		};
 	}
 	return {

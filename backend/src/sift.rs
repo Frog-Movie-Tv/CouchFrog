@@ -304,6 +304,47 @@ pub fn books_named(items: &mut Vec<SearchItem>, term: &str) {
     items.retain(|i| i.in_library.is_some() || book_answers(i, &typed));
 }
 
+/// Hardcover forgives a misspelt name, and also answers one it does not
+/// know with books that share a word or two: "golden kamuy" listed samurai
+/// histories and "blue lock" unrelated anthologies. A book stays when each
+/// word typed (small words aside) is in its name, its authors' or its
+/// series', or near enough to one to be a slip ("the hobit"), the last one
+/// perhaps still being typed; and whatever is on the bookshelf.
+pub fn books_close(items: &mut Vec<SearchItem>, term: &str) {
+    let typed = text::words(term);
+    // A number ("harry potter 1") is a place in a series, rarely in a name.
+    let wanted: Vec<&String> = typed
+        .iter()
+        .filter(|w| !SMALL_WORDS.contains(&w.as_str()) && !w.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    items.retain(|i| {
+        if i.in_library.is_some() {
+            return true;
+        }
+        let mut named = text::words(&i.name);
+        for series in &i.series {
+            named.extend(text::words(&series.name));
+        }
+        let by: Vec<String> = i.authors.iter().flat_map(|a| text::words(a)).collect();
+        wanted.iter().enumerate().all(|(at, w)| {
+            let last = at + 1 == wanted.len();
+            let holds = |words: &[String]| {
+                words.iter().any(|s| {
+                    s == *w
+                        || (last && s.starts_with(w.as_str()))
+                        || crate::openlibrary::index::near(w, s)
+                })
+            };
+            // An initial answers only in the name: "x men" found books by
+            // Bandy X. Lee and Lara X. Lust.
+            holds(&named) || (w.chars().count() >= 3 && holds(&by))
+        })
+    });
+}
+
 /// Whether any book in a list answers the words typed (`book_answers`).
 /// When none does, the words are likely misspelt.
 pub fn any_book_answers(items: &[SearchItem], term: &str) -> bool {
@@ -328,8 +369,11 @@ mod tests {
             anilist_id: None,
             openlibrary_id: None,
             hardcover_id: None,
+            metron_id: None,
+            hardcover_series_id: None,
             authors: Vec::new(),
             left_out: None,
+            novel: false,
             around: false,
             series: Vec::new(),
             rank: None,
@@ -513,6 +557,40 @@ mod tests {
             ..read
         };
         assert!(!keep(&coverless, &typed("garden")));
+    }
+
+    #[test]
+    fn hardcovers_books_stay_only_near_the_words() {
+        let by = |name: &str, author: &str| SearchItem {
+            authors: vec![author.into()],
+            ..item("book", name)
+        };
+        let names = |books: &[SearchItem]| books.iter().map(|b| b.name.clone()).collect::<Vec<_>>();
+        let mut found = vec![
+            by("The Golden Kill", "Marc Olden"),
+            by(
+                "Samurai Wisdom Stories: Tales from the Golden Age of Bushido",
+                "Pascal Fauliot",
+            ),
+        ];
+        books_close(&mut found, "golden kamuy");
+        assert!(found.is_empty());
+        // A slip is still the book, and an author's name answers.
+        let mut found = vec![by("The Hobbit", "J.R.R. Tolkien"), by("Habits", "Someone")];
+        books_close(&mut found, "the hobit");
+        assert_eq!(names(&found), ["The Hobbit"]);
+        let mut found = vec![by(
+            "Harry Potter and the Philosopher's Stone",
+            "J.K. Rowling",
+        )];
+        books_close(&mut found, "rowlin");
+        assert_eq!(found.len(), 1);
+        let mut found = vec![
+            by("The Dangerous Case of Donald Trump", "Bandy X. Lee"),
+            by("Desperate Love: A Survival Romance For Men", "Lara X. Lust"),
+        ];
+        books_close(&mut found, "x-men");
+        assert!(found.is_empty());
     }
 
     #[test]

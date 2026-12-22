@@ -135,9 +135,17 @@ pub async fn move_title_data(
                     h.6.max(o.6),
                     h.7.clone().min(o.7.clone()),
                     h.8,
-                    h.9,
+                    // Whoever read further: a count is never taken back.
+                    h.9.max(o.9),
                 )
             }
+        };
+        // What was read by the count (a manga's chapters, a comic's issues)
+        // goes with the entry. A show's is its episodes, which a sync places.
+        let progress = if to_kind == "tv" {
+            have.as_ref().and_then(|h| h.9)
+        } else {
+            merged.9
         };
         // A film's rating is the film's. A show's own rating is not what one
         // AniList entry was scored (that lands on its season when the entry
@@ -150,14 +158,14 @@ pub async fn move_title_data(
         sqlx::query(
             "INSERT INTO library_entry (user_id, title_id, status, rating, favourite, notes,
                                         started_at, finished_at, rewatch_count, added_at,
-                                        updated_at, notify)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        updated_at, notify, progress)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (user_id, title_id) DO UPDATE SET
                 status = excluded.status, rating = excluded.rating,
                 favourite = excluded.favourite, notes = excluded.notes,
                 started_at = excluded.started_at, finished_at = excluded.finished_at,
                 rewatch_count = excluded.rewatch_count, added_at = excluded.added_at,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at, progress = excluded.progress",
         )
         .bind(user_id)
         .bind(to)
@@ -171,8 +179,27 @@ pub async fn move_title_data(
         .bind(&merged.7)
         .bind(&now)
         .bind(merged.8)
+        .bind(progress)
         .execute(&mut *tx)
         .await?;
+        // The days chapters or issues were read go across before the old
+        // entry does, which would take them with it; one read on both sides
+        // is kept once. And what was private on either side stays private.
+        for sql in [
+            "UPDATE chapter_read SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3
+                AND chapter NOT IN (SELECT chapter FROM chapter_read
+                                     WHERE user_id = ?2 AND title_id = ?1)",
+            "UPDATE library_entry SET private = 1 WHERE user_id = ?2 AND title_id = ?1
+                AND EXISTS (SELECT 1 FROM library_entry
+                             WHERE user_id = ?2 AND title_id = ?3 AND private = 1)",
+        ] {
+            sqlx::query(sql)
+                .bind(to)
+                .bind(user_id)
+                .bind(from)
+                .execute(&mut *tx)
+                .await?;
+        }
         sqlx::query("DELETE FROM library_entry WHERE user_id = ? AND title_id = ?")
             .bind(user_id)
             .bind(from)
@@ -517,29 +544,48 @@ pub async fn move_first_season_watches(pool: &SqlitePool, from: i64, to: i64) ->
     Ok(moved)
 }
 
-/// Fold a copy of a title into the one it duplicates: every account that
-/// holds anything on the copy has it moved (`move_title_data`), and the copy
-/// then points at the survivor, so its links and provider ids still lead
-/// there. Nothing is dropped.
-pub async fn merge_copy(pool: &SqlitePool, from: i64, to: i64, reason: &str) -> AppResult<()> {
+/// The accounts that keep anything of a title: its entry, a watch, a place
+/// on a shelf.
+pub async fn keepers_of(pool: &SqlitePool, title_id: i64) -> AppResult<Vec<i64>> {
     let holders: Vec<(i64,)> = sqlx::query_as(
         "SELECT user_id FROM library_entry WHERE title_id = ?1
          UNION SELECT user_id FROM watch_event WHERE title_id = ?1
          UNION SELECT s.user_id FROM shelf_item i JOIN shelf s ON s.id = i.shelf_id
                 WHERE i.title_id = ?1",
     )
-    .bind(from)
+    .bind(title_id)
     .fetch_all(pool)
     .await?;
-    for (user_id,) in holders {
+    Ok(holders.into_iter().map(|h| h.0).collect())
+}
+
+/// Put a title in another's place on every shelf of one account's; one that
+/// holds both keeps the other.
+pub async fn move_on_shelves(pool: &SqlitePool, user_id: i64, from: i64, to: i64) -> AppResult<()> {
+    let mine = "title_id = ?2 AND shelf_id IN (SELECT id FROM shelf WHERE user_id = ?1)";
+    for sql in [
+        format!("UPDATE OR IGNORE shelf_item SET title_id = ?3 WHERE {mine}"),
+        format!("DELETE FROM shelf_item WHERE {mine} AND ?3 > 0"),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(user_id)
+            .bind(from)
+            .bind(to)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Fold a copy of a title into the one it duplicates: every account that
+/// holds anything on the copy has it moved (`move_title_data`), and the copy
+/// then points at the survivor, so its links and provider ids still lead
+/// there. Nothing is dropped.
+pub async fn merge_copy(pool: &SqlitePool, from: i64, to: i64, reason: &str) -> AppResult<()> {
+    for user_id in keepers_of(pool, from).await? {
         move_title_data(pool, user_id, from, to, reason).await?;
     }
-    sqlx::query("UPDATE title SET merged_into = ? WHERE id = ? AND merged_into IS NULL")
-        .bind(to)
-        .bind(from)
-        .execute(pool)
-        .await?;
-    Ok(())
+    crate::catalog::merge_title(pool, from, to).await
 }
 
 fn min_opt(a: &Option<String>, b: &Option<String>) -> Option<String> {

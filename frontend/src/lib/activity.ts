@@ -1,4 +1,5 @@
 import type { ActivityItem } from './types';
+import { volumesNamed } from './volumes';
 
 /**
  * What someone did, after their name: "watched 6 episodes of Dark", or for a
@@ -13,10 +14,16 @@ export function activityLine(item: ActivityItem): string {
 	if (item.did === 'planned') return `wants to read ${name}`;
 	// Manga and books are read. Not `isReading`: types.ts reads settings,
 	// which the node tests cannot load.
-	if (item.title.kind === 'manga' || item.title.kind === 'book') {
+	if (item.title.kind === 'manga' || item.title.kind === 'book' || item.title.kind === 'comic') {
+		if (item.volumes?.length) {
+			return `finished ${volumesNamed(item.volumes).toLowerCase()} of ${item.edition ?? name}`;
+		}
 		const did = item.did === 'rewatched' ? 'reread' : 'read';
-		if (item.episodes > 1) return `${did} ${item.episodes} chapters of ${name}`;
-		if (item.episode !== null) return `${did} chapter ${item.episode} of ${name}`;
+		const part = item.by_page ? 'page' : item.title.kind === 'comic' ? 'issue' : 'chapter';
+		if (item.episodes > 1) return `${did} ${item.episodes} ${part}s of ${name}`;
+		if (item.episode !== null && !item.by_page) {
+			return `${did} ${part} ${item.episode} of ${name}`;
+		}
 		return `${did} ${name}`;
 	}
 	if (item.episodes > 1) return `${item.did} ${item.episodes} episodes of ${name}`;
@@ -32,15 +39,18 @@ export function activityLine(item: ActivityItem): string {
  * on the list.
  */
 export function activityAmount(item: ActivityItem): string | null {
-	const reading = item.title.kind === 'manga' || item.title.kind === 'book';
+	const kind = item.title.kind;
+	const reading = kind === 'manga' || kind === 'book' || kind === 'comic';
 	if (item.did === 'planned') return null;
 	if (item.did === 'started') return 'Started';
 	if (item.did === 'finished') return 'Finished';
 	if (item.finished_season != null) return `Season ${item.finished_season}`;
 	if (reading) {
-		if (item.episodes > 1) return `${item.episodes} chapters`;
-		if (item.episode !== null) return `Chapter ${item.episode}`;
-		return item.title.kind === 'book' ? 'Book' : 'Manga';
+		if (item.volumes?.length) return volumesNamed(item.volumes);
+		const part = item.by_page ? 'Page' : kind === 'comic' ? 'Issue' : 'Chapter';
+		if (item.episodes > 1) return `${item.episodes} ${part.toLowerCase()}s`;
+		if (item.episode !== null) return `${part} ${item.episode}`;
+		return kind === 'book' ? 'Book' : kind === 'comic' ? 'Comic' : 'Manga';
 	}
 	if (item.episodes > 1) return `${item.episodes} episodes`;
 	if (item.episodes === 1 && item.episode !== null) return `S${item.season} E${item.episode}`;

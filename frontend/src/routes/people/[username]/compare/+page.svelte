@@ -30,9 +30,12 @@
 			.catch(() => (failed = true));
 	}
 
+	/** Your own profile has nothing to compare, so nothing is asked. */
+	const own = $derived(session.status?.username?.toLowerCase() === username.toLowerCase());
+
 	$effect(() => {
 		compared = null;
-		load(username);
+		if (!own) load(username);
 	});
 
 	const firstName = (p: Profile) => p.display_name || p.username;
@@ -74,8 +77,10 @@
 		<PhoneHead title="You and {name}" back={base} />
 		<a class="back" href={base}><Icon name="chevron-left" size={15} /> {name}</a>
 
-		{#if failed}
+		{#if own}
 			<Empty art="rest" title="Nothing to compare" hint="This is your own profile." />
+		{:else if failed}
+			<Empty art="rest" title="This could not be compared" hint="Try again in a minute." />
 		{:else if !compared}
 			<Spinner label="Comparing" />
 		{:else}

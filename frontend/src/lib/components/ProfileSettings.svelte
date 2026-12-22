@@ -105,14 +105,11 @@
 		() => (choosingPins = false)
 	);
 
-	// How tall the banner is across the top, and which part of it each layout
-	// shows (chosen in Banner, below).
-	const layout = $derived(account?.banner_layout ?? 'classic');
+	// How tall the banner is across the top, and which part of it shows
+	// (chosen in Banner, below).
 	const height = $derived(account?.banner_height ?? 'short');
 	const bannerPosition = $derived(
-		(layout === 'vertical'
-			? account?.banner_position
-			: (account?.banner_top_position ?? account?.banner_position)) ?? undefined
+		account?.banner_top_position ?? account?.banner_position ?? undefined
 	);
 
 	// The session first: it is what a rename on this same page updates.
@@ -280,18 +277,10 @@
 
 <!-- What others see first: the banner, the picture, the name and a few
      lines, laid out as the profile lays them out. -->
-<section
-	class="public card"
-	class:vertical={layout === 'vertical'}
-	aria-label="Your public profile"
->
+<section class="public card" aria-label="Your public profile">
 	<div class="shape">
 		<div class="cover">
-			<div
-				class="banner"
-				class:tall={layout !== 'vertical' && height === 'tall'}
-				class:full={layout !== 'vertical' && height === 'full'}
-			>
+			<div class="banner" class:tall={height === 'tall'} class:full={height === 'full'}>
 				<span class="frame">
 					{#if bannerSrc}
 						<img src={bannerSrc} alt="" style:object-position={bannerPosition} />
@@ -581,52 +570,6 @@
 	/* The public profile, drawn as the profile draws it. */
 	.public {
 		margin-bottom: 16px;
-		container-type: inline-size;
-	}
-
-	/* A column beside it: as the profile stands on a wide screen, the
-	   picture a portrait on the left and everything else beside it. */
-	@container (min-width: 620px) {
-		.public.vertical .shape {
-			display: grid;
-			grid-template-columns: 210px minmax(0, 1fr);
-			grid-template-rows: auto auto 1fr;
-		}
-
-		.public.vertical .cover {
-			grid-row: 1 / -1;
-			padding: 12px 0 12px 12px;
-		}
-
-		.public.vertical .banner {
-			height: 100%;
-			min-height: 360px;
-			border-radius: 14px;
-		}
-
-		.public.vertical .cover-actions {
-			top: 22px;
-			left: 22px;
-			right: auto;
-		}
-
-		.public.vertical .me {
-			margin-top: 0;
-			padding-top: 20px;
-			align-items: center;
-		}
-
-		.public.vertical .who {
-			align-self: center;
-			padding-top: 0;
-		}
-	}
-
-	/* On a phone it is a tall banner across the top, as the profile has it. */
-	@container (max-width: 619px) {
-		.public.vertical .banner {
-			height: min(110cqw, 420px);
-		}
 	}
 
 	.cover {

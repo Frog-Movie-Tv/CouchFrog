@@ -242,7 +242,7 @@
 				/></label
 			>
 			<div class="actions">
-				{#if settings?.token}<button type="button" class="btn ghost" onclick={disconnect}
+				{#if settings?.token}<button type="button" class="btn" onclick={disconnect}
 						>Disconnect</button
 					>{/if}
 				<button
@@ -268,6 +268,7 @@
 					max="100"
 					step="5"
 					value={settings.threshold}
+					style:--at="{(settings.threshold - 50) * 2}%"
 					aria-label="How far in a video counts as watched"
 					oninput={(e) => save({ threshold: Number((e.currentTarget as HTMLInputElement).value) })}
 				/>
@@ -311,7 +312,7 @@
 					{#each listed as domain (domain)}
 						<li>
 							<span>{domain}</span>
-							<button class="btn ghost small" onclick={() => removeSite(domain)}>Remove</button>
+							<button class="btn small" onclick={() => removeSite(domain)}>Remove</button>
 						</li>
 					{/each}
 				</ul>
@@ -328,7 +329,7 @@
 			<div class="head">
 				<h2>Site rules</h2>
 				<div class="actions">
-					<label class="btn ghost small"
+					<label class="btn small"
 						>Import<input
 							type="file"
 							accept="application/json,.json"
@@ -336,9 +337,7 @@
 							onchange={importRules}
 						/></label
 					>
-					<button class="btn ghost small" disabled={!domains.length} onclick={exportRules}
-						>Export</button
-					>
+					<button class="btn small" disabled={!domains.length} onclick={exportRules}>Export</button>
 				</div>
 			</div>
 			<p class="faint">
@@ -362,7 +361,7 @@
 								</span>
 								<span class="actions">
 									<button
-										class="btn ghost small"
+										class="btn small"
 										onclick={() =>
 											(editing = {
 												domain,
@@ -371,19 +370,17 @@
 											})}>Edit</button
 									>
 									<button
-										class="btn ghost small"
+										class="btn small"
 										onclick={() => (copying = { domain, to: '', error: '' })}>Copy to…</button
 									>
-									<button class="btn ghost small danger" onclick={() => remove(domain)}
-										>Delete</button
-									>
+									<button class="btn small danger" onclick={() => remove(domain)}>Delete</button>
 								</span>
 							</div>
 							{#if editing?.domain === domain}
 								<textarea class="input code" rows="10" bind:value={editing.text}></textarea>
 								{#if editing.error}<p class="problem">{editing.error}</p>{/if}
 								<div class="actions">
-									<button class="btn ghost small" onclick={() => (editing = null)}>Cancel</button>
+									<button class="btn small" onclick={() => (editing = null)}>Cancel</button>
 									<button class="btn primary small" onclick={saveEdit}>Save</button>
 								</div>
 							{/if}
@@ -402,7 +399,7 @@
 										aria-label="New domain"
 									/>
 									<button class="btn small">Copy</button>
-									<button type="button" class="btn ghost small" onclick={() => (copying = null)}
+									<button type="button" class="btn small" onclick={() => (copying = null)}
 										>Cancel</button
 									>
 								</form>
@@ -431,10 +428,10 @@
 	main {
 		max-width: 680px;
 		margin: 0 auto;
-		padding: 32px 16px 60px;
+		padding: 40px 20px 64px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 
 	header {
@@ -449,12 +446,12 @@
 	}
 
 	h2 {
-		font-size: 1rem;
-		margin-bottom: 8px;
+		font-size: 17px;
+		margin-bottom: 10px;
 	}
 
 	h3 {
-		font-size: 0.9rem;
+		font-size: 15px;
 		margin: 14px 0 4px;
 	}
 
@@ -478,9 +475,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 14px;
-		padding: 8px 0;
+		gap: 16px;
+		min-height: 52px;
+		padding: 6px 0;
 		cursor: pointer;
+	}
+
+	.row strong {
+		font-size: 15px;
+		font-weight: 600;
 	}
 
 	.row > span {
@@ -490,7 +493,7 @@
 	}
 
 	.row .faint {
-		font-size: 12px;
+		font-size: 12.5px;
 	}
 
 	.list {
@@ -505,10 +508,10 @@
 	.list li {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 8px 10px;
+		gap: 10px;
+		padding: 6px 8px 6px 14px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		background: var(--bg-elev-2);
 	}
 
@@ -543,8 +546,13 @@
 		gap: 10px;
 	}
 
+	.list.rules li {
+		padding: 10px 14px;
+	}
+
 	.inline {
 		display: flex;
+		align-items: center;
 		gap: 8px;
 	}
 
@@ -553,16 +561,11 @@
 		font-size: 12px;
 	}
 
-	.small {
-		padding: 6px 10px;
-		font-size: 12px;
-	}
-
 	.note,
 	.problem {
 		margin: 0;
 		padding: 8px 12px;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-btn);
 		font-size: 13px;
 	}
 
@@ -585,8 +588,55 @@
 		cursor: pointer;
 	}
 
+	/* A thin track filled up to a white thumb, in the accent. */
 	input[type='range'] {
-		accent-color: var(--accent);
-		width: 160px;
+		appearance: none;
+		flex: none;
+		width: 180px;
+		height: 24px;
+		margin: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	input[type='range']::-webkit-slider-runnable-track {
+		height: 6px;
+		border-radius: 3px;
+		background: linear-gradient(
+			to right,
+			var(--accent) var(--at),
+			color-mix(in srgb, var(--text) 16%, transparent) var(--at)
+		);
+	}
+
+	input[type='range']::-webkit-slider-thumb {
+		appearance: none;
+		width: 20px;
+		height: 20px;
+		margin-top: -7px;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+	}
+
+	input[type='range']::-moz-range-track {
+		height: 6px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--text) 16%, transparent);
+	}
+
+	input[type='range']::-moz-range-progress {
+		height: 6px;
+		border-radius: 3px;
+		background: var(--accent);
+	}
+
+	input[type='range']::-moz-range-thumb {
+		width: 20px;
+		height: 20px;
+		border: 0;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 	}
 </style>

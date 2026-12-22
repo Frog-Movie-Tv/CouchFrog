@@ -4,7 +4,8 @@
 	the reader under the pointer. How thick it is follows its pages.
 
 	As a `card` it is the same book in a list of many: thinner, standing still
-	until the pointer comes, its picture asked for only near the screen.
+	until the pointer comes, its picture asked for only near the screen. Every
+	card is one size, whatever its cover's shape, so a row reads as a set.
 -->
 <script lang="ts">
 	interface Props {
@@ -35,7 +36,11 @@
 	/** A paperback of 100 pages is a thin book, one of 1,000 a brick. A card
 	 *  is a third as wide as the page's book, and as much thinner. */
 	const thick = $derived(
-		card ? 13 : Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18)))
+		card
+			? pages
+				? Math.min(13, Math.max(4, Math.round(pages / 12)))
+				: 13
+			: Math.round(Math.min(46, Math.max(14, 10 + (pages ?? 320) / 18)))
 	);
 
 	let failed = $state(false);
@@ -59,11 +64,15 @@
 	function shape(pic: HTMLImageElement) {
 		if (!pic.naturalWidth || !pic.naturalHeight) return;
 		loaded = true;
-		// In a list every book stands in a slot of 2:3, so a card is never
-		// taller than that; a slimmer cover loses a sliver at its sides.
-		const slimmest = card ? 2 / 3 : 0.55;
-		ratio = Math.min(1, Math.max(slimmest, pic.naturalWidth / pic.naturalHeight));
+		const own = pic.naturalWidth / pic.naturalHeight;
+		if (card) odd = own < 0.56 || own > 0.82;
+		else ratio = Math.min(1, Math.max(0.55, own));
 	}
+
+	/** A card's cover far from 2:3 (a square picture book, a landscape strip
+	 *  collection) is shown whole on a blurred copy of itself: cut to size it
+	 *  lost its title. Nearer ones lose a sliver nobody misses. */
+	let odd = $state(false);
 
 	/** A cover the browser already has is there before its `load` is heard. */
 	function known(pic: HTMLImageElement) {
@@ -87,7 +96,9 @@
 						<span class="plain-name">{name}</span>
 					</div>
 				{/if}
+				{#if odd}<img class="behind" {src} alt="" aria-hidden="true" />{/if}
 				<img
+					class:odd
 					{src}
 					srcset={single ? undefined : srcset}
 					sizes={srcset && !single ? sizes : undefined}
@@ -281,7 +292,27 @@
 		opacity: 0.8;
 	}
 
+	/* A turned edge is a staircase in Firefox and its kin unless the face
+	   carries an outline, which is what gets it smoothed. */
+	.front,
+	.pages {
+		outline: 1px solid transparent;
+		backface-visibility: hidden;
+	}
+
 	/* --- As a card in a list ------------------------------------------- */
+
+	.front img.odd {
+		object-fit: contain;
+	}
+
+	.front .behind {
+		position: absolute;
+		inset: -8%;
+		width: 116%;
+		height: 116%;
+		filter: blur(10px) brightness(0.75);
+	}
 
 	.listed {
 		perspective: 1100px;

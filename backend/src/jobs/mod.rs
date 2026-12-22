@@ -29,9 +29,6 @@ const CREDITS_BATCH: i64 = 25;
 /// runs every 15 minutes, so this hears about a failed one well within that.
 const OPS_TICK: Duration = Duration::from_secs(60 * 5);
 
-/// Logos from fanart.tv for tracked titles that have none, a batch at a time.
-const LOGO_TICK: Duration = Duration::from_secs(60 * 10);
-
 /// Air times from AniList and TVmaze, a batch of shows at a time
 /// (`crate::airtime`); each show is worked out again every few hours.
 const AIRTIME_TICK: Duration = Duration::from_secs(60 * 2);
@@ -67,7 +64,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 15] = [
+const JOBS: [Job; 18] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -83,10 +80,6 @@ const JOBS: [Job; 15] = [
     Job {
         name: "ops",
         run: |s| Box::pin(async move { watch_ops(&s).await }),
-    },
-    Job {
-        name: "logos",
-        run: |s| Box::pin(async move { fill_logos(&s).await }),
     },
     Job {
         name: "air times",
@@ -127,6 +120,22 @@ const JOBS: [Job; 15] = [
     Job {
         name: "indexnow",
         run: |s| Box::pin(async move { crate::indexnow::flush(&s).await }),
+    },
+    Job {
+        name: "older books",
+        run: |s| Box::pin(async move { move_older_books(&s).await }),
+    },
+    Job {
+        name: "comics",
+        run: |s| Box::pin(async move { read_comics_ahead(&s).await }),
+    },
+    Job {
+        name: "popular comics",
+        run: |s| Box::pin(async move { prepare_popular_comics(&s).await }),
+    },
+    Job {
+        name: "manga volumes",
+        run: |s| Box::pin(async move { read_manga_volumes(&s).await }),
     },
 ];
 
@@ -240,11 +249,6 @@ async fn watch_orders(state: &AppState) -> Next {
     } else {
         Some(WATCH_ORDER_TICK)
     }
-}
-
-async fn fill_logos(state: &AppState) -> Next {
-    crate::fanart::fill_due(state).await;
-    Some(LOGO_TICK)
 }
 
 async fn fill_airtimes(state: &AppState) -> Next {
@@ -491,6 +495,75 @@ async fn read_series_ahead(state: &AppState) -> Next {
         return None;
     }
     Some(crate::openlibrary::series::fill_or_wait(state).await)
+}
+
+/// How long between two passes while older books wait, and once none do.
+const OLDER_BOOKS_TICK: Duration = Duration::from_secs(60);
+const OLDER_BOOKS_REST: Duration = Duration::from_secs(60 * 60 * 6);
+
+/// Books kept from Open Library, moved to Hardcover (`older_books`). Only
+/// with its key, and not on an instance that is not set up, as above.
+async fn move_older_books(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() || !crate::hardcover::enabled(state) {
+        return None;
+    }
+    if crate::older_books::move_due(state).await > 0 {
+        Some(OLDER_BOOKS_TICK)
+    } else {
+        Some(OLDER_BOOKS_REST)
+    }
+}
+
+/// Metron's list of series, read ahead of any search (`metron::index`).
+/// Not on an instance that is not set up, or without Metron's key.
+async fn read_comics_ahead(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() || !crate::metron::enabled(state) {
+        return None;
+    }
+    Some(crate::metron::index::fill_or_wait(state).await)
+}
+
+/// How often the Comics tab's first list is put together again: what is
+/// known of Metron's series grows for the first hours.
+const POPULAR_COMICS: Duration = Duration::from_secs(60 * 60);
+
+/// The Comics tab before anything is typed (`comics::popular`), ready before
+/// anyone opens it. Not on an instance that is not set up, or without
+/// Hardcover's key.
+async fn prepare_popular_comics(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() || !crate::hardcover::enabled(state) {
+        return None;
+    }
+    if let Err(e) = crate::comics::prepare(state).await {
+        tracing::info!(error = %e, "the most read comics not put together");
+    }
+    Some(POPULAR_COMICS)
+}
+
+/// Between two manga while some wait, once none do, and after Wikipedia did
+/// not answer.
+const VOLUMES_TICK: Duration = Duration::from_secs(30);
+const VOLUMES_REST: Duration = Duration::from_secs(60 * 15);
+const VOLUMES_AFTER_NO_ANSWER: Duration = Duration::from_secs(60 * 10);
+
+/// Which chapters the volumes of the manga people keep hold (`wikipedia`),
+/// so the Bookshelf and Activity can say a volume is finished without
+/// anybody opening its page. Not on an instance that is not set up.
+async fn read_manga_volumes(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() {
+        return None;
+    }
+    if let Err(e) = crate::volumes::gather_strays(state).await {
+        tracing::warn!(error = %e, "volumes kept as books not joined to their manga");
+    }
+    Some(match crate::wikipedia::read_due(state).await {
+        Ok(true) => VOLUMES_TICK,
+        Ok(false) => VOLUMES_REST,
+        Err(e) => {
+            tracing::info!(error = %e, "a manga's volumes not read");
+            VOLUMES_AFTER_NO_ANSWER
+        }
+    })
 }
 
 async fn credits(state: &AppState) -> Next {

@@ -63,7 +63,7 @@
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		X-Frame-Options "DENY"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		# Whether search engines may index a page is Frog's call (seo.rs): a
 		# title page yes, anything personal no, everything no without APP_URL.
 		#
@@ -149,7 +149,7 @@ www.{$SITE_DOMAIN} {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		X-Frame-Options "DENY"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		X-Robots-Tag "noindex, nofollow"
 		-Server
 	}

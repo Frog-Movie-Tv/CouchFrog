@@ -128,8 +128,13 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
         .fetch_all(&state.pool)
         .await?;
 
-        let reads = if kind == "manga" || kind == "book" {
+        let reads = if kind == "manga" || kind == "book" || kind == "comic" {
             store::held_reads(&state.pool, user_id, title_id).await?
+        } else {
+            Vec::new()
+        };
+        let volumes = if kind == "manga" {
+            store::held_volumes(&state.pool, user_id, title_id).await?
         } else {
             Vec::new()
         };
@@ -170,6 +175,8 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
                 .collect::<Vec<_>>(),
             // A manga's chapters, each on the day it was read.
             "reads": reads,
+            // The volumes ticked by hand, each of its printing.
+            "volumes": volumes,
             // Who watches were with, where anyone was named.
             "watched_with": together
                 .into_iter()
@@ -243,6 +250,7 @@ pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
                 "tv" => "Show",
                 "manga" => "Manga",
                 "book" => "Book",
+                "comic" => "Comic",
                 _ => "Film",
             },
             tmdb_id_of(tmdb.as_deref())

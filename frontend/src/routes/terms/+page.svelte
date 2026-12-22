@@ -55,9 +55,9 @@
 
 	<h2>Titles and pictures</h2>
 	<p>
-		Information about films, shows, anime, manga and books comes from TMDB, AniList, TVmaze, Open
-		Library and Wikidata, under their own terms. {NAME} uses the TMDB API but is not endorsed or certified
-		by TMDB.
+		Information about films, shows, anime, manga, comics and books comes from TMDB, AniList, TVmaze,
+		Hardcover, Metron, Open Library, Wikidata and Wikipedia, under their own terms. {NAME} uses the TMDB
+		API but is not endorsed or certified by TMDB.
 	</p>
 
 	<h2>Open source</h2>

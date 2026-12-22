@@ -52,10 +52,11 @@ pub async fn connect(database_url: &str) -> anyhow::Result<SqlitePool> {
 /// `tmdb_status` and `tmdb_vote` are kept from when TMDB was the only
 /// source; they hold the primary provider's values. A manga keeps its
 /// chapters in `episode_count` and its volumes in `season_count`; a book its
-/// chapters in `episode_count` and its pages in `pages`.
+/// chapters in `episode_count` and its pages in `pages`; a comic (a series,
+/// from Metron) its issues in `episode_count`.
 const TITLE_TABLE: &str = "CREATE TABLE title_rebuilt (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind             TEXT    NOT NULL CHECK (kind IN ('movie', 'tv', 'manga', 'book')),
+    kind             TEXT    NOT NULL CHECK (kind IN ('movie', 'tv', 'manga', 'book', 'comic')),
     name             TEXT    NOT NULL,
     original_name    TEXT,
     overview         TEXT,
@@ -95,8 +96,8 @@ const TITLE_COLUMNS: &str = "id, kind, name, original_name, overview, poster_pat
 
 /// Bring `title` to `TITLE_TABLE`: drop the provider ids it used to carry
 /// (`tmdb_id`, `anilist_id`, `imdb_id`) once `202610301000_catalog_identity`
-/// has copied them into `title_external`, and let it hold manga and books,
-/// which a CHECK constraint only allows by rebuilding the table too.
+/// has copied them into `title_external`, and let it hold manga, books and
+/// comics, which a CHECK constraint only allows by rebuilding the table too.
 ///
 /// This is a migration that SQLite cannot run inside sqlx's migration
 /// transaction: a column in a UNIQUE constraint only goes by rebuilding the
@@ -108,9 +109,9 @@ const TITLE_COLUMNS: &str = "id, kind, name, original_name, overview, poster_pat
 /// an interrupted run leaves the old table as it was. Ids are copied as they
 /// are and the id sequence is carried over, so no Frog id is ever reused.
 ///
-/// The release before manga, or before books, runs on the rebuilt table as it
-/// is: its columns are all there, and only a newer binary writes a manga or a
-/// book.
+/// The release before manga, books or comics runs on the rebuilt table as it
+/// is: its columns are all there, and only a newer binary writes a manga, a
+/// book or a comic.
 pub async fn rebuild_title(pool: &SqlitePool) -> anyhow::Result<()> {
     let (old_ids,): (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM pragma_table_info('title') WHERE name = 'tmdb_id'")
@@ -118,7 +119,7 @@ pub async fn rebuild_title(pool: &SqlitePool) -> anyhow::Result<()> {
             .await?;
     let (narrow,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM sqlite_master
-          WHERE type = 'table' AND name = 'title' AND sql NOT LIKE '%''book''%'",
+          WHERE type = 'table' AND name = 'title' AND sql NOT LIKE '%''comic''%'",
     )
     .fetch_one(pool)
     .await?;
@@ -144,8 +145,11 @@ pub async fn rebuild_title(pool: &SqlitePool) -> anyhow::Result<()> {
 /// previous image would look healthy (its health check is `SELECT 1`) and
 /// break on every title, so it restores the snapshot instead. Generation 1
 /// is the catalog: `title` without provider ids. Generation 2 drops
-/// `title_airing`, which 1.4.3 still reads.
-pub const SCHEMA_GENERATION: i64 = 2;
+/// `title_airing`, which 1.4.3 still reads. Generation 3 is 2.4.0: a book
+/// with no chapter count is read by the page (`202612221100_book_pages`
+/// turned its chapters into pages) and a title may be a comic, both of
+/// which 2.3.2 would read wrongly.
+pub const SCHEMA_GENERATION: i64 = 3;
 
 async fn mark_generation(pool: &SqlitePool) -> anyhow::Result<()> {
     let (current,): (i64,) = sqlx::query_as("PRAGMA user_version")

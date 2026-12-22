@@ -293,12 +293,12 @@
 		top: calc(100% + 6px);
 		right: 0;
 		padding: 10px;
-		border-radius: var(--radius);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		min-width: max-content;
 		/* Grows out of what opened it. */
 		animation: pop 180ms var(--spring) backwards;

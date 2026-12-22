@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api, img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
+	import ServiceLogo from '#lib/components/ServiceLogo.svelte';
 	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import ImportRow from '#lib/components/ImportRow.svelte';
@@ -76,11 +77,6 @@
 		})
 	);
 	const hiddenCount = $derived(Math.max(0, ordered.length - FIRST_ON_PHONE));
-	/** "TV Time" is TV, everything else its first letter. */
-	function tile(label: string): string {
-		const first = label.split(' ')[0];
-		return first.length > 1 && first === first.toUpperCase() ? first : label[0];
-	}
 
 	const source = $derived(SOURCES.find((s) => s.id === format) ?? SOURCES[0]);
 	const included = $derived(rows.filter((r) => r.include && r.chosen));
@@ -402,13 +398,16 @@
 					aria-pressed={format === s.id}
 					onclick={() => (format = s.id)}
 				>
-					<span class="tile">{tile(s.label)}</span>
-					<span class="words">
-						<strong>{s.label}</strong>
-						<span class="faint hint">{s.hint}</span>
-					</span>
+					<ServiceLogo id={s.id} size={36} />
+					<strong class="name">{s.label}</strong>
 				</button>
 			{/each}
+			<!-- AniList is a sync, not a file: it is switched on in Connections. -->
+			<a class="source out" href="/settings#connections" aria-label="AniList: connect in Settings">
+				<ServiceLogo id="anilist" size={36} />
+				<strong class="name">AniList</strong>
+				<span class="go"><Icon name="external" size={15} /></span>
+			</a>
 		</div>
 		{#if hiddenCount && !showMore}
 			<button class="more" onclick={() => (showMore = true)}>{hiddenCount} more</button>
@@ -422,17 +421,23 @@
 				disabled={busy}
 				onchange={(e) => onFiles(e.currentTarget.files)}
 			/>
-			<Icon name="book-open" size={22} />
-			<strong>Drop the file here, or choose one</strong>
-			<span class="faint">Nothing is added until you have checked it.</span>
-			<span class="faint detail">{source.label} · {source.accept.split(',').join(' or ')}</span>
-			<span class="faint detail">{source.hint}</span>
+			<span class="drop-head">
+				<ServiceLogo id={source.id} size={44} />
+				<span class="drop-words">
+					<strong>From {source.label}</strong>
+					<span class="faint">{source.hint}</span>
+				</span>
+			</span>
+			<span class="zone">
+				<span class="up"><Icon name="upload" size={20} /></span>
+				<strong>Drop the file here, or choose one</strong>
+				<span class="types">
+					{#each source.accept.split(',') as ext (ext)}
+						<span class="type">{ext.replace('.', '').toUpperCase()}</span>
+					{/each}
+				</span>
+			</span>
 		</label>
-		<p class="faint note">Files are read in this browser; only titles are looked up on TMDB.</p>
-		<p class="faint note">
-			AniList stays in step on its own: connect it in
-			<a href="/settings#connections">Settings</a>.
-		</p>
 
 		<div class="alt">
 			<h2>Export</h2>
@@ -706,13 +711,16 @@
 	.source {
 		display: flex;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		min-width: 0;
-		padding: 15px 14px;
+		padding: 12px;
 		text-align: left;
-		border-radius: 20px;
+		border-radius: var(--radius);
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
+		box-shadow: var(--lift);
+		color: var(--text);
+		text-decoration: none;
 		cursor: pointer;
 		transition: border-color var(--fast) var(--ease);
 	}
@@ -726,39 +734,18 @@
 		background: color-mix(in srgb, var(--accent) 16%, var(--bg-elev));
 	}
 
-	.tile {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 36px;
-		border-radius: 12px;
-		background: var(--bg-elev-2);
-		font-weight: 700;
-		font-size: 0.95rem;
-		color: var(--text-dim);
-	}
-
-	.words {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
+	.name {
+		flex: 1;
 		min-width: 0;
-	}
-
-	.words strong {
-		font-size: 0.95rem;
 		overflow: hidden;
+		font-size: 0.92rem;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	/* The full instruction shows in the drop zone; the card keeps one line. */
-	.hint {
-		font-size: 0.75rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.go {
+		flex: none;
+		color: var(--text-faint);
 	}
 
 	.more {
@@ -773,49 +760,91 @@
 		cursor: pointer;
 	}
 
+	/* What the import is, then where the file goes and what it may be. */
 	.drop {
 		position: relative;
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		padding: 48px 20px;
-		text-align: center;
-		border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+		gap: 16px;
+		padding: 18px;
+		border: 1px solid var(--line);
 		border-radius: var(--radius);
-		background: color-mix(in srgb, var(--accent) 5%, transparent);
+		background: var(--bg-elev);
+		box-shadow: var(--lift);
 		cursor: pointer;
-		transition: border-color var(--fast) var(--ease);
 	}
 
-	.drop > :global(.icon) {
+	.drop-head {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.drop-words {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	.drop-words .faint {
+		font-size: 0.84rem;
+	}
+
+	.zone {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		padding: 34px 16px;
+		text-align: center;
+		border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--accent) 5%, transparent);
+		transition:
+			border-color var(--fast) var(--ease),
+			background var(--fast) var(--ease);
+	}
+
+	.drop:hover .zone {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 9%, transparent);
+	}
+
+	.up {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: var(--radius-btn);
+		background: var(--accent-soft);
 		color: var(--accent-tint);
-		margin-bottom: 4px;
+	}
+
+	.types {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+	}
+
+	.type {
+		padding: 2px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--line-strong);
+		color: var(--text-dim);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
 	}
 
 	.drop strong {
 		font-size: 0.95rem;
 	}
 
-	.drop > span {
-		font-size: 0.8rem;
-	}
-
-	.drop .detail {
-		font-size: 0.75rem;
-		max-width: 60ch;
-	}
-
-	.drop .detail:first-of-type {
-		margin-top: 10px;
-	}
-
 	.pick-title {
 		margin-bottom: 14px;
-	}
-
-	.drop:hover {
-		border-color: var(--accent);
 	}
 
 	.export {

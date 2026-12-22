@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// Tables that gained a `user_id` in migration 0008, and personal tables
 /// added since.
-const PERSONAL: [&str; 33] = [
+const PERSONAL: [&str; 34] = [
     "calendar_feed",
     "password_reset",
     "season_rating",
@@ -36,6 +36,7 @@ const PERSONAL: [&str; 33] = [
     "push_sent_title",
     "recovery_code",
     "chapter_read",
+    "volume_read",
     "badge_award",
     "api_token",
     "extension_log",
@@ -65,7 +66,19 @@ const SCOPED_FRAGMENTS: [&str; 7] = [
 ];
 
 /// Statements that are global on purpose, each with its reason.
-const ALLOWED: [(&str, &str); 17] = [
+const ALLOWED: [(&str, &str); 20] = [
+    (
+        "SELECT t.id FROM title t LEFT JOIN manga_volume_check c",
+        "which manga to look volumes up for: any that somebody keeps, never whose",
+    ),
+    (
+        "UPDATE library_entry SET progress = CAST(ROUND(progress * ?1) AS INTEGER) WHERE title_id = ?2",
+        "a book's length changed for everyone (its chapters counted, or another edition's pages): each reader keeps the same place in it",
+    ),
+    (
+        "UPDATE chapter_read SET chapter = MAX(1, CAST(ROUND(chapter * ?1) AS INTEGER))",
+        "as above, for what each reader has read of it; every row keeps its owner",
+    ),
     (
         "NOT EXISTS (SELECT 1 FROM badge_award a WHERE a.badge_id = badge.id)",
         "an ended event's badge goes only when no account holds it; it reads whether any award exists, never whose",

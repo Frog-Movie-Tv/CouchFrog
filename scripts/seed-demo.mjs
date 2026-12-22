@@ -49,7 +49,7 @@ function tmdbKey() {
     readFileSync(env, "utf8")
       .split(/\r?\n/)
       .find((l) => l.startsWith("TMDB_API_KEY="))
-      ?.slice("TMDB_API_KEY=".length)
+      ?.slice("TMDB_API_KEY=".length).replace(/\s#.*$/, "")
       .trim() ?? ""
   );
 }
@@ -231,7 +231,7 @@ async function main() {
     }
   }
 
-  // One account wears its own colour, stands its banner up, and holds a
+  // One account wears its own colour, has a banner, and holds a
   // badge, so what one profile shows and the other does not is plain to see.
   console.log(`dressing ${second.username}'s profile`);
   await api("/api/account/profile", {
@@ -240,7 +240,6 @@ async function main() {
       public: true,
       profile_color: "teal",
       profile_shade: "medium",
-      banner_layout: "vertical",
     },
     cookie: cookies[1],
   });
@@ -274,7 +273,7 @@ async function main() {
     body: {},
     cookie: cookies[0],
   });
-  console.log(`  teal, a vertical banner, and the Early frog badge`);
+  console.log(`  teal, a banner, and the Early frog badge`);
 
   console.log("\nSeeded " + dbPath);
   for (const a of ACCOUNTS) {

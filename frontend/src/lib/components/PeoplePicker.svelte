@@ -90,6 +90,9 @@
 				bind:picked
 				label="People"
 				sentLabel={pending.purpose === 'recommend' ? 'Sent' : undefined}
+				empty={pending.purpose === 'recommend'
+					? 'You can recommend to people you follow who follow you back.'
+					: 'You can name people you follow who follow you back.'}
 			/>
 		</div>
 

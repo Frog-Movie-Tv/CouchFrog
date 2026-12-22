@@ -12,6 +12,8 @@ export interface Toast {
 	action?: ToastAction;
 	/** A moment worth marking: Pip jumps beside the message. */
 	cheer?: boolean;
+	/** How many times running it was said: the same toast again counts up. */
+	count?: number;
 }
 
 let nextId = 1;
@@ -52,7 +54,16 @@ class Toasts {
 
 	private add(toast: Omit<Toast, 'id'>) {
 		const id = nextId++;
-		this.items = [...this.items, { ...toast, id }];
+		// The same words again (an undo offered for each press) are one toast
+		// that counts, the newest one's action kept.
+		const same = this.items.find(
+			(t) =>
+				t.message === toast.message &&
+				t.tone === toast.tone &&
+				t.action?.label === toast.action?.label
+		);
+		const count = same ? (same.count ?? 1) + 1 : undefined;
+		this.items = [...this.items.filter((t) => t !== same), { ...toast, id, count }];
 		// An offer to undo needs long enough to notice and reach.
 		const life = toast.tone === 'error' ? 6000 : toast.action ? 7000 : toast.cheer ? 4500 : 3000;
 		setTimeout(() => this.dismiss(id), life);

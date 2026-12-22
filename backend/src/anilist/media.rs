@@ -707,6 +707,28 @@ async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppRes
     kept_or_asked(state, key, query, vars, false).await
 }
 
+/// The key `search_by_name` keeps a name's answer under.
+fn name_key(term: &str) -> String {
+    // 2: anime asked for too.
+    // 3: format and country kept for Search's filters.
+    format!("anilist:name-search:3:{}", term.trim().to_lowercase())
+}
+
+/// What `search_by_name` kept for a name, without asking AniList: while
+/// someone types, Books reads it to tell which names are manga.
+pub async fn kept_by_name(state: &AppState, term: &str) -> Option<Value> {
+    let key = name_key(term);
+    let cached: Option<(Vec<u8>,)> =
+        sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
+            .bind(&key)
+            .bind(Utc::now().stamp())
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten();
+    cached.and_then(|(b,)| crate::tmdb::unpack(&b))
+}
+
 /// `cached`, and with `hurried` asked ahead of the paced calls: someone is
 /// looking at the page that waits for it.
 async fn kept_or_asked(
@@ -802,40 +824,19 @@ const NAME_SEARCH: &str = "query ($search: String) {
 /// The answer's `anime` goes through `anime_found`, its `manga` through
 /// `manga_found`; its `characters` are read by the search route.
 pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
-    // 2: anime asked for too.
-    // 3: format and country kept for Search's filters.
-    let key = format!("anilist:name-search:3:{}", term.trim().to_lowercase());
-    // One search at a time for a name. A page asks for its manga and for
-    // the rest of a search in two requests at the same moment: the second
-    // waits here and reads what the first kept, where it used to ask AniList
-    // again. Another name never waits on this one.
-    type Turns = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>;
-    static ASKING: std::sync::LazyLock<std::sync::Mutex<Turns>> =
-        std::sync::LazyLock::new(Default::default);
-    let turn = ASKING
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entry(key.clone())
-        .or_default()
-        .clone();
-    let answer = {
-        let _held = turn.lock().await;
-        kept_or_asked(
-            state,
-            &key,
-            NAME_SEARCH,
-            json!({ "search": term.trim() }),
-            true,
-        )
-        .await
-    };
-    // The map and this call each hold the turn; more means someone waits.
-    let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-    if std::sync::Arc::strong_count(&turn) <= 2 {
-        asking.remove(&key);
-    }
-    drop(asking);
-    answer
+    let key = name_key(term);
+    // A page asks for its manga and for the rest of a search in two requests
+    // at the same moment.
+    static ASKING: crate::turns::Turns = crate::turns::Turns::new();
+    let _turn = ASKING.take(&key).await;
+    kept_or_asked(
+        state,
+        &key,
+        NAME_SEARCH,
+        json!({ "search": term.trim() }),
+        true,
+    )
+    .await
 }
 
 /// The anime in a `search_by_name` answer, closest name first: English,
@@ -1020,8 +1021,14 @@ pub async fn manga_by_mal(state: &AppState, mal_id: i64) -> AppResult<SearchItem
 /// AniList's answers to a name search, anime or manga, closest first, and
 /// only those a name of theirs answers. Its English, romaji and native titles come first; a
 /// manga found by a synonym alone comes after all of them. Within the same
-/// closeness, AniList's own order (best match, then most popular) stands. A
-/// synonym only counts when it is exactly what was typed.
+/// closeness, one read ten times as much comes first, and otherwise AniList's
+/// own order (best match, then most popular) stands: "kaguya-sama" listed a
+/// spin-off read by 6,000 over Love is War, read by 120,000. A synonym only
+/// counts when it is exactly what was typed.
+/// Where an answer stands: its closeness, whether it is an extra, and its
+/// readers' order of magnitude, most first.
+type Standing = (u8, bool, std::cmp::Reverse<i64>);
+
 pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
     use crate::text::{closeness, Closeness};
     if typed.is_empty() {
@@ -1034,7 +1041,7 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
             .filter(|c| *c != Closeness::Loose)
             .min()
     };
-    let mut ranked: Vec<((u8, bool), usize, Value)> = found
+    let mut ranked: Vec<(Standing, usize, Value)> = found
         .into_iter()
         .enumerate()
         .filter_map(|(i, media)| {
@@ -1064,7 +1071,10 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
                 media["format"].as_str(),
                 Some("SPECIAL" | "TV_SHORT" | "MUSIC" | "OVA")
             );
-            Some(((rank, extra), i, media))
+            // Readers by their order of magnitude, so ties stay AniList's.
+            let readers = media["popularity"].as_f64().unwrap_or(0.0).max(1.0);
+            let magnitude = std::cmp::Reverse(readers.log10().floor() as i64);
+            Some(((rank, extra, magnitude), i, media))
         })
         .collect();
     ranked.sort_by_key(|(rank, i, _)| (*rank, *i));
@@ -1327,6 +1337,17 @@ mod tests {
         ];
         let typed = crate::text::words("frieren");
         assert_eq!(ids(rank_named(found, &typed)), vec![8, 7]);
+
+        // Of two that start with the words, one read twenty times as much
+        // leads; one read about as much keeps AniList's place.
+        let read = |id: i64, romaji: &str, popularity: i64| json!({ "id": id, "popularity": popularity, "title": { "romaji": romaji } });
+        let found = vec![
+            read(9, "Kaguya-sama wo Kataritai", 6136),
+            read(10, "Kaguya-sama: Love is War", 121644),
+            read(11, "Kaguya-sama: Love is War - Doujin Edition", 8679),
+        ];
+        let typed = crate::text::words("kaguya-sama");
+        assert_eq!(ids(rank_named(found, &typed)), vec![10, 9, 11]);
     }
 
     #[test]

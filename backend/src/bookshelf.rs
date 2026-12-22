@@ -46,7 +46,7 @@ pub async fn set_hidden(pool: &SqlitePool, user_id: i64, hide: bool) -> AppResul
 pub async fn count(pool: &SqlitePool, user_id: i64) -> AppResult<i64> {
     let (n,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind IN ('manga', 'book')",
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'book', 'comic')",
     )
     .bind(user_id)
     .fetch_one(pool)

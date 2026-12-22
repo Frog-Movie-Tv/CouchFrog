@@ -20,6 +20,36 @@
   ],
   "wikidata": [
     {
+      "qid": "Q1072774",
+      "tmdb": "tv/9156",
+      "types": [
+        "miniseries"
+      ],
+      "follows": [
+        {
+          "qid": "Q987305",
+          "tmdb": "tv/19566"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q437365",
+          "tmdb": null
+        },
+        {
+          "qid": "Q437383",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": []
+    },
+    {
       "qid": "Q109228991",
       "tmdb": "movie/693134",
       "types": [
@@ -155,7 +185,9 @@
       ],
       "derivatives": [],
       "series": [],
-      "franchises": [],
+      "franchises": [
+        "Q18011049"
+      ],
       "universes": [
         "Q769936"
       ]
@@ -188,18 +220,29 @@
       "universes": []
     }
   ],
-  "universes": [],
+  "universes": [
+    {
+      "key": "wikidata:Q769936",
+      "name": "Dune universe",
+      "members": [
+        "movie/438631",
+        "tv/90228",
+        "movie/693134",
+        "movie/1170608"
+      ]
+    }
+  ],
   "screens": {
     "movie/1170608": {
       "kind": "movie",
       "tmdb_id": 1170608,
       "name": "Dune: Part Three",
       "date": "2026-12-15",
-      "poster_path": "/4JUv2TCQ8nOE5joqLvmBc4KTv9.jpg",
+      "poster_path": "/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg",
       "characters": [
         "paul atreides",
         "chani",
-        "hayt",
+        "hayt|duncan idaho",
         "princess irulan",
         "lady jessica",
         "farok",
@@ -399,7 +442,23 @@
         "emperor shaddam corrino iv",
         "stilgar",
         "baron vladimir harkonnen",
-        "chani"
+        "chani",
+        "gurney halleck",
+        "princess irulan corrino",
+        "glossu beast rabban harkonnen",
+        "count fenring",
+        "turok",
+        "farrah",
+        "lady in waiting imperial house",
+        "kynes",
+        "sardaukar captain",
+        "noble 1 imperial house",
+        "noble 2 imperial house",
+        "imperial soldier",
+        "general imperial house",
+        "imperial house officer",
+        "imperial house lieutenant",
+        "imperial house guard"
       ],
       "keywords": [
         "imperator",
@@ -445,7 +504,20 @@
         "princess ynez corrino",
         "sister lila",
         "keiran atreides",
-        "emperor javicco corrino"
+        "emperor javicco corrino",
+        "sister theodosia",
+        "harrow harkonnen",
+        "sister jen",
+        "sister emeline",
+        "mikaela",
+        "constantine corrino",
+        "sister avila",
+        "young valya harkonnen",
+        "reverend mother dorotea",
+        "raquella berto anirul",
+        "young tula harkonnen",
+        "young francesca",
+        "young kasha jinjo"
       ],
       "keywords": [
         "based on novel or book",
@@ -472,7 +544,15 @@
         "irulan corrino atreides",
         "duncan idaho|hayt",
         "lady jessica atreides",
-        "princess wensicia corrino"
+        "princess wensicia corrino",
+        "scytale",
+        "stilgar",
+        "gurney halleck",
+        "chani",
+        "baron vladimir harkonnen",
+        "bijaz",
+        "javid",
+        "korba"
       ],
       "keywords": [
         "prophecy",

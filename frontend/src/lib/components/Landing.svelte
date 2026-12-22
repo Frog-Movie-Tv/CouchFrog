@@ -31,7 +31,7 @@
 		{
 			icon: 'check',
 			title: 'Track everything',
-			text: 'Films, shows, anime, manga and books in one library. Tick an episode the moment it ends.'
+			text: 'Films, shows, anime, manga, comics and books in one library. Tick an episode the moment it ends.'
 		},
 		{
 			icon: 'books',
@@ -116,7 +116,7 @@
 			<input
 				type="search"
 				enterkeyhint="search"
-				placeholder="Search films, shows, anime, manga and books"
+				placeholder="Search films, shows, anime, manga, comics and books"
 				aria-label="Search {NAME}"
 				bind:value={q}
 			/>

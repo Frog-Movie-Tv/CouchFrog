@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type BannerShape = 'column' | 'short' | 'tall' | 'full';
+	export type BannerShape = 'short' | 'tall' | 'full';
 
 	/** "x% y%" as two numbers; the middle when there is nothing. */
 	export function parsePosition(value: string | null | undefined) {
@@ -15,7 +15,7 @@
 	 * wide: the profile's own heights (ProfileHeader), the bar's included,
 	 * since the banner runs up under it.
 	 */
-	export function acrossRatio(shape: Exclude<BannerShape, 'column'>, width: number, tall: number) {
+	export function acrossRatio(shape: BannerShape, width: number, tall: number) {
 		const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
 		const bar = width <= 600 ? 72 : 84;
 		const height =
@@ -54,9 +54,7 @@
 		() => onclose()
 	);
 
-	const ratio = $derived(
-		shape === 'column' ? 3 / 4 : acrossRatio(shape, window.innerWidth, window.innerHeight)
-	);
+	const ratio = $derived(acrossRatio(shape, window.innerWidth, window.innerHeight));
 
 	const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
@@ -116,21 +114,16 @@
 	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="focus-title">
 		<div class="handle" aria-hidden="true"></div>
 		<h2 id="focus-title">Choose what shows</h2>
-		<p class="faint small">
-			{shape === 'column'
-				? 'Drag to choose the part your column shows. A phone shows it across the top.'
-				: 'Drag to choose the part that shows across the top.'}
-		</p>
+		<p class="faint small">Drag to choose the part that shows across the top.</p>
 		<div class="stage">
 			<!-- A slider in two directions: the arrow keys move it as a drag does. -->
 			<span
 				class="frame"
-				class:column={shape === 'column'}
 				style:aspect-ratio={ratio}
 				tabindex="0"
 				role="slider"
 				aria-label="Banner, drag or use the arrow keys to move it"
-				aria-valuenow={Math.round(shape === 'column' ? pos.x : pos.y)}
+				aria-valuenow={Math.round(pos.y)}
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuetext="{Math.round(pos.x)}% across, {Math.round(pos.y)}% down"
@@ -210,10 +203,6 @@
 		border-radius: var(--radius);
 		overflow: hidden;
 		background: var(--bg-elev-2);
-	}
-
-	.frame.column {
-		width: min(260px, 62vw);
 	}
 
 	.frame {

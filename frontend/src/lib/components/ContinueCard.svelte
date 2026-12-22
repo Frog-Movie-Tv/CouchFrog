@@ -4,9 +4,10 @@
 	import { img } from '#lib/api';
 	import { airTime, episodeCode, plural, prettyDate, relativeDate, runtime } from '#lib/format';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
+	import { nextVolume } from '#lib/menus';
 	import { settings } from '#lib/settings.svelte';
 	import { withLine } from '#lib/together';
-	import { isReading, type UpNextEntry } from '#lib/types';
+	import { byPage, isReading, type UpNextEntry, StepWord, stepWord } from '#lib/types';
 
 	interface Props {
 		entry: UpNextEntry;
@@ -50,11 +51,29 @@
 	const left = $derived(Math.max(0, item.total_episodes - item.watched_episodes));
 	/** "S2 · E4", as the Library says it. */
 	const code = $derived(next ? `S${next.season_number} · E${next.episode_number}` : '');
-	const canTick = $derived(!!ontick && (manga || next?.aired === true));
+
+	/** A book read by the page says where it is, not what is next. */
+	const pages = $derived(byPage(item));
+	const at = $derived(
+		item.watched_episodes === 0
+			? 'Not started'
+			: `Page ${item.watched_episodes}${item.total_episodes > 0 ? ` of ${item.total_episodes}` : ''}`
+	);
+
+	/** A manga whose chapters nobody has listed goes on by the volume. */
+	const byVolume = $derived(!!item.volume?.by_hand);
+	const volume = $derived(nextVolume(item));
+	const volumeLine = $derived(volume ? `Volume ${volume} next` : 'All volumes read');
+
+	const canTick = $derived(
+		!!ontick && ((manga && (!byVolume || !!volume)) || next?.aired === true)
+	);
 
 	/** Where you are, in a few words: "S3 · E7 next". */
 	const line = $derived.by(() => {
-		if (manga) return `Chapter ${item.watched_episodes + 1} next`;
+		if (pages) return at;
+		if (byVolume) return volumeLine;
+		if (manga) return `${StepWord(item.kind)} ${item.watched_episodes + 1} next`;
 		if (next?.aired) return item.watched_episodes === 0 ? `Start · ${code}` : `${code} next`;
 		if (next)
 			return next.air_date ? `${code} · ${prettyDate(next.air_date)}` : `${code} · date to come`;
@@ -62,7 +81,12 @@
 	});
 	/** The lead card has room for more: how long it runs and what is left. */
 	const facts = $derived.by(() => {
-		if (manga) return `Chapter ${item.watched_episodes + 1} · ${item.watched_episodes} read`;
+		if (pages) return at;
+		if (byVolume) return volumeLine;
+		if (manga)
+			return `${StepWord(item.kind)} ${item.watched_episodes + 1} · ${
+				item.volume ? `volume ${item.volume.number} finished` : `${item.watched_episodes} read`
+			}`;
 		if (next?.aired)
 			return [
 				code,
@@ -83,9 +107,10 @@
 			next?.aired && next.name
 				? `${episodeCode(next.season_number, next.episode_number)} ${next.name}`
 				: '',
-			item.total_episodes > 0
-				? `${item.watched_episodes} of ${item.total_episodes} ${manga ? 'chapters' : 'episodes'}`
+			item.total_episodes > 0 && !byVolume
+				? `${item.watched_episodes} of ${item.total_episodes} ${manga ? `${stepWord(item.kind, pages)}s` : 'episodes'}`
 				: '',
+			item.volume ? `volume ${item.volume.number} finished` : '',
 			item.last_watched_at
 				? `last ${manga ? 'read' : 'watched'} ${relativeDate(item.last_watched_at)}`
 				: '',
@@ -95,11 +120,15 @@
 			.join(' · ')
 	);
 	const tickLabel = $derived(
-		manga
-			? `Mark chapter ${item.watched_episodes + 1} read`
-			: next
-				? `Mark ${episodeCode(next.season_number, next.episode_number)} watched`
-				: ''
+		pages
+			? `Update your page in ${item.name}`
+			: manga
+				? volume
+					? `Mark volume ${volume} read`
+					: `Mark ${stepWord(item.kind)} ${item.watched_episodes + 1} read`
+				: next
+					? `Mark ${episodeCode(next.season_number, next.episode_number)} watched`
+					: ''
 	);
 </script>
 
@@ -126,7 +155,7 @@
 			onclick={tick}
 		>
 			<Icon name="check" size={lead ? 20 : 18} />
-			{#if lead}<span class="word">{manga ? 'Read' : 'Watched'}</span>{/if}
+			{#if lead}<span class="word">{pages ? 'Update page' : manga ? 'Read' : 'Watched'}</span>{/if}
 		</button>
 	{/if}
 </div>
@@ -145,6 +174,7 @@
 		border: 1px solid var(--line);
 		background: var(--bg-elev);
 		transition: border-color var(--fast) var(--ease);
+		box-shadow: var(--lift);
 	}
 
 	.keep:hover,
