@@ -751,7 +751,7 @@ const MANGA_MATERIAL: [&str; 18] = [
     "novel",
     "light novel",
     "kanzenban",
-    "perfect edition",
+    "edition",
     "deluxe",
     "illustration book",
     "illustrations",
@@ -793,7 +793,34 @@ fn names_a_manga(work: &str, manga_names: &[String]) -> bool {
         m == work
             || (work.split(' ').count() >= 3 && m.starts_with(&format!("{work} ")))
             || part_of(m).is_some_and(|part| part == work)
+            || without_part(m) == work
     })
+}
+
+/// A manga's folded name without the number of its part: "jojo s bizarre
+/// adventure part 6 stone ocean" is "jojo s bizarre adventure stone ocean",
+/// which is how a French volume names it.
+fn without_part(manga: &str) -> String {
+    let words: Vec<&str> = manga.split(' ').collect();
+    let mut out = Vec::with_capacity(words.len());
+    let mut at = 0;
+    while at < words.len() {
+        let numbered = words.get(at + 1).is_some_and(|n| {
+            n.chars().all(|c| c.is_ascii_digit()) || n.chars().all(|c| "ivx".contains(c))
+        });
+        if words[at] == "part" && numbered {
+            at += 2;
+        } else {
+            out.push(words[at]);
+            at += 1;
+        }
+    }
+    out.join(" ")
+}
+
+/// Kana, or the ideographs Japanese and Chinese share.
+fn in_cjk_script(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{ff66}'..='\u{ff9f}')
 }
 
 /// The name a part of a saga goes by on its own, from a manga's folded
@@ -866,9 +893,10 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         }
         // A numbered volume of a listed manga is that manga, however read,
         // and so is its art book, guide or a printing's name.
-        // Books are English: a name in Japanese script alone is a printing
-        // of a manga ("ジョジョの奇妙な冒険 ジョジョリオン 8") or not in English.
-        if !b.name.chars().any(|c| c.is_ascii_alphabetic()) {
+        // Books are English: a name in Japanese or Chinese script is a
+        // printing of a manga ("ジョジョの奇妙な冒険 Part8 ジョジョリオン 1")
+        // or a book in another language.
+        if b.name.chars().any(in_cjk_script) {
             return false;
         }
         if is_a_part(&plain(&b.name), &manga_names)
@@ -958,6 +986,19 @@ mod tests {
         books_without_manga(&mut books, &jojolion);
         let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["Part of Your World"]);
+        let stone_ocean = [manga("JoJo's Bizarre Adventure Part 6: Stone Ocean", 1999)];
+        let mut books = vec![
+            book("Jojo's Bizarre Adventure: Stone Ocean, Tome 3", None),
+            book("ジョジョの奇妙な冒険 Part8 ジョジョリオン 1", None),
+            book("Ocean at the End of the Lane", None),
+        ];
+        books_without_manga(&mut books, &stone_ocean);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["Ocean at the End of the Lane"]);
+        let hellsing = [manga("HELLSING", 1997)];
+        let mut books = vec![book("Hellsing - Neue Edition 09", None)];
+        books_without_manga(&mut books, &hellsing);
+        assert!(books.is_empty());
     }
 
     #[test]

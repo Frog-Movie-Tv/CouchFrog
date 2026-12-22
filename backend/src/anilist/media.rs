@@ -1020,8 +1020,14 @@ pub async fn manga_by_mal(state: &AppState, mal_id: i64) -> AppResult<SearchItem
 /// AniList's answers to a name search, anime or manga, closest first, and
 /// only those a name of theirs answers. Its English, romaji and native titles come first; a
 /// manga found by a synonym alone comes after all of them. Within the same
-/// closeness, AniList's own order (best match, then most popular) stands. A
-/// synonym only counts when it is exactly what was typed.
+/// closeness, one read ten times as much comes first, and otherwise AniList's
+/// own order (best match, then most popular) stands: "kaguya-sama" listed a
+/// spin-off read by 6,000 over Love is War, read by 120,000. A synonym only
+/// counts when it is exactly what was typed.
+/// Where an answer stands: its closeness, whether it is an extra, and its
+/// readers' order of magnitude, most first.
+type Standing = (u8, bool, std::cmp::Reverse<i64>);
+
 pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
     use crate::text::{closeness, Closeness};
     if typed.is_empty() {
@@ -1034,7 +1040,7 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
             .filter(|c| *c != Closeness::Loose)
             .min()
     };
-    let mut ranked: Vec<((u8, bool), usize, Value)> = found
+    let mut ranked: Vec<(Standing, usize, Value)> = found
         .into_iter()
         .enumerate()
         .filter_map(|(i, media)| {
@@ -1064,7 +1070,10 @@ pub fn rank_named(found: Vec<Value>, typed: &[String]) -> Vec<Value> {
                 media["format"].as_str(),
                 Some("SPECIAL" | "TV_SHORT" | "MUSIC" | "OVA")
             );
-            Some(((rank, extra), i, media))
+            // Readers by their order of magnitude, so ties stay AniList's.
+            let readers = media["popularity"].as_f64().unwrap_or(0.0).max(1.0);
+            let magnitude = std::cmp::Reverse(readers.log10().floor() as i64);
+            Some(((rank, extra, magnitude), i, media))
         })
         .collect();
     ranked.sort_by_key(|(rank, i, _)| (*rank, *i));
@@ -1327,6 +1336,17 @@ mod tests {
         ];
         let typed = crate::text::words("frieren");
         assert_eq!(ids(rank_named(found, &typed)), vec![8, 7]);
+
+        // Of two that start with the words, one read twenty times as much
+        // leads; one read about as much keeps AniList's place.
+        let read = |id: i64, romaji: &str, popularity: i64| json!({ "id": id, "popularity": popularity, "title": { "romaji": romaji } });
+        let found = vec![
+            read(9, "Kaguya-sama wo Kataritai", 6136),
+            read(10, "Kaguya-sama: Love is War", 121644),
+            read(11, "Kaguya-sama: Love is War - Doujin Edition", 8679),
+        ];
+        let typed = crate::text::words("kaguya-sama");
+        assert_eq!(ids(rank_named(found, &typed)), vec![10, 9, 11]);
     }
 
     #[test]

@@ -315,6 +315,19 @@ fn apart(typed: &[char], known: &str, most: f32) -> Option<f32> {
     (d[n][m] <= most).then_some(d[n][m])
 }
 
+/// Whether a typed word could be a misspelling of a known one, by the
+/// index's own measure: one slip for four to six letters, two from seven.
+/// Three letters or fewer must be as typed.
+pub fn near(typed: &str, known: &str) -> bool {
+    let chars: Vec<char> = typed.chars().collect();
+    let most = match chars.len() {
+        0..=3 => return typed == known,
+        4..=6 => 1.0,
+        _ => 2.0,
+    };
+    apart(&chars, known, most).is_some()
+}
+
 /// The words typed with each one the index does not know put right, or
 /// `None` when every word is known or none could be put right. The last
 /// word counts as known when a known word starts with it. A word of three

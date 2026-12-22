@@ -120,8 +120,15 @@ pub fn series(doc: &Value) -> Option<Series> {
 /// "Berserk Deluxe Edition", "Vagabond VIZBIG Omnibus Edition", "Vagabond
 /// (2-in-1 Omnibus)". Only words English printings use: "Berserk Max" and
 /// "Berserk Meio-Tanko" are the German and the Brazilian one.
-const EDITION_WORDS: [&str; 30] = [
+const EDITION_WORDS: [&str; 35] = [
     "edition",
+    // "Parasyte (8-Volume Edition)", "Trigun (3 volumes)".
+    "volume",
+    "volumes",
+    // Japanese printings, named in romaji.
+    "wideban",
+    "bunko",
+    "aizoban",
     "editions",
     "deluxe",
     "omnibus",
@@ -225,18 +232,46 @@ fn same_maker(series: &Series, manga: &Manga) -> bool {
 /// A series' name without its maker's in front: Hardcover keeps Monster's
 /// volumes as "Naoki Urasawa's Monster". Only the manga's own maker is
 /// taken off, so "Grimm's Fairy Tales" stays as it is. Pure.
+///
+/// Also taken off: a name in Japanese script beside the English one
+/// ("犬夜叉 [Inuyasha]", "クレイモア / Claymore"), and the makers' names
+/// after the manga's ("Pluto: Urasawa x Tezuka").
 fn without_maker(series: &str, manga: &Manga) -> String {
-    let words = text::words(series);
-    let Some(at) = words.iter().position(|w| w == "s") else {
-        return series.to_string();
-    };
+    let all = text::words(series);
+    let mut words: Vec<String> = all
+        .iter()
+        .filter(|w| !w.chars().any(in_japanese_script))
+        .cloned()
+        .collect();
     let maker: Vec<String> = manga.authors.iter().flat_map(|a| text::words(a)).collect();
-    let theirs = at > 0 && words[..at].iter().all(|w| maker.contains(w));
-    if theirs && at + 1 < words.len() {
-        words[at + 1..].join(" ")
-    } else {
-        series.to_string()
+    if let Some(at) = words.iter().position(|w| w == "s") {
+        let theirs = at > 0 && words[..at].iter().all(|w| maker.contains(w));
+        if theirs && at + 1 < words.len() {
+            words.drain(..=at);
+        }
     }
+    let by = |w: &String| maker.contains(w) || w == "x" || w == "and";
+    while words.len() > 1 && words.last().is_some_and(by) && words.iter().any(|w| !by(w)) {
+        words.pop();
+    }
+    if words == all || words.is_empty() {
+        series.to_string()
+    } else {
+        words.join(" ")
+    }
+}
+
+/// A name's part before its subtitle, when there is one: "Uzumaki: Spiral
+/// into Horror" is "Uzumaki". Pure.
+fn before_subtitle(name: &str) -> Option<String> {
+    let (head, tail) = name.split_once(':')?;
+    let head = head.trim();
+    (!head.is_empty() && !tail.trim().is_empty()).then(|| head.to_string())
+}
+
+/// Kana, or the ideographs Japanese writes with.
+fn in_japanese_script(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{ff66}'..='\u{ff9f}')
 }
 
 /// The series that are a manga's sets, by id, in the order they are
@@ -391,6 +426,23 @@ pub async fn for_manga(state: &AppState, manga: &Manga) -> AppResult<Vec<Set>> {
             chosen = choose(&found, manga);
         }
     }
+    // Last, the name before its subtitle: AniList names Junji Ito's
+    // Uzumaki "Uzumaki: Spiral into Horror", Hardcover "Uzumaki". Only when
+    // nothing else answered, since a spin-off is named the same way.
+    if chosen.is_empty() {
+        if let Some(short) = manga.names.first().and_then(|n| before_subtitle(n)) {
+            for doc in crate::hardcover::series_named(state, &short).await? {
+                if let Some(series) = series(&doc).filter(|s| !found.contains(s)) {
+                    found.push(series);
+                }
+            }
+            let shorter = Manga {
+                names: vec![short],
+                authors: manga.authors.clone(),
+            };
+            chosen = choose(&found, &shorter);
+        }
+    }
     let Some(data) = crate::hardcover::series_sets(state, &chosen, false).await? else {
         return Ok(Vec::new());
     };
@@ -528,6 +580,49 @@ mod tests {
             &monster,
         );
         assert_eq!(chosen, [2, 3]);
+    }
+
+    #[test]
+    fn a_series_named_beside_its_japanese_name_or_its_makers_is_the_manga() {
+        let manga = |name: &str, authors: &[&str]| Manga {
+            names: vec![name.into()],
+            authors: authors.iter().map(|a| a.to_string()).collect(),
+        };
+        let found = |id: i64, name: &str| Series {
+            id,
+            name: name.into(),
+            author: None,
+            readers: 10,
+            books: 5,
+        };
+        let pluto = manga("Pluto", &["Naoki Urasawa", "Osamu Tezuka"]);
+        assert_eq!(choose(&[found(1, "Pluto: Urasawa x Tezuka")], &pluto), [1]);
+        let claymore = manga("Claymore", &["Norihiro Yagi"]);
+        assert_eq!(choose(&[found(2, "クレイモア / Claymore")], &claymore), [2]);
+        let inuyasha = manga("InuYasha", &["Rumiko Takahashi"]);
+        assert_eq!(
+            choose(
+                &[
+                    found(3, "犬夜叉 [Inuyasha]"),
+                    found(4, "犬夜叉 ワイド版 [Inuyasha Wideban]")
+                ],
+                &inuyasha
+            ),
+            [3, 4]
+        );
+        let parasyte = manga("Parasyte", &["Hitoshi Iwaaki"]);
+        assert_eq!(
+            choose(&[found(5, "Parasyte (8-Volume Edition)")], &parasyte),
+            [5]
+        );
+        assert_eq!(
+            before_subtitle("Uzumaki: Spiral into Horror").as_deref(),
+            Some("Uzumaki")
+        );
+        assert_eq!(before_subtitle("Monster"), None);
+        assert_eq!(before_subtitle("Re:"), None);
+        // A name that is only its maker's stays as it is.
+        assert_eq!(without_maker("Urasawa", &pluto), "Urasawa");
     }
 
     #[test]

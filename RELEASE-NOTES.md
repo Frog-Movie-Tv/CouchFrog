@@ -182,6 +182,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   printing shows only when its first volume and a few more are there.
 - Search's Genre filter is a short list that scrolls, and In my library
   shows its tick boxes as they should be.
+- Book search no longer lists books that only share a word with what you
+  typed, and manga printings in Japanese or another language stay out.
+- Pluto, Trigun, Parasyte, Claymore, InuYasha and Uzumaki now show their
+  volumes, and a manga search puts the series most people read first.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

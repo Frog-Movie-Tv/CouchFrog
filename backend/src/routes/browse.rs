@@ -472,6 +472,7 @@ async fn hardcover_books(
             return Ok(None);
         }
     };
+    crate::sift::books_close(&mut found, term);
     crate::ranking::without_little_read(&mut found, term);
     // A name Hardcover knows nothing of is asked of Open Library. One whose
     // answers were all a manga's volumes or comics is answered as none:
