@@ -1241,7 +1241,11 @@ fn put_named_first(data: &mut Value, term: &str) {
 /// in each field, a third of its size, unpacked again by every key typed.
 fn lighten(data: &mut Value) {
     for part in ["search", "named", "drawn"] {
-        let hits = data[part]["results"]["hits"].as_array_mut();
+        // Read by pointer: Hardcover also sends `results` as text, and
+        // indexing into text to change it panics.
+        let hits = data
+            .pointer_mut(&format!("/{part}/results/hits"))
+            .and_then(Value::as_array_mut);
         for hit in hits.into_iter().flatten().filter_map(Value::as_object_mut) {
             for unread in ["highlight", "highlights", "text_match", "text_match_info"] {
                 hit.remove(unread);

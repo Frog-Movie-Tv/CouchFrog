@@ -21,11 +21,14 @@ const BATCH: i64 = 5;
 /// mistakes, so the names must share a word too; a book known by another name
 /// altogether stays where it is. Graphic and light novels are not taken.
 fn choose(name: &str, found: &[Edition]) -> Option<i64> {
+    const SMALL: [&str; 6] = ["the", "and", "for", "from", "with", "not"];
     let ours = text::words(name);
     let mut books: Vec<(&Edition, usize)> = Vec::new();
     for edition in found.iter().filter(|e| !e.drawn) {
         let theirs = text::words(&edition.name);
-        if !ours.iter().any(|w| w.len() > 2 && theirs.contains(w)) && ours != theirs {
+        // A word that says something: "the" is shared by half of all books.
+        let telling = |w: &String| w.len() > 2 && !SMALL.contains(&w.as_str());
+        if !ours.iter().any(|w| telling(w) && theirs.contains(w)) && ours != theirs {
             continue;
         }
         match books.iter_mut().find(|(b, _)| b.book == edition.book) {
@@ -59,9 +62,16 @@ pub async fn move_due(state: &AppState) -> usize {
                 done += 1;
             }
             // A site that does not answer is asked on the next pass.
-            Err(e) => {
+            Err(AppError::Books(e)) => {
                 tracing::debug!(title_id, error = %e, "older book not looked up");
                 break;
+            }
+            // Anything else is this book's own trouble: it waits its week
+            // like the rest, or it stayed first in line and held up the others.
+            Err(e) => {
+                tracing::warn!(title_id, error = %e, "older book skipped");
+                let _ = hardcover::mark_looked_up(state, title_id).await;
+                done += 1;
             }
         }
     }
@@ -124,6 +134,9 @@ mod tests {
         let found = [edition(9, "Cooking for Two", 900)];
         assert_eq!(choose("The Silent Patient", &found), None);
         assert_eq!(choose("The Silent Patient", &[]), None);
+        // Sharing only "the" is sharing nothing.
+        let other = [edition(9, "The Cooking Book", 900)];
+        assert_eq!(choose("The Silent Patient", &other), None);
     }
 
     #[test]

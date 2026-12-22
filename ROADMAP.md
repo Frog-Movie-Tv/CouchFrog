@@ -203,3 +203,31 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   piece of work, wherever dates and zones are read.
 - **The database file does not shrink.** SQLite reuses freed pages; a
   `VACUUM` with the instance stopped gives the space back.
+- **Left from the review of the comics release (2026-12-22).** Fixed in
+  the release itself: joining volumes kept as books, a comic's two series
+  joined without its reads, a volume press taking chapters back, Metron's
+  reader stalling or spending the day's calls. Still open, none of them
+  losing data:
+  - Comics search is empty without `METRON_API_KEY` even with Hardcover's
+    key (`comics::search` returns before Hardcover is asked), while the
+    Comics start page still lists Hardcover's. Decide which it should be.
+  - A volume joined from a book is ticked on the day it was joined, not the
+    day it was read, and a reader who follows another printing keeps the
+    book (`volumes::gather_strays`).
+  - Un-ticking a hand-ticked volume of a finished manga sets its chapters
+    to 0 (`volumes::tick`); Undo puts them back, a second press does not.
+  - Metron: a series' issues are asked twice when its page opens (issues
+    and universe), a "slow down" answer is not counted by `Pace`, and the
+    day's count starts over on a restart. Each server needs a key of its
+    own, since each counts alone.
+  - A Hardcover answer slower than 1.5 s is dropped and asked again
+    (`comics.rs`, the series of a graphic novel); ask it in a task, as
+    `hardcover::search` does.
+  - Rules that may hide a prose book, not checked against live data: the
+    subject "superheroes", the houses "marvel" and "dark horse books"
+    (`literature.rs`), and any genre holding "comic", which "Comic
+    Fantasy" does (`hardcover/forms.rs`).
+  - A page count Hardcover changes later is written without rescaling how
+    far a reader is (`catalog::update_title`).
+  - No test yet for Metron's `call` and reader, for `PUT /api/t/{id}/volume`
+    without a session, or for another account staying untouched by a tick.

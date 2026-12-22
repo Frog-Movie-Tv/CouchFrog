@@ -400,6 +400,68 @@ async fn a_copy_merges_into_its_film_for_everyone() {
     );
 }
 
+/// A comic whose two series are joined keeps what was read of it: how far,
+/// on which days, and that it was kept private. The old entry's reads would
+/// otherwise leave with it.
+#[tokio::test]
+async fn joining_a_comic_keeps_what_was_read() {
+    let (state, _dir) = state().await;
+    let pool = &state.pool;
+    for sql in [
+        "INSERT INTO app_user (id, username, password_hash, created_at) VALUES
+            (1, 'mihai', 'x', 'now'), (2, 'zjef', 'x', 'now')",
+        "INSERT INTO title (id, kind, name, genres_json) VALUES
+            (1, 'comic', 'Black Hole', '[]'), (2, 'comic', 'Black Hole', '[]')",
+        // One reader on the later series alone, one on both.
+        "INSERT INTO library_entry (user_id, title_id, status, progress, private, added_at, updated_at) VALUES
+            (1, 2, 'watching', 7, 1, 'a', 'a'),
+            (2, 2, 'watching', 9, 0, 'a', 'a'),
+            (2, 1, 'watching', 4, 0, 'a', 'a')",
+        "INSERT INTO chapter_read (user_id, title_id, chapter, read_at) VALUES
+            (1, 2, 6, '2026-12-01T20:00:00Z'), (1, 2, 7, '2026-12-02T20:00:00Z'),
+            (2, 2, 4, '2026-12-03T20:00:00Z'), (2, 2, 9, '2026-12-04T20:00:00Z'),
+            (2, 1, 4, '2026-12-01T20:00:00Z')",
+    ] {
+        sqlx::query(sql)
+            .execute(pool)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+
+    frog::store::merge_copy(pool, 2, 1, "test").await.unwrap();
+    let of = |what: &str, user: i64| {
+        format!("SELECT {what} FROM library_entry WHERE user_id = {user} AND title_id = 1")
+    };
+    let reads = |user: i64| {
+        format!("SELECT COUNT(*) FROM chapter_read WHERE user_id = {user} AND title_id = 1")
+    };
+    assert_eq!(
+        count(pool, &of("progress", 1)).await,
+        7,
+        "how far goes across"
+    );
+    assert_eq!(
+        count(pool, &of("private", 1)).await,
+        1,
+        "private stays private"
+    );
+    assert_eq!(count(pool, &reads(1)).await, 2, "and the days it was read");
+    assert_eq!(
+        count(pool, &of("progress", 2)).await,
+        9,
+        "whoever read further"
+    );
+    assert_eq!(
+        count(pool, &reads(2)).await,
+        2,
+        "an issue read on both, once"
+    );
+    assert_eq!(
+        count(pool, "SELECT COUNT(*) FROM chapter_read WHERE title_id = 2").await,
+        0
+    );
+}
+
 /// Two titles with different providers turn out to be one. Each account's
 /// data moves on its own; the old title's AniList id then answers with the
 /// survivor, and the survivor lists it among its own.

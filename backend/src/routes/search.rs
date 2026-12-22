@@ -734,10 +734,21 @@ fn next_page(raw: &Value, page: u32) -> Option<u32> {
 /// Frog has no key for it or it does not answer.
 async fn books_of_the_week(state: &AppState) -> AppResult<Vec<SearchItem>> {
     if crate::hardcover::enabled(state) {
-        match crate::hardcover::trending(state).await {
-            Ok(books) if !books.is_empty() => return Ok(books),
-            Ok(_) => {}
-            Err(e) => tracing::info!(error = %e, "the week's books not read from Hardcover"),
+        // Hardcover's calls wait their turn with no end of their own: past
+        // this the page is Open Library's rather than a queue of waiting.
+        // Asked in a task of its own, so a slow answer is still kept for
+        // the next visitor instead of being dropped with this request.
+        let wait = std::time::Duration::from_secs(4);
+        let theirs = state.clone();
+        let asked = tokio::spawn(async move { crate::hardcover::trending(&theirs).await });
+        match tokio::time::timeout(wait, asked).await {
+            Ok(Ok(Ok(books))) if !books.is_empty() => return Ok(books),
+            Ok(Ok(Ok(_))) => {}
+            Ok(Ok(Err(e))) => {
+                tracing::info!(error = %e, "the week's books not read from Hardcover");
+            }
+            Ok(Err(e)) => tracing::warn!(error = %e, "the week's books: the task stopped"),
+            Err(_) => tracing::info!("the week's books: Hardcover took too long"),
         }
     }
     crate::openlibrary::trending(state).await

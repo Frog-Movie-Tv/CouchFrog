@@ -774,6 +774,81 @@ mod routes {
         assert_eq!(body["item"]["watched_episodes"], json!(end + 2));
     }
 
+    /// Volumes someone kept as books of their own become the manga, every
+    /// one of them ticked and not only the first; a book that shares the
+    /// name and is none of the manga's own stays a book.
+    #[tokio::test]
+    async fn volumes_kept_as_books_join_their_manga() {
+        let h = Harness::new(true).await;
+        let pool = &h.state.pool;
+        sqlx::query("UPDATE title SET tmdb_status = 'Ended', season_count = 3, episode_count = 30, search_name = 'berserk' WHERE id = 9001")
+            .execute(pool)
+            .await
+            .unwrap();
+        h.sign_in("one").await;
+        let sets = h.settled("/api/t/9001/volumes", None).await["sets"].clone();
+        assert_eq!(sets[0]["by_hand"], json!(true), "{sets}");
+        let mut kept: Vec<(i64, String)> = sets[0]["books"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .take(3)
+            .enumerate()
+            .map(|(n, b)| (9101 + n as i64, b["hardcover_id"].to_string()))
+            .collect();
+        // A novel of the name with a volume word, which Hardcover does not
+        // file under the manga.
+        kept.push((9200, "987654321".into()));
+        for (id, hardcover) in &kept {
+            for sql in [
+                "INSERT INTO title (id, kind, name, search_name, genres_json) VALUES (?, 'book', 'Berserk, Vol. 1', 'berserk, vol. 1', '[]')",
+                "INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at) VALUES (1, ?, 'completed', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+            ] {
+                sqlx::query(sql).bind(id).execute(pool).await.unwrap();
+            }
+            sqlx::query("INSERT INTO title_external (title_id, provider, external_id, is_primary, added_at) VALUES (?, 'hardcover', ?, 1, '2026-12-01T00:00:00Z')")
+                .bind(id)
+                .bind(hardcover)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+
+        let count = |sql: &'static str| async move {
+            sqlx::query_as::<_, (i64,)>(sql)
+                .fetch_one(pool)
+                .await
+                .unwrap()
+                .0
+        };
+        let ticked = "SELECT COUNT(*) FROM volume_read WHERE user_id = 1 AND title_id = 9001";
+        // A manga still being looked up waits for the next pass, as it
+        // does for the worker.
+        for _ in 0..50 {
+            frog::volumes::gather_strays(&h.state).await.unwrap();
+            if count(ticked).await == 3 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(count(ticked).await, 3, "each volume read is ticked");
+        let finished = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id = 9001 AND status = 'completed'";
+        assert_eq!(count(finished).await, 1, "and the last finished the manga");
+        let left = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id IN (9101, 9102, 9103)";
+        assert_eq!(
+            count(left).await,
+            0,
+            "the volumes are no books of their own"
+        );
+        let joined =
+            "SELECT COUNT(*) FROM title WHERE id IN (9101, 9102, 9103) AND merged_into = 9001";
+        assert_eq!(count(joined).await, 3);
+        let novel = "SELECT COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
+                      WHERE l.user_id = 1 AND l.title_id = 9200 AND l.status = 'completed'
+                        AND t.merged_into IS NULL";
+        assert_eq!(count(novel).await, 1, "a name alone joins nothing");
+    }
+
     /// A volume is its manga, wherever it is asked for by name.
     #[tokio::test]
     async fn a_volume_is_never_a_book_of_its_own() {

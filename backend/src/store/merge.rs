@@ -135,9 +135,17 @@ pub async fn move_title_data(
                     h.6.max(o.6),
                     h.7.clone().min(o.7.clone()),
                     h.8,
-                    h.9,
+                    // Whoever read further: a count is never taken back.
+                    h.9.max(o.9),
                 )
             }
+        };
+        // What was read by the count (a manga's chapters, a comic's issues)
+        // goes with the entry. A show's is its episodes, which a sync places.
+        let progress = if to_kind == "tv" {
+            have.as_ref().and_then(|h| h.9)
+        } else {
+            merged.9
         };
         // A film's rating is the film's. A show's own rating is not what one
         // AniList entry was scored (that lands on its season when the entry
@@ -150,14 +158,14 @@ pub async fn move_title_data(
         sqlx::query(
             "INSERT INTO library_entry (user_id, title_id, status, rating, favourite, notes,
                                         started_at, finished_at, rewatch_count, added_at,
-                                        updated_at, notify)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        updated_at, notify, progress)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (user_id, title_id) DO UPDATE SET
                 status = excluded.status, rating = excluded.rating,
                 favourite = excluded.favourite, notes = excluded.notes,
                 started_at = excluded.started_at, finished_at = excluded.finished_at,
                 rewatch_count = excluded.rewatch_count, added_at = excluded.added_at,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at, progress = excluded.progress",
         )
         .bind(user_id)
         .bind(to)
@@ -171,8 +179,27 @@ pub async fn move_title_data(
         .bind(&merged.7)
         .bind(&now)
         .bind(merged.8)
+        .bind(progress)
         .execute(&mut *tx)
         .await?;
+        // The days chapters or issues were read go across before the old
+        // entry does, which would take them with it; one read on both sides
+        // is kept once. And what was private on either side stays private.
+        for sql in [
+            "UPDATE chapter_read SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3
+                AND chapter NOT IN (SELECT chapter FROM chapter_read
+                                     WHERE user_id = ?2 AND title_id = ?1)",
+            "UPDATE library_entry SET private = 1 WHERE user_id = ?2 AND title_id = ?1
+                AND EXISTS (SELECT 1 FROM library_entry
+                             WHERE user_id = ?2 AND title_id = ?3 AND private = 1)",
+        ] {
+            sqlx::query(sql)
+                .bind(to)
+                .bind(user_id)
+                .bind(from)
+                .execute(&mut *tx)
+                .await?;
+        }
         sqlx::query("DELETE FROM library_entry WHERE user_id = ? AND title_id = ?")
             .bind(user_id)
             .bind(from)

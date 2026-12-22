@@ -187,7 +187,9 @@ const EDITION_WORDS: [&str; 35] = [
 pub fn part_named(name: &str) -> Option<String> {
     let lower = name.to_lowercase();
     let at = lower.find("part ")?;
-    let rest = &name[at + 5..];
+    // Lowering can change a letter's length ("İ"), so `at` may not be a
+    // place in `name` itself.
+    let rest = name.get(at + 5..)?;
     let number = rest
         .find(|c: char| !(c.is_ascii_alphanumeric()) || c == ' ')
         .unwrap_or(rest.len());
@@ -1018,10 +1020,15 @@ pub async fn tick(state: &AppState, user_id: i64, title_id: i64, press: Press) -
     }
 
     let (first, end) = book.chapters.unwrap_or_default();
+    // Marking a volume read never takes chapters back: a press from a stale
+    // card, on a volume before where the reader is, would delete their reads.
+    let have = store::counted_progress(pool, user_id, title_id)
+        .await?
+        .unwrap_or(0);
     let count = match (press.read, last) {
         // Its last volume may leave out a chapter never collected.
-        (true, true) => chapters.unwrap_or(0).max(end),
-        (true, false) => end,
+        (true, true) => chapters.unwrap_or(0).max(end).max(have),
+        (true, false) => end.max(have),
         (false, _) => (first - 1).max(0),
     };
     if !press.read {
@@ -1108,28 +1115,55 @@ pub async fn gather_strays(state: &AppState) -> AppResult<()> {
         if found.pending {
             continue;
         }
-        // The printing and the volume it is there, when it is among them.
-        let place = found.sets.iter().find_map(|set| {
-            let of_it = |b: &&Book| hardcover.contains(&b.hardcover_id);
-            Some((set.edition, set.books.iter().find(of_it)?.whole_place()?))
+        // The printing and the volume it is there. A name alone is no proof
+        // (a novel's "Vol. 1" beside a manga of its name), and joining
+        // cannot be taken back: a book that is not among the manga's own, or
+        // cannot be ticked there yet, stays a book.
+        let place = found.sets.iter().filter(|s| s.ticks).find_map(|set| {
+            let it = set
+                .books
+                .iter()
+                .find(|b| hardcover.contains(&b.hardcover_id))?;
+            (set.by_hand || it.chapters.is_some()).then_some((set.edition, it.whole_place()?))
         });
+        let Some((edition, volume)) = place else {
+            continue;
+        };
+        // Whether every reader's copy went over; the title is the manga's
+        // only then, so nobody's entry is left on a merged title.
+        let mut whole = true;
         for user in store::keepers_of(pool, book).await? {
-            store::move_on_shelves(pool, user, book, manga).await?;
             let Some(entry) = store::get_entry(pool, user, book).await? else {
+                store::move_on_shelves(pool, user, book, manga).await?;
                 continue;
             };
             let kept = store::get_entry(pool, user, manga).await?;
+            let none = kept.is_none();
             let read = entry.status == "completed";
-            if let Some((edition, volume)) = place.filter(|_| read && kept.is_none()) {
+            if read {
+                // Every volume read is ticked, not only a reader's first.
+                // Someone who follows another printing keeps the book: a
+                // tick here would change the printing they chose.
+                let fits = none || followed(pool, user, manga).await? == edition;
                 let press = Press {
                     edition: Some(edition),
                     volume,
                     read: true,
                 };
-                tick(state, user, manga, press).await?;
+                let ticked = if fits {
+                    tick(state, user, manga, press).await
+                } else {
+                    Err(AppError::BadRequest("another printing".into()))
+                };
+                // Asked again every run, so said quietly.
+                if let Err(e) = ticked {
+                    tracing::debug!(book, manga, user, error = %e, "a volume kept as a book stays one");
+                    whole = false;
+                    continue;
+                }
             }
+            store::move_on_shelves(pool, user, book, manga).await?;
             // What was said of the volume is kept where the manga has none.
-            let none = kept.is_none();
             let patch = store::LibraryPatch {
                 status: (none && !read).then(|| entry.status.clone()),
                 rating: kept
@@ -1140,13 +1174,17 @@ pub async fn gather_strays(state: &AppState) -> AppResult<()> {
                     .as_ref()
                     .is_none_or(|k| k.notes.is_none())
                     .then(|| entry.notes.clone()),
+                favourite: (none && entry.favourite).then_some(true),
+                private: (none && entry.private).then_some(true),
                 ..Default::default()
             };
             store::apply_patch(pool, user, manga, &patch).await?;
             store::remove_entry(pool, user, book).await?;
         }
-        crate::catalog::merge_title(pool, book, manga).await?;
-        tracing::info!(book, manga, "a volume kept as a book is its manga now");
+        if whole {
+            crate::catalog::merge_title(pool, book, manga).await?;
+            tracing::info!(book, manga, "a volume kept as a book is its manga now");
+        }
     }
     Ok(())
 }

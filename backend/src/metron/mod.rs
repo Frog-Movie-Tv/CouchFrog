@@ -50,6 +50,10 @@ const UNHURRIED_PER_MINUTE: usize = 12;
 /// what is kept answers until the day turns.
 const PER_DAY: u32 = 4_500;
 
+/// Of those, what reading ahead leaves for pages people open: the index
+/// asks about one series after another, and alone could spend the day.
+const DAY_FOR_PEOPLE: u32 = 1_000;
+
 /// The longest a "slow down" is waited out before the call counts as failed.
 const LONGEST_WAIT: Duration = Duration::from_secs(4);
 
@@ -102,7 +106,14 @@ impl Pace {
             self.day = Some(day);
             self.today = 0;
         }
-        if self.today >= PER_DAY {
+        // Reading ahead stops short of the day's calls, so a page someone
+        // opens still has some, as `hardcover::pace` keeps for searches.
+        let most = if hurried {
+            PER_DAY
+        } else {
+            PER_DAY - DAY_FOR_PEOPLE
+        };
+        if self.today >= most {
             return Err(());
         }
         while self
@@ -170,13 +181,18 @@ async fn call(
             .query(query)
             .bearer_auth(&key.token)
             .header(USER_AGENT, crate::openlibrary::user_agent(state))
-            .timeout(Duration::from_secs(15))
+            // Someone is waiting on a hurried call: it gives up sooner and
+            // is not sent twice, or a page hung half a minute with Metron down.
+            .timeout(Duration::from_secs(if hurried { 6 } else { 15 }))
             .timed("metron")
             .await
         {
             Ok(res) => res,
             Err(e) => {
                 last = e.without_url().to_string();
+                if hurried {
+                    break;
+                }
                 continue;
             }
         };
@@ -679,7 +695,21 @@ pub async fn page_universe(state: &AppState, title_id: i64) -> AppResult<Value> 
 
 #[cfg(test)]
 mod tests {
-    use super::asked;
+    use super::{asked, Pace, DAY_FOR_PEOPLE, PER_DAY};
+
+    #[test]
+    fn reading_ahead_leaves_calls_for_people() {
+        let mut pace = Pace {
+            sent: std::collections::VecDeque::new(),
+            day: Some(chrono::Utc::now().date_naive()),
+            today: PER_DAY - DAY_FOR_PEOPLE,
+        };
+        let now = std::time::Instant::now();
+        assert!(pace.wait(now, false).is_err(), "reading ahead stops here");
+        assert_eq!(pace.wait(now, true), Ok(std::time::Duration::ZERO));
+        pace.today = PER_DAY;
+        assert!(pace.wait(now, true).is_err(), "the day is spent");
+    }
 
     #[test]
     fn a_long_name_is_asked_without_its_article() {

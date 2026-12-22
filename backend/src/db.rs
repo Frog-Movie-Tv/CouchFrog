@@ -145,8 +145,11 @@ pub async fn rebuild_title(pool: &SqlitePool) -> anyhow::Result<()> {
 /// previous image would look healthy (its health check is `SELECT 1`) and
 /// break on every title, so it restores the snapshot instead. Generation 1
 /// is the catalog: `title` without provider ids. Generation 2 drops
-/// `title_airing`, which 1.4.3 still reads.
-pub const SCHEMA_GENERATION: i64 = 2;
+/// `title_airing`, which 1.4.3 still reads. Generation 3 is 2.4.0: a book
+/// with no chapter count is read by the page (`202612221100_book_pages`
+/// turned its chapters into pages) and a title may be a comic, both of
+/// which 2.3.2 would read wrongly.
+pub const SCHEMA_GENERATION: i64 = 3;
 
 async fn mark_generation(pool: &SqlitePool) -> anyhow::Result<()> {
     let (current,): (i64,) = sqlx::query_as("PRAGMA user_version")

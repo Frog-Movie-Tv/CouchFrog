@@ -376,8 +376,18 @@ async fn read_page(state: &AppState, list: &'static str) -> AppResult<bool> {
         query.push(("number", "1".into()));
         "issue/"
     };
-    let data = call(state, path, &query, false).await?;
-    let rows = data["results"].as_array().cloned().unwrap_or_default();
+    let data = match call(state, path, &query, false).await {
+        // A page kept from before that the list no longer has: its end.
+        Err(crate::error::AppError::NotFound(_)) if page > 1 => {
+            serde_json::json!({ "results": [], "next": null })
+        }
+        other => other?,
+    };
+    // An answer that is no page (an error's body with a 200) must not read
+    // as the list's last: the index would count as whole for good.
+    let Some(rows) = data["results"].as_array().cloned() else {
+        return Err(super::fail("Metron's list came without results"));
+    };
     if list == SERIES {
         keep_series(pool, &rows).await?;
     } else {
@@ -421,7 +431,13 @@ async fn read_first(state: &AppState) -> AppResult<bool> {
     for (id, body) in due {
         let listed = serde_json::from_str::<Value>(&body).is_ok_and(|s| shape::listable(&s));
         if listed {
-            let data = call(state, "issue/", &[("series_id", id.to_string())], false).await?;
+            // A series Metron no longer has is looked at all the same, or it
+            // stayed first in line and nothing behind it was ever asked.
+            let asked = call(state, "issue/", &[("series_id", id.to_string())], false).await;
+            let data = match asked {
+                Err(crate::error::AppError::NotFound(_)) => Value::Null,
+                other => other?,
+            };
             let rows = data["results"].as_array().cloned().unwrap_or_default();
             if let Some(first) = shape::opening(&rows) {
                 keep_firsts(pool, std::slice::from_ref(first)).await?;
@@ -462,7 +478,7 @@ pub async fn fill_or_wait(state: &AppState) -> Duration {
         Ok(true) => TICK,
         Ok(false) => REST,
         Err(e) => {
-            tracing::debug!(error = %e, "comics not read ahead");
+            tracing::info!(error = %e, "comics not read ahead");
             AFTER_FAILURE
         }
     }
