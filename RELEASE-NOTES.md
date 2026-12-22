@@ -188,6 +188,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   volumes, and a manga search puts the series most people read first.
 - Stats has a Comics half of its own, counted in issues, apart from manga
   and books.
+- A title's other adaptations stand in its Information as a row of small
+  covers with their years, each named as you point at it.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

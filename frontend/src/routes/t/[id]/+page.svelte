@@ -282,6 +282,8 @@
 	let noting = $state(false);
 	/** The whole overview on a phone, where it starts at five lines. */
 	let overviewOpen = $state(false);
+	/** Every other screen of the story, not only the first five. */
+	let alsoOpen = $state(false);
 	/** Every studio, not the first four. */
 	let allStudios = $state(false);
 	let savingNote = $state(false);
@@ -815,6 +817,8 @@
 	]);
 
 	/** "Related: Fargo (1996)": linked, never in the order. */
+	/** The story's other screens drawn before "All N". */
+	const ALSO_SHOWN = 5;
 	const RELATION_WORD: Record<string, string> = {
 		'based-on': 'Based on',
 		'adapted-as': 'Adapted as',
@@ -1501,15 +1505,43 @@
 			adaptationMenu(b)
 		)}
 	{/each}
-	{#each alsoMade as a (titleKey(a))}
-		{@render linkRow(
-			titleHref(a),
-			a.poster_path,
-			'Also adapted as',
-			a.name,
-			[KIND_LABEL[a.kind], a.year].filter(Boolean).join(' · ')
-		)}
-	{/each}
+	{#if alsoMade.length}
+		<!-- The story's other screens as small covers, five across, each
+		     named on hover: as rows they ran far down the panel. -->
+		<div class="also">
+			<div class="also-head">
+				<span class="tie" id="also-title">Also made from it</span>
+				{#if alsoMade.length > ALSO_SHOWN}
+					<button class="see-all hit" onclick={() => (alsoOpen = !alsoOpen)}>
+						{alsoOpen ? 'Fewer' : `All ${alsoMade.length}`}
+					</button>
+				{/if}
+			</div>
+			<ul class="also-covers" aria-labelledby="also-title">
+				{#each alsoOpen ? alsoMade : alsoMade.slice(0, ALSO_SHOWN) as a (titleKey(a))}
+					{@const what = [a.name, KIND_LABEL[a.kind], a.year].filter(Boolean).join(' · ')}
+					<li>
+						<svelte:element
+							this={titleHref(a) ? 'a' : 'span'}
+							class="also-one"
+							href={titleHref(a) ?? undefined}
+							title={what}
+							aria-label={what}
+						>
+							<span class="also-cover">
+								{#if a.poster_path}
+									<img src={img(a.poster_path, 'w92')} alt="" loading="lazy" />
+								{:else}
+									<span class="also-name">{a.name}</span>
+								{/if}
+							</span>
+							<span class="also-year">{a.year ?? KIND_LABEL[a.kind]}</span>
+						</svelte:element>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 {/snippet}
 
 <!-- The films and shows made from something read. -->
@@ -3067,6 +3099,94 @@
 		flex-direction: column;
 		gap: 2px;
 		min-width: 0;
+	}
+
+	.also {
+		display: grid;
+		gap: 8px;
+		padding: 10px 0 4px;
+	}
+
+	.also-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.also-head .see-all {
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	/* Five across at most 84 px each: where the panel runs the page's
+	   width, covers the width of a fifth of it were posters. */
+	.also-covers {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 84px));
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.also-one {
+		display: grid;
+		gap: 5px;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.also-cover {
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 2 / 3;
+		border-radius: 6px;
+		overflow: hidden;
+		background: var(--bg-elev-2);
+		box-shadow: 0 0 0 1px var(--line);
+		transition:
+			transform var(--fast) var(--ease),
+			box-shadow var(--fast) var(--ease);
+	}
+
+	a.also-one:hover .also-cover,
+	a.also-one:focus-visible .also-cover {
+		transform: translateY(-2px);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.also-cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.also-name {
+		padding: 4px;
+		font-size: 0.625rem;
+		line-height: 1.2;
+		text-align: center;
+		color: var(--text-dim);
+		overflow-wrap: anywhere;
+	}
+
+	.also-year {
+		font-size: 0.75rem;
+		text-align: center;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* A phone draws each tie as a card; the strip is one card, the screen's width. */
+	.ties .also {
+		grid-column: 1 / -1;
+		padding: 12px 14px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+		box-shadow: var(--lift);
 	}
 
 	.tie {
