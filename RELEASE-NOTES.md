@@ -180,6 +180,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   and Japanese printings now belong to its manga page.
 - More manga show their volumes, Monster and JoJolion among them, and a
   printing shows only when its first volume and a few more are there.
+- Search's Genre filter is a short list that scrolls, and In my library
+  shows its tick boxes as they should be.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

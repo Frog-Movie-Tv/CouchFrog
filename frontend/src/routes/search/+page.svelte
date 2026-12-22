@@ -1375,10 +1375,20 @@
 		{#if panelOpen && offered.size}
 			<div class="filterbar" id="search-filters" aria-label="Filters">
 				{#if offered.has('genre')}
-					<FilterMenu label="Genre" value={genreValue} wide>
-						<div class="choices">
+					<FilterMenu label="Genre" value={genreValue}>
+						<!-- Five rows in sight and the rest a scroll away: every genre
+						     at once was a wall of chips. -->
+						<div class="list genres">
 							{#each allGenres as g (g)}
-								<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
+								<button
+									class="opt"
+									role="menuitemcheckbox"
+									aria-checked={genres.includes(g)}
+									onclick={() => toggleGenre(g)}
+								>
+									<span class="tick square" class:on={genres.includes(g)}
+										>{#if genres.includes(g)}<Icon name="check" size={13} />{/if}</span
+									>
 									{g}
 								</button>
 							{/each}
@@ -1504,7 +1514,7 @@
 									aria-checked={statuses.includes(w.id)}
 									onclick={() => toggleStatus(w.id)}
 								>
-									<span class="tick box" class:on={statuses.includes(w.id)}
+									<span class="tick square" class:on={statuses.includes(w.id)}
 										>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
 									>
 									{w.label}
@@ -1824,12 +1834,6 @@
 		margin-left: 4px;
 	}
 
-	.choices {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
 	.years {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -1851,6 +1855,12 @@
 		display: grid;
 		gap: 2px;
 		min-width: 200px;
+	}
+
+	.genres {
+		max-height: calc(5.5 * 36px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 
 	.countries {
@@ -1886,12 +1896,12 @@
 		color: var(--accent);
 	}
 
-	.tick.box {
+	.tick.square {
 		border: 1.5px solid var(--line-strong);
 		border-radius: 5px;
 	}
 
-	.tick.box.on {
+	.tick.square.on {
 		border-color: var(--accent);
 		background: var(--accent);
 		color: var(--accent-ink);
