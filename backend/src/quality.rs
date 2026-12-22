@@ -726,6 +726,23 @@ pub fn volume_of(name: &str) -> Option<String> {
     (!base.is_empty()).then(|| base.join(" "))
 }
 
+/// Books that are numbered volumes of a listed comic, or filed in a series
+/// of its name, belong to Comics: Hardcover keeps the trade paperbacks of
+/// Y: The Last Man as plain books ("Y: The Last Man, Vol. 2 Cycles"). Only
+/// volumes and series: a novel that shares a comic's name (Annihilation,
+/// The Walking Dead) stays.
+pub fn books_without_comics(books: &mut Vec<SearchItem>, comics: &[SearchItem]) {
+    let names: Vec<String> = comics.iter().map(|c| plain(&c.name)).collect();
+    if names.is_empty() {
+        return;
+    }
+    books.retain(|b| {
+        b.in_library.is_some()
+            || !(volume_of(&b.name).is_some_and(|work| names.contains(&work))
+                || b.series.iter().any(|s| names.contains(&plain(&s.name))))
+    });
+}
+
 /// Years a book must be older than a manga of its name to be the book the
 /// manga was drawn from, not a record of the manga.
 const SOURCE_YEARS: i32 = 5;
@@ -986,6 +1003,14 @@ mod tests {
         books_without_manga(&mut books, &jojolion);
         let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["Part of Your World"]);
+        let y = [manga("Y: The Last Man", 2002)];
+        let mut books = vec![
+            book("Y: The Last Man, Vol. 2 Cycles", None),
+            book("The Last Man", None),
+        ];
+        books_without_comics(&mut books, &y);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["The Last Man"]);
         let stone_ocean = [manga("JoJo's Bizarre Adventure Part 6: Stone Ocean", 1999)];
         let mut books = vec![
             book("Jojo's Bizarre Adventure: Stone Ocean, Tome 3", None),

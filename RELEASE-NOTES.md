@@ -190,6 +190,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   and books.
 - A title's other adaptations stand in its Information as a row of small
   covers with their years, each named as you point at it.
+- Comics search finds a series filed without its "The" (Neil Gaiman's
+  Sandman), and a comic's collected volumes stay out of Books.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

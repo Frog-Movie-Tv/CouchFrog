@@ -321,23 +321,26 @@ pub fn books_close(items: &mut Vec<SearchItem>, term: &str) {
         return;
     }
     items.retain(|i| {
-        if i.in_library.is_some() || book_answers(i, &typed) {
+        if i.in_library.is_some() {
             return true;
         }
-        let mut said = text::words(&i.name);
-        for author in &i.authors {
-            said.extend(text::words(author));
-        }
+        let mut named = text::words(&i.name);
         for series in &i.series {
-            said.extend(text::words(&series.name));
+            named.extend(text::words(&series.name));
         }
+        let by: Vec<String> = i.authors.iter().flat_map(|a| text::words(a)).collect();
         wanted.iter().enumerate().all(|(at, w)| {
             let last = at + 1 == wanted.len();
-            said.iter().any(|s| {
-                s == *w
-                    || (last && s.starts_with(w.as_str()))
-                    || crate::openlibrary::index::near(w, s)
-            })
+            let holds = |words: &[String]| {
+                words.iter().any(|s| {
+                    s == *w
+                        || (last && s.starts_with(w.as_str()))
+                        || crate::openlibrary::index::near(w, s)
+                })
+            };
+            // An initial answers only in the name: "x men" found books by
+            // Bandy X. Lee and Lara X. Lust.
+            holds(&named) || (w.chars().count() >= 3 && holds(&by))
         })
     });
 }
@@ -580,6 +583,12 @@ mod tests {
         )];
         books_close(&mut found, "rowlin");
         assert_eq!(found.len(), 1);
+        let mut found = vec![
+            by("The Dangerous Case of Donald Trump", "Bandy X. Lee"),
+            by("Desperate Love: A Survival Romance For Men", "Lara X. Lust"),
+        ];
+        books_close(&mut found, "x-men");
+        assert!(found.is_empty());
     }
 
     #[test]

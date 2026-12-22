@@ -568,6 +568,10 @@ async fn shown_items(
     crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
+    // Comics as the Comics tab has them, if it has asked: Metron is slow and
+    // counted, so Books never asks it.
+    let (comics, _) = crate::metron::search_listed(state, user_id, term, true).await;
+    crate::quality::books_without_comics(&mut found, &comics);
     crate::ranking::mark(&mut found, term);
     crate::ranking::humble_namesakes(&mut found, term);
     crate::ranking::series_in_order(&mut found, term);

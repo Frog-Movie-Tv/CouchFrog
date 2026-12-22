@@ -111,6 +111,11 @@ fn without_article(words: &[String]) -> &[String] {
 /// subtitle.
 fn closeness_of(item: &SearchItem, typed: &[String]) -> Closeness {
     let mut close = text::closeness(&item.name, typed);
+    // A comic is named with or without its article: Metron files Neil
+    // Gaiman's series as "Sandman", which "the sandman" names exactly.
+    if item.kind == "comic" {
+        return close.min(name_closeness(&item.name, typed));
+    }
     if item.kind != "book" {
         return close;
     }
@@ -353,6 +358,23 @@ mod tests {
             poster_path: Some("/anilist/1".into()),
             ..SearchItem::default()
         }
+    }
+
+    #[test]
+    fn a_comic_is_named_with_or_without_its_article() {
+        let comic = |name: &str| SearchItem {
+            kind: "comic".into(),
+            metron_id: Some(1),
+            name: name.into(),
+            poster_path: Some("/metron/1".into()),
+            ..SearchItem::default()
+        };
+        let typed = text::words("the sandman");
+        assert_eq!(closeness_of(&comic("Sandman"), &typed), Closeness::Exact);
+        assert_eq!(
+            closeness_of(&comic("The Sandman"), &typed),
+            Closeness::Exact
+        );
     }
 
     fn order<'a>(items: &'a [SearchItem], term: &str) -> Vec<&'a str> {

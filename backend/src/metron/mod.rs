@@ -279,11 +279,22 @@ async fn pages(
 }
 
 /// A name as it is asked and kept: its words, single spaces, lower case.
+///
+/// A leading "the" is left off when what follows is long enough to stand on
+/// its own: Metron matches the name as written, and files Neil Gaiman's
+/// series as "Sandman", so "the sandman" missed it. Without the article
+/// Metron still finds every "The Sandman …" too. "The Boys" keeps it, since
+/// "boys" alone is in hundreds of names.
 fn asked(term: &str) -> String {
-    term.split_whitespace()
+    let plain = term
+        .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .to_lowercase()
+        .to_lowercase();
+    match plain.strip_prefix("the ") {
+        Some(rest) if rest.chars().filter(|c| c.is_alphanumeric()).count() >= 6 => rest.to_string(),
+        _ => plain,
+    }
 }
 
 /// Metron's answer to a search: the series with the words in their name,
@@ -620,4 +631,17 @@ pub async fn page_universe(state: &AppState, title_id: i64) -> AppResult<Value> 
         }
     }
     Ok(json!({ "order": order, "pending": false }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::asked;
+
+    #[test]
+    fn a_long_name_is_asked_without_its_article() {
+        assert_eq!(asked("The  Sandman"), "sandman");
+        assert_eq!(asked("the walking dead"), "walking dead");
+        assert_eq!(asked("The Boys"), "the boys");
+        assert_eq!(asked("Batman"), "batman");
+    }
 }
