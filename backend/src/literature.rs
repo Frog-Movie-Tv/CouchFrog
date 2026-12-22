@@ -1141,6 +1141,53 @@ fn names_listed(items: &[SearchItem]) -> Vec<Listed> {
     names
 }
 
+/// Times better read that makes one record of a place in a series the book,
+/// and the other a translation of it.
+const TRANSLATED: f64 = 5.0;
+
+/// Leave out the translations of listed books. Hardcover files *Via da
+/// Gormenghast* and *Gli Ancestrali* as books of their own, in the place of
+/// the series the English book has (*Titus Alone*, *The Erstwhile*), read by
+/// a handful where that one is read by hundreds.
+pub fn without_translations(books: &mut Vec<SearchItem>) {
+    let place = |b: &SearchItem| {
+        let s = b.series.first()?;
+        Some((crate::text::words(&s.name), s.place?))
+    };
+    let read = |b: &SearchItem| b.popularity.unwrap_or(0.0);
+    // *Titus Awakes: A Novel* is *Titus Awakes: The Lost Book of Gormenghast*
+    // recorded twice: the plain subtitle names nothing of its own.
+    let main = |b: &SearchItem| {
+        let name = b.name.split(':').next().unwrap_or(&b.name);
+        crate::text::words(name)
+    };
+    let twice = |b: &SearchItem| {
+        let plain = b.name.to_lowercase().ends_with(": a novel");
+        (plain && !b.authors.is_empty()).then(|| (main(b), b.authors.first().cloned()))
+    };
+    let named: Vec<_> = books
+        .iter()
+        .map(|b| ((main(b), b.authors.first().cloned()), read(b)))
+        .collect();
+    let kept: Vec<_> = books.iter().map(|b| (place(b), read(b))).collect();
+    books.retain(|b| {
+        b.in_library.is_some()
+            || !twice(b).is_some_and(|it| {
+                named.iter().any(|(other, readers)| {
+                    *other == it && *readers >= read(b).max(1.0) * TRANSLATED
+                })
+            })
+    });
+    books.retain(|b| {
+        let here = place(b);
+        b.in_library.is_some()
+            || here.is_none()
+            || !kept
+                .iter()
+                .any(|(at, readers)| *at == here && *readers >= read(b).max(1.0) * TRANSLATED)
+    });
+}
+
 /// The rules over a list: what `judge` left out goes, unless it is on the
 /// bookshelf; an unread book stays when it is exactly the name typed and no
 /// listed book has that name; sets of listed books, and books about or

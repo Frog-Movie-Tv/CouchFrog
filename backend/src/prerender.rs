@@ -337,6 +337,8 @@ impl Card {
             format!("/title/anilist/{a}")
         } else if let Some(h) = i.hardcover_id {
             format!("/title/hardcover/{h}")
+        } else if let Some(s) = i.hardcover_series_id {
+            format!("/title/hardcover-series/{s}")
         } else if let Some(m) = i.metron_id {
             format!("/title/metron/{m}")
         } else {

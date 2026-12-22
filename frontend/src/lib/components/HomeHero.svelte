@@ -71,7 +71,7 @@
 </script>
 
 <script lang="ts">
-	import { isReading, StepWord } from '#lib/types';
+	import { byPage, isReading, StepWord } from '#lib/types';
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { addFrom } from '#lib/add';
@@ -493,11 +493,13 @@
 										<Icon name="play" size={16} filled />
 										{fresh
 											? 'Start watching'
-											: isReading(item.kind)
-												? `${StepWord(item.kind)} ${item.watched_episodes + 1}`
-												: next
-													? 'Next episode'
-													: 'Open'}
+											: byPage(item)
+												? 'Continue reading'
+												: isReading(item.kind)
+													? `${StepWord(item.kind)} ${item.watched_episodes + 1}`
+													: next
+														? 'Next episode'
+														: 'Open'}
 									</a>
 								{/if}
 							</div>

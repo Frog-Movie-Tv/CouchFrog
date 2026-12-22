@@ -274,6 +274,8 @@ pub fn router(state: AppState) -> Router {
         .route("/t/{id}/scores", get(titles::scores))
         .route("/t/{id}/keepers", get(titles::keepers))
         .route("/t/{id}/volumes", get(titles::volumes))
+        .route("/t/{id}/edition", put(titles::follow_edition))
+        .route("/t/{id}/volume", put(titles::tick_volume))
         .route("/t/{id}/issues", get(titles::issues))
         .route("/t/{id}/universe", get(titles::universe))
         .route("/t/{id}/episode-scores", get(titles::episode_scores))
@@ -282,6 +284,7 @@ pub fn router(state: AppState) -> Router {
         .route("/t/{id}/episode-orders", get(titles::episode_orders))
         .route("/t/{id}/episode-orders/{group}", get(titles::episode_order))
         .route("/t/{id}/chapters", put(titles::set_chapters))
+        .route("/t/{id}/pages", put(titles::set_pages))
         .route(
             "/t/{id}/adaptations",
             get(titles::adaptations)

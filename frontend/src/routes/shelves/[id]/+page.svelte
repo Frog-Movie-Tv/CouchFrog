@@ -35,7 +35,8 @@
 		type SearchItem,
 		type Shelf,
 		type ShelfRules as Rules,
-		StepWord
+		StepWord,
+		byPage
 	} from '#lib/types';
 	import { uniqueBy } from '#lib/unique';
 
@@ -116,7 +117,11 @@
 		const parts = [KIND_LABEL[next.kind]];
 		if (next.kind === 'movie') parts.push(runtime(length?.left || next.runtime));
 		else if (isReading(next.kind)) {
-			if (next.entry) parts.push(`${StepWord(next.kind)} ${next.watched_episodes + 1} next`);
+			if (next.entry && byPage(next)) {
+				if (next.watched_episodes) parts.push(`Page ${next.watched_episodes}`);
+			} else if (next.entry) {
+				parts.push(`${StepWord(next.kind)} ${next.watched_episodes + 1} next`);
+			}
 		} else {
 			const at = next.next_episode;
 			if (at) parts.push(`Next ${episodeCode(at.season, at.episode)}`);
@@ -167,7 +172,7 @@
 		const run = entry?.run;
 		if (!entry || !run) return null;
 		return {
-			word: reading ? 'Read' : 'Seen',
+			word: byPage(item) ? 'Update page' : reading ? 'Read' : 'Seen',
 			label: entry.label,
 			run: async () => {
 				await run();

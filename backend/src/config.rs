@@ -64,6 +64,8 @@ pub struct BookSources {
     pub openlibrary_url: String,
     pub covers_url: String,
     pub wikidata_url: String,
+    /// Wikipedia's API, for which chapters a manga's volumes hold.
+    pub wikipedia_url: String,
     /// An address Open Library and Wikidata may write to about this Frog's
     /// requests (`FROG_CONTACT`). Open Library lets a caller that names one
     /// ask three times as often. Optional: without it Frog asks once a second.
@@ -79,6 +81,7 @@ impl BookSources {
             openlibrary_url: env_or("OPENLIBRARY_API_URL", "https://openlibrary.org"),
             covers_url: env_or("OPENLIBRARY_COVERS_URL", "https://covers.openlibrary.org"),
             wikidata_url: env_or("WIKIDATA_SPARQL_URL", "https://query.wikidata.org/sparql"),
+            wikipedia_url: env_or("WIKIPEDIA_API_URL", "https://en.wikipedia.org/w/api.php"),
             contact: env_opt("FROG_CONTACT"),
             hardcover: Hardcover::from_env(),
         }
@@ -90,6 +93,7 @@ impl BookSources {
             openlibrary_url: "http://127.0.0.1:9".into(),
             covers_url: "http://127.0.0.1:9".into(),
             wikidata_url: "http://127.0.0.1:9".into(),
+            wikipedia_url: "http://127.0.0.1:9".into(),
             contact: None,
             hardcover: None,
         }

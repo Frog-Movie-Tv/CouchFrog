@@ -39,8 +39,8 @@ const ROW_LENGTH: usize = 12;
 /// someone picking up a book.
 const BUSY_DAY: i64 = 10;
 
-/// One watch, as `summarise` needs it.
-#[derive(Debug, Clone)]
+/// One watch, as `summarise` needs it; `watches` names its columns so.
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Watch {
     pub title_id: i64,
     pub name: String,
@@ -60,6 +60,15 @@ pub struct Watch {
     /// Not a watch but a manga or book moved to this status: planned,
     /// watching or completed.
     pub status: Option<String>,
+    /// How many chapters or pages one row of reading is.
+    pub span: i64,
+    /// A book read by the page (`catalog::BY_PAGE`).
+    pub by_page: bool,
+    /// The volume of a manga this chapter is the last of, in the printing
+    /// they follow (`crate::volumes`).
+    pub volume: Option<i64>,
+    /// That printing's name, when it is not the manga's own volumes.
+    pub edition: Option<String>,
 }
 
 /// What a person did with a title.
@@ -101,6 +110,16 @@ pub struct Summary {
     /// than one: "completed season 2". Never for a rewatch or a finished show.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_season: Option<i64>,
+    /// A book read by the page: `episodes` counts pages.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_page: bool,
+    /// The volumes of a manga finished among them, in order: "finished
+    /// volume 3". Empty for a manga whose volumes are not known.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub volumes: Vec<i64>,
+    /// The printing those are of, when it is not the manga's own volumes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
 }
 
 /// The day a moment falls on in `zone`, as YYYY-MM-DD; the date as written
@@ -154,7 +173,12 @@ pub fn summarise(watches: &[Watch], zone: Tz) -> Vec<Summary> {
 
 fn summary(group: &[&Watch]) -> Summary {
     let newest = group[0];
-    let episodes = group.iter().filter(|w| w.episode.is_some()).count();
+    // A book's sitting is as many pages as it was; everything else is one.
+    let episodes: usize = group
+        .iter()
+        .filter(|w| w.episode.is_some())
+        .map(|w| usize::try_from(w.span).unwrap_or(1).max(1))
+        .sum();
     // A manga is finished by its last chapter as a show is by its last episode.
     let is_show = newest.kind != "movie";
     let moved = group.iter().find_map(|w| w.status.as_deref());
@@ -175,6 +199,9 @@ fn summary(group: &[&Watch]) -> Summary {
         Did::Started
     };
     let one = episodes == 1;
+    let mut volumes: Vec<i64> = group.iter().filter_map(|w| w.volume).collect();
+    volumes.sort_unstable();
+    volumes.dedup();
     let finished_season = (did == Did::Watched)
         .then(|| {
             group
@@ -198,6 +225,11 @@ fn summary(group: &[&Watch]) -> Summary {
         episode: newest.episode.filter(|_| one),
         at: newest.watched_at.clone(),
         finished_season,
+        by_page: group.iter().any(|w| w.by_page),
+        edition: volumes
+            .first()
+            .and_then(|_| group.iter().find_map(|w| w.edition.clone())),
+        volumes,
     }
 }
 
@@ -272,32 +304,15 @@ fn row(mut cards: Vec<Card>) -> Vec<Card> {
     cards
 }
 
-/// (title id, name, kind, poster, backdrop, watched at, rewatch, season,
-/// episode, last regular episode, last of its season, completed, status
-/// moved to). The last of its season is the last episode Frog lists for
-/// it, unless TMDB says a later one of that season is still to air: for a
-/// weekly show TMDB often lists only what has aired, and the newest
-/// episode read as the season's end every week.
-type WatchRow = (
-    i64,
-    String,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-    bool,
-    Option<i64>,
-    Option<i64>,
-    bool,
-    bool,
-    bool,
-    Option<String>,
-);
-
 /// One person's dated watches and reads, newest first: from `from` (when
 /// given) up to but not including `to`, at most `limit`. Seen by someone
 /// else, their private titles and the kinds they keep out of activity
 /// (`crate::privacy`) are left out.
+///
+/// The last of a season is the last episode Frog lists for it, unless TMDB
+/// says a later one of that season is still to air: for a weekly show TMDB
+/// often lists only what has aired, and the newest episode read as the
+/// season's end every week.
 async fn watches(
     pool: &SqlitePool,
     user_id: i64,
@@ -307,22 +322,23 @@ async fn watches(
     limit: i64,
 ) -> AppResult<Vec<Watch>> {
     let shares = crate::privacy::shares(pool, user_id).await?;
-    let rows: Vec<WatchRow> = sqlx::query_as(
+    let rows: Vec<Watch> = sqlx::query_as(
         "SELECT w.title_id, t.name, t.kind, t.poster_path, t.backdrop_path,
-                w.watched_at AS at, w.is_rewatch,
-                e.season_number, e.episode_number,
+                w.watched_at AS watched_at, w.is_rewatch,
+                e.season_number AS season, e.episode_number AS episode,
                 COALESCE(e.id = (SELECT f.id FROM episode f
                                   WHERE f.title_id = w.title_id AND f.season_number > 0
                                   ORDER BY f.season_number DESC, f.episode_number DESC
-                                  LIMIT 1), 0),
+                                  LIMIT 1), 0) AS last_episode,
                 COALESCE(e.season_number > 0
                          AND e.episode_number = (SELECT MAX(f.episode_number) FROM episode f
                                                   WHERE f.title_id = w.title_id
                                                     AND f.season_number = e.season_number)
                          AND (t.next_air_season IS NULL OR t.next_air_episode IS NULL
                               OR t.next_air_season <> e.season_number
-                              OR t.next_air_episode <= e.episode_number), 0),
-                l.status = 'completed', NULL
+                              OR t.next_air_episode <= e.episode_number), 0) AS season_end,
+                l.status = 'completed' AS completed, NULL AS status, 1 AS span,
+                0 AS by_page, NULL AS volume, NULL AS edition
            FROM watch_event w
            JOIN title t ON t.id = w.title_id
            JOIN library_entry l ON l.title_id = w.title_id AND l.user_id = w.user_id
@@ -332,9 +348,14 @@ async fn watches(
             AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
                                    WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
-         SELECT r.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, r.read_at AS at, 0,
-                NULL, r.chapter, COALESCE(r.chapter = t.episode_count, 0), 0,
-                l.status = 'completed', NULL
+         SELECT r.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, r.read_at, 0,
+                NULL, r.chapter, COALESCE(r.chapter >= COALESCE(NULLIF(t.episode_count, 0), t.pages), 0), 0,
+                l.status = 'completed', NULL, r.span,
+                t.kind = 'book' AND COALESCE(t.episode_count, 0) = 0,
+                (SELECT v.volume FROM manga_volume v
+                  WHERE v.title_id = r.title_id AND v.edition = l.edition AND v.last = r.chapter),
+                (SELECT e.name FROM manga_edition e
+                  WHERE e.title_id = r.title_id AND e.edition = l.edition)
            FROM chapter_read r
            JOIN title t ON t.id = r.title_id
            JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = r.user_id
@@ -342,8 +363,20 @@ async fn watches(
             AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
                                    WHEN 'tv' THEN ?8 ELSE ?9 END))
          UNION ALL
+         -- Volumes ticked by hand: how many chapters they held is not known.
+         SELECT v.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, v.read_at, 0,
+                NULL, NULL, 0, 0, l.status = 'completed', NULL, 0, 0, v.volume,
+                (SELECT e.name FROM manga_edition e
+                  WHERE e.title_id = v.title_id AND e.edition = v.edition)
+           FROM volume_read v
+           JOIN title t ON t.id = v.title_id
+           JOIN library_entry l ON l.title_id = v.title_id AND l.user_id = v.user_id
+          WHERE v.user_id = ?1 AND v.read_at IS NOT NULL
+            AND (?2 IS NULL OR v.read_at >= ?2) AND v.read_at < ?3
+            AND (?6 = ?1 OR (l.private = 0 AND ?9))
+         UNION ALL
          SELECT s.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, s.at, 0,
-                NULL, NULL, 0, 0, l.status = 'completed', s.to_status
+                NULL, NULL, 0, 0, l.status = 'completed', s.to_status, 0, 0, NULL, NULL
            FROM status_change s
            JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book', 'comic')
            JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
@@ -354,7 +387,7 @@ async fn watches(
             AND (SELECT COUNT(*) FROM status_change d
                   WHERE d.user_id = ?1 AND d.at >= substr(s.at, 1, 10)
                     AND d.at < substr(s.at, 1, 10) || 'T24') <= ?5
-          ORDER BY at DESC
+          ORDER BY watched_at DESC
           LIMIT ?4",
     )
     .bind(user_id)
@@ -368,40 +401,7 @@ async fn watches(
     .bind(shares.reading)
     .fetch_all(pool)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(
-            |(
-                title_id,
-                name,
-                kind,
-                poster_path,
-                backdrop_path,
-                watched_at,
-                is_rewatch,
-                season,
-                episode,
-                last_episode,
-                season_end,
-                completed,
-                status,
-            )| Watch {
-                title_id,
-                name,
-                kind,
-                poster_path,
-                backdrop_path,
-                watched_at,
-                is_rewatch,
-                season,
-                episode,
-                last_episode,
-                season_end,
-                completed,
-                status,
-            },
-        )
-        .collect())
+    Ok(rows)
 }
 
 /// Whose watching the viewer sees: their own, whatever their profile says, then
@@ -553,6 +553,10 @@ mod tests {
             season_end: false,
             completed: true,
             status: None,
+            span: 1,
+            by_page: false,
+            volume: None,
+            edition: None,
         }
     }
 
@@ -596,6 +600,23 @@ mod tests {
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].did, Did::Watched);
         assert_eq!(cards[0].episodes, 1);
+    }
+
+    #[test]
+    fn a_day_of_chapters_says_which_volumes_it_finished() {
+        let read = |chapter: i64, volume: Option<i64>| Watch {
+            kind: "manga".into(),
+            episode: Some(chapter),
+            completed: false,
+            volume,
+            ..film(1, "Monster", "2026-12-01T11:00:00Z")
+        };
+        let day = [read(17, None), read(16, Some(2)), read(8, Some(1))];
+        let cards = summarise(&day, Tz::UTC);
+        assert_eq!(cards[0].volumes, [1, 2]);
+        assert_eq!(cards[0].episodes, 3);
+        let day = [read(17, None)];
+        assert!(summarise(&day, Tz::UTC)[0].volumes.is_empty());
     }
 
     fn episode(id: i64, name: &str, number: i64, at: &str) -> Watch {

@@ -4,6 +4,7 @@
 	import { api, img, type ClearedWatch } from '#lib/api';
 	import { localDay } from '#lib/day';
 	import { airTime, episodeCode, prettyDate, relativeDate, runtime } from '#lib/format';
+	import { episodeNamed, partLabel, tabLabel } from '#lib/season-parts';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
@@ -98,35 +99,13 @@
 		from: number;
 		to: number | null;
 		name: string;
+		/** The name as its tab has room for. */
+		short: string;
 		count: number;
 	}
 
-	const fold = (t: string) =>
-		t
-			.toLowerCase()
-			.normalize('NFKD')
-			.replace(/[\u0300-\u036f]/g, '')
-			.replace(/[’'`]/g, "'");
-
-	/** "Frieren: Beyond Journey's End Season 2" under Frieren is "Season 2". */
-	function partLabel(name: string | undefined, season: SeasonSummary, index: number): string {
-		if (!name) return `Part ${index + 1}`;
-		const a = fold(name);
-		const b = fold(showName);
-		let n = 0;
-		while (n < a.length && n < b.length && a[n] === b[n]) n++;
-		// Back to a word's edge, so "Season" is never cut to "eason".
-		while (n > 0 && n < name.length && /\w/.test(name[n]) && /\w/.test(name[n - 1])) n--;
-		const rest = name
-			.slice(n)
-			.replace(/^[\s:–—-]+/, '')
-			.trim();
-		if (n === 0) return name;
-		return rest || (index === 0 ? season.name : `Part ${index + 1}`);
-	}
-
-	const tabs = $derived.by((): Tab[] =>
-		ordered.flatMap((season): Tab[] => {
+	const tabs = $derived.by((): Tab[] => {
+		const all = ordered.flatMap((season): Omit<Tab, 'short'>[] => {
 			const own = parts
 				.filter((p) => p.season === season.season_number)
 				.sort((a, b) => a.first_episode - b.first_episode);
@@ -147,11 +126,23 @@
 				season,
 				from: p.first_episode,
 				to: p.last_episode,
-				name: partLabel(partNames[p.anilist_id], season, i),
+				name: partLabel(partNames[p.anilist_id], showName, season.name, i),
 				count: p.last_episode - p.first_episode + 1
 			}));
-		})
-	);
+		});
+		const seasons = all.filter((t) => t.season.season_number > 0);
+		return all.map((t) => ({
+			...t,
+			short:
+				t.to === null
+					? t.name
+					: tabLabel(
+							t.name,
+							seasons.indexOf(t) + 1,
+							all.filter((o) => o !== t).map((o) => o.name)
+						)
+		}));
+	});
 	/** The tab a season and episode fall in. */
 	function tabAt(season: number | null, episode: number | null): Tab | undefined {
 		if (season === null) return undefined;
@@ -178,6 +169,8 @@
 		tab.to === null
 			? episodeCode(ep.season_number, ep.episode_number)
 			: `E${String(numberIn(tab, ep)).padStart(2, '0')}`;
+	const named = (tab: Tab, ep: EpisodeView) =>
+		episodeNamed(ep.name ?? 'Untitled', ep.episode_number, numberIn(tab, ep));
 	let loaded = $state<Record<number, SeasonDetail>>({});
 	let loading = $state<number | null>(null);
 	let busy = $state<string | null>(null);
@@ -483,7 +476,7 @@
 						aria-selected={open === tab.key}
 						onclick={() => (chosen = tab.key)}
 					>
-						{tab.name}
+						{tab.short}
 					</button>
 				{/each}
 			</div>
@@ -565,11 +558,13 @@
 						<li>
 							<span class="part-name">
 								<strong>{u.name ?? `From episode ${u.first_episode}`}</strong>
-								<span class="faint">
-									{u.episodes === 1
-										? `Episode ${u.first_episode}`
-										: `Episodes ${u.first_episode}–${u.first_episode + u.episodes - 1}`}
-								</span>
+								{#if u.episodes > 0}
+									<span class="faint">
+										{u.episodes === 1
+											? `Episode ${u.first_episode}`
+											: `Episodes ${u.first_episode}–${u.first_episode + u.episodes - 1}`}
+									</span>
+								{/if}
 							</span>
 							{#if u.rateable}
 								<Rating compact value={ratingOf(u)} onchange={(v) => rateUnit(u, v)} />
@@ -616,7 +611,7 @@
 							<div class="row-body">
 								{#if mark}<span class="mark">{mark}</span>{/if}
 								<span class="name">
-									{ep.name ?? 'Untitled'}
+									{named(tab, ep)}
 									{#if ep.watch_count > 1}<span class="times-inline">×{ep.watch_count}</span>{/if}
 								</span>
 								{#if ep.overview && !blurStill(ep)}
@@ -694,7 +689,7 @@
 								{#if mark}<span class="mark">{mark}</span>{/if}
 								<div class="line">
 									<span class="code">{code}</span>
-									<span class="name">{ep.name ?? 'Untitled'}</span>
+									<span class="name">{named(tab, ep)}</span>
 								</div>
 								<div class="sub">
 									{#if unaired(ep)}

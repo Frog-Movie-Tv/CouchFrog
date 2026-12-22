@@ -19,7 +19,7 @@ when it ships. How things work lives here, under **How things work**.
 - **Zero cost.** No paid APIs, no AI/LLM features, no services that need a card,
   no runtime CDNs (fonts and icons are bundled). TMDB's free key, and the free
   MDBList, Hardcover and Metron keys (all optional), are the only credentials. AniList,
-  TVmaze, Open Library and Wikidata are read without one. If something would cost money, say so and
+  TVmaze, Open Library, Wikidata and Wikipedia are read without one. If something would cost money, say so and
   leave it out.
 - **TMDB is the source of truth for what exists.** Which shows and episodes
   exist, their names, pictures, numbers and popularity come from TMDB. When an
@@ -84,8 +84,14 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/hardcover.rs  Hardcover's client: a book search, a book, a series' books;
                     hardcover/forms.rs keeps its comics and manga out of Books
   src/metron/       comics: Metron's client, a search by series, a series'
-                    issues and its universe (mod), and their shapes (shape.rs)
-  src/volumes.rs    a manga's volumes by set, each with its own cover, from Hardcover's series
+                    issues and its universe (mod), their shapes (shape.rs) and
+                    every series read ahead (index.rs)
+  src/comics.rs     the Comics tab: Metron's series, and Hardcover's graphic novels it lacks
+  src/older_books.rs  books kept from Open Library, moved to Hardcover by ISBN
+  src/turns.rs      one question to a provider at a time, for each thing asked
+  src/volumes.rs    a manga's volumes by set, ticking them, the edition someone follows;
+                    volumes/holds.rs is which volumes a deluxe or an omnibus holds
+  src/wikipedia/    which chapters each volume of a manga holds, from its chapter lists
   src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
@@ -888,7 +894,7 @@ part you are about to touch; change it when the code changes.
   their own names, so the status page still answers when the app is down;
   it reads `/status.json`, which the `uptime` job fills, checking every
   provider Frog reads (`uptime::PROBES`: TMDB, AniList, TVmaze, Open
-  Library, Wikidata, Hardcover, MDBList, Metron and Cloudflare
+  Library, Wikidata, Wikipedia, Hardcover, MDBList, Metron and Cloudflare
   Turnstile) at an address that needs no key, where a 400 or 401 still
   counts as up. They wear the
   app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
@@ -1941,6 +1947,47 @@ part you are about to touch; change it when the code changes.
   language, so a translated printing named like an English one lists too
   (the German Berserk Master Edition). `cargo run --example hardcover_check
   -- volumes 30002` prints Berserk's.
+- **Volumes tick, and finish the manga** (`volumes.rs`, `wikipedia/`,
+  `VolumeShelves.svelte`, `ReadCard.svelte`, `PUT /api/t/{id}/volume`).
+  Someone without AniList reads a manga here by its volumes. A press puts
+  it in the library as Reading, and the last volume of one that has ended
+  completes it; Undo takes back exactly that. A place stays one count of
+  chapters, AniList's: which chapters a volume holds comes from Wikipedia's
+  chapter lists, kept only when they add up (`wikipedia::lists::decide`),
+  and never from an average, because volumes differ. Where no list adds up
+  (Berserk, Akira, Bleach) a volume is ticked by hand (`volume_read`,
+  `Set.by_hand`) and the chapters stay what they were; once a list appears
+  those ticks count as its chapters (`catch_up`). A deluxe or an omnibus is
+  only ticked for whoever says they read that one
+  (`library_entry.edition`, `/edition`), or one chapter would finish ten
+  books. Nothing about volumes is written to AniList, which is read only.
+  A manga's lists are read once for everyone, one request a second
+  (`volume_lists`). A volume is never a title of its own: opening one leads
+  to its manga (`manga_of_book`), and those kept as books before 2026-12-22
+  are merged into it by the "manga volumes" job (`gather_strays`). A press
+  while the volumes are being looked up waits for them (`settled`): two
+  readers of one manga share one lookup, and the second press used to be
+  refused.
+- **Metron is read ahead** (`metron/index.rs`, `comics.rs`). Its whole list
+  of series and every first issue's cover are read once, some 370 calls in
+  the first hours after a start, then only what changed. A comic search
+  answers from that; until it is full, Metron is asked. A series whose first
+  issue follows the last of an older one of the same name is that comic
+  going on (Black Hole, two publishers) and shows as one. A series that
+  starts late with nothing before it is right as it is: Prophet (2012)
+  begins at #21. What Metron lacks comes from Hardcover's graphic novels:
+  a book whole in itself, or a series only when Hardcover holds every
+  volume of it in English (`hardcover::whole_series`). Comics before
+  anything is typed is `comics::popular`, by Hardcover's readers, since
+  Metron counts none; the worker prepares it every hour.
+- **Covers in lists are one size** (`BookCover.svelte`'s `card`). A card is
+  always 2:3; a cover of another shape stands whole over a blurred copy of
+  itself, so a row's books share one height. They used to take each
+  cover's own shape. Hardcover's covers are its readers' uploads and some
+  are small; no larger one exists to ask for.
+- **A book is read by the page when its chapters are not known**
+  (`catalog::READ_TOTAL`, `chapter_read.span`, `PageAsk.svelte`), and by the
+  chapter when they are.
 - **Watch orders** (`backend/src/watch_order/`, `WatchOrderCard.svelte`,
   `WatchOrderView.svelte`, `lib/watch-order.ts`). Where a title sits in its
   franchise: a card under the synopsis (a few entries around it with your

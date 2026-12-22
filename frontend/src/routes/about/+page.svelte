@@ -214,7 +214,15 @@
 					>, and what a film or show was based on from
 					<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
 					Manga and anime relations come from
-					<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>.
+					<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>, and
+					which chapters a volume holds from
+					<a href="https://en.wikipedia.org" target="_blank" rel="noreferrer noopener">Wikipedia</a
+					>'s chapter lists, shared under
+					<a
+						href="https://creativecommons.org/licenses/by-sa/4.0/"
+						target="_blank"
+						rel="noreferrer noopener">CC BY-SA 4.0</a
+					>.
 				</p>
 				<p>
 					Book covers are uploaded by the readers of those sites. If a picture shown here is yours

@@ -4,7 +4,7 @@
 	 * the service's own colours, so nothing is fetched from another site.
 	 * Each is the service's logo simplified to read at 40 px.
 	 */
-	import Icon from './Icon.svelte';
+	import Logo from './Logo.svelte';
 
 	interface Props {
 		id: string;
@@ -88,7 +88,7 @@
 	</svg>
 {:else}
 	<span class="own" style:width="{size}px" style:height="{size}px" aria-hidden="true"
-		><Icon name="database" size={Math.round(size * 0.5)} /></span
+		><Logo size={Math.round(size * 0.78)} /></span
 	>
 {/if}
 
@@ -117,6 +117,5 @@
 		place-items: center;
 		border-radius: 9px;
 		background: var(--accent-soft);
-		color: var(--accent);
 	}
 </style>

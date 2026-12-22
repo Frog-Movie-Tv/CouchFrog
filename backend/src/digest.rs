@@ -15,6 +15,7 @@ use chrono_tz::Tz;
 use serde_json::json;
 use sqlx::SqlitePool;
 
+use crate::catalog::PAGES_EACH;
 use crate::clock::Stamp;
 use crate::error::AppResult;
 use crate::inbox;
@@ -33,6 +34,8 @@ pub struct Week {
     pub episodes: i64,
     pub films: i64,
     pub chapters: i64,
+    /// Pages read in books.
+    pub pages: i64,
     /// Runtime of what was watched, where it is known.
     pub minutes: i64,
     /// The title watched most, by watches: its id, name and poster.
@@ -41,7 +44,7 @@ pub struct Week {
 
 impl Week {
     fn is_empty(&self) -> bool {
-        self.episodes == 0 && self.films == 0 && self.chapters == 0
+        self.episodes == 0 && self.films == 0 && self.chapters == 0 && self.pages == 0
     }
 }
 
@@ -81,6 +84,9 @@ pub fn words(w: &Week) -> Option<String> {
     }
     if w.chapters > 0 {
         parts.push(count(w.chapters, "chapter", "chapters"));
+    }
+    if w.pages > 0 {
+        parts.push(count(w.pages, "page", "pages"));
     }
     if w.minutes > 0 {
         parts.push(duration(w.minutes));
@@ -125,9 +131,13 @@ pub async fn gather(
     .bind(&to)
     .fetch_one(pool)
     .await?;
-    let (chapters,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM chapter_read WHERE user_id = ? AND read_at >= ? AND read_at < ?",
-    )
+    let (chapters, pages): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT COALESCE(SUM(CASE WHEN t.kind <> 'book' THEN r.span ELSE 0 END), 0),
+                    CAST(COALESCE(ROUND(SUM(CASE WHEN t.kind = 'book'
+                                                 THEN r.span * {PAGES_EACH} END)), 0) AS INTEGER)
+               FROM chapter_read r JOIN title t ON t.id = r.title_id
+              WHERE r.user_id = ? AND r.read_at >= ? AND r.read_at < ?"
+    )))
     .bind(user_id)
     .bind(&from)
     .bind(&to)
@@ -150,6 +160,7 @@ pub async fn gather(
         episodes,
         films,
         chapters,
+        pages,
         minutes,
         top,
     })
@@ -213,6 +224,7 @@ pub async fn run(state: &AppState, now: DateTime<Utc>) -> AppResult<()> {
                     "episodes": week.episodes,
                     "films": week.films,
                     "chapters": week.chapters,
+                    "pages": week.pages,
                     "minutes": week.minutes,
                     "top": top,
                 }),
@@ -273,6 +285,7 @@ mod tests {
             episodes: 9,
             films: 1,
             chapters: 0,
+            pages: 0,
             minutes: 380,
             top: None,
         };

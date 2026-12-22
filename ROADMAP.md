@@ -40,38 +40,19 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 - **An event made by hand.** Since events make themselves an administrator
   can only take one away or put it back. Give Administration a way to add
   one for a title the rules do not pick (a season, a small film).
-- **Read a manga by the volume.** A manga's page lists its volumes and
-  editions from Hardcover; each opens as a book of its own. Still to
-  build: ticking a volume moves the manga's chapters. No source says which
-  chapters a Deluxe or VIZBIG volume holds; MangaDex has that for the
-  original volumes only, and its terms ask for credit, its covers through
-  our own cache, and no ads or paid service. Hardcover's series do not say
-  their language, so a translated printing lists beside the English ones
-  (Katz und Maus, a French Planetes); Rurouni Kenshin finds only its VIZBIG
-  set, and Death Note fifteen.
-- **Books and manga that share a name.** A novel named like a listed manga
-  is hidden from Books (Tim Lebbon's Berserk, Paweł Majka's): show it or
-  not is the owners' call (mock-up of 2026-12-22). A manga typed by its
-  romaji name ("oyasumi punpun") still brings one volume into Books, a
-  Naruto light novel answers "uzumaki", and "maus" finds Bruce Mau among
-  People and Books by a name that starts with the word.
-- **A book's progress in pages.** Books have no chapter counts, so one
-  reads "Chapter 0 of ?" until someone sets it; Frog knows most books'
-  pages. Counting a book in pages needs its own way to log them: the
-  owners' call (mock-up of 2026-12-22).
-- **Comics, what Metron cannot say.** Comics are Metron's series, with
-  their issues and universe. Still to build: a list before anything is
-  typed (Metron has no trending), a Comics half on the Bookshelf, and a
-  name typed as one word ("spiderman" finds nothing; Metron matches the
-  name as written, so ask again with the words apart). Graphic novels
-  Metron does not carry (Fun Home, Ghost World) are found nowhere now that
-  Books leaves comics out: a source for them, or a way to keep Hardcover's
-  graphic novels as comics, is still to choose. Asterix, Tintin and
-  Calvin and Hobbes are not on Metron either, and Hardcover lists only
-  their translated printings (Asterix i trøjen, Calvin y Hobbes), which
-  Books still shows: keep them there or leave them out is the owners'
-  call (mock-up of 2026-12-22). A comic's collected volumes leave Books
-  only once Comics answered the same words.
+- **Volumes Hardcover lists oddly.** Its series do not say their language,
+  so a translated printing can list beside the English ones (Katz und Maus,
+  a French Planetes). Rurouni Kenshin finds only its VIZBIG set, and Death
+  Note fifteen.
+- **A manga's edition in a backup.** Its volumes ticked by hand travel; which
+  edition someone follows does not.
+- **Light novels** are in neither Books nor Manga (Sword Art Online), except
+  as the novels on their manga's page.
+- **Search by a romaji name.** "oyasumi punpun" still brings one volume into
+  Books, a Naruto light novel answers "uzumaki", and "maus" finds Bruce Mau
+  among People.
+- **Comics, a half of their own on the Bookshelf.** Stats has one; the
+  Bookshelf keeps comics among the books.
 - **Shelves:** a Seen button for a show not started yet (the shelf's
   answer names no first episode that is out), a description and a Share
   button for a shelf (there is no such data).
@@ -107,10 +88,9 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   added from, and is not in a fresh answer for the same words either.
   Seen on 2026-12-20 with "Jodorowsky's Dune"; it looks like the server's
   ranking once the title is in the catalogue. Not looked into.
-- **Bookshelf titles still Open Library's.** A book kept before Hardcover
-  came stays Open Library's, with its cover and facts. Moving each to its
-  Hardcover book (by ISBN) touches people's own rows, so it wants a dry
-  run and the owners' yes first.
+- **Books Hardcover does not have** stay Open Library's (`older_books`
+  asks again each week). Three on the development copy: a One Piece
+  colouring book, The Bible of Cock and a Dr. Dre biography.
 - **Books:** a "Based on…" picker on a film's page (the server already takes
   the pair), and a page for a book's author.
 - **Read a preview on a book's page.** Google's embedded viewer opens a
@@ -195,9 +175,7 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   (leave out, role, story place) but has no screen yet: add one to
   Administration. Where to watch reads `FROG_REGION` for everyone; let an
   account choose its country. Arcs inside a long show (One Piece's) are not
-  modelled: they would need a table of their own. Decide whether Agent
-  Carter and Cloak & Dagger stay in the MCU's order; Wikidata places them
-  there and the scoped leave-out list does not name them.
+  modelled: they would need a table of their own.
 
 - **Install on a real phone.** The install guide was checked with a stand-in
   offer in a desktop browser only; try it on Android Chrome and on an

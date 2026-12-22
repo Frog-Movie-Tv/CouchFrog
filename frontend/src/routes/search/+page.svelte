@@ -180,8 +180,10 @@
 	let booksReady = $state(false);
 	/** Open Library is taking its time; asked again shortly. */
 	let booksPending = $state(false);
-	/** When to ask again while Open Library is still looking. */
-	const BOOKS_AGAIN = [1200, 2500, 5000, 8000];
+	/** When to ask again while a source is still looking. The first two are
+	 *  soon: the server holds each question a moment and hears the answer the
+	 *  source is already giving, so waiting here only adds to it. */
+	const BOOKS_AGAIN = [150, 300, 1200, 2500, 5000, 8000];
 	/** How many cards of a list ask for their picture at once: a phone's first two rows. */
 	const FIRST = 6;
 	/** The cards after those, eight at a time: on a first load each eight is drawn in its turn. */
@@ -548,7 +550,11 @@
 	/** The other list is on its way; the one on screen is dimmed meanwhile. */
 	let switching = $state(false);
 
-	async function loadTrending(which: 'trending' | 'top', pageNo: number, kind?: 'manga' | 'books') {
+	async function loadTrending(
+		which: 'trending' | 'top',
+		pageNo: number,
+		kind?: 'manga' | 'books' | 'comics'
+	) {
 		const mine = ++trendingToken;
 		trendingLoading = true;
 		switching = pageNo === 1 && trending.length > 0;
@@ -1007,13 +1013,13 @@
 	 *  filters alone only find films, shows and anime. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
 	/** Found by name, but with a list of their own before anything is typed. */
-	const LISTED: Tab[] = ['manga', 'books'];
+	const LISTED: Tab[] = ['manga', 'books', 'comics'];
 	/** Tabs that only mean something once a name is typed, so only shown then. */
-	const NAMED_ONLY: Tab[] = ['comics', 'people', 'characters', 'studios'];
+	const NAMED_ONLY: Tab[] = ['people', 'characters', 'studios'];
 	const tabsShown = $derived(TABS.filter((t) => q || !NAMED_ONLY.includes(t.id)));
-	/** Which list the page opens with: manga's or books' on their tab. */
-	const listKind = $derived<'manga' | 'books' | undefined>(
-		tab === 'manga' ? 'manga' : tab === 'books' ? 'books' : undefined
+	/** Which list the page opens with: manga's, books' or comics' on their tab. */
+	const listKind = $derived(
+		tab === 'manga' || tab === 'books' || tab === 'comics' ? tab : undefined
 	);
 	$effect(() => {
 		if (!q && byName(tab) && !LISTED.includes(tab)) untrack(() => choose('all'));
@@ -1051,14 +1057,16 @@
 							? t.kind === 'manga'
 							: tab === 'books'
 								? t.kind === 'book'
-								: !isReading(t.kind)
+								: tab === 'comics'
+									? t.kind === 'comic'
+									: !isReading(t.kind)
 		)
 	);
 	/** Trending's first ten, ranked in a row of their own above the rest.
 	 *  Books have only the week's list, so they always rank. */
 	const RANKED = 10;
 	const ranked = $derived(
-		(list === 'trending' || tab === 'books') && trendingShown.length > RANKED
+		(list === 'trending' || tab === 'books' || tab === 'comics') && trendingShown.length > RANKED
 			? trendingShown.slice(0, RANKED)
 			: []
 	);
@@ -1591,7 +1599,7 @@
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>
 					{#if trendingShown.length}
-						{#if tab !== 'books'}
+						{#if tab !== 'books' && tab !== 'comics'}
 							<div class="section-head lists">
 								<div class="segmented" role="tablist" aria-label="What to show">
 									<button
@@ -1611,7 +1619,10 @@
 						{/if}
 						{#if ranked.length}
 							<!-- The week's ten, each over its place in big outlined figures. -->
-							<Rail title="Top 10 this week" width="236px">
+							<Rail
+								title={tab === 'comics' ? 'Most read comics' : 'Top 10 this week'}
+								width="236px"
+							>
 								{#each ranked as item, i (titleKey(item))}
 									<div class="ranked">
 										<span class="poster-room" aria-hidden="true"
@@ -1632,9 +1643,9 @@
 							loading={trendingLoading}
 							onmore={() => trendingNext && loadTrending(list, trendingNext, listKind)}
 						/>
-					{:else if asking}
-						<Spinner label="Searching" />
-					{:else if !trendingLoading}
+					{:else if asking || trendingLoading}
+						<Spinner label={asking ? 'Searching' : 'Loading'} />
+					{:else}
 						<Empty art="search" title="Find something" hint="Start typing." />
 					{/if}
 				</div>

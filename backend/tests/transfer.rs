@@ -861,6 +861,7 @@ async fn both_exports_keep_their_shape() {
                 ],
                 "watches": [],
                 "reads": [],
+                "volumes": [],
                 "watched_with": []
             },
             {
@@ -873,6 +874,7 @@ async fn both_exports_keep_their_shape() {
                 "episodes": [],
                 "watches": [{ "watched_at": "2023-03-03T20:00:00Z", "rewatch": false, "source": "import" }],
                 "reads": [],
+                "volumes": [],
                 "watched_with": []
             }
         ])

@@ -49,6 +49,8 @@ export interface Incoming {
 	film_watches?: { watched_at: string; rewatch: boolean }[];
 	/** A manga's chapters, each on the day it was read (a Frog backup). */
 	reads?: { chapter: number; read_at: string }[];
+	/** A manga's volumes ticked by hand, and the printing they are of. */
+	volumes?: { edition: number; volume: number; read_at: string | null }[];
 	/** Who watches were with, by username (a Frog backup). */
 	watched_with?: WatchedWith[];
 	favourite: boolean;

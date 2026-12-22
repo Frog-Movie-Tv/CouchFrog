@@ -707,8 +707,6 @@ async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppRes
     kept_or_asked(state, key, query, vars, false).await
 }
 
-/// `cached`, and with `hurried` asked ahead of the paced calls: someone is
-/// looking at the page that waits for it.
 /// The key `search_by_name` keeps a name's answer under.
 fn name_key(term: &str) -> String {
     // 2: anime asked for too.
@@ -731,6 +729,8 @@ pub async fn kept_by_name(state: &AppState, term: &str) -> Option<Value> {
     cached.and_then(|(b,)| crate::tmdb::unpack(&b))
 }
 
+/// `cached`, and with `hurried` asked ahead of the paced calls: someone is
+/// looking at the page that waits for it.
 async fn kept_or_asked(
     state: &AppState,
     key: &str,
@@ -825,37 +825,18 @@ const NAME_SEARCH: &str = "query ($search: String) {
 /// `manga_found`; its `characters` are read by the search route.
 pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
     let key = name_key(term);
-    // One search at a time for a name. A page asks for its manga and for
-    // the rest of a search in two requests at the same moment: the second
-    // waits here and reads what the first kept, where it used to ask AniList
-    // again. Another name never waits on this one.
-    type Turns = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>;
-    static ASKING: std::sync::LazyLock<std::sync::Mutex<Turns>> =
-        std::sync::LazyLock::new(Default::default);
-    let turn = ASKING
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entry(key.clone())
-        .or_default()
-        .clone();
-    let answer = {
-        let _held = turn.lock().await;
-        kept_or_asked(
-            state,
-            &key,
-            NAME_SEARCH,
-            json!({ "search": term.trim() }),
-            true,
-        )
-        .await
-    };
-    // The map and this call each hold the turn; more means someone waits.
-    let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-    if std::sync::Arc::strong_count(&turn) <= 2 {
-        asking.remove(&key);
-    }
-    drop(asking);
-    answer
+    // A page asks for its manga and for the rest of a search in two requests
+    // at the same moment.
+    static ASKING: crate::turns::Turns = crate::turns::Turns::new();
+    let _turn = ASKING.take(&key).await;
+    kept_or_asked(
+        state,
+        &key,
+        NAME_SEARCH,
+        json!({ "search": term.trim() }),
+        true,
+    )
+    .await
 }
 
 /// The anime in a `search_by_name` answer, closest name first: English,

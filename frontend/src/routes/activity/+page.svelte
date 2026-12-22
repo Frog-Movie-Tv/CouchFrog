@@ -419,10 +419,16 @@
 		}
 	}
 
+	/* A day is one quiet panel, its rows parted by a line. */
 	.rows {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+	}
+
+	.rows > :global(* + *) {
+		border-top: 1px solid var(--line);
 	}
 
 	/* Level with the first day, under the head's own row. */
@@ -565,10 +571,6 @@
 
 		.who > .chip {
 			min-height: 36px;
-		}
-
-		.rows {
-			gap: 10px;
 		}
 
 		.side {

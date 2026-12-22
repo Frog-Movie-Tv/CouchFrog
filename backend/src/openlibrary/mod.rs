@@ -319,7 +319,7 @@ fn has_english(list: &Value) -> bool {
 }
 
 /// Whether text is in the Latin alphabet, as an English title is.
-fn latin(text: &str) -> bool {
+pub fn latin(text: &str) -> bool {
     text.chars()
         .filter(|c| c.is_alphabetic())
         .all(|c| (c as u32) < 0x0250)
@@ -1150,6 +1150,25 @@ pub async fn work_of_isbn(state: &AppState, isbn: &str) -> AppResult<Option<i64>
     )
     .await?;
     Ok(edition.as_ref().and_then(first_work))
+}
+
+/// Every ISBN of a work's editions, as many as one page lists. Not kept: it
+/// is read once, to find the book at Hardcover (`older_books`).
+pub async fn isbns_of_work(state: &AppState, work: i64) -> AppResult<Vec<String>> {
+    let path = format!("/works/OL{work}W/editions.json?limit=200");
+    let found = get(state, &path, &Asker(None)).await?.unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for edition in found["entries"].as_array().into_iter().flatten() {
+        let listed = ["isbn_13", "isbn_10"].map(|k| edition[k].as_array());
+        for isbn in listed.into_iter().flatten().flatten() {
+            if let Some(isbn) = isbn.as_str().and_then(isbn13) {
+                if !out.contains(&isbn) {
+                    out.push(isbn);
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The work an edition (`OL…M`) belongs to.

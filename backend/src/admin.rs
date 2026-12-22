@@ -172,7 +172,7 @@ fn part_of(table: &str) -> &'static str {
         "tmdb_cache" | "anilist_media" | "anilist_chain" | "anime_map" | "anime_map_state"
         | "airing_show" | "airing_episode" | "airing_film" | "airing_state" | "airtime_show"
         | "title_rating" | "title_rating_check" | "title_logo_check" | "studio_match"
-        | "title_character" => "caches",
+        | "title_character" | "manga_volume" | "manga_edition" | "manga_volume_check" => "caches",
         "title" | "title_external" | "title_merge" | "episode" | "title_person" | "badge"
         | "push_vapid" => "catalogue",
         t if t.starts_with("sqlite_") || t.starts_with("_sqlx") => "catalogue",

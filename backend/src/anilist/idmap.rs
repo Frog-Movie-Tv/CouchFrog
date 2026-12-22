@@ -224,22 +224,6 @@ pub fn season_parts(rows: &[(i64, i64, Option<i64>)], counts: &[(i64, i64)]) -> 
     out
 }
 
-/// `season_parts` for a TMDB show, read from the map.
-pub async fn parts_of_show(
-    pool: &SqlitePool,
-    tmdb_id: i64,
-    counts: &[(i64, i64)],
-) -> AppResult<Vec<SeasonPart>> {
-    let rows: Vec<(i64, i64, Option<i64>)> = sqlx::query_as(
-        "SELECT anilist_id, tmdb_season, tmdb_offset FROM anime_map
-          WHERE tmdb_kind = 'tv' AND tmdb_id = ? AND tmdb_season > 0",
-    )
-    .bind(tmdb_id)
-    .fetch_all(pool)
-    .await?;
-    Ok(season_parts(&rows, counts))
-}
-
 /// The AniList ids the anime lists give one TMDB film or show, lowest first:
 /// a show's first season is nearly always its lowest id.
 pub async fn anilist_of(pool: &SqlitePool, kind: &str, tmdb_id: i64) -> AppResult<Vec<i64>> {

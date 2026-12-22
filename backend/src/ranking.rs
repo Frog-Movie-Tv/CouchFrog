@@ -70,8 +70,11 @@ const YEAR_NAMED: f64 = 150.0;
 const KEPT: f64 = 60.0;
 
 /// How known a result is where it comes from, 0 to `REACH_MOST`.
-fn reach(item: &SearchItem) -> f64 {
+pub fn reach(item: &SearchItem) -> f64 {
     let (count, known) = if item.kind == "book" {
+        (item.popularity.unwrap_or(0.0), READERS_KNOWN)
+    } else if item.kind == "comic" && item.metron_id.is_none() {
+        // A graphic novel Hardcover lists has readers, as its books do.
         (item.popularity.unwrap_or(0.0), READERS_KNOWN)
     } else if item.kind == "comic" {
         // Metron counts no readers; a long run is the better known one.

@@ -285,9 +285,11 @@ pub struct Facts {
     /// Films, episodes, the library, genres and streaks, computed by the
     /// stats page's own definitions (`stats::figures`), so the two agree.
     pub figures: crate::stats::Figures,
-    /// Chapters read, of every manga and book in the library: the reading
-    /// half, counted apart as Stats counts it.
+    /// Chapters and issues read, of every manga and comic in the library:
+    /// the reading half, counted apart as Stats counts it.
     pub chapters: i64,
+    /// Pages read, of every book (`catalog::PAGES_EACH`).
+    pub pages: i64,
     /// Titles marked favourite, films, shows and manga alike.
     pub favourites_count: i64,
     /// (kind, updated_at) of each picture uploaded.
@@ -339,11 +341,15 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     let pinned = pinned(pool, user_id, pins_json).await?;
 
     let figures = crate::stats::figures(pool, user_id).await?;
-    let (chapters,): (i64,) = sqlx::query_as(
-        "SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
+    let (chapters, pages): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT COALESCE(SUM(CASE WHEN t.kind <> 'book' THEN l.progress END), 0),
+                CAST(COALESCE(ROUND(SUM(CASE WHEN t.kind = 'book'
+                                             THEN l.progress * {} END)), 0) AS INTEGER)
+           FROM library_entry l
            JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ? AND t.kind IN ('manga', 'book', 'comic')",
-    )
+        crate::catalog::PAGES_EACH
+    )))
     .bind(user_id)
     .fetch_one(pool)
     .await?;
@@ -367,6 +373,7 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
         pinned,
         figures,
         chapters,
+        pages,
         favourites_count,
         images,
     })
@@ -396,12 +403,16 @@ pub async fn pinned(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResu
 }
 
 /// How many chapters a manga has, as its title keeps it.
-pub async fn chapter_count(pool: &SqlitePool, title_id: i64) -> AppResult<i64> {
-    let (total,): (Option<i64>,) = sqlx::query_as("SELECT episode_count FROM title WHERE id = ?")
-        .bind(title_id)
-        .fetch_one(pool)
-        .await?;
-    Ok(total.unwrap_or(0))
+pub async fn chapter_count(pool: &SqlitePool, title_id: i64) -> AppResult<(i64, bool)> {
+    let (total, by_page): (Option<i64>, bool) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {}, {} FROM title t WHERE t.id = ?",
+        crate::catalog::READ_TOTAL,
+        crate::catalog::BY_PAGE
+    )))
+    .bind(title_id)
+    .fetch_one(pool)
+    .await?;
+    Ok((total.unwrap_or(0), by_page))
 }
 
 /// (kind, id, name, poster, status, rating)

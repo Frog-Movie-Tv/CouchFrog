@@ -23,6 +23,7 @@
 			...(p.stats.chapters
 				? [{ label: 'Chapters', value: p.stats.chapters.toLocaleString() }]
 				: []),
+			...(p.stats.pages ? [{ label: 'Pages', value: p.stats.pages.toLocaleString() }] : []),
 			{
 				label: 'Library',
 				value: String(p.stats.library),
@@ -86,13 +87,18 @@
 								{:else if card.kind === 'movie'}
 									<span class="ep faint">Film</span>
 								{:else if isReading(card.kind) && card.progress}
-									<span class="ep">{StepWord(card.kind)} {card.progress.watched + 1}</span>
+									<span class="ep"
+										>{StepWord(card.kind, card.progress.by_page)}
+										{card.progress.watched + (card.progress.by_page ? 0 : 1)}</span
+									>
 								{/if}
 								{#if card.progress && card.progress.total > 0}
 									<span class="bar"><i style:width="{done}%"></i></span>
 									<span class="faint count">
 										{card.progress.watched} of {card.progress.total}
-										{isReading(card.kind) ? `${stepWord(card.kind)}s` : 'episodes'}
+										{isReading(card.kind)
+											? `${stepWord(card.kind, card.progress.by_page)}s`
+											: 'episodes'}
 									</span>
 								{/if}
 							</span>

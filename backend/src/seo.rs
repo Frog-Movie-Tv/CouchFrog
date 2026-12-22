@@ -175,7 +175,7 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         title: name.to_string(),
         // A private page's: every open page has its own, and one that is
         // not there says so below.
-        description: format!("Your films, shows, anime, manga and books, kept on {name}."),
+        description: format!("Your films, shows, anime, manga, comics and books, kept on {name}."),
         image: app.map(|a| format!("{a}/og.png")),
         canonical: app.map(|a| format!("{a}{}", if path == "/" { "" } else { path })),
         kind: "website",
@@ -390,7 +390,7 @@ const PAGE_HEADS: &[(&str, &str, &str)] = &[
     (
         "/search",
         "Search",
-        "Find films, shows, anime, manga and books on {name}, and the people and studios who make them.",
+        "Find films, shows, anime, manga, comics and books on {name}, and the people and studios who make them.",
     ),
     (
         "/calendar",
@@ -405,7 +405,7 @@ const PAGE_HEADS: &[(&str, &str, &str)] = &[
     (
         "/about",
         "About",
-        "What {name} is: a free tracker for films, shows, anime, manga and books, with air dates, ratings and friends, and where its data comes from.",
+        "What {name} is: a free tracker for films, shows, anime, manga, comics and books, with air dates, ratings and friends, and where its data comes from.",
     ),
     (
         "/privacy",
@@ -430,7 +430,7 @@ const PAGE_HEADS: &[(&str, &str, &str)] = &[
     (
         "/signup",
         "Sign up",
-        "Make a free {name} account to track films, shows, anime, manga and books.",
+        "Make a free {name} account to track films, shows, anime, manga, comics and books.",
     ),
 ];
 
@@ -1100,7 +1100,7 @@ mod tests {
     #[test]
     fn every_named_page_says_something_of_its_own() {
         let shared =
-            "Track films, shows, anime, manga and books, and see what your friends are watching.";
+            "Track films, shows, anime, manga, comics and books, and see what your friends are watching.";
         for (path, page, about) in PAGE_HEADS {
             let about = about.replace("{name}", crate::brand::NAME);
             assert!(!page.is_empty(), "{path}");

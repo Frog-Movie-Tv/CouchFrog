@@ -173,8 +173,8 @@ async fn watching_cards(
             let read = store::counted_progress(pool, user_id, id)
                 .await?
                 .unwrap_or(0);
-            let total = profiles::chapter_count(pool, id).await?;
-            card["progress"] = json!({ "watched": read, "total": total });
+            let (total, by_page) = profiles::chapter_count(pool, id).await?;
+            card["progress"] = json!({ "watched": read, "total": total, "by_page": by_page });
         }
         out.push(card);
     }
@@ -362,6 +362,7 @@ pub async fn get(
             "episodes": f.episodes,
             "shows": f.shows,
             "chapters": facts.chapters,
+            "pages": facts.pages,
             "minutes": f.minutes.round() as i64,
             "library": f.library,
             "completed": f.completed,

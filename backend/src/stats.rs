@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{FromRow, SqlitePool};
 
+use crate::catalog::PAGES_EACH;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -634,9 +635,11 @@ async fn reading(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT (SELECT COUNT(*) FROM ({titles})),
                     CASE WHEN ?2 = '' THEN
-                         (SELECT COALESCE(SUM(l.progress), 0) FROM library_entry l
+                         (SELECT CAST(COALESCE(ROUND(SUM(l.progress * {PAGES_EACH})), 0) AS INTEGER)
+                            FROM library_entry l JOIN title t ON t.id = l.title_id
                            WHERE l.user_id = ?1 AND l.title_id IN ({titles}))
-                    ELSE (SELECT COUNT(*) FROM chapter_read r
+                    ELSE (SELECT CAST(COALESCE(ROUND(SUM(r.span * {PAGES_EACH})), 0) AS INTEGER)
+                            FROM chapter_read r JOIN title t ON t.id = r.title_id
                            WHERE r.user_id = ?1 AND substr(r.read_at, 1, 4) = ?2
                              AND r.title_id IN ({titles})) END,
                     (SELECT COUNT(*) FROM library_entry l
@@ -660,7 +663,9 @@ async fn reading(
     // Chapters read by month in a year, by year over all time.
     let unit_len = if q.year.is_some() { 7 } else { 4 };
     let read: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
+        "SELECT substr(r.read_at, 1, {unit_len}) AS unit,
+                CAST(ROUND(SUM(r.span * {PAGES_EACH})) AS INTEGER)
+           FROM chapter_read r JOIN title t ON t.id = r.title_id
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY unit ORDER BY unit"
@@ -740,7 +745,8 @@ async fn reading(
 
     // Best first, then what was read furthest.
     let top: Vec<MangaTopRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT t.id, t.name, t.poster_path, COALESCE(l.progress, 0), l.rating
+        "SELECT t.id, t.name, t.poster_path,
+                CAST(ROUND(COALESCE(l.progress, 0) * {PAGES_EACH}) AS INTEGER), l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})
           ORDER BY l.rating IS NULL, l.rating DESC, COALESCE(l.progress, 0) DESC
@@ -755,7 +761,7 @@ async fn reading(
     // narrow every chart to the bar someone picks (`lib/stats-filter.ts`).
     let fact_rows: Vec<MangaFactRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.name, t.poster_path, t.genres_json, l.status, l.rating,
-                COALESCE(l.progress, 0)
+                CAST(ROUND(COALESCE(l.progress, 0) * {PAGES_EACH}) AS INTEGER)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?1 AND l.title_id IN ({titles})"
     )))
@@ -764,7 +770,9 @@ async fn reading(
     .fetch_all(pool)
     .await?;
     let reads: Vec<(i64, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT r.title_id, substr(r.read_at, 1, {unit_len}) AS unit, COUNT(*) FROM chapter_read r
+        "SELECT r.title_id, substr(r.read_at, 1, {unit_len}) AS unit,
+                CAST(ROUND(SUM(r.span * {PAGES_EACH})) AS INTEGER)
+           FROM chapter_read r JOIN title t ON t.id = r.title_id
           WHERE r.user_id = ?1 AND (?2 = '' OR substr(r.read_at, 1, 4) = ?2)
             AND r.title_id IN ({titles})
           GROUP BY r.title_id, unit"

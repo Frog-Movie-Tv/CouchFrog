@@ -254,7 +254,7 @@
 			<!-- A narrow phone's bar keeps what is next and lets the tick say
 			     the verb: "S02E01", never "S02E01 wat…". -->
 			<span class="words"
-				>{#if said}{said[1]}<span class="roomy"> {said[2]}</span>{:else}{next.label}{/if}</span
+				>{#if said}{said[1]}<span class="roomy">{` ${said[2]}`}</span>{:else}{next.label}{/if}</span
 			>
 		</button>
 	{/if}

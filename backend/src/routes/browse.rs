@@ -422,21 +422,15 @@ async fn hardcover_books(
         let named = anilist::media::kept_by_name(state, &text::work_named(term)).await;
         (docs, named)
     } else {
-        let (owned, typed) = (state.clone(), term.to_string());
-        let asking = tokio::spawn(async move { crate::hardcover::search(&owned, &typed).await });
         // AniList is asked beside it, to tell which books are manga.
         let (asked, named) = tokio::join!(
-            timeout(BOOKS_WAIT, asking),
+            timeout(BOOKS_WAIT, crate::hardcover::search(state, term)),
             manga_named(state, term, MANGA_FOR_BOOKS)
         );
         match asked {
-            Ok(Ok(Ok(docs))) => (docs, named),
-            Ok(Ok(Err(e))) => {
-                tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
-                return Ok(None);
-            }
+            Ok(Ok(docs)) => (docs, named),
             Ok(Err(e)) => {
-                tracing::warn!(error = %e, "Hardcover search stopped");
+                tracing::info!(error = %e, "Hardcover search failed; Open Library is asked");
                 return Ok(None);
             }
             Err(_) => {
@@ -477,6 +471,7 @@ async fn hardcover_books(
         }
     };
     crate::sift::books_close(&mut found, term);
+    crate::literature::without_translations(&mut found);
     crate::ranking::without_little_read(&mut found, term);
     // A name Hardcover knows nothing of is asked of Open Library. One whose
     // answers were all a manga's volumes or comics is answered as none:
@@ -484,7 +479,8 @@ async fn hardcover_books(
     Ok((!found.is_empty() || !docs.is_empty()).then_some(found))
 }
 
-/// Comics by name, from Metron, one card per series (`crate::metron`).
+/// Comics by name (`crate::comics`): Metron's, one card per series, and the
+/// graphic novels it lacks.
 pub async fn comics(
     viewer: Viewer,
     State(state): State<AppState>,
@@ -492,8 +488,7 @@ pub async fn comics(
 ) -> AppResult<Json<Value>> {
     let term = crate::routes::search::checked_term(&q.q)?;
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
-    let (found, pending) =
-        crate::metron::search_listed(&state, viewer.user_id(), term, kept_only).await;
+    let (found, pending) = crate::comics::search(&state, viewer.user_id(), term, kept_only).await;
     Ok(Json(json!({ "comics": found, "pending": pending })))
 }
 
@@ -574,8 +569,15 @@ async fn shown_items(
     crate::quality::books_without_manga(&mut found, &manga);
     // Comics as the Comics tab has them, if it has asked: Metron is slow and
     // counted, so Books never asks it.
-    let (comics, _) = crate::metron::search_listed(state, user_id, term, true).await;
+    let (comics, _) = crate::comics::search(state, user_id, term, true).await;
     crate::quality::books_without_comics(&mut found, &comics);
+    // Other printings of a comic, whether or not Comics lists it: one
+    // Hardcover holds only half of belongs nowhere.
+    let drawn = match crate::hardcover::drawn(state, term, true).await {
+        Ok(Some(docs)) => crate::hardcover::graphic_novels(&docs),
+        _ => Vec::new(),
+    };
+    crate::quality::books_without_printings(&mut found, &drawn, term);
     crate::ranking::mark(&mut found, term);
     crate::ranking::humble_namesakes(&mut found, term);
     crate::ranking::series_in_order(&mut found, term);

@@ -272,10 +272,13 @@ type PartRow = (i64, i64, Option<i64>, String, Option<String>);
 /// The seasons and parts of a show that can each carry a rating, with the
 /// rating given and whether one can be given yet. Ratings already given are
 /// always listed, so nothing is hidden by a change in how a show is split.
+/// `split` is how AniList splits the show's seasons, for an account whose own
+/// AniList list does not already say.
 pub async fn rating_units(
     pool: &SqlitePool,
     user_id: i64,
     title_id: i64,
+    split: &[crate::anilist::SeasonPart],
 ) -> AppResult<Vec<RatingUnit>> {
     let list = episodes(pool, user_id, title_id).await?;
     let order: Vec<(i64, i64)> = list.iter().map(|e| (e.season, e.episode)).collect();
@@ -331,7 +334,31 @@ pub async fn rating_units(
             rateable: all_out && finished,
         });
     }
-    // Seasons no AniList entry covers are rated as seasons.
+    for part in split {
+        let idx: Vec<usize> = (0..list.len())
+            .filter(|&i| {
+                list[i].season == part.season
+                    && (part.first_episode..=part.last_episode).contains(&list[i].episode)
+            })
+            .collect();
+        let Some(&end) = idx.last() else { continue };
+        if idx.iter().any(|&i| covered[i]) {
+            continue;
+        }
+        // The season's last part is over when the season is.
+        let over = list.get(end + 1).is_some_and(|e| e.season == part.season)
+            || next_season != Some(part.season);
+        units.push(RatingUnit {
+            season: part.season,
+            first_episode: part.first_episode,
+            episodes: idx.len() as i64,
+            name: None,
+            rating: rating_of(part.season, part.first_episode),
+            rateable: over && idx.iter().all(|&i| list[i].released),
+        });
+        idx.iter().for_each(|&i| covered[i] = true);
+    }
+    // Seasons nothing covers are rated as seasons.
     let mut seasons: Vec<i64> = list.iter().map(|e| e.season).collect();
     seasons.dedup();
     for season in seasons {
@@ -478,10 +505,13 @@ pub async fn set_count(
         .unwrap_or(0);
     store::set_local_progress(pool, user_id, title_id, count).await?;
     let (total, status, kind): (Option<i64>, Option<String>, String) =
-        sqlx::query_as("SELECT episode_count, tmdb_status, kind FROM title WHERE id = ?")
-            .bind(title_id)
-            .fetch_one(pool)
-            .await?;
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {}, tmdb_status, kind FROM title t WHERE t.id = ?",
+            crate::catalog::READ_TOTAL
+        )))
+        .bind(title_id)
+        .fetch_one(pool)
+        .await?;
     if matches!(kind.as_str(), "manga" | "book" | "comic") {
         if count > before {
             let now = chrono::Utc::now().stamp();

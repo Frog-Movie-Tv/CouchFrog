@@ -40,9 +40,7 @@ pub mod records;
 mod sync;
 
 pub use client::{public_list, Api, Remote, View};
-pub use idmap::{
-    anilist_for_title, anilist_of, ensure_map, parts_of_show, season_parts, tmdb_of, SeasonPart,
-};
+pub use idmap::{anilist_for_title, anilist_of, ensure_map, season_parts, tmdb_of, SeasonPart};
 pub use library::{forget_place, set_part_rating};
 pub use place::{
     clean, film_on_tmdb, locate, main_run, place_tv, plain, series_on_tmdb, Outcome, Placement,

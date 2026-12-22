@@ -324,11 +324,14 @@ pub async fn read(pool: &SqlitePool, user_id: i64, tz: Tz, now: DateTime<Utc>) -
         })
         .collect();
 
-    let reads: Vec<(String,)> =
-        sqlx::query_as("SELECT read_at FROM chapter_read WHERE user_id = ? ORDER BY read_at")
-            .bind(user_id)
-            .fetch_all(pool)
-            .await?;
+    let reads: Vec<(String,)> = sqlx::query_as(
+        // Pages are not chapters: a book's sittings do not climb this.
+        "SELECT r.read_at FROM chapter_read r JOIN title t ON t.id = r.title_id
+              WHERE r.user_id = ? AND t.kind <> 'book' ORDER BY r.read_at",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
     let reads = reads
         .iter()
         .filter_map(|(at,)| {

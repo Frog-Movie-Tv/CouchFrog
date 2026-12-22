@@ -215,12 +215,17 @@ pub struct Marked {
 }
 
 /// These titles' entries whole, with their watches, episode notes and reads.
-async fn held(pool: &SqlitePool, user_id: i64, title_ids: &[i64]) -> AppResult<Vec<EntryRecord>> {
+pub async fn held(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_ids: &[i64],
+) -> AppResult<Vec<EntryRecord>> {
     let mut held = store::entry_records(pool, user_id, title_ids).await?;
     for entry in &mut held {
         (entry.watches, entry.episode_notes) =
             store::held_watches(pool, user_id, entry.title_id).await?;
         entry.reads = store::held_reads(pool, user_id, entry.title_id).await?;
+        entry.volumes = store::held_volumes(pool, user_id, entry.title_id).await?;
     }
     Ok(held)
 }
@@ -271,12 +276,14 @@ pub async fn mark_watched(
             continue;
         }
 
-        if title.kind == "manga" {
-            let (chapters,): (Option<i64>,) =
-                sqlx::query_as("SELECT episode_count FROM title WHERE id = ?")
-                    .bind(title.id)
-                    .fetch_one(pool)
-                    .await?;
+        if matches!(title.kind.as_str(), "manga" | "book" | "comic") {
+            let (chapters,): (Option<i64>,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT {} FROM title t WHERE t.id = ?",
+                catalog::READ_TOTAL
+            )))
+            .bind(title.id)
+            .fetch_one(pool)
+            .await?;
             let Some(total) = chapters.filter(|n| *n > 0) else {
                 out.skipped += 1;
                 continue;

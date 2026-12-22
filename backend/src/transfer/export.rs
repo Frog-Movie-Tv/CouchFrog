@@ -133,6 +133,11 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
         } else {
             Vec::new()
         };
+        let volumes = if kind == "manga" {
+            store::held_volumes(&state.pool, user_id, title_id).await?
+        } else {
+            Vec::new()
+        };
 
         let mut title = json!({
             "id": title_id,
@@ -170,6 +175,8 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
                 .collect::<Vec<_>>(),
             // A manga's chapters, each on the day it was read.
             "reads": reads,
+            // The volumes ticked by hand, each of its printing.
+            "volumes": volumes,
             // Who watches were with, where anyone was named.
             "watched_with": together
                 .into_iter()

@@ -18,8 +18,10 @@
 //!
 //! Metron allows 20 requests a minute and 5,000 a day for an account. Frog
 //! counts its own (`Pace`) and stops short of both; a search goes first,
-//! everything else waits its turn. Answers are kept: a search a day, a
-//! series, its issues and a universe a week.
+//! everything else waits its turn. Its list of series is read ahead and a
+//! search answers from that (`index`); until it is read through, Metron is
+//! asked. Answers are kept: a search a day, a series, its issues and a
+//! universe a week.
 //!
 //! Its data is shared under CC BY-SA 4.0; About says so.
 
@@ -36,6 +38,7 @@ use crate::state::AppState;
 use crate::timing::Timed;
 use crate::tmdb::models::SearchItem;
 
+pub mod index;
 pub mod shape;
 
 /// Calls a minute Frog makes at most (Metron allows 20), and what anything
@@ -306,42 +309,44 @@ pub async fn search(state: &AppState, term: &str, kept_only: bool) -> AppResult<
         return Ok(Some(json!({ "series": [], "firsts": [] })));
     }
     let key = format!("search:2:{term}");
+    if let Some(data) = index::search(&state.pool, &term).await? {
+        return Ok(Some(data));
+    }
     if let Some(data) = kept(state, &key).await? {
         return Ok(Some(data));
     }
     if kept_only {
         return Ok(None);
     }
-    let series = all_pages_upto(state, "series/", &[("name", term.clone())], SEARCH_PAGES).await?;
     // Each series' first issue, for its cover: one call for the first
     // hundred, since Metron's series list carries no picture.
-    let mut firsts: Vec<Value> = if series.is_empty() {
-        Vec::new()
-    } else {
-        call(
-            state,
-            "issue/",
-            &[("series_name", term.clone()), ("number", "1".into())],
-            true,
-        )
-        .await
+    let (named, first) = (
+        [("name", term.clone())],
+        [("series_name", term.clone()), ("number", "1".into())],
+    );
+    let (series, firsts) = tokio::join!(
+        all_pages_upto(state, "series/", &named, SEARCH_PAGES),
+        call(state, "issue/", &first, true)
+    );
+    let series = series?;
+    let mut firsts: Vec<Value> = firsts
         .map(|d| d["results"].as_array().cloned().unwrap_or_default())
-        .unwrap_or_default()
-    };
+        .unwrap_or_default();
     let mut data = json!({ "series": series, "firsts": firsts });
     // A name many series share ("batman") has more first issues than one
     // page holds: the best answers still without one are asked apiece.
-    for id in shape::without_cover(&data, &term, COVERS_ASKED) {
-        if let Ok(found) = call(
-            state,
-            "issue/",
-            &[("series_id", id.to_string()), ("number", "1".into())],
-            true,
-        )
+    let asked = shape::without_cover(&data, &term, COVERS_ASKED)
+        .into_iter()
+        .map(
+            |id| async move { call(state, "issue/", &[("series_id", id.to_string())], true).await },
+        );
+    for found in futures_util::future::join_all(asked)
         .await
-        {
-            firsts.extend(found["results"].as_array().cloned().unwrap_or_default());
-        }
+        .into_iter()
+        .flatten()
+    {
+        let rows = found["results"].as_array().cloned().unwrap_or_default();
+        firsts.extend(shape::opening(&rows).cloned());
     }
     data["firsts"] = json!(firsts);
     keep(state, &key, &data, 1).await?;
@@ -372,6 +377,23 @@ pub async fn issues(state: &AppState, id: i64, kept_only: bool) -> AppResult<Opt
     let list = all_pages(state, &format!("series/{id}/issue_list/"), &[], false).await?;
     keep(state, &key, &json!(list), 7).await?;
     Ok(Some(list))
+}
+
+/// The issues of a comic that is one series or several carried on
+/// (`index::run`), in order; `None` with `kept_only` when one is missing.
+async fn run_issues(
+    state: &AppState,
+    run: &[i64],
+    kept_only: bool,
+) -> AppResult<Option<Vec<Value>>> {
+    let mut out = Vec::new();
+    for id in run {
+        let Some(list) = issues(state, *id, kept_only).await? else {
+            return Ok(None);
+        };
+        out.extend(list);
+    }
+    Ok(Some(out))
 }
 
 /// One issue's detail (its makers, universes and story arcs), kept a month.
@@ -429,6 +451,13 @@ async fn first_issues(state: &AppState, id: i64) -> AppResult<Vec<Value>> {
     }
     let data = call(state, &format!("series/{id}/issue_list/"), &[], true).await?;
     let list = data["results"].as_array().cloned().unwrap_or_default();
+    // Most series fit on one page, and then this is the whole list: asked
+    // for again behind the page it waited its turn, forty seconds once.
+    let key = if data["next"].is_null() {
+        format!("issues:1:{id}")
+    } else {
+        key
+    };
     keep(state, &key, &json!(list), 7).await?;
     Ok(list)
 }
@@ -438,8 +467,20 @@ async fn first_issues(state: &AppState, id: i64) -> AppResult<Vec<Value>> {
 /// since a page waits on them. Its whole list of issues is read behind the
 /// page (`page_issues`).
 pub async fn detail(state: &AppState, id: i64) -> AppResult<Value> {
-    let series_detail = series(state, id).await?;
-    let issues = first_issues(state, id).await.unwrap_or_default();
+    let run = index::run(&state.pool, id).await?;
+    let id = run[0];
+    let (series_detail, issues) = tokio::join!(series(state, id), first_issues(state, id));
+    let (mut series_detail, mut issues) = (series_detail?, issues.unwrap_or_default());
+    // A comic another publisher carried on ends where the last one did.
+    for part in &run[1..] {
+        let (more, listed) = tokio::join!(series(state, *part), first_issues(state, *part));
+        let more = more?;
+        let count = |s: &Value| s["issue_count"].as_i64().unwrap_or(0);
+        series_detail["issue_count"] = json!(count(&series_detail) + count(&more));
+        series_detail["year_end"] = more["year_end"].clone();
+        series_detail["status"] = more["status"].clone();
+        issues.extend(listed.unwrap_or_default());
+    }
     let first = match issues.first().and_then(|i| i["id"].as_i64()) {
         Some(first) => issue_now(state, first).await.ok(),
         None => None,
@@ -576,22 +617,25 @@ pub async fn page_issues(state: &AppState, title_id: i64) -> AppResult<Value> {
     let Some(series) = series_of(state, title_id).await? else {
         return Ok(empty);
     };
-    if let Some(list) = issues(state, series, true).await? {
+    let run = index::run(&state.pool, series).await?;
+    if let Some(list) = run_issues(state, &run, true).await? {
         return Ok(json!({ "issues": shape::issues(&list), "pending": false }));
     }
     let owned = state.clone();
     let found = behind(title_id, "issues", async move {
-        let list = issues(&owned, series, false).await?.unwrap_or_default();
+        let list = run_issues(&owned, &run, false).await?.unwrap_or_default();
         Ok(json!(shape::issues(&list)))
     })
     .await;
+    // The first hundred stand while the rest are read.
+    let opening = first_issues(state, series).await.unwrap_or_default();
     Ok(match found {
         Some(Ok(list)) => json!({ "issues": list, "pending": false }),
         Some(Err(e)) => {
             tracing::info!(title_id, error = %e, "Metron issues not read");
-            empty
+            json!({ "issues": shape::issues(&opening), "pending": false })
         }
-        None => json!({ "issues": [], "pending": true }),
+        None => json!({ "issues": shape::issues(&opening), "pending": true }),
     })
 }
 

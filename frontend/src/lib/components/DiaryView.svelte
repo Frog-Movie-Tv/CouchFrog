@@ -17,7 +17,8 @@
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched } from '#lib/when.svelte';
-	import { isReading, KIND_ICON, type Companion, type Kind } from '#lib/types';
+	import { volumesNamed } from '#lib/volumes';
+	import { isReading, KIND_ICON, StepWord, stepWord, type Companion, type Kind } from '#lib/types';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { namesOf, peoplePicker, reachable } from '#lib/people.svelte';
 
@@ -44,6 +45,11 @@
 		episodes: Episode[];
 		/** A manga's chapters read that day. */
 		chapters: number[];
+		/** A book read by the page: `chapters` holds its first and last. */
+		by_page?: boolean;
+		/** The volumes those chapters finished, and of which printing. */
+		volumes?: number[];
+		edition?: string | null;
 		/** Who these watches were with. */
 		with?: Companion[];
 	}
@@ -153,10 +159,19 @@
 		const list = shown?.entries ?? [];
 		const sum = (keep: (e: Entry) => boolean) =>
 			list.filter(keep).reduce((n, e) => n + Math.max(1, e.count), 0);
+		// Pages, issues and chapters are never one number; the last two only
+		// when the month has some.
+		const issues = sum((e) => e.kind === 'comic');
+		const pages = sum((e) => !!e.by_page);
 		return [
 			{ label: 'Films', value: sum((e) => e.film) },
 			{ label: 'Episodes', value: sum((e) => !e.film && !isReading(e.kind)) },
-			{ label: 'Chapters', value: sum((e) => isReading(e.kind)) },
+			{
+				label: 'Chapters',
+				value: sum((e) => isReading(e.kind) && e.kind !== 'comic' && !e.by_page)
+			},
+			...(issues ? [{ label: 'Issues', value: issues }] : []),
+			...(pages ? [{ label: 'Pages', value: pages }] : []),
 			{ label: 'Days', value: days.length }
 		];
 	});
@@ -204,17 +219,23 @@
 			.join(', ');
 	}
 
-	/** "Chapters 12–15", or "Chapter 12", for a day's reading. */
-	function chapterRange(chapters: number[]): string {
+	/** What a day's reading is counted in. */
+	const partOf = (entry: Entry) => stepWord(entry.kind, entry.by_page);
+
+	/** "Chapters 12–15", "Pages 80–120" or "Chapter 12", for a day's reading. */
+	function chapterRange(entry: Entry): string {
+		const chapters = entry.chapters ?? [];
+		const part = StepWord(entry.kind, entry.by_page);
 		if (!chapters.length) return '';
 		const first = chapters[0];
 		const last = chapters[chapters.length - 1];
-		return first === last ? `Chapter ${first}` : `Chapters ${first}–${last}`;
+		const range = first === last ? `${part} ${first}` : `${part}s ${first}–${last}`;
+		return entry.volumes?.length ? `${range} · ${volumesNamed(entry.volumes)} finished` : range;
 	}
 
 	async function changeDate(entry: Entry) {
 		const manga = isReading(entry.kind);
-		const what = entry.film ? 'Film' : plural(entry.count, manga ? 'chapter' : 'episode');
+		const what = entry.film ? 'Film' : plural(entry.count, manga ? partOf(entry) : 'episode');
 		const answer = await whenWatched.ask(entry.title, `${what} on ${prettyDate(entry.day)}`, {
 			allowToday: false,
 			film: entry.film,
@@ -226,13 +247,17 @@
 		try {
 			const { changed } = await api.redateDiary(entry.id, entry.day, answer);
 			toasts.push(
-				isReading(entry.kind)
+				entry.kind === 'book'
 					? answer.when === 'unknown'
-						? `${plural(changed, 'chapter')} moved out of the diary`
-						: `${plural(changed, 'chapter')} redated`
-					: answer.when === 'unknown'
-						? `${plural(changed, 'watch', 'watches')} moved out of the diary`
-						: `${plural(changed, 'watch', 'watches')} redated`
+						? 'Reading moved out of the diary'
+						: 'Reading redated'
+					: isReading(entry.kind)
+						? answer.when === 'unknown'
+							? `${plural(changed, partOf(entry))} moved out of the diary`
+							: `${plural(changed, partOf(entry))} redated`
+						: answer.when === 'unknown'
+							? `${plural(changed, 'watch', 'watches')} moved out of the diary`
+							: `${plural(changed, 'watch', 'watches')} redated`
 			);
 			open = null;
 			at = 0;
@@ -362,8 +387,8 @@
 											</span>
 											<span class="detail">
 												{#if isReading(entry.kind)}
-													{chapterRange(entry.chapters ?? [])}
-													{#if entry.count > 1}· {plural(entry.count, 'chapter')}{/if}
+													{chapterRange(entry)}
+													{#if entry.count > 1}· {plural(entry.count, partOf(entry))}{/if}
 												{:else if entry.film}
 													Film
 												{:else if entry.episodes.length === 1}
@@ -754,6 +779,11 @@
 		background: var(--bg-elev);
 	}
 
+	/* An odd number of figures ends on a full row. */
+	.figure:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
+
 	.figure dd {
 		margin: 0;
 		font-size: 1.5rem;
@@ -805,6 +835,12 @@
 			order: -1;
 			margin-right: auto;
 			font-size: 1rem;
+		}
+
+		/* "Chapters 1–285 · Volumes 1–30 finished" takes a second line. */
+		.detail {
+			flex-wrap: wrap;
+			white-space: normal;
 		}
 
 		.stepper .btn {

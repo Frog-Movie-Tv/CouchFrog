@@ -741,6 +741,31 @@ pub fn books_without_comics(books: &mut Vec<SearchItem>, comics: &[SearchItem]) 
     });
 }
 
+/// How many times better read a graphic novel is than a printing of it that
+/// Hardcover files as a plain book.
+const PRINTING_OF: f64 = 5.0;
+
+/// Other printings of the graphic novels Hardcover has, filed as plain books:
+/// "Asterix i trøjen", "Calvin y Hobbes". By one of the same makers, its name
+/// holding the words, and read far less. A novel drawn as a comic since
+/// (Coraline) is the better read of the two and stays.
+pub fn books_without_printings(books: &mut Vec<SearchItem>, comics: &[SearchItem], term: &str) {
+    let folded =
+        |names: &[String]| -> Vec<String> { names.iter().map(|n| text::fold(n)).collect() };
+    books.retain(|b| {
+        if b.in_library.is_some()
+            || crate::ranking::names(&b.name, term) > text::Closeness::AllWords
+        {
+            return true;
+        }
+        let by = folded(&b.authors);
+        !comics.iter().any(|c| {
+            folded(&c.authors).iter().any(|a| by.contains(a))
+                && c.popularity.unwrap_or(0.0) >= PRINTING_OF * b.popularity.unwrap_or(0.0).max(1.0)
+        })
+    });
+}
+
 /// Years a book must be older than a manga of its name to be the book the
 /// manga was drawn from, not a record of the manga.
 const SOURCE_YEARS: i32 = 5;
@@ -761,9 +786,8 @@ const READ_AS_A_BOOK: f64 = 100.0;
 /// 1925 novel was left out of its own search for it.
 /// What follows a manga's name on a book that is the manga's own material:
 /// a printing (Berserk Max, the Kanzenban), its art book, its guide.
-const MANGA_MATERIAL: [&str; 18] = [
+const MANGA_MATERIAL: [&str; 17] = [
     "max",
-    "novel",
     "light novel",
     "kanzenban",
     "edition",
@@ -906,14 +930,20 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         if b.in_library.is_some() {
             return true;
         }
-        // A numbered volume of a listed manga is that manga, however read,
-        // and so is its art book, guide or a printing's name.
         // Books are English: a name in Japanese or Chinese script is a
         // printing of a manga ("ジョジョの奇妙な冒険 Part8 ジョジョリオン 1")
-        // or a book in another language.
-        if b.name.chars().any(in_cjk_script) {
+        // or a book in another language, whatever it is filed as: two
+        // volumes of Boruto are filed as novels.
+        if b.name.chars().any(in_cjk_script) || !crate::openlibrary::latin(&b.name) {
             return false;
         }
+        // A novel made from a manga is a book, filed in the manga's series
+        // or not; the manga's page lists it too.
+        if b.novel {
+            return true;
+        }
+        // A numbered volume of a listed manga is that manga, however read,
+        // and so is its art book, guide or a printing's name.
         if is_a_part(&plain(&b.name), &manga_names)
             || volume_of(&b.name).is_some_and(|work| names_a_manga(&work, &manga_names))
             || manga_names.iter().any(|m| about_the_manga(&b.name, m))
@@ -1025,6 +1055,16 @@ mod tests {
         books_without_manga(&mut books, &stone_ocean);
         let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["Ocean at the End of the Lane"]);
+        // Filed as a novel, and a volume of the manga all the same.
+        let naruto = [manga("Naruto", 1999)];
+        let mut books = vec![
+            book("BORUTO―ボルト― 18 ―NARUTO NEXT GENERATIONS―", None),
+            book("Naruto: Itachi's Story", Some("Naruto")),
+        ];
+        books.iter_mut().for_each(|b| b.novel = true);
+        books_without_manga(&mut books, &naruto);
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].name, "Naruto: Itachi's Story");
         let hellsing = [manga("HELLSING", 1997)];
         let mut books = vec![book("Hellsing - Neue Edition 09", None)];
         books_without_manga(&mut books, &hellsing);
@@ -1036,7 +1076,8 @@ mod tests {
         assert!(about_the_manga("Berserk max", "berserk"));
         assert!(about_the_manga("Berserk Illustration Book", "berserk"));
         assert!(!about_the_manga("Berserk: Written in Darkness", "berserk"));
-        assert!(about_the_manga(
+        // A novel made from it is a book.
+        assert!(!about_the_manga(
             "Death Note: L change the World: Novel",
             "death note"
         ));

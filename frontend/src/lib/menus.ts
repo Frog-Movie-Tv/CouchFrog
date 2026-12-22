@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { addAs, notOut, oneTap, statusEntries, statusesFor } from './add';
 import { api, frogId } from './api';
 import { reachable } from './people.svelte';
+import { pageAsk } from './page-ask.svelte';
 import { recommendTitle } from './recommend';
 import { watchShowWith } from './together';
 import { episodeCode } from './format';
@@ -11,12 +12,15 @@ import { session } from './session.svelte';
 import { signIn } from './sign-in.svelte';
 import { toasts } from './toast.svelte';
 import {
+	byPage,
 	isReading,
 	statusLabel,
+	stepWord,
 	type Kind,
 	type NextEpisode,
 	type Shelf,
-	type Status
+	type Status,
+	type VolumeAt
 } from './types';
 import { NOW } from './when.svelte';
 
@@ -40,6 +44,18 @@ export interface MenuTitle extends TitleRef {
 	/** When it comes out, as far as the card knows: a day, else a year. */
 	release_date?: string | null;
 	year?: number | null;
+	/** A book's chapters when somebody counted them, else it goes by its pages. */
+	episode_count?: number | null;
+	pages?: number | null;
+	/** How far into a manga's volumes, which is what a tick moves where its
+	 *  chapters are not known. */
+	volume?: VolumeAt;
+}
+
+/** The next volume of a manga ticked by hand, a volume at a time. */
+export function nextVolume(t: { volume?: VolumeAt }): number | null {
+	const v = t.volume;
+	return v?.by_hand && (!v.of || v.number < v.of) ? v.number + 1 : null;
 }
 
 /** Out yet: by its day, else by a year still to come; with neither, it is. */
@@ -173,9 +189,29 @@ export function nextEntry(
 ): MenuItem | null {
 	if (!progress || !t.id) return null;
 	const id = t.id;
+	if (byPage(t)) return pageEntry(t, id, progress.watched, changed);
+	const volume = nextVolume(t);
+	if (volume) {
+		return {
+			label: `Mark volume ${volume} read`,
+			icon: 'check',
+			run: async () => {
+				try {
+					const { before } = await api.tickVolume(id, null, volume, true);
+					toasts.undoable(`Read up to the end of volume ${volume}`, async () => {
+						await api.bulk({ action: 'unmark', entries: before });
+						await changed();
+					});
+					await changed();
+				} catch (e) {
+					toasts.error(e);
+				}
+			}
+		};
+	}
 	if (isReading(t.kind)) {
 		const chapter = progress.watched + 1;
-		const part = t.kind === 'comic' ? 'issue' : 'chapter';
+		const part = stepWord(t.kind);
 		return {
 			label: `Mark ${part} ${chapter} read`,
 			icon: 'check',
@@ -204,6 +240,31 @@ export function nextEntry(
 				await api.setEpisodeWatched(id, next.season_number, next.episode_number, true);
 				toasts.undoable(`Marked ${code} watched`, async () => {
 					await api.setEpisodeWatched(id, next.season_number, next.episode_number, false);
+					await changed();
+				});
+				await changed();
+			} catch (e) {
+				toasts.error(e);
+			}
+		}
+	};
+}
+
+/** Where you are in a book read by the page: asked, since a sitting is many. */
+function pageEntry(t: MenuTitle, id: number, at: number, changed: () => unknown): MenuItem {
+	return {
+		label: 'Update page',
+		icon: 'check',
+		run: async () => {
+			const page = await pageAsk.ask(t.name, at, t.pages || null);
+			if (page === null) return;
+			try {
+				await api.track(id, { progress: page });
+				toasts.undoable(page === t.pages ? `Finished ${t.name}` : `On page ${page}`, async () => {
+					await api.track(id, {
+						progress: at,
+						...(t.status && page === t.pages ? { status: t.status } : {})
+					});
 					await changed();
 				});
 				await changed();

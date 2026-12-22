@@ -133,6 +133,9 @@
 	 * the first row then drew its name instead of its cover.
 	 */
 	const CARD_SIZES = '(max-width: 640px) 30vw, 180px';
+	/** A turned book is drawn at an angle, which softens a picture of just its
+	 *  size: it asks for one larger. */
+	const BOOK_SIZES = '(max-width: 640px) 45vw, 260px';
 	const fallback = $derived(posterPath ? null : img(fallbackPath, 'w780'));
 	const progress = $derived(total > 0 ? Math.min(100, (watched / total) * 100) : 0);
 	const scored = $derived(
@@ -185,15 +188,7 @@
 >
 	{#if book}
 		<div class="shelved">
-			<BookCover
-				card
-				{first}
-				{src}
-				{srcset}
-				sizes={first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES}
-				{name}
-				author={note}
-			/>
+			<BookCover card {first} {src} {srcset} sizes={BOOK_SIZES} {name} author={note} />
 		</div>
 	{:else}
 		<div class="art" class:picked={selected} class:cover>
@@ -356,12 +351,8 @@
 			0 0 0 1px var(--line-strong);
 	}
 
-	/* A book stands in the room a poster takes, on its lower edge, so a row
-	   of covers of different shapes reads as books on one shelf. */
+	/* A book stands in the room a poster takes, every one the same size. */
 	.shelved {
-		display: flex;
-		align-items: flex-end;
-		aspect-ratio: 2 / 3;
 		/* Its shadow falls a little under it, clear of the name. */
 		margin-bottom: 6px;
 	}

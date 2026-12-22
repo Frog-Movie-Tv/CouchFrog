@@ -64,7 +64,15 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import type { Kind, SharedItem, Status } from '#lib/types';
-	import { isReading, KIND_LABEL, STATUS_ICON, STATUSES, statusLabel, StepWord } from '#lib/types';
+	import {
+		byPage,
+		isReading,
+		KIND_LABEL,
+		STATUS_ICON,
+		STATUSES,
+		statusLabel,
+		StepWord
+	} from '#lib/types';
 
 	interface Props {
 		/** Whose library, read only. Left out, it is your own. */
@@ -161,7 +169,11 @@
 	function cardLine(item: SharedItem): string {
 		const status = item.entry?.status ?? null;
 		const show = settings.current;
-		if (!owner && status === 'watching') return rowLine(item);
+		if (!owner && status === 'watching') {
+			// A card is too narrow for the chapter as well.
+			const volume = (item as LibraryItem).volume;
+			return volume ? `Volume ${volume.number} finished` : rowLine(item);
+		}
 		const rating = item.entry?.rating ?? null;
 		const rated =
 			rating !== null && show.showRating ? `rated ${formatScore(rating, show.scoreFormat)}` : null;
@@ -186,9 +198,13 @@
 		const status = item.entry?.status ?? null;
 		if (!owner && status === 'watching') {
 			if (isReading(item.kind)) {
+				if (own.volume) {
+					const finished = `Volume ${own.volume.number} finished`;
+					return own.volume.by_hand ? finished : `${finished} · Chapter ${item.watched_episodes}`;
+				}
 				if (item.watched_episodes <= 0) return 'Not started';
 				const of = item.total_episodes > 0 ? ` of ${item.total_episodes}` : '';
-				return `${StepWord(item.kind)} ${item.watched_episodes}${of}`;
+				return `${StepWord(item.kind, byPage(item))} ${item.watched_episodes}${of}`;
 			}
 			const left = item.total_episodes - item.watched_episodes;
 			const bits: string[] = [];

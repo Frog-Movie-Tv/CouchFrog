@@ -304,6 +304,7 @@
 		add(num('episodes'), 'episode', 'episodes');
 		add(num('films'), 'film', 'films');
 		add(num('chapters'), 'chapter', 'chapters');
+		add(num('pages'), 'page', 'pages');
 		const minutes = num('minutes');
 		if (minutes > 0) {
 			const [h, m] = [Math.floor(minutes / 60), minutes % 60];

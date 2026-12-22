@@ -92,6 +92,9 @@ pub struct ApplyItem {
     /// A manga's chapters, each on the day it was read (a Frog backup).
     #[serde(default)]
     pub reads: Vec<ChapterRead>,
+    /// A manga's volumes ticked by hand (a Frog backup).
+    #[serde(default)]
+    pub volumes: Vec<crate::store::VolumeRecord>,
     /// A film's other watches, after `watched_at` (a Frog backup keeps them
     /// all).
     #[serde(default)]
@@ -112,6 +115,9 @@ pub struct FilmWatch {
 pub struct ChapterRead {
     pub chapter: i64,
     pub read_at: String,
+    /// How many pages the sitting was, for a book.
+    #[serde(default = "crate::store::one")]
+    pub span: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -309,11 +315,18 @@ async fn apply_one(
                 pool,
                 user_id,
                 title_id,
-                (read.chapter - 1, read.chapter),
+                (read.chapter - read.span.max(1), read.chapter),
                 &read.read_at,
                 "import",
             )
             .await?;
+        }
+        for v in item.volumes.iter().filter(|v| v.volume > 0) {
+            let at = v
+                .read_at
+                .as_deref()
+                .filter(|at| chrono::DateTime::parse_from_rfc3339(at).is_ok());
+            store::tick_volumes(pool, user_id, title_id, v.edition, &[v.volume], at).await?;
         }
     }
 

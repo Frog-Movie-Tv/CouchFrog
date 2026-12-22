@@ -517,29 +517,48 @@ pub async fn move_first_season_watches(pool: &SqlitePool, from: i64, to: i64) ->
     Ok(moved)
 }
 
-/// Fold a copy of a title into the one it duplicates: every account that
-/// holds anything on the copy has it moved (`move_title_data`), and the copy
-/// then points at the survivor, so its links and provider ids still lead
-/// there. Nothing is dropped.
-pub async fn merge_copy(pool: &SqlitePool, from: i64, to: i64, reason: &str) -> AppResult<()> {
+/// The accounts that keep anything of a title: its entry, a watch, a place
+/// on a shelf.
+pub async fn keepers_of(pool: &SqlitePool, title_id: i64) -> AppResult<Vec<i64>> {
     let holders: Vec<(i64,)> = sqlx::query_as(
         "SELECT user_id FROM library_entry WHERE title_id = ?1
          UNION SELECT user_id FROM watch_event WHERE title_id = ?1
          UNION SELECT s.user_id FROM shelf_item i JOIN shelf s ON s.id = i.shelf_id
                 WHERE i.title_id = ?1",
     )
-    .bind(from)
+    .bind(title_id)
     .fetch_all(pool)
     .await?;
-    for (user_id,) in holders {
+    Ok(holders.into_iter().map(|h| h.0).collect())
+}
+
+/// Put a title in another's place on every shelf of one account's; one that
+/// holds both keeps the other.
+pub async fn move_on_shelves(pool: &SqlitePool, user_id: i64, from: i64, to: i64) -> AppResult<()> {
+    let mine = "title_id = ?2 AND shelf_id IN (SELECT id FROM shelf WHERE user_id = ?1)";
+    for sql in [
+        format!("UPDATE OR IGNORE shelf_item SET title_id = ?3 WHERE {mine}"),
+        format!("DELETE FROM shelf_item WHERE {mine} AND ?3 > 0"),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(user_id)
+            .bind(from)
+            .bind(to)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Fold a copy of a title into the one it duplicates: every account that
+/// holds anything on the copy has it moved (`move_title_data`), and the copy
+/// then points at the survivor, so its links and provider ids still lead
+/// there. Nothing is dropped.
+pub async fn merge_copy(pool: &SqlitePool, from: i64, to: i64, reason: &str) -> AppResult<()> {
+    for user_id in keepers_of(pool, from).await? {
         move_title_data(pool, user_id, from, to, reason).await?;
     }
-    sqlx::query("UPDATE title SET merged_into = ? WHERE id = ? AND merged_into IS NULL")
-        .bind(to)
-        .bind(from)
-        .execute(pool)
-        .await?;
-    Ok(())
+    crate::catalog::merge_title(pool, from, to).await
 }
 
 fn min_opt(a: &Option<String>, b: &Option<String>) -> Option<String> {

@@ -29,8 +29,8 @@ pub struct EpisodeView {
 
 /// A title as a provider's address names it: `movie/550` and `tv/1399` are
 /// TMDB's, `anilist/21` AniList's, `openlibrary/82563` Open Library's
-/// work `OL82563W`, `hardcover/382620` Hardcover's book, `metron/5537`
-/// Metron's comic series. `tv/-21` is how an AniList-only title was
+/// work `OL82563W`, `hardcover/382620` Hardcover's book,
+/// `hardcover-series/4794` its comic series, `metron/5537` Metron's. `tv/-21` is how an AniList-only title was
 /// addressed before Frog had ids of its own, and still finds it.
 pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
     match kind {
@@ -39,6 +39,7 @@ pub fn provider_address(kind: &str, id: i64) -> AppResult<ExternalId> {
         "anilist" if id > 0 => Ok(ExternalId::AniList(id)),
         "openlibrary" if id > 0 => Ok(ExternalId::OpenLibrary(id)),
         "hardcover" if id > 0 => Ok(ExternalId::Hardcover(id)),
+        "hardcover-series" if id > 0 => Ok(ExternalId::HardcoverSeries(id)),
         "metron" if id > 0 => Ok(ExternalId::Metron(id)),
         _ => Err(AppError::NotFound("no such title".into())),
     }
@@ -161,15 +162,14 @@ async fn detail_of(
 
     // A season AniList tells as several (Frieren's one TMDB season is its
     // first two), for the page's season tabs.
-    let season_parts = match (&external.tmdb, kind.as_str()) {
-        (Some(t), "tv") => {
-            let counts: Vec<(i64, i64)> = models::seasons(&raw)
-                .iter()
-                .map(|s| (s.season_number, s.episode_count))
-                .collect();
-            crate::anilist::parts_of_show(&state.pool, t.id, &counts).await?
-        }
-        _ => Vec::new(),
+    let season_parts = if kind == "tv" {
+        let counts: Vec<(i64, i64)> = models::seasons(&raw)
+            .iter()
+            .map(|s| (s.season_number, s.episode_count))
+            .collect();
+        crate::watch_order::parts::of_show(&state.pool, title_id, &counts).await?
+    } else {
+        Vec::new()
     };
 
     Ok(Json(json!({
@@ -197,7 +197,7 @@ async fn detail_of(
         "next_up": next_up,
         "ratings": if kind == "tv" {
             serde_json::to_value(
-                crate::release::rating_units(&state.pool, user_id, title_id).await?,
+                crate::release::rating_units(&state.pool, user_id, title_id, &season_parts).await?,
             )?
         } else {
             json!([])
@@ -612,7 +612,8 @@ pub async fn rate_season(
             "only shows have seasons to rate".into(),
         ));
     }
-    let units = crate::release::rating_units(&state.pool, auth.user_id(), title_id).await?;
+    let parts = crate::watch_order::parts::of_show(&state.pool, title_id, &[]).await?;
+    let units = crate::release::rating_units(&state.pool, auth.user_id(), title_id, &parts).await?;
     let Some(unit) = units
         .iter()
         .find(|u| u.season == season && u.first_episode == body.first_episode)
@@ -639,7 +640,8 @@ pub async fn rate_season(
     )
     .await?;
     Ok(Json(json!({
-        "ratings": crate::release::rating_units(&state.pool, auth.user_id(), title_id).await?
+        "ratings":
+            crate::release::rating_units(&state.pool, auth.user_id(), title_id, &parts).await?
     })))
 }
 
@@ -662,6 +664,22 @@ pub async fn set_chapters(
     Ok(Json(json!({ "chapters": row.episode_count })))
 }
 
+#[derive(Deserialize)]
+pub struct PagesBody {
+    pub pages: i64,
+}
+
+/// Say how many pages a book has, for one that came without a length.
+pub async fn set_pages(
+    _auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<PagesBody>,
+) -> AppResult<Json<Value>> {
+    catalog::set_pages(&state.pool, title_id, body.pages).await?;
+    Ok(Json(json!({ "pages": body.pages })))
+}
+
 /// How many accounts here keep a title, watch it now and have finished it.
 pub async fn keepers(
     _viewer: Viewer,
@@ -677,11 +695,45 @@ pub async fn keepers(
 /// and each other printing (`volumes`). Its own request, so the page never
 /// waits for Hardcover; `pending` says to ask again.
 pub async fn volumes(
-    _viewer: Viewer,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    Ok(Json(json!(crate::volumes::of(&state, title_id).await?)))
+    let found = crate::volumes::of(&state, title_id, viewer.user_id()).await?;
+    Ok(Json(json!(found)))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EditionBody {
+    edition: i64,
+}
+
+/// Follow a manga in one of its printings, or in its own volumes (0).
+pub async fn follow_edition(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(body): Json<EditionBody>,
+) -> AppResult<Json<Value>> {
+    crate::volumes::follow(&state, auth.user_id(), title_id, body.edition).await?;
+    Ok(Json(json!({ "edition": body.edition })))
+}
+
+/// Tick a volume of a manga, or take it back: the title as it stands then,
+/// and as it was (`before`, nothing for one that was not in the library), so
+/// undo puts back every field.
+pub async fn tick_volume(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+    Json(press): Json<crate::volumes::Press>,
+) -> AppResult<Json<Value>> {
+    let me = auth.user_id();
+    let before = crate::bulk::held(&state.pool, me, &[title_id]).await?;
+    crate::volumes::tick(&state, me, title_id, press).await?;
+    let row = catalog::get_title(&state.pool, title_id).await?;
+    let item = store::build_item(&state.pool, me, row).await?;
+    Ok(Json(json!({ "item": item, "before": before })))
 }
 
 /// A comic's issues in reading order.
@@ -690,7 +742,7 @@ pub async fn issues(
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    Ok(Json(crate::metron::page_issues(&state, title_id).await?))
+    Ok(Json(crate::comics::page_issues(&state, title_id).await?))
 }
 
 /// A comic's universe and its series in reading order.

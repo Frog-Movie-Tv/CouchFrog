@@ -20,8 +20,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   arrows and a swipe on a phone.
 - **Badges celebrate.** Earning one plays a short celebration with
   the badge itself.
-- **Trending manga and books.** Search opens Manga with what is trending on AniList and Books with what
-  readers picked up this week, each with its top ten.
+- **Trending manga, books and comics.** Search opens Manga with what is
+  trending on AniList, Books with what readers are on this week and Comics
+  with the most read ones, each with its top ten.
 - **A phone app of its own.** Five tabs: Home, Search, Library, Calendar
   and You. Search keeps its field at your thumb, a title keeps its buttons
   in reach as you scroll, and the library is a list you can tick from.
@@ -33,7 +34,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   page lists its issues from #1 to the last, read one press at a time,
   and its universe's series in the order they began.
 - **Manga by the volume.** A manga's page lists its volumes with their
-  covers, and its deluxe and omnibus editions in rows of their own.
+  covers, and its deluxe and omnibus editions. Mark a volume read and the
+  manga moves with it: the first starts it, the last completes it. Choose
+  the edition you own, and the volumes counted are its own.
 - **A new look on every page.** Each page opens with its name, chips to
   narrow it and panels for the detail, drawn for a computer and for a phone.
 
@@ -61,6 +64,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Watch orders keep a studio's other films and remakes out, hold every show
   of a franchise, keep shorts and anthologies beside the story, and read
   Steins;Gate and Steins;Gate 0 as one order.
+- Books are read by the page when their chapters are not known.
+- Volumes finished show in the library, the diary, Activity and Home.
+- The novels made from a manga are listed on its page.
+- Books, manga and comics stand on every list as books of one size, with
+  sharper covers.
+- Comics hold graphic novels too, such as Fun Home and Ghost World, and a
+  comic that changed publisher is one series, as Black Hole is.
+- Comic and book searches answer faster.
+- Stats counts comics on their own, by the issue.
+- Activity is calmer: one list a day, with the covers for colour.
+- The browser extension wears the site's look.
 - An anime whose seasons TMDB keeps as one, such as Frieren, shows each of
   its seasons as a tab of its own, numbered from its first episode.
 - A name typed without its apostrophe finds it, as Omniscient Readers
@@ -99,8 +113,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Add button keeps its words and icons inside it.
 - Activity says when someone completed a season, and its cards wear the
   title's own picture, with the name and how much was watched up front.
-- The status page also follows Hardcover, MDBList, Metron and
-  Cloudflare Turnstile.
+- The status page also follows Hardcover, MDBList, Metron,
+  Wikipedia and Cloudflare Turnstile.
 - The browser extension's note wears the new logo.
 - When the browser extension finds something already watched, Rewatch on
   its note logs it again.
@@ -132,8 +146,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Before and next under a title shows each part's cover, its place in the
   order and whether you have seen it, with how much of the whole you have
   seen and a button for the whole order.
-- What was made from a manga or a book stands under its description, two
-  across, instead of in a long column beside it.
+- What a title was made from, and what was made from it, stands under its
+  description as one strip of covers.
 - A long description opens in full with More, and an episode's synopsis
   opens when pressed.
 - A profile's figures fit at every width, and a phone shows three covers to
@@ -171,6 +185,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   buttons.
 - Swiping between events on Home no longer moves the tab bar.
 - Firefox's console stays quiet on a title with a trailer.
+- A name made of small words finds its book, as The City & the City does.
+- A translation no longer lists beside the book in a series.
+- A comic's issues show as soon as its page opens.
+- A manga's volume is never a book of its own in a library.
 - Share on a title recommends it to someone here; the system's share sheet
   and Copy link stay in the "…" menu.
 - A title's watch order shows once, beside its buttons, with the whole

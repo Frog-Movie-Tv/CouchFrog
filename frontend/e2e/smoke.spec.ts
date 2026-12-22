@@ -306,14 +306,7 @@ test('the importer offers every supported source and both exports', async ({ pag
 	const more = page.getByRole('button', { name: /^\d+ more$/ });
 	if (await more.isVisible()) await more.click();
 
-	for (const source of [
-		'MyAnimeList',
-		'Letterboxd',
-		'IMDb',
-		'Trakt',
-		'TV Time',
-		`${NAME} backup`
-	]) {
+	for (const source of ['MyAnimeList', 'Letterboxd', 'IMDb', 'Trakt', 'TV Time', NAME]) {
 		await expect(page.getByRole('button', { name: source, exact: true })).toBeVisible();
 	}
 
@@ -1822,6 +1815,9 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/t/1/history',
 		'/api/t/1/episodes/1/1/state',
 		'/api/t/1/chapters',
+		'/api/t/1/pages',
+		'/api/t/1/edition',
+		'/api/t/1/volume',
 		'/api/bookshelf',
 		'/api/anilist/entries/1',
 		'/api/admin/badges/1',

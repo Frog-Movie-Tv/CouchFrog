@@ -41,7 +41,7 @@ pub const BOOKS_ONLY: &str = "book_category_id:!=[4,10]";
 pub const DRAWN_ONLY: &str = "book_category_id:=[4,10]";
 
 /// Hardcover's category for a graphic novel, and for a light novel.
-const GRAPHIC_NOVEL: i64 = 4;
+pub const GRAPHIC_NOVEL: i64 = 4;
 const LIGHT_NOVEL: i64 = 10;
 
 /// A search hit as the rules read it, whatever shape Hardcover sends.
@@ -189,15 +189,51 @@ const PRINTINGS: [&str; 9] = [
     "2 in 1",
 ];
 
+/// Whether a hit is a novel, whatever its genres say: its name says so
+/// ("All You Need Is Kill (Novel)"), or it credits whoever thought of the
+/// story apart from its author and nobody who drew it (*One Piece: Ace's
+/// Story*, "Eiichiro Oda, Original Concept"). Readers file a novel made
+/// from a manga under "Manga" and "Comics", so its genres say nothing.
+pub fn novel(hit: &Hit<'_>) -> bool {
+    if matches!(hit.category, Some(GRAPHIC_NOVEL | LIGHT_NOVEL))
+        || hit.names.iter().any(|n| named_as_manga(n))
+        || drawn_credits(&hit.roles, hit.audiobook)
+    {
+        return false;
+    }
+    let says_so = hit.names.first().is_some_and(|n| {
+        let words = text::words(n);
+        words.last().is_some_and(|w| w == "novel")
+            && !words.iter().any(|w| w == "graphic" || w == "visual")
+    });
+    let roles: Vec<String> = hit.roles.iter().map(|r| r.to_lowercase()).collect();
+    let has = |wanted: &[&str]| roles.iter().any(|r| wanted.contains(&r.as_str()));
+    says_so
+        || (has(&["author", "writer"])
+            && has(&[
+                "original concept",
+                "original story",
+                "original creator",
+                "draft writer",
+            ])
+            && !roles
+                .iter()
+                .any(|r| r.contains("illustrat") || r.contains("art")))
+}
+
 /// What a hit is. Pure.
 ///
-/// Manga first, since it carries the comics marks too. Then the category
+/// A novel made from a manga first (`novel`), whose genres are the manga's.
+/// Then manga, since it carries the comics marks too. Then the category
 /// decides when it says graphic novel. A comics genre alone decides unless
 /// the book has an audiobook and nobody drew it: that is a novel filed
 /// under "Comics" (Lem's *The Invincible*). Last, what the genres miss: a
 /// series named as a comic's printing, or a penciller, inker, colourist or
 /// letterer among its makers.
 pub fn kind(hit: &Hit<'_>) -> Kind {
+    if novel(hit) || misfiled(hit) {
+        return Kind::Prose;
+    }
     if hit.category == Some(LIGHT_NOVEL)
         || hit.genres.iter().any(|g| filed_as_manga(g))
         || hit.names.iter().any(|n| named_as_manga(n))
@@ -242,6 +278,48 @@ pub fn kind(hit: &Hit<'_>) -> Kind {
     }
 }
 
+/// Whether a novel is filed as a graphic novel by mistake: it is read aloud,
+/// stands alone, credits nobody who drew it, and not one reader's genre says
+/// comic. Gaiman's *Stardust* is, and was in neither Books nor Comics.
+fn misfiled(hit: &Hit<'_>) -> bool {
+    let comic = |g: &&str| {
+        let g = g.to_lowercase();
+        ["comic", "graphic", "manga", "superhero"]
+            .iter()
+            .any(|w| g.contains(w))
+    };
+    let drawn = hit.roles.iter().any(|r| {
+        let r = r.to_lowercase();
+        r.contains("illustrat") || DRAWN.iter().any(|d| r.contains(d))
+    });
+    hit.category == Some(GRAPHIC_NOVEL)
+        && hit.audiobook
+        && hit.names.len() == 1
+        && !hit.genres.is_empty()
+        && !hit.genres.iter().any(comic)
+        && !drawn
+}
+
+/// Whether Hardcover files a book as a graphic novel that is no manga: what
+/// Comics lists where Metron has nothing, and what opens as a comic. Its
+/// category alone, never a genre: readers file novels under "Comics" too.
+pub fn graphic_novel(hit: &Hit<'_>) -> bool {
+    hit.category == Some(GRAPHIC_NOVEL)
+        && kind(hit) == Kind::Comic
+        && !hit.names.first().is_some_and(|n| issue_named(n))
+}
+
+/// Whether a search document is a manga's volume.
+pub fn is_manga(doc: &Value) -> bool {
+    kind(&hit(doc)) == Kind::Manga
+}
+
+/// What a novel is not, for a novel made from a manga: its category says
+/// graphic novel.
+pub fn drawn(doc: &Value) -> bool {
+    doc["book_category_id"].as_i64() == Some(GRAPHIC_NOVEL)
+}
+
 /// Whether a search document is a book Books may list.
 pub fn is_book(doc: &Value) -> bool {
     kind(&hit(doc)) == Kind::Prose
@@ -249,6 +327,25 @@ pub fn is_book(doc: &Value) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_novel_filed_as_a_graphic_novel_is_a_book() {
+        let doc = |genre: &str, audiobook: bool, role: &str, series: Vec<&str>| {
+            serde_json::json!({
+                "title": "Stardust", "book_category_id": 4, "genres": [genre],
+                "has_audiobook": audiobook, "contribution_types": [role], "series_names": series
+            })
+        };
+        assert!(super::is_book(&doc("Fantasy", true, "Author", vec![])));
+        for comic in [
+            doc("Comics", true, "Author", vec![]),
+            doc("Fantasy", false, "Author", vec![]),
+            doc("Fantasy", true, "Illustrator", vec![]),
+            doc("Fantasy", true, "Author", vec!["The Sandman"]),
+        ] {
+            assert!(!super::is_book(&comic), "{comic}");
+        }
+    }
+
     #[test]
     fn an_issue_or_a_drawn_book_is_a_comic() {
         assert!(issue_named("Watchmen #4: Watchmaker"));
@@ -291,6 +388,72 @@ mod tests {
             ..Hit::default()
         };
         assert_eq!(kind(&light), Kind::Manga);
+    }
+
+    #[test]
+    fn a_novel_made_from_a_manga_is_a_book() {
+        let made = |name: &'static str, roles: Vec<&'static str>| Hit {
+            names: vec![name],
+            genres: vec!["Manga", "Comics & Graphic Novels"],
+            category: Some(1),
+            roles,
+            ..Hit::default()
+        };
+        for book in [
+            made(
+                "One Piece: Ace's Story",
+                vec!["Author", "Original Concept", "Creator", "Translator"],
+            ),
+            made("All You Need Is Kill (Novel)", vec!["Author", "Translator"]),
+            made("Death Note: L change the World: Novel", vec!["Author"]),
+        ] {
+            assert_eq!(kind(&book), Kind::Prose, "{:?}", book.names);
+        }
+        // Drawn again, a manga's volume, a graphic novel.
+        for drawn in [
+            made(
+                "One Piece: Ace's Story―The Manga, Vol. 1",
+                vec!["Illustrator", "Author", "Contributor"],
+            ),
+            made("Boruto, Vol. 3", vec!["Author", "Creator", "Illustrator"]),
+            made("One Piece, Vol. 43", vec!["Author", "Translator"]),
+            made(
+                "Attack on Titan: Junior High Omnibus, Vol. 1",
+                vec!["Author", "Creator"],
+            ),
+            made("Kindred: A Graphic Novel", vec!["Author"]),
+        ] {
+            assert_ne!(kind(&drawn), Kind::Prose, "{:?}", drawn.names);
+        }
+    }
+
+    #[test]
+    fn a_graphic_novel_is_one_by_its_category() {
+        let fun_home = Hit {
+            names: vec!["Fun Home: A Family Tragicomic"],
+            genres: vec!["Graphic Novels", "LGBTQ"],
+            category: Some(GRAPHIC_NOVEL),
+            ..Hit::default()
+        };
+        assert!(graphic_novel(&fun_home));
+        // Filed there by its readers only, a manga's volume, a single issue.
+        for not in [
+            Hit {
+                category: Some(1),
+                genres: vec!["Comics"],
+                ..fun_home.clone()
+            },
+            Hit {
+                genres: vec!["Manga"],
+                ..fun_home.clone()
+            },
+            Hit {
+                names: vec!["Watchmen #4: Watchmaker"],
+                ..fun_home.clone()
+            },
+        ] {
+            assert!(!graphic_novel(&not), "{:?}", not.names);
+        }
     }
 
     #[test]

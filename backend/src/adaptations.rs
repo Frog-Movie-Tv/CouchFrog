@@ -14,12 +14,14 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
+use futures_util::StreamExt;
 use serde_json::Value;
 use sqlx::SqlitePool;
 
 use crate::catalog::{self, ExternalId};
 use crate::clock::Stamp;
 use crate::error::{AppError, AppResult};
+use crate::ranking;
 use crate::state::AppState;
 use crate::tmdb::models::SearchItem;
 use crate::wikidata::{self, Found, Screen, Source};
@@ -29,6 +31,17 @@ const RECHECK_DAYS: i64 = 30;
 
 /// The most of either side a page lists.
 const MOST: usize = 12;
+
+/// The most TMDB titles and the most AniList ones read to choose those from.
+/// A long-running story has more: One Piece's manga is paired with eleven
+/// small AniList specials and nine of TMDB's, and taking the first twelve
+/// left out both its shows. AniList answers one title at a time, so fewer.
+const LOOK_TMDB: usize = 30;
+const LOOK_ANILIST: usize = 12;
+
+/// The most films and shows a source's page is sent: small covers, five
+/// drawn until the rest are asked for.
+const MADE: usize = 24;
 
 /// One pair, by the providers' ids as `title_external` writes them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -724,27 +737,16 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
         pending,
         ..Adaptations::default()
     };
-    let mut seen: HashSet<(String, String)> = HashSet::new();
-    for pair in pairs {
-        let other = if is_source(&row.kind) {
-            &pair.screen
-        } else {
-            &pair.source
-        };
-        if !seen.insert(other.clone()) {
-            continue;
-        }
-        let Some(item) = card(state, &other.0, &other.1).await else {
-            continue;
-        };
-        let list = if is_source(&row.kind) {
-            &mut out.adapted_as
-        } else {
-            &mut out.based_on
-        };
-        if list.len() < MOST && !list.iter().any(|i| i.same_as(&item)) {
-            list.push(item);
-        }
+    let written = is_source(&row.kind);
+    let others = pairs
+        .into_iter()
+        .map(|p| if written { p.screen } else { p.source })
+        .collect();
+    let found = cards(state, others).await;
+    if written {
+        out.adapted_as = best_known(one_per_screen(found), MADE);
+    } else {
+        out.based_on = found.into_iter().take(MOST).collect();
     }
     // The work a title was made from leads: of a manga and its one-shots,
     // the one most people know, then the oldest.
@@ -754,9 +756,7 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             .total_cmp(&a.popularity.unwrap_or(0.0))
             .then(a.year.unwrap_or(9999).cmp(&b.year.unwrap_or(9999)))
     });
-    out.adapted_as.sort_by_key(|i| i.year.unwrap_or(9999));
-    out.based_on = one_per_story(std::mem::take(&mut out.based_on));
-    out.adapted_as = one_per_screen(std::mem::take(&mut out.adapted_as));
+    out.based_on = without_side_works(one_per_story(std::mem::take(&mut out.based_on)));
     if !is_source(&row.kind) {
         let also = also_made(state, &ids, &pairs_of(&state.pool, &row.kind, &ids).await?).await?;
         let year = row
@@ -764,7 +764,8 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             .as_deref()
             .and_then(|d| d.get(..4))
             .and_then(|y| y.parse().ok());
-        out.also = not_itself(also, &row.kind, year, &row.name);
+        let also = not_itself(one_per_screen(also), &row.kind, year, &row.name);
+        out.also = best_known(also, ALSO);
     }
     Ok(out)
 }
@@ -780,8 +781,59 @@ fn not_itself(list: Vec<SearchItem>, kind: &str, year: Option<i32>, name: &str) 
         .collect()
 }
 
-/// The most other screens of a story a page lists.
-const ALSO: usize = 6;
+/// The cards of the titles on the other side, each once, in the order given.
+async fn cards(state: &AppState, others: Vec<(String, String)>) -> Vec<SearchItem> {
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+    let (mut tmdb, mut anilist) = (0, 0);
+    let wanted: Vec<(String, String)> = others
+        .into_iter()
+        .filter(|other| {
+            let room = match other.0.as_str() {
+                "tmdb" => Some((&mut tmdb, LOOK_TMDB)),
+                "anilist" => Some((&mut anilist, LOOK_ANILIST)),
+                _ => None,
+            };
+            if !seen.insert(other.clone()) {
+                return false;
+            }
+            match room {
+                Some((taken, most)) => {
+                    *taken += 1;
+                    *taken <= most
+                }
+                None => true,
+            }
+        })
+        .collect();
+    let found: Vec<Option<SearchItem>> = futures_util::stream::iter(wanted)
+        .map(|(provider, key)| async move { card(state, &provider, &key).await })
+        .buffered(8)
+        .collect()
+        .await;
+    let mut out: Vec<SearchItem> = Vec::new();
+    for item in found.into_iter().flatten() {
+        if !out.iter().any(|i| i.same_as(&item)) {
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// The `most` best known of a list, the best known first: a page draws a few
+/// covers, and the show everyone means is among them.
+fn best_known(mut list: Vec<SearchItem>, most: usize) -> Vec<SearchItem> {
+    list.sort_by(|a, b| {
+        ranking::reach(b)
+            .total_cmp(&ranking::reach(a))
+            .then(a.year.unwrap_or(9999).cmp(&b.year.unwrap_or(9999)))
+    });
+    list.truncate(most);
+    list
+}
+
+/// The most other screens of a story sent to a page, which leaves out those
+/// its watch order already lists.
+const ALSO: usize = 24;
 
 /// The other films and shows paired with the sources of `own`'s pairs.
 async fn also_made(
@@ -793,8 +845,7 @@ async fn also_made(
         .iter()
         .map(|i| (i.provider().to_string(), i.key()))
         .collect();
-    let mut seen: HashSet<(String, String)> = mine.iter().cloned().collect();
-    let mut out: Vec<SearchItem> = Vec::new();
+    let mut others: Vec<(String, String)> = Vec::new();
     for pair in pairs {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT screen_provider, screen_id FROM adaptation
@@ -805,19 +856,9 @@ async fn also_made(
         .bind(&pair.source.1)
         .fetch_all(&state.pool)
         .await?;
-        for other in rows {
-            if out.len() >= ALSO || !seen.insert(other.clone()) {
-                continue;
-            }
-            if let Some(item) = card(state, &other.0, &other.1).await {
-                if !out.iter().any(|i| i.same_as(&item)) {
-                    out.push(item);
-                }
-            }
-        }
+        others.extend(rows.into_iter().filter(|other| !mine.contains(other)));
     }
-    out.sort_by_key(|i| i.year.unwrap_or(9999));
-    Ok(out)
+    Ok(cards(state, others).await)
 }
 
 /// One card per story: Open Library also keeps the English editions of many
@@ -832,6 +873,24 @@ fn one_per_story(list: Vec<SearchItem>) -> Vec<SearchItem> {
     list.into_iter()
         .filter(|i| i.kind != "book" || !manga.contains(&crate::text::words(&i.name).concat()))
         .collect()
+}
+
+/// How many times better known one manga is than another for the second to
+/// be a side work of it.
+const SIDE_WORK: f64 = 20.0;
+
+/// A show's sources without the side works AniList files beside the real
+/// one: One Piece was "based on" its manga (239,785 readers), and on Oda's
+/// short stories (6,496), a one-shot and a novel of one of its arcs. Pure.
+fn without_side_works(mut list: Vec<SearchItem>) -> Vec<SearchItem> {
+    let known = |i: &SearchItem| i.popularity.unwrap_or(0.0);
+    let best = list
+        .iter()
+        .filter(|i| i.kind == "manga")
+        .map(known)
+        .fold(0.0, f64::max);
+    list.retain(|i| i.kind != "manga" || known(i) * SIDE_WORK >= best);
+    list
 }
 
 /// One card per film or show: AniList and TMDB each name an anime made from
@@ -942,6 +1001,65 @@ mod story_tests {
         ]);
         let names: Vec<_> = kept.iter().map(|i| (i.tmdb_id, i.anilist_id)).collect();
         assert_eq!(names, vec![(Some(1218925), None), (None, Some(204429))]);
+    }
+
+    #[test]
+    fn a_show_is_based_on_the_manga_not_on_its_side_works() {
+        let known = |kind: &str, name: &str, readers: f64| SearchItem {
+            popularity: Some(readers),
+            ..item(kind, name)
+        };
+        let names = |list: Vec<SearchItem>| -> Vec<String> {
+            without_side_works(list)
+                .into_iter()
+                .map(|i| i.name)
+                .collect()
+        };
+        assert_eq!(
+            names(vec![
+                known("manga", "One Piece", 239_785.0),
+                known("manga", "Wanted!", 6_496.0),
+                known("manga", "Romance Dawn", 1_614.0),
+            ]),
+            ["One Piece"]
+        );
+        // The novel a manga was drawn from, and a book, whose readers are
+        // counted elsewhere.
+        assert_eq!(
+            names(vec![
+                known("manga", "Overlord", 90_000.0),
+                known("manga", "Overlord (Novel)", 60_000.0),
+                known("book", "Overlord", 40.0),
+            ])
+            .len(),
+            3
+        );
+    }
+
+    #[test]
+    fn the_shows_everyone_means_come_before_small_specials() {
+        // One Piece's own numbers, in the order the pairs were kept.
+        let special = |name: &str, members: f64| SearchItem {
+            kind: "tv".into(),
+            name: name.into(),
+            anilist_id: Some(1),
+            popularity: Some(members),
+            ..SearchItem::default()
+        };
+        let show = |name: &str, votes: i64| SearchItem {
+            kind: "tv".into(),
+            name: name.into(),
+            tmdb_id: Some(1),
+            vote_count: Some(votes),
+            ..SearchItem::default()
+        };
+        let mut list: Vec<_> = (0..11).map(|_| special("Special", 15_000.0)).collect();
+        list.push(show("One Piece", 5_000));
+        list.push(show("ONE PIECE", 3_000));
+        let kept = best_known(list, 12);
+        assert_eq!(kept.len(), 12);
+        assert_eq!(kept[0].name, "One Piece");
+        assert_eq!(kept[1].name, "ONE PIECE");
     }
 
     #[test]

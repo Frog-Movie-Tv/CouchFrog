@@ -7,14 +7,26 @@ export function isReading(kind: Kind | null | undefined): boolean {
 	return kind === 'manga' || kind === 'book' || kind === 'comic';
 }
 
-/** What one step of something read is called: a comic goes by the issue. */
-export function stepWord(kind: Kind | null | undefined): 'issue' | 'chapter' {
-	return kind === 'comic' ? 'issue' : 'chapter';
+/** Whether a book is read by the page: nobody has counted its chapters. */
+export function byPage(t: { kind?: Kind | null; episode_count?: number | null }): boolean {
+	return t.kind === 'book' && !t.episode_count;
+}
+
+/** What one step of something read is called: a comic goes by the issue, a
+ *  book by the page until its chapters are counted. */
+export function stepWord(
+	kind: Kind | null | undefined,
+	pages = false
+): 'issue' | 'chapter' | 'page' {
+	return pages ? 'page' : kind === 'comic' ? 'issue' : 'chapter';
 }
 
 /** `stepWord` with a capital, to start a line. */
-export function StepWord(kind: Kind | null | undefined): 'Issue' | 'Chapter' {
-	return kind === 'comic' ? 'Issue' : 'Chapter';
+export function StepWord(
+	kind: Kind | null | undefined,
+	pages = false
+): 'Issue' | 'Chapter' | 'Page' {
+	return pages ? 'Page' : kind === 'comic' ? 'Issue' : 'Chapter';
 }
 
 export type Status = 'watching' | 'completed' | 'planned' | 'paused' | 'dropped';
@@ -137,6 +149,19 @@ export interface LibraryItem {
 	new_episodes?: number;
 	/** The episode after the furthest one watched, when it is out. */
 	next_episode?: { season: number; episode: number } | null;
+	/** The furthest volume of a manga read whole, where its volumes are known;
+	 *  `edition` names the printing when it is not the plain volumes. */
+	volume?: VolumeAt;
+}
+
+/** How far into a manga's volumes a reader is. */
+export interface VolumeAt {
+	number: number;
+	/** How many it has; 0 when that is not known. */
+	of: number;
+	edition?: string;
+	/** Ticked by hand: the count of chapters says nothing of it. */
+	by_hand?: boolean;
 }
 
 /** Someone a title was watched with. */
@@ -186,6 +211,8 @@ export interface Volume {
 	cover: string | null;
 	hardcover_id: number;
 	year: number | null;
+	/** The chapters it holds, first and last, when that is sure. */
+	chapters?: [number, number];
 }
 
 /** One issue of a comic series, as Metron lists it, in reading order. */
@@ -228,7 +255,20 @@ export interface ComicUniverse {
 /** A manga's volumes by edition: the plain volumes, a deluxe or omnibus run. */
 export interface VolumeSets {
 	pending?: boolean;
-	sets: { name: string; books: Volume[] }[];
+	sets: {
+		/** 0 for the plain volumes, else which printing. */
+		edition: number;
+		name: string;
+		/** Whether its books can be ticked: by the chapters they hold, or by
+		 *  hand where nobody has listed those. */
+		ticks: boolean;
+		by_hand: boolean;
+		books: Volume[];
+	}[];
+	/** The one the reader follows. */
+	edition?: number;
+	/** Novels made from the manga, the most read first. */
+	novels?: Volume[];
 }
 
 export interface SearchItem {
@@ -243,6 +283,8 @@ export interface SearchItem {
 	hardcover_id?: number | null;
 	/** Metron's series, for a comic. */
 	metron_id?: number | null;
+	/** Hardcover's series, for a comic Metron lacks. */
+	hardcover_series_id?: number | null;
 	/** Who wrote a book. */
 	authors?: string[];
 	/** Frog's id, when the title is in your library. */
@@ -481,6 +523,7 @@ export interface TitleDetail {
 		openlibrary?: number[];
 		hardcover?: number[];
 		metron?: number[];
+		hardcover_series?: number[];
 		primary: 'tmdb' | 'anilist' | 'openlibrary' | 'hardcover' | 'metron' | null;
 	};
 	/** A book's authors, or a comic's writers and artists, by name. */
@@ -900,9 +943,15 @@ export interface ActivityItem {
 	episodes: number;
 	season: number | null;
 	episode: number | null;
+	/** A book read by the page: `episodes` counts pages. */
+	by_page?: boolean;
 	at: string;
 	/** A season whose last episode was among them: "completed season 2". */
 	finished_season?: number | null;
+	/** The volumes of a manga finished among them, in order. */
+	volumes?: number[];
+	/** The printing those are of, when it is not the plain volumes. */
+	edition?: string;
 	/** Who they said they watched it with that day, you included. */
 	with?: { username: string; display_name: string | null; avatar: string | null }[];
 }
@@ -1376,7 +1425,7 @@ export interface ProfileCard {
 	poster_path: string | null;
 	rating: number | null;
 	/** A show someone is watching: how far through it they are. */
-	progress?: { watched: number; total: number };
+	progress?: { watched: number; total: number; by_page?: boolean };
 	/** And the episode they are on. */
 	next?: { season: number; episode: number; name: string | null };
 }
@@ -1441,8 +1490,10 @@ export interface Profile {
 		films: number;
 		episodes: number;
 		shows: number;
-		/** Chapters read, of every manga in the library. */
+		/** Chapters and issues read, of every manga and comic in the library. */
 		chapters?: number;
+		/** Pages read, of every book. */
+		pages?: number;
 		minutes: number;
 		library: number;
 		completed: number;

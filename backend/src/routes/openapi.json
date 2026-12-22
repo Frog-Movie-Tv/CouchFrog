@@ -222,7 +222,7 @@
 						"name": "shelf",
 						"in": "query",
 						"required": false,
-						"description": "watch (films and shows) or read (manga and books)",
+						"description": "watch (films and shows) or read (manga, comics and books)",
 						"schema": {
 							"type": "string"
 						}

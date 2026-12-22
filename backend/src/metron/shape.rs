@@ -193,6 +193,15 @@ pub fn issues(list: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+/// The issue a series opens with: its lowest number, or the first listed
+/// when none is a plain number.
+pub fn opening(list: &[Value]) -> Option<&Value> {
+    list.iter()
+        .filter(|i| whole_number(i).is_some())
+        .min_by_key(|i| whole_number(i))
+        .or_else(|| list.first())
+}
+
 /// Who made an issue, as Frog's people: its writers first, then whoever
 /// drew it.
 fn makers(issue: &Value) -> Vec<Value> {

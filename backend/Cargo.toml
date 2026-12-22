@@ -59,6 +59,16 @@ tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 tempfile = "3"
 
+# Pictures are fitted as they are fetched, which unoptimised takes seconds
+# for a large cover: these few are built fast in development too.
+[profile.dev.package]
+image = { opt-level = 3 }
+png = { opt-level = 3 }
+zune-jpeg = { opt-level = 3 }
+zune-core = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+
 [profile.release]
 opt-level = 2
 lto = "thin"

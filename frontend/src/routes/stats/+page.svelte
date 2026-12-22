@@ -60,8 +60,8 @@
 	const reading = $derived(half === 'manga' || half === 'books' || half === 'comics');
 	const readKind = $derived(half === 'books' ? 'book' : half === 'comics' ? 'comic' : 'manga');
 	/** What a comic is read by: its issues, where the rest have chapters. */
-	const part = $derived(half === 'comics' ? 'issue' : 'chapter');
-	const Part = $derived(half === 'comics' ? 'Issues' : 'Chapters');
+	const part = $derived(half === 'comics' ? 'issue' : half === 'books' ? 'page' : 'chapter');
+	const Part = $derived(half === 'comics' ? 'Issues' : half === 'books' ? 'Pages' : 'Chapters');
 
 	let stats = $state<FullStats | null>(null);
 	let manga = $state<MangaStats | null>(null);
