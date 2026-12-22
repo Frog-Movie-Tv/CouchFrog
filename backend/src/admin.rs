@@ -109,15 +109,18 @@ pub async fn delete_account(pool: &SqlitePool, id: i64) -> AppResult<()> {
     Ok(())
 }
 
+/// Titles by kind: all, films, shows, manga, books, comics.
+pub type TitleCounts = (i64, i64, i64, i64, i64, i64);
+
 /// How big the instance is.
 pub struct Figures {
     pub database_bytes: i64,
     /// Where those bytes go, each once: they add up to `database_bytes`.
     pub storage: Storage,
     pub accounts: i64,
-    /// Titles this Frog knows, by its own id: all, films, shows, manga,
-    /// books. One folded into another counts once.
-    pub titles: (i64, i64, i64, i64, i64),
+    /// Titles this Frog knows, by its own id. One folded into another
+    /// counts once.
+    pub titles: TitleCounts,
 }
 
 pub async fn figures(pool: &SqlitePool) -> AppResult<Figures> {
@@ -127,9 +130,10 @@ pub async fn figures(pool: &SqlitePool) -> AppResult<Figures> {
     .fetch_one(pool)
     .await?;
     let storage = storage(pool, pages * page_size).await?;
-    let titles: (i64, i64, i64, i64, i64) = sqlx::query_as(
+    let titles: TitleCounts = sqlx::query_as(
         "SELECT COUNT(*), COALESCE(SUM(kind = 'movie'), 0), COALESCE(SUM(kind = 'tv'), 0),
-                COALESCE(SUM(kind = 'manga'), 0), COALESCE(SUM(kind = 'book'), 0)
+                COALESCE(SUM(kind = 'manga'), 0), COALESCE(SUM(kind = 'book'), 0),
+                COALESCE(SUM(kind = 'comic'), 0)
            FROM title WHERE merged_into IS NULL",
     )
     .fetch_one(pool)

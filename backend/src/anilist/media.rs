@@ -709,6 +709,28 @@ async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppRes
 
 /// `cached`, and with `hurried` asked ahead of the paced calls: someone is
 /// looking at the page that waits for it.
+/// The key `search_by_name` keeps a name's answer under.
+fn name_key(term: &str) -> String {
+    // 2: anime asked for too.
+    // 3: format and country kept for Search's filters.
+    format!("anilist:name-search:3:{}", term.trim().to_lowercase())
+}
+
+/// What `search_by_name` kept for a name, without asking AniList: while
+/// someone types, Books reads it to tell which names are manga.
+pub async fn kept_by_name(state: &AppState, term: &str) -> Option<Value> {
+    let key = name_key(term);
+    let cached: Option<(Vec<u8>,)> =
+        sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
+            .bind(&key)
+            .bind(Utc::now().stamp())
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten();
+    cached.and_then(|(b,)| crate::tmdb::unpack(&b))
+}
+
 async fn kept_or_asked(
     state: &AppState,
     key: &str,
@@ -802,9 +824,7 @@ const NAME_SEARCH: &str = "query ($search: String) {
 /// The answer's `anime` goes through `anime_found`, its `manga` through
 /// `manga_found`; its `characters` are read by the search route.
 pub async fn search_by_name(state: &AppState, term: &str) -> AppResult<Value> {
-    // 2: anime asked for too.
-    // 3: format and country kept for Search's filters.
-    let key = format!("anilist:name-search:3:{}", term.trim().to_lowercase());
+    let key = name_key(term);
     // One search at a time for a name. A page asks for its manga and for
     // the rest of a search in two requests at the same moment: the second
     // waits here and reads what the first kept, where it used to ask AniList

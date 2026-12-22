@@ -416,7 +416,11 @@ async fn hardcover_books(
         else {
             return Ok(None);
         };
-        (docs, None)
+        // The manga AniList answered for these words, if it was asked: the
+        // whole question asks it, and Books gives way to manga the same way
+        // while someone types as after ("berserk" counted four novels).
+        let named = anilist::media::kept_by_name(state, &text::work_named(term)).await;
+        (docs, named)
     } else {
         let (owned, typed) = (state.clone(), term.to_string());
         let asking = tokio::spawn(async move { crate::hardcover::search(&owned, &typed).await });
@@ -671,10 +675,14 @@ async fn names_a_title(state: &AppState, typed: &[String]) -> bool {
     })
 }
 
+/// How many times better known the best answer is before a person named
+/// exactly what was typed stops leading the list.
+const NAMESAKE_PERSON: f64 = 20.0;
+
 async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
     let raw = state.tmdb.search_person(term).await?;
     let typed = text::words(term);
-    let mut found: Vec<(Closeness, usize, Value)> = raw["results"]
+    let mut found: Vec<(Closeness, usize, f64, Value)> = raw["results"]
         .as_array()
         .into_iter()
         .flatten()
@@ -726,6 +734,7 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
             Some((
                 text::closeness(&name, &typed),
                 i,
+                p["popularity"].as_f64().unwrap_or(0.0),
                 json!({
                     "id": p["id"].as_i64()?,
                     "name": name,
@@ -745,8 +754,31 @@ async fn people(state: &AppState, term: &str) -> AppResult<Vec<Value>> {
         // Someone by this name exists; aliases of others are noise.
         found.retain(|f| f.0 < Closeness::Loose);
     }
-    found.sort_by_key(|f| (f.0, f.1));
-    Ok(found.into_iter().map(|f| f.2).collect())
+    // Someone named exactly what was typed but known twenty times less than
+    // the best known answer is only a namesake, listed after the rest:
+    // "nolan" listed two actors called Nolan, with no photo, over
+    // Christopher Nolan.
+    let best = found.iter().map(|f| f.2).fold(0.0, f64::max);
+    for f in &mut found {
+        if f.0 < Closeness::AllWords && f.2 * NAMESAKE_PERSON < best {
+            f.0 = Closeness::Loose;
+        }
+    }
+    // A surname answers a word as well as a first name does, so a name that
+    // starts with the words and one that holds them all stand together, the
+    // better known first: TMDB listed Nolan North, Nolan Gould and Nolan
+    // Hemmings over Christopher Nolan.
+    let tier = |c: Closeness| match c {
+        Closeness::Starts => Closeness::AllWords,
+        other => other,
+    };
+    found.sort_by(|a, b| {
+        tier(a.0)
+            .cmp(&tier(b.0))
+            .then(b.2.total_cmp(&a.2))
+            .then(a.1.cmp(&b.1))
+    });
+    Ok(found.into_iter().map(|f| f.3).collect())
 }
 
 /// One company's row, ready for ranking.

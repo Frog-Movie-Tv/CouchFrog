@@ -198,6 +198,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   shelf's buttons read in the light themes, Activity's Feed and Diary
   share a row with whose watches, and Stats' figures stand level.
 - Airing leaves out an episode name that only repeats its date.
+- Books searched by a series' name list the novels first: "dune" opens
+  with Frank Herbert's Dune, and a manga's name lists no books while you
+  type.
+- People puts the best known first: "nolan" opens with Christopher Nolan.
+- A film or show made from a video game, a board game or a toy line no
+  longer names a book of the same name as its source.
+- A title's back, share and "…" buttons read over its picture in the light
+  themes, and on a narrow phone its next-episode button keeps the episode
+  whole.
+- The top bar stays readable over a bright picture at any transparency.
+- A Books, Manga or Comics tab with nothing found points to the reading
+  tab that has it.
+- Comparing on your own profile says so at once, and Administration's
+  Badges and Database have a way back on a phone.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

@@ -365,7 +365,7 @@
 						</div>
 						{#if instance?.titles}
 							{@const known = instance.titles}
-							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0]] as [name, n] (name)}
+							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0], ['Comics', known.comics ?? 0]] as [name, n] (name)}
 								<div class="part">
 									<dt>{name}</dt>
 									<dd>{Number(n).toLocaleString()}</dd>

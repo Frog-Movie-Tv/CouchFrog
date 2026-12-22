@@ -1064,11 +1064,18 @@
 	);
 	/** Where a search that found nothing on this tab did find something:
 	 *  from Films or Shows that is Anime first, which is where a title
-	 *  watched like a show most often turns out to be. */
+	 *  watched like a show most often turns out to be; from Books, Manga or
+	 *  Comics another of those ("berserk" in Books is the manga, not its 13
+	 *  characters); and a title before a person, character or studio. */
+	const READ_TABS: Tab[] = ['manga', 'books', 'comics'];
+	const NOT_TITLES: Tab[] = ['people', 'characters', 'studios'];
 	const elsewhere = $derived.by(() => {
 		const found = TABS.filter((t) => t.id !== 'all' && t.id !== tab && counts[t.id] > 0);
 		const watched = (tab === 'movies' || tab === 'shows') && found.find((t) => t.id === 'anime');
-		return watched || found.sort((a, b) => counts[b.id] - counts[a.id])[0];
+		if (watched) return watched;
+		const most = (among: typeof found) => among.sort((a, b) => counts[b.id] - counts[a.id])[0];
+		const read = READ_TABS.includes(tab) && most(found.filter((t) => READ_TABS.includes(t.id)));
+		return read || most(found.filter((t) => !NOT_TITLES.includes(t.id))) || most(found);
 	});
 	const NOUN: Record<Tab, string> = {
 		all: 'results',

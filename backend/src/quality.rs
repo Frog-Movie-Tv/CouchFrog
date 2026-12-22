@@ -726,20 +726,18 @@ pub fn volume_of(name: &str) -> Option<String> {
     (!base.is_empty()).then(|| base.join(" "))
 }
 
-/// Books that are numbered volumes of a listed comic, or filed in a series
-/// of its name, belong to Comics: Hardcover keeps the trade paperbacks of
-/// Y: The Last Man as plain books ("Y: The Last Man, Vol. 2 Cycles"). Only
-/// volumes and series: a novel that shares a comic's name (Annihilation,
-/// The Walking Dead) stays.
+/// Books that are numbered volumes of a listed comic belong to Comics:
+/// Hardcover keeps the trade paperbacks of Y: The Last Man as plain books
+/// ("Y: The Last Man, Vol. 2 Cycles"). Only volumes: a novel that shares a
+/// comic's name stays, and so does a series of novels a comic is named for
+/// (there is a Dune comic, and Herbert's Dune is in the series "Dune").
 pub fn books_without_comics(books: &mut Vec<SearchItem>, comics: &[SearchItem]) {
     let names: Vec<String> = comics.iter().map(|c| plain(&c.name)).collect();
     if names.is_empty() {
         return;
     }
     books.retain(|b| {
-        b.in_library.is_some()
-            || !(volume_of(&b.name).is_some_and(|work| names.contains(&work))
-                || b.series.iter().any(|s| names.contains(&plain(&s.name))))
+        b.in_library.is_some() || !volume_of(&b.name).is_some_and(|work| names.contains(&work))
     });
 }
 
@@ -1011,6 +1009,13 @@ mod tests {
         books_without_comics(&mut books, &y);
         let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["The Last Man"]);
+        let dune = [manga("Dune", 1985)];
+        let mut books = vec![
+            book("Dune", Some("Dune")),
+            book("Dune Messiah", Some("Dune")),
+        ];
+        books_without_comics(&mut books, &dune);
+        assert_eq!(books.len(), 2);
         let stone_ocean = [manga("JoJo's Bizarre Adventure Part 6: Stone Ocean", 1999)];
         let mut books = vec![
             book("Jojo's Bizarre Adventure: Stone Ocean, Tome 3", None),

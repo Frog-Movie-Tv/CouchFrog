@@ -1693,6 +1693,9 @@ part you are about to touch; change it when the code changes.
 - **Glass blurs less on touch screens** (`app.css`, `--frost` under
   `pointer: coarse`): ten pixels, because a big blur re-drawn on every
   scroll frame is what made a low-end tablet stutter.
+  Transparency (Settings → Appearance) clears the top bar only up to 40
+  of its 100 (`BAR_CLEAR_MOST` in `lib/settings.svelte.ts`): at 100 its
+  white links vanished over a bright backdrop.
 - **Keyed lists throw in production.** A repeated key in a Svelte `{#each}` takes
   the whole page down, not just a warning. Anything a provider or a saved setting
   feeds goes through `uniqueBy`, and `models` narrows TMDB's lists as well.
@@ -1841,7 +1844,9 @@ part you are about to touch; change it when the code changes.
   work that lists more than one Open Library record
   (`wikidata::Found.several`, a series filed as one work) is taken as a
   film's source only when its name is the film's exactly: Dune (2021) read
-  "Based on Dune Messiah". An anime's source comes from AniList's relations
+  "Based on Dune Messiah". A game or a toy (a video game, its series or
+  franchise, a board game, a toyline) is never a source: Arcane read "Based
+  on the book League of Legends", an art book of that name. An anime's source comes from AniList's relations
   by AniList id, or through `anime_map` for a TMDB show: a SOURCE edge to a
   manga, or an ADAPTATION edge only when the anime's own `source` says it
   came from writing (Gachiakuta files its manga as ADAPTATION; Cowboy Bebop,

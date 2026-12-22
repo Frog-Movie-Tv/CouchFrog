@@ -217,6 +217,8 @@ export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 ];
 
 const KEY = 'frog.settings.v2';
+/** How clear the top bar may be made, of Transparency's 100. */
+const BAR_CLEAR_MOST = 40;
 
 /** The rows every layout saved before `homeRowsSeen` existed already knew. */
 const FIRST_ROWS = ['continue', 'upnext', 'thisweek', 'recent', 'favourites'];
@@ -499,9 +501,15 @@ class SettingsStore {
 		}
 		// Transparency: panes and bars as clear as chosen, from the theme's
 		// own colours read with nothing inline. Menus stay solid (--bg-float).
+		// The bar holds the page's links over any picture, so it clears only
+		// so far: past 40, white words on it vanished over a bright backdrop.
 		for (const name of ['--bg-elev', '--bg-elev-2', '--bg-bar']) {
 			style.removeProperty(name);
-			const pane = clearer(getComputedStyle(root).getPropertyValue(name), s.clear ?? CLEAR);
+			const clear = s.clear ?? CLEAR;
+			const pane = clearer(
+				getComputedStyle(root).getPropertyValue(name),
+				name === '--bg-bar' ? Math.min(clear, BAR_CLEAR_MOST) : clear
+			);
 			if (pane) style.setProperty(name, pane);
 		}
 		// Not --poster-min itself: an inline value would beat the phone size.

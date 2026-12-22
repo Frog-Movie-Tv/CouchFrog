@@ -243,9 +243,19 @@
 
 {#snippet nextButton()}
 	{#if next}
-		<button class="btn primary large next" disabled={saving} onclick={runNext}>
+		{@const said = next.label.match(/^(.+) (watched|read)$/)}
+		<button
+			class="btn primary large next"
+			disabled={saving}
+			onclick={runNext}
+			aria-label={next.label}
+		>
 			<Icon name="check" size={20} />
-			<span class="words">{next.label}</span>
+			<!-- A narrow phone's bar keeps what is next and lets the tick say
+			     the verb: "S02E01", never "S02E01 wat…". -->
+			<span class="words"
+				>{#if said}{said[1]}<span class="roomy"> {said[2]}</span>{:else}{next.label}{/if}</span
+			>
 		</button>
 	{/if}
 {/snippet}

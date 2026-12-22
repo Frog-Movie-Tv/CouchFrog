@@ -2,6 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { fileSize } from '#lib/format';
@@ -29,6 +30,7 @@
 <svelte:head><title>{pageTitle('Database')}</title></svelte:head>
 
 <div class="page">
+	<PhoneHead title="Database" back="/admin" />
 	<header class="page-head">
 		<div>
 			<h1>Database</h1>
@@ -115,6 +117,14 @@
 			padding: 12px 14px;
 		}
 		.bytes {
+			display: none;
+		}
+	}
+
+	/* A phone names the page in its header, with the way back to
+	   Administration. */
+	@media (max-width: 760px) {
+		.page-head {
 			display: none;
 		}
 	}

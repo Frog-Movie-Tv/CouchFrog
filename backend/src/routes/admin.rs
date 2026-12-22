@@ -341,14 +341,14 @@ pub async fn instance(
     State(state): State<AppState>,
 ) -> AppResult<Json<Value>> {
     let f = admin::figures(&state.pool).await?;
-    let (titles, films, shows, manga, books) = f.titles;
+    let (titles, films, shows, manga, books, comics) = f.titles;
 
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "database_bytes": f.database_bytes,
         "storage": f.storage,
         "accounts": f.accounts,
-        "titles": { "all": titles, "films": films, "shows": shows, "manga": manga, "books": books },
+        "titles": { "all": titles, "films": films, "shows": shows, "manga": manga, "books": books, "comics": comics },
         "last_backup": last_backup(&state.config.database_url),
     })))
 }

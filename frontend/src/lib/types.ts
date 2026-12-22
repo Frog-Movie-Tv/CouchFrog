@@ -1253,7 +1253,14 @@ export interface InstanceInfo {
 	};
 	accounts: number;
 	/** Every title this Frog has come to know. */
-	titles?: { all: number; films: number; shows: number; manga: number; books?: number };
+	titles?: {
+		all: number;
+		films: number;
+		shows: number;
+		manga: number;
+		books?: number;
+		comics?: number;
+	};
 	last_backup: { at: string; label: string; pushed: boolean } | null;
 }
 

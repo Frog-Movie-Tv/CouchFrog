@@ -837,7 +837,7 @@ kbd,
 }
 
 /* A button that is only an icon: a square, the ring or (`over`) dark glass
-   for one that stands on a picture. */
+   for one that stands on a picture, light on it in every theme. */
 .btn.icon {
 	width: 38px;
 	min-height: 38px;
@@ -849,6 +849,7 @@ kbd,
 	min-height: var(--tap);
 	background: var(--on-picture);
 	border-color: var(--on-picture-line);
+	color: #fff;
 }
 
 /* The one smaller size, for a button beside other things in a row. */
