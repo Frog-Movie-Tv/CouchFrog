@@ -276,8 +276,13 @@ pub async fn diary(
             SELECT substr(r.read_at, 1, 10) AS day,
                    MAX(r.read_at) AS latest,
                    t.kind, t.id, t.name, t.poster_path,
-                   COUNT(*), 0, MAX(r.source = 'import'), 0, l.rating
-              FROM chapter_read r
+                   SUM(r.span), 0, MAX(r.source = 'import'), 0, l.rating
+              FROM (SELECT user_id, title_id, read_at, span, source FROM chapter_read
+                     WHERE user_id = ?1
+                    UNION ALL
+                    -- A volume ticked by hand: its chapters are not known.
+                    SELECT user_id, title_id, read_at, 0, 'manual' FROM volume_read
+                     WHERE user_id = ?1 AND read_at IS NOT NULL) r
               JOIN title t ON t.id = r.title_id
               JOIN library_entry l ON l.title_id = t.id AND l.user_id = r.user_id
              WHERE r.user_id = ?1
@@ -295,12 +300,54 @@ pub async fn diary(
     for (day, latest, kind, title_id, name, poster_path, count, rewatch, imported, film, rating) in
         groups
     {
-        let manga = kind == "manga";
-        let chapters: Vec<(i64,)> = if manga {
+        let manga = matches!(kind.as_str(), "manga" | "book" | "comic");
+        let mut by_page = false;
+        let chapters: Vec<(i64,)> = if kind == "book" {
+            // A book's day is where it was taken up and where it was left.
+            let (first, last, pages): (i64, i64, bool) =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                    "SELECT MIN(r.chapter - r.span + 1), MAX(r.chapter), {}
+                       FROM chapter_read r JOIN title t ON t.id = r.title_id
+                      WHERE r.user_id = ? AND r.title_id = ? AND substr(r.read_at, 1, 10) = ?",
+                    crate::catalog::BY_PAGE
+                )))
+                .bind(user_id)
+                .bind(title_id)
+                .bind(&day)
+                .fetch_one(pool)
+                .await?;
+            by_page = pages;
+            vec![(first,), (last,)]
+        } else if manga {
             sqlx::query_as(
                 "SELECT DISTINCT chapter FROM chapter_read
                   WHERE user_id = ? AND title_id = ? AND substr(read_at, 1, 10) = ?
                   ORDER BY chapter",
+            )
+            .bind(user_id)
+            .bind(title_id)
+            .bind(&day)
+            .fetch_all(pool)
+            .await?
+        } else {
+            Vec::new()
+        };
+        // The volumes that day's chapters finished, in the printing followed.
+        let volumes: Vec<(i64, Option<String>)> = if kind == "manga" {
+            sqlx::query_as(
+                "SELECT DISTINCT v.volume AS volume, e.name
+                   FROM chapter_read r
+                   JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = r.user_id
+                   JOIN manga_volume v ON v.title_id = r.title_id AND v.edition = l.edition
+                                      AND v.last = r.chapter
+                   LEFT JOIN manga_edition e ON e.title_id = v.title_id AND e.edition = v.edition
+                  WHERE r.user_id = ?1 AND r.title_id = ?2 AND substr(r.read_at, 1, 10) = ?3
+                 UNION
+                 SELECT v.volume, e.name
+                   FROM volume_read v
+                   LEFT JOIN manga_edition e ON e.title_id = v.title_id AND e.edition = v.edition
+                  WHERE v.user_id = ?1 AND v.title_id = ?2 AND substr(v.read_at, 1, 10) = ?3
+                  ORDER BY volume",
             )
             .bind(user_id)
             .bind(title_id)
@@ -349,6 +396,9 @@ pub async fn diary(
             "rewatch": rewatch == 1,
             "imported": imported == 1,
             "rating": if film == 1 || manga { rating } else { None },
+            "by_page": by_page,
+            "edition": volumes.first().and_then(|v| v.1.clone()),
+            "volumes": volumes.into_iter().map(|v| v.0).collect::<Vec<_>>(),
             "chapters": chapters.into_iter().map(|c| c.0).collect::<Vec<_>>(),
             "episodes": episodes
                 .into_iter()
@@ -369,8 +419,10 @@ pub async fn diary(
              WHERE w.user_id = ?1 AND w.undated = 0
              GROUP BY substr(w.watched_at, 1, 10), w.title_id, w.episode_id IS NULL
             UNION ALL
-            SELECT 1 FROM chapter_read r
-             WHERE r.user_id = ?1
+            SELECT 1 FROM (SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1
+                           UNION ALL
+                           SELECT title_id, read_at FROM volume_read
+                            WHERE user_id = ?1 AND read_at IS NOT NULL) r
              GROUP BY substr(r.read_at, 1, 10), r.title_id)",
     )
     .bind(user_id)
@@ -489,10 +541,24 @@ pub async fn redate(
                 .bind(user_id)
                 .bind(title_id)
                 .bind(day);
-            if let Some(stamp) = stamp {
+            if let Some(stamp) = &stamp {
                 q = q.bind(stamp);
             }
-            q.execute(pool).await?.rows_affected()
+            let chapters = q.execute(pool).await?.rows_affected();
+            // Volumes ticked by hand that day go with them; one whose day is
+            // not known stays ticked.
+            let volumes = sqlx::query(
+                "UPDATE volume_read SET read_at = ?4
+                  WHERE user_id = ?1 AND title_id = ?2 AND substr(read_at, 1, 10) = ?3",
+            )
+            .bind(user_id)
+            .bind(title_id)
+            .bind(day)
+            .bind(&stamp)
+            .execute(pool)
+            .await?
+            .rows_affected();
+            chapters + volumes
         }
         None => 0,
     };

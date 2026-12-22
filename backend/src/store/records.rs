@@ -22,6 +22,10 @@ pub struct EntryRecord {
     #[serde(default)]
     pub private: bool,
     pub progress: Option<i64>,
+    /// The printing a manga is followed in (`volumes`); older ones have none.
+    #[sqlx(default)]
+    #[serde(default)]
+    pub edition: i64,
     /// Its watches, which leave with it and come back with undo.
     #[sqlx(skip)]
     #[serde(default)]
@@ -34,14 +38,34 @@ pub struct EntryRecord {
     #[sqlx(skip)]
     #[serde(default)]
     pub reads: Vec<ReadRecord>,
+    /// Its volumes ticked by hand (`volumes::tick`), likewise.
+    #[sqlx(skip)]
+    #[serde(default)]
+    pub volumes: Vec<VolumeRecord>,
 }
 
-/// One chapter of a manga read on a day (`chapter_read`).
+/// A volume ticked by hand (`volume_read`): of which printing, and when.
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct VolumeRecord {
+    pub edition: i64,
+    pub volume: i64,
+    pub read_at: Option<String>,
+}
+
+/// One chapter of a manga read on a day (`chapter_read`), or one sitting
+/// with a book: the page reached and how many pages that was.
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct ReadRecord {
     pub chapter: i64,
     pub read_at: String,
     pub source: String,
+    #[serde(default = "one")]
+    pub span: i64,
+}
+
+/// A chapter counts as one; so does a read kept before books had pages.
+pub fn one() -> i64 {
+    1
 }
 
 /// Where a read can have come from.
@@ -94,7 +118,7 @@ pub async fn entry_records(
     for ids in title_ids.chunks(IDS_AT_ONCE) {
         let mut q: QueryBuilder<Sqlite> = QueryBuilder::new(
             "SELECT title_id, status, rating, favourite, notes, started_at, finished_at,
-                    rewatch_count, added_at, updated_at, notify, private, progress
+                    rewatch_count, added_at, updated_at, notify, private, progress, edition
                FROM library_entry WHERE user_id = ",
         );
         q.push_bind(user_id).push(" AND title_id IN (");
@@ -168,7 +192,7 @@ pub async fn held_reads(
     title_id: i64,
 ) -> AppResult<Vec<ReadRecord>> {
     Ok(sqlx::query_as(
-        "SELECT chapter, read_at, source FROM chapter_read
+        "SELECT chapter, read_at, source, span FROM chapter_read
           WHERE user_id = ? AND title_id = ? ORDER BY chapter",
     )
     .bind(user_id)
@@ -177,8 +201,74 @@ pub async fn held_reads(
     .await?)
 }
 
+/// A manga's volumes ticked by hand in this account, to keep likewise.
+pub async fn held_volumes(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+) -> AppResult<Vec<VolumeRecord>> {
+    Ok(sqlx::query_as(
+        "SELECT edition, volume, read_at FROM volume_read
+          WHERE user_id = ? AND title_id = ? ORDER BY edition, volume",
+    )
+    .bind(user_id)
+    .bind(title_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Tick volumes of one printing by hand, read at `at`, or on no known day;
+/// one ticked already keeps its day. The entry must be in the library.
+pub async fn tick_volumes(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    edition: i64,
+    volumes: &[i64],
+    at: Option<&str>,
+) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    for volume in volumes {
+        sqlx::query(
+            "INSERT OR IGNORE INTO volume_read (user_id, title_id, edition, volume, read_at)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(user_id)
+        .bind(title_id)
+        .bind(edition)
+        .bind(volume)
+        .bind(at)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Take back the ticks of one printing's volumes from `from` on.
+pub async fn untick_volumes(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    edition: i64,
+    from: i64,
+) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM volume_read
+          WHERE user_id = ? AND title_id = ? AND edition = ? AND volume >= ?",
+    )
+    .bind(user_id)
+    .bind(title_id)
+    .bind(edition)
+    .bind(from)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Chapters `after + 1` to `upto` of a manga, read at `at`. The entry must be
 /// in the library; a chapter already read at that moment is not read twice.
+/// A book's pages are one sitting, one row, or a novel would be 400.
 pub async fn record_reads(
     pool: &SqlitePool,
     user_id: i64,
@@ -192,11 +282,23 @@ pub async fn record_reads(
     if upto < from {
         return Ok(());
     }
+    let (by_page,): (bool,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {} FROM title t WHERE t.id = ?",
+        crate::catalog::BY_PAGE
+    )))
+    .bind(title_id)
+    .fetch_one(pool)
+    .await?;
+    let (from, span) = if by_page {
+        (upto, upto - from + 1)
+    } else {
+        (from, 1)
+    };
     let mut tx = pool.begin().await?;
     for chapter in from..=upto {
         sqlx::query(
-            "INSERT INTO chapter_read (user_id, title_id, chapter, read_at, source)
-             SELECT ?1, ?2, ?3, ?4, ?5
+            "INSERT INTO chapter_read (user_id, title_id, chapter, read_at, source, span)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6
               WHERE NOT EXISTS (SELECT 1 FROM chapter_read
                                  WHERE user_id = ?1 AND title_id = ?2 AND chapter = ?3
                                    AND read_at = ?4)",
@@ -206,6 +308,7 @@ pub async fn record_reads(
         .bind(chapter)
         .bind(at)
         .bind(source)
+        .bind(span)
         .execute(&mut *tx)
         .await?;
     }
@@ -214,7 +317,8 @@ pub async fn record_reads(
 }
 
 /// Take back the reads of chapters past `upto`: from one source, or from
-/// every source when it is None.
+/// every source when it is None. A book's sitting that began before `upto`
+/// keeps the pages up to it.
 pub async fn take_back_reads(
     pool: &SqlitePool,
     user_id: i64,
@@ -222,17 +326,24 @@ pub async fn take_back_reads(
     upto: i64,
     source: Option<&str>,
 ) -> AppResult<()> {
-    sqlx::query(
+    let mut tx = pool.begin().await?;
+    for sql in [
         "DELETE FROM chapter_read
-          WHERE user_id = ? AND title_id = ? AND chapter > ? AND (? IS NULL OR source = ?)",
-    )
-    .bind(user_id)
-    .bind(title_id)
-    .bind(upto)
-    .bind(source)
-    .bind(source)
-    .execute(pool)
-    .await?;
+          WHERE user_id = ?1 AND title_id = ?2 AND chapter - span >= ?3
+            AND (?4 IS NULL OR source = ?4)",
+        "UPDATE chapter_read SET span = span - (chapter - ?3), chapter = ?3
+          WHERE user_id = ?1 AND title_id = ?2 AND chapter > ?3
+            AND (?4 IS NULL OR source = ?4)",
+    ] {
+        sqlx::query(sql)
+            .bind(user_id)
+            .bind(title_id)
+            .bind(upto.max(0))
+            .bind(source)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(())
 }
 
@@ -303,6 +414,7 @@ pub async fn restore_entries(
             for sql in [
                 "DELETE FROM watch_event WHERE user_id = ? AND title_id = ?",
                 "DELETE FROM chapter_read WHERE user_id = ? AND title_id = ?",
+                "DELETE FROM volume_read WHERE user_id = ? AND title_id = ?",
             ] {
                 sqlx::query(sql)
                     .bind(user_id)
@@ -314,15 +426,16 @@ pub async fn restore_entries(
         restored += sqlx::query(
             "INSERT INTO library_entry (user_id, title_id, status, rating, favourite, notes,
                                         started_at, finished_at, rewatch_count, added_at,
-                                        updated_at, notify, private, progress)
-             SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM title WHERE id = ?
+                                        updated_at, notify, private, progress, edition)
+             SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM title WHERE id = ?
              ON CONFLICT (user_id, title_id) DO UPDATE SET
                 status = excluded.status, rating = excluded.rating,
                 favourite = excluded.favourite, notes = excluded.notes,
                 started_at = excluded.started_at, finished_at = excluded.finished_at,
                 rewatch_count = excluded.rewatch_count, added_at = excluded.added_at,
                 updated_at = excluded.updated_at, notify = excluded.notify,
-                private = excluded.private, progress = excluded.progress",
+                private = excluded.private, progress = excluded.progress,
+                edition = excluded.edition",
         )
         .bind(user_id)
         .bind(&e.status)
@@ -337,6 +450,7 @@ pub async fn restore_entries(
         .bind(e.notify)
         .bind(e.private)
         .bind(e.progress)
+        .bind(e.edition)
         .bind(e.title_id)
         .execute(&mut *tx)
         .await?
@@ -411,8 +525,8 @@ pub async fn restore_entries(
                 "manual"
             };
             sqlx::query(
-                "INSERT INTO chapter_read (user_id, title_id, chapter, read_at, source)
-                 SELECT ?1, ?2, ?3, ?4, ?5
+                "INSERT INTO chapter_read (user_id, title_id, chapter, read_at, source, span)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6
                   WHERE EXISTS (SELECT 1 FROM library_entry WHERE user_id = ?1 AND title_id = ?2)
                     AND NOT EXISTS (SELECT 1 FROM chapter_read
                                      WHERE user_id = ?1 AND title_id = ?2 AND chapter = ?3
@@ -423,6 +537,21 @@ pub async fn restore_entries(
             .bind(r.chapter)
             .bind(&r.read_at)
             .bind(source)
+            .bind(r.span.clamp(1, r.chapter))
+            .execute(&mut *tx)
+            .await?;
+        }
+        for v in e.volumes.iter().filter(|v| v.volume > 0) {
+            sqlx::query(
+                "INSERT OR IGNORE INTO volume_read (user_id, title_id, edition, volume, read_at)
+                 SELECT ?1, ?2, ?3, ?4, ?5
+                  WHERE EXISTS (SELECT 1 FROM library_entry WHERE user_id = ?1 AND title_id = ?2)",
+            )
+            .bind(user_id)
+            .bind(e.title_id)
+            .bind(v.edition)
+            .bind(v.volume)
+            .bind(&v.read_at)
             .execute(&mut *tx)
             .await?;
         }

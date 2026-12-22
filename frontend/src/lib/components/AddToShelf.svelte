@@ -153,13 +153,13 @@
 		max-width: min(320px, 86vw);
 		max-height: 320px;
 		overflow-y: auto;
-		padding: 6px;
-		border-radius: var(--radius);
+		padding: var(--pop-pad);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		/* Grows out of what opened it. */
 		animation: pop 180ms var(--spring) backwards;
 	}
@@ -171,7 +171,7 @@
 		width: 100%;
 		padding: 9px 10px;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text);
 		text-align: left;

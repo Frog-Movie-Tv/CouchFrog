@@ -137,7 +137,9 @@ failed for it, and it is tried again with backoff.
   `/api/search/more`), and the sync reads each account's manga list. A
   manga is a title of kind `manga` whose primary provider is AniList; its
   chapters stand where a show's episodes do (`Remote.episodes`,
-  `title.episode_count`) and its volumes in `season_count`. Progress is a
+  `title.episode_count`) and its volumes in `season_count`. How many volumes
+  an account read there is not used: Frog works volumes out from the
+  chapters (`volumes.rs`), and writes neither to AniList. Progress is a
   count, moved in Frog by `release::set_count`, whose status rule is
   `release::counted_status`: the first chapter starts it, the last chapter
   of a finished one completes it, paused and dropped stay. Its authors

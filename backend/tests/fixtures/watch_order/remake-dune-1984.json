@@ -1,0 +1,554 @@
+{
+  "seed": {
+    "kind": "movie",
+    "name": "Dune",
+    "tmdb": "movie/841",
+    "anime": false
+  },
+  "anilist": null,
+  "collection": null,
+  "named_shows": [],
+  "wikidata": [
+    {
+      "qid": "Q1072774",
+      "tmdb": "tv/9156",
+      "types": [
+        "miniseries"
+      ],
+      "follows": [
+        {
+          "qid": "Q987305",
+          "tmdb": "tv/19566"
+        }
+      ],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q437365",
+          "tmdb": null
+        },
+        {
+          "qid": "Q437383",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q109228991",
+      "tmdb": "movie/693134",
+      "types": [
+        "film",
+        "action film",
+        "adventure film",
+        "science fiction film",
+        "epic film",
+        "speculative fiction film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q190192",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [
+        "Q109300883"
+      ],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": [
+        "Q769936"
+      ]
+    },
+    {
+      "qid": "Q114819",
+      "tmdb": "movie/841",
+      "types": [
+        "film",
+        "action film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q190192",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [
+        {
+          "qid": "Q596631",
+          "tmdb": null
+        },
+        {
+          "qid": "Q1755129",
+          "tmdb": null
+        }
+      ],
+      "series": [],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": []
+    },
+    {
+      "qid": "Q124714245",
+      "tmdb": "movie/1170608",
+      "types": [
+        "film",
+        "science fiction film",
+        "epic film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q437383",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [
+        "Q109300883"
+      ],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": [
+        "Q769936"
+      ]
+    },
+    {
+      "qid": "Q60834962",
+      "tmdb": "movie/438631",
+      "types": [
+        "film",
+        "action film",
+        "adventure film",
+        "science fiction film",
+        "speculative fiction film"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q190192",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [
+        "Q109300883"
+      ],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": [
+        "Q769936"
+      ]
+    },
+    {
+      "qid": "Q64969653",
+      "tmdb": "tv/90228",
+      "types": [
+        "action television series",
+        "drama television series",
+        "television series",
+        "science fiction television series"
+      ],
+      "follows": [],
+      "followed_by": [],
+      "based_on": [
+        {
+          "qid": "Q3962305",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": [
+        "Q769936"
+      ]
+    },
+    {
+      "qid": "Q987305",
+      "tmdb": "tv/19566",
+      "types": [
+        "miniseries",
+        "science fiction television series"
+      ],
+      "follows": [],
+      "followed_by": [
+        {
+          "qid": "Q1072774",
+          "tmdb": "tv/9156"
+        }
+      ],
+      "based_on": [
+        {
+          "qid": "Q190192",
+          "tmdb": null
+        }
+      ],
+      "derivatives": [],
+      "series": [],
+      "franchises": [
+        "Q18011049"
+      ],
+      "universes": []
+    }
+  ],
+  "universes": [],
+  "screens": {
+    "movie/1170608": {
+      "kind": "movie",
+      "tmdb_id": 1170608,
+      "name": "Dune: Part Three",
+      "date": "2026-12-15",
+      "poster_path": "/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg",
+      "characters": [
+        "paul atreides",
+        "chani",
+        "hayt|duncan idaho",
+        "princess irulan",
+        "lady jessica",
+        "farok",
+        "reverend mother mohiam",
+        "alia atreides"
+      ],
+      "keywords": [
+        "based on novel or book",
+        "religious war",
+        "sequel",
+        "space",
+        "planet",
+        "desert",
+        "space opera",
+        "space adventure",
+        "messianic",
+        "political conspiracy"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/438631": {
+      "kind": "movie",
+      "tmdb_id": 438631,
+      "name": "Dune",
+      "date": "2021-09-15",
+      "poster_path": "/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg",
+      "characters": [
+        "paul atreides",
+        "lady jessica atreides",
+        "duke leto atreides",
+        "duncan idaho",
+        "baron vladimir harkonnen",
+        "thufir hawat",
+        "gurney halleck",
+        "stilgar"
+      ],
+      "keywords": [
+        "empire",
+        "future",
+        "army",
+        "based on novel or book",
+        "prophecy",
+        "dystopia",
+        "emperor",
+        "sand",
+        "spice",
+        "chosen one",
+        "hallucinogen",
+        "treason",
+        "baron",
+        "revenge",
+        "premonition",
+        "betrayal",
+        "space",
+        "water shortage",
+        "creature",
+        "desert",
+        "knife fight",
+        "destiny",
+        "giant worm",
+        "space opera",
+        "sand dune",
+        "messiah",
+        "complex",
+        "mother son relationship",
+        "giant creature"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/693134": {
+      "kind": "movie",
+      "tmdb_id": 693134,
+      "name": "Dune: Part Two",
+      "date": "2024-02-27",
+      "poster_path": "/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+      "characters": [
+        "paul atreides",
+        "chani",
+        "jessica",
+        "stilgar",
+        "gurney halleck",
+        "feyd rautha",
+        "princess irulan",
+        "beast rabban"
+      ],
+      "keywords": [
+        "based on novel or book",
+        "sandstorm",
+        "chosen one",
+        "sequel",
+        "distant future",
+        "creature",
+        "planet",
+        "desert",
+        "destiny",
+        "giant worm",
+        "space opera",
+        "sand dune",
+        "allegorical",
+        "messiah",
+        "fall from grace",
+        "vengeance",
+        "religious allegory",
+        "giant creature",
+        "power",
+        "ambiguous",
+        "antagonistic",
+        "melodramatic"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "movie/841": {
+      "kind": "movie",
+      "tmdb_id": 841,
+      "name": "Dune",
+      "date": "1984-12-14",
+      "poster_path": "/4kJmUCE7mkVJjXa7A0g2rY4IGTm.jpg",
+      "characters": [
+        "paul atreides",
+        "lady jessica",
+        "gurney halleck",
+        "shadout mapes",
+        "padisha emperor shaddam iv",
+        "thufir hawat",
+        "piter de vries",
+        "duncan idaho"
+      ],
+      "keywords": [
+        "witch",
+        "empire",
+        "galaxy",
+        "rebellion",
+        "future",
+        "space marine",
+        "army",
+        "monster",
+        "based on novel or book",
+        "prophecy",
+        "atomic bomb",
+        "mutation",
+        "telepathy",
+        "traitor",
+        "dystopia",
+        "emperor",
+        "insurgence",
+        "surreal",
+        "space travel",
+        "space war",
+        "spice",
+        "duke",
+        "chosen one",
+        "jihad",
+        "invasion",
+        "baron",
+        "steampunk",
+        "conflict",
+        "execution",
+        "explosion",
+        "fictional war",
+        "drugs",
+        "desert",
+        "incest",
+        "giant worm",
+        "space opera",
+        "future war",
+        "messiah",
+        "denunciation",
+        "lies",
+        "suspenseful",
+        "excited"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/19566": {
+      "kind": "tv",
+      "tmdb_id": 19566,
+      "name": "Frank Herbert's Dune",
+      "date": "2000-12-03",
+      "poster_path": "/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg",
+      "characters": [
+        "duke leto atreides",
+        "paul atreides|muad dib|usul",
+        "feyd rautha harkonnen",
+        "lady jessica atreides",
+        "emperor shaddam corrino iv",
+        "stilgar",
+        "baron vladimir harkonnen",
+        "chani",
+        "gurney halleck",
+        "princess irulan corrino",
+        "glossu beast rabban harkonnen",
+        "count fenring",
+        "turok",
+        "farrah",
+        "lady in waiting imperial house",
+        "kynes",
+        "sardaukar captain",
+        "noble 1 imperial house",
+        "noble 2 imperial house",
+        "imperial soldier",
+        "general imperial house",
+        "imperial house officer",
+        "imperial house lieutenant",
+        "imperial house guard"
+      ],
+      "keywords": [
+        "imperator",
+        "rebel",
+        "prophecy",
+        "based on novel or book",
+        "telepathy",
+        "sandstorm",
+        "affectation",
+        "future",
+        "insurgence",
+        "surreal",
+        "royal family",
+        "spice",
+        "faith",
+        "alien planet",
+        "miniseries",
+        "rebellion",
+        "director",
+        "incest",
+        "giant worm",
+        "space opera",
+        "heir",
+        "wonder",
+        "excited"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/90228": {
+      "kind": "tv",
+      "tmdb_id": 90228,
+      "name": "Dune: Prophecy",
+      "date": "2024-11-17",
+      "poster_path": "/oWVohNsxkxA3u92EzRo8fTuXIS0.jpg",
+      "characters": [
+        "mother superior valya harkonnen",
+        "reverend mother tula harkonnen",
+        "desmond hart",
+        "empress natalya arat corrino",
+        "princess ynez corrino",
+        "sister lila",
+        "keiran atreides",
+        "emperor javicco corrino",
+        "sister theodosia",
+        "harrow harkonnen",
+        "sister jen",
+        "sister emeline",
+        "mikaela",
+        "constantine corrino",
+        "sister avila",
+        "young valya harkonnen",
+        "reverend mother dorotea",
+        "raquella berto anirul",
+        "young tula harkonnen",
+        "young francesca",
+        "young kasha jinjo"
+      ],
+      "keywords": [
+        "based on novel or book",
+        "prequel",
+        "distant future",
+        "grand"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    },
+    "tv/9156": {
+      "kind": "tv",
+      "tmdb_id": 9156,
+      "name": "Frank Herbert's Children of Dune",
+      "date": "2003-03-16",
+      "poster_path": "/yCP8lKXBMtcG1CU9K3NsWlu1RgF.jpg",
+      "characters": [
+        "paul atreides|muad dib|usul|the prophet",
+        "leto atreides ii",
+        "ghanima atreides",
+        "alia atreides",
+        "irulan corrino atreides",
+        "duncan idaho|hayt",
+        "lady jessica atreides",
+        "princess wensicia corrino",
+        "scytale",
+        "stilgar",
+        "gurney halleck",
+        "chani",
+        "baron vladimir harkonnen",
+        "bijaz",
+        "javid",
+        "korba"
+      ],
+      "keywords": [
+        "prophecy",
+        "based on novel or book",
+        "telepathy",
+        "sandstorm",
+        "future",
+        "surreal",
+        "sequel",
+        "miniseries",
+        "space opera",
+        "romantic"
+      ],
+      "listable": true,
+      "short": false,
+      "documentary": false,
+      "animated": false
+    }
+  }
+}

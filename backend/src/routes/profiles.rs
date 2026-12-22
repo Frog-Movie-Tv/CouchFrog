@@ -169,12 +169,12 @@ async fn watching_cards(
                                        "episode": next.episode_number,
                                        "name": next.name });
             }
-        } else if kind == "manga" || kind == "book" {
+        } else if kind == "manga" || kind == "book" || kind == "comic" {
             let read = store::counted_progress(pool, user_id, id)
                 .await?
                 .unwrap_or(0);
-            let total = profiles::chapter_count(pool, id).await?;
-            card["progress"] = json!({ "watched": read, "total": total });
+            let (total, by_page) = profiles::chapter_count(pool, id).await?;
+            card["progress"] = json!({ "watched": read, "total": total, "by_page": by_page });
         }
         out.push(card);
     }
@@ -205,7 +205,7 @@ pub async fn ratings(
     let reading = crate::bookshelf::shown(pool, user_id).await?;
     let mut list: Vec<Value> = rows
         .into_iter()
-        .filter(|row| reading || !matches!(row.0.as_str(), "manga" | "book"))
+        .filter(|row| reading || !matches!(row.0.as_str(), "manga" | "book" | "comic"))
         .map(|(kind, id, name, poster_path, status, rating)| {
             let parts: Vec<Value> = seasons
                 .iter()
@@ -361,6 +361,7 @@ pub async fn get(
             "episodes": f.episodes,
             "shows": f.shows,
             "chapters": facts.chapters,
+            "pages": facts.pages,
             "minutes": f.minutes.round() as i64,
             "library": f.library,
             "completed": f.completed,
@@ -432,8 +433,8 @@ pub async fn library(
     }
     let scores = !privacy.keeps("ratings", owner.0, viewer.user_id());
     // Manga and books only through the bookshelf, which its owner may hide.
-    let reading =
-        q.shelf.as_deref() == Some("read") || matches!(q.kind.as_deref(), Some("book" | "manga"));
+    let reading = q.shelf.as_deref() == Some("read")
+        || matches!(q.kind.as_deref(), Some("book" | "manga" | "comic"));
     if reading && !crate::bookshelf::shown(&state.pool, owner.0).await? {
         return Err(AppError::NotFound("no such bookshelf".into()));
     }
@@ -487,7 +488,7 @@ pub async fn bookshelf(
     Query(mut q): Query<ListQuery>,
 ) -> AppResult<Json<Value>> {
     q.shelf = Some("read".into());
-    if !matches!(q.kind.as_deref(), Some("book" | "manga")) {
+    if !matches!(q.kind.as_deref(), Some("book" | "manga" | "comic")) {
         q.kind = None;
     }
     library(viewer, state, username, Query(q)).await

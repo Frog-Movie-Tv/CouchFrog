@@ -1,5 +1,5 @@
 //! Where a request's time goes. Every call to a provider (TMDB, AniList,
-//! Open Library, TVmaze, Wikidata, fanart.tv, MDBList) goes through
+//! Open Library, TVmaze, Wikidata, Hardcover, Metron, MDBList) goes through
 //! `track`, which logs how long it took and adds it to the request being
 //! answered, if there is one. `server_timing` writes that onto the answer
 //! as a `Server-Timing` header, so a browser's network panel shows the

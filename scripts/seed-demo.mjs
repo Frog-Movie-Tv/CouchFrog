@@ -49,7 +49,7 @@ function tmdbKey() {
     readFileSync(env, "utf8")
       .split(/\r?\n/)
       .find((l) => l.startsWith("TMDB_API_KEY="))
-      ?.slice("TMDB_API_KEY=".length)
+      ?.slice("TMDB_API_KEY=".length).replace(/\s#.*$/, "")
       .trim() ?? ""
   );
 }

@@ -382,7 +382,7 @@
 		min-height: 34px;
 		padding: 6px 11px;
 		border: none;
-		border-radius: var(--radius-sm);
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text-dim);
 		font-size: 0.86rem;
@@ -426,13 +426,13 @@
 		width: max-content;
 		min-width: 0;
 		max-height: 440px;
-		padding: 5px;
-		border-radius: var(--radius-sm);
+		padding: var(--pop-pad);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		animation: drop 160ms var(--ease) backwards;
 	}
 

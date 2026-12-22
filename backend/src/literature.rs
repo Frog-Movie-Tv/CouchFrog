@@ -52,8 +52,13 @@
 //!    proceedings and the *Whole Earth Catalog* is a book.
 //! 8. **Manga, manhwa, manhua and light novels** (`Why::Manga`): AniList has
 //!    them, with chapters and volumes, under Manga; here they would be listed
-//!    twice. By subject, or by a publisher that prints only those. Western
-//!    comics houses are not on that list, so *Batman: Year One* stays.
+//!    twice. By subject, or by a publisher that prints only those.
+//!    **Comics** (`Why::Comic`) go the same way to Metron, under Comics: by a
+//!    house that prints only comics (DC, Marvel, Image, Dark Horse Comics…).
+//!    Not by "Graphic novels": Open Library gathers a work's subjects from
+//!    all its editions, and *The Hobbit* has a graphic novel among them. By
+//!    the subjects no novel's edition brings: the New York Times' graphic
+//!    books lists, the superheroes comics category, a comics character.
 //! 9. **Filler** (`Why::Filler`): from a print-on-demand imprint and hardly
 //!    logged by anyone, or with more "editions" than readers. A self-published
 //!    book people do read (fifty logs) is a book like any other. Also a
@@ -125,6 +130,7 @@ pub enum Why {
     Catalog,
     Periodical,
     Manga,
+    Comic,
     Filler,
     Unread,
 }
@@ -143,6 +149,7 @@ impl Why {
             Why::Catalog => "catalog",
             Why::Periodical => "periodical",
             Why::Manga => "manga",
+            Why::Comic => "comic",
             Why::Filler => "filler",
             Why::Unread => "unread",
         }
@@ -439,6 +446,47 @@ const MANGA_HOUSES: [&str; 14] = [
     "dark horse manga",
 ];
 
+/// Publishers whose books are comics, which Metron lists under Comics.
+/// Pantheon (Maus, Persepolis) and other general houses are not here, nor
+/// plain "Image", which is also Doubleday's religious imprint.
+const COMIC_HOUSES: [&str; 16] = [
+    "dc comics",
+    "marvel",
+    "marvel comics",
+    "marvel worldwide",
+    "image comics",
+    "dark horse comics",
+    "dark horse books",
+    "idw publishing",
+    "idw",
+    "boom studios",
+    "boom box",
+    "dynamite entertainment",
+    "oni press",
+    "valiant entertainment",
+    "archie comics",
+    "vertigo",
+];
+
+/// Subjects only a comic carries (`spaced`, so "COMICS & GRAPHIC NOVELS /
+/// Superheroes" reads "comics graphic novels superheroes").
+const COMIC_SUBJECTS: [&str; 14] = [
+    "nyt paperback graphic books",
+    "nyt hardcover graphic books",
+    "nyt graphic books",
+    "comics graphic novels superheroes",
+    "superheroes",
+    "superhero comic books strips etc",
+    "batman fictitious character",
+    "superman fictitious character",
+    "spider man fictitious character",
+    "wonder woman fictitious character",
+    "x men fictitious characters",
+    "avengers fictitious characters",
+    "justice league of america fictitious characters",
+    "wolverine fictitious character",
+];
+
 /// Print-on-demand imprints anyone can publish through.
 const SELF_PUBLISHING: [&str; 12] = [
     "independently published",
@@ -583,6 +631,9 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     }
     if is_or_starts(&subjects, &MANGA_SUBJECTS) || is_or_starts(&publishers, &MANGA_HOUSES) {
         return Some(Why::Manga);
+    }
+    if is_or_starts(&publishers, &COMIC_HOUSES) || is_or_starts(&subjects, &COMIC_SUBJECTS) {
+        return Some(Why::Comic);
     }
     // ": Sapiens: A brief history of humankind": a record typed in
     // carelessly, of a book that has a proper one.
@@ -1090,6 +1141,53 @@ fn names_listed(items: &[SearchItem]) -> Vec<Listed> {
     names
 }
 
+/// Times better read that makes one record of a place in a series the book,
+/// and the other a translation of it.
+const TRANSLATED: f64 = 5.0;
+
+/// Leave out the translations of listed books. Hardcover files *Via da
+/// Gormenghast* and *Gli Ancestrali* as books of their own, in the place of
+/// the series the English book has (*Titus Alone*, *The Erstwhile*), read by
+/// a handful where that one is read by hundreds.
+pub fn without_translations(books: &mut Vec<SearchItem>) {
+    let place = |b: &SearchItem| {
+        let s = b.series.first()?;
+        Some((crate::text::words(&s.name), s.place?))
+    };
+    let read = |b: &SearchItem| b.popularity.unwrap_or(0.0);
+    // *Titus Awakes: A Novel* is *Titus Awakes: The Lost Book of Gormenghast*
+    // recorded twice: the plain subtitle names nothing of its own.
+    let main = |b: &SearchItem| {
+        let name = b.name.split(':').next().unwrap_or(&b.name);
+        crate::text::words(name)
+    };
+    let twice = |b: &SearchItem| {
+        let plain = b.name.to_lowercase().ends_with(": a novel");
+        (plain && !b.authors.is_empty()).then(|| (main(b), b.authors.first().cloned()))
+    };
+    let named: Vec<_> = books
+        .iter()
+        .map(|b| ((main(b), b.authors.first().cloned()), read(b)))
+        .collect();
+    let kept: Vec<_> = books.iter().map(|b| (place(b), read(b))).collect();
+    books.retain(|b| {
+        b.in_library.is_some()
+            || !twice(b).is_some_and(|it| {
+                named.iter().any(|(other, readers)| {
+                    *other == it && *readers >= read(b).max(1.0) * TRANSLATED
+                })
+            })
+    });
+    books.retain(|b| {
+        let here = place(b);
+        b.in_library.is_some()
+            || here.is_none()
+            || !kept
+                .iter()
+                .any(|(at, readers)| *at == here && *readers >= read(b).max(1.0) * TRANSLATED)
+    });
+}
+
 /// The rules over a list: what `judge` left out goes, unless it is on the
 /// bookshelf; an unread book stays when it is exactly the name typed and no
 /// listed book has that name; sets of listed books, and books about or
@@ -1099,9 +1197,28 @@ pub fn screen(items: &mut Vec<SearchItem>, term: &str) {
     let exact = |i: &SearchItem| text::closeness(&i.name, &typed) == Closeness::Exact;
     let named_and_listed = items.iter().any(|i| i.left_out.is_none() && exact(i));
     let names = names_listed(items);
+    // Another record of a comic or a manga is that comic or manga: Open
+    // Library keeps some of Batman: Year One's records with no subjects
+    // and no publisher, under its name and Frank Miller's.
+    let drawn: Vec<(String, Vec<String>)> = items
+        .iter()
+        .filter(|i| {
+            matches!(i.left_out.as_deref(), Some(w) if w == Why::Comic.as_str() || w == Why::Manga.as_str())
+        })
+        .map(|i| (text::words(&i.name).join(" "), i.authors.clone()))
+        .collect();
+    let a_drawn_record = |i: &SearchItem| {
+        let name = text::words(&i.name).join(" ");
+        drawn
+            .iter()
+            .any(|(n, by)| *n == name && i.authors.iter().any(|a| by.contains(a)))
+    };
     items.retain(|i| {
         if i.in_library.is_some() {
             return true;
+        }
+        if a_drawn_record(i) {
+            return false;
         }
         match i.left_out.as_deref() {
             None => true,
@@ -1233,7 +1350,7 @@ mod tests {
     }
 
     #[test]
-    fn manga_goes_and_a_western_graphic_novel_stays() {
+    fn manga_and_comics_go_to_their_own_lists() {
         let mut manga = book("Berserk, Vol. 1");
         manga.publishers = vec!["VIZ Media"];
         assert_eq!(judge(&manga), Some(Why::Manga));
@@ -1244,7 +1361,13 @@ mod tests {
         let mut batman = book("Batman: Year One");
         batman.publishers = vec!["DC Comics"];
         batman.subjects = vec!["Graphic novels", "Comic books, strips"];
-        assert_eq!(judge(&batman), None);
+        assert_eq!(judge(&batman), Some(Why::Comic));
+
+        // A novel with a graphic novel among its editions stays a book.
+        let mut hobbit = book("The Hobbit");
+        hobbit.subjects = vec!["Fiction", "Graphic novels", "Comic books, strips"];
+        hobbit.publishers = vec!["Houghton Mifflin", "Del Rey"];
+        assert_eq!(judge(&hobbit), None);
     }
 
     #[test]

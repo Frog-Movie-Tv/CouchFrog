@@ -69,6 +69,12 @@
 		cover?: boolean;
 		/** What a `cover` card says under its picture: "S2 · E4 next · 6 left". */
 		line?: string | null;
+		/**
+		 * Its status as a label on the cover. Only Search's cards carry one
+		 * (the owners' call, 2026-12-21): there it says what is already
+		 * yours among strangers; anywhere else the page already says it.
+		 */
+		labelled?: boolean;
 	}
 
 	let {
@@ -97,6 +103,7 @@
 		book = false,
 		cover = false,
 		line = null,
+		labelled = false,
 		...rest
 	}: Props = $props();
 
@@ -126,6 +133,9 @@
 	 * the first row then drew its name instead of its cover.
 	 */
 	const CARD_SIZES = '(max-width: 640px) 30vw, 180px';
+	/** A turned book is drawn at an angle, which softens a picture of just its
+	 *  size: it asks for one larger. */
+	const BOOK_SIZES = '(max-width: 640px) 45vw, 260px';
 	const fallback = $derived(posterPath ? null : img(fallbackPath, 'w780'));
 	const progress = $derived(total > 0 ? Math.min(100, (watched / total) * 100) : 0);
 	const scored = $derived(
@@ -178,15 +188,7 @@
 >
 	{#if book}
 		<div class="shelved">
-			<BookCover
-				card
-				{first}
-				{src}
-				{srcset}
-				sizes={first ? '(max-width: 640px) 45vw, 180px' : CARD_SIZES}
-				{name}
-				author={note}
-			/>
+			<BookCover card {first} {src} {srcset} sizes={BOOK_SIZES} {name} author={note} />
 		</div>
 	{:else}
 		<div class="art" class:picked={selected} class:cover>
@@ -243,7 +245,7 @@
 			<!-- Where it stands in your library, on the cover's foot, so the
 			     words under the cover are the name and how far along. -->
 			{#snippet state()}
-				{#if status && show.showBadge && selected === undefined}
+				{#if status && labelled && show.showBadge && selected === undefined}
 					<span
 						title={statusLabel(status, kind)}
 						class="state status-tag"
@@ -349,12 +351,8 @@
 			0 0 0 1px var(--line-strong);
 	}
 
-	/* A book stands in the room a poster takes, on its lower edge, so a row
-	   of covers of different shapes reads as books on one shelf. */
+	/* A book stands in the room a poster takes, every one the same size. */
 	.shelved {
-		display: flex;
-		align-items: flex-end;
-		aspect-ratio: 2 / 3;
 		/* Its shadow falls a little under it, clear of the name. */
 		margin-bottom: 6px;
 	}

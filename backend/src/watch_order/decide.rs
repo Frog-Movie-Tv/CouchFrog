@@ -81,7 +81,7 @@ impl Outcome {
 
 pub fn decide(g: &Gathered) -> Outcome {
     match g.seed.kind.as_str() {
-        "manga" | "book" => Outcome::none(Reason::Reading, Vec::new()),
+        "manga" | "book" | "comic" => Outcome::none(Reason::Reading, Vec::new()),
         _ if g.seed.anime => anime(g),
         _ => screen(g),
     }
@@ -243,8 +243,20 @@ fn original_of<'a>(g: &'a Gathered, key: &str, keys: &[String]) -> Option<&'a Sc
     let this = g.screens.get(key)?;
     let name = name_key(&this.name);
     let day = this.date.clone()?;
+    // A show Wikidata says follows one of its name carries it on (Doctor Who
+    // of 2024 after that of 2005): a continuation, not a remake. Films of
+    // one name stay remakes, sequence or not (Ghostbusters, 2016).
+    let continues = |other: &str| {
+        this.kind == "tv"
+            && wd(g, key).is_some_and(|w| {
+                w.follows
+                    .iter()
+                    .chain(&w.followed_by)
+                    .any(|l| l.tmdb.as_deref() == Some(other))
+            })
+    };
     keys.iter()
-        .filter(|k| k.as_str() != key)
+        .filter(|k| k.as_str() != key && !continues(k))
         .filter_map(|k| g.screens.get(k))
         .filter(|s| s.kind == this.kind && name_key(&s.name) == name)
         .filter(|s| s.date.as_ref().is_some_and(|d| *d < day))
@@ -309,15 +321,47 @@ fn screen(g: &Gathered) -> Outcome {
         }
         i += 1;
     }
+    // A studio's line is filed as a series too (Pixar's films, Q2732470):
+    // when the title names a media franchise, a series counts only if at
+    // least half of its members share one, so A Bug's Life is not Toy Story.
+    let seed_franchises: Vec<&String> = seed_wd
+        .map(|w| w.franchises.iter().collect())
+        .unwrap_or_default();
+    let a_line = |s: &String| {
+        if seed_franchises.is_empty() {
+            return false;
+        }
+        let members: Vec<_> = g.wikidata.iter().filter(|w| w.series.contains(s)).collect();
+        let shared = members
+            .iter()
+            .filter(|w| w.franchises.iter().any(|f| seed_franchises.contains(&f)))
+            .count();
+        shared * 2 < members.len()
+    };
+    // A title whose TMDB collection is a line of its own (Raimi's
+    // Spider-Man) is no remake of an earlier work that only a wider series
+    // brings in (the 1977 TV film): that series is left out of its order.
+    let own_line = g
+        .collection
+        .as_ref()
+        .is_some_and(|c| c.parts.len() >= 2 && c.parts.contains(&seed));
     for s in series {
-        if series_size(s) > SERIES_MOST || is_a_list(g, s) {
+        if series_size(s) > SERIES_MOST || is_a_list(g, s) || a_line(s) {
             continue;
         }
+        let mut wider = chain.clone();
         for item in g.wikidata.iter().filter(|w| w.series.contains(s)) {
             if let Some(k) = &item.tmdb {
-                push(k, &mut chain);
+                push(k, &mut wider);
             }
         }
+        if own_line
+            && original_of(g, &seed, &chain).is_none()
+            && original_of(g, &seed, &wider).is_some()
+        {
+            continue;
+        }
+        chain = wider;
     }
     // Spin-offs: works based on a member, or made from one, that share its
     // media franchise. Without the franchise it is a retelling, a remake in
@@ -350,6 +394,10 @@ fn screen(g: &Gathered) -> Outcome {
             push(k, &mut spun);
         }
     }
+    // What a world or a franchise alone brings in, with no sequel or source
+    // naming it: a spin-off when it is another kind than the title (Dune:
+    // Prophecy, a show, beside the films).
+    let mut by_franchise: Vec<String> = Vec::new();
     // A world too small to be a universe is a franchise: the shows set in
     // it join the chain (House of the Dragon beside Game of Thrones), each a
     // spin-off when told another way.
@@ -360,7 +408,46 @@ fn screen(g: &Gathered) -> Outcome {
     {
         for k in &u.members {
             if !chain.contains(k) {
+                if !spun.contains(k) {
+                    by_franchise.push(k.clone());
+                }
                 push(k, &mut spun);
+            }
+        }
+    }
+    // A franchise too small to be a universe holds the shows made in it
+    // even when none names another (The Walking Dead's Daryl Dixon and Dead
+    // City, from the comic): each joins, when it is worth listing.
+    if let Some(item) = seed_wd {
+        let shared = |w: &WdItem| w.franchises.iter().any(|f| item.franchises.contains(f));
+        let members: Vec<&String> = g
+            .wikidata
+            .iter()
+            .filter(|w| shared(w))
+            .filter_map(|w| w.tmdb.as_ref())
+            .collect();
+        // Only what came after the chain began: an earlier work of the
+        // franchise is another telling of the book (Dune, 1984).
+        let began = chain
+            .iter()
+            .chain(&spun)
+            .filter_map(|k| g.screens.get(k)?.date.clone())
+            .min();
+        let later = |s: &Screen| match (&s.date, &began) {
+            (Some(d), Some(b)) => d >= b,
+            _ => false,
+        };
+        if members.len() < UNIVERSE_MIN {
+            for k in members {
+                if !chain.contains(k) && !spun.contains(k) {
+                    by_franchise.push(k.clone());
+                }
+                if g.screens
+                    .get(k)
+                    .is_some_and(|s| s.listable && !s.documentary && later(s))
+                {
+                    push(k, &mut spun);
+                }
             }
         }
     }
@@ -381,7 +468,9 @@ fn screen(g: &Gathered) -> Outcome {
                 if chain.contains(k) {
                     continue;
                 }
-                if let Some(s) = g.screens.get(k) {
+                // Only what is worth listing anywhere: a pornographic
+                // parody is "based on" its show too.
+                if let Some(s) = g.screens.get(k).filter(|s| s.listable) {
                     if !related
                         .iter()
                         .any(|r| r.tmdb_id == s.tmdb_id && r.kind == s.kind)
@@ -448,11 +537,52 @@ fn screen(g: &Gathered) -> Outcome {
     // A chain. Shows TMDB has by the collection's name join it as extras,
     // unless they began first: then the franchise began as a show.
     let seed_animated = g.screens.get(&seed).is_some_and(|s| s.animated);
+    let seed_kind = g.screens.get(&seed).map(|s| s.kind.as_str());
+    // Remakes within it: Ghostbusters (2016) stands in Wikidata's sequence
+    // between Ghostbusters II and Afterlife. A series a remake is in and the
+    // title is not is the remake's line, not the original's: seen from Dune
+    // (1984), Dune (2021) is a remake, and Part Two and Part Three, of
+    // Villeneuve's series, go with it. Wikidata's follows cannot say this:
+    // it has Afterlife follow the 2016 film.
+    let remakes: Vec<&String> = chain
+        .iter()
+        .filter(|k| **k != seed && original_of(g, k, &chain).is_some())
+        .collect();
+    let their_series: Vec<&String> = remakes
+        .iter()
+        .filter_map(|r| wd(g, r))
+        .flat_map(|w| &w.series)
+        .filter(|s| !seed_wd.is_some_and(|sw| sw.series.contains(*s)))
+        .collect();
+    // What only the world or the franchise brought in after the first remake
+    // came is the remake's too: Dune: Prophecy is not the 1984 film's.
+    let first_remake = remakes
+        .iter()
+        .filter_map(|k| g.screens.get(*k)?.date.clone())
+        .min();
+    let after_remake = |k: &String| {
+        by_franchise.contains(k)
+            && match (
+                g.screens.get(k).and_then(|s| s.date.as_ref()),
+                &first_remake,
+            ) {
+                (Some(d), Some(r)) => d >= r,
+                _ => false,
+            }
+    };
+    let remade: Vec<&String> = chain
+        .iter()
+        .filter(|k| {
+            remakes.contains(k)
+                || (**k != seed
+                    && (after_remake(k)
+                        || wd(g, k)
+                            .is_some_and(|w| w.series.iter().any(|s| their_series.contains(&s)))))
+        })
+        .collect();
     let mut entries: Vec<Entry> = Vec::new();
     for k in &chain {
-        // Remakes within it: Ghostbusters (2016) stands in Wikidata's
-        // sequence between Ghostbusters II and Afterlife.
-        if original_of(g, k, &chain).is_some() {
+        if remade.contains(&k) || (*k != seed && original_of(g, k, &chain).is_some()) {
             continue;
         }
         if let Some(s) = g.screens.get(k) {
@@ -462,12 +592,24 @@ fn screen(g: &Gathered) -> Outcome {
             // A spin-off told another way (the cartoons of Ghostbusters) is
             // an extra; one told the same way (Better Call Saul, El Camino)
             // carries the story on.
-            let role = if spun.contains(k) && s.animated != seed_animated {
+            let role = if s.short && *k != seed {
+                // A short (Doc Brown Saves the World, a ride's film) is an
+                // extra of the chain, never a numbered part of it.
+                Role::Special
+            } else if (spun.contains(k) && s.animated != seed_animated)
+                || (by_franchise.contains(k) && Some(s.kind.as_str()) != seed_kind)
+            {
+                // Told another way (the cartoons of Ghostbusters), or a show
+                // the franchise alone brings beside films (Dune: Prophecy).
                 Role::SpinOff
             } else {
                 Role::Main
             };
-            entries.push(screen_entry(g, s, role));
+            let mut e = screen_entry(g, s, role);
+            if role == Role::Special {
+                e.note = Some("Short".into());
+            }
+            entries.push(e);
         }
     }
     let first = entries.iter().filter_map(|e| e.date.clone()).min();

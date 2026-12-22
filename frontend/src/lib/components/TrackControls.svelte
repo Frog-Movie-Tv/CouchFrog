@@ -243,9 +243,19 @@
 
 {#snippet nextButton()}
 	{#if next}
-		<button class="btn primary large next" disabled={saving} onclick={runNext}>
+		{@const said = next.label.match(/^(.+) (watched|read)$/)}
+		<button
+			class="btn primary large next"
+			disabled={saving}
+			onclick={runNext}
+			aria-label={next.label}
+		>
 			<Icon name="check" size={20} />
-			<span class="words">{next.label}</span>
+			<!-- A narrow phone's bar keeps what is next and lets the tick say
+			     the verb: "S02E01", never "S02E01 wat…". -->
+			<span class="words"
+				>{#if said}{said[1]}<span class="roomy">{` ${said[2]}`}</span>{:else}{next.label}{/if}</span
+			>
 		</button>
 	{/if}
 {/snippet}
@@ -295,7 +305,9 @@
 					onclick={() => save({ status: 'watching' })}
 				>
 					<Icon name={isReading(kind) ? 'book-open' : 'play'} size={20} />
-					<span class="words">{isReading(kind) ? 'Start reading' : 'Start watching'}</span>
+					<span class="words"
+						>Start<span class="roomy">{isReading(kind) ? ' reading' : ' watching'}</span></span
+					>
 				</button>
 			{/if}
 			{#if part === 'row'}
@@ -370,6 +382,15 @@
 	.bar {
 		flex-wrap: nowrap;
 		gap: 8px;
+		container-type: inline-size;
+	}
+
+	/* A narrow phone keeps the verbs whole: "Add" and "Start", never
+	   "Add to li…" and "Start wat…". */
+	@container (max-width: 400px) {
+		.roomy {
+			display: none;
+		}
 	}
 
 	.bar > .primary,

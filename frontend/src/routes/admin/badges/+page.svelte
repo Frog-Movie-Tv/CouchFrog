@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api';
 	import AdminBadges from '#lib/components/AdminBadges.svelte';
+	import PhoneHead from '#lib/components/PhoneHead.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import type { AdminUser } from '#lib/types';
@@ -39,6 +40,7 @@
 <svelte:head><title>{pageTitle('Badges')}</title></svelte:head>
 
 <div class="page">
+	<PhoneHead title="Badges" back="/admin" />
 	<header class="page-head">
 		<div>
 			<h1>Badges</h1>
@@ -66,5 +68,13 @@
 <style>
 	.sub a {
 		color: var(--text);
+	}
+
+	/* A phone names the page in its header, with the way back to
+	   Administration. */
+	@media (max-width: 760px) {
+		.page-head {
+			display: none;
+		}
 	}
 </style>

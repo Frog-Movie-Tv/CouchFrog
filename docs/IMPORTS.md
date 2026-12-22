@@ -106,7 +106,10 @@ a new source is a new reader and nothing else.
   read. A Frog backup of any version is read back by `parsers.ts`
   (`readFrogJson`), each episode on its day when the file has one, undated
   when it does not. A manga row is matched by its AniList id only, never by
-  name on TMDB, and its count never lowers one already further along.
+  name on TMDB, and its count never lowers one already further along. Its
+  `volumes` are the ones ticked by hand (`volume_read`), each with its
+  printing (`edition`, 0 for the manga's own) and its day when there is one;
+  reading them back adds those missing and takes none away.
 
 ## Tests
 

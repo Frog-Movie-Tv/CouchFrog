@@ -44,7 +44,7 @@
 	 * Two halves, as AniList keeps its own: films and shows, from what was
 	 * watched, and manga, from what was read. Each has its own years.
 	 */
-	type Half = 'watching' | 'manga' | 'books';
+	type Half = 'watching' | 'manga' | 'books' | 'comics';
 
 	const yearParam = $derived(Number(page.url.searchParams.get('year')) || null);
 	const half = $derived<Half>(
@@ -52,11 +52,16 @@
 			? 'manga'
 			: page.url.searchParams.get('half') === 'books'
 				? 'books'
-				: 'watching'
+				: page.url.searchParams.get('half') === 'comics'
+					? 'comics'
+					: 'watching'
 	);
-	/** Manga and books are read, and share one way of being counted. */
-	const reading = $derived(half === 'manga' || half === 'books');
-	const readKind = $derived(half === 'books' ? 'book' : 'manga');
+	/** Manga, books and comics are read, and share one way of being counted. */
+	const reading = $derived(half === 'manga' || half === 'books' || half === 'comics');
+	const readKind = $derived(half === 'books' ? 'book' : half === 'comics' ? 'comic' : 'manga');
+	/** What a comic is read by: its issues, where the rest have chapters. */
+	const part = $derived(half === 'comics' ? 'issue' : half === 'books' ? 'page' : 'chapter');
+	const Part = $derived(half === 'comics' ? 'Issues' : half === 'books' ? 'Pages' : 'Chapters');
 
 	let stats = $state<FullStats | null>(null);
 	let manga = $state<MangaStats | null>(null);
@@ -92,7 +97,8 @@
 	$effect(() => {
 		if (!session.authenticated || !reading) return;
 		const year = yearParam;
-		const ask = half === 'books' ? api.bookStats : api.mangaStats;
+		const ask =
+			half === 'books' ? api.bookStats : half === 'comics' ? api.comicStats : api.mangaStats;
 		void tries;
 		let stale = false;
 		mangaFailed = null;
@@ -114,6 +120,9 @@
 	/** Manga get a half of their own once there are any. */
 	const hasManga = $derived((stats?.manga ?? 0) > 0 || half === 'manga');
 	const hasBooks = $derived((stats?.books ?? 0) > 0 || half === 'books');
+	const hasComics = $derived((stats?.comics ?? 0) > 0 || half === 'comics');
+	/** How many kinds of reading there are to choose between. */
+	const readKinds = $derived([hasManga, hasBooks, hasComics].filter(Boolean).length);
 
 	const yearOptions = $derived([
 		{ value: 'all', label: 'All time' },
@@ -136,9 +145,11 @@
 	const nowMonth = `${thisYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
 	const isNow = (unit: string) => unit === nowMonth || unit === String(thisYear);
 
-	/** Reading opens on manga when there is any, else on books. */
+	/** Reading opens on manga when there is any, else on books, else comics. */
 	function pickReading() {
-		pickHalf((stats?.manga ?? 0) > 0 || !hasBooks ? 'manga' : 'books');
+		pickHalf(
+			(stats?.manga ?? 0) > 0 || (!hasBooks && !hasComics) ? 'manga' : hasBooks ? 'books' : 'comics'
+		);
 	}
 
 	function address(nextHalf: Half, year: string | null): string {
@@ -311,7 +322,7 @@
 	let extra = $state<StatsNarrow | null>(null);
 	let mangaExtra = $state<StatsNarrow | null>(null);
 	function narrowFrom(
-		half: 'watching' | 'manga' | 'books',
+		half: Half,
 		ids: number[] | undefined,
 		unit: string | undefined,
 		year: number | null,
@@ -338,7 +349,7 @@
 	);
 	$effect(() =>
 		narrowFrom(
-			half === 'books' ? 'books' : 'manga',
+			half === 'watching' ? 'manga' : half,
 			mangaNarrowed?.ids,
 			mangaFilter.unit,
 			manga?.year ?? null,
@@ -494,11 +505,15 @@
 				? `Nothing read in ${manga.year}`
 				: half === 'books'
 					? 'No books yet'
-					: 'No manga yet'}
-			hint="Count the chapters you read and they show up here."
+					: half === 'comics'
+						? 'No comics yet'
+						: 'No manga yet'}
+			hint="Count the {part}s you read and they show up here."
 		>
 			{#if half === 'books'}
 				<a class="btn primary" href="/search?type=books">Find a book</a>
+			{:else if half === 'comics'}
+				<a class="btn primary" href="/search?type=comics">Find a comic</a>
 			{:else}
 				<a class="btn primary" href="/search?type=manga">Find a manga</a>
 			{/if}
@@ -509,11 +524,13 @@
 				<div class="tile card">
 					<strong>{mTotals.chapters.toLocaleString()}</strong>
 					<span class="what">
-						Chapters read
+						{Part} read
 						<span class="faint"
-							>· {half === 'books'
+							>{half === 'books'
 								? plural(mTotals.manga, 'book')
-								: plural(mTotals.manga, 'manga', 'manga')}</span
+								: half === 'comics'
+									? plural(mTotals.manga, 'comic')
+									: plural(mTotals.manga, 'manga', 'manga')}</span
 						>
 					</span>
 				</div>
@@ -529,7 +546,7 @@
 					<strong><Score value={mTotals.mean_rating} /></strong>
 					<span class="what">
 						Mean rating
-						{#if mTotals.rated}<span class="faint">· {plural(mTotals.rated, 'rating')}</span>{/if}
+						{#if mTotals.rated}<span class="faint">{plural(mTotals.rated, 'rating')}</span>{/if}
 					</span>
 				</div>
 			</div>
@@ -550,12 +567,12 @@
 
 			{#if mTimeline.some((t) => t.chapters > 0)}
 				<section class="block card panel">
-					<h2>{manga.year ? 'Chapters by month' : 'Chapters by year'}</h2>
+					<h2>{manga.year ? `${Part} by month` : `${Part} by year`}</h2>
 					<div
 						class="columns tall"
 						class:wide={!manga.year}
 						role="group"
-						aria-label="Chapters read over time"
+						aria-label="{Part} read over time"
 					>
 						{#each mTimeline as point (point.unit)}
 							<button
@@ -567,7 +584,7 @@
 								aria-pressed={mOn('unit', point.unit)}
 								disabled={!manga.facts || (!point.chapters && !mOn('unit', point.unit))}
 								onclick={() => pickManga('unit', point.unit)}
-								title="{unitLabel(point.unit)}: {plural(point.chapters, 'chapter')}"
+								title="{unitLabel(point.unit)}: {plural(point.chapters, part)}"
 							>
 								<span class="value faint">{point.chapters || ''}</span>
 								<span class="bar-v" style:height="{(point.chapters / chaptersMax) * 100}%"></span>
@@ -583,7 +600,10 @@
 
 			{#if mTop.length}
 				<section class="block">
-					<Rail title={half === 'books' ? 'Top books' : 'Top manga'} width="112px">
+					<Rail
+						title={half === 'books' ? 'Top books' : half === 'comics' ? 'Top comics' : 'Top manga'}
+						width="112px"
+					>
 						{#each mTop as t, i (t.id)}
 							{@const src = img(t.poster_path, 'w185')}
 							<a href={titleHref(t)} class="top">
@@ -595,7 +615,7 @@
 								<span class="faint top-meta">
 									{#if t.rating !== null}<Score value={t.rating} />{/if}
 									{#if t.rating !== null && t.chapters}·{/if}
-									{#if t.chapters}{plural(t.chapters, 'chapter')}{/if}
+									{#if t.chapters}{plural(t.chapters, part)}{/if}
 								</span>
 							</a>
 						{/each}
@@ -642,7 +662,11 @@
 							<div
 								class="columns"
 								role="group"
-								aria-label={half === 'books' ? 'How you rate books' : 'How you rate manga'}
+								aria-label={half === 'books'
+									? 'How you rate books'
+									: half === 'comics'
+										? 'How you rate comics'
+										: 'How you rate manga'}
 							>
 								{#each mRatings as n, i (i)}
 									<button
@@ -669,7 +693,11 @@
 							<h2>Status</h2>
 							<ul
 								class="hbars"
-								aria-label={half === 'books' ? 'Books by status' : 'Manga by status'}
+								aria-label={half === 'books'
+									? 'Books by status'
+									: half === 'comics'
+										? 'Comics by status'
+										: 'Manga by status'}
 							>
 								{#each STATUSES as s (s)}
 									{@const n = mStatus[s] ?? 0}
@@ -704,9 +732,9 @@
 
 				<div class="authors" class:settling={mangaPicked && !mangaExtra}>
 					{@render people(
-						'Authors',
+						half === 'comics' ? 'Creators' : 'Authors',
 						authorsShown ?? manga.authors,
-						half === 'books' ? '' : '/person'
+						half === 'manga' ? '/person' : ''
 					)}
 				</div>
 			</div>
@@ -749,7 +777,7 @@
 				>All time</button
 			>
 		</div>
-		{#if hasManga || hasBooks}
+		{#if hasManga || hasBooks || hasComics}
 			<div class="segmented halves" role="group" aria-label="What to count">
 				<button
 					class:on={half === 'watching'}
@@ -767,22 +795,34 @@
 
 	<!-- What the two switches cannot say: an earlier year, and which of the
 	     two things that are read. -->
-	{#if hasOtherYears || (reading && hasManga && hasBooks)}
+	{#if hasOtherYears || (reading && readKinds > 1)}
 		<div class="more-choices">
-			{#if reading && hasManga && hasBooks}
+			{#if reading && readKinds > 1}
 				<div class="chips" role="group" aria-label="What is read">
-					<button
-						class="chip"
-						class:on={half === 'manga'}
-						aria-pressed={half === 'manga'}
-						onclick={() => pickHalf('manga')}>Manga</button
-					>
-					<button
-						class="chip"
-						class:on={half === 'books'}
-						aria-pressed={half === 'books'}
-						onclick={() => pickHalf('books')}>Books</button
-					>
+					{#if hasManga}
+						<button
+							class="chip"
+							class:on={half === 'manga'}
+							aria-pressed={half === 'manga'}
+							onclick={() => pickHalf('manga')}>Manga</button
+						>
+					{/if}
+					{#if hasBooks}
+						<button
+							class="chip"
+							class:on={half === 'books'}
+							aria-pressed={half === 'books'}
+							onclick={() => pickHalf('books')}>Books</button
+						>
+					{/if}
+					{#if hasComics}
+						<button
+							class="chip"
+							class:on={half === 'comics'}
+							aria-pressed={half === 'comics'}
+							onclick={() => pickHalf('comics')}>Comics</button
+						>
+					{/if}
 				</div>
 			{/if}
 			{#if hasOtherYears && yearOptions.length > 1}
@@ -825,7 +865,7 @@
 					<span class="what">
 						Films
 						{#if totals.rewatches}
-							<span class="faint">· {plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
+							<span class="faint">{plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
 						{/if}
 					</span>
 				</button>
@@ -840,7 +880,7 @@
 					<strong>{totals.episodes.toLocaleString()}</strong>
 					<span class="what">
 						Episodes
-						<span class="faint">· {plural(totals.shows, 'show')}</span>
+						<span class="faint">{plural(totals.shows, 'show')}</span>
 					</span>
 				</button>
 				<div class="tile card">
@@ -1039,7 +1079,7 @@
 						Longest streak
 						{#if streaksShown && streaksShown.longest.days > 1}
 							<span class="faint">
-								· {shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
+								{shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
 							</span>
 						{/if}
 					</span>
@@ -1056,7 +1096,7 @@
 					<strong><Score value={totals.mean_rating} /></strong>
 					<span class="what">
 						Mean rating
-						{#if rated}<span class="faint">· {plural(rated, 'rating')}</span>{/if}
+						{#if rated}<span class="faint">{plural(rated, 'rating')}</span>{/if}
 					</span>
 				</div>
 				{#if !picked && stats.most_with}
@@ -1065,7 +1105,7 @@
 						<strong class="name">{mate.display_name || mate.username}</strong>
 						<span class="what">
 							Watched most with
-							<span class="faint">· {plural(mate.watches, 'watch', 'watches')}</span>
+							<span class="faint">{plural(mate.watches, 'watch', 'watches')}</span>
 						</span>
 					</a>
 				{/if}
@@ -1182,13 +1222,38 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* Two lines at most: on a phone "Issues read · 1 comic" was cut short. */
 	.what {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		font-size: 0.8125rem;
 		line-height: 1.3;
 		color: var(--text-dim);
 		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: normal;
+	}
+
+	/* "· 1 comic" goes to the next line whole, never split. */
+	/* The small part's dot is drawn here, so a phone can put the part on a
+	   line of its own without one: a wrapped line started with a dot. */
+	.what .faint {
 		white-space: nowrap;
+	}
+
+	.what .faint::before {
+		content: '· ' / '';
+	}
+
+	@media (max-width: 760px) {
+		.what .faint {
+			display: block;
+		}
+
+		.what .faint::before {
+			content: none;
+		}
 	}
 
 	.streak {
@@ -1676,7 +1741,10 @@
 			margin-bottom: 12px;
 		}
 
+		/* Figures from the top, so two tiles side by side keep them level
+		   when one has a second line under it. */
 		.tile {
+			justify-content: flex-start;
 			min-height: 81px;
 		}
 

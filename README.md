@@ -21,7 +21,7 @@ miss an episode. Free, open source, with no ads and no trackers.
 
 ## What you get
 
-- **One library** for films, shows, anime, manga and books.
+- **One library** for films, shows, anime, manga, comics and books.
 - **Tick episodes** as you watch; Home always knows what is next.
 - **An airing calendar** with the time each episode airs where you are.
 - **Shelves** of your own, by hand or by rules.
@@ -89,7 +89,8 @@ work on the code, start with [ARCHITECTURE.md](ARCHITECTURE.md).
 <sub>
 Made by Frog: <a href="https://github.com/MihCons">Mihai Constantin</a>
 and <a href="https://github.com/zschaeken">Zjef Schaeken</a>. MIT licensed.<br>
-Data from TMDB, AniList, TVmaze, Hardcover, Open Library and Wikidata.
+Data from TMDB, AniList, TVmaze, Hardcover, Metron, Open Library, Wikidata
+and Wikipedia.
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 </sub>
 </div>

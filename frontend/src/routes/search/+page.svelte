@@ -180,8 +180,10 @@
 	let booksReady = $state(false);
 	/** Open Library is taking its time; asked again shortly. */
 	let booksPending = $state(false);
-	/** When to ask again while Open Library is still looking. */
-	const BOOKS_AGAIN = [1200, 2500, 5000, 8000];
+	/** When to ask again while a source is still looking. The first two are
+	 *  soon: the server holds each question a moment and hears the answer the
+	 *  source is already giving, so waiting here only adds to it. */
+	const BOOKS_AGAIN = [150, 300, 1200, 2500, 5000, 8000];
 	/** How many cards of a list ask for their picture at once: a phone's first two rows. */
 	const FIRST = 6;
 	/** The cards after those, eight at a time: on a first load each eight is drawn in its turn. */
@@ -232,6 +234,14 @@
 	 *  shrink, so the docked field would sit under the keys: the visual
 	 *  viewport says where the screen really ends (as `dropFrom` reads it). */
 	let keys = $state(0);
+	/** How tall the docked field and its filters stand on a phone (0 elsewhere):
+	 *  a filter's panel opens above them, never over the chips it came from. */
+	let dockTall = $state(0);
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--dock-tall', `${dockTall}px`);
+		return () => root.style.removeProperty('--dock-tall');
+	});
 	$effect(() => {
 		const view = window.visualViewport;
 		if (!phone || !view) {
@@ -350,16 +360,26 @@
 			askingMore = ask;
 			// The same moment as the rest, so the server asks AniList once
 			// for both; the manga are shown the moment AniList has answered.
-			api
-				.searchManga(q, ask.signal)
-				.then((res) => {
-					if (mine !== moreToken) return;
-					mangaFound = uniqueBy(res.manga ?? [], titleKey);
-					mangaFor = q;
-				})
-				.catch(() => {
-					// `more` carries the manga too, and fills them in below.
-				});
+			// AniList busy: the server says `pending` and finishes behind, so
+			// the manga are asked again rather than read as none.
+			const askManga = (tries: number) =>
+				api
+					.searchManga(q, ask.signal)
+					.then((res) => {
+						if (mine !== moreToken) return;
+						if (res.pending && !res.manga?.length && tries < BOOKS_AGAIN.length) {
+							setTimeout(() => {
+								if (mine === moreToken) void askManga(tries + 1);
+							}, BOOKS_AGAIN[tries]);
+							return;
+						}
+						mangaFound = uniqueBy(res.manga ?? [], titleKey);
+						mangaFor = q;
+					})
+					.catch(() => {
+						// `more` carries the manga too, and fills them in below.
+					});
+			void askManga(0);
 			api
 				.searchMore(q, ask.signal)
 				.then((res) => {
@@ -530,7 +550,11 @@
 	/** The other list is on its way; the one on screen is dimmed meanwhile. */
 	let switching = $state(false);
 
-	async function loadTrending(which: 'trending' | 'top', pageNo: number, kind?: 'manga' | 'books') {
+	async function loadTrending(
+		which: 'trending' | 'top',
+		pageNo: number,
+		kind?: 'manga' | 'books' | 'comics'
+	) {
 		const mine = ++trendingToken;
 		trendingLoading = true;
 		switching = pageNo === 1 && trending.length > 0;
@@ -620,6 +644,17 @@
 	}
 
 	/** A year applies as soon as all four digits are in; clearing it clears it. */
+	/** A year's quick choices: this year and the last four decades, then older. */
+	const thisYear = new Date().getFullYear();
+	const YEAR_SPANS = [
+		{ label: 'This year', from: thisYear, to: thisYear },
+		...[0, 1, 2, 3].map((back) => {
+			const from = Math.floor(thisYear / 10) * 10 - back * 10;
+			return { label: `${from}s`, from, to: from + 9 };
+		}),
+		{ label: 'Older', from: null, to: Math.floor(thisYear / 10) * 10 - 31 }
+	];
+
 	function yearInput(value: string, was: number | null): number | null {
 		const v = value.trim();
 		if (!v) return null;
@@ -978,13 +1013,13 @@
 	 *  filters alone only find films, shows and anime. */
 	const byName = (t: Tab) => !['all', 'movies', 'shows', 'anime'].includes(t);
 	/** Found by name, but with a list of their own before anything is typed. */
-	const LISTED: Tab[] = ['manga', 'books'];
+	const LISTED: Tab[] = ['manga', 'books', 'comics'];
 	/** Tabs that only mean something once a name is typed, so only shown then. */
-	const NAMED_ONLY: Tab[] = ['comics', 'people', 'characters', 'studios'];
+	const NAMED_ONLY: Tab[] = ['people', 'characters', 'studios'];
 	const tabsShown = $derived(TABS.filter((t) => q || !NAMED_ONLY.includes(t.id)));
-	/** Which list the page opens with: manga's or books' on their tab. */
-	const listKind = $derived<'manga' | 'books' | undefined>(
-		tab === 'manga' ? 'manga' : tab === 'books' ? 'books' : undefined
+	/** Which list the page opens with: manga's, books' or comics' on their tab. */
+	const listKind = $derived(
+		tab === 'manga' || tab === 'books' || tab === 'comics' ? tab : undefined
 	);
 	$effect(() => {
 		if (!q && byName(tab) && !LISTED.includes(tab)) untrack(() => choose('all'));
@@ -1022,24 +1057,33 @@
 							? t.kind === 'manga'
 							: tab === 'books'
 								? t.kind === 'book'
-								: !isReading(t.kind)
+								: tab === 'comics'
+									? t.kind === 'comic'
+									: !isReading(t.kind)
 		)
 	);
 	/** Trending's first ten, ranked in a row of their own above the rest.
 	 *  Books have only the week's list, so they always rank. */
 	const RANKED = 10;
 	const ranked = $derived(
-		(list === 'trending' || tab === 'books') && trendingShown.length > RANKED
+		(list === 'trending' || tab === 'books' || tab === 'comics') && trendingShown.length > RANKED
 			? trendingShown.slice(0, RANKED)
 			: []
 	);
 	/** Where a search that found nothing on this tab did find something:
 	 *  from Films or Shows that is Anime first, which is where a title
-	 *  watched like a show most often turns out to be. */
+	 *  watched like a show most often turns out to be; from Books, Manga or
+	 *  Comics another of those ("berserk" in Books is the manga, not its 13
+	 *  characters); and a title before a person, character or studio. */
+	const READ_TABS: Tab[] = ['manga', 'books', 'comics'];
+	const NOT_TITLES: Tab[] = ['people', 'characters', 'studios'];
 	const elsewhere = $derived.by(() => {
 		const found = TABS.filter((t) => t.id !== 'all' && t.id !== tab && counts[t.id] > 0);
 		const watched = (tab === 'movies' || tab === 'shows') && found.find((t) => t.id === 'anime');
-		return watched || found.sort((a, b) => counts[b.id] - counts[a.id])[0];
+		if (watched) return watched;
+		const most = (among: typeof found) => among.sort((a, b) => counts[b.id] - counts[a.id])[0];
+		const read = READ_TABS.includes(tab) && most(found.filter((t) => READ_TABS.includes(t.id)));
+		return read || most(found.filter((t) => !NOT_TITLES.includes(t.id))) || most(found);
 	});
 	const NOUN: Record<Tab, string> = {
 		all: 'results',
@@ -1120,6 +1164,7 @@
 	{@const place = bookPlace(item)}
 	<div class="result">
 		<Poster
+			labelled
 			{first}
 			book={isReading(item.kind)}
 			kindBadge={!isReading(item.kind)}
@@ -1290,7 +1335,12 @@
 	<!-- On a phone these two are docked at the foot of the screen, over the tab
 	     bar and over the keyboard when it is up; on a computer the dock is no
 	     box at all (`display: contents`). -->
-	<div class="search-dock" class:afloat={keys > 0} style:--keys="{keys}px">
+	<div
+		class="search-dock"
+		class:afloat={keys > 0}
+		style:--keys="{keys}px"
+		bind:clientHeight={dockTall}
+	>
 		<div class="searchbar">
 			<div class="box">
 				<Icon name="search" size={19} />
@@ -1300,7 +1350,7 @@
 					class="field-input"
 					placeholder={askingFor
 						? `Type a name to find ${askingFor}`
-						: 'Films, shows, anime, manga, books, people'}
+						: 'Films, shows, books and more'}
 					maxlength="200"
 					autocomplete="off"
 					autocapitalize="off"
@@ -1340,10 +1390,20 @@
 		{#if panelOpen && offered.size}
 			<div class="filterbar" id="search-filters" aria-label="Filters">
 				{#if offered.has('genre')}
-					<FilterMenu label="Genre" value={genreValue} wide>
-						<div class="choices">
+					<FilterMenu label="Genre" value={genreValue}>
+						<!-- Five rows in sight and the rest a scroll away: every genre
+						     at once was a wall of chips. -->
+						<div class="list genres">
 							{#each allGenres as g (g)}
-								<button class="chip" class:on={genres.includes(g)} onclick={() => toggleGenre(g)}>
+								<button
+									class="opt"
+									role="menuitemcheckbox"
+									aria-checked={genres.includes(g)}
+									onclick={() => toggleGenre(g)}
+								>
+									<span class="tick square" class:on={genres.includes(g)}
+										>{#if genres.includes(g)}<Icon name="check" size={13} />{/if}</span
+									>
 									{g}
 								</button>
 							{/each}
@@ -1374,6 +1434,20 @@
 									oninput={(e) => (toYear = yearInput(e.currentTarget.value, toYear))}
 								/>
 							</label>
+						</div>
+						<div class="spans" role="group" aria-label="Quick choices">
+							{#each YEAR_SPANS as span (span.label)}
+								{@const on = fromYear === span.from && toYear === span.to}
+								<button
+									class="chip small"
+									class:on
+									aria-pressed={on}
+									onclick={() => {
+										fromYear = on ? null : span.from;
+										toYear = on ? null : span.to;
+									}}>{span.label}</button
+								>
+							{/each}
 						</div>
 					</FilterMenu>
 				{/if}
@@ -1455,7 +1529,7 @@
 									aria-checked={statuses.includes(w.id)}
 									onclick={() => toggleStatus(w.id)}
 								>
-									<span class="tick box" class:on={statuses.includes(w.id)}
+									<span class="tick square" class:on={statuses.includes(w.id)}
 										>{#if statuses.includes(w.id)}<Icon name="check" size={13} />{/if}</span
 									>
 									{w.label}
@@ -1525,7 +1599,7 @@
 		     search starting moves nothing. -->
 				<div class:dim={asking || switching}>
 					{#if trendingShown.length}
-						{#if tab !== 'books'}
+						{#if tab !== 'books' && tab !== 'comics'}
 							<div class="section-head lists">
 								<div class="segmented" role="tablist" aria-label="What to show">
 									<button
@@ -1545,7 +1619,10 @@
 						{/if}
 						{#if ranked.length}
 							<!-- The week's ten, each over its place in big outlined figures. -->
-							<Rail title="Top 10 this week" width="236px">
+							<Rail
+								title={tab === 'comics' ? 'Most read comics' : 'Top 10 this week'}
+								width="236px"
+							>
 								{#each ranked as item, i (titleKey(item))}
 									<div class="ranked">
 										<span class="poster-room" aria-hidden="true"
@@ -1566,9 +1643,9 @@
 							loading={trendingLoading}
 							onmore={() => trendingNext && loadTrending(list, trendingNext, listKind)}
 						/>
-					{:else if asking}
-						<Spinner label="Searching" />
-					{:else if !trendingLoading}
+					{:else if asking || trendingLoading}
+						<Spinner label={asking ? 'Searching' : 'Loading'} />
+					{:else}
 						<Empty art="search" title="Find something" hint="Start typing." />
 					{/if}
 				</div>
@@ -1775,24 +1852,33 @@
 		margin-left: 4px;
 	}
 
-	.choices {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
 	.years {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 10px;
-		width: 240px;
+		gap: 8px;
+		width: 248px;
 		max-width: 100%;
+	}
+
+	.spans {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		width: 248px;
+		max-width: 100%;
+		margin-top: 10px;
 	}
 
 	.list {
 		display: grid;
 		gap: 2px;
 		min-width: 200px;
+	}
+
+	.genres {
+		max-height: calc(5.5 * 36px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 
 	.countries {
@@ -1804,12 +1890,13 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 9px 10px;
+		min-height: 34px;
+		padding: 6px 9px;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text);
-		font-size: 0.9rem;
+		font-size: 0.875rem;
 		text-align: left;
 		cursor: pointer;
 	}
@@ -1827,12 +1914,12 @@
 		color: var(--accent);
 	}
 
-	.tick.box {
+	.tick.square {
 		border: 1.5px solid var(--line-strong);
 		border-radius: 5px;
 	}
 
-	.tick.box.on {
+	.tick.square.on {
 		border-color: var(--accent);
 		background: var(--accent);
 		color: var(--accent-ink);
@@ -2242,7 +2329,9 @@
 			margin-bottom: 0;
 			border: 1px solid var(--line-strong);
 			border-radius: calc(var(--radius-btn) + 6px);
-			background: var(--bg-bar);
+			/* Nearly solid: the tab bar's frost let posters show through
+			   what was typed, in a light theme most of all. */
+			background: color-mix(in srgb, var(--bg-float) 94%, transparent);
 			-webkit-backdrop-filter: var(--frost);
 			backdrop-filter: var(--frost);
 			box-shadow:

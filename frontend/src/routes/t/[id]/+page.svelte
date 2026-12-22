@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { NAME } from '#lib/brand';
 	import { goto, pushState } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -25,6 +26,8 @@
 	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
 	import PartsStrip from '#lib/components/PartsStrip.svelte';
 	import VolumeShelves from '#lib/components/VolumeShelves.svelte';
+	import ComicIssues from '#lib/components/ComicIssues.svelte';
+	import ComicUniverse from '#lib/components/ComicUniverse.svelte';
 	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { inFranchise, inOrder, partsAround, sourceRef } from '#lib/watch-order';
@@ -46,15 +49,16 @@
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { sameTitle, titleHref, titleKey } from '#lib/titles';
+	import { sameTitle, titleHref, titleKey, type TitleRef } from '#lib/titles';
 	import { contextMenu, showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
-	import { nextEntry } from '#lib/menus';
+	import { nextEntry, nextVolume } from '#lib/menus';
 	import { seenIt } from '#lib/add';
 	import { cameFromInside } from '#lib/came.svelte';
 	import { uniqueBy } from '#lib/unique';
 	import { whenWatched } from '#lib/when.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { recommendTitle } from '#lib/recommend';
+	import { session } from '#lib/session.svelte';
 	import { watchedFilmWith, watchShowWith, withLine } from '#lib/together';
 	import type {
 		Companion,
@@ -65,10 +69,18 @@
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
-	import { isReading, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
+	import { byPage, isReading, KIND_LABEL, STATUS_ICON, statusLabel, StepWord } from '#lib/types';
 	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
+	/** AniList's names for the parts of a split season, from the watch order the page carries. */
+	const partNames = $derived(
+		Object.fromEntries(
+			(detail?.watch_order?.franchise?.entries ?? [])
+				.filter((e) => e.anilist_id !== null && e.anilist_id !== undefined)
+				.map((e) => [e.anilist_id as number, e.name])
+		) as Record<number, string>
+	);
 	/** Who this show is being watched with now: a quiet line once anyone is. */
 	let companions = $state<Companion[]>([]);
 	let loading = $state(true);
@@ -118,7 +130,7 @@
 
 	let token = 0;
 
-	const NOT_ON_TMDB = {
+	const NOT_HERE = {
 		title: "This title isn't here",
 		hint: 'The link may be wrong, or the title has been removed.'
 	};
@@ -126,7 +138,7 @@
 	async function load(id: number | null) {
 		const mine = ++token;
 		if (id === null) {
-			error = { missing: true, heading: 'Not found', ...NOT_ON_TMDB };
+			error = { missing: true, heading: 'Not found', ...NOT_HERE };
 			detail = null;
 			loading = false;
 			return;
@@ -169,7 +181,7 @@
 				});
 		} catch (e) {
 			if (mine !== token) return;
-			error = failure(e, NOT_ON_TMDB);
+			error = failure(e, NOT_HERE, null);
 			detail = null;
 		} finally {
 			if (mine === token) loading = false;
@@ -271,6 +283,9 @@
 	let noting = $state(false);
 	/** The whole overview on a phone, where it starts at five lines. */
 	let overviewOpen = $state(false);
+	/** Every other screen of the story, not only the first five. */
+	/** The strips of covers opened to all of theirs, by heading. */
+	let alsoOpen = $state<Record<string, boolean>>({});
 	/** Every studio, not the first four. */
 	let allStudios = $state(false);
 	let savingNote = $state(false);
@@ -396,6 +411,13 @@
 			}
 			const state = item.tmdb_status ? PUBLISHING[item.tmdb_status] : null;
 			if (state) bits.push(state);
+		} else if (item.kind === 'comic') {
+			if (detail?.publisher) bits.push(detail.publisher);
+			if (oneBook) bits.push(detail?.series_type ?? 'One issue');
+			else if (item.episode_count)
+				bits.push(`${item.episode_count} ${volumeSeries ? 'volumes' : 'issues'}`);
+			if (item.tmdb_status && !oneBook)
+				bits.push(item.tmdb_status === 'Ended' ? 'Finished' : 'Ongoing');
 		} else if (detail?.anilist_only) bits.push('From AniList');
 		// The genres close the same quiet line rather than taking one of their
 		// own. A book's line is short, on the line of its score: its genres
@@ -403,6 +425,11 @@
 		if (item.kind !== 'book') bits.push(...item.genres.slice(0, 3));
 		return [...new Set(bits)];
 	});
+
+	/** A comic that is a series of books (Tintin), not of issues. */
+	const volumeSeries = $derived(!!detail?.external?.hardcover_series?.length);
+	/** A graphic novel, or a comic of one issue: read or not, nothing to count. */
+	const oneBook = $derived(item?.kind === 'comic' && item.episode_count === 1);
 
 	/** A manga's state, in a reader's words rather than TMDB's for a show. */
 	const PUBLISHING: Record<string, string> = {
@@ -485,6 +512,21 @@
 		if (item.kind === 'movie' && item.runtime) {
 			extra.push({ label: 'Runtime', value: runtime(item.runtime) });
 		}
+		if (item.kind === 'comic') {
+			if (item.pages) extra.push({ label: 'Pages', value: item.pages.toLocaleString() });
+			if (item.episode_count && !oneBook) {
+				extra.push({
+					label: volumeSeries ? 'Volumes' : 'Issues',
+					value: String(item.episode_count)
+				});
+			}
+			if (detail?.imprint) extra.push({ label: 'Imprint', value: detail.imprint });
+			if (detail?.series_type && !volumeSeries)
+				extra.push({ label: 'Format', value: detail.series_type });
+			if (item.genres.length) {
+				extra.push({ label: 'Genres', value: item.genres.slice(0, 3).join(', ') });
+			}
+		}
 		if (item.kind === 'book') {
 			if (item.pages) {
 				extra.push({ label: 'Pages', value: item.pages.toLocaleString() });
@@ -504,13 +546,15 @@
 				links: makers.map((c) => ({ name: c.name, href: `/person/${c.id}` }))
 			});
 		}
-		const writers = item.kind === 'book' ? (detail?.authors ?? []).slice(0, 3) : [];
+		const writers =
+			item.kind === 'book' || item.kind === 'comic' ? (detail?.authors ?? []).slice(0, 3) : [];
 		if (writers.length) {
+			const comic = item.kind === 'comic';
 			rows.unshift({
-				label: writers.length === 1 ? 'Author' : 'Authors',
+				label: comic ? 'Made by' : writers.length === 1 ? 'Author' : 'Authors',
 				links: writers.map((name) => ({
 					name,
-					href: `/search?q=${encodeURIComponent(name)}&type=books`
+					href: `/search?q=${encodeURIComponent(name)}&type=${comic ? 'comics' : 'books'}`
 				}))
 			});
 		}
@@ -551,6 +595,14 @@
 		seen.observe(node);
 		return { destroy: () => seen.disconnect() };
 	}
+	/**
+	 * What a trailer's frame may use. Firefox supports none of these names in
+	 * `allow` and warns about each one on every title, while Chromium needs
+	 * autoplay to start a trailer with sound: Firefox gets no list, which
+	 * changes nothing there.
+	 */
+	const firefox = /firefox/i.test(navigator.userAgent);
+	const frameAllow = (list: string) => (firefox ? undefined : list);
 	const trailers = $derived(uniqueBy(detail?.trailers ?? [], (t) => t.key));
 	/** More like this never lists the title's own franchise: the watch order has it. */
 	const recommendations = $derived(
@@ -633,6 +685,16 @@
 		}
 	}
 
+	/**
+	 * Share is telling someone here about it: the people picker. A visitor,
+	 * who has nobody to tell, gets the system's share sheet or the link.
+	 */
+	function shareIt() {
+		if (!item) return;
+		if (session.authenticated) return void recommendTitle(item);
+		void share();
+	}
+
 	/** The system's own share sheet where there is one, else the link is copied. */
 	async function share() {
 		if (!item) return;
@@ -643,6 +705,18 @@
 		} catch (e) {
 			// Closed without choosing is not a failure; anything else falls back.
 			if (!(e instanceof DOMException && e.name === 'AbortError')) await copyLink();
+		}
+	}
+
+	/** An anime's seasons as AniList splits them are known only with its watch
+	 *  order: a title opened for the first time gets both a moment later. */
+	async function readParts(id: number) {
+		try {
+			const fresh = await api.title(id);
+			if (detail?.item.id !== id) return;
+			detail = { ...detail, season_parts: fresh.season_parts, ratings: fresh.ratings };
+		} catch {
+			// They are there on the next open.
 		}
 	}
 
@@ -683,17 +757,31 @@
 		}
 		const up = detail?.next_up;
 		const entry = nextEntry(
-			{ id: t.id, name: t.name, kind: t.kind, status: t.entry.status },
+			{
+				id: t.id,
+				name: t.name,
+				kind: t.kind,
+				status: t.entry.status,
+				episode_count: t.episode_count,
+				pages: t.pages,
+				volume: t.volume
+			},
 			{ next: up ? { ...up, aired: isOut(up) } : null, watched: t.watched_episodes },
 			reloadAfterTick
 		);
 		const run = entry?.run;
 		if (!run) return null;
-		const label = isReading(t.kind)
-			? `Chapter ${t.watched_episodes + 1} read`
-			: up
-				? `${episodeCode(up.season_number, up.episode_number)} watched`
-				: 'Watched';
+		const label = oneBook
+			? 'Read it'
+			: byPage(t)
+				? 'Update page'
+				: isReading(t.kind)
+					? nextVolume(t)
+						? `Volume ${nextVolume(t)} read`
+						: `${volumeSeries ? 'Volume' : StepWord(t.kind)} ${t.watched_episodes + 1} read`
+					: up
+						? `${episodeCode(up.season_number, up.episode_number)} watched`
+						: 'Watched';
 		return { label, run };
 	});
 
@@ -717,17 +805,21 @@
 			watchOrder = null;
 		}
 		lastOrderKey = key;
+		let waited = false;
 		return watchOrderOf(id, (order) => {
-			if (pageId === id) watchOrder = order;
+			if (pageId !== id) return;
+			watchOrder = order;
+			if (order.pending) waited = true;
+			else if (waited && untrack(() => detail?.item.kind) === 'tv') void readParts(id);
 		});
 	});
 	const franchise = $derived(watchOrder?.franchise ?? null);
 	const orderOpen = $derived(!!page.state.watchOrder && !!franchise);
 	/**
 	 * A title with a part before or after it says so under its buttons
-	 * (`PartsStrip`). On a chain that strip is the card's three entries, so
-	 * the card under the synopsis is left out; a universe keeps its card,
-	 * which lists more than the nearest two.
+	 * (`PartsStrip`), and that strip is the page's one watch order: its
+	 * Whole order opens the rest. The card under the synopsis is only for a
+	 * title the strip has nothing to say about (an extra, a title alone).
 	 */
 	const hasParts = $derived(!!franchise && !!partsAround(franchise));
 	/** The whole order is its own chunk, fetched when it is first opened. */
@@ -769,6 +861,8 @@
 		...episodeOrders.map((o) => ({ value: o.id, label: o.name, hint: o.kind }))
 	]);
 
+	/** Covers of a story's other screens drawn before "All N". */
+	const ALSO_SHOWN = 5;
 	/** "Related: Fargo (1996)": linked, never in the order. */
 	const RELATION_WORD: Record<string, string> = {
 		'based-on': 'Based on',
@@ -817,7 +911,75 @@
 		item && isReading(item.kind) ? uniqueBy(adaptations?.adapted_as ?? [], titleKey) : []
 	);
 
+	/** One line of covers to a tie, each headed by what ties them: the title a
+	 *  remake is of, the manga a show is from, what a book was made into. */
+	const tiedCovers = $derived.by(() => {
+		const groups: { heading: string; list: Tied[]; menu?: (other: Tied) => MenuSource }[] = [];
+		const put = (heading: string, one: Tied, menu?: (other: Tied) => MenuSource) => {
+			const group = groups.find((g) => g.heading === heading);
+			if (group) group.list.push(one);
+			else groups.push({ heading, list: [one], menu });
+		};
+		// "Not an adaptation", for a pair that is wrong.
+		const fix = (other: Tied) => adaptationMenu(other as SearchItem);
+		for (const r of relatedScreens) {
+			put(RELATION_WORD[r.relation] ?? 'Related', r);
+		}
+		for (const b of basedOn) put(`Based on the ${stem(b.kind)}`, b, fix);
+		for (const o of onScreen) put(`Made from this ${stem(item?.kind)}`, o, fix);
+		return groups;
+	});
+	/** A title as a strip of covers draws it. */
+	type Tied = TitleRef &
+		Pick<SearchItem, 'kind' | 'name' | 'poster_path' | 'year'> & {
+			in_library?: SearchItem['in_library'];
+		};
+	const stem = (kind: string | undefined) => (kind === 'manga' || kind === 'comic' ? kind : 'book');
+
 	let shelfPicker = $state<AddToShelf | undefined>();
+
+	/**
+	 * The title's buttons stay on one line. The shelf, Share and the note are
+	 * drawn while there is room, in that order, and are in the "…" menu
+	 * otherwise; what else the row holds ("S18E802 watched", a score) decides.
+	 */
+	const SPARE_ICON = 60; // An icon and the gap beside it.
+	let actionsBox = $state<HTMLElement>();
+	let actionsWidth = $state(0);
+	let taken = $state(Infinity);
+	const spare = $derived(
+		item && isReading(item.kind)
+			? (['shelf', 'note'] as const)
+			: (['shelf', 'share', 'note'] as const)
+	);
+	function roomFor(button: 'shelf' | 'share' | 'note'): boolean {
+		const place = (spare as readonly string[]).indexOf(button);
+		return place >= 0 && taken + (place + 1) * SPARE_ICON <= actionsWidth;
+	}
+	$effect(() => {
+		const row = actionsBox?.querySelector('.track');
+		if (!row) return;
+		const measure = () => {
+			const kept = [...row.children].filter(
+				(el) => !el.matches('.add, .note-button, .share-button')
+			);
+			taken = kept.reduce((sum, el) => sum + (el as HTMLElement).offsetWidth + 10, -10);
+		};
+		// A button that changes its words or its width, or comes and goes.
+		const sizes = new ResizeObserver(measure);
+		const watch = () => {
+			sizes.disconnect();
+			for (const el of row.children) sizes.observe(el);
+			measure();
+		};
+		const kids = new MutationObserver(watch);
+		kids.observe(row, { childList: true });
+		watch();
+		return () => {
+			sizes.disconnect();
+			kids.disconnect();
+		};
+	});
 
 	/** What the "…" offers besides the library's own lines, read as it opens. */
 	function moreItems(): MenuEntry[] {
@@ -851,32 +1013,37 @@
 			out.push({
 				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
 				icon: 'users',
-				run: sayWith
+				run: () => void sayWith()
 			});
 		}
 		if (filmDay && reachable.together) {
 			out.push({
 				label: companions.length ? 'Who you watched it with…' : 'Watched with…',
 				icon: 'users',
-				run: sayWith
+				run: () => void sayWith()
 			});
 		}
-		if (reachable.recommend) {
-			out.push({ label: 'Recommend', icon: 'share', run: () => recommendTitle(t) });
+		if (session.authenticated) {
+			out.push({ label: 'Recommend to…', icon: 'share', run: () => void recommendTitle(t) });
 		}
-		// A phone draws no shelf or note button: they are lines here.
-		if (phone.current) {
+		// The buttons there was no room for are lines here: on a phone both.
+		if (phone.current || !roomFor('shelf')) {
 			out.push({
 				label: 'Add to shelf',
 				icon: 'bookmark',
 				// After the menu's own click has finished closing things.
 				run: () => void setTimeout(() => shelfPicker?.show(), 0)
 			});
+		}
+		if (phone.current || !roomFor('note')) {
 			out.push({
 				label: savedNote ? 'Edit your note' : 'Add a note',
 				icon: 'pencil',
 				run: () => void setTimeout(openNote, 0)
 			});
+		}
+		if (typeof navigator.share === 'function') {
+			out.push({ label: 'Share elsewhere…', icon: 'external', run: share });
 		}
 		out.push({ label: 'Copy link', icon: 'link', run: copyLink });
 		return out;
@@ -1402,86 +1569,61 @@
 	</span>
 {/snippet}
 
-<!-- A title this one is tied to, as a row: its cover, what ties them in small
-     capitals, its name and a line of what it is. A right-click, or a hold,
-     opens `menu` where there is one ("Not an adaptation"). -->
-{#snippet linkRow(
-	href: string | null,
-	cover: string | null,
-	tie: string | null,
-	name: string,
-	sub: string,
-	menu?: MenuSource
-)}
-	<svelte:element
-		this={href ? 'a' : 'div'}
-		class="link-row"
-		href={href ?? undefined}
-		use:contextMenu={menu}
-	>
-		<span class="link-cover">
-			{#if cover}<img src={img(cover, 'w92')} alt="" loading="lazy" />{/if}
-		</span>
-		<span class="link-words">
-			{#if tie}<span class="tie">{tie}</span>{/if}
-			<strong>{name}</strong>
-			{#if sub}<span class="sub">{sub}</span>{/if}
-		</span>
-		{#if href}<Icon name="chevron-right" size={16} />{/if}
-	</svelte:element>
-{/snippet}
-
 <!-- Linked, never ordered: a remake's original, the film a series came
      from, the book a film was made from. -->
 {#snippet relatedRows()}
-	{#each relatedScreens as r (r.kind + r.tmdb_id)}
-		{@render linkRow(
-			titleHref({ id: r.id, kind: r.kind, tmdb_id: r.tmdb_id }),
-			r.poster_path,
-			RELATION_WORD[r.relation] ?? 'Related',
-			r.name,
-			[KIND_LABEL[r.kind], r.year].filter(Boolean).join(' · ')
-		)}
+	{#each tiedCovers as group (group.heading)}
+		{@render screenCovers(group.list, group.heading, group.menu)}
 	{/each}
-	{#each basedOn as b (titleKey(b))}
-		{@render linkRow(
-			titleHref(b),
-			b.poster_path,
-			`Based on the ${b.kind === 'manga' ? 'manga' : 'book'}`,
-			b.name,
-			[b.authors?.[0], b.year].filter(Boolean).join(' · '),
-			adaptationMenu(b)
-		)}
-	{/each}
-	{#each alsoMade as a (titleKey(a))}
-		{@render linkRow(
-			titleHref(a),
-			a.poster_path,
-			'Also adapted as',
-			a.name,
-			[KIND_LABEL[a.kind], a.year].filter(Boolean).join(' · ')
-		)}
-	{/each}
+	{#if alsoMade.length}{@render screenCovers(alsoMade, 'Also made from it')}{/if}
 {/snippet}
 
-<!-- The films and shows made from something read. -->
-{#snippet madeRows()}
-	{#each onScreen as other (titleKey(other))}
-		{@render linkRow(
-			titleHref(other),
-			other.poster_path,
-			null,
-			other.name,
-			[
-				KIND_LABEL[other.kind],
-				other.year,
-				other.in_library ? statusLabel(other.in_library, other.kind) : null
-			]
-				.filter(Boolean)
-				.join(' · '),
-			adaptationMenu(other)
-		)}
-	{/each}
+<!-- The titles one tie joins (the manga it is from, what was made from it) as
+     small covers, five across, each named on hover, on every title alike. -->
+{#snippet screenCovers(list: Tied[], heading: string, menu?: (other: Tied) => MenuSource)}
+	{#if list.length}
+		<div class="also">
+			<div class="also-head">
+				<span class="tie" id={`tie-${heading.replace(/\W+/g, '-')}`}>{heading}</span>
+				{#if list.length > ALSO_SHOWN}
+					<button class="see-all hit" onclick={() => (alsoOpen[heading] = !alsoOpen[heading])}>
+						{alsoOpen[heading] ? 'Fewer' : `All ${list.length}`}
+					</button>
+				{/if}
+			</div>
+			<ul class="also-covers" aria-labelledby={`tie-${heading.replace(/\W+/g, '-')}`}>
+				{#each alsoOpen[heading] ? list : list.slice(0, ALSO_SHOWN) as a (titleKey(a))}
+					{@const what = [
+						a.name,
+						KIND_LABEL[a.kind],
+						a.year,
+						a.in_library ? statusLabel(a.in_library, a.kind) : null
+					]
+						.filter(Boolean)
+						.join(' · ')}
+					<li>
+						<svelte:element
+							this={titleHref(a) ? 'a' : 'span'}
+							class="also-one"
+							href={titleHref(a) ?? undefined}
+							title={what}
+							aria-label={what}
+							use:contextMenu={menu?.(a)}
+						>
+							<span class="also-cover">
+								{#if a.poster_path}
+									<img src={img(a.poster_path, 'w92')} alt="" loading="lazy" />
+								{:else}
+									<span class="also-name">{a.name}</span>
+								{/if}
+							</span>
+							<span class="also-year">{a.year ?? KIND_LABEL[a.kind]}</span>
+						</svelte:element>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 {/snippet}
 
 <!-- The panel of facts: beside the name on a computer, down the page on a
@@ -1533,7 +1675,7 @@
 						: ''}
 				</h2>
 				<a class="see-all hit" href="/search?q={encodeURIComponent(series.name)}&type=books"
-					>Series</a
+					>See all</a
 				>
 			</div>
 			<ul class="series-books">
@@ -1580,7 +1722,7 @@
 		</Empty>
 	</div>
 {:else if detail && item}
-	{@const tied = relatedScreens.length + basedOn.length + alsoMade.length > 0}
+	{@const tied = relatedScreens.length + basedOn.length + alsoMade.length + onScreen.length > 0}
 	<article
 		class="title-page"
 		class:tinted={!!accent}
@@ -1625,7 +1767,7 @@
 						title="Trailer"
 						tabindex="-1"
 						referrerpolicy="strict-origin-when-cross-origin"
-						allow="autoplay; encrypted-media"
+						allow={frameAllow('autoplay; encrypted-media')}
 					></iframe>
 				</div>
 			{/if}
@@ -1639,7 +1781,7 @@
 					</a>
 					<span class="hero-top-end">
 						{#if !isReading(item.kind)}
-							<button class="btn icon over" title="Share" aria-label="Share" onclick={share}>
+							<button class="btn icon over" title="Share" aria-label="Share" onclick={shareIt}>
 								<Icon name="share" size={20} />
 							</button>
 						{/if}
@@ -1687,13 +1829,15 @@
 						<h1>{item.name}</h1>
 
 						{#if detail.authors?.length}
-							<!-- A book's authors have no page here: a name opens their books. -->
+							<!-- A writer has no page here: a name opens their books, or their comics. -->
 							{@const writers = detail.authors.slice(0, 3)}
 							<p class="byline">
 								{#each writers as name, i (name)}{#if i > 0}{i === writers.length - 1
 											? ' and '
-											: ', '}{/if}<a href="/search?q={encodeURIComponent(name)}&type=books"
-										>{name}</a
+											: ', '}{/if}<a
+										href="/search?q={encodeURIComponent(name)}&type={item.kind === 'comic'
+											? 'comics'
+											: 'books'}">{name}</a
 									>{/each}
 							</p>
 						{:else if authors.length}
@@ -1750,7 +1894,9 @@
 					</div>
 
 					{#if isReading(item.kind) && item.entry}
-						<div class="reading"><ChapterCount {item} onchange={updateItem} /></div>
+						<div class="reading" class:none={oneBook}>
+							<ChapterCount {item} onchange={updateItem} />
+						</div>
 					{:else if item.total_episodes > 0 && item.entry}
 						<a class="card progress-card" href="#seasons">
 							<span class="progress-words">
@@ -1778,7 +1924,13 @@
 					{#if !phone.current}
 						<!-- What to do with it: the filled button, the status, then icons;
 						     everything else, Remove last, behind the "…". -->
-						<div class="actions">
+						<div
+							class="actions"
+							class:tight={actionsWidth < 560}
+							class:tighter={actionsWidth < 540}
+							bind:this={actionsBox}
+							bind:clientWidth={actionsWidth}
+						>
 							<TrackControls
 								{item}
 								onchange={updateItem}
@@ -1789,15 +1941,27 @@
 								more={moreItems}
 								next={nextStep}
 							>
-								<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
-								{@render noteButton()}
-								{#if !isReading(item.kind)}
-									<button class="btn icon" title="Share" aria-label="Share" onclick={share}>
+								{#if roomFor('shelf')}
+									<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
+								{/if}
+								{#if roomFor('note')}{@render noteButton()}{/if}
+								{#if roomFor('share')}
+									<button
+										class="btn icon share-button"
+										title="Share"
+										aria-label="Share"
+										onclick={shareIt}
+									>
 										<Icon name="share" size={20} />
 									</button>
 								{/if}
 							</TrackControls>
 						</div>
+						{#if !roomFor('shelf')}
+							<div class="shelf-holder">
+								<AddToShelf bind:this={shelfPicker} titleId={item.id} name={item.name} />
+							</div>
+						{/if}
 					{:else}
 						<!-- Not drawn on a phone, but there: the "…" opens its list. -->
 						<div class="shelf-holder">
@@ -1868,25 +2032,11 @@
 						<!-- A phone has no panel beside the name: each tie is a card. -->
 						<section class="ties" aria-label="Related">{@render relatedRows()}</section>
 					{/if}
-					{#if phone.current && onScreen.length}
-						<section class="ties" aria-labelledby="made-title-phone">
-							<h2 id="made-title-phone">
-								Made from this {item.kind === 'manga' ? 'manga' : 'book'}
-							</h2>
-							{@render madeRows()}
-						</section>
-					{/if}
 				</div>
 
-				{#if !phone.current && (infoRows.length || links.length || tied || onScreen.length)}
+				{#if !phone.current && (infoRows.length || links.length || tied)}
 					<div class="side">
-						{#if infoRows.length || links.length || tied}{@render information(true)}{/if}
-						{#if onScreen.length}
-							<section class="card info" aria-labelledby="made-title">
-								<h2 id="made-title">Made from this {item.kind === 'manga' ? 'manga' : 'book'}</h2>
-								{@render madeRows()}
-							</section>
-						{/if}
+						{@render information(true)}
 					</div>
 				{/if}
 			</div>
@@ -1898,11 +2048,14 @@
 			{#if !(phone.current && isBook)}{@render seriesRow()}{/if}
 
 			{#if item.kind === 'manga'}
-				<VolumeShelves titleId={item.id} />
+				<VolumeShelves {item} onchange={updateItem} />
+			{:else if item.kind === 'comic'}
+				<ComicIssues {item} onchange={updateItem} />
+				<ComicUniverse titleId={item.id} />
 			{/if}
 
 			<Later>
-				{#if franchise && !(hasParts && franchise.shape === 'chain')}
+				{#if franchise && !hasParts}
 					<WatchOrderCard {franchise} onopen={openOrder} />
 				{/if}
 
@@ -1985,6 +2138,7 @@
 							<EpisodeBoard
 								titleId={item.id}
 								version={seasonsVersion * 100_000 + item.watched_episodes}
+								parts={detail.season_parts ?? []}
 							/>
 							{#key `${item.id}-${seasonsVersion}`}
 								<SeasonList
@@ -1994,6 +2148,10 @@
 									seasons={detail.seasons}
 									ratings={detail.ratings ?? []}
 									initialSeason={detail.next_up?.season_number ?? null}
+									initialEpisode={detail.next_up?.episode_number ?? null}
+									parts={detail.season_parts ?? []}
+									{partNames}
+									showName={item.name}
 									onprogress={refreshAfterEpisodes}
 								/>
 							{/key}
@@ -2118,7 +2276,9 @@
 											src="https://www.youtube-nocookie.com/embed/{playing.key}?autoplay=1&enablejsapi=1"
 											title={playing.name}
 											referrerpolicy="strict-origin-when-cross-origin"
-											allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+											allow={frameAllow(
+												'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture'
+											)}
 											allowfullscreen
 										></iframe>
 									{/key}
@@ -2754,6 +2914,31 @@
 		font-size: 0.9375rem;
 	}
 
+	/* A narrower column (a laptop's) draws the same row a little tighter, so
+	   it stays on one line. */
+	.actions.tight :global(.track) {
+		gap: 8px;
+	}
+
+	.actions.tight :global(.btn.large:not(.icon)),
+	.actions.tight :global(.select .trigger) {
+		min-width: 0;
+		padding: 0 14px;
+	}
+
+	.actions.tighter :global(.track) {
+		gap: 6px;
+	}
+
+	.actions.tighter :global(.btn.large:not(.icon)),
+	.actions.tighter :global(.select .trigger) {
+		padding: 0 11px;
+	}
+
+	.actions.tighter :global(.btn.icon) {
+		width: 42px;
+	}
+
 	/* The shelf button is its icon at every size; its name is its label. */
 	.actions :global(.add .btn .label) {
 		display: none;
@@ -2943,38 +3128,105 @@
 		text-underline-offset: 3px;
 	}
 
-	.link-row {
+	/* Each title this one is tied to is a card of its own: under the words,
+	   as many across as the column holds. */
+	/* A book on its own has no way through to show. */
+	.reading.none {
+		display: none;
+	}
+
+	.ties {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+		gap: 10px;
+	}
+
+	.also {
+		display: grid;
+		gap: 8px;
+		padding: 10px 0 4px;
+	}
+
+	.also-head {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
+		justify-content: space-between;
 		gap: 12px;
-		min-width: 0;
-		padding: 8px 0;
+	}
+
+	.also-head .see-all {
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	/* Five across at most 84 px each: where the panel runs the page's
+	   width, covers the width of a fifth of it were posters. */
+	.also-covers {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 84px));
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.also-one {
+		display: grid;
+		gap: 5px;
 		color: inherit;
 		text-decoration: none;
 	}
 
-	.link-cover {
-		flex: none;
-		width: 40px;
-		height: 60px;
-		border-radius: 4px;
+	.also-cover {
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 2 / 3;
+		border-radius: 6px;
 		overflow: hidden;
 		background: var(--bg-elev-2);
+		box-shadow: 0 0 0 1px var(--line);
+		transition:
+			transform var(--fast) var(--ease),
+			box-shadow var(--fast) var(--ease);
 	}
 
-	.link-cover img {
-		display: block;
+	a.also-one:hover .also-cover,
+	a.also-one:focus-visible .also-cover {
+		transform: translateY(-2px);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.also-cover img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 	}
 
-	.link-words {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
+	.also-name {
+		padding: 4px;
+		font-size: 0.625rem;
+		line-height: 1.2;
+		text-align: center;
+		color: var(--text-dim);
+		overflow-wrap: anywhere;
+	}
+
+	.also-year {
+		font-size: 0.75rem;
+		text-align: center;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* A phone draws each tie as a card; the strip is one card, the screen's width. */
+	.ties .also {
+		grid-column: 1 / -1;
+		padding: 12px 14px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+		box-shadow: var(--lift);
 	}
 
 	.tie {
@@ -2983,26 +3235,6 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		color: var(--text-faint);
-	}
-
-	.link-words strong {
-		font-size: 0.9375rem;
-		font-weight: 600;
-		line-height: 1.25;
-	}
-
-	.sub {
-		font-size: 0.75rem;
-		color: var(--text-faint);
-	}
-
-	.link-row > :global(svg) {
-		flex: none;
-		color: var(--text-faint);
-	}
-
-	a.link-row:hover strong {
-		color: var(--accent-tint);
 	}
 
 	.info :global(.scores) {
@@ -3405,14 +3637,14 @@
 		white-space: nowrap;
 	}
 
-	/* Phones clamp a long overview (below); a computer shows it whole. */
+	/* A description cut short (six lines, three on a phone) opens in full. */
 	.more-text {
-		display: none;
+		display: inline-block;
 		margin-top: 6px;
 		padding: 0;
 		border: none;
 		background: none;
-		color: var(--text);
+		color: var(--accent-tint);
 		font: inherit;
 		font-size: 0.9rem;
 		font-weight: 600;
@@ -3970,36 +4202,6 @@
 			padding: 14px 16px;
 		}
 
-		/* Each title this one is tied to is a card of its own here. */
-		.ties {
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-		}
-
-		.ties h2 {
-			font-size: 1.125rem;
-			font-weight: 700;
-		}
-
-		.ties .link-row {
-			min-height: 76px;
-			padding: 0 14px 0 10px;
-			border: 1px solid var(--line);
-			border-radius: 18px;
-			background: var(--bg-elev);
-		}
-
-		.ties .link-cover {
-			width: 38px;
-			height: 56px;
-			border-radius: 6px;
-		}
-
-		.ties .sub {
-			color: var(--text-dim);
-		}
-
 		/* A book: the cover in the middle of the screen, its name under it. */
 		.hero.book {
 			padding-top: calc(48px + env(safe-area-inset-top));
@@ -4035,6 +4237,12 @@
 
 		.hero.book .meta-flow {
 			justify-content: center;
+		}
+
+		/* Who keeps it starts the second line, which in the middle of the
+		   screen has no edge to cut its dot off. */
+		.hero.book .meta-flow > :global(.count:not(.count ~ .count))::before {
+			content: none;
 		}
 
 		.book-light {

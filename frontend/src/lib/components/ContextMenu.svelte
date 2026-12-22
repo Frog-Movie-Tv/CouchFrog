@@ -204,6 +204,8 @@
 		const go = (i: number) => list[(i + list.length) % list.length]?.focus();
 		switch (e.key) {
 			case 'Escape':
+				// Only the menu: a dialog under it (the watch order) stays.
+				e.stopPropagation();
 				if (flyout) closeFlyout()?.focus();
 				else menu.close();
 				break;
@@ -338,23 +340,29 @@
 		onpointerenter={top ? (e) => hover(e, entry) : undefined}
 		onclick={(e) => pick(entry, top ? e.currentTarget : undefined)}
 	>
-		<span class="ic" style:color={entry.checked ? undefined : entry.tone}>
-			{#if entry.checked}<Icon name="check" size={16} />{:else if entry.icon}<Icon
-					name={entry.icon}
-					size={16}
-				/>{/if}
-		</span>
+		{#if entry.icon}
+			<!-- A status keeps its icon, on a tile of its colour; the one chosen
+			     is ticked at the end of its row. -->
+			<span class="ic" class:tile={!!entry.tone} style:--tone={entry.tone}>
+				<Icon name={entry.icon} size={15} />
+			</span>
+		{:else if entry.checked !== undefined}
+			<span class="ic"></span>
+		{/if}
 		<span class="label">{entry.label}</span>
+		{#if entry.checked}<span class="tick"><Icon name="check" size={14} /></span>{/if}
 		{#if entry.key && !stacked}<kbd class="key">{entry.key}</kbd>{/if}
 		{#if entry.children}<span class="more"><Icon name="chevron-right" size={15} /></span>{/if}
 	</button>
 {/snippet}
 
 <style>
+	/* Over every sheet and dialog: a menu opens from inside them too (the
+	   watch order's +, a picker's row). */
 	.catch {
 		position: fixed;
 		inset: 0;
-		z-index: 80;
+		z-index: var(--layer-popup-scrim);
 	}
 
 	/* A phone's page dims a little under a menu, so the menu reads as the
@@ -372,18 +380,18 @@
 
 	.menu {
 		position: fixed;
-		z-index: 81;
-		min-width: 230px;
-		max-width: min(320px, calc(100vw - 16px));
+		z-index: var(--layer-popup);
+		min-width: 216px;
+		max-width: min(300px, calc(100vw - 16px));
 		max-height: calc(100dvh - 16px);
 		overflow-y: auto;
-		padding: 6px;
-		border-radius: var(--radius);
+		padding: var(--pop-pad);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		border: 1px solid var(--line-strong);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		outline: none;
 		/* Grows out of where it was asked for. */
 		transform-origin: top left;
@@ -391,14 +399,16 @@
 	}
 
 	.flyout {
-		z-index: 82;
-		min-width: 200px;
+		z-index: calc(var(--layer-popup) + 1);
+		min-width: 196px;
 	}
 
 	.title {
-		padding: 8px 12px 6px;
-		font-size: 0.78rem;
+		padding: 7px 9px 5px;
+		font-size: 0.68rem;
 		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
 		color: var(--text-faint);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -410,13 +420,13 @@
 		align-items: center;
 		gap: 10px;
 		width: 100%;
-		min-height: 38px;
-		padding: 8px 10px;
+		min-height: 34px;
+		padding: 6px 9px;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text);
-		font-size: 0.9rem;
+		font-size: 0.875rem;
 		text-align: left;
 		cursor: pointer;
 	}
@@ -443,15 +453,31 @@
 
 	.ic {
 		flex: none;
-		width: 18px;
+		width: 22px;
+		height: 22px;
 		display: grid;
 		place-items: center;
 		color: var(--text-dim);
 	}
 
-	.item[aria-checked='true'] .ic,
+	.ic.tile {
+		border-radius: var(--pop-row-radius);
+		color: var(--tone);
+		background: color-mix(in srgb, var(--tone) 16%, transparent);
+	}
+
 	.danger .ic {
 		color: inherit;
+	}
+
+	.item[aria-checked='true'] {
+		background: var(--bg-hover);
+	}
+
+	.tick {
+		flex: none;
+		display: grid;
+		color: var(--accent);
 	}
 
 	.label {
@@ -493,14 +519,10 @@
 	}
 
 	/* Rows a thumb can hit, in the same menu beside what was pressed. */
-	.stacked .title {
-		padding: 9px 12px 7px;
-		font-size: 0.84rem;
-	}
-
+	/* A thumb's rows: a little taller, never a sheet's worth of screen. */
 	.stacked .item {
-		min-height: 44px;
-		padding: 9px 12px;
-		font-size: 0.94rem;
+		min-height: 40px;
+		padding: 8px 10px;
+		font-size: 0.9rem;
 	}
 </style>

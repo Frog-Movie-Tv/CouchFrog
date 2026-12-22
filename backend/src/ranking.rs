@@ -60,6 +60,8 @@ const VOTES_KNOWN: f64 = 20_000.0;
 const MEMBERS_KNOWN: f64 = 300_000.0;
 /// Open Library reading logs at which a book is (Dune has 9,000).
 const READERS_KNOWN: f64 = 5_000.0;
+/// Issues that make a comic series as known as any: a long run.
+const ISSUES_KNOWN: f64 = 300.0;
 
 /// What a typed year adds to the title of that year.
 const YEAR_NAMED: f64 = 150.0;
@@ -68,9 +70,15 @@ const YEAR_NAMED: f64 = 150.0;
 const KEPT: f64 = 60.0;
 
 /// How known a result is where it comes from, 0 to `REACH_MOST`.
-fn reach(item: &SearchItem) -> f64 {
+pub fn reach(item: &SearchItem) -> f64 {
     let (count, known) = if item.kind == "book" {
         (item.popularity.unwrap_or(0.0), READERS_KNOWN)
+    } else if item.kind == "comic" && item.metron_id.is_none() {
+        // A graphic novel Hardcover lists has readers, as its books do.
+        (item.popularity.unwrap_or(0.0), READERS_KNOWN)
+    } else if item.kind == "comic" {
+        // Metron counts no readers; a long run is the better known one.
+        (item.popularity.unwrap_or(0.0), ISSUES_KNOWN)
     } else if item.tmdb_id.is_none() && item.anilist_id.is_some() {
         (item.popularity.unwrap_or(0.0), MEMBERS_KNOWN)
     } else {
@@ -106,6 +114,11 @@ fn without_article(words: &[String]) -> &[String] {
 /// subtitle.
 fn closeness_of(item: &SearchItem, typed: &[String]) -> Closeness {
     let mut close = text::closeness(&item.name, typed);
+    // A comic is named with or without its article: Metron files Neil
+    // Gaiman's series as "Sandman", which "the sandman" names exactly.
+    if item.kind == "comic" {
+        return close.min(name_closeness(&item.name, typed));
+    }
     if item.kind != "book" {
         return close;
     }
@@ -348,6 +361,23 @@ mod tests {
             poster_path: Some("/anilist/1".into()),
             ..SearchItem::default()
         }
+    }
+
+    #[test]
+    fn a_comic_is_named_with_or_without_its_article() {
+        let comic = |name: &str| SearchItem {
+            kind: "comic".into(),
+            metron_id: Some(1),
+            name: name.into(),
+            poster_path: Some("/metron/1".into()),
+            ..SearchItem::default()
+        };
+        let typed = text::words("the sandman");
+        assert_eq!(closeness_of(&comic("Sandman"), &typed), Closeness::Exact);
+        assert_eq!(
+            closeness_of(&comic("The Sandman"), &typed),
+            Closeness::Exact
+        );
     }
 
     fn order<'a>(items: &'a [SearchItem], term: &str) -> Vec<&'a str> {

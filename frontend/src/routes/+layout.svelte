@@ -20,6 +20,7 @@
 	import { install } from '#lib/install.svelte';
 	import ConfirmEmail from '#lib/components/ConfirmEmail.svelte';
 	import WhenWatched from '#lib/components/WhenWatched.svelte';
+	import PageAsk from '#lib/components/PageAsk.svelte';
 	import PeoplePicker from '#lib/components/PeoplePicker.svelte';
 	import { showCutOffText } from '#lib/cutoff';
 	import { showFrom } from '#lib/menu.svelte';
@@ -697,6 +698,7 @@
 {/if}
 <!-- A visitor's + and its "when" question too: signing in comes after the choice. -->
 <WhenWatched />
+<PageAsk />
 <ContextMenu />
 
 <Toasts />

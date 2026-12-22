@@ -52,6 +52,8 @@ pub struct AppState {
     /// Set while a search's books are being asked about their series, so
     /// two searches a second apart never ask about the same books.
     pub series_looking: Arc<std::sync::atomic::AtomicBool>,
+    /// Manga whose volumes are being read from Wikipedia (`wikipedia`).
+    pub volume_lists: Arc<crate::wikipedia::Lookups>,
     /// The status page's picture of the services Frog reads from, kept by
     /// the worker and read by `/status.json`.
     pub uptime: Arc<crate::uptime::Board>,
@@ -84,6 +86,7 @@ impl AppState {
             anilist_syncing: Arc::default(),
             book_words: Arc::default(),
             series_looking: Arc::default(),
+            volume_lists: Arc::default(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
                 .user_agent(crate::brand::USER_AGENT)

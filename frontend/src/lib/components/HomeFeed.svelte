@@ -350,12 +350,12 @@
 		<!-- Rows are only drawn once Home has its answer. -->
 	{:else if row === 'shelves'}
 		{#snippet allShelves()}<a class="see-all hit" href="/shelves">All shelves</a>{/snippet}
-		<Rail title="Your shelves" action={allShelves} width="216px">
+		<Rail title="Your shelves" action={allShelves} width="296px">
 			{#each data.shelves as shelf, i (shelf.id)}
 				<ShelfCard {shelf} index={i} menu={shelfMenu(shelf, load)} />
 			{/each}
 			<a class="new-shelf" href="/shelves?new=1">
-				<span class="plus"><Icon name="plus" size={22} /></span>
+				<span class="plus"><Icon name="plus" size={18} /></span>
 				<strong>New shelf</strong>
 			</a>
 		</Rail>
@@ -477,33 +477,40 @@
 		text-decoration: none;
 	}
 
+	/* As tall as a shelf's card beside it, the same ring drawn dashed. */
 	.new-shelf {
 		display: flex;
-		flex-direction: column;
+		align-items: center;
 		gap: 12px;
-		color: var(--text-dim);
-	}
-
-	.new-shelf .plus {
-		display: grid;
-		place-items: center;
-		aspect-ratio: 16 / 11;
-		border-radius: var(--radius);
+		height: 100%;
+		min-height: 104px;
+		padding: 0 16px;
 		border: 1.5px dashed var(--line-strong);
+		border-radius: var(--radius);
+		color: var(--text-dim);
+		text-decoration: none;
 		transition:
 			color var(--fast) var(--ease),
 			border-color var(--fast) var(--ease);
 	}
 
-	.new-shelf:hover .plus {
+	.new-shelf .plus {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--radius-btn);
+		background: var(--bg-elev-2);
+	}
+
+	.new-shelf:hover {
 		color: var(--accent);
 		border-color: var(--accent);
 	}
 
 	.new-shelf strong {
-		font-size: 0.95rem;
+		font-size: 0.9rem;
 		font-weight: 600;
-		padding: 0 2px;
 	}
 
 	/* The hero's card, before Home has its answer: 24px under the top bar,

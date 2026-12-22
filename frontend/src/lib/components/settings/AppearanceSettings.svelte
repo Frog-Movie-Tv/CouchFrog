@@ -37,7 +37,7 @@
 	}
 
 	const cardToggles = [
-		['showBadge', 'Status'],
+		['showBadge', 'Status in Search'],
 		['showRating', 'My rating'],
 		['showProgress', 'Progress bar'],
 		['showYear', 'Year']

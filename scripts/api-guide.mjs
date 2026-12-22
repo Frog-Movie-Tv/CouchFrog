@@ -149,7 +149,7 @@ function groupOf(path) {
 const QUERIES = {
   "/v1/library": [
     ["status", "watching, completed, planned, paused or dropped"],
-    ["shelf", "watch (films and shows) or read (manga and books)"],
+    ["shelf", "watch (films and shows) or read (manga, comics and books)"],
     ["kind", "movie, tv, manga or book"],
     ["genre", "one genre, by name"],
     ["q", "part of a name"],

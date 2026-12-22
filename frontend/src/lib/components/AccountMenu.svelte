@@ -16,6 +16,9 @@
 
 	let { updated = false, unread = 0 }: Props = $props();
 
+	/** Where the phone's tab bar, with its You tab, takes over. */
+	const PHONE = '(max-width: 760px)';
+
 	let open = $state(false);
 	// Back closes it on a phone, as Esc does on a computer.
 	backCloses(
@@ -73,7 +76,12 @@
 		aria-expanded={open}
 		aria-label="Account: {name}"
 		title={name}
-		onclick={() => (open = !open)}
+		onclick={() => {
+			// A phone's You tab already holds every page of your own, so the
+			// picture there goes straight to the profile.
+			if (matchMedia(PHONE).matches) void goto(mine);
+			else open = !open;
+		}}
 	>
 		<Avatar src={session.status?.avatar} {name} size={38} />
 	</button>
@@ -81,7 +89,7 @@
 	{#if open}
 		<div class="menu" role="menu" aria-label="Account" use:onScreen={false}>
 			<div class="who">
-				<Avatar src={session.status?.avatar} {name} size={44} />
+				<Avatar src={session.status?.avatar} {name} size={36} />
 				<span class="words">
 					<strong>{shown}</strong>
 					<span class="faint">@{name}</span>
@@ -130,16 +138,16 @@
 
 	.menu {
 		position: absolute;
-		z-index: 60;
+		z-index: var(--layer-popup);
 		right: 0;
 		top: calc(100% + 8px);
-		width: 300px;
+		width: 248px;
 		max-width: calc(100vw - 20px);
-		padding: 10px;
-		border-radius: var(--radius);
+		padding: var(--pop-pad);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
-		border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-		box-shadow: var(--shadow-2);
+		border: 1px solid var(--line-strong);
+		box-shadow: var(--pop-shadow);
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
@@ -150,8 +158,8 @@
 	.who {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 8px;
+		gap: 10px;
+		padding: 8px 9px;
 		min-width: 0;
 	}
 
@@ -184,10 +192,10 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		min-height: 35px;
-		padding: 0 12px;
+		min-height: 32px;
+		padding: 0 9px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--pop-row-radius);
 		background: none;
 		color: var(--text);
 		font: inherit;
@@ -231,7 +239,7 @@
 	hr {
 		width: 100%;
 		border: 0;
-		border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-		margin: 1px 0;
+		border-top: 1px solid var(--line);
+		margin: 3px 0;
 	}
 </style>

@@ -18,6 +18,7 @@
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
 	import type { ActivityItem, PersonSummary } from '#lib/types';
+	import { isReading } from '#lib/types';
 
 	// What was watched, two ways: by everyone here, or your own diary. One
 	// page, the view in the address so Back, a link and a reload keep it.
@@ -182,7 +183,7 @@
 	});
 
 	function sharedLine(s: Shared): string {
-		const verb = s.title.kind === 'manga' || s.title.kind === 'book' ? 'read' : 'watched';
+		const verb = isReading(s.title.kind) ? 'read' : 'watched';
 		return s.names.length === 1
 			? `${s.names[0]} ${verb} it`
 			: `${s.names.length} of them ${verb} it`;
@@ -418,10 +419,16 @@
 		}
 	}
 
+	/* A day is one quiet panel, its rows parted by a line. */
 	.rows {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+	}
+
+	.rows > :global(* + *) {
+		border-top: 1px solid var(--line);
 	}
 
 	/* Level with the first day, under the head's own row. */
@@ -546,8 +553,9 @@
 		}
 	}
 
-	/* A phone names the page in its header: the switch stands at the right,
-	   whose watches on a row under it, and nothing beside the feed. */
+	/* A phone names the page in its header: the switch and whose watches
+	   share one row where they fit (whose goes under it on the narrowest),
+	   and nothing stands beside the feed. */
 	@media (max-width: 760px) {
 		.page :global(.head-row h1) {
 			display: none;
@@ -556,21 +564,13 @@
 		.head-row {
 			flex-wrap: wrap;
 			justify-content: flex-end;
+			gap: 10px;
 			min-height: 0;
 			margin-bottom: 14px;
 		}
 
-		.who {
-			flex: 1 1 100%;
-			margin-left: 0;
-		}
-
 		.who > .chip {
 			min-height: 36px;
-		}
-
-		.rows {
-			gap: 10px;
 		}
 
 		.side {

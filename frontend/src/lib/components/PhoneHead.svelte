@@ -28,7 +28,7 @@
 <!-- A phone has no top bar: an inner page opens with the way back and its
      name. A computer shows the page's own heading, so this is not drawn there. -->
 <div class="phone-head">
-	<a class="btn icon over" href={back} aria-label="Back" onclick={goBack}>
+	<a class="btn icon back" href={back} aria-label="Back" onclick={goBack}>
 		<Icon name="chevron-left" size={18} />
 	</a>
 	{#if title}<h1>{title}</h1>{/if}
@@ -58,6 +58,14 @@
 			line-height: 1.25;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+		}
+
+		/* A plain page's Back: the buttons' ring at a finger's size, not the
+		   dark glass of a button over a picture. Named with its row, since
+		   app.css's .btn.icon weighs the same and can load after this. */
+		.phone-head .back {
+			width: var(--tap);
+			min-height: var(--tap);
 		}
 
 		.end {

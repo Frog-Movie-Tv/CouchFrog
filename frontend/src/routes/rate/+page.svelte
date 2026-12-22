@@ -35,7 +35,9 @@
 		type EntryRecord,
 		type LibraryItem,
 		type Status,
-		type TitleScore
+		type TitleScore,
+		byPage,
+		stepWord
 	} from '#lib/types';
 	import { whenWatched } from '#lib/when.svelte';
 
@@ -674,7 +676,8 @@
 						<p class="facts">
 							{facts(card)}{#if card.kind === 'tv' && card.total_episodes}
 								· {card.watched_episodes} of {card.total_episodes} episodes{:else if isReading(card.kind) && card.watched_episodes}
-								· {card.watched_episodes}{card.total_episodes ? ` of ${card.total_episodes}` : ''} chapters{/if}
+								· {card.watched_episodes}{card.total_episodes ? ` of ${card.total_episodes}` : ''}
+								{stepWord(card.kind, byPage(card))}s{/if}
 						</p>
 						<div class="scores">
 							{#if scores[card.id] === 'loading' && !shown(card).length}

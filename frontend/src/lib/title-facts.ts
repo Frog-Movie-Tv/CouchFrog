@@ -57,6 +57,12 @@ export function released(item: Dated): FactRow | null {
 	// Only the year a book first came out is known, never its day.
 	if (item.kind === 'book') return ['Published', (item.release_date ?? '').slice(0, 4)];
 	if (item.kind === 'manga') return ['Published', first];
+	// A comic runs from its first issue's year to its last.
+	if (item.kind === 'comic') {
+		const from = (item.release_date ?? '').slice(0, 4);
+		const to = (item.last_air_date ?? '').slice(0, 4);
+		return ['Published', to && to !== from ? `${from} to ${to}` : from];
+	}
 	const last = prettyDate(item.last_air_date);
 	if (last && last !== first && OVER.has(item.tmdb_status ?? '')) {
 		return ['Aired', `${first} to ${last}`];

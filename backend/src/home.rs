@@ -63,8 +63,11 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
               ORDER BY COALESCE(
                          (SELECT MAX(w.watched_at) FROM watch_event w
                            WHERE w.user_id = ?1 AND w.title_id = t.id AND w.undated = 0),
-                         (SELECT MAX(r.read_at) FROM chapter_read r
-                           WHERE r.user_id = ?1 AND r.title_id = t.id)) DESC,
+                         (SELECT MAX(r.read_at) FROM (
+                            SELECT read_at FROM chapter_read
+                             WHERE user_id = ?1 AND title_id = t.id
+                            UNION ALL SELECT read_at FROM volume_read
+                             WHERE user_id = ?1 AND title_id = t.id) r)) DESC,
                        l.updated_at DESC
               LIMIT 24"
         ),
@@ -84,17 +87,19 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
     // the way the Library and the Bookshelf are two halves.
     let (reading, in_flight): (Vec<UpNext>, Vec<UpNext>) = in_flight
         .into_iter()
-        .partition(|u| matches!(u.item.title.kind.as_str(), "manga" | "book"));
+        .partition(|u| matches!(u.item.title.kind.as_str(), "manga" | "book" | "comic"));
     let reading: Vec<UpNext> = reading
         .into_iter()
         .filter(|u| {
             let item = &u.item;
-            crate::release::in_progress(
-                &item.title.kind,
-                item.watched_episodes,
-                item.total_episodes,
-                u.next.is_some(),
-            )
+            // A manga read by the volume may have no chapter counted.
+            item.volume.is_some()
+                || crate::release::in_progress(
+                    &item.title.kind,
+                    item.watched_episodes,
+                    item.total_episodes,
+                    u.next.is_some(),
+                )
         })
         .collect();
 

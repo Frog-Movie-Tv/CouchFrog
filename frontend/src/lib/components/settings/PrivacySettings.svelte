@@ -93,7 +93,7 @@
 
 {#if account}
 	<div class="rows list-pane">
-		<div class="row">
+		<div class="row who-sees">
 			<span class="label">
 				<strong>Who sees your profile</strong>
 				<span class="faint">{MEANS[account.visibility]}</span>
@@ -188,6 +188,8 @@
 
 	.note {
 		margin: 10px 4px 0;
+		font-size: 0.78rem;
+		line-height: 1.45;
 	}
 
 	h3 {
@@ -212,8 +214,9 @@
 		min-width: 0;
 	}
 
+	/* On a phone the choice goes under its words; switches stay beside theirs. */
 	@media (max-width: 560px) {
-		.row:first-child {
+		.row.who-sees {
 			align-items: flex-start;
 			flex-direction: column;
 			gap: 10px;

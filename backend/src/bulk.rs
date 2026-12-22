@@ -113,6 +113,21 @@ pub async fn tick_aired(
     marking: &Marking,
     specials: &[i64],
 ) -> AppResult<()> {
+    tick_aired_in(pool, user_id, title_id, season, None, marking, specials).await
+}
+
+/// `tick_aired` within one stretch of a season's episodes, first to last:
+/// one AniList entry where AniList splits a TMDB season (Frieren's second
+/// season is TMDB's episodes 29 on).
+pub async fn tick_aired_in(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    season: Option<i64>,
+    episodes: Option<(i64, i64)>,
+    marking: &Marking,
+    specials: &[i64],
+) -> AppResult<()> {
     let mode = marking.mode();
     let chosen = marking.chosen()?;
 
@@ -132,6 +147,7 @@ pub async fn tick_aired(
           WHERE e.title_id = ?1
             AND (?5 IS NOT NULL OR e.season_number > 0)
             AND (?5 IS NULL OR e.season_number = ?5)
+            AND (?7 IS NULL OR e.episode_number BETWEEN ?7 AND ?8)
             AND ",
         crate::released!(),
         "
@@ -145,6 +161,8 @@ pub async fn tick_aired(
     .bind(chosen.as_deref())
     .bind(season)
     .bind(user_id)
+    .bind(episodes.map(|r| r.0))
+    .bind(episodes.map(|r| r.1))
     .execute(pool)
     .await?;
 
@@ -197,12 +215,17 @@ pub struct Marked {
 }
 
 /// These titles' entries whole, with their watches, episode notes and reads.
-async fn held(pool: &SqlitePool, user_id: i64, title_ids: &[i64]) -> AppResult<Vec<EntryRecord>> {
+pub async fn held(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_ids: &[i64],
+) -> AppResult<Vec<EntryRecord>> {
     let mut held = store::entry_records(pool, user_id, title_ids).await?;
     for entry in &mut held {
         (entry.watches, entry.episode_notes) =
             store::held_watches(pool, user_id, entry.title_id).await?;
         entry.reads = store::held_reads(pool, user_id, entry.title_id).await?;
+        entry.volumes = store::held_volumes(pool, user_id, entry.title_id).await?;
     }
     Ok(held)
 }
@@ -253,12 +276,14 @@ pub async fn mark_watched(
             continue;
         }
 
-        if title.kind == "manga" {
-            let (chapters,): (Option<i64>,) =
-                sqlx::query_as("SELECT episode_count FROM title WHERE id = ?")
-                    .bind(title.id)
-                    .fetch_one(pool)
-                    .await?;
+        if matches!(title.kind.as_str(), "manga" | "book" | "comic") {
+            let (chapters,): (Option<i64>,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT {} FROM title t WHERE t.id = ?",
+                catalog::READ_TOTAL
+            )))
+            .bind(title.id)
+            .fetch_one(pool)
+            .await?;
             let Some(total) = chapters.filter(|n| *n > 0) else {
                 out.skipped += 1;
                 continue;

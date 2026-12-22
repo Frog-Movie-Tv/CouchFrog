@@ -682,6 +682,90 @@ fn bare_volume(name: &str) -> Option<String> {
     (last.chars().all(|c| c.is_ascii_digit()) && !base.is_empty()).then(|| base.to_string())
 }
 
+/// Words that mark a volume's number in a printing's name, in the languages
+/// Hardcover's records come in: "One Piece, Vol. 25", "One Piece, Band 33",
+/// "One Piece n° 100", "Berserk Tome 3".
+const VOLUME_WORDS: [&str; 11] = [
+    "vol", "vols", "volume", "volumen", "band", "tome", "tomo", "n", "no", "nr", "numero",
+];
+
+/// Words that name a printing rather than the work: "Vagabond (Omnibus)",
+/// "Vagabond (VIZBIG Edition)", "One Piece Edição 3 em 1".
+const PRINTING_WORDS: [&str; 15] = [
+    "omnibus",
+    "vizbig",
+    "edition",
+    "edicao",
+    "edicion",
+    "deluxe",
+    "perfect",
+    "master",
+    "collector",
+    "collectors",
+    "3",
+    "2",
+    "in",
+    "em",
+    "1",
+];
+
+/// The work a volume of a printing belongs to: "Vagabond (Omnibus), Vol. 1"
+/// is Vagabond, "One Piece, Vol. 25: The 100 Million Berry War" is One
+/// Piece, "One Piece Edição 3 em 1, Vol. 3" is One Piece. `None` for a name
+/// with no volume's number in it. Pure.
+pub fn volume_of(name: &str) -> Option<String> {
+    let words: Vec<String> = plain(name).split(' ').map(str::to_string).collect();
+    let at = words.windows(2).position(|w| {
+        VOLUME_WORDS.contains(&w[0].as_str())
+            && w[1].chars().next().is_some_and(|c| c.is_ascii_digit())
+    })?;
+    let mut base: Vec<&str> = words[..at].iter().map(String::as_str).collect();
+    while base.last().is_some_and(|w| PRINTING_WORDS.contains(w)) {
+        base.pop();
+    }
+    (!base.is_empty()).then(|| base.join(" "))
+}
+
+/// Books that are numbered volumes of a listed comic belong to Comics:
+/// Hardcover keeps the trade paperbacks of Y: The Last Man as plain books
+/// ("Y: The Last Man, Vol. 2 Cycles"). Only volumes: a novel that shares a
+/// comic's name stays, and so does a series of novels a comic is named for
+/// (there is a Dune comic, and Herbert's Dune is in the series "Dune").
+pub fn books_without_comics(books: &mut Vec<SearchItem>, comics: &[SearchItem]) {
+    let names: Vec<String> = comics.iter().map(|c| plain(&c.name)).collect();
+    if names.is_empty() {
+        return;
+    }
+    books.retain(|b| {
+        b.in_library.is_some() || !volume_of(&b.name).is_some_and(|work| names.contains(&work))
+    });
+}
+
+/// How many times better read a graphic novel is than a printing of it that
+/// Hardcover files as a plain book.
+const PRINTING_OF: f64 = 5.0;
+
+/// Other printings of the graphic novels Hardcover has, filed as plain books:
+/// "Asterix i trøjen", "Calvin y Hobbes". By one of the same makers, its name
+/// holding the words, and read far less. A novel drawn as a comic since
+/// (Coraline) is the better read of the two and stays.
+pub fn books_without_printings(books: &mut Vec<SearchItem>, comics: &[SearchItem], term: &str) {
+    let folded =
+        |names: &[String]| -> Vec<String> { names.iter().map(|n| text::fold(n)).collect() };
+    books.retain(|b| {
+        if b.in_library.is_some()
+            || crate::ranking::names(&b.name, term) > text::Closeness::AllWords
+        {
+            return true;
+        }
+        let by = folded(&b.authors);
+        !comics.iter().any(|c| {
+            folded(&c.authors).iter().any(|a| by.contains(a))
+                && c.popularity.unwrap_or(0.0) >= PRINTING_OF * b.popularity.unwrap_or(0.0).max(1.0)
+        })
+    });
+}
+
 /// Years a book must be older than a manga of its name to be the book the
 /// manga was drawn from, not a record of the manga.
 const SOURCE_YEARS: i32 = 5;
@@ -700,6 +784,117 @@ const READ_AS_A_BOOK: f64 = 100.0;
 /// A book well older than the manga of its name is where the manga came
 /// from and stays: AniList lists a 2008 manga of The Great Gatsby, and the
 /// 1925 novel was left out of its own search for it.
+/// What follows a manga's name on a book that is the manga's own material:
+/// a printing (Berserk Max, the Kanzenban), its art book, its guide.
+const MANGA_MATERIAL: [&str; 17] = [
+    "max",
+    "light novel",
+    "kanzenban",
+    "edition",
+    "deluxe",
+    "illustration book",
+    "illustrations",
+    "artbook",
+    "art book",
+    "art works",
+    "artworks",
+    "official guide",
+    "guide book",
+    "guidebook",
+    "fanbook",
+    "databook",
+    "character book",
+];
+
+/// Whether `name` is the manga named `manga` (folded by `plain`) with one of
+/// `MANGA_MATERIAL` anywhere after it: "Berserk max", "Berserk Illustration
+/// Book", "Death Note: L change the World: Novel", "Death Note Obata Takeshi
+/// Illustrations 'Blanc Et Noir' Art Book". "Berserk: Written in Darkness",
+/// a study of it, is a book.
+fn about_the_manga(name: &str, manga: &str) -> bool {
+    let name = plain(name);
+    let Some(rest) = name.strip_prefix(manga).filter(|r| r.starts_with(' ')) else {
+        return false;
+    };
+    let rest = format!(" {} ", rest.trim());
+    rest.len() > 2
+        && MANGA_MATERIAL
+            .iter()
+            .any(|m| rest.contains(&format!(" {m} ")))
+}
+
+/// Whether a printing's work names a listed manga: the manga's own name,
+/// or the start of it. AniList lists JoJo's Bizarre Adventure by its parts
+/// ("… Part 2: Battle Tendency"), while a French volume is "Jojo's Bizarre
+/// Adventure, Tome 11". A start of one or two words ("Dune") is too loose.
+fn names_a_manga(work: &str, manga_names: &[String]) -> bool {
+    manga_names.iter().any(|m| {
+        m == work
+            || (work.split(' ').count() >= 3 && m.starts_with(&format!("{work} ")))
+            || part_of(m).is_some_and(|part| part == work)
+            || without_part(m) == work
+    })
+}
+
+/// A manga's folded name without the number of its part: "jojo s bizarre
+/// adventure part 6 stone ocean" is "jojo s bizarre adventure stone ocean",
+/// which is how a French volume names it.
+fn without_part(manga: &str) -> String {
+    let words: Vec<&str> = manga.split(' ').collect();
+    let mut out = Vec::with_capacity(words.len());
+    let mut at = 0;
+    while at < words.len() {
+        let numbered = words.get(at + 1).is_some_and(|n| {
+            n.chars().all(|c| c.is_ascii_digit()) || n.chars().all(|c| "ivx".contains(c))
+        });
+        if words[at] == "part" && numbered {
+            at += 2;
+        } else {
+            out.push(words[at]);
+            at += 1;
+        }
+    }
+    out.join(" ")
+}
+
+/// Kana, or the ideographs Japanese and Chinese share.
+fn in_cjk_script(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{ff66}'..='\u{ff9f}')
+}
+
+/// The name a part of a saga goes by on its own, from a manga's folded
+/// name: "jojo s bizarre adventure part 8 jojolion" is "jojolion".
+fn part_of(manga: &str) -> Option<&str> {
+    let words: Vec<&str> = manga.split(' ').collect();
+    let at = words.windows(2).position(|w| {
+        w[0] == "part"
+            && (w[1].chars().all(|c| c.is_ascii_digit()) || w[1].chars().all(|c| "ivx".contains(c)))
+    })?;
+    let rest = words.get(at + 2..).filter(|r| !r.is_empty())?;
+    let start = manga.len() - rest.join(" ").len();
+    Some(&manga[start..])
+}
+
+/// Whether a book's name is a listed saga part's own, alone or with its
+/// maker after it: Hardcover keeps "JOJOLION (HIROHIKO ARAKI)".
+fn is_a_part(name: &str, manga_names: &[String]) -> bool {
+    manga_names
+        .iter()
+        .filter_map(|m| part_of(m))
+        .any(|part| name == part || name.starts_with(&format!("{part} ")))
+}
+
+/// Whether a series a book is filed in is a listed manga's own: its name,
+/// or its name after the saga's ("Battle Tendency" for "JoJo's Bizarre
+/// Adventure Part 2: Battle Tendency"), of two words or more.
+fn files_a_manga(filed: &str, manga_names: &[String]) -> bool {
+    manga_names.iter().any(|m| {
+        filed == m
+            || filed.starts_with(&format!("{m} "))
+            || (filed.split(' ').count() >= 2 && m.ends_with(&format!(" {filed}")))
+    })
+}
+
 pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
     let manga_names: Vec<String> = manga.iter().map(|m| plain(&m.name)).collect();
     let is_source = |book: &SearchItem, name: &str| {
@@ -735,8 +930,41 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
         if b.in_library.is_some() {
             return true;
         }
+        // Books are English: a name in Japanese or Chinese script is a
+        // printing of a manga ("ジョジョの奇妙な冒険 Part8 ジョジョリオン 1")
+        // or a book in another language, whatever it is filed as: two
+        // volumes of Boruto are filed as novels.
+        if b.name.chars().any(in_cjk_script) || !crate::openlibrary::latin(&b.name) {
+            return false;
+        }
+        // A novel made from a manga is a book, filed in the manga's series
+        // or not; the manga's page lists it too.
+        if b.novel {
+            return true;
+        }
+        // A numbered volume of a listed manga is that manga, however read,
+        // and so is its art book, guide or a printing's name.
+        if is_a_part(&plain(&b.name), &manga_names)
+            || volume_of(&b.name).is_some_and(|work| names_a_manga(&work, &manga_names))
+            || manga_names.iter().any(|m| about_the_manga(&b.name, m))
+        {
+            return false;
+        }
         let whole = series.clone().unwrap_or_else(|| plain(&b.name));
         let own_book = series.is_none() && b.popularity.unwrap_or(0.0) >= READ_AS_A_BOOK;
+        // A book filed in a listed manga's series, or one named for it
+        // ("Solo Leveling (14-Books Novel)"), is that manga's novel: AniList
+        // lists it under Manga. A book well older than the manga stays.
+        let in_its_series = b.series.iter().any(|s| {
+            let filed = plain(&s.name);
+            files_a_manga(&filed, &manga_names)
+                && !manga_names
+                    .iter()
+                    .any(|m| is_source(b, m) && files_a_manga(&filed, std::slice::from_ref(m)))
+        });
+        if in_its_series {
+            return false;
+        }
         if manga_names.contains(&whole) && !is_source(b, &whole) && !own_book {
             return false;
         }
@@ -754,6 +982,139 @@ pub fn books_without_manga(books: &mut Vec<SearchItem>, manga: &[SearchItem]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_volume_of_a_saga_listed_by_its_parts_is_the_manga() {
+        let manga = |name: &str, year: i32| SearchItem {
+            kind: "manga".into(),
+            name: name.into(),
+            year: Some(year),
+            ..SearchItem::default()
+        };
+        let book = |name: &str, filed: Option<&str>| SearchItem {
+            kind: "book".into(),
+            name: name.into(),
+            year: Some(1989),
+            series: filed
+                .map(|f| {
+                    vec![crate::tmdb::models::SeriesPlace {
+                        name: f.into(),
+                        place: Some(6.0),
+                    }]
+                })
+                .unwrap_or_default(),
+            ..SearchItem::default()
+        };
+        let listed = [
+            manga("JoJo's Bizarre Adventure Part 2: Battle Tendency", 1987),
+            manga("JoJo's Bizarre Adventure Part 3: Stardust Crusaders", 1989),
+        ];
+        let mut books = vec![
+            book(
+                "Jojo's Bizarre Adventure, Tome 11: Le guerrier qui retourne au vent",
+                None,
+            ),
+            book("Le guerrier qui retourne au vent", Some("Battle Tendency")),
+            book("Dune, Vol. 1", None),
+        ];
+        books_without_manga(&mut books, &listed);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["Dune, Vol. 1"]);
+        assert!(!names_a_manga("dune", &["dune the graphic novel".into()]));
+        let jojolion = [manga("JoJo’s Bizarre Adventure: Part 8—JoJolion", 2011)];
+        let mut books = vec![
+            book("JOJOLION (HIROHIKO ARAKI)", None),
+            book("JOJOLION Vol.19", None),
+            book("ジョジョの奇妙な冒険 ジョジョリオン 8", None),
+            book("Part of Your World", None),
+        ];
+        books_without_manga(&mut books, &jojolion);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["Part of Your World"]);
+        let y = [manga("Y: The Last Man", 2002)];
+        let mut books = vec![
+            book("Y: The Last Man, Vol. 2 Cycles", None),
+            book("The Last Man", None),
+        ];
+        books_without_comics(&mut books, &y);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["The Last Man"]);
+        let dune = [manga("Dune", 1985)];
+        let mut books = vec![
+            book("Dune", Some("Dune")),
+            book("Dune Messiah", Some("Dune")),
+        ];
+        books_without_comics(&mut books, &dune);
+        assert_eq!(books.len(), 2);
+        let stone_ocean = [manga("JoJo's Bizarre Adventure Part 6: Stone Ocean", 1999)];
+        let mut books = vec![
+            book("Jojo's Bizarre Adventure: Stone Ocean, Tome 3", None),
+            book("ジョジョの奇妙な冒険 Part8 ジョジョリオン 1", None),
+            book("Ocean at the End of the Lane", None),
+        ];
+        books_without_manga(&mut books, &stone_ocean);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["Ocean at the End of the Lane"]);
+        // Filed as a novel, and a volume of the manga all the same.
+        let naruto = [manga("Naruto", 1999)];
+        let mut books = vec![
+            book("BORUTO―ボルト― 18 ―NARUTO NEXT GENERATIONS―", None),
+            book("Naruto: Itachi's Story", Some("Naruto")),
+        ];
+        books.iter_mut().for_each(|b| b.novel = true);
+        books_without_manga(&mut books, &naruto);
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].name, "Naruto: Itachi's Story");
+        let hellsing = [manga("HELLSING", 1997)];
+        let mut books = vec![book("Hellsing - Neue Edition 09", None)];
+        books_without_manga(&mut books, &hellsing);
+        assert!(books.is_empty());
+    }
+
+    #[test]
+    fn a_mangas_own_material_is_the_manga() {
+        assert!(about_the_manga("Berserk max", "berserk"));
+        assert!(about_the_manga("Berserk Illustration Book", "berserk"));
+        assert!(!about_the_manga("Berserk: Written in Darkness", "berserk"));
+        // A novel made from it is a book.
+        assert!(!about_the_manga(
+            "Death Note: L change the World: Novel",
+            "death note"
+        ));
+        assert!(about_the_manga(
+            "Death Note Obata Takeshi Illustrations 'Blanc Et Noir' Art Book",
+            "death note"
+        ));
+        assert!(!about_the_manga("Berserk", "berserk"));
+        assert!(!about_the_manga("Maximum Ride", "maximum"));
+    }
+
+    #[test]
+    fn a_printings_volume_names_its_work() {
+        assert_eq!(
+            volume_of("Vagabond (Omnibus), Vol. 1").as_deref(),
+            Some("vagabond")
+        );
+        assert_eq!(
+            volume_of("One Piece, Vol. 25: The 100 Million Berry War").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(
+            volume_of("One Piece, Band 33: Davy Back Fight!!").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(volume_of("One Piece n° 100").as_deref(), Some("one piece"));
+        assert_eq!(
+            volume_of("One Piece Edição 3 em 1, Vol. 3").as_deref(),
+            Some("one piece")
+        );
+        assert_eq!(
+            volume_of("[Vagabond, Vol. 7 (VIZBIG Edition)] [By…").as_deref(),
+            Some("vagabond")
+        );
+        assert_eq!(volume_of("Fahrenheit 451"), None);
+        assert_eq!(volume_of("Dune"), None);
+    }
 
     fn rules() -> &'static Thresholds {
         thresholds()

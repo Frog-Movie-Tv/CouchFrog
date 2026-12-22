@@ -11,7 +11,7 @@
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import { relativeDate, fileSize } from '#lib/format';
-	import type { AdminUser, InstanceInfo, ServerEvent, ServerStatus } from '#lib/types';
+	import type { AdminUser, InstanceInfo, ServerStatus } from '#lib/types';
 
 	/** A phone shows one part at a time; a computer shows all three. */
 	let tab = $state<'people' | 'reports' | 'server'>('people');
@@ -365,7 +365,7 @@
 						</div>
 						{#if instance?.titles}
 							{@const known = instance.titles}
-							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0]] as [name, n] (name)}
+							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0], ['Comics', known.comics ?? 0]] as [name, n] (name)}
 								<div class="part">
 									<dt>{name}</dt>
 									<dd>{Number(n).toLocaleString()}</dd>
@@ -394,57 +394,39 @@
 
 				<section class="panel card" id="server" data-in="server">
 					<h2>Server</h2>
-					<dl class="facts">
-						<div>
-							<dt>Last backup</dt>
-							<dd>
-								{#if server?.backup}
-									{@render outcome(server.backup)}
-								{:else if instance?.last_backup}
-									{relativeDate(instance.last_backup.at)}{instance.last_backup.pushed
-										? ''
-										: ' · kept on the server only'}
-								{:else}
-									None recorded yet
-								{/if}
-							</dd>
-						</div>
-						<div>
-							<dt>Last update</dt>
-							<dd>
-								{#if server?.update}
-									{@render outcome(server.update)}
-								{:else}
-									None recorded yet
-								{/if}
-							</dd>
-						</div>
+					<!-- One row an event: whether it went well, what it was and why,
+					     and when, each in its own place so nothing wraps under the icon. -->
+					<ul class="events">
+						{#if server?.backup}
+							{@render eventRow('Last backup', server.backup)}
+						{:else if instance?.last_backup}
+							{@render eventRow('Last backup', {
+								ok: true,
+								reason: instance.last_backup.pushed
+									? 'Kept on the server and copied away'
+									: 'Kept on the server only',
+								at: instance.last_backup.at
+							})}
+						{:else}
+							{@render eventRow('Last backup', null)}
+						{/if}
+						{@render eventRow('Last update', server?.update ?? null)}
 						{#if server?.rollback}
-							<div>
-								<dt>{server.rollback.kind === 'restore' ? 'Last restore' : 'Last rollback'}</dt>
-								<dd>{@render outcome(server.rollback)}</dd>
-							</div>
+							{@render eventRow(
+								server.rollback.kind === 'restore' ? 'Last restore' : 'Last rollback',
+								server.rollback
+							)}
 						{/if}
 						{#if server?.scripts_current !== null && server?.scripts_current !== undefined}
-							<div>
-								<dt>Scripts</dt>
-								<dd>
-									{#if server.scripts_current}
-										<span class="outcome">
-											<Icon name="check-circle" size={14} />
-											<span>Up to date</span>
-										</span>
-									{:else}
-										<span class="outcome failed">
-											<Icon name="x" size={14} />
-											<span>Older than this version</span>
-											<span class="faint">Run install.sh again on the server</span>
-										</span>
-									{/if}
-								</dd>
-							</div>
+							{@render eventRow('Scripts', {
+								ok: server.scripts_current,
+								reason: server.scripts_current
+									? 'Up to date'
+									: 'Older than this version: run install.sh again on the server',
+								at: null
+							})}
 						{/if}
-					</dl>
+					</ul>
 					<p class="faint small note">Administrators get a notification when one of these fails.</p>
 				</section>
 			</div>
@@ -452,12 +434,17 @@
 	{/if}
 </div>
 
-{#snippet outcome(event: ServerEvent)}
-	<span class="outcome" class:failed={!event.ok}>
-		{#if event.ok}<Icon name="check-circle" size={14} />{:else}<Icon name="x" size={14} />{/if}
-		<span>{event.reason}</span>
-		<span class="faint">{relativeDate(event.at)}</span>
-	</span>
+{#snippet eventRow(label: string, event: { ok: boolean; reason: string; at: string | null } | null)}
+	<li class="event" class:failed={event && !event.ok} class:none={!event}>
+		<span class="state" aria-hidden="true">
+			<Icon name={!event ? 'clock' : event.ok ? 'check' : 'x'} size={15} />
+		</span>
+		<span class="what">
+			<strong>{label}</strong>
+			<span>{event ? event.reason : 'None recorded yet'}</span>
+		</span>
+		{#if event?.at}<span class="at">{relativeDate(event.at)}</span>{/if}
+	</li>
 {/snippet}
 
 <style>
@@ -683,22 +670,73 @@
 		color: var(--accent-tint);
 	}
 
-	.outcome {
-		display: inline-flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		align-items: center;
-		gap: 4px 8px;
-		text-align: right;
+	.events {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
 	}
 
-	.outcome :global(.icon) {
+	.event {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		padding: 10px 0;
+		border-top: 1px solid var(--line);
+		font-size: 0.8125rem;
+	}
+
+	.event:first-child {
+		border-top: 0;
+		padding-top: 4px;
+	}
+
+	.state {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border-radius: 8px;
 		color: var(--good);
+		background: color-mix(in srgb, var(--good) 15%, transparent);
 	}
 
-	.outcome.failed,
-	.outcome.failed :global(.icon) {
+	.failed .state {
 		color: var(--bad);
+		background: color-mix(in srgb, var(--bad) 15%, transparent);
+	}
+
+	.none .state {
+		color: var(--text-faint);
+		background: var(--bg-elev-2);
+	}
+
+	.what {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		color: var(--text-dim);
+		line-height: 1.35;
+	}
+
+	.what strong {
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	.failed .what span {
+		color: var(--bad);
+	}
+
+	.at {
+		flex: none;
+		color: var(--text-faint);
+		font-size: 0.75rem;
+		white-space: nowrap;
 	}
 
 	.note {

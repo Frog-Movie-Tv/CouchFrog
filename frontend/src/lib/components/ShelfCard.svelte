@@ -9,7 +9,6 @@
 	import type { Shelf } from '#lib/types';
 	import { uniqueBy } from '#lib/unique';
 	import Icon from './Icon.svelte';
-	import Ledge from './Ledge.svelte';
 
 	interface Props {
 		/** Home sends a shelf's name, count and posters; the Shelves page what
@@ -73,7 +72,10 @@
 			? uniqueBy(shelf.books, (b) => b.id).map((b) => ({ poster: b.poster_path, name: b.name }))
 			: shelf.posters.map((poster) => ({ poster, name: '' }))
 	);
-	const standing = $derived(faceOut(covers, shelf.count, places));
+	/** A fan of its first covers; how many there are is said in words. */
+	const fan = $derived(
+		faceOut(covers, shelf.count, places).covers.slice(0, Math.min(places - 1, 4))
+	);
 
 	const thisYear = new Date().getFullYear();
 	const note = $derived(
@@ -103,47 +105,41 @@
 	onclick={open}
 	role={link ? undefined : 'group'}
 >
-	<div class="head">
-		{@render children?.()}
-		<div class="words">
-			<div class="line">
-				<strong style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
-					>{shelf.name}</strong
-				>
-				{#if tag}<span class="tag">{tag}</span>{/if}
-			</div>
-			<span class="facts">{plural(shelf.count, 'title')}{note ? ` · ${note}` : ''}</span>
-		</div>
-		{#if link}<span class="go"><Icon name="chevron-right" size={18} /></span>{/if}
-	</div>
-
-	<div class="bay">
-		<div class="stand" aria-hidden="true">
-			{#each standing.covers as cover, i (i)}
-				{#if cover.poster}
-					<img
-						class="cover"
-						src={img(cover.poster, 'w185')}
-						alt=""
-						loading="lazy"
-						decoding="async"
-						draggable="false"
-					/>
-				{:else}
-					<span class="cover blank">{cover.name}</span>
-				{/if}
-			{/each}
-			{#if standing.rest && standing.covers.length}
-				<span class="cover more">+{standing.rest}</span>
+	{@render children?.()}
+	<div class="fan" aria-hidden="true" style:--n={Math.max(fan.length, 1)}>
+		{#each fan as cover, i (i)}
+			{#if cover.poster}
+				<img
+					class="cover"
+					style:--at={i}
+					src={img(cover.poster, 'w185')}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					draggable="false"
+				/>
+			{:else}
+				<span class="cover blank" style:--at={i}>{cover.name}</span>
 			{/if}
-			{#if !standing.covers.length}
-				<span class="vacant"
-					>{shelf.kind === 'smart' ? 'Nothing matches yet' : 'Nothing here yet'}</span
-				>
-			{/if}
-		</div>
-		<Ledge sheen={shelf.kind === 'smart'} />
+		{/each}
+		{#if !fan.length}
+			<span class="cover vacant"><Icon name="plus" size={18} /></span>
+		{/if}
 	</div>
+	<div class="words">
+		<strong style:view-transition-name={named ? `shelf-name-${shelf.id}` : undefined}
+			>{shelf.name}</strong
+		>
+		{#if tag}<span class="tag">{tag}</span>{/if}
+		<span class="facts"
+			>{shelf.count
+				? `${plural(shelf.count, 'title')}${note ? ` · ${note}` : ''}`
+				: shelf.kind === 'smart'
+					? 'Nothing matches yet'
+					: 'Nothing here yet'}</span
+		>
+	</div>
+	{#if link}<span class="go"><Icon name="chevron-right" size={18} /></span>{/if}
 </svelte:element>
 
 <style>
@@ -151,12 +147,13 @@
 	   The whole card opens it. Cards arrive one after another. */
 	.shelf {
 		display: flex;
-		flex-direction: column;
-		gap: 12px;
+		align-items: center;
+		gap: 14px;
 		min-width: 0;
-		padding: 14px 14px 16px;
+		height: 100%;
+		padding: 12px 12px 12px 14px;
 		border: 1px solid var(--line);
-		border-radius: 22px;
+		border-radius: var(--radius);
 		background: var(--bg-elev);
 		color: inherit;
 		text-decoration: none;
@@ -168,6 +165,7 @@
 			background var(--fast) var(--ease),
 			transform 320ms var(--spring);
 		animation: arrive 520ms var(--spring) calc(var(--i, 0) * 45ms) backwards;
+		box-shadow: var(--lift);
 	}
 
 	@keyframes arrive {
@@ -188,102 +186,35 @@
 		transition-duration: 120ms;
 	}
 
-	.head {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		min-width: 0;
-	}
-
-	.words {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.line {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-
-	strong {
-		min-width: 0;
-		overflow: hidden;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		line-height: 1.25;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.tag {
+	/* Its first covers fanned out, each a step to the right of the one
+	   before and under it. */
+	.fan {
+		--w: 52px;
+		--step: 20px;
+		position: relative;
 		flex: none;
-		padding: 2px 7px;
-		border-radius: 7px;
-		background: var(--accent-soft);
-		color: var(--text-dim);
-		font-size: 0.6rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
+		width: calc(var(--w) + (var(--n) - 1) * var(--step));
+		height: calc(var(--w) * 1.5);
 	}
 
-	.facts {
-		overflow: hidden;
-		color: var(--text-faint);
-		font-size: 0.75rem;
-		line-height: 1.25;
-		font-variant-numeric: tabular-nums;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.go {
-		flex: none;
-		margin-top: 2px;
-		color: var(--text-faint);
-		transition:
-			color var(--fast) var(--ease),
-			transform 320ms var(--spring);
-	}
-
-	a.shelf:hover .go {
-		color: var(--text);
-		transform: translateX(2px);
-	}
-
-	/* The ledge sits at the card's foot, however tall its row makes it. */
-	.bay {
-		margin-top: auto;
-		min-width: 0;
-	}
-
-	.stand {
-		--between: 10px;
-		display: flex;
-		align-items: flex-end;
-		gap: var(--between);
-		padding: 0 6px;
-		overflow: hidden;
-	}
-
-	/* Each place is its share of the ledge, so every card of a row holds the
-	   same number of covers; on a wide card they stop growing. */
 	.cover {
-		flex: none;
-		width: min(
-			calc((100% - (var(--places) - 1) * var(--between)) / var(--places)),
-			var(--cover-max, 64px)
-		);
+		position: absolute;
+		top: 0;
+		left: calc(var(--at, 0) * var(--step));
+		z-index: calc(10 - var(--at, 0));
+		width: var(--w);
 		aspect-ratio: 2 / 3;
 		border-radius: 6px;
 		background: var(--bg-elev-2);
 		object-fit: cover;
-		box-shadow: var(--shadow-1);
+		box-shadow:
+			0 0 0 1px rgb(0 0 0 / 0.18),
+			4px 0 12px -4px rgb(0 0 0 / 0.55);
+		transition: transform 320ms var(--spring);
+	}
+
+	a.shelf:hover .cover {
+		transform: translateX(calc(var(--at, 0) * 3px));
 	}
 
 	.blank {
@@ -297,23 +228,68 @@
 		text-align: center;
 	}
 
-	.more {
-		display: grid;
-		place-items: center;
-		border: 1px solid var(--line);
-		box-shadow: none;
-		color: var(--text-dim);
-		font-size: 0.84rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-
 	.vacant {
 		display: grid;
-		align-items: center;
-		min-height: 64px;
+		place-items: center;
+		border: 1.5px dashed var(--line-strong);
+		background: none;
+		box-shadow: none;
 		color: var(--text-faint);
-		font-size: 0.8rem;
+	}
+
+	.words {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 5px;
+		min-width: 0;
+	}
+
+	strong {
+		max-width: 100%;
+		overflow: hidden;
+		font-size: 1rem;
+		font-weight: 700;
+		line-height: 1.25;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.tag {
+		flex: none;
+		padding: 2px 7px;
+		border-radius: 6px;
+		background: var(--accent-soft);
+		color: var(--text-dim);
+		font-size: 0.6rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.facts {
+		max-width: 100%;
+		overflow: hidden;
+		color: var(--text-faint);
+		font-size: 0.75rem;
+		line-height: 1.25;
+		font-variant-numeric: tabular-nums;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.go {
+		flex: none;
+		color: var(--text-faint);
+		transition:
+			color var(--fast) var(--ease),
+			transform 320ms var(--spring);
+	}
+
+	a.shelf:hover .go {
+		color: var(--text);
+		transform: translateX(2px);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -322,7 +298,8 @@
 			transition: none;
 		}
 
-		.go {
+		.go,
+		.cover {
 			transition: none;
 		}
 	}

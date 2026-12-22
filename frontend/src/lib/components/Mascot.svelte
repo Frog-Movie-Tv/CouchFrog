@@ -22,11 +22,20 @@
 		size?: number;
 		/** Said to a screen reader; left out, Pip is decoration. */
 		label?: string;
+		/** What Pip wears; left out, the mascot chosen in Settings. */
+		wear?: MascotName;
 	}
 
-	let { pose = 'idle', size = 160, label }: Props = $props();
+	let { pose = 'idle', size = 160, label, wear: worn }: Props = $props();
 
-	const wear = $derived<MascotName>(settings.current.mascot ?? 'classic');
+	const wear = $derived<MascotName>(worn ?? settings.current.mascot ?? 'classic');
+
+	/** Gradients are named per drawing: a page can hold several Pips. */
+	const uid = $props.id();
+	const skin = `pip-skin-${uid}`;
+	const body = `pip-body-${uid}`;
+	const light = `pip-light-${uid}`;
+	const white = `pip-white-${uid}`;
 </script>
 
 <svg
@@ -38,6 +47,28 @@
 	aria-label={label || undefined}
 	aria-hidden={label ? undefined : true}
 >
+	<defs>
+		<!-- The logo's light: bright at the top of the eyes, deeper at the
+		     chin, in the drawing's own coordinates so a lid matches the skin
+		     it closes over. -->
+		<linearGradient id={skin} gradientUnits="userSpaceOnUse" x1="0" y1="37" x2="0" y2="137">
+			<stop offset="0" stop-color="#97e382" />
+			<stop offset="1" stop-color="#3c9655" />
+		</linearGradient>
+		<linearGradient id={body} gradientUnits="userSpaceOnUse" x1="0" y1="104" x2="0" y2="170">
+			<stop offset="0" stop-color="#6fc66c" />
+			<stop offset="1" stop-color="#3c9655" />
+		</linearGradient>
+		<radialGradient id={light} gradientUnits="userSpaceOnUse" cx="100" cy="77" r="40">
+			<stop offset="0" stop-color="#fff" stop-opacity="0.32" />
+			<stop offset="1" stop-color="#fff" stop-opacity="0" />
+		</radialGradient>
+		<linearGradient id={white} x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fbfaf1" />
+			<stop offset="1" stop-color="#dfe8d2" />
+		</linearGradient>
+	</defs>
+
 	<!-- ground: the lily pad, and what the frog casts on it -->
 	<g class="pad">
 		<path d="M100 172 L179.2 166.3 A82 22 0 1 0 179.2 177.7 Z" fill="#3f9a55" />
@@ -75,8 +106,8 @@
 		</g>
 
 		<g class="body">
-			<ellipse cx="100" cy="135" rx="42" ry="34" fill="#6cc46b" />
-			<ellipse cx="100" cy="142" rx="28" ry="24" fill="#8ad88a" opacity="0.9" />
+			<ellipse cx="100" cy="135" rx="42" ry="34" fill="url(#{body})" />
+			<ellipse cx="100" cy="144" rx="27" ry="22" fill="#8ad88a" opacity="0.55" />
 
 			<!-- arms -->
 			<g class="arm left">
@@ -157,12 +188,18 @@
 		</g>
 
 		<g class="head">
-			<ellipse cx="100" cy="92" rx="50" ry="40" fill="#6cc46b" />
-			<ellipse cx="100" cy="104" rx="28" ry="20" fill="#8ad88a" opacity="0.45" />
-			<circle cx="74" cy="60" r="22" fill="#6cc46b" />
-			<circle cx="126" cy="60" r="22" fill="#6cc46b" />
-			<ellipse class="blush" cx="60" cy="104" rx="9" ry="6" fill="#f4738f" opacity="0.82" />
-			<ellipse class="blush" cx="140" cy="104" rx="9" ry="6" fill="#f4738f" opacity="0.82" />
+			<!-- The logo's head: one outline with a soft dip between the eyes. -->
+			<path
+				d="M 100 137 C 74 137 50 123 50 99 C 50 87 51.2 76 51.2 65 C 51.2 49 61.2 37 75 37 C 86.8 37 94 44.6 96.8 53.8 C 98 57.4 100 57.8 100 57.8 C 100 57.8 102 57.4 103.2 53.8 C 106 44.6 113.2 37 125 37 C 138.8 37 148.8 49 148.8 65 C 148.8 76 150 87 150 99 C 150 123 126 137 100 137 Z"
+				fill="url(#{skin})"
+			/>
+			<ellipse cx="100" cy="111" rx="31" ry="22" fill="#8ad88a" opacity="0.45" />
+			<ellipse cx="100" cy="81" rx="40" ry="20" fill="url(#{light})" />
+			<ellipse class="blush" cx="61" cy="101" rx="10" ry="6.6" fill="#f4738f" opacity="0.82" />
+			<ellipse class="blush" cx="139" cy="101" rx="10" ry="6.6" fill="#f4738f" opacity="0.82" />
+			<!-- a deeper ring where each lid meets the skin -->
+			<circle class="rim" cx="74" cy="61" r="18.8" fill="#2f7d46" opacity="0.55" />
+			<circle class="rim" cx="126" cy="61" r="18.8" fill="#2f7d46" opacity="0.55" />
 
 			<!-- sprout, in the dip between the eyes -->
 			<g class="sprout">
@@ -185,14 +222,16 @@
 
 			<!-- eyes, open -->
 			<g class="eyes open">
-				<circle cx="74" cy="61" r="15" fill="#fbfaf1" />
-				<circle cx="126" cy="61" r="15" fill="#fbfaf1" />
+				<circle cx="74" cy="61" r="16" fill="url(#{white})" />
+				<circle cx="126" cy="61" r="16" fill="url(#{white})" />
 				<g class="pupils">
 					<g class="iris">
-						<circle cx="76" cy="63" r="8" fill="#11231a" />
-						<circle cx="124" cy="63" r="8" fill="#11231a" />
-						<circle cx="72.5" cy="59" r="3.2" fill="#ffffff" />
-						<circle cx="120.5" cy="59" r="3.2" fill="#ffffff" />
+						<circle cx="76.4" cy="63" r="8.4" fill="#11231a" />
+						<circle cx="123.6" cy="63" r="8.4" fill="#11231a" />
+						<circle cx="72.4" cy="58.6" r="3.4" fill="#ffffff" />
+						<circle cx="119.6" cy="58.6" r="3.4" fill="#ffffff" />
+						<circle cx="80" cy="67" r="1.6" fill="#ffffff" opacity="0.8" />
+						<circle cx="127.2" cy="67" r="1.6" fill="#ffffff" opacity="0.8" />
 					</g>
 					<!-- starry-eyed: big pupils, two shines each -->
 					<g class="iris starry">
@@ -204,13 +243,13 @@
 						<circle cx="129" cy="68" r="2.3" fill="#ffffff" />
 					</g>
 				</g>
-				<circle class="lid" cx="74" cy="61" r="15.5" fill="#6cc46b" />
-				<circle class="lid" cx="126" cy="61" r="15.5" fill="#6cc46b" />
+				<circle class="lid" cx="74" cy="61" r="16.5" fill="url(#{skin})" />
+				<circle class="lid" cx="126" cy="61" r="16.5" fill="url(#{skin})" />
 			</g>
 			<!-- eyes, closed: asleep -->
 			<g class="eyes closed">
-				<circle cx="74" cy="61" r="15" fill="#fbfaf1" />
-				<circle cx="126" cy="61" r="15" fill="#fbfaf1" />
+				<circle cx="74" cy="61" r="16" fill="url(#{white})" />
+				<circle cx="126" cy="61" r="16" fill="url(#{white})" />
 				<path
 					d="M63 60 Q74 72 85 60"
 					stroke="#11231a"
@@ -245,8 +284,8 @@
 			</g>
 			<!-- eyes, dizzy -->
 			<g class="eyes dizzy">
-				<circle cx="74" cy="61" r="15" fill="#fbfaf1" />
-				<circle cx="126" cy="61" r="15" fill="#fbfaf1" />
+				<circle cx="74" cy="61" r="16" fill="url(#{white})" />
+				<circle cx="126" cy="61" r="16" fill="url(#{white})" />
 				<path
 					class="swirl"
 					d="M74 61 L74.3 61.2 L74.3 61.5 L74.0 61.9 L73.4 62.1 L72.7 61.8 L72.2 61.0 L72.1 59.9 L72.8 58.9 L74.0 58.3 L75.5 58.4 L76.9 59.3 L77.7 61.0 L77.4 63.0 L76.1 64.7 L74.0 65.6 L71.6 65.2 L69.5 63.6 L68.5 61.0 L69.0 58.1 L70.9 55.7 L74.0 54.6 L77.4 55.2 L80.1 57.5 L81.3 61.0 L80.6 64.8 L78.0 67.9 L74.0 69.3 L69.7 68.4 L66.3 65.4 L64.8 61.0 L65.8 56.3 L69.1 52.5 L74.0 50.9 L79.2 52.0 L83.3 55.7 L85.0 61.0"
@@ -277,7 +316,7 @@
 			<!-- mouths -->
 			<path
 				class="mouth smile"
-				d="M82 100 Q100 117 118 100"
+				d="M82 104 Q100 122 118 104"
 				stroke="#2c6b40"
 				stroke-width="5"
 				stroke-linecap="round"

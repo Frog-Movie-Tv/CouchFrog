@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import { localDay } from '#lib/day';
 	import type { Franchise } from '#lib/types';
-	import { entryHref, partLine, partsAround, partWhen } from '#lib/watch-order';
+	import { entryHref, partLine, partsAround, partWhen, progress } from '#lib/watch-order';
 
 	/**
 	 * What goes before a title and what comes after it, right under its
@@ -16,6 +17,8 @@
 	const parts = $derived(partsAround(f));
 	const today = localDay();
 	const line = $derived(f.shape === 'universe' ? null : partLine(f));
+	/** How much of the main line is seen, for the bar under the name. */
+	const share = $derived(f.shape === 'universe' ? null : progress(f));
 
 	/** A part under its series' name says only its own: "Part Two", not
 	 *  "Dune: Part Two" three times in a row. */
@@ -29,22 +32,35 @@
 	{@const e = f.entries[i]}
 	{@const href = where === 'here' ? null : entryHref(e)}
 	{@const when = partWhen(e, today)}
+	{@const seen = e.watched && where !== 'here'}
 	<svelte:element
 		this={href ? 'a' : 'div'}
 		class="part"
 		class:here={where === 'here'}
-		class:seen={e.watched && where !== 'here'}
+		class:seen
 		href={href ?? undefined}
 		aria-current={where === 'here' ? 'page' : undefined}
 	>
-		<span class="where">
-			{#if e.watched && where === 'before'}<Icon name="check-circle" size={12} filled />{/if}
-			{where === 'before' ? 'Before' : where === 'here' ? 'This one' : 'Next'}
+		<span class="art">
+			{#if e.poster_path}
+				<img src={img(e.poster_path, 'w92')} alt="" loading="lazy" decoding="async" />
+			{/if}
+			{#if seen}
+				<span class="tick" title="Seen"><Icon name="check" size={11} /></span>
+			{:else if e.number !== null && f.shape !== 'universe' && e.role === 'main'}
+				<span class="n">{e.number}</span>
+			{/if}
 		</span>
-		<span class="name" title={e.name}>{short(e.name)}</span>
-		<span class="when" class:soon={where === 'next' && !!e.date && e.date.slice(0, 10) >= today}>
-			{when}{#if e.watched && where !== 'here'}&nbsp;· seen{/if}
+		<span class="text">
+			<span class="where"
+				>{where === 'before' ? 'Before' : where === 'here' ? 'You are here' : 'Next'}</span
+			>
+			<span class="name" title={e.name}>{short(e.name)}</span>
+			<span class="when" class:soon={where === 'next' && !!e.date && e.date.slice(0, 10) >= today}>
+				{when}{#if seen}&nbsp;· seen{/if}
+			</span>
 		</span>
+		{#if href}<Icon name="chevron-right" size={14} />{/if}
 	</svelte:element>
 {/snippet}
 
@@ -54,7 +70,14 @@
 			<span class="eyebrow"
 				>{f.name}{#if line}&nbsp;· {line}{/if}</span
 			>
-			<button class="open hit" onclick={onopen}>Watch order</button>
+			{#if share !== null && f.mains > 1}
+				<span class="bar" title="{f.watched_mains} of {f.mains} seen">
+					<span style:width="{Math.round(share * 100)}%"></span>
+				</span>
+			{/if}
+			<button class="open" onclick={onopen}>
+				Whole order <Icon name="chevron-right" size={13} />
+			</button>
 		</div>
 		<div class="row" class:two={parts.before === null || parts.next === null}>
 			{#if parts.before !== null}{@render part(parts.before, 'before')}{/if}
@@ -65,22 +88,23 @@
 {/if}
 
 <style>
-	/* A panel as wide as the column it stands in. */
+	/* A panel as wide as the column it stands in: the parts as small covers
+	   with their place, the one you are on lit in the accent. */
 	.parts {
 		display: grid;
-		gap: 10px;
+		gap: 12px;
 		width: 100%;
 		padding: 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
+		box-shadow: var(--lift);
 		text-shadow: none;
 	}
 
 	.head {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px;
 		min-width: 0;
 	}
@@ -97,19 +121,43 @@
 		white-space: nowrap;
 	}
 
+	.bar {
+		flex: 1;
+		min-width: 40px;
+		max-width: 160px;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--bg-elev-2);
+		overflow: hidden;
+	}
+
+	.bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--status-completed);
+	}
+
 	.open {
 		flex: none;
-		padding: 0;
-		border: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		margin-left: auto;
+		min-height: 28px;
+		padding: 0 6px 0 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--pop-row-radius);
 		background: none;
-		color: var(--accent);
-		font-size: 0.8125rem;
+		color: var(--text);
+		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
+		transition: border-color var(--fast) var(--ease);
 	}
 
 	.open:hover {
-		text-decoration: underline;
+		border-color: var(--line-strong);
 	}
 
 	.row {
@@ -123,11 +171,11 @@
 	}
 
 	.part {
-		display: grid;
-		align-content: start;
-		gap: 3px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
 		min-width: 0;
-		padding: 12px;
+		padding: 8px 10px 8px 8px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
 		background: var(--bg-elev);
@@ -138,6 +186,12 @@
 			background var(--fast) var(--ease);
 	}
 
+	.part > :global(.icon) {
+		flex: none;
+		margin-left: auto;
+		color: var(--text-faint);
+	}
+
 	a.part:hover {
 		border-color: var(--line-strong);
 		background: var(--bg-hover);
@@ -145,13 +199,67 @@
 
 	.part.here {
 		border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-		background: color-mix(in srgb, var(--accent) 20%, transparent);
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+	}
+
+	.art {
+		position: relative;
+		flex: none;
+		width: 40px;
+		aspect-ratio: 2 / 3;
+		border-radius: 5px;
+		background: var(--bg-elev-2);
+		overflow: hidden;
+	}
+
+	.art img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.seen .art img {
+		opacity: 0.55;
+	}
+
+	/* Its place on the line, or a tick once it is seen, on the cover's corner. */
+	.n,
+	.tick {
+		position: absolute;
+		left: 3px;
+		bottom: 3px;
+		display: grid;
+		place-items: center;
+		min-width: 17px;
+		height: 17px;
+		padding: 0 4px;
+		border-radius: 5px;
+		background: rgba(5, 6, 11, 0.78);
+		color: #fff;
+		font-size: 0.625rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+
+	.here .n {
+		background: var(--accent);
+		color: var(--accent-ink, #fff);
+	}
+
+	.tick {
+		padding: 0;
+		background: var(--status-completed);
+		color: var(--status-on, #fff);
+	}
+
+	.text {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
 	}
 
 	.where {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
 		font-size: 0.625rem;
 		font-weight: 600;
 		line-height: 1.2;
@@ -165,12 +273,8 @@
 		color: var(--accent-tint);
 	}
 
-	.seen .where {
-		color: var(--status-completed);
-	}
-
 	.name {
-		font-size: 1rem;
+		font-size: 0.9375rem;
 		font-weight: 600;
 		line-height: 1.2;
 		overflow: hidden;
@@ -187,19 +291,42 @@
 		white-space: nowrap;
 	}
 
+	/* Still to come: its day is the thing to read. */
+	.when.soon {
+		color: var(--accent-tint);
+	}
+
+	/* A phone lists the parts one under another, each a row to press. */
 	@media (max-width: 760px) {
 		.parts {
+			gap: 10px;
 			padding: 12px;
 			border-radius: 18px;
 		}
 
-		.row {
-			gap: 8px;
+		.row,
+		.row.two {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 6px;
 		}
 
 		.part {
-			padding: 9px 10px;
+			padding: 6px 10px 6px 6px;
 			border-radius: var(--radius-btn);
+		}
+
+		.art {
+			width: 32px;
+		}
+
+		.text {
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: 8px;
+			align-items: baseline;
+		}
+
+		.where {
+			grid-column: 1 / -1;
 		}
 
 		.name {
@@ -211,9 +338,8 @@
 			color: var(--text-dim);
 		}
 
-		/* Still to come: its day is the thing to read. */
-		.when.soon {
-			color: var(--accent-tint);
+		.bar {
+			max-width: 90px;
 		}
 	}
 </style>

@@ -4,7 +4,7 @@
 use crate::clock::Stamp;
 use crate::timing::Timed;
 use chrono::Utc;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::SqlitePool;
 
@@ -179,6 +179,51 @@ pub(super) async fn remember_media(
     Ok(())
 }
 
+/// One AniList entry inside a TMDB season: TMDB keeps Frieren as one season
+/// of 38 episodes, AniList as Season 1 (1 to 28) and Season 2 (29 on).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SeasonPart {
+    pub season: i64,
+    pub first_episode: i64,
+    pub last_episode: i64,
+    pub anilist_id: i64,
+}
+
+/// The AniList parts of each TMDB season AniList splits, from the map's
+/// rows (AniList id, TMDB season, offset) and each season's episode count.
+/// A season is split only when two or more entries start inside it and the
+/// first starts at its first episode; an entry that starts past the
+/// episodes TMDB lists (a season announced) is left for later.
+pub fn season_parts(rows: &[(i64, i64, Option<i64>)], counts: &[(i64, i64)]) -> Vec<SeasonPart> {
+    let mut out = Vec::new();
+    for &(season, count) in counts {
+        if season <= 0 || count <= 0 {
+            continue;
+        }
+        let mut starts: Vec<(i64, i64)> = rows
+            .iter()
+            .filter(|r| r.1 == season)
+            .map(|r| (r.2.unwrap_or(0), r.0))
+            .filter(|(offset, _)| *offset >= 0 && *offset < count)
+            .collect();
+        starts.sort();
+        starts.dedup_by_key(|(offset, _)| *offset);
+        if starts.len() < 2 || starts[0].0 != 0 {
+            continue;
+        }
+        for (i, &(offset, anilist_id)) in starts.iter().enumerate() {
+            let last = starts.get(i + 1).map_or(count, |next| next.0);
+            out.push(SeasonPart {
+                season,
+                first_episode: offset + 1,
+                last_episode: last,
+                anilist_id,
+            });
+        }
+    }
+    out
+}
+
 /// The AniList ids the anime lists give one TMDB film or show, lowest first:
 /// a show's first season is nearly always its lowest id.
 pub async fn anilist_of(pool: &SqlitePool, kind: &str, tmdb_id: i64) -> AppResult<Vec<i64>> {
@@ -232,4 +277,30 @@ pub async fn anilist_for_title(
         }
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_season_anilist_splits_is_told_in_parts() {
+        // Frieren: TMDB season 1 has 38 episodes; AniList's third season
+        // starts at 39, which TMDB does not list yet.
+        let rows = [
+            (154587, 1, None),
+            (182255, 1, Some(28)),
+            (209939, 1, Some(38)),
+        ];
+        let parts = season_parts(&rows, &[(0, 26), (1, 38)]);
+        assert_eq!(
+            parts
+                .iter()
+                .map(|p| (p.anilist_id, p.first_episode, p.last_episode))
+                .collect::<Vec<_>>(),
+            [(154587, 1, 28), (182255, 29, 38)]
+        );
+        // One entry for a season is no split.
+        assert!(season_parts(&[(1, 1, None)], &[(1, 12)]).is_empty());
+    }
 }

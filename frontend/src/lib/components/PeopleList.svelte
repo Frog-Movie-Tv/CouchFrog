@@ -14,9 +14,17 @@
 		/** Shown beside someone who already has this title from you. */
 		sentLabel?: string;
 		label: string;
+		/** Said when there is nobody to choose at all. */
+		empty?: string;
 	}
 
-	let { people, picked = $bindable(), sentLabel, label }: Props = $props();
+	let {
+		people,
+		picked = $bindable(),
+		sentLabel,
+		label,
+		empty = 'Nobody to choose yet'
+	}: Props = $props();
 
 	/** More than this many, and a search box helps. */
 	const SEARCH_FROM = 8;
@@ -53,7 +61,7 @@
 				</label>
 			</li>
 		{:else}
-			<li class="faint none">Nobody by that name</li>
+			<li class="faint none">{people.length ? 'Nobody by that name' : empty}</li>
 		{/each}
 	</ul>
 {/if}

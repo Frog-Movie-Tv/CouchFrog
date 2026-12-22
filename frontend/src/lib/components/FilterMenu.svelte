@@ -106,19 +106,19 @@
 
 	.panel {
 		position: absolute;
-		z-index: 60;
+		z-index: var(--layer-popup);
 		top: calc(100% + 8px);
 		left: 0;
 		width: max-content;
 		min-width: 220px;
 		max-width: min(320px, calc(100vw - 32px));
-		padding: 12px;
+		padding: 10px;
 		border: 1px solid var(--line-strong);
-		border-radius: var(--radius);
+		border-radius: var(--pop-radius);
 		background: var(--bg-float);
 		box-shadow:
 			inset 0 1px 0 var(--shine),
-			var(--shadow-3);
+			var(--pop-shadow);
 		/* Grows out of what opened it. */
 		animation: pop 180ms var(--spring) backwards;
 	}
@@ -140,10 +140,12 @@
 			top: auto;
 			left: 12px;
 			right: 12px;
-			bottom: calc(80px + env(safe-area-inset-bottom));
+			/* Above a dock of filters too (Search's, --dock-tall), so the
+			   panel never covers the chips it came from. */
+			bottom: calc(86px + env(safe-area-inset-bottom) + var(--dock-tall, 0px) + var(--keys, 0px));
 			width: auto;
 			max-width: none;
-			max-height: 60vh;
+			max-height: min(60vh, calc(100dvh - 240px - var(--dock-tall, 0px)));
 			overflow-y: auto;
 		}
 	}

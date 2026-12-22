@@ -70,6 +70,81 @@ pub struct LibraryItem {
     /// library's card names under its count. Only on the owner's own lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_episode: Option<EpisodeNumber>,
+    /// The furthest volume of a manga read whole, where its volumes are
+    /// known (`crate::volumes`). Only on the owner's own lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<VolumeRead>,
+}
+
+/// A manga's volume read whole: which, and of which printing when it is not
+/// the manga's own volumes.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct VolumeRead {
+    pub number: i64,
+    /// How many it has, so the page can say it was the last one; 0 when that
+    /// is not known.
+    pub of: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
+    /// Ticked by hand: nobody has listed the chapters it holds, so the count
+    /// of chapters says nothing of it (`volumes::tick`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
+}
+
+/// The furthest volume of each manga in a library that is read whole; of
+/// one title with `title_id`.
+async fn volumes_read(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: Option<i64>,
+) -> AppResult<std::collections::HashMap<i64, VolumeRead>> {
+    // (title, furthest volume, how many, the printing's name, ticked by hand)
+    type ReadRow = (i64, Option<i64>, i64, Option<String>, bool);
+    let rows: Vec<ReadRow> = sqlx::query_as(
+        "SELECT l.title_id, MAX(CASE WHEN v.last <= l.progress OR l.status = 'completed'
+                                     THEN v.volume END),
+                MAX(v.volume),
+                (SELECT e.name FROM manga_edition e
+                  WHERE e.title_id = l.title_id AND e.edition = l.edition), 0
+           FROM library_entry l
+           JOIN manga_volume v ON v.title_id = l.title_id AND v.edition = l.edition
+          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id = ?2)
+          GROUP BY l.title_id
+         UNION ALL
+         SELECT l.title_id, MAX(v.volume),
+                CASE l.edition WHEN 0 THEN MAX(COALESCE(t.season_count, 0), MAX(v.volume)
+                                               * (t.season_count IS NOT NULL))
+                               ELSE 0 END,
+                (SELECT e.name FROM manga_edition e
+                  WHERE e.title_id = l.title_id AND e.edition = l.edition), 1
+           FROM library_entry l
+           JOIN title t ON t.id = l.title_id
+           JOIN volume_read v ON v.title_id = l.title_id AND v.user_id = l.user_id
+                             AND v.edition = l.edition
+          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id = ?2)
+            AND NOT EXISTS (SELECT 1 FROM manga_volume m
+                             WHERE m.title_id = l.title_id AND m.edition = l.edition)
+          GROUP BY l.title_id",
+    )
+    .bind(user_id)
+    .bind(title_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(title, number, of, edition, by_hand)| {
+            Some((
+                title,
+                VolumeRead {
+                    number: number?,
+                    of,
+                    edition,
+                    by_hand,
+                },
+            ))
+        })
+        .collect())
 }
 
 /// A season and an episode in it.
@@ -1033,7 +1108,9 @@ pub async fn last_watched_at(
             SELECT MAX(watched_at) AS at FROM watch_event
              WHERE user_id = ?1 AND title_id = ?2 AND undated = 0
             UNION ALL
-            SELECT MAX(read_at) FROM chapter_read WHERE user_id = ?1 AND title_id = ?2)",
+            SELECT MAX(read_at) FROM chapter_read WHERE user_id = ?1 AND title_id = ?2
+            UNION ALL
+            SELECT MAX(read_at) FROM volume_read WHERE user_id = ?1 AND title_id = ?2)",
     )
     .bind(user_id)
     .bind(title_id)
@@ -1066,10 +1143,13 @@ pub async fn build_item(
         .await?
         .remove(&title.id)
         .unwrap_or_default();
+    let volume = volumes_read(pool, user_id, Some(title.id))
+        .await?
+        .remove(&title.id);
     let total = if p.total > 0 {
         p.total
     } else {
-        title.episode_count.unwrap_or(0)
+        title.read_total()
     };
 
     Ok(LibraryItem {
@@ -1084,6 +1164,7 @@ pub async fn build_item(
         search_name: None,
         new_episodes: 0,
         next_episode: None,
+        volume,
         title,
     })
 }
@@ -1098,7 +1179,7 @@ async fn local_progress(
         "SELECT l.title_id, COALESCE(l.progress, 0)
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ?
-            AND (t.kind = 'book'
+            AND (t.kind IN ('book', 'comic')
                  OR (EXISTS (SELECT 1 FROM title_external x
                               WHERE x.title_id = t.id AND x.provider = 'anilist'
                                 AND x.is_primary = 1)
@@ -1116,7 +1197,7 @@ async fn local_progress(
 /// which every manga is.
 pub async fn is_counted(pool: &SqlitePool, title_id: i64) -> AppResult<bool> {
     let (counted,): (bool,) = sqlx::query_as(
-        "SELECT EXISTS (SELECT 1 FROM title WHERE id = ?1 AND kind = 'book')
+        "SELECT EXISTS (SELECT 1 FROM title WHERE id = ?1 AND kind IN ('book', 'comic'))
             OR (EXISTS (SELECT 1 FROM title_external x
                          WHERE x.title_id = ?1 AND x.provider = 'anilist' AND x.is_primary = 1)
                 AND NOT EXISTS (SELECT 1 FROM episode e
@@ -1195,7 +1276,7 @@ impl Shelf {
     fn kinds(self) -> &'static str {
         match self {
             Self::Watch => "('movie', 'tv')",
-            Self::Read => "('manga', 'book')",
+            Self::Read => "('manga', 'book', 'comic')",
         }
     }
 
@@ -1203,7 +1284,7 @@ impl Shelf {
     pub fn holds(self, kind: &str) -> bool {
         match self {
             Self::Watch => matches!(kind, "movie" | "tv"),
-            Self::Read => matches!(kind, "manga" | "book"),
+            Self::Read => matches!(kind, "manga" | "book" | "comic"),
         }
     }
 }
@@ -1240,7 +1321,7 @@ impl LibraryFilter {
                 q.push(" AND t.kind = ").push_bind(kind.clone());
             }
             None if self.shelf.is_none() => {
-                q.push(" AND t.kind != 'book'");
+                q.push(" AND t.kind NOT IN ('book', 'comic')");
             }
             None => {}
         }
@@ -1407,6 +1488,7 @@ pub struct ItemFacts {
     names: std::collections::HashMap<i64, String>,
     fresh: std::collections::HashMap<i64, i64>,
     next: std::collections::HashMap<i64, i64>,
+    volumes: std::collections::HashMap<i64, VolumeRead>,
 }
 
 /// One number for an episode's place in a show, as the SQL below writes it.
@@ -1466,7 +1548,10 @@ impl ItemFacts {
                 SELECT title_id, watched_at AS at FROM watch_event
                  WHERE user_id = ?1 AND undated = 0
                 UNION ALL
-                SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1)
+                SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1
+                UNION ALL
+                SELECT title_id, read_at FROM volume_read
+                 WHERE user_id = ?1 AND read_at IS NOT NULL)
               GROUP BY title_id",
         )
         .bind(user_id)
@@ -1553,6 +1638,7 @@ impl ItemFacts {
             names,
             fresh,
             next,
+            volumes: volumes_read(pool, user_id, None).await?,
         })
     }
 
@@ -1571,11 +1657,7 @@ impl ItemFacts {
             entry,
             rewatches,
             watched_episodes: seen.copied().unwrap_or(0),
-            total_episodes: if total > 0 {
-                total
-            } else {
-                title.episode_count.unwrap_or(0)
-            },
+            total_episodes: if total > 0 { total } else { title.read_total() },
             last_watched_at: self.last.get(&title.id).cloned().flatten(),
             watched_with: self.with.get(&title.id).cloned().unwrap_or_default(),
             search_name: self.names.get(&title.id).cloned(),
@@ -1584,6 +1666,7 @@ impl ItemFacts {
                 season: at / PLACE,
                 episode: at % PLACE,
             }),
+            volume: self.volumes.get(&title.id).cloned(),
             title,
         }
     }
@@ -2106,6 +2189,18 @@ pub async fn clear_season_watches(
     title_id: i64,
     season: Option<i64>,
 ) -> AppResult<()> {
+    clear_watches_in(pool, user_id, title_id, season, None).await
+}
+
+/// `clear_season_watches` within one stretch of a season's episodes, first
+/// to last (an AniList part of a TMDB season).
+pub async fn clear_watches_in(
+    pool: &SqlitePool,
+    user_id: i64,
+    title_id: i64,
+    season: Option<i64>,
+    episodes: Option<(i64, i64)>,
+) -> AppResult<()> {
     sqlx::query(
         "DELETE FROM watch_event
           WHERE user_id = ?3
@@ -2113,11 +2208,14 @@ pub async fn clear_season_watches(
                 SELECT id FROM episode
                  WHERE title_id = ?1
                    AND (?2 IS NOT NULL OR season_number > 0)
-                   AND (?2 IS NULL OR season_number = ?2))",
+                   AND (?2 IS NULL OR season_number = ?2)
+                   AND (?4 IS NULL OR episode_number BETWEEN ?4 AND ?5))",
     )
     .bind(title_id)
     .bind(season)
     .bind(user_id)
+    .bind(episodes.map(|r| r.0))
+    .bind(episodes.map(|r| r.1))
     .execute(pool)
     .await?;
     Ok(())

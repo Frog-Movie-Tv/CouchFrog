@@ -42,11 +42,11 @@
 			<li class:done={report.handled_at}>
 				<span class="what">
 					<strong><a href="/people/{encodeURIComponent(report.about)}">{report.about}</a></strong>
-					<span>{REASON[report.reason]}</span>
+					<span class="reason">{REASON[report.reason]}</span>
 					{#if report.note}<span class="note">{report.note}</span>{/if}
-					<span class="faint small">From {report.from}, {prettyDate(report.at)}</span>
+					<span class="from">From {report.from}, {prettyDate(report.at)}</span>
 				</span>
-				<button class="btn" onclick={() => setHandled(report, !report.handled_at)}>
+				<button class="btn small" onclick={() => setHandled(report, !report.handled_at)}>
 					{report.handled_at ? 'Open again' : 'Done'}
 				</button>
 			</li>
@@ -80,7 +80,21 @@
 		min-width: 0;
 	}
 
+	.what strong a {
+		color: var(--text);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.reason,
 	.note {
 		color: var(--text-dim);
+		font-size: 0.8125rem;
+	}
+
+	.from {
+		color: var(--text-faint);
+		font-size: 0.75rem;
 	}
 </style>

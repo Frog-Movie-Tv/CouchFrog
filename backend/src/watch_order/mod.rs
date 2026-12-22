@@ -37,6 +37,7 @@ pub mod build;
 pub mod decide;
 pub mod facts;
 pub mod gather;
+pub mod parts;
 pub mod records;
 pub mod relations;
 

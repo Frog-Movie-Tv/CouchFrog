@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::auth::Auth;
-use crate::bulk::{tick_aired, Marking, When};
+use crate::bulk::{tick_aired_in, Marking, When};
 use crate::catalog;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -116,6 +116,10 @@ pub struct BulkWatchBody {
     /// Who else was there; the show's own "watching with" when not said.
     #[serde(default)]
     pub with: Option<Vec<i64>>,
+    /// With a season: only its episodes from `from` to `to`, one AniList
+    /// part of a TMDB season.
+    pub from: Option<i64>,
+    pub to: Option<i64>,
 }
 
 /// Tick every aired episode of one season, or of the whole show when `season`
@@ -127,8 +131,17 @@ async fn bulk(
     season: Option<i64>,
     body: &BulkWatchBody,
 ) -> AppResult<()> {
+    let episodes = match (season, body.from, body.to) {
+        (Some(_), Some(from), Some(to)) if from >= 1 && to >= from => Some((from, to)),
+        (_, None, None) => None,
+        _ => {
+            return Err(AppError::BadRequest(
+                "Those episodes are not a part of a season.".into(),
+            ))
+        }
+    };
     if !body.watched {
-        store::clear_season_watches(&state.pool, user_id, title_id, season).await?;
+        store::clear_watches_in(&state.pool, user_id, title_id, season, episodes).await?;
         return Ok(());
     }
     let marking = Marking {
@@ -140,11 +153,12 @@ async fn bulk(
         crate::together::allowed(&state.pool, user_id, with).await?;
     }
     let since = crate::together::newest_watch(&state.pool, user_id).await?;
-    tick_aired(
+    tick_aired_in(
         &state.pool,
         user_id,
         title_id,
         season,
+        episodes,
         &marking,
         &body.specials,
     )

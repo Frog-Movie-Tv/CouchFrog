@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { menu } from '#lib/menu.svelte';
 	import { onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { addAs, addFrom, notOut, seenIt, type Addable } from '#lib/add';
@@ -116,7 +117,8 @@
 	});
 
 	function onKey(event: KeyboardEvent) {
-		if (modal && event.key === 'Escape') {
+		// A menu or picker open over it takes its own Escape first.
+		if (modal && event.key === 'Escape' && !event.defaultPrevented && !menu.open) {
 			event.preventDefault();
 			onclose();
 		}

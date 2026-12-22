@@ -283,7 +283,7 @@ async fn state() -> (AppState, tempfile::TempDir) {
         secure_cookies: false,
         session_days: 7,
         anilist: None,
-        fanart: None,
+        metron: None,
         tvmaze_url: "http://127.0.0.1:9".into(),
         books: frog::config::BookSources::offline(),
         turnstile: None,
@@ -661,8 +661,10 @@ async fn a_catalog_from_before_manga_takes_manga_and_loses_nothing() {
                 .await
                 .unwrap();
         assert!(sql.contains("'manga'"), "{sql}");
-        let body = sql[sql.find('(').unwrap()..]
-            .replace("('movie', 'tv', 'manga', 'book')", "('movie', 'tv')");
+        let body = sql[sql.find('(').unwrap()..].replace(
+            "('movie', 'tv', 'manga', 'book', 'comic')",
+            "('movie', 'tv')",
+        );
         for step in [
             "PRAGMA foreign_keys = OFF".to_string(),
             format!("CREATE TABLE title_prev {body}"),

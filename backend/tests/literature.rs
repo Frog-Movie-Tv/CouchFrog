@@ -94,16 +94,17 @@ fn a_name_with_a_bracket_finds_the_novel_and_not_nineteen_booklets() {
 }
 
 #[test]
-fn a_western_graphic_novel_is_found_by_its_name() {
+fn a_comic_is_left_to_comics() {
+    // Comics are Metron's, under Comics: DC's Batman: Year One is not a book.
     let found = listed("batman-year-one", "Batman: Year One");
-    assert!(!found.is_empty());
-    assert_eq!(found[0].name, "Batman Year One", "{:?}", names(&found));
     assert!(
-        found[0].authors.iter().any(|a| a == "Frank Miller"),
+        found
+            .iter()
+            .all(|i| !i.authors.iter().any(|a| a == "Frank Miller")),
         "{:?}",
         names(&found)
     );
-    // The film of it is on the list Open Library sent, as a videorecording.
+    // Nor is the film of it, which Open Library sent as a videorecording.
     assert!(
         found
             .iter()
