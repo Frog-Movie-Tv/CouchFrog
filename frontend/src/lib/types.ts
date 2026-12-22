@@ -823,6 +823,8 @@ export interface FullStats {
 	manga: number;
 	/** Books on the bookshelf: whether Stats has a books half. */
 	books?: number;
+	/** Comics on the bookshelf: whether Stats has a comics half. */
+	comics?: number;
 	/** Who you said you watched with most, in the year or all time. */
 	most_with: { username: string; display_name: string | null; watches: number } | null;
 	totals: {

@@ -757,13 +757,14 @@ export const api = {
 	rewind: (year?: number, month?: number) =>
 		get<Rewind>(`/api/stats/rewind${year ? `?year=${year}${month ? `&month=${month}` : ''}` : ''}`),
 	statsNarrow: (
-		half: 'watching' | 'manga' | 'books',
+		half: 'watching' | 'manga' | 'books' | 'comics',
 		ids: number[],
 		year?: number,
 		unit?: string
 	) => get<StatsNarrow>(`/api/stats/narrow${qs({ half, year, unit, ids: ids.join(',') })}`),
 	mangaStats: (year?: number) => get<MangaStats>(`/api/stats/manga${qs({ year })}`),
 	bookStats: (year?: number) => get<MangaStats>(`/api/stats/books${qs({ year })}`),
+	comicStats: (year?: number) => get<MangaStats>(`/api/stats/comics${qs({ year })}`),
 	/** How many chapters a book has, as its readers count them. */
 	setChapters: (titleId: number, chapters: number | null) =>
 		send<{ chapters: number | null }>('PUT', `/api/t/${titleId}/chapters`, { chapters }),

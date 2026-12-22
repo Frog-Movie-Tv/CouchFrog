@@ -1690,6 +1690,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/stats',
 		'/api/stats/manga',
 		'/api/stats/books',
+		'/api/stats/comics',
 		'/api/bookshelf',
 		'/api/stats?year=2025',
 		'/api/push',

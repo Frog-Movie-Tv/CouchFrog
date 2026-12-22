@@ -95,6 +95,7 @@ pub fn router(state: AppState) -> Router {
         .route("/stats", get(stats::stats))
         .route("/stats/manga", get(stats::manga))
         .route("/stats/books", get(stats::books))
+        .route("/stats/comics", get(stats::comics))
         .route("/stats/narrow", get(stats::narrow))
         .route("/stats/rewind", get(stats::rewind))
         .route("/shelves", get(shelves::list).post(shelves::create))

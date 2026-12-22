@@ -35,6 +35,15 @@ pub async fn books(
     stats::books(&state, auth.user_id(), &q).await.map(Json)
 }
 
+/// The comics half of Stats.
+pub async fn comics(
+    auth: Auth,
+    State(state): State<AppState>,
+    Query(q): Query<StatsQuery>,
+) -> AppResult<Json<Value>> {
+    stats::comics(&state, auth.user_id(), &q).await.map(Json)
+}
+
 /// Days, streaks and people for the titles a pick keeps.
 pub async fn narrow(
     auth: Auth,

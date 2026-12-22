@@ -186,6 +186,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   typed, and manga printings in Japanese or another language stay out.
 - Pluto, Trigun, Parasyte, Claymore, InuYasha and Uzumaki now show their
   volumes, and a manga search puts the series most people read first.
+- Stats has a Comics half of its own, counted in issues, apart from manga
+  and books.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

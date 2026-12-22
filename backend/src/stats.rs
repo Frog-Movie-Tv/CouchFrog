@@ -490,15 +490,16 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         .await?;
 
     let library = library_by_status(pool, user_id).await?;
-    let (manga,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ? AND t.kind = 'manga'",
+    let (manga, comics): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(t.kind = 'manga'), 0), COALESCE(SUM(t.kind = 'comic'), 0)
+           FROM library_entry l JOIN title t ON t.id = l.title_id
+          WHERE l.user_id = ? AND t.kind IN ('manga', 'comic')",
     )
     .bind(user_id)
     .fetch_one(pool)
     .await?;
-    // The bookshelf holds manga and books; the books are the rest of it.
-    let books = crate::bookshelf::count(pool, user_id).await? - manga;
+    // The bookshelf holds manga, comics and books; the books are the rest.
+    let books = crate::bookshelf::count(pool, user_id).await? - manga - comics;
 
     // The person watched with most, among those this account may still see.
     let shown = crate::store::shown_to(pool, user_id).await?;
@@ -523,6 +524,7 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         // Whether there is a manga half to offer.
         "manga": manga,
         "books": books,
+        "comics": comics,
         "totals": {
             "films": films,
             "episodes": episodes,
@@ -580,7 +582,12 @@ pub async fn books(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
     reading(state, user_id, q, "book").await
 }
 
-/// A reading half of Stats, for manga or books (`kind`, one of the two).
+/// The comics half of Stats: the same as manga's, counted in issues.
+pub async fn comics(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<Value> {
+    reading(state, user_id, q, "comic").await
+}
+
+/// A reading half of Stats, for manga, books or comics (`kind`).
 async fn reading(
     state: &AppState,
     user_id: i64,
@@ -588,7 +595,9 @@ async fn reading(
     kind: &'static str,
 ) -> AppResult<Value> {
     if !matches!(kind, "manga" | "book" | "comic") {
-        return Err(AppError::BadRequest("only manga and books are read".into()));
+        return Err(AppError::BadRequest(
+            "only manga, books and comics are read".into(),
+        ));
     }
     if q.year.is_some_and(|y| !(1900..=2100).contains(&y)) {
         return Err(AppError::BadRequest(
@@ -892,7 +901,7 @@ pub async fn narrow(state: &AppState, user_id: i64, q: &NarrowQuery) -> AppResul
     let unit = unit_of(q.unit.as_deref())?;
     let pool = &state.pool;
 
-    if matches!(q.half.as_deref(), Some("manga" | "books")) {
+    if matches!(q.half.as_deref(), Some("manga" | "books" | "comics")) {
         let me = user_id;
         let year = q.year.map(|y| y.to_string()).unwrap_or_default();
         let unit = unit.unwrap_or_default();
