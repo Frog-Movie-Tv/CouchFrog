@@ -822,24 +822,25 @@ mod routes {
                 .0
         };
         let ticked = "SELECT COUNT(*) FROM volume_read WHERE user_id = 1 AND title_id = 9001";
+        let left = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id IN (9101, 9102, 9103)";
         // A manga still being looked up waits for the next pass, as it
-        // does for the worker.
+        // does for the worker, so the volumes go over in any order: the
+        // third may be ticked before the first.
         for _ in 0..50 {
             frog::volumes::gather_strays(&h.state).await.unwrap();
-            if count(ticked).await == 3 {
+            if count(left).await == 0 {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
-        assert_eq!(count(ticked).await, 3, "each volume read is ticked");
-        let finished = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id = 9001 AND status = 'completed'";
-        assert_eq!(count(finished).await, 1, "and the last finished the manga");
-        let left = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id IN (9101, 9102, 9103)";
         assert_eq!(
             count(left).await,
             0,
             "the volumes are no books of their own"
         );
+        assert_eq!(count(ticked).await, 3, "each volume read is ticked");
+        let finished = "SELECT COUNT(*) FROM library_entry WHERE user_id = 1 AND title_id = 9001 AND status = 'completed'";
+        assert_eq!(count(finished).await, 1, "and the last finished the manga");
         let joined =
             "SELECT COUNT(*) FROM title WHERE id IN (9101, 9102, 9103) AND merged_into = 9001";
         assert_eq!(count(joined).await, 3);
