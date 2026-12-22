@@ -69,6 +69,13 @@ impl Manga {
             }
         }
         names.truncate(NAMES_MOST);
+        // Hardcover files a saga's later part under the part's own name:
+        // "JoJo's Bizarre Adventure: Part 8—JoJolion" is its "JoJolion".
+        if let Some(part) = names.first().and_then(|n| part_named(n)) {
+            if !names.iter().any(|n| text::fold(n) == text::fold(&part)) {
+                names.push(part);
+            }
+        }
         let authors = detail["created_by"]
             .as_array()
             .into_iter()
@@ -146,6 +153,25 @@ const EDITION_WORDS: [&str; 30] = [
     "the",
 ];
 
+/// The name a part of a saga carries on its own, when a manga's name says
+/// which part it is and then names it: "JoJo's Bizarre Adventure: Part
+/// 8—JoJolion" is JoJolion. `None` without a numbered part. Pure.
+fn part_named(name: &str) -> Option<String> {
+    let lower = name.to_lowercase();
+    let at = lower.find("part ")?;
+    let rest = &name[at + 5..];
+    let number = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric()) || c == ' ')
+        .unwrap_or(rest.len());
+    let (count, after) = rest.split_at(number);
+    let numbered = !count.is_empty()
+        && (count.chars().all(|c| c.is_ascii_digit())
+            || count.chars().all(|c| "IVXivx".contains(c)));
+    let part = after.trim_start_matches(|c: char| c.is_whitespace() || "-–—:.".contains(c));
+    (numbered && part.chars().any(char::is_alphanumeric) && part.len() < after.len())
+        .then(|| part.trim().to_string())
+}
+
 /// What a series is to a manga.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Fit {
@@ -196,6 +222,23 @@ fn same_maker(series: &Series, manga: &Manga) -> bool {
         .any(|w| w.chars().count() >= 3 && words.contains(&w))
 }
 
+/// A series' name without its maker's in front: Hardcover keeps Monster's
+/// volumes as "Naoki Urasawa's Monster". Only the manga's own maker is
+/// taken off, so "Grimm's Fairy Tales" stays as it is. Pure.
+fn without_maker(series: &str, manga: &Manga) -> String {
+    let words = text::words(series);
+    let Some(at) = words.iter().position(|w| w == "s") else {
+        return series.to_string();
+    };
+    let maker: Vec<String> = manga.authors.iter().flat_map(|a| text::words(a)).collect();
+    let theirs = at > 0 && words[..at].iter().all(|w| maker.contains(w));
+    if theirs && at + 1 < words.len() {
+        words[at + 1..].join(" ")
+    } else {
+        series.to_string()
+    }
+}
+
 /// The series that are a manga's sets, by id, in the order they are
 /// listed: its own volumes, then its other printings, the most read first.
 /// Pure.
@@ -209,7 +252,8 @@ pub fn choose(found: &[Series], manga: &Manga) -> Vec<i64> {
         .iter()
         .filter(|s| s.books > 0 && same_maker(s, manga))
         .filter_map(|s| {
-            let best = manga.names.iter().filter_map(|n| fit(&s.name, n)).min()?;
+            let named = without_maker(&s.name, manga);
+            let best = manga.names.iter().filter_map(|n| fit(&named, n)).min()?;
             Some((best, s))
         })
         .collect();
@@ -302,6 +346,26 @@ pub fn sets(data: &Value, chosen: &[i64]) -> Vec<Set> {
         .collect()
 }
 
+/// Fewest books another printing shows with.
+const PRINTING_LEAST: usize = 3;
+
+/// The sets worth showing: the first always, and another printing only
+/// when Hardcover holds its first volume and a few more. It holds one book
+/// of Gantz Perfect (the second) and four scattered ones of Blade of the
+/// Immortal's omnibus, which read as a printing missing most of itself.
+/// Pure.
+pub fn whole_enough(sets: Vec<Set>) -> Vec<Set> {
+    sets.into_iter()
+        .enumerate()
+        .filter(|(n, set)| {
+            *n == 0
+                || (set.books.len() >= PRINTING_LEAST
+                    && set.books.iter().any(|b| b.position <= 1.0))
+        })
+        .map(|(_, set)| set)
+        .collect()
+}
+
 /// A manga's sets, from Hardcover or from what it answered in the last
 /// week: one series search for each name, then the chosen series' books in
 /// one call.
@@ -314,11 +378,23 @@ pub async fn for_manga(state: &AppState, manga: &Manga) -> AppResult<Vec<Set>> {
             }
         }
     }
-    let chosen = choose(&found, manga);
+    let mut chosen = choose(&found, manga);
+    // Asked by its name alone, a short one ("Monster") finds other series
+    // first; its maker's name in front finds the manga's own.
+    if chosen.is_empty() {
+        if let (Some(author), Some(name)) = (manga.authors.first(), manga.names.first()) {
+            for doc in crate::hardcover::series_named(state, &format!("{author}'s {name}")).await? {
+                if let Some(series) = series(&doc).filter(|s| !found.contains(s)) {
+                    found.push(series);
+                }
+            }
+            chosen = choose(&found, manga);
+        }
+    }
     let Some(data) = crate::hardcover::series_sets(state, &chosen, false).await? else {
         return Ok(Vec::new());
     };
-    Ok(sets(&data, &chosen))
+    Ok(whole_enough(sets(&data, &chosen)))
 }
 
 /// Titles whose volumes are being looked up now, so a second request for
@@ -420,6 +496,80 @@ mod tests {
         assert_eq!(fit("Berserk Max", "Berserk"), None);
         assert_eq!(fit("Berserker", "Berserk"), None);
         assert_eq!(fit("Anything", ""), None);
+    }
+
+    #[test]
+    fn a_series_under_its_makers_name_is_the_manga() {
+        let monster = Manga {
+            names: vec!["Monster".into()],
+            authors: vec!["Naoki Urasawa".into()],
+        };
+        assert_eq!(
+            without_maker("Naoki Urasawa's Monster", &monster),
+            "monster"
+        );
+        assert_eq!(
+            without_maker("Grimm's Fairy Tales", &monster),
+            "Grimm's Fairy Tales"
+        );
+        let found = |id: i64, name: &str, books: i64| Series {
+            id,
+            name: name.into(),
+            author: Some("Naoki Urasawa".into()),
+            readers: 10,
+            books,
+        };
+        let chosen = choose(
+            &[
+                found(1, "Monster", 0),
+                found(2, "Naoki Urasawa's Monster", 40),
+                found(3, "Monster: The Perfect Edition", 21),
+            ],
+            &monster,
+        );
+        assert_eq!(chosen, [2, 3]);
+    }
+
+    #[test]
+    fn a_printing_missing_most_of_itself_is_not_shown() {
+        let book = |position: f64| Book {
+            position,
+            name: String::new(),
+            cover: String::new(),
+            hardcover_id: position as i64,
+            year: None,
+        };
+        let set = |name: &str, places: &[f64]| Set {
+            name: name.into(),
+            books: places.iter().map(|p| book(*p)).collect(),
+        };
+        let kept = whole_enough(vec![
+            set("Blade of the Immortal", &[3.0, 4.0, 5.0]),
+            set("Blade of the Immortal Omnibus", &[4.0, 5.0, 7.0, 10.0]),
+            set("Gantz Perfect", &[2.0]),
+            set("Gantz Omnibus", &[1.0, 2.0, 3.0]),
+        ]);
+        let names: Vec<_> = kept.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Blade of the Immortal", "Gantz Omnibus"]);
+    }
+
+    #[test]
+    fn a_part_of_a_saga_is_also_asked_by_its_own_name() {
+        assert_eq!(
+            part_named("JoJo's Bizarre Adventure: Part 8—JoJolion").as_deref(),
+            Some("JoJolion")
+        );
+        assert_eq!(
+            part_named("JoJo's Bizarre Adventure Part 3: Stardust Crusaders").as_deref(),
+            Some("Stardust Crusaders")
+        );
+        assert_eq!(part_named("Berserk"), None);
+        assert_eq!(part_named("Part-Time Lover"), None);
+        let manga = Manga::of("JoJo's Bizarre Adventure: Part 8—JoJolion", &json!({}));
+        assert_eq!(
+            manga.names,
+            ["JoJo's Bizarre Adventure: Part 8—JoJolion", "JoJolion"]
+        );
     }
 
     #[test]

@@ -176,6 +176,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A title's watch order shows once, beside its buttons, with the whole
   order a press away.
 - A title is no longer listed among its own story's other adaptations.
+- Manga stay out of Books: a saga's volumes, its parts, novels, art books
+  and Japanese printings now belong to its manga page.
+- More manga show their volumes, Monster and JoJolion among them, and a
+  printing shows only when its first volume and a few more are there.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 
