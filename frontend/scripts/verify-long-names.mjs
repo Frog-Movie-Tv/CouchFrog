@@ -36,7 +36,11 @@ function tmdbKey() {
 	const env = join(repo, '.env');
 	if (!existsSync(env)) return '';
 	for (const line of readFileSync(env, 'utf8').split(/\r?\n/)) {
-		if (line.startsWith('TMDB_API_KEY=')) return line.slice('TMDB_API_KEY='.length).trim();
+		if (line.startsWith('TMDB_API_KEY='))
+			return line
+				.slice('TMDB_API_KEY='.length)
+				.replace(/\s#.*$/, '')
+				.trim();
 	}
 	return '';
 }
