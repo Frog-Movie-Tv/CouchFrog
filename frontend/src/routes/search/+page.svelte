@@ -1335,7 +1335,7 @@
 					class="field-input"
 					placeholder={askingFor
 						? `Type a name to find ${askingFor}`
-						: 'Films, shows, anime, manga, books, people'}
+						: 'Films, shows, books and more'}
 					maxlength="200"
 					autocomplete="off"
 					autocapitalize="off"
@@ -2311,7 +2311,9 @@
 			margin-bottom: 0;
 			border: 1px solid var(--line-strong);
 			border-radius: calc(var(--radius-btn) + 6px);
-			background: var(--bg-bar);
+			/* Nearly solid: the tab bar's frost let posters show through
+			   what was typed, in a light theme most of all. */
+			background: color-mix(in srgb, var(--bg-float) 94%, transparent);
 			-webkit-backdrop-filter: var(--frost);
 			backdrop-filter: var(--frost);
 			box-shadow:

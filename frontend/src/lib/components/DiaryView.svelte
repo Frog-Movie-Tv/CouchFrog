@@ -789,9 +789,9 @@
 	/* A phone: the month and its steps on a row of their own, and the
 	   company in the entry's line. The month's panel is a computer's. */
 	@media (max-width: 760px) {
+		/* The switch at the left, where the Feed has it. */
 		.head-row {
 			flex-wrap: wrap;
-			justify-content: flex-end;
 			min-height: 0;
 			margin-bottom: 14px;
 		}

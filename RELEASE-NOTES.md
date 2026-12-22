@@ -194,6 +194,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Sandman), and a comic's collected volumes stay out of Books.
 - Home's featured title reads clearly on a phone in the light themes, and
   its facts never start a line with a dot.
+- On a phone: Search's field is solid enough to read over any poster, a
+  shelf's buttons read in the light themes, Activity's Feed and Diary
+  share a row with whose watches, and Stats' figures stand level.
+- Airing leaves out an episode name that only repeats its date.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 

@@ -393,7 +393,7 @@ test('the instance asks not to be indexed', async ({ request }) => {
 test('search says plainly when metadata is not connected', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/search');
-	await expect(page.getByPlaceholder('Films, shows, anime, manga, books, people')).toBeVisible();
+	await expect(page.getByPlaceholder('Films, shows, books and more')).toBeVisible();
 	await expect(page.getByText('Search is unavailable until metadata is connected')).toBeVisible();
 });
 

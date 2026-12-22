@@ -526,7 +526,7 @@
 					<span class="what">
 						{Part} read
 						<span class="faint"
-							>· {half === 'books'
+							>{half === 'books'
 								? plural(mTotals.manga, 'book')
 								: half === 'comics'
 									? plural(mTotals.manga, 'comic')
@@ -546,7 +546,7 @@
 					<strong><Score value={mTotals.mean_rating} /></strong>
 					<span class="what">
 						Mean rating
-						{#if mTotals.rated}<span class="faint">· {plural(mTotals.rated, 'rating')}</span>{/if}
+						{#if mTotals.rated}<span class="faint">{plural(mTotals.rated, 'rating')}</span>{/if}
 					</span>
 				</div>
 			</div>
@@ -865,7 +865,7 @@
 					<span class="what">
 						Films
 						{#if totals.rewatches}
-							<span class="faint">· {plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
+							<span class="faint">{plural(totals.rewatches, 'rewatch', 'rewatches')}</span>
 						{/if}
 					</span>
 				</button>
@@ -880,7 +880,7 @@
 					<strong>{totals.episodes.toLocaleString()}</strong>
 					<span class="what">
 						Episodes
-						<span class="faint">· {plural(totals.shows, 'show')}</span>
+						<span class="faint">{plural(totals.shows, 'show')}</span>
 					</span>
 				</button>
 				<div class="tile card">
@@ -1079,7 +1079,7 @@
 						Longest streak
 						{#if streaksShown && streaksShown.longest.days > 1}
 							<span class="faint">
-								· {shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
+								{shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
 							</span>
 						{/if}
 					</span>
@@ -1096,7 +1096,7 @@
 					<strong><Score value={totals.mean_rating} /></strong>
 					<span class="what">
 						Mean rating
-						{#if rated}<span class="faint">· {plural(rated, 'rating')}</span>{/if}
+						{#if rated}<span class="faint">{plural(rated, 'rating')}</span>{/if}
 					</span>
 				</div>
 				{#if !picked && stats.most_with}
@@ -1105,7 +1105,7 @@
 						<strong class="name">{mate.display_name || mate.username}</strong>
 						<span class="what">
 							Watched most with
-							<span class="faint">· {plural(mate.watches, 'watch', 'watches')}</span>
+							<span class="faint">{plural(mate.watches, 'watch', 'watches')}</span>
 						</span>
 					</a>
 				{/if}
@@ -1236,8 +1236,24 @@
 	}
 
 	/* "· 1 comic" goes to the next line whole, never split. */
+	/* The small part's dot is drawn here, so a phone can put the part on a
+	   line of its own without one: a wrapped line started with a dot. */
 	.what .faint {
 		white-space: nowrap;
+	}
+
+	.what .faint::before {
+		content: '· ' / '';
+	}
+
+	@media (max-width: 760px) {
+		.what .faint {
+			display: block;
+		}
+
+		.what .faint::before {
+			content: none;
+		}
 	}
 
 	.streak {
@@ -1725,7 +1741,10 @@
 			margin-bottom: 12px;
 		}
 
+		/* Figures from the top, so two tiles side by side keep them level
+		   when one has a second line under it. */
 		.tile {
+			justify-content: flex-start;
 			min-height: 81px;
 		}
 

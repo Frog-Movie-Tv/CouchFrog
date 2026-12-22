@@ -547,23 +547,17 @@
 		}
 	}
 
-	/* A phone names the page in its header: the switch stands at the right,
-	   whose watches on a row under it, and nothing beside the feed. */
+	/* A phone names the page in its header: the switch and whose watches
+	   share one row, and nothing stands beside the feed. */
 	@media (max-width: 760px) {
 		.page :global(.head-row h1) {
 			display: none;
 		}
 
 		.head-row {
-			flex-wrap: wrap;
-			justify-content: flex-end;
+			gap: 10px;
 			min-height: 0;
 			margin-bottom: 14px;
-		}
-
-		.who {
-			flex: 1 1 100%;
-			margin-left: 0;
 		}
 
 		.who > .chip {

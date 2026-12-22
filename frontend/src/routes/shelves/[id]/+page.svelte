@@ -506,7 +506,7 @@
 			<div class="about">
 				<div class="top">
 					{#if phone}
-						<a class="btn icon over" href="/shelves" aria-label="Shelves" title="Shelves">
+						<a class="btn icon tap" href="/shelves" aria-label="Shelves" title="Shelves">
 							<Icon name="chevron-left" size={18} />
 						</a>
 						<div class="top-tools">
@@ -517,7 +517,7 @@
 							{:else}
 								{#if shelf.kind !== 'smart' && items.length}
 									<button
-										class="btn icon over"
+										class="btn icon tap"
 										aria-label="Edit"
 										title="Edit"
 										onclick={() => (editing = true)}
@@ -526,7 +526,7 @@
 									</button>
 								{/if}
 								<button
-									class="btn icon over"
+									class="btn icon tap"
 									aria-label="Rename"
 									title="Rename"
 									onclick={startRename}
@@ -534,7 +534,7 @@
 									<Icon name="pencil" size={18} />
 								</button>
 								<button
-									class="btn icon over"
+									class="btn icon tap"
 									aria-label="Shelf options"
 									aria-haspopup="menu"
 									title="Options"
@@ -955,6 +955,14 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
+	}
+
+	/* A plain page's buttons: the ring at a finger's size, not the dark
+	   glass of a button over a picture, which a light theme drew as grey
+	   squares. */
+	.tap {
+		width: var(--tap);
+		min-height: var(--tap);
 	}
 
 	.top-tools {

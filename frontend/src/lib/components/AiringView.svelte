@@ -187,10 +187,21 @@
 		});
 	}
 
-	/** TMDB's stand-in for a name it does not have yet. */
+	const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+	const WEEKDAYS = 'mon|tue|wed|thu|fri|sat|sun';
+	/** A name that is only its day: soaps are named for it on TMDB
+	    ("22/12/2026", "Tuesday 22nd December", "Tue 22 Dec 2026"), which
+	    the row already says. */
+	const DAY_NAME = new RegExp(
+		`^(?:\\d{1,4}[./-]\\d{1,2}[./-]\\d{1,4}|(?:(?:${WEEKDAYS})[a-z]*,?\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS})[a-z]*\\.?(?:,?\\s+\\d{4})?|(?:${WEEKDAYS})[a-z]*,?\\s+(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)$`,
+		'i'
+	);
+
+	/** TMDB's stand-in for a name it does not have yet, or a name that is
+	    only the day it airs. */
 	function named(item: AiringItem): string | null {
 		const name = item.episode_name?.trim();
-		return name && !/^Episode \d+$/i.test(name) ? name : null;
+		return name && !/^Episode \d+$/i.test(name) && !DAY_NAME.test(name) ? name : null;
 	}
 
 	/** The day on show: the one picked, else today, else the week's first. */
