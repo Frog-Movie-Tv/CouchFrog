@@ -548,13 +548,16 @@
 	}
 
 	/* A phone names the page in its header: the switch and whose watches
-	   share one row, and nothing stands beside the feed. */
+	   share one row where they fit (whose goes under it on the narrowest),
+	   and nothing stands beside the feed. */
 	@media (max-width: 760px) {
 		.page :global(.head-row h1) {
 			display: none;
 		}
 
 		.head-row {
+			flex-wrap: wrap;
+			justify-content: flex-end;
 			gap: 10px;
 			min-height: 0;
 			margin-bottom: 14px;

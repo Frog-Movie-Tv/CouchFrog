@@ -900,18 +900,18 @@
 			out.push({
 				label: companions.length ? 'Who you watch it with…' : 'Watching with…',
 				icon: 'users',
-				run: sayWith
+				run: () => void sayWith()
 			});
 		}
 		if (filmDay && reachable.together) {
 			out.push({
 				label: companions.length ? 'Who you watched it with…' : 'Watched with…',
 				icon: 'users',
-				run: sayWith
+				run: () => void sayWith()
 			});
 		}
 		if (session.authenticated) {
-			out.push({ label: 'Recommend to…', icon: 'share', run: () => recommendTitle(t) });
+			out.push({ label: 'Recommend to…', icon: 'share', run: () => void recommendTitle(t) });
 		}
 		// A phone draws no shelf or note button: they are lines here.
 		if (phone.current) {

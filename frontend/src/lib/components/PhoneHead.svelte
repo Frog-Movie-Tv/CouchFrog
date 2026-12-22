@@ -61,8 +61,9 @@
 		}
 
 		/* A plain page's Back: the buttons' ring at a finger's size, not the
-		   dark glass of a button over a picture. */
-		.back {
+		   dark glass of a button over a picture. Named with its row, since
+		   app.css's .btn.icon weighs the same and can load after this. */
+		.phone-head .back {
 			width: var(--tap);
 			min-height: var(--tap);
 		}

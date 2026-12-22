@@ -1534,10 +1534,11 @@ test('a right-click on a title offers its actions, each with an undo', async ({
 	await menu.getByRole('menuitemcheckbox', { name: 'Watching' }).click();
 	await expect(page.getByText('Moved Alien to Watching')).toBeVisible();
 	await expect(menu).toHaveCount(0);
-	// A card says it on its cover and in its line, a phone's row in its line.
+	// A card says it in its line (only Search's cards wear a label on the
+	// cover), a phone's row in its line, where Completed reads Finished.
 	await expect(first.getByText(/Watching$/).first()).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(first.getByText(/Completed$/).first()).toBeVisible();
+	await expect(first.getByText(/^Finished|Completed$/).first()).toBeVisible();
 
 	// Escape closes it without doing anything.
 	await open();

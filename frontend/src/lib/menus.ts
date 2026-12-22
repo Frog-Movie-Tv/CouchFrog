@@ -120,7 +120,7 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 	entries.push({ label: 'Add to shelf', icon: 'layers', children: () => shelfChoices(t, changed) });
 	// Nobody to recommend to, nothing offered.
 	if (reachable.recommend !== false) {
-		entries.push({ label: 'Recommend…', icon: 'share', run: () => recommendTitle(t) });
+		entries.push({ label: 'Recommend…', icon: 'share', run: () => void recommendTitle(t) });
 	}
 	// A show being watched with someone names them on every episode ticked.
 	if (held && t.kind === 'tv' && t.id && reachable.together) {
@@ -128,10 +128,13 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 		entries.push({
 			label: 'Watching with…',
 			icon: 'users',
-			run: async () => {
-				const { with: now } = await api.togetherOf(id);
-				if (await watchShowWith({ id, name: t.name }, now)) await changed();
-			}
+			// Not waited for: a menu stays over the page until its action
+			// ends, and this one ends when the people picker closes.
+			run: () =>
+				void (async () => {
+					const { with: now } = await api.togetherOf(id);
+					if (await watchShowWith({ id, name: t.name }, now)) await changed();
+				})().catch((e) => toasts.error(e))
 		});
 	}
 
