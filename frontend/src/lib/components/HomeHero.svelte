@@ -703,18 +703,32 @@
 		text-wrap: balance;
 	}
 
+	/* Each fact carries its dot in its own left margin, which the line's
+	   left edge cuts off, so a wrapped line never starts with one. */
 	.facts {
+		--gap: 0.9em;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		row-gap: 2px;
+		margin-left: calc(-1 * var(--gap));
+		clip-path: inset(-4px -4px -4px var(--gap));
 		font-size: 0.875rem;
 		line-height: 1.2;
 		color: var(--text-dim);
 	}
 
-	.facts > span + span::before {
-		content: '·';
-		margin: 0 0.4em;
+	.facts > span {
+		position: relative;
+		padding-left: var(--gap);
+	}
+
+	.facts > span::before {
+		content: '·' / '';
+		position: absolute;
+		left: 0;
+		width: var(--gap);
+		text-align: center;
 	}
 
 	.vote {
@@ -924,12 +938,22 @@
 			mask-image: linear-gradient(to bottom, #000 150px, transparent);
 		}
 
+		/* And it rises from the foot behind the words, in the page's own
+		   colour, so they read over any picture in a light theme as in a
+		   dark one. */
 		.veil {
-			background: linear-gradient(
-				to bottom,
-				color-mix(in srgb, var(--bg) 55%, transparent),
-				transparent 150px
-			);
+			background:
+				linear-gradient(
+					to bottom,
+					color-mix(in srgb, var(--bg) 55%, transparent),
+					transparent 150px
+				),
+				linear-gradient(
+					to top,
+					color-mix(in srgb, var(--bg) 82%, transparent) 0,
+					color-mix(in srgb, var(--bg) 70%, transparent) 50%,
+					transparent 80%
+				);
 		}
 
 		.hero-body {

@@ -192,6 +192,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   covers with their years, each named as you point at it.
 - Comics search finds a series filed without its "The" (Neil Gaiman's
   Sandman), and a comic's collected volumes stay out of Books.
+- Home's featured title reads clearly on a phone in the light themes, and
+  its facts never start a line with a dot.
 
 ## [2.3.2] — Mossy Frog — 2026-12-17
 
