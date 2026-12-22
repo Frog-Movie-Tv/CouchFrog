@@ -45,7 +45,20 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   build: ticking a volume moves the manga's chapters. No source says which
   chapters a Deluxe or VIZBIG volume holds; MangaDex has that for the
   original volumes only, and its terms ask for credit, its covers through
-  our own cache, and no ads or paid service.
+  our own cache, and no ads or paid service. Hardcover's series do not say
+  their language, so a translated printing lists beside the English ones
+  (Katz und Maus, a French Planetes); Rurouni Kenshin finds only its VIZBIG
+  set, and Death Note fifteen.
+- **Books and manga that share a name.** A novel named like a listed manga
+  is hidden from Books (Tim Lebbon's Berserk, Paweł Majka's): show it or
+  not is the owners' call (mock-up of 2026-12-22). A manga typed by its
+  romaji name ("oyasumi punpun") still brings one volume into Books, a
+  Naruto light novel answers "uzumaki", and "maus" finds Bruce Mau among
+  People and Books by a name that starts with the word.
+- **A book's progress in pages.** Books have no chapter counts, so one
+  reads "Chapter 0 of ?" until someone sets it; Frog knows most books'
+  pages. Counting a book in pages needs its own way to log them: the
+  owners' call (mock-up of 2026-12-22).
 - **Comics, what Metron cannot say.** Comics are Metron's series, with
   their issues and universe. Still to build: a list before anything is
   typed (Metron has no trending), a Comics half on the Bookshelf, and a
@@ -53,7 +66,12 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   name as written, so ask again with the words apart). Graphic novels
   Metron does not carry (Fun Home, Ghost World) are found nowhere now that
   Books leaves comics out: a source for them, or a way to keep Hardcover's
-  graphic novels as comics, is still to choose.
+  graphic novels as comics, is still to choose. Asterix, Tintin and
+  Calvin and Hobbes are not on Metron either, and Hardcover lists only
+  their translated printings (Asterix i trøjen, Calvin y Hobbes), which
+  Books still shows: keep them there or leave them out is the owners'
+  call (mock-up of 2026-12-22). A comic's collected volumes leave Books
+  only once Comics answered the same words.
 - **Shelves:** a Seen button for a show not started yet (the shelf's
   answer names no first episode that is out), a description and a Share
   button for a shelf (there is no such data).
@@ -160,8 +178,9 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   `routes/browse.rs`), its picture path in two, TMDB's credits are read
   three times and `release_dates` twice.
 - **The 2.0 look-through:** every page as a visitor and signed in, on a
-  phone and a desktop, in all five themes, for spacing, type sizes, button
-  styles and empty, loading and error states.
+  phone and a desktop, was screenshotted in Glass and Glass Light on
+  2026-12-22 and fixed. Pond, Ember and Aurora, and loading and error
+  states, are still to look through.
 
 - **Watch orders, what the sources leave out.** Shrek's order lacks Puss
   in Boots: The Last Wish, which Wikidata files in no series or franchise
