@@ -163,7 +163,7 @@ pub fn ranked(items: &mut [SearchItem]) {
 
 /// An issue's number when it counts in the run: "1", "133". "0", "½",
 /// "1.5", "-1" and "Annual 1" are specials.
-fn whole_number(issue: &Value) -> Option<i64> {
+pub(super) fn whole_number(issue: &Value) -> Option<i64> {
     let n = issue["number"].as_str()?.trim();
     n.parse::<i64>().ok().filter(|n| *n >= 1)
 }

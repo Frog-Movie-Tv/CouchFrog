@@ -340,6 +340,7 @@ pub fn choose(found: &[Series], manga: &Manga) -> Vec<i64> {
     out
 }
 
+mod comics;
 mod holds;
 
 /// One volume, as the page draws it.
@@ -352,7 +353,8 @@ pub struct Book {
     /// Hardcover book's `poster_path` has. None for a volume Hardcover has
     /// no picture of: it is still one to read, and the page draws its name.
     pub cover: Option<String>,
-    pub hardcover_id: i64,
+    /// None for a comic's volume only Metron lists.
+    pub hardcover_id: Option<i64>,
     pub year: Option<i64>,
     /// The chapters it holds, first and last, when that is sure
     /// (`mark_chapters`): it is read once the last of them is.
@@ -556,7 +558,7 @@ pub fn novels(docs: &[Value], manga: &Manga, began: Option<i64>) -> Vec<Book> {
         };
         if out
             .iter()
-            .any(|(_, w, b)| b.hardcover_id == id || *w == words)
+            .any(|(_, w, b)| b.hardcover_id == Some(id) || *w == words)
         {
             continue;
         }
@@ -564,7 +566,7 @@ pub fn novels(docs: &[Value], manga: &Manga, began: Option<i64>) -> Vec<Book> {
             position: (out.len() + 1) as f64,
             name,
             cover: Some(cover),
-            hardcover_id: id,
+            hardcover_id: Some(id),
             year,
             chapters: None,
         };
@@ -619,7 +621,7 @@ pub fn sets(data: &Value, chosen: &[i64]) -> Vec<Set> {
                         position,
                         name: crate::openlibrary::tidy(name),
                         cover,
-                        hardcover_id: id,
+                        hardcover_id: Some(id),
                         year: book["release_year"].as_i64().filter(|y| *y > 0),
                         chapters: None,
                     })
@@ -797,53 +799,67 @@ impl Drop for Looking {
 /// the page gets no sets, as a book search falls back without it.
 pub async fn of(state: &AppState, title_id: i64, viewer: i64) -> AppResult<Volumes> {
     let row = crate::catalog::get_title(&state.pool, title_id).await?;
-    if row.kind != "manga" {
-        return Ok(Volumes::default());
-    }
-    let (lists, books) = tokio::join!(
-        crate::wikipedia::volumes_of(state, title_id, WAIT),
-        books_of(state, title_id)
-    );
-    let lists = lists?;
-    let mut out = books?;
-    out.pending |= lists.pending;
-    out.edition = followed(&state.pool, viewer, title_id).await?;
-    let marked = !out.sets.is_empty() && !lists.spans.is_empty();
-    if marked {
-        let (_, detail) = crate::catalog::load(state, title_id).await?;
-        let manga = Manga::of(&row.name, &detail);
-        let over = row.tmdb_status.as_deref() == Some("Ended");
-        mark_chapters(&mut out.sets, &manga, &lists.spans, over);
-        // Kept, so a reader of that printing is told of its books anywhere.
-        for set in out
-            .sets
-            .iter()
-            .filter(|s| s.edition != records::OWN && s.ticks)
-        {
-            let books: Vec<Span> = set
-                .books
-                .iter()
-                .filter_map(|b| {
-                    let (first, last) = b.chapters?;
-                    let volume = (b.position.fract() == 0.0).then_some(b.position as i64)?;
-                    Some(Span {
-                        volume,
-                        first,
-                        last,
-                    })
-                })
-                .collect();
-            records::keep_edition(
-                &state.pool,
-                title_id,
-                set.edition,
-                &set.name,
-                &holds::with_the_missing(books),
-            )
-            .await?;
+    let mut out;
+    // Whether what a volume holds is still being asked.
+    let asking;
+    match row.kind.as_str() {
+        "manga" => {
+            let (lists, books) = tokio::join!(
+                crate::wikipedia::volumes_of(state, title_id, WAIT),
+                books_of(state, title_id)
+            );
+            let lists = lists?;
+            out = books?;
+            asking = lists.pending;
+            if !out.sets.is_empty() && !lists.spans.is_empty() {
+                let (_, detail) = crate::catalog::load(state, title_id).await?;
+                let manga = Manga::of(&row.name, &detail);
+                let over = row.tmdb_status.as_deref() == Some("Ended");
+                mark_chapters(&mut out.sets, &manga, &lists.spans, over);
+            }
         }
+        "comic" => {
+            let (sets, pending) = comics::of(state, &row).await?;
+            asking = pending;
+            out = Volumes {
+                sets,
+                ..Volumes::default()
+            };
+        }
+        _ => return Ok(Volumes::default()),
     }
-    if !lists.pending {
+    out.pending |= asking;
+    out.edition = followed(&state.pool, viewer, title_id).await?;
+    // Kept, so a reader of that printing is told of its books anywhere. A
+    // manga's own volumes are kept where they are read (`wikipedia`).
+    for set in out
+        .sets
+        .iter()
+        .filter(|s| s.ticks && (s.edition != records::OWN || row.kind == "comic"))
+    {
+        let books: Vec<Span> = set
+            .books
+            .iter()
+            .filter_map(|b| {
+                let (first, last) = b.chapters?;
+                let volume = (b.position.fract() == 0.0).then_some(b.position as i64)?;
+                Some(Span {
+                    volume,
+                    first,
+                    last,
+                })
+            })
+            .collect();
+        records::keep_edition(
+            &state.pool,
+            title_id,
+            set.edition,
+            &set.name,
+            &holds::with_the_missing(books),
+        )
+        .await?;
+    }
+    if !asking {
         for set in out.sets.iter_mut().filter(|s| !s.ticks) {
             set.ticks = set.books.iter().any(|b| b.whole_place().is_some());
             set.by_hand = set.ticks;
@@ -921,7 +937,15 @@ fn is_last(set: &Set, book: &Book, volumes: Option<i64>, chapters: Option<i64>) 
         Some(volumes) if holds::in_one(&set.name).is_some() => {
             place * holds::in_one(&set.name).unwrap_or(1) >= volumes
         }
-        _ => furthest == Some(place),
+        // The furthest Hardcover has of a printing may not be its last: more
+        // issues left than it holds itself are in a volume still missing.
+        _ => {
+            furthest == Some(place)
+                && book
+                    .chapters
+                    .zip(chapters)
+                    .is_none_or(|((first, last), all)| all - last <= last - first)
+        }
     }
 }
 
@@ -1092,41 +1116,93 @@ pub async fn manga_of_book(pool: &SqlitePool, name: &str, drawn: bool) -> AppRes
     }))
 }
 
-/// Volumes kept as books of their own before a volume was its manga: each
-/// becomes the manga in every library that holds it, ticked when it was
+/// The comics a book may be a volume of, by its name alone: those of
+/// Metron's that Frog keeps. Several series are called Batman, so a name is
+/// no proof; that the book is among the comic's volumes is (`place_in`).
+async fn comics_named(pool: &SqlitePool, name: &str) -> AppResult<Vec<i64>> {
+    let named = crate::quality::collected_of(name).unwrap_or_else(|| name.to_string());
+    let work = comics::bare(&named);
+    let Some(first) = work.first() else {
+        return Ok(Vec::new());
+    };
+    let rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT t.id, t.name FROM title t
+           JOIN title_external e ON e.title_id = t.id AND e.provider = 'metron' AND e.is_primary = 1
+          WHERE t.kind = 'comic' AND t.merged_into IS NULL AND t.search_name LIKE ? ORDER BY t.id",
+    )
+    .bind(format!("%{first}%"))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter(|(_, named)| comics::bare(named) == work)
+        .map(|(id, _)| id)
+        .collect())
+}
+
+/// The printing and the volume a book is among a title's, when it can be
+/// ticked there.
+fn place_in(found: &Volumes, hardcover: &[i64]) -> Option<(i64, i64)> {
+    found.sets.iter().filter(|s| s.ticks).find_map(|set| {
+        let it = set
+            .books
+            .iter()
+            .find(|b| b.hardcover_id.is_some_and(|id| hardcover.contains(&id)))?;
+        (set.by_hand || it.chapters.is_some()).then_some((set.edition, it.whole_place()?))
+    })
+}
+
+/// The comic a book of Hardcover's opens as, when it is one of its volumes.
+/// Only for a page someone opens: an import or an add keeps the volume as it
+/// is, and `gather_strays` ticks it in the comic, since "read volume 1" is
+/// not "read the comic".
+pub async fn comic_opened(state: &AppState, book: i64) -> AppResult<Option<i64>> {
+    let detail = crate::hardcover::detail(state, book).await?;
+    let name = detail["name"].as_str().unwrap_or("");
+    for comic in comics_named(&state.pool, name).await? {
+        if place_in(&of(state, comic, 0).await?, &[book]).is_some() {
+            return Ok(Some(comic));
+        }
+    }
+    Ok(None)
+}
+
+/// Volumes kept as titles of their own before a volume was its manga or its
+/// comic: each becomes that title in every library that holds it, ticked when it was
 /// read, and its address leads there. One still being looked up waits for
 /// the next time.
 pub async fn gather_strays(state: &AppState) -> AppResult<()> {
     use crate::store;
     let pool = &state.pool;
     let books: Vec<(i64, String)> = sqlx::query_as(
-        "SELECT id, name FROM title WHERE kind = 'book' AND merged_into IS NULL
+        "SELECT id, name FROM title t WHERE merged_into IS NULL
+            AND (kind = 'book' OR kind = 'comic' AND EXISTS (
+                 SELECT 1 FROM title_external e WHERE e.title_id = t.id
+                    AND e.provider = 'hardcover' AND e.is_primary = 1))
             AND (search_name LIKE '%vol%' OR search_name LIKE '%omnibus%'
+                 OR search_name LIKE '%compendium%'
                  OR search_name LIKE '%deluxe%' OR search_name LIKE '%-in-1%')",
     )
     .fetch_all(pool)
     .await?;
     for (book, name) in books {
-        let Some(manga) = manga_of_book(pool, &name, false).await? else {
-            continue;
+        let works = match manga_of_book(pool, &name, false).await? {
+            Some(manga) => vec![manga],
+            None => comics_named(pool, &name).await?,
         };
         let hardcover = crate::catalog::externals(pool, book).await?.hardcover;
-        let found = of(state, manga, 0).await?;
-        if found.pending {
-            continue;
-        }
         // The printing and the volume it is there. A name alone is no proof
         // (a novel's "Vol. 1" beside a manga of its name), and joining
         // cannot be taken back: a book that is not among the manga's own, or
         // cannot be ticked there yet, stays a book.
-        let place = found.sets.iter().filter(|s| s.ticks).find_map(|set| {
-            let it = set
-                .books
-                .iter()
-                .find(|b| hardcover.contains(&b.hardcover_id))?;
-            (set.by_hand || it.chapters.is_some()).then_some((set.edition, it.whole_place()?))
-        });
-        let Some((edition, volume)) = place else {
+        let mut place = None;
+        for work in works {
+            let found = of(state, work, 0).await?;
+            if !found.pending {
+                place = place.or(place_in(&found, &hardcover).map(|at| (work, at)));
+            }
+        }
+        let Some((manga, (edition, volume))) = place else {
             continue;
         };
         // Whether every reader's copy went over; the title is the manga's
@@ -1183,7 +1259,11 @@ pub async fn gather_strays(state: &AppState) -> AppResult<()> {
         }
         if whole {
             crate::catalog::merge_title(pool, book, manga).await?;
-            tracing::info!(book, manga, "a volume kept as a book is its manga now");
+            tracing::info!(
+                book,
+                manga,
+                "a volume kept on its own is its manga or comic now"
+            );
         }
     }
     Ok(())
@@ -1263,6 +1343,11 @@ async fn books_of(state: &AppState, title_id: i64) -> AppResult<Volumes> {
             .as_deref()
             .and_then(|d| d.get(..4))
             .and_then(|y| y.parse().ok());
+        if row.kind == "comic" {
+            let sets = comics::for_comic(&owned, &manga, began).await?;
+            let novels = Vec::new();
+            return Ok(Found { sets, novels });
+        }
         let sets = for_manga(&owned, &manga).await?;
         let mut docs = Vec::new();
         for name in manga.names.iter().take(1) {
@@ -1524,7 +1609,7 @@ mod tests {
             position,
             name: String::new(),
             cover: None,
-            hardcover_id: position as i64,
+            hardcover_id: Some(position as i64),
             year: None,
         };
         let set = |name: &str, places: &[f64]| Set {

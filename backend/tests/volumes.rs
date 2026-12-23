@@ -211,7 +211,7 @@ fn a_set_lists_one_book_for_each_place_with_its_own_cover() {
     );
     let first = &berserk.books[0];
     assert_eq!(first.position, 1.0);
-    assert_eq!(first.hardcover_id, 813620);
+    assert_eq!(first.hardcover_id, Some(813620));
     assert_eq!(first.year, Some(1990));
     assert!(first
         .cover
@@ -224,7 +224,7 @@ fn a_set_lists_one_book_for_each_place_with_its_own_cover() {
     // the box of all eleven is not.
     let deluxe = &sets[1];
     assert_eq!(deluxe.books[0].name, "Berserk Deluxe Edition, Vol. 1");
-    assert_eq!(deluxe.books[0].hardcover_id, 584889);
+    assert_eq!(deluxe.books[0].hardcover_id, Some(584889));
     assert_eq!(deluxe.books.len(), 3);
 
     assert_eq!(sets[2].books[0].name, "Vagabond, Vol. 1");
@@ -284,7 +284,16 @@ mod routes {
         };
         let data = if query.contains("FrogSeriesNamed") {
             let name = asked["q"].as_str().unwrap_or_default();
-            json!({ "search": results(&recorded("series-search")[name]) })
+            if name.eq_ignore_ascii_case("invincible") {
+                let doc = |id: i64, name: &str| json!({ "id": id, "name": name, "author_name": "Robert Kirkman", "readers_count": 100, "books_count": 25 });
+                let docs = json!([
+                    doc(5194, "Invincible (Collected Editions)"),
+                    doc(14911, "Invincible (Single Issues)"),
+                ]);
+                json!({ "search": results(&docs) })
+            } else {
+                json!({ "search": results(&recorded("series-search")[name]) })
+            }
         } else if query.contains("FrogSeriesSets") {
             let wanted: Vec<i64> = asked["ids"]
                 .as_array()
@@ -292,12 +301,19 @@ mod routes {
                 .flatten()
                 .filter_map(Value::as_i64)
                 .collect();
-            let series: Vec<Value> = recorded("series-sets")["series"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|s| s["id"].as_i64().is_some_and(|id| wanted.contains(&id)))
-                .cloned()
+            let (manga, comics) = (recorded("series-sets"), recorded("comic-sets"));
+            // The comics' recording first: the manga's holds three books of
+            // Invincible, as a namesake.
+            let series: Vec<Value> = wanted
+                .iter()
+                .filter_map(|id| {
+                    [&comics, &manga]
+                        .into_iter()
+                        .filter_map(|r| r["series"].as_array())
+                        .flatten()
+                        .find(|s| s["id"].as_i64() == Some(*id))
+                        .cloned()
+                })
                 .collect();
             json!({ "series": series })
         } else {
@@ -848,6 +864,128 @@ mod routes {
                       WHERE l.user_id = 1 AND l.title_id = 9200 AND l.status = 'completed'
                         AND t.merged_into IS NULL";
         assert_eq!(count(novel).await, 1, "a name alone joins nothing");
+    }
+
+    /// A Frog that keeps the comic Invincible, its 144 issues read before.
+    async fn with_a_comic() -> Harness {
+        let h = Harness::new(true).await;
+        let pool = &h.state.pool;
+        for sql in [
+            "INSERT INTO title (id, kind, name, search_name, genres_json, tmdb_status, episode_count) VALUES (9300, 'comic', 'Invincible', 'invincible', '[]', 'Ended', 144)",
+            "INSERT INTO title_external (title_id, provider, external_id, is_primary, added_at) VALUES (9300, 'metron', '2186', 1, '2026-12-01T00:00:00Z')",
+        ] {
+            sqlx::query(sql).execute(pool).await.unwrap();
+        }
+        let issues: Vec<Value> = (1..=144)
+            .map(|n| json!({ "id": n, "number": n.to_string(), "issue": format!("Invincible (2003) #{n}") }))
+            .collect();
+        sqlx::query("INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at) VALUES ('metron:issues:1:2186', ?, '2026-12-01T00:00:00Z', '2099-01-01T00:00:00Z')")
+            .bind(frog::tmdb::pack(&json!(issues)))
+            .execute(pool)
+            .await
+            .unwrap();
+        h
+    }
+
+    #[tokio::test]
+    async fn a_comics_volume_reads_the_issues_in_it() {
+        let h = with_a_comic().await;
+        let me = h.sign_in("one").await;
+        let body = h.settled("/api/t/9300/volumes", Some(&me)).await;
+        assert_eq!(body["sets"].as_array().unwrap().len(), 1, "{body}");
+        assert_eq!(body["sets"][0]["edition"], json!(0));
+        assert_eq!(body["sets"][0]["books"][5]["chapters"], json!([25, 30]));
+
+        let press = |volume: i64, read: bool| {
+            let body = json!({ "volume": volume, "read": read });
+            h.send("PUT", "/api/t/9300/volume", Some(&me), body)
+        };
+        let (status, body) = press(6, true).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["item"]["watched_episodes"], json!(30));
+        assert_eq!(body["item"]["entry"]["status"], json!("watching"));
+        assert_eq!(
+            body["item"]["volume"],
+            json!({ "number": 6, "of": 25 }),
+            "named by its number, not by Hardcover's series"
+        );
+        // An earlier one pressed again takes nothing back.
+        assert_eq!(
+            press(3, true).await.1["item"]["watched_episodes"],
+            json!(30)
+        );
+        assert_eq!(
+            press(6, false).await.1["item"]["watched_episodes"],
+            json!(24)
+        );
+        let (_, body) = press(25, true).await;
+        assert_eq!(body["item"]["entry"]["status"], json!("completed"));
+        assert_eq!(body["item"]["watched_episodes"], json!(144));
+    }
+
+    /// A comic's volume kept as a book, or as a comic of its own, becomes
+    /// the comic, read as far as that volume; a novel of the name does not.
+    #[tokio::test]
+    async fn volumes_kept_on_their_own_join_their_comic() {
+        let h = with_a_comic().await;
+        let pool = &h.state.pool;
+        h.sign_in("one").await;
+        h.settled("/api/t/9300/volumes", None).await;
+        for (id, kind, name, hardcover) in [
+            (9301, "comic", "Invincible, Vol. 1: Family Matters", 476461),
+            (9302, "book", "Invincible, Vol. 2: Eight Is Enough", 1807432),
+            (9303, "book", "Invincible, Vol. 1", 987654321),
+        ] {
+            sqlx::query("INSERT INTO title (id, kind, name, search_name, genres_json) VALUES (?, ?, ?, lower(?), '[]')")
+                .bind(id).bind(kind).bind(name).bind(name)
+                .execute(pool).await.unwrap();
+            sqlx::query("INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at) VALUES (1, ?, 'completed', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')")
+                .bind(id).execute(pool).await.unwrap();
+            sqlx::query("INSERT INTO title_external (title_id, provider, external_id, is_primary, added_at) VALUES (?, 'hardcover', ?, 1, '2026-12-01T00:00:00Z')")
+                .bind(id).bind(hardcover.to_string()).execute(pool).await.unwrap();
+        }
+        // As for a manga above: one still being looked up waits for the
+        // next pass.
+        let mut kept: Vec<(i64, String, i64)> = Vec::new();
+        for _ in 0..50 {
+            frog::volumes::gather_strays(&h.state).await.unwrap();
+            kept = sqlx::query_as(
+                "SELECT title_id, status, progress FROM library_entry WHERE user_id = 1 ORDER BY title_id",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap();
+            if kept.len() == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(kept.len(), 2, "{kept:?}");
+        assert_eq!(kept[0], (9300, "watching".into(), 8));
+        assert_eq!(kept[1].0, 9303);
+        // Its address leads to the comic now.
+        let (_, body) = h.get("/api/titles/hardcover/476461").await;
+        assert_eq!(body["item"]["id"], json!(9300), "{body}");
+    }
+
+    /// Open Library being down costs a comic only what it would have added:
+    /// Hardcover's volumes stand, and it is not asked again on every look.
+    #[tokio::test]
+    async fn a_comic_has_its_volumes_while_open_library_is_down() {
+        let mut h = with_a_comic().await;
+        let mut config = (*h.state.config).clone();
+        config.books.openlibrary_url = "http://127.0.0.1:9".into();
+        h.state.config = Arc::new(config);
+        let mut body = Value::Null;
+        for _ in 0..300 {
+            body = h.get("/api/t/9300/volumes").await.1;
+            if body["pending"] != json!(true) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_ne!(body["pending"], json!(true), "{body}");
+        assert_eq!(body["sets"][0]["books"].as_array().unwrap().len(), 25);
     }
 
     /// A volume is its manga, wherever it is asked for by name.

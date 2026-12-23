@@ -203,6 +203,14 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   piece of work, wherever dates and zones are read.
 - **The database file does not shrink.** SQLite reuses freed pages; a
   `VACUUM` with the instance stopped gives the space back.
+- **Comic volumes, what is left (2026-12-23).**
+  - Volumes 21 on of Invincible's Definitive Edition, which neither
+    Hardcover nor Open Library has yet. They come by themselves once either
+    lists them. The cover of 13 is in the app by hand; take it out
+    (`images::INVINCIBLE_13`) once either has it.
+  - A volume opened from a search before its comic's volumes were ever read,
+    with Hardcover slow, opens as a title of its own; the worker joins it
+    once it is kept (`volumes::comic_opened`).
 - **Left from the review of the comics release (2026-12-22).** Fixed in
   the release itself: joining volumes kept as books, a comic's two series
   joined without its reads, a volume press taking chapters back, Metron's

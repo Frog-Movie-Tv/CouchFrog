@@ -726,18 +726,37 @@ pub fn volume_of(name: &str) -> Option<String> {
     (!base.is_empty()).then(|| base.join(" "))
 }
 
+/// The comic a collected edition belongs to, without its article (Metron
+/// files The Sandman as Sandman): `volume_of`, and a compendium, whose
+/// number is often a word ("The Walking Dead Compendium One"). Pure.
+pub fn collected_of(name: &str) -> Option<String> {
+    let named = volume_of(name).unwrap_or_else(|| plain(name));
+    let work = match named.split_once(" compendium") {
+        Some((work, _)) => work.to_string(),
+        None => volume_of(name)?,
+    };
+    Some(without_article(&work))
+}
+
+fn without_article(name: &str) -> String {
+    name.strip_prefix("the ").unwrap_or(name).to_string()
+}
+
 /// Books that are numbered volumes of a listed comic belong to Comics:
 /// Hardcover keeps the trade paperbacks of Y: The Last Man as plain books
 /// ("Y: The Last Man, Vol. 2 Cycles"). Only volumes: a novel that shares a
 /// comic's name stays, and so does a series of novels a comic is named for
 /// (there is a Dune comic, and Herbert's Dune is in the series "Dune").
 pub fn books_without_comics(books: &mut Vec<SearchItem>, comics: &[SearchItem]) {
-    let names: Vec<String> = comics.iter().map(|c| plain(&c.name)).collect();
+    let names: Vec<String> = comics
+        .iter()
+        .map(|c| without_article(&plain(&c.name)))
+        .collect();
     if names.is_empty() {
         return;
     }
     books.retain(|b| {
-        b.in_library.is_some() || !volume_of(&b.name).is_some_and(|work| names.contains(&work))
+        b.in_library.is_some() || !collected_of(&b.name).is_some_and(|work| names.contains(&work))
     });
 }
 
@@ -1039,6 +1058,16 @@ mod tests {
         books_without_comics(&mut books, &y);
         let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["The Last Man"]);
+        let dead = [manga("Walking Dead", 2003), manga("Invincible", 2003)];
+        let mut books = vec![
+            book("The Walking Dead Compendium One", None),
+            book("The Walking Dead, Vol. 3: Safety Behind Bars", None),
+            book("Invincible, Compendium Vol. 1", None),
+            book("The Walking Dead: Rise of the Governor", None),
+        ];
+        books_without_comics(&mut books, &dead);
+        let names: Vec<_> = books.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["The Walking Dead: Rise of the Governor"]);
         let dune = [manga("Dune", 1985)];
         let mut books = vec![
             book("Dune", Some("Dune")),

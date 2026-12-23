@@ -2050,6 +2050,7 @@
 			{#if item.kind === 'manga'}
 				<VolumeShelves {item} onchange={updateItem} />
 			{:else if item.kind === 'comic'}
+				<VolumeShelves {item} onchange={updateItem} />
 				<ComicIssues {item} onchange={updateItem} />
 				<ComicUniverse titleId={item.id} />
 			{/if}

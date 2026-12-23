@@ -169,6 +169,10 @@ pub async fn keep_edition(
         .await?;
     }
     tx.commit().await?;
+    // The plain volumes go by the title's own name.
+    if edition == OWN {
+        return Ok(());
+    }
     name_edition(pool, title_id, edition, name).await
 }
 

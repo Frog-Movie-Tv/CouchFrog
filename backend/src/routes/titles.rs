@@ -66,6 +66,14 @@ pub async fn by_address(state: &AppState, kind: &str, id: i64) -> AppResult<(i64
         }
         other => other,
     };
+    // A comic's volume is read in its comic, never on a page of its own.
+    if let ExternalId::Hardcover(book) = address {
+        if catalog::find(&state.pool, &address).await?.is_none() {
+            if let Some(comic) = crate::volumes::comic_opened(state, book).await? {
+                return Ok((comic, None));
+            }
+        }
+    }
     let (title_id, detail) = catalog::ensure(state, &address).await?;
     Ok((title_id, Some(detail)))
 }

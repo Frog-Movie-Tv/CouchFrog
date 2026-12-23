@@ -333,7 +333,7 @@ pub async fn diary(
             Vec::new()
         };
         // The volumes that day's chapters finished, in the printing followed.
-        let volumes: Vec<(i64, Option<String>)> = if kind == "manga" {
+        let volumes: Vec<(i64, Option<String>)> = if kind == "manga" || kind == "comic" {
             sqlx::query_as(
                 "SELECT DISTINCT v.volume AS volume, e.name
                    FROM chapter_read r

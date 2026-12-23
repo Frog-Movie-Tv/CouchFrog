@@ -33,6 +33,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **Comics.** Search has a Comics tab with every series once. A comic's
   page lists its issues from #1 to the last, read one press at a time,
   and its universe's series in the order they began.
+- **Comics by the volume.** A comic's page also lists its collected volumes
+  and compendiums, each with its cover. Mark a volume read and the issues in
+  it are read.
 - **Manga by the volume.** A manga's page lists its volumes with their
   covers, and its deluxe and omnibus editions. Mark a volume read and the
   manga moves with it: the first starts it, the last completes it. Choose

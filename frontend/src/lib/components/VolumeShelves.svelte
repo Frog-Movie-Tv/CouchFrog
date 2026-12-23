@@ -14,7 +14,8 @@
 	 * then a deluxe or omnibus run. AniList keeps a manga as one title, so
 	 * its books come from Hardcover, asked apart from the page: the page
 	 * never waits for them, and nothing shows when there are none. Novels
-	 * made from the manga stand under them; they are in Books as well.
+	 * made from the manga stand under them; they are in Books as well. A
+	 * comic's collected editions are drawn the same way, over its issues.
 	 *
 	 * A volume is the manga, never a book of its own: pressing its cover
 	 * reads up to the end of it (`volumes::tick` on the server, which puts
@@ -32,7 +33,7 @@
 	type Set = VolumeSets['sets'][number];
 
 	/** When to ask again while the server is still looking. */
-	const AGAIN = [2000, 4000, 8000, 16000];
+	const AGAIN = [2000, 4000, 8000, 16000, 30000];
 
 	let found = $state<Set[]>([]);
 	let novels = $state<Volume[]>([]);
@@ -108,7 +109,7 @@
 		if (!row) return;
 		turned = key;
 		if (!next || untrack(() => readCount) < 3) return;
-		const card = row.querySelector<HTMLElement>(`[data-place="${next.hardcover_id}"]`);
+		const card = row.querySelector<HTMLElement>(`[data-place="${next.position}"]`);
 		if (card) row.scrollLeft = Math.max(0, card.offsetLeft - row.offsetLeft - 40);
 	});
 
@@ -221,7 +222,7 @@
 					</button>
 				{/if}
 			{/snippet}
-			{#each set.books as book (book.hardcover_id)}
+			{#each set.books as book (book.position)}
 				{@const can = ticked && tickable(book, set.by_hand)}
 				{@const read = can && isRead(book)}
 				{@const name = place(book.position) ?? book.name}
@@ -233,7 +234,7 @@
 					{read}
 					next={book === next}
 					hint={read ? `Mark ${name} unread` : `Mark read up to ${name}`}
-					place={book.hardcover_id}
+					place={book.position ?? book.name}
 					onpress={can ? () => press(book) : undefined}
 				/>
 			{/each}
