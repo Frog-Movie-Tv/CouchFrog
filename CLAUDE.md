@@ -1969,6 +1969,35 @@ part you are about to touch; change it when the code changes.
   while the volumes are being looked up waits for them (`settled`): two
   readers of one manga share one lookup, and the second press used to be
   refused.
+- **A comic lists its volumes too** (`volumes/comics.rs`,
+  `metron/collected.rs`; the same route, rows and ticks as a manga's, over
+  its issues). Three sources, each for what the one before lacks. Metron
+  keeps trade paperbacks as a series of their own whose detail names the
+  issues reprinted ("Saga TPB (2012)"), but has them for some comics only
+  (none for The Walking Dead, an empty series for Invincible): its cover,
+  year and issues win, number by number (`overlay`). Hardcover has the
+  series: `choose` takes one by the comic's makers (by last name), or whose
+  name says collected when nobody says who made it, since dozens are called
+  "Batman". Which issues a volume holds comes from its entry in the "(Single
+  Issues)" series, else its description ("Collects INVINCIBLE #25-30",
+  `issues_in`); `fill` works out one or two between known ones, and a
+  spin-off's volume (The Boys 5, 8, 10, 13) holds none. Open Library fills a
+  printing that is still coming out (`complete`): of Invincible's Definitive
+  Edition Hardcover has 1 and 14 to 20, Open Library 2 to 12, and neither has
+  13, whose cover is in the app itself (`images::INVINCIBLE_13`, the owner's
+  pick) until a source lists it. Its covers win there (`with_new_covers`):
+  Hardcover drew the 2023 volume 1 with 2005's. When Open Library fails, the
+  comic does without it for ten minutes (`lately_failed`), so its other
+  volumes never wait. A printing whose last three known volumes match the
+  comic's own at a fixed distance goes on that way (`follow_own`: its 14 is
+  the first edition's 15; Image's site agrees for 13 and 14). New books
+  nobody has marked are asked for as well, because the next volumes have no
+  reader yet. Under half known, a set is ticked by hand. A range is in issue
+  numbers until `mark` makes it places, since specials stand after the run. A
+  volume never stands in Books beside its comic (`quality::collected_of`),
+  opens as its comic (`volumes::comic_opened`), and one kept on its own joins
+  it (`gather_strays`), each proven by the book's Hardcover id, never by a
+  name alone.
 - **Metron is read ahead** (`metron/index.rs`, `comics.rs`). Its whole list
   of series and every first issue's cover are read once, some 370 calls in
   the first hours after a start, then only what changed. A comic search

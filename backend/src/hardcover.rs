@@ -330,7 +330,7 @@ fn series_books(listed: &Value) -> Vec<Value> {
 /// Whether a series entry covers more than its own place: Hardcover marks
 /// it (`compilation`), or writes the places out ("1-9" for *Invincible,
 /// Compendium Vol. 1*, "4-5" for an Ultimate Collection it left unmarked).
-fn spans(entry: &Value) -> bool {
+pub fn spans(entry: &Value) -> bool {
     if entry["compilation"].as_bool() == Some(true) {
         return true;
     }
@@ -1293,12 +1293,16 @@ const SERIES_NAMED: &str = "query FrogSeriesNamed($q: String!, $n: Int!) {
 /// Several series with their books. Second records of a book and books
 /// nobody has shelved are left out by Hardcover itself, so 300 entries
 /// reach past Berserk's 43 places (75 entries so; 105 with them).
-const SERIES_SETS: &str = "query FrogSeriesSets($ids: [Int!]!) {
+/// A book nobody has marked yet comes along while it is new: the next
+/// volumes of a printing still coming out have no reader. Manga leave them
+/// out (`one_per_place`), comics do not.
+const SERIES_SETS: &str = "query FrogSeriesSets($ids: [Int!]!, $new: Int!) {
   series(where: {id: {_in: $ids}}) {
     id name
     author { name }
     books: book_series(where: {position: {_is_null: false},
-        book: {users_count: {_gte: 1}, canonical_id: {_is_null: true}}},
+        book: {canonical_id: {_is_null: true},
+          _or: [{users_count: {_gte: 1}}, {release_year: {_gte: $new}}]}},
       order_by: [{position: asc}, {book: {users_count: desc}}], limit: 300) {
       position compilation details
       book { id title description release_year users_count ratings_count rating
@@ -1334,14 +1338,15 @@ pub async fn series_sets(
         return Ok(None);
     }
     let listed: Vec<String> = ids.iter().map(i64::to_string).collect();
-    let key = format!("sets:2:{}", listed.join(","));
+    let key = format!("sets:3:{}", listed.join(","));
     if let Some(data) = kept(state, &key).await? {
         return Ok(Some(data));
     }
     if kept_only {
         return Ok(None);
     }
-    let data = post_behind(state, SERIES_SETS, json!({ "ids": ids })).await?;
+    let new = chrono::Datelike::year(&Utc::now()) - 1;
+    let data = post_behind(state, SERIES_SETS, json!({ "ids": ids, "new": new })).await?;
     keep(state, &key, &data).await?;
     Ok(Some(data))
 }

@@ -200,7 +200,9 @@
 			if (isReading(item.kind)) {
 				if (own.volume) {
 					const finished = `Volume ${own.volume.number} finished`;
-					return own.volume.by_hand ? finished : `${finished} · Chapter ${item.watched_episodes}`;
+					return own.volume.by_hand
+						? finished
+						: `${finished} · ${StepWord(item.kind)} ${item.watched_episodes}`;
 				}
 				if (item.watched_episodes <= 0) return 'Not started';
 				const of = item.total_episodes > 0 ? ` of ${item.total_episodes}` : '';

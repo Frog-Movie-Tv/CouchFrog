@@ -38,6 +38,7 @@ use crate::state::AppState;
 use crate::timing::Timed;
 use crate::tmdb::models::SearchItem;
 
+pub mod collected;
 pub mod index;
 pub mod shape;
 
@@ -649,7 +650,7 @@ pub async fn page_issues(state: &AppState, title_id: i64) -> AppResult<Value> {
         Some(Ok(list)) => json!({ "issues": list, "pending": false }),
         Some(Err(e)) => {
             tracing::info!(title_id, error = %e, "Metron issues not read");
-            json!({ "issues": shape::issues(&opening), "pending": false })
+            json!({ "issues": shape::issues(&opening), "pending": false, "partial": true })
         }
         None => json!({ "issues": shape::issues(&opening), "pending": true }),
     })

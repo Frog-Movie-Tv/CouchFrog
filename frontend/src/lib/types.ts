@@ -204,12 +204,13 @@ export interface EntryRecord {
 }
 
 /** A film or show as a provider lists it: not necessarily in Frog yet. */
-/** One collected volume of a manga, as Hardcover lists it. */
+/** One collected volume of a manga or a comic. */
 export interface Volume {
 	position: number | null;
 	name: string;
 	cover: string | null;
-	hardcover_id: number;
+	/** None for a comic's volume only Metron lists. */
+	hardcover_id: number | null;
 	year: number | null;
 	/** The chapters it holds, first and last, when that is sure. */
 	chapters?: [number, number];

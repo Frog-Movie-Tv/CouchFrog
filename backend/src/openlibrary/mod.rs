@@ -891,6 +891,18 @@ pub async fn item(state: &AppState, work: i64) -> AppResult<Option<SearchItem>> 
         .and_then(|v| SearchItem::from_value(&v, Some("book"))))
 }
 
+/// A work's own record: its description and all of its subjects.
+async fn work_itself(state: &AppState, work: i64) -> AppResult<Option<Value>> {
+    let path = format!("/works/OL{work}W.json");
+    cached(state, &format!("work:1:{work}"), &path).await
+}
+
+/// What a work says of itself.
+pub async fn described(state: &AppState, work: i64) -> AppResult<Option<String>> {
+    let found = work_itself(state, work).await?;
+    Ok(found.and_then(|w| description(&w["description"])))
+}
+
 /// A book by its work, in TMDB's shape. A work with no English edition is
 /// refused: Frog keeps books in English.
 pub async fn detail(state: &AppState, work: i64) -> AppResult<Value> {
@@ -904,13 +916,7 @@ pub async fn detail(state: &AppState, work: i64) -> AppResult<Value> {
         )));
     }
     // The description and the rest of the subjects; the page opens without them.
-    let work_json = match cached(
-        state,
-        &format!("work:1:{work}"),
-        &format!("/works/OL{work}W.json"),
-    )
-    .await
-    {
+    let work_json = match work_itself(state, work).await {
         Ok(found) => found,
         Err(e) => {
             tracing::debug!(work, error = %e, "Open Library work not read");

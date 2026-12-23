@@ -138,6 +138,9 @@ pub fn budget_bytes() -> i64 {
     })
 }
 
+/// The one cover that comes with the app, as a picture path.
+pub const INVINCIBLE_13: &str = "own/invincible-13";
+
 /// Fetch through our own origin, with a SQLite-backed cache.
 ///
 /// Going through the backend instead of hotlinking image.tmdb.org buys three
@@ -177,6 +180,10 @@ pub async fn cached_image(
             &format!("https://img1.ak.crunchyroll.com/{rest}"),
         )
         .await;
+    }
+    if trimmed == INVINCIBLE_13 {
+        let bytes = include_bytes!("volumes/invincible-13.jpg").to_vec();
+        return Ok(("image/jpeg".into(), bytes));
     }
     // Book covers from Open Library, by the cover's number. A small card
     // takes its middle size, anything larger the large one. Open Library
