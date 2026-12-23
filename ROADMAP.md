@@ -5,7 +5,7 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
 **Release:** 2.3.2 Mossy Frog, at couchfrog.com.
-**Next:** Mossy Frog's next release, from `main`.
+**Next:** 2.4.0 Flying Frog, from `main`.
 
 ## Since 2.0 opened
 
