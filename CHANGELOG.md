@@ -1,5 +1,67 @@
 # Changelog
 
+## [2.4.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.2...v2.4.0) (2026-12-23)
+
+
+### Features
+
+* a new look on every page, comics, manga by the volume, and a phone app of its own ([d245673](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d245673e3334c8e5e9ee53ad2ce157d01173433d))
+* a new look on every page, comics, manga by the volume, and a phone app of its own ([#197](https://github.com/Frog-Movie-Tv/CouchFrog/issues/197)) ([ae9e0cf](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ae9e0cff6b49e609e4cae820c2de8a08b210781e))
+* a season AniList tells as several is a tab for each ([f7ed789](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f7ed789ebcf4b6d38f534dc1b0bb3ea293a83b6c))
+* a title's other adaptations are covers in its Information ([bdeaf89](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bdeaf89e88bc98bdcb27fa1e4c7efdfb9bb4b9d0))
+* **activity:** a season completed says so, and cards wear the title's picture ([d0eab9c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d0eab9ca1e4c3b674eed8c6c682058079d4e02f3))
+* comics from Metron, one title per series with its issues and universe ([af09ad3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/af09ad30a6663845caa829f1d62b6bcde63848a3))
+* comics list their collected volumes, each with its cover ([3125ccd](https://github.com/Frog-Movie-Tv/CouchFrog/commit/3125ccd2af125d670b4627cc9abc90be1e00fdaa))
+* comics list their collected volumes, each with its cover ([8832753](https://github.com/Frog-Movie-Tv/CouchFrog/commit/88327534176c2a9961aa4ec2bfd634db89eb066c))
+* compact shelf cards, a fine ledge, and status labels in Search only ([305e0fd](https://github.com/Frog-Movie-Tv/CouchFrog/commit/305e0fd3652dea73f0bccfa628d0f9c26d4c3b47))
+* events that make themselves, a badge celebration and trending manga and books ([6c10ec9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/6c10ec9fff7aaf6041e318fdf7578341f4aeec62))
+* **extension:** Rewatch on the already-watched note, the new logo, and no log from the last player ([322c919](https://github.com/Frog-Movie-Tv/CouchFrog/commit/322c919dd1492bdb3d8946784d7121e295b30b1c))
+* lists that float beside their field, the library's top in one row, labels on the cover ([5222646](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5222646374853c68b6eac7a54c90006d01bebf2e))
+* lists that open in place, solid status labels, ringed buttons coloured by the glow ([e2718d2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e2718d28b6407ea17350f910056db6bd5a6f25c0))
+* Pip wears the logo's head ([9a87b9c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9a87b9c5ac3f5e05834723577e19588b0a77012d))
+* pop-ups are squarer and smaller, and notes stack two high ([00f3721](https://github.com/Frog-Movie-Tv/CouchFrog/commit/00f3721ce8338e4c38403b38bb9e86b17edd1ffb))
+* read a manga by its volumes, comics before you search, and calmer lists ([597c14e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/597c14e1900c75db31da00aeedf7904f55a553fc))
+* richer before and next, profile and settings on phones, orders worked out again ([358d48b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/358d48b9324e6e5183097fed09b2ff39229075a9))
+* Share recommends a title, and its watch order shows once ([5d7a2d7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5d7a2d7ee38037eb87775c5c44e0e71e508ed68b))
+* Stats counts comics apart, in issues ([ccf050f](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ccf050f17cc55d499ef33c6d601a046dd30c1702))
+* statuses, imports, About, What's new and Administration redrawn ([9935f22](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9935f221c6215378d82ca4c5b65031d11b575818))
+
+
+### Fixes
+
+* a badge celebration stands clear of Undo, and phone pop-ups stay on screen ([d320b3c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/d320b3cbe1d4677a7e0ae3a38bfa57f8ce876a95))
+* a comic's creators open a Comics search ([c000fa4](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c000fa4cdd1431fc840646472fabed08bc3b9200))
+* a film names its book as the book's own page does ([a359686](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a3596868df5b0832de4869de802d35d2bc748804))
+* a film's watch order is its own series, and a banner always runs across the top ([559bc3d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/559bc3d3398a07a7b7193ff56074fbac9754db09))
+* a menu never draws over the top bar or the tab bar ([69a1210](https://github.com/Frog-Movie-Tv/CouchFrog/commit/69a1210fad83e020f5b5c8aefe2c3f3c9636290d))
+* a title is not among its own story's other screens ([7077537](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7077537fc2ea1956cc0c193af47878af87b3d347))
+* book search finds famous novels readers also file as comics ([e218551](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e218551a7ef8b739e885b96b64f5ddac62b50d74))
+* books answer the words typed, and more manga find their volumes ([893facc](https://github.com/Frog-Movie-Tv/CouchFrog/commit/893facc72b29ee036571924ee70dc79bbe696a58))
+* books leave every comic and manga to their own lists ([906686c](https://github.com/Frog-Movie-Tv/CouchFrog/commit/906686c9928c20eb3baae96fe2ab54e07b5d1d53))
+* books people read come first, manga arrives as you type, and a title's buttons share a row on a phone ([eb6f9fb](https://github.com/Frog-Movie-Tv/CouchFrog/commit/eb6f9fbe1c258d4c3e8ff6687a510963854983e1))
+* comics are found without their article, and stay out of Books ([53917c1](https://github.com/Frog-Movie-Tv/CouchFrog/commit/53917c141d9e7643e1a5bdd70eca060798c336c5))
+* Home's featured title reads on a phone in light themes ([452cbde](https://github.com/Frog-Movie-Tv/CouchFrog/commit/452cbde4d5b144df714469db821cd601899cb025))
+* joined volumes and comics keep what was read, and Metron's reader stays in bounds ([cc0043d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/cc0043d99e6a9a064ea1677373b03bcdee575732))
+* manga stay out of Books, and more manga find their volumes ([53b0bf9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/53b0bf92ce720c8f9d4eae52e5a1eb35497ba21b))
+* no console warnings for a trailer's frame in Firefox ([9a2ce52](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9a2ce526cd328fcc24014ed9b520ded245f9545b))
+* phone pages found in a screenshot audit ([be5166a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/be5166aeb5142018948a80167369edc942595c33))
+* **phone:** filters in half the screen, an Add button that holds its icons, and tabs that keep your place ([442c8b8](https://github.com/Frog-Movie-Tv/CouchFrog/commit/442c8b800fb6382c9c2056d2518a6ca27dfe8dc8))
+* Recommend and Watching with open from a menu, and Back is a finger wide ([3eb1dfc](https://github.com/Frog-Movie-Tv/CouchFrog/commit/3eb1dfcd7bb428cc43d34fc390cfc316b09f46f4))
+* search, sources and title pages found in a page audit ([3b943f7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/3b943f784b878c38733b3ec39c9636e960c39c84))
+* Search's genre filter scrolls, and its tick boxes are boxes ([2dc3b38](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2dc3b38ca8cbea069d3c475faf56869049a7f3e5))
+* the new design, page by page ([b0e4611](https://github.com/Frog-Movie-Tv/CouchFrog/commit/b0e4611c70bd65b0f28a1f56a7b3e578aee86e35))
+* watch orders keep shorts and anthologies aside, and Steins;Gate whole ([c419b9b](https://github.com/Frog-Movie-Tv/CouchFrog/commit/c419b9b5e7a28fccd025ca2791e7c62f3a7f1b96))
+* watch orders tell a studio's films, reboots and revivals apart ([ac885be](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ac885be406c228a5400913f2f823da4a095f8893))
+* what a control opens shows whole and on top, inside a sheet or dialog too ([e42b48e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e42b48ef4560b2d149b139eb1c5a73ce2a5ae4a4))
+
+
+### Documentation
+
+* Metron in place of fanart.tv, and how comics and books are kept apart ([e49146e](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e49146ece17c82d3d03bde7f17c2ce830e411c76))
+* release notes for watch orders and apostrophes ([2b31531](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2b31531f9eed47ce4308711185ea05d8831e0667))
+* the roadmap after the night audit ([e1bce08](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e1bce08ced421ef04c2c0db13c2992512daa42c6))
+* the roadmap after this batch, and the remake line in watch orders ([015d55a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/015d55a839d5f612f0dfb2ee62c1b8cb9b6da4b5))
+
 ## [2.3.2](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.1...v2.3.2) (2026-12-17)
 
 

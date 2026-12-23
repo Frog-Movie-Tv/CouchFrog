@@ -11,6 +11,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Flying Frog —
 
+In progress.
+
+## [2.4.0] — Flying Frog — 2026-12-23
+
+A few improvements and fixes.
+
 ### Highlights
 
 - **Events make themselves.** The biggest films in cinemas and the most
@@ -2083,6 +2089,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.4.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.4.0
 [2.3.2]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.2
 [2.3.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.1
 [2.3.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.3.0
