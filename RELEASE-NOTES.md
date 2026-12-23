@@ -9,11 +9,11 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Mossy Frog —
+## Upcoming — Flying Frog —
 
 In progress.
 
-## [2.4.0] — Mossy Frog — 2026-12-23
+## [2.4.0] — Flying Frog — 2026-12-23
 
 A few improvements and fixes.
 
