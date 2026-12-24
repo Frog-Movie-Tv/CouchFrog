@@ -26,8 +26,8 @@
 		/** Drawn just before the "…": the page's own buttons. */
 		children?: Snippet;
 		/**
-		 * What comes next with it, as the filled button: "Seen it", "S02E05
-		 * watched", "Chapter 13 read". Null when there is nothing to tick.
+		 * What comes next with it, as the filled button: "Seen it", "Mark
+		 * S02E05 watched", "Mark chapter 13 read". Null when there is nothing to tick.
 		 */
 		next?: { label: string; run: () => unknown } | null;
 		/**
@@ -252,7 +252,7 @@
 		>
 			<Icon name="check" size={20} />
 			<!-- A narrow phone's bar keeps what is next and lets the tick say
-			     the verb: "S02E01", never "S02E01 wat…". -->
+			     the verb: "Mark S02E01", never "Mark S02E01 wat…". -->
 			<span class="words"
 				>{#if said}{said[1]}<span class="roomy">{` ${said[2]}`}</span>{:else}{next.label}{/if}</span
 			>
@@ -298,15 +298,17 @@
 					<span class="words">Seen it</span>
 				</button>
 			{:else if out}
+				<!-- It says where you are with it, not that something plays. -->
 				<button
 					class="btn on large start"
 					disabled={saving}
-					aria-label={isReading(kind) ? 'Start reading' : 'Start watching'}
+					aria-label={isReading(kind) ? "I'm reading it" : "I'm watching it"}
 					onclick={() => save({ status: 'watching' })}
 				>
-					<Icon name={isReading(kind) ? 'book-open' : 'play'} size={20} />
+					<Icon name={STATUS_ICON.watching} size={20} />
 					<span class="words"
-						>Start<span class="roomy">{isReading(kind) ? ' reading' : ' watching'}</span></span
+						>{isReading(kind) ? "I'm reading" : "I'm watching"}<span class="roomy">&#32;it</span
+						></span
 					>
 				</button>
 			{/if}
@@ -385,8 +387,8 @@
 		container-type: inline-size;
 	}
 
-	/* A narrow phone keeps the verbs whole: "Add" and "Start", never
-	   "Add to li…" and "Start wat…". */
+	/* A narrow phone keeps the words whole: "Add" and "I'm watching", never
+	   "Add to li…". */
 	@container (max-width: 400px) {
 		.roomy {
 			display: none;

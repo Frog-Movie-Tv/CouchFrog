@@ -37,7 +37,7 @@
 //! page merges the lists by that number as they arrive.
 
 use crate::text::{self, Closeness};
-use crate::tmdb::models::SearchItem;
+use crate::tmdb::models::{SearchItem, Source};
 
 /// What the name is worth. Used by TMDB's own ordering too
 /// (`routes::search`), so a name counts the same in every list.
@@ -79,7 +79,7 @@ pub fn reach(item: &SearchItem) -> f64 {
     } else if item.kind == "comic" {
         // Metron counts no readers; a long run is the better known one.
         (item.popularity.unwrap_or(0.0), ISSUES_KNOWN)
-    } else if item.tmdb_id.is_none() && item.anilist_id.is_some() {
+    } else if item.source() == Source::AniList {
         (item.popularity.unwrap_or(0.0), MEMBERS_KNOWN)
     } else {
         (item.vote_count.unwrap_or(0) as f64, VOTES_KNOWN)
@@ -219,6 +219,33 @@ pub fn humble_namesakes(items: &mut [SearchItem], term: &str) {
     }
 }
 
+/// AniList's light novels, split into those that stand above every book and
+/// those ranked among them. One leads when people follow it
+/// (`quality::books_give_way_to`) and no book answers the words better: a
+/// light novel with "monster" in its name stays under *Monster*. One hardly
+/// anyone follows is ranked as a name that starts with the words, as a
+/// little-read book is (`humble_namesakes`). Call after `mark`. Pure.
+pub fn novels_that_lead(
+    novels: Vec<SearchItem>,
+    books: &[SearchItem],
+    term: &str,
+) -> (Vec<SearchItem>, Vec<SearchItem>) {
+    let typed = text::words(term);
+    let best = books.iter().map(|b| closeness_of(b, &typed)).min();
+    let (lead, mut among): (Vec<_>, Vec<_>) = novels.into_iter().partition(|n| {
+        crate::quality::books_give_way_to(n)
+            && best.is_none_or(|book| name_closeness(&n.name, &typed) <= book)
+    });
+    for novel in among.iter_mut() {
+        let named = name_closeness(&novel.name, &typed) == Closeness::Exact;
+        if let (true, Some(rank)) = (named && !books.is_empty(), novel.rank.as_mut()) {
+            *rank -= points(Closeness::Exact) - points(Closeness::Starts);
+        }
+    }
+    among.sort_by(|a, b| b.rank.unwrap_or(0.0).total_cmp(&a.rank.unwrap_or(0.0)));
+    (lead, among)
+}
+
 /// How many times better read a book that answers as well has to be before
 /// a book hardly anyone reads leaves the list, and the most readers such a
 /// book may have and still leave.
@@ -339,6 +366,36 @@ mod tests {
             poster_path: Some("/p.jpg".into()),
             ..SearchItem::default()
         }
+    }
+
+    #[test]
+    fn a_followed_light_novel_stands_above_the_books_and_an_unknown_one_among_them() {
+        let novel = |name: &str, followers: f64| SearchItem {
+            kind: "manga".into(),
+            anilist_id: Some(1),
+            format: Some(crate::quality::NOVEL.into()),
+            name: name.into(),
+            popularity: Some(followers),
+            poster_path: Some("/anilist/1".into()),
+            rank: Some(1100.0),
+            ..SearchItem::default()
+        };
+        let books = [book("Overlord", 3.0)];
+        let (lead, among) = novels_that_lead(
+            vec![
+                novel("Overlord", 18_118.0),
+                novel("Lowest Overlord Matchless Rule", 900.0),
+            ],
+            &books,
+            "overlord",
+        );
+        assert_eq!(lead.len(), 1);
+        assert_eq!(among[0].name, "Lowest Overlord Matchless Rule");
+
+        let books = [book("Babel", 7402.0)];
+        let (lead, among) = novels_that_lead(vec![novel("Babel", 267.0)], &books, "babel");
+        assert!(lead.is_empty());
+        assert!(among[0].rank.unwrap() < 500.0);
     }
 
     fn book(name: &str, readers: f64) -> SearchItem {

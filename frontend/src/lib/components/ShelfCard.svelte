@@ -87,7 +87,7 @@
 		)
 	);
 	const tag = $derived(
-		shelf.kind === 'smart' ? 'Smart' : shelf.kind === 'watchlist' ? 'Watchlist' : ''
+		shelf.kind === 'smart' ? 'Smart' : shelf.kind === 'watchlist' ? 'Wish list' : ''
 	);
 </script>
 

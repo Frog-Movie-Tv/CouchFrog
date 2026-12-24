@@ -319,13 +319,21 @@ fn apart(typed: &[char], known: &str, most: f32) -> Option<f32> {
 /// index's own measure: one slip for four to six letters, two from seven.
 /// Three letters or fewer must be as typed.
 pub fn near(typed: &str, known: &str) -> bool {
+    slips(typed, known).is_some()
+}
+
+/// The same, saying how far: 0 for the word itself.
+pub fn slips(typed: &str, known: &str) -> Option<f32> {
+    if typed == known {
+        return Some(0.0);
+    }
     let chars: Vec<char> = typed.chars().collect();
     let most = match chars.len() {
-        0..=3 => return typed == known,
+        0..=3 => return None,
         4..=6 => 1.0,
         _ => 2.0,
     };
-    apart(&chars, known, most).is_some()
+    apart(&chars, known, most)
 }
 
 /// The words typed with each one the index does not know put right, or

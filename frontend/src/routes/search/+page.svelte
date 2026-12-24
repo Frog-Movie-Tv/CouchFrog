@@ -37,7 +37,14 @@
 		Status,
 		StudioResult
 	} from '#lib/types';
-	import { isReading, KIND_LABEL, STATUSES, statusLabel } from '#lib/types';
+	import {
+		isLightNovel,
+		isReading,
+		kindLabel,
+		STATUS_ICON,
+		STATUSES,
+		statusLabel
+	} from '#lib/types';
 
 	type Tab =
 		| 'all'
@@ -211,6 +218,9 @@
 	/** The words the books answer when they are not the words typed: a
 	 *  name misspelt, put right on the server. */
 	let booksSpelled = $state<string | null>(null);
+	/** The name searched for instead, when nothing answered the words typed. */
+	let titlesSpelled = $state<string | null>(null);
+	let mangaSpelled = $state<string | null>(null);
 	let adding = $state<string | null>(null);
 	let input: HTMLInputElement | undefined = $state();
 
@@ -374,6 +384,7 @@
 							return;
 						}
 						mangaFound = uniqueBy(res.manga ?? [], titleKey);
+						mangaSpelled = res.spelled ?? null;
 						mangaFor = q;
 					})
 					.catch(() => {
@@ -553,7 +564,7 @@
 	async function loadTrending(
 		which: 'trending' | 'top',
 		pageNo: number,
-		kind?: 'manga' | 'books' | 'comics'
+		kind?: 'anime' | 'manga' | 'books' | 'comics'
 	) {
 		const mine = ++trendingToken;
 		trendingLoading = true;
@@ -678,6 +689,7 @@
 			if (mine !== token) return;
 			results = res.results;
 			nextPage = res.next_page;
+			titlesSpelled = res.spelled ?? null;
 			personFirst = !!res.person_first;
 		} catch (e) {
 			if (mine !== token || isAbort(e)) return;
@@ -696,7 +708,7 @@
 		const mine = token;
 		loadingMore = true;
 		try {
-			const res = await api.search(term.trim(), nextPage, currentFilters());
+			const res = await api.search(titlesSpelled ?? term.trim(), nextPage, currentFilters());
 			if (mine !== token) return;
 			const seen = new Set(results.map(titleKey));
 			results = [...results, ...res.results.filter((r) => !seen.has(titleKey(r)))];
@@ -872,7 +884,7 @@
 	 *  year follows Settings, as it does under a card. */
 	const rowLine = (item: SearchItem) =>
 		[
-			item.anime || animeKeys.has(titleKey(item)) ? 'Anime' : KIND_LABEL[item.kind],
+			item.anime || animeKeys.has(titleKey(item)) ? 'Anime' : kindLabel(item),
 			settings.current.showYear ? item.year : null
 		]
 			.filter(Boolean)
@@ -1017,9 +1029,9 @@
 	/** Tabs that only mean something once a name is typed, so only shown then. */
 	const NAMED_ONLY: Tab[] = ['people', 'characters', 'studios'];
 	const tabsShown = $derived(TABS.filter((t) => q || !NAMED_ONLY.includes(t.id)));
-	/** Which list the page opens with: manga's, books' or comics' on their tab. */
+	/** Which list the page opens with: anime's, manga's, books' or comics' on their tab. */
 	const listKind = $derived(
-		tab === 'manga' || tab === 'books' || tab === 'comics' ? tab : undefined
+		tab === 'anime' || tab === 'manga' || tab === 'books' || tab === 'comics' ? tab : undefined
 	);
 	$effect(() => {
 		if (!q && byName(tab) && !LISTED.includes(tab)) untrack(() => choose('all'));
@@ -1175,7 +1187,8 @@
 			posterPath={item.poster_path}
 			fallbackPath={item.backdrop_path}
 			year={place ? null : item.year}
-			note={place ?? (item.kind === 'book' ? (item.authors?.[0] ?? null) : null)}
+			note={place ??
+				(item.kind === 'book' || isLightNovel(item) ? (item.authors?.[0] ?? null) : null)}
 			status={item.in_library}
 		/>
 
@@ -1193,15 +1206,19 @@
 				<button
 					class="q secondary"
 					disabled={adding === key}
-					title={isReading(item.kind) ? 'Start reading' : 'Start watching'}
-					aria-label="{isReading(item.kind) ? 'Start reading' : 'Start watching'} {item.name}"
+					title={isReading(item.kind) ? "I'm reading it" : "I'm watching it"}
+					aria-label="{isReading(item.kind) ? "I'm reading" : "I'm watching"} {item.name}"
 					onclick={(e) => add(item, e.currentTarget, e, 'watching')}
 				>
-					<Icon name="play" size={13} filled />
+					<Icon name={STATUS_ICON.watching} size={15} />
 				</button>
 			</div>
 		{/if}
 	</div>
+{/snippet}
+
+{#snippet instead(name: string | null)}
+	{#if q && name}<p class="faint spelled">Showing results for “{name}”</p>{/if}
 {/snippet}
 
 <!-- A film, show or anime on a phone. `result` and `poster` as on a card:
@@ -1577,7 +1594,7 @@
 				onclick={() => choose(t.id)}
 			>
 				{t.label}
-				{#if t.id !== 'all' && searched && (q || !byName(t.id))}
+				{#if t.id !== 'all' && searched && (q || !byName(t.id)) && (counts[t.id] || answered(t.id))}
 					<span class="count">{counts[t.id]}</span>
 				{/if}
 			</button>
@@ -1658,6 +1675,7 @@
 						: 'Try a shorter name, or the original language.'}
 				/>
 			{:else if tab === 'all'}
+				{@render instead(titlesSpelled)}
 				{#if personFirst}{@render section('people', 'People')}{/if}
 				{#each partsNow as part (part)}
 					{#if part !== 'watch'}
@@ -1728,6 +1746,7 @@
 					{/if}
 				{/if}
 			{:else if tab === 'anime'}
+				{@render instead(titlesSpelled)}
 				{#if phone}
 					{@render titleRows(anime)}
 				{:else}
@@ -1737,6 +1756,7 @@
 				{/if}
 				{@render showMore()}
 			{:else if tab === 'movies' || tab === 'shows'}
+				{@render instead(titlesSpelled)}
 				{#if phone}
 					{@render titleRows(tab === 'movies' ? films : shows)}
 				{:else}
@@ -1748,11 +1768,12 @@
 				{/if}
 				{@render showMore()}
 			{:else if tab === 'manga'}
+				{@render instead(mangaSpelled)}
 				<Grid>
 					{#each manga as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>
 			{:else if tab === 'books'}
-				{#if booksSpelled}<p class="faint spelled">Showing books for “{booksSpelled}”</p>{/if}
+				{@render instead(booksSpelled)}
 				<Grid>
 					{#each booksShown as item, i (titleKey(item))}{@render titleCard(item, i < FIRST)}{/each}
 				</Grid>

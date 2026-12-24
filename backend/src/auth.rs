@@ -34,15 +34,19 @@ const SIGN_IN_NAME_MAX: usize = 256;
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     User,
+    /// Handles reports and members, and nothing else about the instance.
+    Moderator,
     Admin,
     Owner,
 }
 
 impl Role {
+    /// From `app_user.standing`, never `role`, which does not know moderators.
     pub fn from_db(raw: &str) -> Self {
         match raw {
             "owner" => Role::Owner,
             "admin" => Role::Admin,
+            "moderator" => Role::Moderator,
             _ => Role::User,
         }
     }
@@ -51,6 +55,7 @@ impl Role {
         match self {
             Role::Owner => "owner",
             Role::Admin => "admin",
+            Role::Moderator => "moderator",
             Role::User => "user",
         }
     }
@@ -116,7 +121,22 @@ pub fn check_username(name: &str) -> AppResult<()> {
             "username can be at most {USERNAME_MAX} characters"
         )));
     }
+    if !name.chars().all(name_character) {
+        return Err(AppError::BadRequest(
+            "a username takes letters and numbers, with . _ or - and no spaces".into(),
+        ));
+    }
     Ok(())
+}
+
+/// What a new name may be written with: a letter, digit or emoji of any
+/// script, and of the keyboard's marks only the three that read well in an
+/// address and after an @. Accounts from before the rule keep their names.
+fn name_character(c: char) -> bool {
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
+    }
+    !c.is_whitespace() && !c.is_control()
 }
 
 pub fn password_long_enough(password: &str) -> bool {
@@ -244,10 +264,12 @@ pub async fn purge_expired_sessions(pool: &SqlitePool) -> AppResult<u64> {
 
 /// Resolve a raw session token to the account it belongs to. Returns None for
 /// an unknown or expired token, and for a disabled account — disabling has to
-/// take effect on the next request, not at the next sign-in.
-pub async fn session_user(pool: &SqlitePool, token: &str) -> Option<Identity> {
+/// take effect on the next request, not at the next sign-in. A database too
+/// busy to answer is an error, never None: read as "signed out" it sent
+/// people with a good session to sign-in.
+pub async fn session_user(pool: &SqlitePool, token: &str) -> AppResult<Option<Identity>> {
     let row: Option<SessionRow> = sqlx::query_as(
-        "SELECT u.id, u.username, u.role, u.disabled
+        "SELECT u.id, u.username, u.standing, u.disabled
            FROM session s
            JOIN app_user u ON u.id = s.user_id
           WHERE s.token_hash = ? AND s.expires_at > ?",
@@ -255,11 +277,9 @@ pub async fn session_user(pool: &SqlitePool, token: &str) -> Option<Identity> {
     .bind(hash_token(token))
     .bind(Utc::now().stamp())
     .fetch_optional(pool)
-    .await
-    .ok()
-    .flatten();
+    .await?;
 
-    match row {
+    Ok(match row {
         Some((_, _, _, disabled)) if disabled != 0 => None,
         Some((id, username, role, _)) => Some(Identity {
             user_id: id,
@@ -267,7 +287,7 @@ pub async fn session_user(pool: &SqlitePool, token: &str) -> Option<Identity> {
             role: Role::from_db(&role),
         }),
         None => None,
-    }
+    })
 }
 
 /// `days` of `None` makes a session cookie: it dies with the browser, which
@@ -396,6 +416,17 @@ impl Auth {
         self.identity.role >= Role::Admin
     }
 
+    /// Guard for reports and members: a moderator and up.
+    pub fn require_moderator(&self) -> AppResult<()> {
+        if self.identity.role >= Role::Moderator {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden(
+                "This needs a moderator account.".into(),
+            ))
+        }
+    }
+
     /// Guard for anything that reaches another account's data or settings.
     pub fn require_admin(&self) -> AppResult<()> {
         if self.is_admin() {
@@ -460,7 +491,7 @@ async fn signed_in(parts: &Parts, state: &AppState) -> AppResult<Auth> {
         return Err(AppError::Unauthorised);
     };
     let identity = session_user(&state.pool, &token)
-        .await
+        .await?
         .ok_or(AppError::Unauthorised)?;
     Ok(Auth { identity, token })
 }
@@ -499,7 +530,7 @@ impl FromRequestParts<AppState> for Viewer {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         if let Some(token) = token_from_headers(&parts.headers) {
-            if let Some(identity) = session_user(&state.pool, &token).await {
+            if let Some(identity) = session_user(&state.pool, &token).await? {
                 refuse_held(parts, state, identity.user_id).await?;
                 return Ok(Viewer(Some(Auth { identity, token })));
             }
@@ -533,7 +564,7 @@ impl FromRequestParts<AppState> for Glance {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         if let Some(token) = token_from_headers(&parts.headers) {
-            if session_user(&state.pool, &token).await.is_some() {
+            if session_user(&state.pool, &token).await?.is_some() {
                 return Ok(Glance);
             }
         }
@@ -551,6 +582,23 @@ impl FromRequestParts<AppState> for Glance {
                 ))
             })?;
         Ok(Glance)
+    }
+}
+
+/// Same as `Auth`, but refuses anyone below moderator: reports, and what may
+/// be done about the member a report names.
+pub struct ModAuth(pub Auth);
+
+impl FromRequestParts<AppState> for ModAuth {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let auth = Auth::from_request_parts(parts, state).await?;
+        auth.require_moderator()?;
+        Ok(ModAuth(auth))
     }
 }
 
@@ -669,6 +717,10 @@ mod tests {
         assert!(check_username(&"😀".repeat(USERNAME_MAX + 1)).is_err());
         assert!(check_username(&format!("  {}  ", "x".repeat(USERNAME_MAX))).is_ok());
         assert!(check_username("   ").is_err());
+        assert!(check_username("new_comer-2.0").is_ok());
+        assert!(check_username("new comer").is_err(), "no spaces inside");
+        assert!(check_username("newcomer!").is_err());
+        assert!(check_username("a/b").is_err());
     }
 
     const FLAG: &str = "\u{1F1E7}\u{1F1EA}";

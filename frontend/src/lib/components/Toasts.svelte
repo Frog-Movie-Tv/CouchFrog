@@ -4,9 +4,9 @@
 	import Mascot from './Mascot.svelte';
 	import { toasts, type Toast } from '#lib/toast.svelte';
 
-	async function act(toast: Toast) {
+	async function act(toast: Toast, action = toast.action) {
 		toasts.dismiss(toast.id);
-		await toast.action?.run();
+		await action?.run();
 	}
 
 	// How tall the stack stands, for what shares its place (BadgeCard): a
@@ -36,6 +36,9 @@
 			>
 			{#if i === 1 && more}<span class="more" aria-label="{more} more">+{more}</span>{/if}
 
+			{#if toast.also}
+				<button class="action" onclick={() => act(toast, toast.also)}>{toast.also.label}</button>
+			{/if}
 			{#if toast.action}
 				<button class="action" onclick={() => act(toast)}>
 					<Icon name="undo" size={14} />

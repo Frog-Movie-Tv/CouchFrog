@@ -171,7 +171,6 @@
 	const keeping = $derived((e?.people ?? []).filter((p) => p.status));
 	const planning = $derived(keeping.filter((p) => p.status === 'planned'));
 	const libraryLine = $derived.by(() => {
-		if (!keeping.length) return 'Nobody here keeps it yet';
 		const parts = [`${keeping.length} here ${keeping.length === 1 ? 'keeps' : 'keep'} it`];
 		if (planning.length) {
 			parts.push(
@@ -360,11 +359,11 @@
 			</div>
 
 			<div class="side">
-				{#if e.people.length}
+				{#if keeping.length}
 					<section class="people card">
 						<h2>In everyone's library</h2>
 						<ul class="faces">
-							{#each e.people as p (p.who.username)}
+							{#each keeping as p (p.who.username)}
 								{@const name = p.me ? 'You' : personName(p.who)}
 								{@const where = p.status ? statusLabel(p.status, e.title.kind) : 'Not yet'}
 								<li>

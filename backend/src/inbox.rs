@@ -47,8 +47,11 @@ pub const DIGEST: &str = "digest";
 pub const EVENT: &str = "event";
 /// Someone started following you (`crate::follows`).
 pub const FOLLOW: &str = "follow";
-/// An account was reported (`crate::privacy`). Administrators only.
+/// An account was reported (`crate::privacy`). Administrators and moderators only.
 pub const REPORT: &str = "report";
+/// The moderators warn you about something (`crate::admin::warn`). No
+/// setting covers it, so it is always told.
+pub const WARNING: &str = "warning";
 
 /// The kinds an account can switch off, each covering push and the page.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]

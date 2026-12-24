@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 
 use crate::awards::custom::Condition;
 
+use crate::admin_log::{self, Action};
 use crate::auth::{AdminAuth, Auth};
 use crate::badges::{self, Pictures, Removed, Size};
 use crate::error::{AppError, AppResult};
@@ -91,8 +92,27 @@ impl BadgeBody {
     }
 }
 
+/// What was done to a badge, or to someone's, for the log.
+async fn noted(state: &AppState, me: &Auth, action: Action, whose: Option<i64>, name: &str) {
+    admin_log::note(&state.pool, me.user_id(), action, whose, Some(name)).await;
+}
+
+/// `noted`, for a badge known by its id.
+async fn noted_badge(
+    state: &AppState,
+    me: &Auth,
+    action: Action,
+    whose: Option<i64>,
+    id: i64,
+) -> AppResult<()> {
+    if let Some((badge, _)) = badges::one(&state.pool, id).await? {
+        noted(state, me, action, whose, &badge.name).await;
+    }
+    Ok(())
+}
+
 pub async fn create(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Json(body): Json<BadgeBody>,
 ) -> AppResult<Json<Value>> {
@@ -110,11 +130,12 @@ pub async fn create(
         &pictures,
     )
     .await?;
+    noted(&state, &me, Action::BadgeMade, None, &name).await;
     Ok(Json(json!({ "id": id })))
 }
 
 pub async fn update(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(body): Json<BadgeBody>,
@@ -135,6 +156,7 @@ pub async fn update(
     if !found {
         return Err(missing());
     }
+    noted(&state, &me, Action::BadgeChanged, None, &name).await;
     Ok(Json(json!({ "id": id })))
 }
 
@@ -146,7 +168,7 @@ pub struct ConditionBody {
 /// What earns a badge made here on its own, or `null` for given by hand
 /// only. Frog's own badges keep their rules.
 pub async fn set_condition(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(body): Json<ConditionBody>,
@@ -157,17 +179,20 @@ pub async fn set_condition(
     if !badges::set_condition(&state.pool, id, body.condition.as_ref()).await? {
         return Err(missing());
     }
+    noted_badge(&state, &me, Action::BadgeChanged, None, id).await?;
     Ok(Json(json!({ "id": id, "condition": body.condition })))
 }
 
 /// Remove a badge from everyone. The answer is everything it was, which is
 /// what undo sends back.
 pub async fn remove(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> AppResult<Json<Value>> {
+    let (badge, _) = badges::one(&state.pool, id).await?.ok_or_else(missing)?;
     let removed = badges::remove(&state.pool, id).await?.ok_or_else(missing)?;
+    noted(&state, &me, Action::BadgeDeleted, None, &badge.name).await;
     Ok(Json(json!({ "removed": removed })))
 }
 
@@ -177,11 +202,12 @@ pub struct RestoreBody {
 }
 
 pub async fn restore(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Json(body): Json<RestoreBody>,
 ) -> AppResult<Json<Value>> {
     let id = badges::restore(&state.pool, &body.removed).await?;
+    noted_badge(&state, &me, Action::BadgeMade, None, id).await?;
     Ok(Json(json!({ "id": id })))
 }
 
@@ -287,16 +313,19 @@ pub async fn award(
             Some(payload),
         )
         .await?;
+        noted(&state, &me, Action::BadgeGiven, Some(user_id), &badge.name).await;
     }
     Ok(Json(json!({ "ok": true })))
 }
 
 pub async fn revoke(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path((id, user_id)): Path<(i64, i64)>,
 ) -> AppResult<Json<Value>> {
-    badges::revoke(&state.pool, id, user_id).await?;
+    if badges::revoke(&state.pool, id, user_id).await? {
+        noted_badge(&state, &me, Action::BadgeTaken, Some(user_id), id).await?;
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

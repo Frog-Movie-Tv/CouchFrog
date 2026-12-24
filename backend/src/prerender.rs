@@ -52,7 +52,11 @@ async fn title(pool: &SqlitePool, id: i64) -> AppResult<Option<String>> {
     };
     let mut h = String::new();
     let year = t.release_date.as_deref().and_then(|d| d.get(..4));
-    let kind = kind_word(&t.kind);
+    let kind = kind_word(if t.light_novel {
+        "light novel"
+    } else {
+        &t.kind
+    });
     let _ = write!(h, "<article><h1>{}</h1>", escape(&t.name));
     let mut facts = vec![kind.to_string()];
     if let Some(y) = year {
@@ -400,6 +404,7 @@ fn kind_word(kind: &str) -> &'static str {
         "movie" => "Film",
         "tv" => "Show",
         "manga" => "Manga",
+        "light novel" => "Light novel",
         "book" => "Book",
         "comic" => "Comic",
         _ => "Title",

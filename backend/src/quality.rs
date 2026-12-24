@@ -3,7 +3,9 @@
 //! One gate decides, from what a provider says about a title, whether it
 //! belongs in a list (search, trending, top rated, recommendations, credits,
 //! Airing). `judge` is pure and reads its numbers from `quality.json`, so a
-//! threshold is tuned in one place and tested without a provider.
+//! threshold is tuned in one place and tested without a provider. Each source
+//! is held to its own rules only (`Source`, docs/RULES.md): votes, overviews
+//! and genres are asked of TMDB's titles and of nobody else's.
 //!
 //! A title Frog keeps has its verdict stored (`title.quality_tier`), worked
 //! out from the provider's whole detail when it is written; a list item
@@ -21,7 +23,7 @@ use sqlx::SqlitePool;
 
 use crate::error::AppResult;
 use crate::text::{self, Closeness};
-use crate::tmdb::models::SearchItem;
+use crate::tmdb::models::{SearchItem, Source};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tier {
@@ -79,7 +81,8 @@ pub struct Thresholds {
     pub film: FilmRules,
     pub show: ShowRules,
     pub anilist: AniListRules,
-    pub book: BookRules,
+    pub openlibrary: BookRules,
+    pub hardcover: BookRules,
 }
 
 #[derive(Debug, Deserialize)]
@@ -117,10 +120,6 @@ pub struct ShowRules {
 
 #[derive(Debug, Deserialize)]
 pub struct AniListRules {
-    pub min_popularity: i64,
-    pub always_formats: Vec<String>,
-    pub popular_formats: Vec<String>,
-    pub popular_min_popularity: i64,
     pub hidden_formats: Vec<String>,
 }
 
@@ -146,8 +145,8 @@ pub fn thresholds() -> &'static Thresholds {
 pub struct Facts {
     /// movie, tv, manga or book.
     pub kind: String,
-    /// Known only from AniList; TMDB's anime are judged as TMDB's.
-    pub anilist: bool,
+    /// Whose facts these are, and so whose rules apply.
+    pub source: Source,
     pub adult: bool,
     pub video: bool,
     pub poster: bool,
@@ -201,15 +200,18 @@ pub fn judge(f: &Facts, t: &Thresholds) -> Verdict {
             reason: "video release",
         };
     }
-    if f.anilist && f.kind != "book" {
-        return judge_anilist(f, &t.anilist);
-    }
-    match f.kind.as_str() {
-        "movie" => judge_film(f, &t.film),
-        "tv" => judge_show(f, &t.show),
-        "book" => judge_book(f, &t.book),
-        // A manga is AniList's; one without its facts has nothing against it.
-        _ => Verdict::listable(),
+    match f.source {
+        Source::Tmdb => match f.kind.as_str() {
+            "movie" => judge_film(f, &t.film),
+            "tv" => judge_show(f, &t.show),
+            _ => Verdict::listable(),
+        },
+        Source::AniList => judge_anilist(f, &t.anilist),
+        Source::OpenLibrary => judge_book(f, &t.openlibrary),
+        Source::Hardcover => judge_book(f, &t.hardcover),
+        // Metron's people check what goes in; only a blank card is left out.
+        Source::Metron if !f.poster => Verdict::hidden("no cover"),
+        Source::Metron => Verdict::listable(),
     }
 }
 
@@ -318,6 +320,9 @@ fn enough_votes(f: &Facts, min: i64, exact_min: i64) -> Verdict {
     }
 }
 
+/// AniList is edited by hand and says itself what is adult, so nothing is
+/// asked of how known a title is: only that it has a cover, and is an anime
+/// or a manga rather than a music video or a novel.
 fn judge_anilist(f: &Facts, t: &AniListRules) -> Verdict {
     if !f.poster {
         return Verdict::hidden("no poster");
@@ -326,20 +331,7 @@ fn judge_anilist(f: &Facts, t: &AniListRules) -> Verdict {
     if t.hidden_formats.iter().any(|h| h == format) {
         return Verdict::hidden("music video or light novel");
     }
-    let Some(popularity) = f.popularity else {
-        return Verdict::listable();
-    };
-    let popular = t.popular_formats.iter().any(|p| p == format);
-    let least = if popular {
-        t.popular_min_popularity
-    } else {
-        t.min_popularity
-    };
-    if popularity >= least as f64 {
-        Verdict::listable()
-    } else {
-        Verdict::hidden("obscure on AniList")
-    }
+    Verdict::listable()
 }
 
 fn judge_book(f: &Facts, t: &BookRules) -> Verdict {
@@ -368,26 +360,26 @@ fn text_at<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
 impl Facts {
     /// From a list item: a search result, a credit, a trending entry.
     pub fn from_item(item: &SearchItem, typed: &[String]) -> Facts {
-        let anilist = item.anilist_id.is_some() && item.tmdb_id.is_none();
+        let source = item.source();
+        let screen = source == Source::Tmdb;
         let this_year = Utc::now().year();
         Facts {
             kind: item.kind.clone(),
-            anilist,
+            source,
             adult: crate::sift::adult(item),
             poster: item.poster_path.is_some(),
-            overview: (!anilist && item.kind != "book").then(|| {
+            overview: screen.then(|| {
                 item.overview
                     .as_deref()
                     .is_some_and(|o| !o.trim().is_empty())
             }),
-            // AniList's genres are not TMDB's ids, and books carry none.
-            genres: (!anilist && matches!(item.kind.as_str(), "movie" | "tv"))
-                .then(|| item.genre_ids.clone()),
+            genres: screen.then(|| item.genre_ids.clone()),
             dated: item.year.is_some(),
             // A list item has a year, not a day.
             fresh: item.year.is_some_and(|y| y >= this_year),
-            votes: (!anilist).then_some(item.vote_count).flatten(),
+            votes: screen.then_some(item.vote_count).flatten(),
             popularity: item.popularity,
+            format: item.format.clone(),
             authors: (item.kind == "book").then_some(item.authors.len()),
             exact_name: text::closeness(&item.name, typed) == Closeness::Exact,
             ..Facts::default()
@@ -464,7 +456,7 @@ impl Facts {
     pub fn from_anilist(kind: &str, m: &Value) -> Facts {
         Facts {
             kind: kind.to_string(),
-            anilist: true,
+            source: Source::AniList,
             adult: m["isAdult"].as_bool() == Some(true),
             poster: m["coverImage"]["extraLarge"].as_str().is_some()
                 || m["coverImage"]["large"].as_str().is_some(),
@@ -476,10 +468,11 @@ impl Facts {
         }
     }
 
-    /// From a book's detail as Frog keeps it.
-    pub fn from_book(d: &Value) -> Facts {
+    /// From a book's detail as Frog keeps it, Open Library's or Hardcover's.
+    pub fn from_book(source: Source, d: &Value) -> Facts {
         Facts {
             kind: "book".into(),
+            source,
             poster: text_at(d, "poster_path").is_some(),
             authors: d["created_by"].as_array().map(Vec::len),
             ..Facts::default()
@@ -568,6 +561,11 @@ pub async fn listable(pool: &SqlitePool, items: &[SearchItem], term: &str) -> Ap
                 crate::sift::keep(item, &typed)
                     && judge(&Facts::from_item(item, &typed), rules).tier == Tier::Listable
             };
+            // What Frog stored was judged from TMDB's detail. An item with
+            // AniList's facts is AniList's to judge; only adult stands.
+            if item.source() == Source::AniList {
+                return kept != Some(&Some(Tier::Blocked)) && from_list();
+            }
             match kept {
                 // Judged from the whole detail: that beats what a list says,
                 // except that a hidden title still answers its exact name.
@@ -740,6 +738,27 @@ pub fn collected_of(name: &str) -> Option<String> {
 
 fn without_article(name: &str) -> String {
     name.strip_prefix("the ").unwrap_or(name).to_string()
+}
+
+/// Followers from which a manga is one a book gives way to, and for a
+/// one-shot, which many more people mark in passing.
+const MANGA_FOLLOWED: f64 = 500.0;
+const ONE_SHOT_FOLLOWED: f64 = 2000.0;
+
+/// AniList's format for a light novel.
+pub const NOVEL: &str = "NOVEL";
+
+/// Whether a book search reads a manga as the one its words mean. Any manga
+/// may be listed under Manga; a book leaves Books only for one people read:
+/// Min Jin Lee's *Pachinko* was gone for a manga of that name hardly anyone
+/// follows. One on the viewer's shelf always counts.
+pub fn books_give_way_to(manga: &SearchItem) -> bool {
+    let least = if manga.format.as_deref() == Some("ONE_SHOT") {
+        ONE_SHOT_FOLLOWED
+    } else {
+        MANGA_FOLLOWED
+    };
+    manga.in_library.is_some() || manga.popularity.unwrap_or(0.0) >= least
 }
 
 /// Books that are numbered volumes of a listed comic belong to Comics:
@@ -1357,13 +1376,13 @@ mod tests {
     }
 
     #[test]
-    fn anilist_formats() {
+    fn anilist_is_not_asked_how_known_a_title_is() {
         let anime = Facts {
             kind: "tv".into(),
-            anilist: true,
+            source: Source::AniList,
             poster: true,
-            format: Some("TV".into()),
-            popularity: Some(800.0),
+            format: Some("OVA".into()),
+            popularity: Some(40.0),
             ..Facts::default()
         };
         assert_eq!(tier(&anime), Tier::Listable);
@@ -1373,16 +1392,46 @@ mod tests {
             ..anime.clone()
         };
         assert_eq!(tier(&music), Tier::Hidden);
-        let ova = Facts {
-            format: Some("OVA".into()),
-            ..anime.clone()
-        };
-        assert_eq!(tier(&ova), Tier::Hidden);
-        let obscure = Facts {
-            popularity: Some(40.0),
+        let adult = Facts {
+            adult: true,
             ..anime
         };
-        assert_eq!(tier(&obscure), Tier::Hidden);
+        assert_eq!(tier(&adult), Tier::Blocked);
+    }
+
+    #[test]
+    fn a_book_gives_way_only_to_a_manga_people_follow() {
+        let manga = |followers: f64, format: &str| SearchItem {
+            popularity: Some(followers),
+            format: Some(format.into()),
+            ..item("manga", "Pachinko", 2020, 0)
+        };
+        assert!(!books_give_way_to(&manga(40.0, "MANGA")));
+        assert!(books_give_way_to(&manga(800.0, "MANGA")));
+        assert!(!books_give_way_to(&manga(800.0, "ONE_SHOT")));
+    }
+
+    #[test]
+    fn an_anime_linked_to_tmdb_keeps_to_anilists_rules() {
+        // TMDB's id, and neither votes nor an overview: AniList has none.
+        let linked = SearchItem {
+            poster_path: Some("/p.jpg".into()),
+            overview: None,
+            vote_count: None,
+            genre_ids: Vec::new(),
+            format: Some("TV".into()),
+            ..item("tv", "Black Clover Season 2", 2026, 0)
+        };
+        let facts = Facts::from_item(&linked, &[]);
+        assert_eq!(facts.source, Source::AniList);
+        assert_eq!(tier(&facts), Tier::Listable);
+        // The same facts from TMDB are an upload nobody described.
+        let tmdbs = SearchItem {
+            format: None,
+            year: Some(2015),
+            ..linked
+        };
+        assert_eq!(tier(&Facts::from_item(&tmdbs, &[])), Tier::Hidden);
     }
 
     #[test]

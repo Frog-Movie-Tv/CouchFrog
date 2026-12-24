@@ -1317,8 +1317,13 @@ impl LibraryFilter {
             q.push(" AND t.kind IN ").push(shelf.kinds());
         }
         match &self.kind {
+            // A light novel is AniList's manga, and stands with books.
+            Some(kind) if kind == "book" => {
+                q.push(" AND (t.kind = 'book' OR t.light_novel = 1)");
+            }
             Some(kind) => {
-                q.push(" AND t.kind = ").push_bind(kind.clone());
+                q.push(" AND t.light_novel = 0 AND t.kind = ")
+                    .push_bind(kind.clone());
             }
             None if self.shelf.is_none() => {
                 q.push(" AND t.kind NOT IN ('book', 'comic')");

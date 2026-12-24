@@ -180,6 +180,15 @@ async fn detail_of(
         Vec::new()
     };
 
+    // Light novels are listed in Books and tied to what they belong to, so
+    // only another light novel recommends them.
+    let light_novel = item.title.light_novel;
+    let alike = |key: &str| {
+        let mut list = models::related(&raw, key, 18);
+        list.retain(|i| light_novel || i.format.as_deref() != Some(crate::quality::NOVEL));
+        list
+    };
+
     Ok(Json(json!({
         "item": item,
         "history": history,
@@ -199,8 +208,8 @@ async fn detail_of(
         "provider_region": state.tmdb.region(),
         "seasons": models::seasons(&raw),
         "season_parts": season_parts,
-        "recommendations": models::related(&raw, "recommendations", 18),
-        "similar": models::related(&raw, "similar", 18),
+        "recommendations": alike("recommendations"),
+        "similar": alike("similar"),
         "watch_order": watch_order,
         "next_up": next_up,
         "ratings": if kind == "tv" {
@@ -688,14 +697,14 @@ pub async fn set_pages(
     Ok(Json(json!({ "pages": body.pages })))
 }
 
-/// How many accounts here keep a title, watch it now and have finished it.
+/// How many other accounts here keep a title, watch it now and have finished it.
 pub async fn keepers(
-    _viewer: Viewer,
+    viewer: Viewer,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     Ok(Json(json!(
-        crate::keepers::count(&state.pool, title_id).await?
+        crate::keepers::count(&state.pool, viewer.user_id(), title_id).await?
     )))
 }
 
@@ -784,6 +793,9 @@ pub async fn adaptations(
     crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.based_on).await?;
     crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.adapted_as)
         .await?;
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.light_novels)
+        .await?;
+    crate::routes::search::annotate_library(&state, viewer.user_id(), &mut found.manga).await?;
     Ok(Json(json!(found)))
 }
 

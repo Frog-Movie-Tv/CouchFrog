@@ -7,7 +7,7 @@ import { toasts } from './toast.svelte';
 import { bookshelf } from './bookshelf.svelte';
 import { localDay } from './day';
 import { STATUS_ICON, statusLabel, type Kind, type Status } from './types';
-import { NOW } from './when.svelte';
+import { NOW, whenWatched } from './when.svelte';
 
 /*
  * Putting a title into the library, wherever its + is: Search, a title's
@@ -153,11 +153,17 @@ export async function addAs(
 		}
 		// A first book brings the bookshelf into the menu.
 		if (t.kind === 'book') bookshelf.changed();
-		toasts.undoable(`Added ${t.name} to ${statusLabel(status, t.kind)}`, async () => {
-			await api.bulk({ action: 'remove', title_ids: [id] });
-			if (t.kind === 'book') bookshelf.changed();
-			await changed?.();
-		});
+		toasts.undoable(
+			status === 'completed' && t.kind === 'movie'
+				? `Watched ${t.name} today`
+				: `Added ${t.name} to ${statusLabel(status, t.kind)}`,
+			async () => {
+				await api.bulk({ action: 'remove', title_ids: [id] });
+				if (t.kind === 'book') bookshelf.changed();
+				await changed?.();
+			},
+			status === 'completed' && t.kind === 'movie' ? otherDay(id, t.name, changed) : undefined
+		);
 		await changed?.();
 		return { id, status };
 	} catch (e) {
@@ -224,7 +230,32 @@ export async function addMany(titles: Pickable[], status: Status, changed?: () =
 }
 
 /**
- * "I've seen it": a film marked watched as its own page does, asking when.
+ * A film marked seen goes in the diary as today and asks nothing; one seen
+ * years ago is put right from the same toast.
+ */
+function otherDay(id: number, name: string, changed?: () => unknown) {
+	const day = new Date().toISOString().slice(0, 10);
+	return {
+		label: 'Not today',
+		run: async () => {
+			const answer = await whenWatched.ask(name, 'When did you watch it?', {
+				allowToday: false,
+				film: true,
+				confirm: 'Save'
+			});
+			if (!answer) return;
+			try {
+				await api.redateDiary(id, day, answer);
+				await changed?.();
+			} catch (e) {
+				toasts.error(e);
+			}
+		}
+	};
+}
+
+/**
+ * "I've seen it": a film marked watched as its own page does, today.
  * Not in the library yet, it goes in as Completed; in it, the watch is added
  * and Undo takes exactly that back.
  */
@@ -236,10 +267,14 @@ export async function seenIt(
 	if (!inLibrary) return !!(await addAs(t, 'completed', changed));
 	try {
 		const { before } = await api.bulk({ action: 'watched', title_ids: [t.id], ...NOW });
-		toasts.undoable(`Marked ${t.name} watched`, async () => {
-			await api.bulk({ action: 'unmark', entries: before });
-			await changed?.();
-		});
+		toasts.undoable(
+			`Watched ${t.name} today`,
+			async () => {
+				await api.bulk({ action: 'unmark', entries: before });
+				await changed?.();
+			},
+			t.kind === 'movie' ? otherDay(t.id, t.name, changed) : undefined
+		);
 		await changed?.();
 		return true;
 	} catch (e) {

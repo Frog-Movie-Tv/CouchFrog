@@ -112,8 +112,8 @@
 			>
 				<span class="dot" aria-hidden="true"></span>
 				<span class="words"
-					><strong>Watchlist</strong><small
-						>Anything you want to see, kept out of your library</small
+					><strong>Wish list</strong><small
+						>Anything you may want to see, kept out of your library</small
 					></span
 				>
 			</button>

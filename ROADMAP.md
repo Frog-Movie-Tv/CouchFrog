@@ -46,8 +46,7 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   Note fifteen.
 - **A manga's edition in a backup.** Its volumes ticked by hand travel; which
   edition someone follows does not.
-- **Light novels** are in neither Books nor Manga (Sword Art Online), except
-  as the novels on their manga's page.
+- **Light novels in Stats** count with manga, not with books.
 - **Search by a romaji name.** "oyasumi punpun" still brings one volume into
   Books, a Naruto light novel answers "uzumaki", and "maus" finds Bruce Mau
   among People.
@@ -69,7 +68,6 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   - Compare: "You agree most on", by genre.
   - Import: a short line per source ("Viewing activity"); the cards cut the
     long instruction to one line.
-  - Administration: when each account joined, as a column.
 - **Where a page still differs from its drawing** (Figma of 2026-12-20):
   - Settings → Appearance: under the themes the drawing has one "Look"
     group; the page keeps Glow, Transparency, Mascot, Cards and Title

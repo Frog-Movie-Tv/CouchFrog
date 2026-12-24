@@ -31,6 +31,7 @@
 	const ROLE: Record<Account['role'], string> = {
 		owner: 'Owner',
 		admin: 'Administrator',
+		moderator: 'Moderator',
 		user: 'Member'
 	};
 

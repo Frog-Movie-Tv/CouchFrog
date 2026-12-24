@@ -142,6 +142,7 @@ pub async fn set_email(
 ) -> AppResult<Json<Value>> {
     auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
     let email = crate::signup::check_email(&body.email)?;
+    crate::sign_up_blocks::check_domain(&state.pool, &email).await?;
     if crate::signup::email_taken(&state.pool, &email, Some(auth.user_id())).await? {
         return Err(AppError::Conflict(
             "That email already has an account.".into(),

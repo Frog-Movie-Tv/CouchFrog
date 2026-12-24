@@ -7,6 +7,7 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::admin_log::{self, Action};
 use crate::auth::{AdminAuth, Auth};
 use crate::error::{AppError, AppResult};
 use crate::events::{records, view};
@@ -103,7 +104,7 @@ pub struct StateBody {
 }
 
 pub async fn set_state(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(slug): Path<String>,
     Json(body): Json<StateBody>,
@@ -112,6 +113,12 @@ pub async fn set_state(
         .await?
         .ok_or_else(missing)?;
     records::set_state(&state.pool, row.id, body.on).await?;
+    let action = if body.on {
+        Action::EventOn
+    } else {
+        Action::EventOff
+    };
+    admin_log::note(&state.pool, me.user_id(), action, None, Some(&slug)).await;
     Ok(Json(json!({ "on": body.on })))
 }
 
@@ -122,7 +129,7 @@ pub struct PinBody {
 }
 
 pub async fn set_pin(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(slug): Path<String>,
     Json(body): Json<PinBody>,
@@ -138,6 +145,8 @@ pub async fn set_pin(
         ),
     };
     records::set_pinned(&state.pool, row.id, at).await?;
+    let action = Action::EventPinned;
+    admin_log::note(&state.pool, me.user_id(), action, None, Some(&slug)).await;
     Ok(Json(json!({ "pinned": at.is_some() })))
 }
 
@@ -146,7 +155,7 @@ pub async fn set_pin(
 /// an edited badge too; the worker takes an unheld one away when the
 /// event itself is over.
 pub async fn remove(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(slug): Path<String>,
 ) -> AppResult<Json<Value>> {
@@ -154,13 +163,15 @@ pub async fn remove(
         .await?
         .ok_or_else(missing)?;
     records::mark_removed(&state.pool, row.id).await?;
+    let action = Action::EventRemoved;
+    admin_log::note(&state.pool, me.user_id(), action, None, Some(&slug)).await;
     Ok(Json(json!({ "removed": true })))
 }
 
 /// Remove taken back. A badge it lacks is drawn again, here or by the
 /// worker.
 pub async fn restore(
-    AdminAuth(_): AdminAuth,
+    AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
     Path(slug): Path<String>,
 ) -> AppResult<Json<Value>> {
@@ -168,6 +179,8 @@ pub async fn restore(
         .await?
         .ok_or_else(missing)?;
     records::restore(&state.pool, row.id).await?;
+    let action = Action::EventRestored;
+    admin_log::note(&state.pool, me.user_id(), action, None, Some(&slug)).await;
     if let Some(title_id) = row.title_id {
         if let Err(e) = crate::events::badge::ensure(&state, &row, title_id).await {
             tracing::warn!(event = %slug, error = %e, "its badge waits for the worker");

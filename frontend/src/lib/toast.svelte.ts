@@ -10,6 +10,8 @@ export interface Toast {
 	message: string;
 	tone: 'info' | 'error';
 	action?: ToastAction;
+	/** What else can be said about it: the day a film was really watched. */
+	also?: ToastAction;
 	/** A moment worth marking: Pip jumps beside the message. */
 	cheer?: boolean;
 	/** How many times running it was said: the same toast again counts up. */
@@ -32,8 +34,13 @@ class Toasts {
 	 * dialogue: undo costs one click when you were wrong, a dialogue costs one
 	 * click every single time you were right.
 	 */
-	undoable(message: string, undo: () => void | Promise<void>) {
-		this.add({ message, tone: 'info', action: { label: 'Undo', run: undo } });
+	undoable(message: string, undo: () => void | Promise<void>, also?: ToastAction) {
+		this.add({ message, tone: 'info', action: { label: 'Undo', run: undo }, also });
+	}
+
+	/** Something worth doing next, offered once and gone if it is not wanted. */
+	offer(message: string, label: string, run: () => void | Promise<void>) {
+		this.add({ message, tone: 'info', also: { label, run } });
 	}
 
 	/** Something finished: a show's last episode, a manga's last chapter. */
@@ -65,7 +72,8 @@ class Toasts {
 		const count = same ? (same.count ?? 1) + 1 : undefined;
 		this.items = [...this.items.filter((t) => t !== same), { ...toast, id, count }];
 		// An offer to undo needs long enough to notice and reach.
-		const life = toast.tone === 'error' ? 6000 : toast.action ? 7000 : toast.cheer ? 4500 : 3000;
+		const life =
+			toast.tone === 'error' ? 6000 : toast.action || toast.also ? 7000 : toast.cheer ? 4500 : 3000;
 		setTimeout(() => this.dismiss(id), life);
 	}
 }

@@ -52,13 +52,13 @@
     "min_episode_runtime": 5
   },
   "anilist": {
-    "min_popularity": 500,
-    "always_formats": ["TV", "TV_SHORT", "MOVIE", "MANGA"],
-    "popular_formats": ["ONA", "OVA", "SPECIAL", "ONE_SHOT"],
-    "popular_min_popularity": 2000,
     "hidden_formats": ["MUSIC", "NOVEL"]
   },
-  "book": {
+  "openlibrary": {
+    "needs_cover": true,
+    "needs_author": true
+  },
+  "hardcover": {
     "needs_cover": true,
     "needs_author": true
   }

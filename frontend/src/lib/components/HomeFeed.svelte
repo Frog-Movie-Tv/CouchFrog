@@ -159,7 +159,7 @@
 	// Empty, and staying here: decided only once the account's own settings
 	// say it was welcomed, so a new account never sees Home flash empty on its
 	// way to the welcome.
-	const showEmpty = $derived(isEmpty && settings.loaded && !!settings.current.onboarded);
+	const showEmpty = $derived(untracked && settings.loaded && !!settings.current.onboarded);
 
 	// A brand-new account starts with a welcome rather than an empty page.
 	// It waits for the account's own settings, which load alongside Home, and
@@ -257,6 +257,20 @@
 	<title>{NAME}</title>
 </svelte:head>
 
+{#snippet first()}
+	<Empty
+		art="hello"
+		title="Nothing here yet"
+		hint="Add a film or show and this page fills with what to watch next."
+	>
+		<a class="btn primary" href="/search">Find something</a>
+		<a class="btn ghost" href="/import">
+			<Icon name="upload" size={16} />
+			Import a library
+		</a>
+	</Empty>
+{/snippet}
+
 {#if loading && !data}
 	<div class="page">
 		<div class="hero-skeleton skeleton"></div>
@@ -266,21 +280,7 @@
 {:else if failed && !data}
 	<div class="page"><LoadFailed {failed} onretry={load} /></div>
 {:else if isEmpty}
-	{#if showEmpty}
-		<div class="page">
-			<Empty
-				art="hello"
-				title="Nothing here yet"
-				hint="Add a film or show and this page fills with what to watch next."
-			>
-				<a class="btn primary" href="/search">Find something</a>
-				<a class="btn ghost" href="/import">
-					<Icon name="upload" size={16} />
-					Import a library
-				</a>
-			</Empty>
-		</div>
-	{/if}
+	{#if showEmpty}<div class="page">{@render first()}</div>{/if}
 {:else if data}
 	<div class="home">
 		<h1 class="sr-only">Home</h1>
@@ -299,6 +299,9 @@
 		{/if}
 
 		<div class="page rows">
+			<!-- An event is no help to someone with nothing tracked: where to begin
+			     stands under it. -->
+			{#if showEmpty}{@render first()}{/if}
 			{#each blocks as block (block.key)}
 				<Later room="280px">
 					{#if block.lead}

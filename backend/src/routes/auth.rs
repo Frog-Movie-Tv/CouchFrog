@@ -55,7 +55,7 @@ pub async fn status(
     headers: HeaderMap,
 ) -> AppResult<impl IntoResponse> {
     let identity = match session::token_from_headers(&headers) {
-        Some(token) => session::session_user(&state.pool, &token).await,
+        Some(token) => session::session_user(&state.pool, &token).await?,
         None => None,
     };
 
@@ -98,6 +98,9 @@ pub async fn status(
         "username": identity.as_ref().map(|i| i.username.clone()),
         "role": identity.as_ref().map(|i| i.role),
         "is_admin": identity.as_ref().is_some_and(|i| i.role >= Role::Admin),
+        // Whether Administration has anything for them: reports and members.
+        "is_moderator": identity.as_ref().is_some_and(|i| i.role >= Role::Moderator),
+        "announcement": crate::site_notice::current(&state.pool).await?,
         "tmdb_configured": state.tmdb.is_configured(),
         "region": state.config.region,
         "version": env!("CARGO_PKG_VERSION"),
@@ -148,6 +151,8 @@ pub async fn signup(
         ));
     }
     let email = crate::signup::check_email(&body.email)?;
+    crate::sign_up_blocks::check_address(&state.pool, &client).await?;
+    crate::sign_up_blocks::check_domain(&state.pool, &email).await?;
     crate::signup::human(&state, body.credentials.turnstile.as_deref(), &client).await?;
     state
         .sign_ups

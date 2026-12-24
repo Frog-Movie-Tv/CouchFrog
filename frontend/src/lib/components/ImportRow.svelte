@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { KIND_LABEL, statusLabel } from '#lib/types';
+	import { kindLabel, statusLabel } from '#lib/types';
 	import { img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -47,7 +47,7 @@
 				<strong>{row.chosen?.name ?? row.incoming.title}</strong>
 				{#if row.chosen?.year}<span class="faint">{row.chosen.year}</span>{/if}
 				{#if row.chosen}
-					<span class="pill tiny">{KIND_LABEL[row.chosen.kind]}</span>
+					<span class="pill tiny">{kindLabel(row.chosen)}</span>
 				{/if}
 			</div>
 		{/if}

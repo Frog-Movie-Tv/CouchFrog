@@ -14,6 +14,7 @@ import { toasts } from './toast.svelte';
 import {
 	byPage,
 	isReading,
+	STATUS_ICON,
 	statusLabel,
 	stepWord,
 	type Kind,
@@ -111,8 +112,8 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 					}
 		);
 		entries.push({
-			label: reading ? 'Start reading' : 'Start watching',
-			icon: 'play',
+			label: reading ? "I'm reading it" : "I'm watching it",
+			icon: STATUS_ICON.watching,
 			run: () => add(t, 'watching', changed)
 		});
 	} else {

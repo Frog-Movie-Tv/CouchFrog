@@ -67,7 +67,7 @@
 	import {
 		byPage,
 		isReading,
-		KIND_LABEL,
+		kindLabel,
 		STATUS_ICON,
 		STATUSES,
 		statusLabel,
@@ -185,7 +185,7 @@
 		if (status === 'paused' || status === 'dropped') {
 			return [statusLabel(status, item.kind), rated ?? when].filter(Boolean).join(' · ');
 		}
-		return [when, KIND_LABEL[item.kind], rated].filter(Boolean).join(' · ');
+		return [when, kindLabel(item), rated].filter(Boolean).join(' · ');
 	}
 
 	/**
@@ -217,7 +217,7 @@
 			else if (left > 0) bits.push(`${left} left`);
 			if (bits.length) return bits.join(' · ');
 		}
-		const bits = [year(item.release_date), KIND_LABEL[item.kind]].filter(Boolean);
+		const bits = [year(item.release_date), kindLabel(item)].filter(Boolean);
 		if (status) bits.push(statusLabel(status, item.kind));
 		return bits.join(' · ');
 	}
@@ -1184,7 +1184,7 @@
 						<span class="who">
 							<strong>{item.name}</strong>
 							<span class="faint">
-								{year(item.release_date)} · {KIND_LABEL[item.kind]}
+								{year(item.release_date)} · {kindLabel(item)}
 								{#if item.genres.length}· {item.genres.slice(0, 2).join(', ')}{/if}
 								{#if item.watched_with?.length}· {withLine(item.watched_with)}{/if}
 							</span>
@@ -1224,7 +1224,7 @@
 							{#if editing}<td>{@render tick(item.id)}</td>{/if}
 							<td><a href={titleHref(item)} {...pickable(item.id)}>{item.name}</a></td>
 							<td class="num">{year(item.release_date)}</td>
-							<td>{KIND_LABEL[item.kind]}</td>
+							<td>{kindLabel(item)}</td>
 							<td>
 								{#if item.entry}<span class="status-tag" data-status={item.entry.status}
 										><Icon name={STATUS_ICON[item.entry.status]} size={12} />{statusLabel(

@@ -364,6 +364,9 @@ pub struct TitleRow {
     pub refreshed_at: Option<String>,
     /// A book's length, from its English edition.
     pub pages: Option<i64>,
+    /// A light novel: of kind `manga`, as AniList files it, and shown with
+    /// books.
+    pub light_novel: bool,
 }
 
 impl TitleRow {
@@ -382,7 +385,7 @@ impl TitleRow {
 pub const TITLE_COLUMNS: &str = "t.id, t.kind, t.name, t.overview, t.poster_path, t.backdrop_path,
         t.logo_path, t.release_date, t.last_air_date, t.tmdb_status, t.runtime, t.episode_count,
         t.season_count, t.genres_json, t.tmdb_vote, t.collection_id, t.accent_json,
-        t.refreshed_at, t.pages";
+        t.refreshed_at, t.pages, t.light_novel";
 
 pub fn parse_accent(raw: Option<&str>) -> Palette {
     raw.and_then(|s| serde_json::from_str(s).ok())
@@ -581,6 +584,7 @@ async fn ensure_anilist(state: &AppState, media_id: i64) -> AppResult<(i64, Valu
     let core = TitleCore::from_detail(&kind, &detail)
         .ok_or_else(|| AppError::AniList("AniList returned a title with no name".into()))?;
     let title_id = keep(state, &id, &core, &detail).await?;
+    set_light_novel(pool, title_id, crate::anilist::media::is_novel(&media)).await?;
     crate::quality::record(
         pool,
         title_id,
@@ -618,7 +622,12 @@ async fn ensure_openlibrary(state: &AppState, work: i64) -> AppResult<(i64, Valu
     let core = TitleCore::from_detail("book", &detail)
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("Open Library gave a book no name")))?;
     let title_id = keep(state, &id, &core, &detail).await?;
-    crate::quality::record(pool, title_id, &crate::quality::Facts::from_book(&detail)).await?;
+    crate::quality::record(
+        pool,
+        title_id,
+        &crate::quality::Facts::from_book(crate::tmdb::models::Source::OpenLibrary, &detail),
+    )
+    .await?;
     let mut conn = pool.acquire().await?;
     for isbn in crate::openlibrary::isbns(&detail) {
         // Open Library has given two works one ISBN; the first keeps it.
@@ -706,7 +715,12 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
             tracing::debug!(title_id, error = %e, "merged Hardcover id not linked");
         }
     }
-    crate::quality::record(pool, title_id, &crate::quality::Facts::from_book(&detail)).await?;
+    crate::quality::record(
+        pool,
+        title_id,
+        &crate::quality::Facts::from_book(crate::tmdb::models::Source::Hardcover, &detail),
+    )
+    .await?;
     for isbn in &isbns {
         if let Err(e) = link(&mut conn, title_id, &ExternalId::Isbn(isbn.clone()), false).await {
             tracing::debug!(title_id, isbn, error = %e, "ISBN not linked");
@@ -1237,6 +1251,18 @@ pub struct LocalTitle<'a> {
     pub episodes: Option<i64>,
     /// AniList's release state, in the words TMDB uses for its own.
     pub status: Option<&'a str>,
+    /// A light novel, which AniList files as a manga.
+    pub light_novel: bool,
+}
+
+/// Say whether a title is a light novel.
+async fn set_light_novel(pool: &SqlitePool, title_id: i64, is: bool) -> AppResult<()> {
+    sqlx::query("UPDATE title SET light_novel = ?1 WHERE id = ?2 AND light_novel <> ?1")
+        .bind(is)
+        .bind(title_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// The title an AniList entry is kept as while TMDB has nothing for it: one
@@ -1267,6 +1293,7 @@ pub async fn ensure_local_title(pool: &SqlitePool, t: &LocalTitle<'_>) -> AppRes
         .bind(title_id)
         .execute(pool)
         .await?;
+        set_light_novel(pool, title_id, t.light_novel).await?;
         return Ok(title_id);
     }
     let core = TitleCore {
@@ -1280,6 +1307,7 @@ pub async fn ensure_local_title(pool: &SqlitePool, t: &LocalTitle<'_>) -> AppRes
         ..TitleCore::default()
     };
     let title_id = insert_title(pool, &id, &core).await?;
+    set_light_novel(pool, title_id, t.light_novel).await?;
     // Not read from AniList yet (`ensure` does that when it is opened), and
     // its credits come with that detail rather than the TMDB backfill.
     sqlx::query("UPDATE title SET refreshed_at = NULL, people_synced_at = ? WHERE id = ?")

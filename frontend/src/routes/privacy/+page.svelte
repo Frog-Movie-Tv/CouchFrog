@@ -5,7 +5,7 @@
 
 <LegalPage
 	title="Privacy"
-	updated="10 December 2026"
+	updated="24 December 2026"
 	about="your privacy"
 	summary={[
 		'No ads, no analytics, no trackers, and so no cookie banner.',
@@ -35,7 +35,12 @@
 		</li>
 		<li>
 			<strong>Network addresses, briefly:</strong> to slow down anyone trying too many passwords or sign-ups.
-			They are held in memory and never written down.
+			They are held in memory and never written down. One we block sign-ups from is kept until the block
+			is lifted.
+		</li>
+		<li>
+			<strong>Moderation:</strong> reports, warnings, and what our administrators and moderators did,
+			kept in a log for 180 days.
 		</li>
 		<li>
 			<strong>Server logs:</strong> which pages were asked for and how each answer went, for a week, without

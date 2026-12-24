@@ -15,6 +15,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import BadgeCard from '#lib/components/BadgeCard.svelte';
+	import Announcement from '#lib/components/Announcement.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import InstallGuide from '#lib/components/InstallGuide.svelte';
 	import { install } from '#lib/install.svelte';
@@ -402,8 +403,8 @@
 			{ href: '/settings', label: 'Settings', icon: 'settings' },
 			{ href: '/import', label: 'Import', icon: 'upload' },
 			{ href: '/whats-new', label: "What's new", icon: 'sparkle' },
-			// Only an administrator can do anything there, so only they see it.
-			...(session.status?.is_admin
+			// Only moderators and up can do anything there, so only they see it.
+			...(session.status?.is_moderator
 				? [{ href: '/admin', label: 'Administration', icon: 'shield' }]
 				: []),
 			{ href: '/about', label: 'About', icon: 'info' }
@@ -688,6 +689,7 @@
 {/if}
 
 <SignInSheet />
+{#if showChrome}<Announcement />{/if}
 
 {#if session.authenticated}
 	<PullToRefresh />

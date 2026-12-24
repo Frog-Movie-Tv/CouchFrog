@@ -3,8 +3,11 @@
 	import ThemePreview from '#lib/components/ThemePreview.svelte';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
+	import { api } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import { session } from '#lib/session.svelte';
+	import { toasts } from '#lib/toast.svelte';
+	import type { ProfileVisibility } from '#lib/types';
 	import { MASCOTS, THEMES, settings, type MascotName, type ThemeName } from '#lib/settings.svelte';
 
 	let step = $state<1 | 2>(1);
@@ -29,6 +32,31 @@
 		settings.set('onboarded', true);
 		void settings.save();
 	});
+
+	/** The three most people choose between; Settings has the fourth. */
+	const SEES: { value: ProfileVisibility; label: string; means: string }[] = [
+		{ value: 'public', label: 'Everyone', means: 'Anyone can open your profile.' },
+		{ value: 'members', label: 'Members', means: 'Anyone signed in can open it.' },
+		{ value: 'private', label: 'Only you', means: 'Nobody else can find it.' }
+	];
+	let visibility = $state<ProfileVisibility | null>(null);
+	api
+		.account()
+		.then((a) => (visibility = a.visibility))
+		.catch(() => {
+			// Settings has it as well.
+		});
+
+	async function setVisibility(to: ProfileVisibility) {
+		const before = visibility;
+		visibility = to;
+		try {
+			await api.updateProfile({ visibility: to });
+		} catch (e) {
+			visibility = before;
+			toasts.error(e);
+		}
+	}
 
 	async function finish(to: string) {
 		settings.set('onboarded', true);
@@ -65,9 +93,59 @@
 	<section class="step one" aria-label="Step 1 of 2">
 		<p class="count">Step 1 of 2</p>
 		<h1>Welcome{name ? `, ${name}` : ''}</h1>
-		<p class="lede">Pick a look. Both can be changed later in Settings.</p>
+		<p class="lede">Bring what you have watched and read, or start from nothing.</p>
 
-		<h2>Theme</h2>
+		<h2>Fill your library</h2>
+		<div class="choices">
+			<button class="choice" onclick={() => finish('/import')}>
+				<Icon name="upload" size={24} />
+				<span>
+					<strong>Import from another tracker</strong>
+					<small>Netflix, Trakt, Letterboxd, AniList and more.</small>
+				</span>
+			</button>
+			<button class="choice" onclick={() => finish('/search')}>
+				<Icon name="search" size={24} />
+				<span>
+					<strong>Search for a title</strong>
+					<small>Add the first few by hand.</small>
+				</span>
+			</button>
+		</div>
+
+		<h2>Who sees your profile</h2>
+		<div class="sees" role="radiogroup" aria-label="Who sees your profile">
+			{#each SEES as choice (choice.value)}
+				<button
+					class="choice"
+					class:on={visibility === choice.value}
+					role="radio"
+					aria-checked={visibility === choice.value}
+					onclick={() => setVisibility(choice.value)}
+				>
+					<span>
+						<strong>{choice.label}</strong>
+						<small>{choice.means}</small>
+					</span>
+					{#if visibility === choice.value}<Icon name="check" size={18} />{/if}
+				</button>
+			{/each}
+		</div>
+
+		<div class="go">
+			<button class="btn" onclick={() => finish('/')}>Skip</button>
+			<button class="btn primary" onclick={() => show(2)}>
+				Pick a look <Icon name="chevron-right" size={18} />
+			</button>
+		</div>
+	</section>
+
+	<section class="step two" aria-label="Step 2 of 2" bind:this={second}>
+		<p class="count">Step 2 of 2</p>
+		<h2 class="name" tabindex="-1">Pick a look</h2>
+		<p class="lede">Both can be changed later in Settings.</p>
+
+		<h3>Theme</h3>
 		<div class="themes">
 			{#each THEMES as t (t.id)}
 				<button
@@ -83,7 +161,7 @@
 			{/each}
 		</div>
 
-		<h2>Mascot</h2>
+		<h3>Mascot</h3>
 		<div class="mascots">
 			{#each MASCOTS as m (m.id)}
 				<button
@@ -99,35 +177,6 @@
 			{/each}
 		</div>
 
-		<div class="go">
-			<button class="btn" onclick={() => finish('/')}>Skip</button>
-			<button class="btn primary" onclick={() => show(2)}>
-				Fill your library <Icon name="chevron-right" size={18} />
-			</button>
-		</div>
-	</section>
-
-	<section class="step two" aria-label="Step 2 of 2" bind:this={second}>
-		<p class="count">Step 2 of 2</p>
-		<h2 class="name" tabindex="-1">Fill your library</h2>
-
-		<div class="choices">
-			<button class="choice" onclick={() => finish('/import')}>
-				<Icon name="book-open" size={24} />
-				<span>
-					<strong>Import from another tracker</strong>
-					<small>Netflix, Trakt, Letterboxd, AniList and more.</small>
-				</span>
-			</button>
-			<button class="choice" onclick={() => finish('/search')}>
-				<Icon name="search" size={24} />
-				<span>
-					<strong>Search for a film or show</strong>
-					<small>Add the first few by hand.</small>
-				</span>
-			</button>
-		</div>
-
 		<!-- Only once this step is the one in hand: before that, Skip above
 		     is the way past both. -->
 		{#if step === 2}
@@ -135,7 +184,7 @@
 				<button class="btn back" onclick={() => show(1)}>
 					<Icon name="chevron-left" size={18} /> Back
 				</button>
-				<button class="btn" onclick={() => finish('/')}>Later</button>
+				<button class="btn primary" onclick={() => finish('/')}>Done</button>
 			</div>
 		{/if}
 	</section>
@@ -182,8 +231,21 @@
 	}
 
 	h2 {
+		margin-top: 12px;
 		font-size: 1.25rem;
 		line-height: 24px;
+	}
+
+	h3 {
+		margin-top: 8px;
+		font-size: 1.0625rem;
+		line-height: 22px;
+	}
+
+	.sees {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 16px;
 	}
 
 	.themes {
@@ -278,8 +340,8 @@
 	}
 
 	.two {
-		margin-top: 12px;
-		padding-top: 12px;
+		margin-top: 20px;
+		padding-top: 20px;
 		border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
 	}
 
@@ -316,6 +378,11 @@
 
 	.choice:hover {
 		border-color: var(--ring);
+	}
+
+	.choice.on {
+		border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
 	}
 
 	.choice :global(.icon) {
@@ -409,9 +476,14 @@
 			border-top: 0;
 		}
 
-		.choices {
+		.choices,
+		.sees {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 10px;
+		}
+
+		.choice {
+			padding: 14px;
 		}
 
 		/* Over the page, 20px from the foot; over the tab bar while the

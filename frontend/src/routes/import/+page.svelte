@@ -42,7 +42,7 @@
 	type Filter = 'all' | 'problems' | 'short' | ProblemKind;
 
 	let step = $state<Step>('source');
-	let format = $state('mal');
+	let format = $state('netflix');
 	let rows = $state<Row[]>([]);
 	let busy = $state(false);
 	let progress = $state({ done: 0, total: 0, label: '' });

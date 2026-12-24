@@ -3,7 +3,8 @@
 	import { isReading, type Keepers, type Kind } from '#lib/types';
 
 	/*
-	 * How many people here keep a title, watch it now and have finished it.
+	 * How many other people here keep a title, watch it now and have finished
+	 * it; the viewer's own copy is on the page already and is not counted.
 	 * Asked apart from the page, so the title never waits for it, and asked
 	 * again when the viewer's own status changes, which moves the numbers.
 	 */
@@ -39,18 +40,19 @@
 	const reading = $derived(isReading(kind));
 	const chips = $derived.by(() => {
 		if (!counts || counts.kept === 0) return [];
-		const out = [`${counts.kept} here ${counts.kept === 1 ? 'keeps' : 'keep'} it`];
+		const other = status ? 'other ' : '';
+		const out = [`In ${counts.kept} ${other}${counts.kept === 1 ? 'library' : 'libraries'}`];
 		if (counts.watching > 0) out.push(`${counts.watching} ${reading ? 'reading' : 'watching'} now`);
 		if (counts.finished > 0) {
 			const verb = reading ? 'read' : kind === 'movie' ? 'seen' : 'finished';
-			out.push(`${counts.finished} ${counts.finished === 1 ? 'has' : 'have'} ${verb} it`);
+			out.push(`${counts.finished} ${verb} it`);
 		}
 		return out;
 	});
 </script>
 
 <!-- Part of the line of scores: each count is a word after a dot, so the
-     line reads "8.5 · 24 here keep it" whether or not there is a score. -->
+     line reads "8.5 · In 24 libraries" whether or not there is a score. -->
 {#each chips as chip (chip)}
 	<span class="count">{chip}</span>
 {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { announcements } from '#lib/announcement.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { session } from '#lib/session.svelte';
 	import { settings } from '#lib/settings.svelte';
@@ -35,7 +36,8 @@
 	});
 </script>
 
-{#if show}
+<!-- An announcement stands in the same place on a phone, and goes first. -->
+{#if show && !announcements.showing}
 	<div class="banner" role="status">
 		<img src="/mascots/popcorn.svg" alt="" width="30" height="30" />
 		<span>

@@ -84,7 +84,8 @@ const TITLE_TABLE: &str = "CREATE TABLE title_rebuilt (
     original_language TEXT,
     pages            INTEGER,
     quality_tier     TEXT,
-    quality_reason   TEXT
+    quality_reason   TEXT,
+    light_novel      INTEGER NOT NULL DEFAULT 0
 )";
 
 /// The columns copied across, which are every column `TITLE_TABLE` has.
@@ -92,7 +93,7 @@ const TITLE_COLUMNS: &str = "id, kind, name, original_name, overview, poster_pat
     logo_path, release_date, last_air_date, tmdb_status, runtime, episode_count, season_count,
     genres_json, tmdb_vote, collection_id, accent_json, refreshed_at, people_synced_at,
     search_name, next_air_date, next_air_season, next_air_episode, merged_into, countries_json,
-    original_language, pages, quality_tier, quality_reason";
+    original_language, pages, quality_tier, quality_reason, light_novel";
 
 /// Bring `title` to `TITLE_TABLE`: drop the provider ids it used to carry
 /// (`tmdb_id`, `anilist_id`, `imdb_id`) once `202610301000_catalog_identity`

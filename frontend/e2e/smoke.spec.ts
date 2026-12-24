@@ -74,9 +74,10 @@ test('creating the account signs you straight in', async ({ page }) => {
 	const empty = page.getByText('Nothing here yet');
 	await expect(welcome.or(empty)).toBeVisible({ timeout: 30000 });
 	if (await welcome.isVisible()) {
-		await page.getByRole('button', { name: 'Fill your library' }).click();
 		await expect(page.getByRole('heading', { name: 'Fill your library' })).toBeVisible();
-		await page.getByRole('button', { name: 'Later' }).click();
+		await page.getByRole('button', { name: 'Pick a look' }).click();
+		await expect(page.getByRole('heading', { name: 'Pick a look' })).toBeVisible();
+		await page.getByRole('button', { name: 'Done' }).click();
 		// Leaving at once, as closing the app would: being welcomed has to be
 		// saved before the page goes, or the next sign-in welcomes again.
 		await expect(page).toHaveURL('/');
@@ -1095,7 +1096,7 @@ test("a title's picture keeps its size when a status or rating is saved", async 
 			body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#386"/></svg>'
 		})
 	);
-	// A show: a film has Seen it where a show has Start watching.
+	// A show: a film has Seen it where a show has I'm watching it.
 	const answer: { item: Record<string, unknown> } = titleAnswer(9196, 'tv', 'Pictured Film', {
 		tagline: 'A line long enough to take up some room over the picture, as taglines do.'
 	});
@@ -1129,7 +1130,7 @@ test("a title's picture keeps its size when a status or rating is saved", async 
 	const hero = await page.locator('.hero').evaluate((el) => (el as HTMLElement).offsetHeight);
 	expect(hero, 'the words are taller than the picture here').toBeGreaterThan(before);
 	// Tracking it changes what sits over the picture; the picture stays.
-	await page.getByRole('button', { name: 'Start watching' }).click();
+	await page.getByRole('button', { name: "I'm watching it" }).click();
 	await expect(page.getByRole('button', { name: 'Status' })).toBeVisible();
 	expect(await height()).toBe(before);
 });
@@ -1704,8 +1705,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/users',
 		'/api/admin/instance',
 		'/api/admin/server',
-		'/api/admin/db/tables',
-		'/api/admin/db/tables/app_user',
+		'/api/admin/log',
+		'/api/admin/sign-up-blocks',
 		'/api/admin/badges',
 		'/api/admin/badges/1',
 		'/api/admin/badges/1/original',
@@ -1804,6 +1805,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/seen',
 		'/api/account/email/resend',
 		'/api/admin/users/1/clear-profile',
+		'/api/admin/users/1/warn',
+		'/api/admin/sign-up-blocks',
 		'/api/admin/users/1/reset-mail'
 	]) {
 		const res = await request.post(path, { data: {} });
@@ -1836,6 +1839,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/profiles/someone/mute',
 		'/api/account/privacy/shares',
 		'/api/admin/reports/1',
+		'/api/admin/announcement',
 		'/api/admin/users/1/email'
 	]) {
 		const res = await request.put(path, { data: { rating: 80 } });
@@ -1859,6 +1863,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/events/avengers-doomsday/hidden',
 		'/api/events-hidden',
 		'/api/admin/events/avengers-doomsday',
+		'/api/admin/announcement',
+		'/api/admin/sign-up-blocks/1',
 		'/api/profiles/someone/follow',
 		'/api/profiles/someone/block',
 		'/api/profiles/someone/mute'
@@ -2369,8 +2375,6 @@ test('a very long name never widens a page on a phone', async ({
 		'/settings#connections',
 		'/settings#data',
 		'/admin',
-		'/admin/database',
-		'/admin/database/app_user',
 		'/about',
 		'/shelves',
 		`/shelves/${shelf}`,
@@ -3151,13 +3155,13 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	// Completed is one click: no question, a watch today.
 	await addFromCard(page, 'Alone Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
-	await expect(page.getByText('Added Alone Film to Completed')).toBeVisible();
+	await expect(page.getByText('Watched Alone Film today')).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	expect(watchesOf(project, USER, 9702)).toBe(1);
 
 	await addFromCard(page, 'With Film', isMobile);
 	await page.getByRole('menuitem', { name: 'Completed', exact: true }).click();
-	await expect(page.getByText('Added With Film to Completed')).toBeVisible();
+	await expect(page.getByText('Watched With Film today')).toBeVisible();
 	// Who it was with is said afterwards, on the diary's entry.
 	const diary = await (await page.request.get('/api/diary?limit=60&offset=0')).json();
 	const entry = diary.entries.find((e: { title: string }) => e.title === 'With Film');

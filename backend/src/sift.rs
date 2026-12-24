@@ -12,7 +12,7 @@
 use chrono::{Datelike, Utc};
 
 use crate::text::{self, Closeness};
-use crate::tmdb::models::SearchItem;
+use crate::tmdb::models::{SearchItem, Source};
 
 /// Words that only pornography is described with. Matched as whole words in
 /// the name, the original name and the description. Each is chosen because no
@@ -175,6 +175,16 @@ const UNSEEN_VOTES: i64 = 20;
 /// provider feeds goes through this, not only search: a person's credits,
 /// recommendations, and Frog's own catalogue.
 pub fn adult(item: &SearchItem) -> bool {
+    match item.source() {
+        // AniList marks its adult titles, and those never become an item
+        // (`SearchItem::from_value`). Its words are not evidence: The
+        // Hentai Prince and the Stony Cat is a school comedy.
+        Source::AniList => return false,
+        // Metron counts no readers, so a risqué word says nothing about a
+        // comic there: Sex Criminals is one of Image's best known.
+        Source::Metron => return explicit(&item.name),
+        Source::Tmdb | Source::OpenLibrary | Source::Hardcover => {}
+    }
     if explicit(&item.name) || item.overview.as_deref().is_some_and(explicit) {
         return true;
     }
@@ -207,11 +217,13 @@ pub fn keep(item: &SearchItem, typed: &[String]) -> bool {
     }
     let votes = item.vote_count.unwrap_or(0);
     let unseen = votes < UNSEEN_VOTES;
-    match item.kind.as_str() {
-        "movie" | "tv" => keep_screen(item, typed, &said, votes, unseen, has(UPLOAD)),
-        "book" => keep_book(item, typed),
+    match item.source() {
+        Source::Tmdb => keep_screen(item, typed, &said, votes, unseen, has(UPLOAD)),
+        Source::OpenLibrary => keep_book(item, typed),
         // A manga's banner is not its cover; without one it is a blank card.
-        _ => item.poster_path.is_some(),
+        // How well read a book is at Hardcover is `hardcover::as_item`'s
+        // and `ranking::without_little_read`'s to weigh.
+        Source::AniList | Source::Hardcover | Source::Metron => item.poster_path.is_some(),
     }
 }
 

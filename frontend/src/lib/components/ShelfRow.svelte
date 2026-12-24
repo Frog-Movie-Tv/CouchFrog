@@ -102,7 +102,7 @@
 		shelf.kind === 'smart'
 			? ['Smart', ...ruleWords(shelf.rules, settings.current.scoreFormat).slice(0, 2)].join(' · ')
 			: shelf.kind === 'watchlist'
-				? 'Watchlist'
+				? 'Wish list'
 				: ''
 	);
 

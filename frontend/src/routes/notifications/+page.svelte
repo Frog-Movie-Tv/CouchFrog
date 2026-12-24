@@ -402,6 +402,13 @@
 					href: '/admin#reports',
 					icon: 'shield'
 				};
+			case 'warning':
+				return {
+					text: 'A warning from the moderators',
+					detail: text('text'),
+					href: null,
+					icon: 'shield'
+				};
 			case 'digest':
 				return {
 					text: 'Your week',

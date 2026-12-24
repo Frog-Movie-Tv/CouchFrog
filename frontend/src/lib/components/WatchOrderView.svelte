@@ -16,7 +16,7 @@
 		SourceMaterial
 	} from '#lib/types';
 	import { sameTitle, titleHref } from '#lib/titles';
-	import { STATUS_ICON, statusLabel } from '#lib/types';
+	import { isLightNovel, STATUS_ICON, statusLabel } from '#lib/types';
 	import {
 		byYear,
 		entryHref,
@@ -144,7 +144,7 @@
 		...basedOn.map((b) => ({
 			href: titleHref(b),
 			poster: b.poster_path ?? null,
-			label: `Based on the ${b.kind === 'manga' ? 'manga' : 'book'}`,
+			label: `Based on the ${isLightNovel(b) ? 'light novel' : b.kind === 'manga' ? 'manga' : 'book'}`,
 			name: b.name,
 			line: [b.authors?.[0], b.year].filter(Boolean).join(' · ')
 		})),
@@ -652,8 +652,12 @@
 		padding: 8px 14px 18px;
 	}
 
-	.eyebrow {
+	/* A heading over rows lines up with what is inside them. */
+	h3.eyebrow {
 		margin: 18px 8px 4px;
+	}
+
+	.eyebrow {
 		font-size: 0.72rem;
 		font-weight: 700;
 		letter-spacing: 0.06em;

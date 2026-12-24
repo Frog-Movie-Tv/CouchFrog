@@ -45,15 +45,13 @@ pub async fn build(
             Vec::new()
         })
     };
+    let mut anime = anime.unwrap_or_default();
+    crate::routes::browse::as_tmdb_draws_it(state, &mut anime).await;
     let all_time = interleave(tmdb(ever_films, "movie"), tmdb(ever_shows, "tv"));
     let rows = [
         ("trending-films", "Trending films", tmdb(films, "movie")),
         ("trending-shows", "Trending shows", tmdb(shows, "tv")),
-        (
-            "season-anime",
-            "Airing this season",
-            anime.unwrap_or_default(),
-        ),
+        ("season-anime", "Airing this season", anime),
         ("popular-manga", "Popular manga", manga.unwrap_or_default()),
         ("all-time", "All-time popular", all_time),
     ];

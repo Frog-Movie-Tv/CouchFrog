@@ -7,7 +7,8 @@
 //! requests Frog sends out. A restart forgets the history; a day of dots is
 //! not worth a table.
 //!
-//! A probe asks for an address that needs no key and reads no data. Any
+//! A probe asks for an address that needs no key and reads no data, and one
+//! the service does not count against whoever asks (see Metron's). Any
 //! answer below 500 counts as up: a 401 from TMDB still proves TMDB is
 //! there, and it keeps every key out of these requests and their logs.
 
@@ -57,8 +58,10 @@ pub const PROBES: [(&str, &str); 10] = [
     ("Hardcover", "https://api.hardcover.app/v1/graphql"),
     // Scores from other sites.
     ("MDBList", "https://api.mdblist.com/"),
-    // Comics, when the instance has its key.
-    ("Metron", "https://metron.cloud/api/"),
+    // Comics, when the instance has its key. Never its API: without the key
+    // that answers 401, and Metron's firewall shuts an address out for a day
+    // after three of those in five minutes, which a restart was enough for.
+    ("Metron", "https://metron.cloud/robots.txt"),
     // Sign-up's check that a person is signing up.
     (
         "Cloudflare Turnstile",
@@ -196,6 +199,14 @@ pub fn read_oracle(body: Option<&Value>) -> Oracle {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A keyless call to Metron's API is a failed sign-in there, and a few
+    /// of them shut this server out for a day.
+    #[test]
+    fn metron_is_never_asked_through_its_api() {
+        let (_, url) = PROBES.iter().find(|(name, _)| *name == "Metron").unwrap();
+        assert!(!url.contains("/api"), "{url}");
+    }
 
     #[test]
     fn an_answer_below_500_is_up() {
