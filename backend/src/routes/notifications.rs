@@ -44,12 +44,13 @@ pub async fn feed(
     })))
 }
 
-/// The bell's number, asked on load, on focus and now and then.
-/// The bell's number, and the newest badge to celebrate, if there is one.
+/// The bell's number, the newest badge to celebrate and the announcement
+/// that is up: what an open window asks again now and then.
 pub async fn unread(auth: Auth, State(state): State<AppState>) -> AppResult<Json<Value>> {
     Ok(Json(json!({
         "unread": inbox::unread(&state.pool, auth.user_id()).await?,
         "badge": inbox::fresh_badge(&state.pool, auth.user_id()).await?,
+        "announcement": crate::site_notice::current(&state.pool).await?,
     })))
 }
 

@@ -87,6 +87,10 @@ function sortValue(item: LibraryItem, sort: LibrarySort): string | number | null
 	}
 }
 
+/** The kind a title is found under: a light novel, a manga to AniList,
+ *  stands with books. */
+const standsAs = (item: LibraryItem): Kind => (item.light_novel ? 'book' : item.kind);
+
 /**
  * Everything but the status, which the counts must not narrow by; `skip`
  * leaves out one more, for that filter's own counts.
@@ -97,7 +101,7 @@ function passes(
 	term: string,
 	skip?: 'kind' | 'genre'
 ): boolean {
-	if (skip !== 'kind' && f.kind && item.kind !== f.kind) return false;
+	if (skip !== 'kind' && f.kind && standsAs(item) !== f.kind) return false;
 	if (skip !== 'genre' && f.genre && !item.genres.includes(f.genre)) return false;
 	if (term && !searchable(item).includes(term)) return false;
 	if (f.favourite && !item.entry?.favourite) return false;
@@ -121,7 +125,8 @@ export function narrow(all: LibraryItem[], f: LibraryFilters): Narrowed {
 		// A kind or genre counts what choosing it would show: the status, New
 		// and every other filter as they are.
 		if ((!f.status || status === f.status) && (!f.fresh || isNew)) {
-			if (passes(item, f, term, 'kind')) kindCounts[item.kind] = (kindCounts[item.kind] ?? 0) + 1;
+			if (passes(item, f, term, 'kind'))
+				kindCounts[standsAs(item)] = (kindCounts[standsAs(item)] ?? 0) + 1;
 			if (passes(item, f, term, 'genre')) {
 				genreCounts[''] = (genreCounts[''] ?? 0) + 1;
 				for (const g of item.genres) genreCounts[g] = (genreCounts[g] ?? 0) + 1;

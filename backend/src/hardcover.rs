@@ -248,10 +248,18 @@ fn as_book<'a>(doc: &'a Value, genres: &'a [String]) -> crate::literature::Book<
         formats: Vec::new(),
         readers: doc["users_count"].as_i64().unwrap_or(0),
         rated: doc["ratings_count"].as_i64().unwrap_or(0),
-        // Hardcover's search does not count editions; it lists published
-        // books, so a book nobody has shelved is judged by that alone.
+        // Hardcover's search does not count editions.
         editions: 0,
     }
+}
+
+/// Under this many of Hardcover's readers a book with no rating there is a
+/// record nobody uses.
+const READ_AT_ALL: i64 = 2;
+
+fn nobody_reads(doc: &Value) -> bool {
+    doc["users_count"].as_i64().unwrap_or(0) < READ_AT_ALL
+        && doc["ratings_count"].as_i64().unwrap_or(0) == 0
 }
 
 /// Whether a name is an audio drama's: "Fourth Wing (Part 1 of 2)
@@ -422,13 +430,15 @@ pub fn as_item(doc: &Value) -> Option<Value> {
         Some(crate::literature::Why::Companion)
     } else {
         // A novel made from a manga carries the manga's subjects.
-        crate::literature::judge(&as_book(doc, &genres)).filter(|why| {
-            !(novel
-                && matches!(
-                    why,
-                    crate::literature::Why::Comic | crate::literature::Why::Manga
-                ))
-        })
+        crate::literature::not_literature(&as_book(doc, &genres))
+            .filter(|why| {
+                !(novel
+                    && matches!(
+                        why,
+                        crate::literature::Why::Comic | crate::literature::Why::Manga
+                    ))
+            })
+            .or_else(|| nobody_reads(doc).then_some(crate::literature::Why::Unread))
     };
     // The series it is filed under first, and its place there: what puts
     // a series' books in order when its name is what was typed.

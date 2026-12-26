@@ -8,8 +8,11 @@
 //! `judge` says of one book whether it is listed and, if not, why; `screen`
 //! applies that to a list and keeps one card per work.
 //!
-//! It is written against plain values (`Book`), not a provider's JSON, so the
-//! rules stay the same whoever the books come from, and every rule is tested
+//! It is written against plain values (`Book`), not a provider's JSON. What a
+//! book is (`not_literature`) is asked of Open Library's and Hardcover's
+//! alike; what is wrong with a record (`poor_record`: 7's three by a word in
+//! the name, 9 and 10) only of Open Library's, where anyone may add one
+//! (docs/RULES.md). Every rule is tested
 //! on answers recorded from the provider (`tests/fixtures/books`).
 //!
 //! # The rules, and why each exists
@@ -575,8 +578,15 @@ fn headed_binding(name: &str) -> bool {
     })
 }
 
-/// Whether one book is listed, and if not, why. Pure.
+/// Whether one of Open Library's records is listed, and if not, why: what
+/// it is (`not_literature`), then what is wrong with the record. Pure.
 pub fn judge(book: &Book<'_>) -> Option<Why> {
+    not_literature(book).or_else(|| poor_record(book))
+}
+
+/// What a book is that no book search lists, whoever keeps it: a study
+/// guide, a set, a colouring book, a comic.
+pub fn not_literature(book: &Book<'_>) -> Option<Why> {
     let names: Vec<String> = book.names.iter().map(|n| spaced(n)).collect();
     let authors: Vec<String> = book.authors.iter().map(|a| spaced(a)).collect();
     let subjects: Vec<String> = book.subjects.iter().map(|s| spaced(s)).collect();
@@ -584,7 +594,6 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
     let formats: Vec<String> = book.formats.iter().map(|f| spaced(f)).collect();
 
     let imaginative = says(&subjects, &IMAGINATIVE);
-    let hardly_read = book.readers < HARDLY_READ;
 
     let only_other_forms = says(&formats, &NOT_BOOKS) && !says(&formats, &BOOK_FORMS);
     if only_other_forms || is_or_starts(&subjects, &NOT_BOOK_SUBJECTS) {
@@ -617,23 +626,35 @@ pub fn judge(book: &Book<'_>) -> Option<Why> {
             return Some(Why::Textbook);
         }
     }
-    if hardly_read && (says(&names, &PROCEEDINGS) || is_or_starts(&subjects, &["congresses"])) {
-        return Some(Why::Proceedings);
-    }
     if says(&names, &GOVERNMENT) || says(&publishers, &GOVERNMENT_PRINTERS) {
         return Some(Why::Government);
-    }
-    if hardly_read && says(&names, &CATALOG) {
-        return Some(Why::Catalog);
-    }
-    if hardly_read && !imaginative && is_or_starts(&subjects, &["periodicals", "newspapers"]) {
-        return Some(Why::Periodical);
     }
     if is_or_starts(&subjects, &MANGA_SUBJECTS) || is_or_starts(&publishers, &MANGA_HOUSES) {
         return Some(Why::Manga);
     }
     if is_or_starts(&publishers, &COMIC_HOUSES) || is_or_starts(&subjects, &COMIC_SUBJECTS) {
         return Some(Why::Comic);
+    }
+    None
+}
+
+/// Open Library's own: anyone may add a record there, and its numbers are
+/// its readers' logs and its editions.
+fn poor_record(book: &Book<'_>) -> Option<Why> {
+    let names: Vec<String> = book.names.iter().map(|n| spaced(n)).collect();
+    let subjects: Vec<String> = book.subjects.iter().map(|s| spaced(s)).collect();
+    let publishers: Vec<String> = book.publishers.iter().map(|p| spaced(p)).collect();
+    if book.readers < HARDLY_READ {
+        if says(&names, &PROCEEDINGS) || is_or_starts(&subjects, &["congresses"]) {
+            return Some(Why::Proceedings);
+        }
+        if says(&names, &CATALOG) {
+            return Some(Why::Catalog);
+        }
+        if !says(&subjects, &IMAGINATIVE) && is_or_starts(&subjects, &["periodicals", "newspapers"])
+        {
+            return Some(Why::Periodical);
+        }
     }
     // ": Sapiens: A brief history of humankind": a record typed in
     // carelessly, of a book that has a proper one.

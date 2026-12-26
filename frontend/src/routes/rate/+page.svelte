@@ -30,7 +30,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import {
 		isReading,
-		KIND_LABEL,
+		kindLabel,
 		statusLabel,
 		type EntryRecord,
 		type LibraryItem,
@@ -550,7 +550,7 @@
 	const year = (d: string | null) => (d ? d.slice(0, 4) : null);
 
 	function facts(it: LibraryItem): string {
-		const bits = [KIND_LABEL[it.kind]];
+		const bits = [kindLabel(it)];
 		const y = year(it.release_date);
 		if (y) bits.push(y);
 		if (it.entry) bits.push(statusLabel(it.entry.status, it.kind));

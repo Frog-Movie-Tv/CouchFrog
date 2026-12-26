@@ -49,6 +49,8 @@ pub struct AppState {
     /// The words kept books are found by, which a misspelt book search is
     /// put right with (`openlibrary::index::spelled`).
     pub book_words: Arc<crate::openlibrary::index::Words>,
+    /// The best known names, which a search nothing answers is put right by.
+    pub known_names: Arc<crate::spelling::Names>,
     /// Set while a search's books are being asked about their series, so
     /// two searches a second apart never ask about the same books.
     pub series_looking: Arc<std::sync::atomic::AtomicBool>,
@@ -85,6 +87,7 @@ impl AppState {
             ordering: Arc::default(),
             anilist_syncing: Arc::default(),
             book_words: Arc::default(),
+            known_names: Arc::default(),
             series_looking: Arc::default(),
             volume_lists: Arc::default(),
             http: reqwest::Client::builder()

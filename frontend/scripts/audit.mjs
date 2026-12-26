@@ -189,8 +189,6 @@ const ROUTES = [
 	'/reset',
 	'/admin',
 	'/admin/badges',
-	'/admin/database',
-	'/admin/database/title',
 	'/events',
 	'/events/avengers-doomsday',
 	'/title/tv/95396',
@@ -296,6 +294,13 @@ for (const viewport of [
 	for (const action of ACTIONS) {
 		await page.goto(BASE + action.route, { waitUntil: 'domcontentloaded', timeout: 20000 });
 		const target = action.press(page).first();
+		// A page's lower parts are drawn as someone scrolls to them (Later).
+		await page
+			.locator('#main h1')
+			.first()
+			.waitFor({ timeout: 10000 })
+			.catch(() => {});
+		await page.mouse.wheel(0, 600);
 		try {
 			await target.click({ timeout: 10000 });
 		} catch {

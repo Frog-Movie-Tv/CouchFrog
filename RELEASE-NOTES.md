@@ -9,9 +9,52 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Flying Frog —
+## Upcoming — Moor Frog —
 
-In progress.
+### Highlights
+
+- **Moderators.** A role for whoever helps look after the people here: they
+  handle reports, and an administrator keeps the rest.
+- **A front page worth a visit.** Covers from what people are on right now,
+  a search that works before you sign up, and a look at what is inside.
+- **Search reads past typos.** Type "breking bad" or "one peice" and the
+  title you meant comes up, with a line saying what was searched.
+- **Light novels.** Search Books for Overlord or Sword Art Online and the
+  light novel comes first, with its volumes to tick. A manga or an anime
+  links to the light novel beside it.
+- **Anime has its own page in Search.** Trending and top rated, with its
+  top ten, before you type a word.
+
+### Improvements
+
+- A new account starts with clearer steps, and Home always has something to
+  do next.
+- Buttons say what they do: "Mark S01E04 watched", "I'm watching it".
+- An event's button says "More info", no longer "See the film", which read
+  as if the film played here.
+- Tick a later episode and the ones before it are one press away.
+- An email about something new carries the address of the page where you
+  switch those emails off.
+- Search shows how many results each kind has.
+- More anime and manga in every list, smaller ones included.
+- A title that is not out yet shows no score.
+- Import opens on Netflix, where most people start.
+- Act on a report where it stands: warn someone, clear their profile or
+  switch their account off, and the report closes with it.
+- Administration keeps a log of who did what, for 180 days.
+- Announcements. One line for everyone, up for as long as it is needed.
+- Sign-ups can be refused from an email domain or a network address.
+- Administration keeps to people, reports, badges and the server. The
+  Database view is gone.
+
+### Fixes
+
+- Airing this season lists the whole season.
+- The site stays quick while Administration is open.
+- Searches full of covers load steadily, comics above all.
+- A busy moment no longer asks you to sign in again.
+- New comics come in steadily.
+- A comic's volumes are its books. Watchmen is one volume of twelve issues.
 
 ## [2.4.0] — Flying Frog — 2026-12-23
 

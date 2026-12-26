@@ -218,7 +218,7 @@ pub async fn kept_away(pool: &SqlitePool, user_id: i64, blocked: bool) -> AppRes
         .collect())
 }
 
-/// Report an account to the administrators, each told once.
+/// Report an account to the administrators and moderators, each told once.
 pub async fn report(
     state: &AppState,
     user_id: i64,
@@ -248,7 +248,7 @@ pub async fn report(
     .await?
     .last_insert_rowid();
     let admins: Vec<(i64,)> =
-        sqlx::query_as("SELECT id FROM app_user WHERE role IN ('owner', 'admin') AND disabled = 0")
+        sqlx::query_as("SELECT id FROM app_user WHERE standing <> 'user' AND disabled = 0")
             .fetch_all(&state.pool)
             .await?;
     let (username,): (String,) = sqlx::query_as("SELECT username FROM app_user WHERE id = ?")
@@ -274,21 +274,32 @@ pub async fn report(
     Ok(())
 }
 
-/// (id, reporter, reported, reason, note, created, handled)
-pub type ReportRow = (
-    i64,
-    String,
-    String,
-    String,
-    Option<String>,
-    String,
-    Option<String>,
-);
+/// One report, with what someone deciding on it needs to know about the
+/// account it names.
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct Report {
+    pub id: i64,
+    pub from: String,
+    pub about: String,
+    pub about_id: i64,
+    pub about_role: String,
+    pub about_disabled: bool,
+    /// How many times that account was warned (`admin_log`).
+    pub warnings: i64,
+    pub reason: String,
+    pub note: Option<String>,
+    pub at: String,
+    pub handled_at: Option<String>,
+}
 
-/// Every report, open ones first, newest first. Administrators only.
-pub async fn reports(pool: &SqlitePool) -> AppResult<Vec<ReportRow>> {
+/// Every report, open ones first, newest first. Moderators and up.
+pub async fn reports(pool: &SqlitePool) -> AppResult<Vec<Report>> {
     Ok(sqlx::query_as(
-        "SELECT r.id, a.username, b.username, r.reason, r.note, r.created_at, r.handled_at
+        "SELECT r.id, a.username AS \"from\", b.username AS about, b.id AS about_id,
+                b.standing AS about_role, b.disabled AS about_disabled,
+                (SELECT COUNT(*) FROM admin_action l
+                  WHERE l.target_id = b.id AND l.action = 'warned') AS warnings,
+                r.reason, r.note, r.created_at AS at, r.handled_at
            FROM report r
            JOIN app_user a ON a.id = r.user_id
            JOIN app_user b ON b.id = r.reported_id
@@ -299,16 +310,15 @@ pub async fn reports(pool: &SqlitePool) -> AppResult<Vec<ReportRow>> {
     .await?)
 }
 
-/// Mark a report dealt with, or open again.
-pub async fn set_handled(pool: &SqlitePool, id: i64, handled: bool) -> AppResult<()> {
-    let done = sqlx::query("UPDATE report SET handled_at = ? WHERE id = ?")
-        .bind(handled.then(|| Utc::now().stamp()))
-        .bind(id)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    if done == 0 {
-        return Err(AppError::NotFound("no such report".into()));
-    }
-    Ok(())
+/// Mark a report dealt with, or open again. Whom it was about.
+pub async fn set_handled(pool: &SqlitePool, id: i64, handled: bool) -> AppResult<i64> {
+    let about: Option<(i64,)> =
+        sqlx::query_as("UPDATE report SET handled_at = ? WHERE id = ? RETURNING reported_id")
+            .bind(handled.then(|| Utc::now().stamp()))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    about
+        .map(|(id,)| id)
+        .ok_or_else(|| AppError::NotFound("no such report".into()))
 }

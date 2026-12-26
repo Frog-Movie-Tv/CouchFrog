@@ -85,7 +85,7 @@ const ALLOWED: [(&str, &str); 20] = [
     ),
     (
         "UPDATE report SET handled_at = ? WHERE id = ?",
-        "an administrator marks a report dealt with; only AdminAuth reaches it",
+        "an administrator marks a report dealt with; only ModAuth reaches it",
     ),
     (
         "SELECT t.id, x.external_id, t.kind FROM title t JOIN title_external x",

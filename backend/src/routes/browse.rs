@@ -69,8 +69,17 @@ pub async fn more(
     );
     let named = named.unwrap_or(Value::Null);
     let characters = characters(&state, term, &named).await;
-    let manga = manga(&state, viewer.user_id(), &work, &named).await;
-    let anime = anime(&state, viewer.user_id(), term, &named).await;
+    let mut manga = manga(&state, viewer.user_id(), &work, &named).await;
+    let mut anime = anime(&state, viewer.user_id(), term, &named).await;
+    // Neither answers the words typed: most likely a slip (`spelling`).
+    let none = |r: &AppResult<Vec<Value>>| r.as_ref().is_ok_and(Vec::is_empty);
+    if !named.is_null() && none(&manga) && none(&anime) {
+        if let Some(meant) = crate::spelling::corrected(&state, &work, &["anime", "manga"]).await {
+            let named = by_name(&state, &meant).await.unwrap_or(Value::Null);
+            manga = self::manga(&state, viewer.user_id(), &meant, &named).await;
+            anime = self::anime(&state, viewer.user_id(), &meant, &named).await;
+        }
+    }
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
         r.unwrap_or_else(|e| {
             tracing::warn!(error = %e, what, "search source failed");
@@ -105,18 +114,27 @@ pub async fn manga_alone(
     // AniList slow or busy: the search finishes behind and is kept a day, so
     // the page asks again rather than reading it as no manga.
     let pending = named.is_none() && state.config.anilist.is_some() && work.chars().count() >= 2;
-    let found = manga(
-        &state,
-        viewer.user_id(),
-        &work,
-        &named.unwrap_or(Value::Null),
-    )
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "manga search failed");
-        Vec::new()
-    });
-    Ok(Json(json!({ "manga": found, "pending": pending })))
+    let quiet = |r: AppResult<Vec<Value>>| {
+        r.unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "manga search failed");
+            Vec::new()
+        })
+    };
+    let answered = named.is_some();
+    let named = named.unwrap_or(Value::Null);
+    let mut found = quiet(manga(&state, viewer.user_id(), &work, &named).await);
+    // No manga by that name: most likely a slip (`spelling`).
+    let mut spelled = None;
+    if answered && found.is_empty() {
+        if let Some(meant) = crate::spelling::corrected(&state, &work, &["manga"]).await {
+            let named = by_name(&state, &meant).await.unwrap_or(Value::Null);
+            found = quiet(manga(&state, viewer.user_id(), &meant, &named).await);
+            spelled = (!found.is_empty()).then_some(meant);
+        }
+    }
+    Ok(Json(
+        json!({ "manga": found, "pending": pending, "spelled": spelled }),
+    ))
 }
 
 /// AniList's manga and characters for a name, in one call, or nothing when
@@ -174,7 +192,7 @@ const FACES_WAIT: Duration = Duration::from_millis(1200);
 /// and popularity stay what the listing rules judge it by. TMDB's plain
 /// detail is kept a day; past `FACES_WAIT` a card keeps AniList's look
 /// rather than hold the search up.
-async fn as_tmdb_draws_it(state: &AppState, found: &mut [SearchItem]) {
+pub(crate) async fn as_tmdb_draws_it(state: &AppState, found: &mut [SearchItem]) {
     let asks = found.iter().map(|item| {
         let ask = item
             .tmdb_id
@@ -250,7 +268,9 @@ pub async fn books(
     let kept_only = matches!(q.kept.as_deref(), Some("1" | "true"));
     if crate::hardcover::enabled(&state) {
         match from_hardcover(&state, user_id, term, kept_only).await {
-            Hardcover::Found(found) => return Ok(Json(json!({ "books": found }))),
+            Hardcover::Found(found, pending) => {
+                return Ok(Json(json!({ "books": found, "pending": pending })))
+            }
             // Hardcover is still looking: its answer is kept as it comes, and
             // the page asks again. Open Library's list in its place was the
             // weaker answer, and the page settled on it.
@@ -274,7 +294,9 @@ pub async fn books(
     }
     let (found, pending) = books_for(&state, user_id, term, &q).await?;
     // Nothing answers the words as typed: they are likely misspelt.
-    if !crate::sift::any_book_answers(&found, term) {
+    let answered =
+        found.iter().any(|b| b.anilist_id.is_some()) || crate::sift::any_book_answers(&found, term);
+    if !answered {
         if let Some((spelled, found)) = respelled(&state, user_id, term).await? {
             return Ok(Json(
                 json!({ "books": found, "pending": pending, "spelled": spelled }),
@@ -382,8 +404,9 @@ async fn respelled(
 /// `kept_only` Hardcover is not asked, only last week's answer read.
 /// What Hardcover says about a book search.
 enum Hardcover {
-    /// Its books, none included when all it had were comics or manga.
-    Found(Vec<SearchItem>),
+    /// Its books under AniList's light novels, none included when all it had
+    /// were comics or manga, and whether AniList is still being asked.
+    Found(Vec<SearchItem>, bool),
     /// Still asking after `BOOKS_WAIT`; the search finishes behind.
     Slow,
     /// Not asked yet (`kept`), failed, or knew nothing of the name: Open
@@ -393,7 +416,7 @@ enum Hardcover {
 
 async fn from_hardcover(state: &AppState, user_id: i64, term: &str, kept_only: bool) -> Hardcover {
     match hardcover_books(state, user_id, term, kept_only).await {
-        Ok(Some(found)) => Hardcover::Found(found),
+        Ok(Some((found, pending))) => Hardcover::Found(found, pending),
         Ok(None) => Hardcover::Unanswered,
         Err(Slow) => Hardcover::Slow,
     }
@@ -407,7 +430,7 @@ async fn hardcover_books(
     user_id: i64,
     term: &str,
     kept_only: bool,
-) -> Result<Option<Vec<SearchItem>>, Slow> {
+) -> Result<Option<(Vec<SearchItem>, bool)>, Slow> {
     let (docs, named) = if kept_only {
         let Some(docs) = crate::hardcover::kept_search(state, term)
             .await
@@ -419,7 +442,7 @@ async fn hardcover_books(
         // The manga AniList answered for these words, if it was asked: the
         // whole question asks it, and Books gives way to manga the same way
         // while someone types as after ("berserk" counted four novels).
-        let named = anilist::media::kept_by_name(state, &text::work_named(term)).await;
+        let named = anilist::media::kept_by_name(state, &work_of(term)).await;
         (docs, named)
     } else {
         // AniList is asked beside it, to tell which books are manga.
@@ -463,7 +486,7 @@ async fn hardcover_books(
             Err(_) => tracing::info!(series, "Hardcover series slow; listed without it"),
         }
     }
-    let mut found = match shown_items(state, user_id, term, found, named).await {
+    let mut found = match shown_items(state, user_id, term, found, named.as_ref()).await {
         Ok(found) => found,
         Err(e) => {
             tracing::warn!(error = %e, "Hardcover's books not listed");
@@ -473,10 +496,14 @@ async fn hardcover_books(
     crate::sift::books_close(&mut found, term);
     crate::literature::without_translations(&mut found);
     crate::ranking::without_little_read(&mut found, term);
+    if let Some(named) = &named {
+        novels_first(state, user_id, term, named, &mut found).await;
+    }
+    let pending = !kept_only && named.is_none() && state.config.anilist.is_some();
     // A name Hardcover knows nothing of is asked of Open Library. One whose
     // answers were all a manga's volumes or comics is answered as none:
     // Open Library would only bring them back under Books.
-    Ok((!found.is_empty() || !docs.is_empty()).then_some(found))
+    Ok((!found.is_empty() || !docs.is_empty()).then_some((found, pending)))
 }
 
 /// Comics by name (`crate::comics`): Metron's, one card per series, and the
@@ -499,10 +526,72 @@ const SERIES_WAIT: Duration = Duration::from_millis(1200);
 /// AniList's answer for a name when it comes within `wait`, to tell which
 /// books are manga.
 async fn manga_named(state: &AppState, term: &str, wait: Duration) -> Option<Value> {
-    timeout(wait, by_name(state, &text::work_named(term)))
+    timeout(wait, by_name(state, &work_of(term)))
         .await
         .ok()
         .flatten()
+}
+
+/// The name AniList is asked in Books: "overlord light novel" is Overlord.
+fn work_of(term: &str) -> String {
+    let words: Vec<&str> = term.split_whitespace().collect();
+    let said = |at: usize, wanted: &[&str]| {
+        words
+            .get(at)
+            .is_some_and(|w| wanted.contains(&w.to_lowercase().as_str()))
+    };
+    let n = words.len();
+    let kept = if n > 2 && said(n - 2, &["light"]) && said(n - 1, &["novel", "novels"]) {
+        n - 2
+    } else if n > 1 && said(n - 1, &["ln"]) {
+        n - 1
+    } else {
+        n
+    };
+    text::work_named(&words[..kept].join(" "))
+}
+
+/// AniList's light novels for a name, as Books lists them. Their own rules
+/// are AniList's (a cover, not adult), so they never meet `quality`, which
+/// keeps them out of every other list.
+async fn light_novels(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    named: &Value,
+) -> Vec<SearchItem> {
+    let work = work_of(term);
+    let mut novels = anilist::media::novels_found(state, named, &work)
+        .await
+        .unwrap_or_default();
+    if let Err(e) = crate::routes::search::annotate_library(state, user_id, &mut novels).await {
+        tracing::warn!(error = %e, "light novels not marked");
+    }
+    crate::ranking::mark(&mut novels, &work);
+    novels
+}
+
+/// AniList's light novels put above the books of any other source. One
+/// hardly anyone follows (*Babel*, 267 readers), or one that only holds the
+/// words when a book answers them better, stands among the books by its rank.
+async fn novels_first(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    named: &Value,
+    books: &mut Vec<SearchItem>,
+) {
+    let novels = light_novels(state, user_id, term, named).await;
+    let (first, among) = crate::ranking::novels_that_lead(novels, books, &work_of(term));
+    for novel in among {
+        let rank = novel.rank.unwrap_or(0.0);
+        let at = books
+            .iter()
+            .position(|b| b.rank.unwrap_or(0.0) < rank)
+            .unwrap_or(books.len());
+        books.insert(at, novel);
+    }
+    books.splice(0..0, first);
 }
 
 /// Open Library's documents for a name with the kept ones it did not send
@@ -533,7 +622,11 @@ async fn shown(
     }
     crate::openlibrary::series::look_up_soon(state, &docs);
     let found = crate::openlibrary::listed(&docs);
-    shown_items(state, user_id, term, found, named).await
+    let mut found = shown_items(state, user_id, term, found, named.as_ref()).await?;
+    if let Some(named) = &named {
+        novels_first(state, user_id, term, named, &mut found).await;
+    }
+    Ok(found)
 }
 
 /// Book cards, from either source, as a search lists them: what is no book
@@ -543,24 +636,28 @@ async fn shown_items(
     user_id: i64,
     term: &str,
     mut found: Vec<SearchItem>,
-    named: Option<Value>,
+    named: Option<&Value>,
 ) -> AppResult<Vec<SearchItem>> {
-    let work = text::work_named(term);
+    let work = work_of(term);
     let mut manga = match named {
-        Some(named) => anilist::media::manga_found(state, &named, &work)
+        Some(named) => anilist::media::manga_found(state, named, &work)
             .await
             .unwrap_or_default(),
         None => Vec::new(),
     };
-    // Only manga the Manga list shows: a book gives way to the manga it is
-    // a record of, not to anything AniList has by that name. Min Jin Lee's
-    // *Pachinko* was gone for a manga too little read to be listed at all.
+    // Only manga the Manga list shows and people follow: a book gives way to
+    // the manga it is a record of, not to anything AniList has by that name.
     if crate::routes::search::listed(state, user_id, &mut manga, &work)
         .await
         .is_err()
     {
         manga.clear();
     }
+    // The light novels above the books: another source's record of one goes.
+    if let Some(named) = named {
+        manga.extend(light_novels(state, user_id, term, named).await);
+    }
+    manga.retain(crate::quality::books_give_way_to);
     crate::routes::search::listed(state, user_id, &mut found, term).await?;
     // What is no literature goes first, so a summary that carries the
     // book's name is not what decides which names answer.
@@ -1108,4 +1205,16 @@ pub async fn studio(
         "titles": items,
         "next_page": more.then_some(page + 1),
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_light_novel_is_asked_for_by_its_name() {
+        assert_eq!(work_of("overlord light novel"), work_of("overlord"));
+        assert_eq!(work_of("re zero ln"), work_of("re zero"));
+        assert_eq!(work_of("light novel"), text::work_named("light novel"));
+    }
 }

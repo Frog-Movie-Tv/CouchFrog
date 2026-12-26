@@ -126,7 +126,7 @@ pub async fn due(pool: &SqlitePool, limit: i64) -> AppResult<Vec<i64>> {
     let rows: Vec<(i64,)> = sqlx::query_as(
         "SELECT t.id FROM title t
            LEFT JOIN manga_volume_check c ON c.title_id = t.id
-          WHERE t.kind = 'manga' AND (c.next_at IS NULL OR c.next_at <= ?)
+          WHERE t.kind = 'manga' AND t.light_novel = 0 AND (c.next_at IS NULL OR c.next_at <= ?)
             AND EXISTS (SELECT 1 FROM library_entry l WHERE l.title_id = t.id)
           ORDER BY c.next_at IS NOT NULL, c.next_at, t.id LIMIT ?",
     )

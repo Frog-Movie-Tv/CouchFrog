@@ -64,7 +64,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 18] = [
+const JOBS: [Job; 19] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -112,6 +112,10 @@ const JOBS: [Job; 18] = [
     Job {
         name: "books",
         run: |s| Box::pin(async move { read_books_ahead(&s).await }),
+    },
+    Job {
+        name: "known names",
+        run: |s| Box::pin(async move { read_known_names(&s).await }),
     },
     Job {
         name: "book series",
@@ -193,6 +197,7 @@ async fn tick(state: &AppState) -> anyhow::Result<()> {
     crate::signup::purge_expired(&state.pool).await?;
 
     crate::inbox::trim(&state.pool).await?;
+    crate::admin_log::trim(&state.pool).await?;
 
     let expired = crate::auth::purge_expired_sessions(&state.pool).await?;
     if expired > 0 {
@@ -485,6 +490,15 @@ async fn read_books_ahead(state: &AppState) -> Next {
         return None;
     }
     Some(crate::openlibrary::index::fill_or_wait(state).await)
+}
+
+/// The best known names, which a misspelt search is put right by
+/// (`spelling`). Not on an instance that is not set up.
+async fn read_known_names(state: &AppState) -> Next {
+    if state.config.tmdb_api_key.is_empty() {
+        return None;
+    }
+    Some(crate::spelling::fill_or_wait(state).await)
 }
 
 /// Ask Wikidata which series the books in the index are part of, where

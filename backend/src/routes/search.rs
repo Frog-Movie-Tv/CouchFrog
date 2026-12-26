@@ -340,20 +340,24 @@ pub async fn search(
     }
 
     let page = q.page.clamp(1, 500);
-    let (mut items, next_page) = if term.is_empty() {
-        discovered(&state, &filters, page).await?
-    } else {
-        named(&state, term, &filters, page).await?
-    };
-    if page == 1 && !term.is_empty() {
-        let mut known = known_titles(&state, viewer.user_id(), term).await?;
-        if filters.country.is_some() {
-            with_countries(&state, &mut known).await;
+    let first = page == 1 && !term.is_empty();
+    let (mut items, mut next_page) = found(&state, viewer.user_id(), term, &filters, page).await?;
+    let person_first = first && names_a_person(&state, term).await;
+    // Nothing carries the words typed: most likely a slip, so the known name
+    // nearest to them is searched for instead, and the answer says so.
+    let mut spelled = None;
+    if first && !person_first && crate::spelling::unanswered(&items, term) {
+        if let Some(meant) =
+            crate::spelling::corrected(&state, term, &["movie", "tv", "anime"]).await
+        {
+            let again = found(&state, viewer.user_id(), &meant, &filters, page).await?;
+            if !again.0.is_empty() {
+                (items, next_page) = again;
+                spelled = Some(meant);
+            }
         }
-        let known = known.into_iter().filter(|i| filters.matches(i)).collect();
-        items = merge_known(items, known, term);
     }
-    listed(&state, viewer.user_id(), &mut items, term).await?;
+    let term = spelled.as_deref().unwrap_or(term);
     crate::quality::one_each(&mut items);
     items.retain(|i| filters.matches_status(i));
     if page == 1 && filters.library_and_beyond() {
@@ -377,13 +381,39 @@ pub async fn search(
     // After the library is known, which counts (`ranking::score`).
     crate::ranking::mark(&mut items, term);
 
-    let person_first = page == 1 && !term.is_empty() && names_a_person(&state, term).await;
     Ok(Json(json!({
         "page": page,
         "next_page": next_page,
         "person_first": person_first,
+        "spelled": spelled,
         "results": items,
     })))
+}
+
+/// One page of titles for a name, or for filters alone, with what Frog
+/// keeps of that name among them, held to the listing rules.
+async fn found(
+    state: &AppState,
+    user_id: i64,
+    term: &str,
+    filters: &Filters,
+    page: u32,
+) -> AppResult<(Vec<SearchItem>, Option<u32>)> {
+    let (mut items, next_page) = if term.is_empty() {
+        discovered(state, filters, page).await?
+    } else {
+        named(state, term, filters, page).await?
+    };
+    if page == 1 && !term.is_empty() {
+        let mut known = known_titles(state, user_id, term).await?;
+        if filters.country.is_some() {
+            with_countries(state, &mut known).await;
+        }
+        let known = known.into_iter().filter(|i| filters.matches(i)).collect();
+        items = merge_known(items, known, term);
+    }
+    listed(state, user_id, &mut items, term).await?;
+    Ok((items, next_page))
 }
 
 /// Whether someone typed a person's whole name and no title's. TMDB's mixed
@@ -717,7 +747,7 @@ pub struct DiscoverQuery {
     /// `trending` (this week) or `top` (best rated of all time).
     #[serde(default)]
     list: Option<String>,
-    /// `manga` or `books` for theirs; films and shows otherwise.
+    /// `anime`, `manga`, `books` or `comics` for theirs; films and shows otherwise.
     #[serde(default)]
     kind: Option<String>,
 }
@@ -763,9 +793,14 @@ pub async fn trending(
 ) -> AppResult<Json<Value>> {
     let page = q.page.unwrap_or(1).clamp(1, LAST_PAGE);
     let top = q.list.as_deref() == Some("top");
-    // Manga, books and comics are one page each: forty to a hundred, which
+    // Anime, manga, books and comics are one page each: forty to a hundred, which
     // is more than a list to look through needs.
     let read = match q.kind.as_deref() {
+        Some("anime") => {
+            let mut found = crate::anilist::media::anime_list(&state, top).await?;
+            crate::routes::browse::as_tmdb_draws_it(&state, &mut found).await;
+            Some(found)
+        }
         Some("manga") => Some(crate::anilist::media::manga_list(&state, top).await?),
         Some("books") => Some(books_of_the_week(&state).await?),
         Some("comics") => Some(crate::comics::popular(&state).await?),
@@ -773,7 +808,7 @@ pub async fn trending(
     };
     if let Some(found) = read {
         // A comic has neither, nor has a book.
-        let books = q.kind.as_deref() != Some("manga");
+        let books = !matches!(q.kind.as_deref(), Some("anime" | "manga"));
         // Books are one card per work already (`openlibrary::listed`), and
         // `unique_items` tells cards apart by TMDB and AniList ids, which
         // a book has neither of.
@@ -783,7 +818,9 @@ pub async fn trending(
             models::unique_items(found)
         };
         listed(&state, viewer.user_id(), &mut items, "").await?;
-        if books {
+        // A book's rules are for books: a comic is Metron's or a graphic
+        // novel already told apart (`comics::popular`).
+        if q.kind.as_deref() == Some("books") {
             crate::literature::screen(&mut items, "");
         }
         if q.kind.as_deref() == Some("comics") {

@@ -3,7 +3,8 @@
 //! each season's episodes with TMDB's scores, for the ratings grid and the
 //! season rows.
 //!
-//! The counts are across accounts on purpose and name nobody. A title kept
+//! The counts are across accounts on purpose and name nobody, the viewer's
+//! own copy left out: the page says that already. A title kept
 //! private, an account whose library is hidden, one switched off and one not
 //! yet confirmed are all left out, so a count never says more than the
 //! profiles already do.
@@ -21,7 +22,7 @@ pub struct Keepers {
     pub finished: i64,
 }
 
-pub async fn count(pool: &SqlitePool, title_id: i64) -> AppResult<Keepers> {
+pub async fn count(pool: &SqlitePool, viewer: i64, title_id: i64) -> AppResult<Keepers> {
     // One row whatever matched: the sums hold NULL over nothing.
     let (kept, watching, finished): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
         "SELECT COUNT(*),
@@ -29,11 +30,12 @@ pub async fn count(pool: &SqlitePool, title_id: i64) -> AppResult<Keepers> {
                 SUM(l.status = 'completed')
            FROM library_entry l
            JOIN app_user u ON u.id = l.user_id
-          WHERE l.title_id = ? AND l.private = 0
+          WHERE l.title_id = ? AND l.user_id <> ? AND l.private = 0
             AND u.disabled = 0 AND u.email_verified_at IS NOT NULL
             AND (',' || u.profile_hides || ',') NOT LIKE '%,library,%'",
     )
     .bind(title_id)
+    .bind(viewer)
     .fetch_one(pool)
     .await?;
     Ok(Keepers {
@@ -48,7 +50,8 @@ pub async fn count(pool: &SqlitePool, title_id: i64) -> AppResult<Keepers> {
 pub struct Cell {
     pub episode: i64,
     pub name: Option<String>,
-    /// TMDB's score out of ten, when it has one.
+    /// TMDB's score out of ten, when it has one and the episode is out: a
+    /// few people score an episode nobody has seen.
     pub score: Option<f64>,
     pub aired: bool,
     pub watched: bool,
@@ -109,7 +112,7 @@ pub async fn seasons(pool: &SqlitePool, viewer: i64, title_id: i64) -> AppResult
         row.episodes.push(Cell {
             episode,
             name,
-            score,
+            score: score.filter(|_| aired),
             aired,
             watched,
         });

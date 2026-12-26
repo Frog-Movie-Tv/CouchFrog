@@ -68,6 +68,13 @@ pub struct Adaptations {
     /// made from (the 2024 anime film of Look Back beside the 2026 one).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<SearchItem>,
+    /// The light novels AniList ties to a manga, an anime or another light
+    /// novel: what they were drawn from, stories beside them, later parts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub light_novels: Vec<SearchItem>,
+    /// For a light novel: the manga drawn from it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub manga: Vec<SearchItem>,
     /// Still being looked up: the page asks again shortly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pending: bool,
@@ -354,6 +361,73 @@ async fn anime_source(state: &AppState, ids: &[ExternalId]) -> AppResult<Vec<i64
         }
     }
     Ok(Vec::new())
+}
+
+/// The written works AniList ties to a title.
+#[derive(Default)]
+struct Written {
+    /// The light novel a manga was drawn from.
+    source: Vec<SearchItem>,
+    light_novels: Vec<SearchItem>,
+    manga: Vec<SearchItem>,
+}
+
+/// The light novels AniList relates to a manga or an anime, and for a light
+/// novel the manga drawn from it and the light novels beside it, the best
+/// known first. An anime's are those of its first few entries.
+async fn written_beside(
+    state: &AppState,
+    kind: &str,
+    novel: bool,
+    ids: &[ExternalId],
+) -> AppResult<Written> {
+    let mut entries: Vec<i64> = Vec::new();
+    for id in ids {
+        match id {
+            ExternalId::AniList(m) => entries.push(*m),
+            ExternalId::Tmdb { kind, id } => {
+                entries.extend(crate::anilist::anilist_of(&state.pool, kind, *id).await?)
+            }
+            _ => {}
+        }
+    }
+    let mut seen: HashSet<i64> = entries.iter().copied().collect();
+    let own: Vec<i64> = {
+        let mut once = HashSet::new();
+        entries.into_iter().filter(|e| once.insert(*e)).collect()
+    };
+    let mut out = Written::default();
+    for entry in own.into_iter().take(3) {
+        let media = crate::anilist::media::fetch(state, entry).await?;
+        for edge in media["relations"]["edges"].as_array().into_iter().flatten() {
+            let (node, relation) = (&edge["node"], edge["relationType"].as_str().unwrap_or(""));
+            let is_novel = crate::anilist::media::is_novel(node);
+            let wanted = is_novel || (novel && node["type"].as_str() == Some("MANGA"));
+            // Another story that only shares a character is no part of it.
+            if !wanted || relation == "CHARACTER" {
+                continue;
+            }
+            if !node["id"].as_i64().is_some_and(|id| seen.insert(id)) {
+                continue;
+            }
+            let Some(item) = crate::anilist::media::as_item(state, node)
+                .await?
+                .and_then(|v| SearchItem::from_value(&v, None))
+                .filter(|i| i.poster_path.is_some())
+            else {
+                continue;
+            };
+            match (is_novel, relation) {
+                (true, "SOURCE") if kind == "manga" && !novel => out.source.push(item),
+                (true, _) => out.light_novels.push(item),
+                _ => out.manga.push(item),
+            }
+        }
+    }
+    for list in [&mut out.source, &mut out.light_novels, &mut out.manga] {
+        *list = best_known(std::mem::take(list), ALSO);
+    }
+    Ok(out)
 }
 
 /// Ask Wikidata and AniList about one title and keep what they say. Each
@@ -766,6 +840,25 @@ pub async fn of(state: &AppState, title_id: i64) -> AppResult<Adaptations> {
             .and_then(|y| y.parse().ok());
         let also = not_itself(one_per_screen(also), &row.kind, year, &row.name);
         out.also = best_known(also, ALSO);
+    }
+    if row.kind != "book" && row.kind != "comic" && state.config.anilist.is_some() {
+        let (owned, kind) = (state.clone(), row.kind.clone());
+        let novel = row.light_novel;
+        // On its own, as the lookup is: AniList's answer is kept, so a page
+        // that asks again has it.
+        let task = tokio::spawn(async move { written_beside(&owned, &kind, novel, &ids).await });
+        match tokio::time::timeout(WAIT, task).await {
+            Ok(Ok(Ok(written))) => {
+                out.based_on.extend(written.source);
+                out.light_novels = written.light_novels;
+                out.light_novels
+                    .retain(|n| !out.based_on.iter().any(|b| b.same_as(n)));
+                out.manga = written.manga;
+            }
+            Ok(Ok(Err(e))) => tracing::info!(title_id, error = %e, "light novels not read"),
+            Ok(Err(e)) => tracing::warn!(title_id, error = %e, "light novels lookup stopped"),
+            Err(_) => out.pending = true,
+        }
     }
     Ok(out)
 }

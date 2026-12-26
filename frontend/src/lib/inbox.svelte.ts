@@ -1,3 +1,4 @@
+import { announcements } from './announcement.svelte';
 import { afterEarning, api } from './api';
 import type { FreshBadge } from './types';
 
@@ -22,6 +23,7 @@ class Inbox {
 			const answer = await api.unread();
 			this.unread = answer.unread;
 			this.badge = answer.badge ?? null;
+			announcements.set(answer.announcement ?? null);
 		} catch {
 			// Offline or signed out: the number stays as it was.
 		}

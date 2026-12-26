@@ -46,10 +46,10 @@ const MEDIA_QUERY: &str = "query ($id: Int) {
     }
     relations { edges { relationType node {
       id type format title { english romaji } coverImage { extraLarge } bannerImage
-      startDate { year month day } averageScore popularity } } }
+      startDate { year month day } averageScore popularity isAdult } } }
     recommendations(sort: RATING_DESC, perPage: 18) { nodes { mediaRecommendation {
       id type format title { english romaji } coverImage { extraLarge } bannerImage
-      startDate { year month day } averageScore popularity } } }
+      startDate { year month day } averageScore popularity isAdult } } }
     externalLinks { id site url type icon color language }
     streamingEpisodes { title thumbnail }
   }
@@ -268,10 +268,16 @@ pub fn kind_of(media: &Value) -> &'static str {
     }
 }
 
+/// A light novel, which AniList files with manga. Frog keeps it as one, so a
+/// place in it and the sync work as a manga's, and shows it with books.
+pub fn is_novel(media: &Value) -> bool {
+    media["type"].as_str() == Some("MANGA") && media["format"].as_str() == Some("NOVEL")
+}
+
 /// A related or recommended work as a TMDB list item: the TMDB title when
 /// the anime lists say which, else the AniList title Frog can show. A manga
 /// is always AniList's.
-async fn as_item(state: &AppState, media: &Value) -> AppResult<Option<Value>> {
+pub async fn as_item(state: &AppState, media: &Value) -> AppResult<Option<Value>> {
     if !matches!(media["type"].as_str(), Some("ANIME" | "MANGA")) {
         return Ok(None);
     }
@@ -299,6 +305,8 @@ async fn as_item(state: &AppState, media: &Value) -> AppResult<Option<Value>> {
         "media_type": kind,
         "source": source,
         "anime": media["type"].as_str() == Some("ANIME"),
+        // `from_value` drops it, wherever it was found.
+        "adult": media["isAdult"].as_bool() == Some(true),
         "poster_path": image_path(media["coverImage"]["extraLarge"].as_str()),
         "backdrop_path": image_path(media["bannerImage"].as_str()),
         "vote_average": media["averageScore"].as_f64().map(|s| s / 10.0),
@@ -356,7 +364,7 @@ pub async fn search_item(state: &AppState, media_id: i64) -> AppResult<SearchIte
 pub async fn fetch(state: &AppState, media_id: i64) -> AppResult<Value> {
     // 2: the answer names its type and its links' colours and languages.
     // 3: and what kind of work it was made from (`source`).
-    let key = format!("anilist:media:4:{media_id}");
+    let key = format!("anilist:media:5:{media_id}");
     let cached: Option<(Vec<u8>,)> =
         sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
             .bind(&key)
@@ -700,7 +708,7 @@ pub async fn as_tmdb(state: &AppState, kind: &str, media: &Value) -> AppResult<V
 // --- people and studios ---------------------------------------------------------
 
 const WORK: &str = "id type format title { english romaji } coverImage { extraLarge } bannerImage
-      startDate { year month day } averageScore popularity";
+      startDate { year month day } averageScore popularity isAdult";
 
 /// One AniList answer, kept for a day like a TMDB one.
 async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppResult<Value> {
@@ -711,7 +719,8 @@ async fn cached(state: &AppState, key: &str, query: &str, vars: Value) -> AppRes
 fn name_key(term: &str) -> String {
     // 2: anime asked for too.
     // 3: format and country kept for Search's filters.
-    format!("anilist:name-search:3:{}", term.trim().to_lowercase())
+    // 5: light novels, for Books.
+    format!("anilist:name-search:5:{}", term.trim().to_lowercase())
 }
 
 /// What `search_by_name` kept for a name, without asking AniList: while
@@ -789,7 +798,7 @@ fn language_of(country: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// What Search asks AniList for a name: anime, manga and characters
+/// What Search asks AniList for a name: anime, manga, light novels and characters
 /// together, in one call. AniList is asked one call at a time, a couple of
 /// seconds apart, so a call each kept the later ones waiting long enough to
 /// miss the search.
@@ -810,11 +819,20 @@ const NAME_SEARCH: &str = "query ($search: String) {
       averageScore popularity
     }
   }
+  novels: Page(perPage: 20) {
+    media(search: $search, type: MANGA, format_in: [NOVEL], isAdult: false,
+          sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+      id type format countryOfOrigin title { english romaji native } synonyms
+      coverImage { extraLarge } bannerImage startDate { year month day }
+      averageScore popularity
+      staff(perPage: 4, sort: RELEVANCE) { edges { role node { name { full } } } }
+    }
+  }
   characters: Page(perPage: 12) {
     characters(search: $search, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
       id name { full native alternative } image { medium }
       media(perPage: 1, sort: POPULARITY_DESC, type: ANIME) {
-        nodes { id format title { english romaji } coverImage { extraLarge } }
+        nodes { id format isAdult title { english romaji } coverImage { extraLarge } }
       }
     }
   }
@@ -868,6 +886,46 @@ pub async fn manga_found(state: &AppState, data: &Value, term: &str) -> AppResul
     for media in rank_named(found, &crate::text::words(term)) {
         if let Some(item) = work(state, &media).await? {
             out.push(item);
+        }
+    }
+    Ok(out)
+}
+
+/// Who wrote a light novel, for its card: its story's author, not its
+/// illustrator or translators.
+fn writers(media: &Value) -> Vec<String> {
+    media["staff"]["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| {
+            let role = e["role"].as_str().unwrap_or("");
+            let base = role.split(" (").next().unwrap_or(role).trim();
+            matches!(base, "Story" | "Story & Art" | "Original Story")
+        })
+        .filter_map(|e| e["node"]["name"]["full"].as_str())
+        .map(str::to_string)
+        .collect()
+}
+
+/// The light novels in a `search_by_name` answer, ranked as `search_manga`
+/// ranks, for Books. One with no cover is left out, as from any list.
+pub async fn novels_found(
+    state: &AppState,
+    data: &Value,
+    term: &str,
+) -> AppResult<Vec<SearchItem>> {
+    let found: Vec<Value> = data["novels"]["media"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for media in rank_named(found, &crate::text::words(term)) {
+        if let Some(mut item) = work(state, &media).await? {
+            if item.poster_path.is_some() {
+                item.authors = writers(&media);
+                out.push(item);
+            }
         }
     }
     Ok(out)
@@ -940,6 +998,51 @@ pub async fn manga_list(state: &AppState, top: bool) -> AppResult<Vec<SearchItem
     Ok(out)
 }
 
+/// Anime for Search before anything is typed, as `manga_list` is manga's.
+pub async fn anime_list(state: &AppState, top: bool) -> AppResult<Vec<SearchItem>> {
+    let (key, sort) = if top {
+        ("anilist:top-anime:1", "[SCORE_DESC, POPULARITY_DESC]")
+    } else {
+        (
+            "anilist:trending-anime:1",
+            "[TRENDING_DESC, POPULARITY_DESC]",
+        )
+    };
+    let query = format!(
+        "query {{
+  Page(perPage: 50) {{
+    media(type: ANIME, format_in: [TV, TV_SHORT, ONA, MOVIE], isAdult: false,
+          status_not: NOT_YET_RELEASED, sort: {sort}) {{
+      id type format title {{ english romaji native }} synonyms
+      coverImage {{ extraLarge }} bannerImage startDate {{ year month day }}
+      averageScore popularity
+    }}
+  }}
+}}"
+    );
+    let data = cached(state, key, &query, json!({})).await?;
+    let mut out = Vec::new();
+    for media in data["Page"]["media"].as_array().into_iter().flatten() {
+        let item = as_item(state, media).await?;
+        out.extend(item.and_then(|v| SearchItem::from_value(&v, Some(kind_of(media)))));
+    }
+    Ok(out)
+}
+
+/// The anime season on air on a day. Seasons start with a quarter, whatever
+/// AniList names their months: in late December the autumn's shows are
+/// ending and nothing of the winter is out. Ten days in, the new ones are.
+fn season_on(day: chrono::NaiveDate) -> (&'static str, i32) {
+    let day = day - chrono::Duration::days(10);
+    let season = match day.month() {
+        1..=3 => "WINTER",
+        4..=6 => "SPRING",
+        7..=9 => "SUMMER",
+        _ => "FALL",
+    };
+    (season, day.year())
+}
+
 /// What AniList's front page would lead with: this season's anime, or the
 /// manga the most people follow. Kept a day like any AniList answer.
 pub async fn popular(state: &AppState, anime: bool) -> AppResult<Vec<SearchItem>> {
@@ -947,22 +1050,15 @@ pub async fn popular(state: &AppState, anime: bool) -> AppResult<Vec<SearchItem>
       coverImage { extraLarge } bannerImage startDate { year month day }
       averageScore popularity";
     let (key, query, vars) = if anime {
-        let now = Utc::now();
-        let season = match now.month() {
-            12 | 1 | 2 => "WINTER",
-            3..=5 => "SPRING",
-            6..=8 => "SUMMER",
-            _ => "FALL",
-        };
-        // December belongs to the winter of the year that follows.
-        let year = now.year() + i32::from(now.month() == 12);
+        let (season, year) = season_on(Utc::now().date_naive());
         (
-            format!("anilist:season:1:{season}:{year}"),
+            format!("anilist:season:2:{season}:{year}"),
             format!(
                 "query ($season: MediaSeason, $year: Int) {{
   Page(perPage: 24) {{
     media(type: ANIME, season: $season, seasonYear: $year, isAdult: false,
-          format_in: [TV, TV_SHORT, ONA], sort: POPULARITY_DESC) {{ {fields} }}
+          status_not: NOT_YET_RELEASED, format_in: [TV, TV_SHORT, ONA],
+          sort: POPULARITY_DESC) {{ {fields} }}
   }}
 }}"
             ),
@@ -1008,7 +1104,7 @@ pub async fn manga_by_mal(state: &AppState, mal_id: i64) -> AppResult<SearchItem
     let query = format!("query ($id: Int) {{ Media(idMal: $id, type: MANGA) {{ {WORK} }} }}");
     let data = cached(
         state,
-        &format!("anilist:manga-mal:1:{mal_id}"),
+        &format!("anilist:manga-mal:2:{mal_id}"),
         &query,
         json!({ "id": mal_id }),
     )
@@ -1105,7 +1201,7 @@ pub async fn person(state: &AppState, staff_id: i64) -> AppResult<(Value, Vec<Cr
     let data = cached(
         state,
         // 2: their manga too, not only their anime.
-        &format!("anilist:staff:2:{staff_id}"),
+        &format!("anilist:staff:3:{staff_id}"),
         &query,
         json!({ "id": staff_id }),
     )
@@ -1180,7 +1276,7 @@ pub async fn studio(
     );
     let data = cached(
         state,
-        &format!("anilist:studio:2:{studio_id}:{page}"),
+        &format!("anilist:studio:3:{studio_id}:{page}"),
         &query,
         json!({ "id": studio_id, "page": page }),
     )

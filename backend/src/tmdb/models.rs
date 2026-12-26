@@ -61,6 +61,18 @@ pub fn unique_by<T, K: Eq + Hash>(items: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T
         .collect()
 }
 
+/// Who says what a listed title is. Each has rules of its own
+/// (docs/RULES.md), and none is held to another's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Source {
+    #[default]
+    Tmdb,
+    AniList,
+    OpenLibrary,
+    Hardcover,
+    Metron,
+}
+
 /// A film, show or manga as a provider lists it: a search result, a credit,
 /// a recommendation. Not necessarily in Frog's catalog yet.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -169,7 +181,9 @@ impl SearchItem {
             return None;
         }
         let original = str_at(v, "original_title").or_else(|| str_at(v, "original_name"));
-        if original.as_deref().is_some_and(crate::sift::explicit) {
+        // AniList marks its own adult titles; its names are no evidence.
+        let anilists = v["source"].as_str() == Some("anilist");
+        if !anilists && original.as_deref().is_some_and(crate::sift::explicit) {
             return None;
         }
         let date = str_at(v, "release_date").or_else(|| str_at(v, "first_air_date"));
@@ -241,6 +255,23 @@ impl SearchItem {
                 .unwrap_or_default(),
             format: str_at(v, "format"),
         })
+    }
+
+    /// Whose facts this item carries, and so whose rules it is listed by.
+    /// Not the same as whose id it has: an anime the anime lists link to
+    /// TMDB has TMDB's id and AniList's facts (`format` is only AniList's).
+    pub fn source(&self) -> Source {
+        if self.hardcover_id.is_some() || self.hardcover_series_id.is_some() {
+            Source::Hardcover
+        } else if self.metron_id.is_some() {
+            Source::Metron
+        } else if self.openlibrary_id.is_some() || self.kind == "book" {
+            Source::OpenLibrary
+        } else if self.format.is_some() || self.anilist_id.is_some() || self.kind == "manga" {
+            Source::AniList
+        } else {
+            Source::Tmdb
+        }
     }
 
     /// The provider id this item stands for.

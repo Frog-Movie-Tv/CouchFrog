@@ -92,7 +92,9 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/volumes.rs    a manga's volumes by set, ticking them, the edition someone follows;
                     volumes/holds.rs is which volumes a deluxe or an omnibus holds
   src/wikipedia/    which chapters each volume of a manga holds, from its chapter lists
-  src/quality.rs    what is worth listing anywhere; thresholds in backend/quality.json
+  src/quality.rs    what is worth listing anywhere, each source by its own rules
+                    (docs/RULES.md); thresholds in backend/quality.json
+  src/spelling.rs   a misspelt film, show, anime or manga put right by known names
   src/tvmaze.rs     TVmaze client: a show's episodes and their airstamps
   src/airtime.rs    the moment a TMDB episode airs, from AniList or TVmaze
   src/airing.rs     the Airing page: every show on TMDB this week, by popularity
@@ -105,6 +107,9 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/mail.rs       the one SMTP sender, for confirmation links
   src/follows.rs    who follows whom: whose watching you see
   src/privacy.rs    private titles, what makes activity, block, mute, report
+  src/admin_log.rs  what administrators and moderators did, kept 180 days
+  src/site_notice.rs  the announcement over every page
+  src/sign_up_blocks.rs  email domains and network addresses refused at sign-up
   src/seo.rs        each page's head, robots.txt and the sitemap
   src/indexnow.rs   IndexNow: the key file, pings for new and changed pages, the seed
   src/prerender.rs  a public page's content as plain HTML, before its scripts
@@ -131,6 +136,7 @@ deploy/sites/       the status page and the API guide, served by Caddy itself
 ARCHITECTURE.md     layers, modules, data model — read before moving code
 docs/ANILIST.md     the AniList sync, module by module
 docs/IMPORTS.md     imports and exports, and the rules they must keep
+docs/RULES.md       every listing rule, source by source; change it with a rule
 docs/CATALOG-IDENTITY.md  Frog's own title ids, provider ids, merges, addresses
 docs/INSTALL.md     install, updating, backups
 docs/DEVELOPMENT.md   how the two of us work on it: branches, releases, migrations
@@ -745,8 +751,19 @@ part you are about to touch; change it when the code changes.
   are all in the JSON (feature films 40 min and up unless 200 votes, 15
   votes, TMDB keyword ids for shorts, music videos, making-ofs and
   concerts, talk and news shows by type or genre, reality under 60 votes,
-  web episodes under 5 min except anime, AniList popularity 500, OVA and
-  ONA 2,000, MUSIC and NOVEL never). A title out in the last 60 days, or
+  web episodes under 5 min except anime). **Each source is held to its own
+  rules and no other's** (the owner's rule, 2026-12-24; all of them are in
+  `docs/RULES.md`). Whose they are goes by whose facts an item carries
+  (`SearchItem::source`), never by whose id: an anime the anime lists link
+  to TMDB has TMDB's id and AniList's facts, no votes and no overview, and
+  judged as TMDB's 23 of the 24 in "Airing this season" were hidden.
+  AniList's titles are asked for a cover and not to be adult (its own
+  `isAdult`) or a music video, nothing about how many follow them; a light
+  novel is listed in Books alone (see "Light novels are AniList's");
+  a book still gives way only to a manga people follow
+  (`quality::books_give_way_to`). Hardcover's books go by
+  `literature::not_literature`, Open Library's by that and `poor_record`.
+  Sources still share a page: a manga's volumes are Hardcover's. A title out in the last 60 days, or
   not out yet, is judged by popularity or a collection instead of votes,
   which is what keeps Dune: Part Three and Avengers: Doomsday listed. The
   TMDB detail asks for `keywords` for this. A kept title's verdict is
@@ -763,6 +780,25 @@ part you are about to touch; change it when the code changes.
   out what AniList's manga search answers for the same words, and keep one
   card per series of volumes. Signal (2016) in Trending on 2026-12-08 was
   real: its second season started airing that week.
+- **A misspelt search is put right by whole names** (`spelling.rs`, tables
+  `known_name` and `known_name_list`, the "known names" job). TMDB and
+  AniList answer a name only as it is spelt, so the 5,000 best known films
+  and shows and 1,500 anime and manga are read ahead (about an hour the
+  first time, again every 30 days), and a search nothing answers is asked
+  once more by the nearest one ("breking bad"); the answer says `spelled`
+  and the page what it searched for. A name compares whole, never word by
+  word: "trones" alone is near a dozen words. The names in memory are read
+  again when a list finishes.
+- **A visitor's front page shows, then tells** (`Landing.svelte`,
+  `PosterWall.svelte`). The hero is a tilted wall of covers from the rows
+  the page already has, drifting (still under reduced motion), above the
+  words on a phone and beside them from 1000 px. Each card is a small scene
+  drawn from real titles; the figures in "See your year in numbers" are an
+  example. "Know when it airs" picks from the week's Airing only shows the
+  front rows know, one a day, in the visitor's own zone: the day's list by
+  itself gave soaps. The heading is still the server's `.front-title`: its
+  size in `app.css` and `#splash.front`'s padding in `app.html` move with
+  the hero's.
 - **Search asks for films and shows apart** (`/search/movie`, `/search/tv`,
   twenty of each a page): TMDB's mixed search shares its twenty with people,
   so after the quality gate a page could hold no films. Before anything is
@@ -896,7 +932,13 @@ part you are about to touch; change it when the code changes.
   provider Frog reads (`uptime::PROBES`: TMDB, AniList, TVmaze, Open
   Library, Wikidata, Wikipedia, Hardcover, MDBList, Metron and Cloudflare
   Turnstile) at an address that needs no key, where a 400 or 401 still
-  counts as up. They wear the
+  counts as up. **Metron is asked for its `robots.txt`, never its API**: a
+  keyless call there answers 401, and Metron's firewall (fail2ban, in its
+  public repository) shuts an address out for 24 hours after three of those
+  in five minutes. The check asked every five minutes, and a restart asked
+  once more; production was shut out from 2026-12-24 12:19 UTC. When comics
+  stop, look for "refused" in the log and try metron.cloud from the server
+  before suspecting the code. The pages wear the
   app's Glass colours (`deploy/sites/common.css`), and `npm run icons`
   writes their logo, icon and the brand.json name (`data-brand` spans,
   `application-name`, which their scripts read). `STATUS_URL` and `API_URL`
@@ -1205,11 +1247,30 @@ part you are about to touch; change it when the code changes.
   of the watch order the page already carries, so it costs no request:
   neighbours on the main line for a chain, the thread's nearest in a
   universe, and nothing for a title that stands alone or is an extra.
-- **Administration → Database is read only and keeps secrets back**
-  (`backend/src/dbview.rs`). A new column named with hash, secret, token,
-  key, p256dh or auth fails `tests/dbview.rs` until it goes in `HIDDEN` or,
-  with the reason, in `PLAIN`. Hidden columns are never searched or sorted
-  on, since either would let someone guess them.
+- **Administration never reads the database for anyone** (2026-12-24, the
+  owners' call): no table browser and no storage breakdown. The breakdown
+  asked SQLite's `dbstat`, which walks the whole file: 697 MB on the live
+  server took two minutes a time, each reload started another, and eight of
+  them held all eight connections, so the site was down until they ended.
+  The size shown is the page count in the file's header. Anything an open
+  page asks for must not grow with the size of the database.
+- **A busy database is an error, never a sign-out** (`auth::session_user`):
+  a session that could not be read used to answer 401.
+- **Pictures are remade one at a time** (`images::remade`). A decoded cover
+  is tens of megabytes, and a search full of comics decoded thirty together
+  and was killed at the container's 320 MB (2026-12-23 and 24).
+- **Administration's roles and log** (`auth::Role`, `ModAuth`,
+  `admin_log.rs`, `lib/admin-log.ts`). Moderator is `app_user.moderator`
+  beside the old `role` column, whose CHECK a migration cannot widen;
+  `standing` is the generated column that says both. A moderator sees People
+  (no emails) and Reports and acts on members only; the server decides
+  (`routes::admin::outranks`), the page mirrors it (`manageable`). Everything
+  done writes a line with a word and a detail, never an email address, and
+  the sentence is made in the browser. Acting on a report closes it, and
+  Undo opens it again. A warning is a notification (kind `warning`) and an
+  email, and names nobody. An announcement is one row, shown until it is
+  closed on that browser (`frog.announcement.closed`). Frog keeps no network
+  addresses, so one to block has to be typed in, from Cloudflare's log.
 - **Administration shows initials on purpose.** A picture is served only to those
   who can see the profile (`visible` in `routes/profiles.rs`), so drawing one
   there would show it for an account whose profile is hidden.
@@ -1895,9 +1956,8 @@ part you are about to touch; change it when the code changes.
   on About. Known limits: a name typed as one word ("spiderman") finds
   nothing, since Metron matches the name as written; a universe is what
   Metron tags on a series' first issue, so a series it never tagged has
-  none. **This laptop cannot reach metron.cloud** (the connection times
-  out, its pictures load); the servers can. To try it here, open a SOCKS
-  tunnel through a server and point `METRON_API_URL` at a small relay.
+  none. If this laptop cannot reach metron.cloud, it
+  is most likely shut out for a day (see the status page's check above).
 - **Books never hold a comic or a manga** (`hardcover/forms.rs`,
   `literature.rs`'s `Why::Comic`, `quality::books_without_manga`). Hardcover
   is asked with a filter that leaves out its graphic novels, light novels
@@ -1981,7 +2041,10 @@ part you are about to touch; change it when the code changes.
   "Batman". Which issues a volume holds comes from its entry in the "(Single
   Issues)" series, else its description ("Collects INVINCIBLE #25-30",
   `issues_in`); `fill` works out one or two between known ones, and a
-  spin-off's volume (The Boys 5, 8, 10, 13) holds none. Open Library fills a
+  spin-off's volume (The Boys 5, 8, 10, 13) holds none. A series Hardcover
+  numbers by issue (Watchmen: twelve issues, and the book of them all at 1)
+  keeps only its collected books, counted in order (`without_issues`), and a
+  set that only repeats the issues is dropped. Open Library fills a
   printing that is still coming out (`complete`): of Invincible's Definitive
   Edition Hardcover has 1 and 14 to 20, Open Library 2 to 12, and neither has
   13, whose cover is in the app itself (`images::INVINCIBLE_13`, the owner's
@@ -2117,6 +2180,22 @@ part you are about to touch; change it when the code changes.
   sends `from` and `to` with the season (`bulk::tick_aired_in`,
   `store::clear_watches_in`). 133 TMDB seasons were split this way on
   2026-12-21.
+- **Light novels are AniList's, and stand in Books** (`novels_first` in
+  `routes/browse.rs`, `ranking::novels_that_lead`,
+  `adaptations::written_beside`). They stay kind `manga` with
+  `title.light_novel` set, because their place is a count of chapters and
+  the AniList sync is a manga's; only what a reader sees says "Light novel"
+  (`kindLabel` in `lib/types.ts`), and the Bookshelf's filter counts them as
+  books (Stats still counts them with manga). They come in the same AniList
+  call as a name's anime and manga, and go in after the books are ranked:
+  above all of them when 500 follow it and no book answers the words better,
+  else by rank. `quality` hides format NOVEL, which is what keeps them out
+  of every other list, so Books never puts them through it. Until AniList
+  has answered, a book search says `pending`. A manga's or an anime's page
+  shows those AniList relates to it, a light novel's its manga. Its volumes
+  are the Hardcover series named "(Light Novel)", else the unlabelled one of
+  its name, never the "(Manga)" one (`volumes::novel_series`), and are
+  ticked by hand: Wikipedia's chapter lists are the manga's.
 - **AniList is counted by the minute, and a search goes first**
   (`anilist::client::Pace`). AniList allows 30 calls a minute. Until
   2026-12-19 every call waited 2.1 s behind the one before, a search
@@ -2132,7 +2211,7 @@ part you are about to touch; change it when the code changes.
   AniList call per name (`search_by_name` holds a turn per name).
 - **Manga and anime search are ranked here** (`media::rank_named`): AniList
   answers by synonym and description too, so only what a title answers is
-  kept, synonyms after titles, light novels left out. Search's Anime tab is
+  kept, synonyms after titles, light novels left to Books. Search's Anime tab is
   AniList's anime by English, romaji or native name (`anime_found`, in the
   same AniList call as manga and characters), then whatever TMDB marks
   animated with Japanese as its language (`SearchItem.anime`), each once and

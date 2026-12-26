@@ -97,13 +97,32 @@ pub fn fit(content_type: String, bytes: Vec<u8>, width: u32) -> (String, Vec<u8>
     ("image/jpeg".to_string(), lighter)
 }
 
-/// `slim`, off the async threads: decoding a cover takes long enough to hold
-/// up other requests.
-async fn slimmed(content_type: String, bytes: Vec<u8>) -> (String, Vec<u8>) {
+/// Pictures are remade one at a time. Opened, a cover is every pixel at four
+/// bytes: a page of comics opened thirty at once ran the server out of its
+/// 320 MB and it was killed. The rest wait their turn as small files.
+static REMAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
+/// `make` on one picture, in its turn and off the async threads: decoding a
+/// cover takes long enough to hold up other requests. The picture as it came
+/// if that fails.
+async fn remade(
+    content_type: String,
+    bytes: Vec<u8>,
+    make: impl FnOnce(String, Vec<u8>) -> (String, Vec<u8>) + Send + 'static,
+) -> (String, Vec<u8>) {
+    let turn = REMAKING.acquire().await;
     let (kept_type, kept) = (content_type.clone(), bytes.clone());
-    tokio::task::spawn_blocking(move || slim(content_type, bytes))
-        .await
-        .unwrap_or((kept_type, kept))
+    // The turn goes with the work: a request given up on does not stop it.
+    tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        make(content_type, bytes)
+    })
+    .await
+    .unwrap_or((kept_type, kept))
+}
+
+async fn slimmed(content_type: String, bytes: Vec<u8>) -> (String, Vec<u8>) {
+    remade(content_type, bytes, slim).await
 }
 
 /// Heavy PNGs kept before `slim` existed and looked at since this process
@@ -374,11 +393,10 @@ async fn fitted(
         Some(kept) => kept,
         None => fetch_remote(state, url).await?,
     };
-    let (kept_type, kept) = (content_type.clone(), bytes.clone());
-    let (content_type, bytes) =
-        tokio::task::spawn_blocking(move || fit(content_type, bytes, width))
-            .await
-            .unwrap_or((kept_type, kept));
+    let (content_type, bytes) = remade(content_type, bytes, move |kind, whole| {
+        fit(kind, whole, width)
+    })
+    .await;
     keep(&state.pool, &key, &content_type, &bytes).await;
     Ok((content_type, bytes))
 }
@@ -575,6 +593,28 @@ pub async fn evict(pool: &SqlitePool, budget: i64, now: DateTime<Utc>) -> AppRes
 mod slim_tests {
     use super::{cover_shaped, fit, fit_width, slim, sniff, HEAVY_PNG};
     use image::{ImageFormat, Rgba, RgbaImage};
+
+    /// However many are asked for together, one is open at a time.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn pictures_are_remade_one_at_a_time() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        static OPEN: AtomicUsize = AtomicUsize::new(0);
+        static MOST: AtomicUsize = AtomicUsize::new(0);
+        let asked: Vec<_> = (0..12)
+            .map(|_| {
+                tokio::spawn(super::remade("image/png".into(), vec![1], |kind, bytes| {
+                    MOST.fetch_max(OPEN.fetch_add(1, SeqCst) + 1, SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    OPEN.fetch_sub(1, SeqCst);
+                    (kind, bytes)
+                }))
+            })
+            .collect();
+        for one in asked {
+            assert_eq!(one.await.unwrap().1, vec![1]);
+        }
+        assert_eq!(MOST.load(SeqCst), 1);
+    }
 
     /// A PNG too noisy to compress, so it is heavy at a small size.
     fn noisy(alpha: u8) -> Vec<u8> {

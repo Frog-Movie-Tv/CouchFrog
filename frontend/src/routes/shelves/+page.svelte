@@ -36,7 +36,7 @@
 
 	const FILTERS: { value: ShelfFilter; label: string }[] = [
 		{ value: 'all', label: 'All' },
-		{ value: 'watchlist', label: 'Watchlists' },
+		{ value: 'watchlist', label: 'Wish lists' },
 		{ value: 'manual', label: 'Hand-picked' },
 		{ value: 'smart', label: 'Smart' }
 	];
@@ -80,7 +80,7 @@
 		return [
 			plural(shelves.length, 'shelf', 'shelves'),
 			titles ? plural(titles, 'title') : '',
-			toGo > 0 ? `${timeLeft(toGo)} left on your watchlists` : ''
+			toGo > 0 ? `${timeLeft(toGo)} left on your wish lists` : ''
 		]
 			.filter(Boolean)
 			.join(' · ');

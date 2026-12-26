@@ -282,6 +282,8 @@
 			busy = null;
 		}
 
+		if (next) void offerEarlier(ep);
+
 		// Unticking is the one that stings, so it is the one that offers undo,
 		// and the undo puts back every watch of it on the day it was, rewatches
 		// too, not one today.
@@ -290,6 +292,64 @@
 				cleared.length ? restoreAll(ep, cleared) : restore(ep.season_number, [ep])
 			);
 		}
+	}
+
+	/**
+	 * Ticked past episodes that are not: they were most likely seen as well,
+	 * so marking them is offered, with no day, since nobody said when. Only at
+	 * the jump itself: the next tick follows a ticked one and says nothing.
+	 */
+	async function offerEarlier(ep: EpisodeView) {
+		if (ep.season_number === 0) return;
+		const forTitle = titleId;
+		const { seasons: rows } = await api.episodeScores(forTitle).catch(() => ({ seasons: [] }));
+		if (forTitle !== titleId) return;
+		const before = rows
+			.filter((s) => s.season <= ep.season_number)
+			.flatMap((s) => s.episodes.map((c) => ({ ...c, season: s.season })))
+			.filter((c) => c.aired && (c.season < ep.season_number || c.episode < ep.episode_number));
+		if (!before.length || before[before.length - 1].watched) return;
+		// Runs of open episodes, so what is marked is exactly what Undo clears.
+		const runs: { season: number; from: number; to: number }[] = [];
+		let open = 0;
+		for (const [i, c] of before.entries()) {
+			if (c.watched) continue;
+			open++;
+			const last = runs[runs.length - 1];
+			const follows = i > 0 && !before[i - 1].watched && before[i - 1].season === c.season;
+			if (last && follows) last.to = c.episode;
+			else runs.push({ season: c.season, from: c.episode, to: c.episode });
+		}
+		const mark = async (watched: boolean) => {
+			busy = `season-${ep.season_number}`;
+			try {
+				let item: LibraryItem | undefined;
+				for (const { season, from, to } of runs) {
+					const when = watched ? { when: 'unknown' as const } : undefined;
+					({ item } = await api.setSeasonWatched(forTitle, season, watched, when, { from, to }));
+				}
+				if (forTitle !== titleId) return;
+				if (item) onprogress?.(item);
+				const shown = current?.season_number;
+				loaded = Object.fromEntries(
+					Object.entries(loaded).filter(([n]) => !runs.some((r) => r.season === Number(n)))
+				);
+				if (shown !== undefined) await fetchSeason(shown);
+			} catch (e) {
+				toasts.error(e);
+			} finally {
+				busy = null;
+			}
+		};
+		const those = `${open} earlier ${open === 1 ? 'episode' : 'episodes'}`;
+		toasts.offer(
+			`${those} ${open === 1 ? 'is' : 'are'} not marked`,
+			open === 1 ? 'Mark it too' : 'Mark them too',
+			async () => {
+				await mark(true);
+				toasts.undoable(`Marked ${those} watched`, () => mark(false));
+			}
+		);
 	}
 
 	/** Every watch an untick cleared, back as it was. */

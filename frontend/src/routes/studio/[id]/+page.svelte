@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { session } from '#lib/session.svelte';
 	import { NAME } from '#lib/brand';
 	import { titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
@@ -190,7 +191,7 @@
 				<h1>{studio.name}</h1>
 				<p class="line">
 					{titles.length}{studio.next_page ? '+' : ''}
-					{titles.length === 1 ? 'title' : 'titles'} · you have seen {finished}{#if studio.headquarters || studio.country}
+					{titles.length === 1 ? 'title' : 'titles'}{#if session.authenticated}&nbsp;· you have seen {finished}{/if}{#if studio.headquarters || studio.country}
 						<span class="place"> · {studio.headquarters ?? studio.country}</span>{/if}
 				</p>
 			</div>

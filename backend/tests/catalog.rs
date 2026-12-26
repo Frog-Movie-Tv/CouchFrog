@@ -618,6 +618,7 @@ async fn an_anilist_only_title_reads_like_any_other() {
             release_date: None,
             episodes: Some(12),
             status: None,
+            light_novel: false,
         },
     )
     .await

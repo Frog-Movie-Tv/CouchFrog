@@ -103,6 +103,7 @@ pub(super) async fn sync_local(
             release_date: remote.start.as_deref(),
             episodes: remote.episodes,
             status: local_status(remote.media_status.as_deref()),
+            light_novel: remote.manga && remote.format.as_deref() == Some("NOVEL"),
         },
     )
     .await?;

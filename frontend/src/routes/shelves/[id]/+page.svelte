@@ -29,7 +29,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import {
 		isReading,
-		KIND_LABEL,
+		kindLabel,
 		type Length,
 		type LibraryItem,
 		type SearchItem,
@@ -114,7 +114,7 @@
 	const nextLine = $derived.by(() => {
 		if (!next) return '';
 		const length = lengthOf(next);
-		const parts = [KIND_LABEL[next.kind]];
+		const parts = [kindLabel(next)];
 		if (next.kind === 'movie') parts.push(runtime(length?.left || next.runtime));
 		else if (isReading(next.kind)) {
 			if (next.entry && byPage(next)) {
@@ -581,7 +581,7 @@
 					{#if shelf.kind === 'smart'}
 						<p class="kind"><Icon name="sparkle" size={14} /> Smart shelf</p>
 					{:else if watchlist}
-						<p class="kind"><Icon name="bookmark" size={14} /> Watchlist</p>
+						<p class="kind"><Icon name="bookmark" size={14} /> Wish list</p>
 					{/if}
 				</div>
 
@@ -796,7 +796,7 @@
 					{:else if !adding && watchlist}
 						<Empty
 							art="search"
-							title="Nothing on this watchlist yet"
+							title="Nothing on this wish list yet"
 							hint="Add anything you want to see. It stays out of your library until you start it."
 						>
 							<button class="btn primary" onclick={openAdding}>Add titles</button>

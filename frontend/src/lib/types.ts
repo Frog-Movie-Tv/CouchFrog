@@ -82,6 +82,21 @@ export const KIND_LABEL: Record<Kind, string> = {
 	comic: 'Comic'
 };
 
+/** What a title is called: a light novel is AniList's, of kind manga, and
+ *  goes by its own name. */
+export function kindLabel(t: {
+	kind: Kind;
+	light_novel?: boolean;
+	format?: string | null;
+}): string {
+	return isLightNovel(t) ? 'Light novel' : KIND_LABEL[t.kind];
+}
+
+/** Whether a title, kept or as a list has it, is a light novel. */
+export function isLightNovel(t: { light_novel?: boolean; format?: string | null }): boolean {
+	return t.light_novel === true || t.format === 'NOVEL';
+}
+
 /** The icon that stands for each kind of title. */
 export const KIND_ICON: Record<Kind, 'film' | 'tv' | 'book-open' | 'books'> = {
 	movie: 'film',
@@ -118,6 +133,8 @@ export interface LibraryItem {
 	/** Frog's id for the title. */
 	id: number;
 	kind: Kind;
+	/** A light novel: of kind manga, and shown with books. */
+	light_novel?: boolean;
 	name: string;
 	overview: string | null;
 	poster_path: string | null;
@@ -301,7 +318,7 @@ export interface SearchItem {
 	anime?: boolean;
 	/** Where it comes from, as ISO 3166 codes, when the provider said. */
 	countries?: string[];
-	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT. */
+	/** AniList's format: TV, MOVIE, OVA, ONA, SPECIAL, TV_SHORT, MANGA, ONE_SHOT, NOVEL. */
 	format?: string;
 	/** How well it answers a search, on one scale for every source. */
 	rank?: number | null;
@@ -660,6 +677,10 @@ export interface Adaptations {
 	adapted_as: SearchItem[];
 	/** For a film or show: the other films and shows made from its source. */
 	also?: SearchItem[];
+	/** The light novels AniList ties to it, but what it was drawn from. */
+	light_novels?: SearchItem[];
+	/** For a light novel: the manga drawn from it. */
+	manga?: SearchItem[];
 	/** Still being looked up: ask again shortly. */
 	pending?: boolean;
 }
@@ -728,6 +749,16 @@ export interface PersonDetail {
 	credits: PersonCredit[];
 }
 
+/** What an account may do, least first. */
+export type Role = 'user' | 'moderator' | 'admin' | 'owner';
+
+export interface Announcement {
+	id: number;
+	text: string;
+	/** When it comes down by itself; null until someone takes it down. */
+	ends_at: string | null;
+}
+
 export interface AuthStatus {
 	needs_setup: boolean;
 	authenticated: boolean;
@@ -735,8 +766,12 @@ export interface AuthStatus {
 	username: string | null;
 	/** Address of their profile picture, if they have one. */
 	avatar: string | null;
-	role: 'owner' | 'admin' | 'user' | null;
+	role: Role | null;
 	is_admin: boolean;
+	/** A moderator or above: whether Administration has anything for them. */
+	is_moderator?: boolean;
+	/** The line over every page, when an administrator put one up. */
+	announcement?: Announcement | null;
 	tmdb_configured: boolean;
 	region: string;
 	version: string;
@@ -1071,7 +1106,7 @@ export interface ImportSummary {
 export interface Account {
 	id: number;
 	username: string;
-	role: 'owner' | 'admin' | 'user';
+	role: Role;
 	created_at: string;
 	/** Where confirmation and reset emails go; none for an account from before sign-up opened. */
 	email: string | null;
@@ -1278,27 +1313,38 @@ export interface ApiToken {
 export interface AdminUser {
 	id: number;
 	username: string;
-	role: 'owner' | 'admin' | 'user';
+	role: Role;
 	disabled: boolean;
 	created_at: string;
 	titles: number;
 	last_sign_in: string | null;
-	email: string | null;
+	/** Administrators only: a moderator is not sent an address. */
+	email?: string | null;
 	/** Whether their email is confirmed; accounts from before email count, with none. */
-	verified: boolean;
+	verified?: boolean;
+}
+
+/** One thing an administrator or a moderator did (`admin-log.ts` words it). */
+export interface AdminLogLine {
+	id: number;
+	by: string | null;
+	about: string | null;
+	action: string;
+	detail: string | null;
+	at: string;
+}
+
+/** An email domain or a network address no new account may come from. */
+export interface SignUpBlock {
+	id: number;
+	kind: 'domain' | 'address';
+	value: string;
+	created_at: string;
 }
 
 export interface InstanceInfo {
 	version: string;
 	database_bytes: number;
-	/** Where the database's bytes go, each once; they add up to it. */
-	storage: {
-		yours: number;
-		catalogue: number;
-		caches: number;
-		pictures: number;
-		free: number;
-	};
 	accounts: number;
 	/** Every title this Frog has come to know. */
 	titles?: {
@@ -1549,6 +1595,8 @@ export interface SearchAnswer {
 	next_page: number | null;
 	/** A person's whole name was typed, and no title's. */
 	person_first?: boolean;
+	/** The name searched for instead, when nothing answered the words typed. */
+	spelled?: string | null;
 	results: SearchItem[];
 }
 
@@ -1713,32 +1761,6 @@ export interface StatsNarrow {
 	authors?: StatsPerson[];
 }
 
-/** Administration → Database: one table, its rows and size on disk. */
-export interface DbTable {
-	name: string;
-	rows: number;
-	bytes: number | null;
-}
-
-export interface DbColumn {
-	name: string;
-	type: string;
-	primary_key: boolean;
-	/** Kept back by the server: a secret is only whether it is set, a size its bytes. */
-	hidden: 'secret' | 'size' | null;
-}
-
-export type DbCell = string | number | boolean | null | { bytes: number };
-
-export interface DbPage {
-	table: string;
-	columns: DbColumn[];
-	rows: DbCell[][];
-	total: number;
-	page: number;
-	per_page: number;
-}
-
 /** Someone a people picker can offer: for a recommendation, or a watch together. */
 export interface Choosable {
 	id: number;
@@ -1769,7 +1791,8 @@ export type NoticeKind =
 	| 'digest'
 	| 'event'
 	| 'follow'
-	| 'report';
+	| 'report'
+	| 'warning';
 
 /** One line on the Notifications page. */
 export interface Notice {

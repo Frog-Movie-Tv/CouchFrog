@@ -7,7 +7,7 @@
 	import { settings, THEMES, GO_KEYS } from '#lib/settings.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { KIND_LABEL, statusLabel, type LibraryItem, type SearchItem } from '#lib/types';
+	import { kindLabel, statusLabel, type LibraryItem, type SearchItem } from '#lib/types';
 	import { recent, rememberSearch, rememberTitle, type RecentTitle } from '#lib/recent';
 
 	interface Command {
@@ -250,7 +250,7 @@
 		const found: Command[] = remote
 			.filter((r) => !mine.some((m) => sameTitle(m, r)))
 			.map((r) => {
-				const hint = `${KIND_LABEL[r.kind]}${r.year ? ` \u00b7 ${r.year}` : ''}`;
+				const hint = `${kindLabel(r)}${r.year ? ` \u00b7 ${r.year}` : ''}`;
 				const href = titleHref(r);
 				return {
 					id: `r-${titleKey(r)}`,

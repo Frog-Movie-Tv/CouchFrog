@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { session } from '#lib/session.svelte';
 	import { NAME } from '#lib/brand';
 	import { titleKey } from '#lib/titles';
 	import { uniqueBy } from '#lib/unique';
@@ -203,7 +204,7 @@
 				{/if}
 				{#if born}<p class="born faint">{born}</p>{/if}
 
-				{#if all.length}
+				{#if all.length && session.authenticated}
 					<div
 						class="card seen-of"
 						role="img"
@@ -244,9 +245,11 @@
 								onclick={() => (part = part === 'crew' ? null : 'crew')}>Crew</button
 							>
 						{/if}
-						<button class="chip" class:on={seenOnly} onclick={() => (seenOnly = !seenOnly)}>
-							In your library {seenCount}
-						</button>
+						{#if session.authenticated}
+							<button class="chip" class:on={seenOnly} onclick={() => (seenOnly = !seenOnly)}>
+								In your library {seenCount}
+							</button>
+						{/if}
 					</div>
 					<div class="tools">
 						{#if free.length && !selecting}
@@ -280,7 +283,10 @@
 				{:else}
 					<Grid>
 						{#each credits as credit (titleKey(credit.item))}
-							<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
+							<div
+								class="credit"
+								class:seen={!session.authenticated || selecting || credit.item.in_library !== null}
+							>
 								<Poster
 									{...pickable(credit.item)}
 									morph={!selecting}
@@ -308,7 +314,12 @@
 					<div class="appearances">
 						<Rail title="Appearances">
 							{#each appearances as credit (titleKey(credit.item))}
-								<div class="credit" class:seen={selecting || credit.item.in_library !== null}>
+								<div
+									class="credit"
+									class:seen={!session.authenticated ||
+										selecting ||
+										credit.item.in_library !== null}
+								>
 									<Poster
 										{...pickable(credit.item)}
 										morph={!selecting}

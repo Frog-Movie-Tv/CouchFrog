@@ -1317,8 +1317,13 @@ impl LibraryFilter {
             q.push(" AND t.kind IN ").push(shelf.kinds());
         }
         match &self.kind {
+            // A light novel is AniList's manga, and stands with books.
+            Some(kind) if kind == "book" => {
+                q.push(" AND (t.kind = 'book' OR t.light_novel = 1)");
+            }
             Some(kind) => {
-                q.push(" AND t.kind = ").push_bind(kind.clone());
+                q.push(" AND t.light_novel = 0 AND t.kind = ")
+                    .push_bind(kind.clone());
             }
             None if self.shelf.is_none() => {
                 q.push(" AND t.kind NOT IN ('book', 'comic')");
@@ -1719,87 +1724,6 @@ pub async fn empty_library(pool: &SqlitePool, user_id: i64) -> AppResult<Emptied
         watches,
         shelves,
     })
-}
-
-#[cfg(test)]
-mod order_tests {
-    use super::{history_of, order_clause, whole_rating, LibraryEntry};
-
-    #[test]
-    fn a_rating_is_kept_whole_and_on_the_scale() {
-        assert_eq!(whole_rating(87.0), 87.0);
-        assert_eq!(whole_rating(87.4), 87.0);
-        assert_eq!(whole_rating(87.5), 88.0, "8.75 out of 10 reads as 8.8");
-        assert_eq!(whole_rating(120.0), 100.0);
-        assert_eq!(whole_rating(-3.0), 0.0);
-    }
-
-    #[test]
-    fn sort_keys_are_allowlisted() {
-        assert!(order_clause(Some("name"), Some("asc"), 1).contains("t.name"));
-        assert!(order_clause(Some("rating"), None, 1).contains("l.rating"));
-        // Anything unknown falls back to added_at rather than reaching SQL.
-        let injected = order_clause(Some("name; DROP TABLE title"), None, 1);
-        assert!(injected.contains("l.added_at"));
-        assert!(!injected.contains("DROP"));
-    }
-
-    #[test]
-    fn sorting_by_last_watched_only_counts_my_watches() {
-        let clause = order_clause(Some("last_watched"), None, 7);
-        assert!(clause.contains("w.user_id = 7"));
-    }
-
-    fn entry(status: &str, started: Option<&str>, finished: Option<&str>) -> LibraryEntry {
-        LibraryEntry {
-            status: status.into(),
-            rating: None,
-            favourite: false,
-            notes: None,
-            started_at: started.map(str::to_string),
-            finished_at: finished.map(str::to_string),
-            rewatch_count: 0,
-            added_at: String::new(),
-            updated_at: String::new(),
-            notify: true,
-            private: false,
-        }
-    }
-
-    #[test]
-    fn a_history_goes_by_the_watches_and_the_dates_an_import_gave() {
-        let some = |s: &str| Some(s.to_string());
-        // Imported today, watched in 2019: the watches say when.
-        let e = entry(
-            "completed",
-            Some("2026-11-02T20:00:00Z"),
-            Some("2026-11-02T20:00:00Z"),
-        );
-        let h = history_of(
-            &e,
-            &some("2019-03-01T20:00:00Z"),
-            &some("2019-04-10T20:00:00Z"),
-            1,
-        );
-        assert_eq!(h.started.as_deref(), Some("2019-03-01"));
-        assert_eq!(h.finished.as_deref(), Some("2019-04-10"));
-        assert_eq!(h.rewatches, 0);
-
-        // AniList knew the start, and nothing was dated.
-        let e = entry("completed", Some("2018-01-05"), Some("2018-02-01"));
-        let h = history_of(&e, &None, &None, 1);
-        assert_eq!(h.started.as_deref(), Some("2018-01-05"));
-        assert_eq!(h.finished.as_deref(), Some("2018-02-01"));
-
-        // Not finished yet: no end day. Seen twice through: one rewatch.
-        let e = entry("watching", Some("2025-01-01"), None);
-        let h = history_of(&e, &None, &some("2025-02-01T20:00:00Z"), 0);
-        assert_eq!(h.finished, None);
-        assert_eq!(
-            history_of(&entry("completed", None, None), &None, &None, 3).rewatches,
-            2
-        );
-    }
 }
 
 /// (season, episode, my notes, number of watches,
@@ -2250,4 +2174,85 @@ pub fn to_map(rows: Vec<(String, i64)>) -> serde_json::Value {
             .map(|(k, v)| (k, serde_json::json!(v)))
             .collect(),
     )
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::{history_of, order_clause, whole_rating, LibraryEntry};
+
+    #[test]
+    fn a_rating_is_kept_whole_and_on_the_scale() {
+        assert_eq!(whole_rating(87.0), 87.0);
+        assert_eq!(whole_rating(87.4), 87.0);
+        assert_eq!(whole_rating(87.5), 88.0, "8.75 out of 10 reads as 8.8");
+        assert_eq!(whole_rating(120.0), 100.0);
+        assert_eq!(whole_rating(-3.0), 0.0);
+    }
+
+    #[test]
+    fn sort_keys_are_allowlisted() {
+        assert!(order_clause(Some("name"), Some("asc"), 1).contains("t.name"));
+        assert!(order_clause(Some("rating"), None, 1).contains("l.rating"));
+        // Anything unknown falls back to added_at rather than reaching SQL.
+        let injected = order_clause(Some("name; DROP TABLE title"), None, 1);
+        assert!(injected.contains("l.added_at"));
+        assert!(!injected.contains("DROP"));
+    }
+
+    #[test]
+    fn sorting_by_last_watched_only_counts_my_watches() {
+        let clause = order_clause(Some("last_watched"), None, 7);
+        assert!(clause.contains("w.user_id = 7"));
+    }
+
+    fn entry(status: &str, started: Option<&str>, finished: Option<&str>) -> LibraryEntry {
+        LibraryEntry {
+            status: status.into(),
+            rating: None,
+            favourite: false,
+            notes: None,
+            started_at: started.map(str::to_string),
+            finished_at: finished.map(str::to_string),
+            rewatch_count: 0,
+            added_at: String::new(),
+            updated_at: String::new(),
+            notify: true,
+            private: false,
+        }
+    }
+
+    #[test]
+    fn a_history_goes_by_the_watches_and_the_dates_an_import_gave() {
+        let some = |s: &str| Some(s.to_string());
+        // Imported today, watched in 2019: the watches say when.
+        let e = entry(
+            "completed",
+            Some("2026-11-02T20:00:00Z"),
+            Some("2026-11-02T20:00:00Z"),
+        );
+        let h = history_of(
+            &e,
+            &some("2019-03-01T20:00:00Z"),
+            &some("2019-04-10T20:00:00Z"),
+            1,
+        );
+        assert_eq!(h.started.as_deref(), Some("2019-03-01"));
+        assert_eq!(h.finished.as_deref(), Some("2019-04-10"));
+        assert_eq!(h.rewatches, 0);
+
+        // AniList knew the start, and nothing was dated.
+        let e = entry("completed", Some("2018-01-05"), Some("2018-02-01"));
+        let h = history_of(&e, &None, &None, 1);
+        assert_eq!(h.started.as_deref(), Some("2018-01-05"));
+        assert_eq!(h.finished.as_deref(), Some("2018-02-01"));
+
+        // Not finished yet: no end day. Seen twice through: one rewatch.
+        let e = entry("watching", Some("2025-01-01"), None);
+        let h = history_of(&e, &None, &some("2025-02-01T20:00:00Z"), 0);
+        assert_eq!(h.finished, None);
+        assert_eq!(
+            history_of(&entry("completed", None, None), &None, &None, 3).rewatches,
+            2
+        );
+    }
 }

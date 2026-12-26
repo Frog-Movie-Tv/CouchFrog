@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { pageTitle } from '#lib/brand';
-	import { api, ApiError } from '#lib/api';
+	import { api, ApiError, type Report } from '#lib/api';
+	import AdminAnnouncement from '#lib/components/AdminAnnouncement.svelte';
+	import AdminBlocks from '#lib/components/AdminBlocks.svelte';
 	import AdminEmail from '#lib/components/AdminEmail.svelte';
+	import AdminLog from '#lib/components/AdminLog.svelte';
 	import AdminReports from '#lib/components/AdminReports.svelte';
+	import AdminWarn from '#lib/components/AdminWarn.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PhoneHead from '#lib/components/PhoneHead.svelte';
@@ -10,26 +14,49 @@
 	import { showFrom, type MenuEntry } from '#lib/menu.svelte';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { relativeDate, fileSize } from '#lib/format';
-	import type { AdminUser, InstanceInfo, ServerStatus } from '#lib/types';
+	import { fileSize, prettyDate, relativeDate } from '#lib/format';
+	import type { AdminUser, InstanceInfo, Role, ServerStatus } from '#lib/types';
 
-	/** A phone shows one part at a time; a computer shows all three. */
-	let tab = $state<'people' | 'reports' | 'server'>('people');
+	/**
+	 * A phone shows one part at a time; a computer shows every one. A
+	 * moderator has the first two.
+	 */
+	const PARTS = [
+		['people', 'People'],
+		['reports', 'Reports'],
+		['site', 'Site'],
+		['server', 'Server'],
+		['log', 'Log']
+	] as const;
+	/** Who may open this page at all; the server decides, and says the same. */
+	const ALLOWED: string[] = ['moderator', 'admin', 'owner'];
+	let tab = $state<(typeof PARTS)[number][0]>('people');
+	/** Goes up when something was done here, so the log reads itself again. */
+	let done = $state(0);
 	/** Reports nobody has handled yet; null until they are read. */
 	let openReports = $state<number | null>(null);
-	let denied = $state(false);
+	/** Not for this account: known at once, so nothing is asked for it. */
+	let denied = $state(session.ready && !ALLOWED.includes(session.status?.role ?? 'user'));
 	/** Who to find: a name or an email, matched on the server. */
 	let find = $state('');
 
-	const owner = $derived(session.status?.role === 'owner');
+	const role = $derived(session.status?.role ?? 'user');
+	const owner = $derived(role === 'owner');
+	const admin = $derived(session.status?.is_admin === true);
+	const parts = $derived(admin ? PARTS : PARTS.slice(0, 2));
+	/** What the page is for, in its own line. */
+	const sub = $derived(
+		admin ? 'This instance, and who can reach it.' : 'Reports, and the people they are about.'
+	);
 
 	let users = $state<AdminUser[]>([]);
 	let instance = $state<InstanceInfo | null>(null);
 	let server = $state<ServerStatus | null>(null);
 
-	const ROLE: Record<AdminUser['role'], string> = {
+	const ROLE: Record<Role, string> = {
 		owner: 'Owner',
 		admin: 'Administrator',
+		moderator: 'Moderator',
 		user: 'Member'
 	};
 
@@ -37,13 +64,23 @@
 		try {
 			[users, instance, server] = await Promise.all([
 				api.adminUsers(find.trim()).then((r) => r.users),
-				api.instance(),
-				api.server()
+				admin ? api.instance() : null,
+				admin ? api.server() : null
 			]);
 			denied = false;
 		} catch (e) {
 			denied = e instanceof ApiError && e.status === 403;
 			if (!denied) toasts.error(e);
+		}
+	}
+
+	/** Read the list again, and the log, after something was done to someone. */
+	async function changed() {
+		done++;
+		try {
+			users = (await api.adminUsers(find.trim())).users;
+		} catch (e) {
+			toasts.error(e);
 		}
 	}
 
@@ -60,20 +97,63 @@
 		}, 250);
 	}
 
+	/** Whoever can be acted on: a row of the list, or whom a report names. */
+	type Person = Pick<AdminUser, 'id' | 'username' | 'role' | 'disabled'>;
+	/** Told once something was done, and with false when it was taken back. */
+	type Done = (stands: boolean) => void;
+
 	/** Their name, bio and pictures go; what they track stays. */
-	async function clearProfile(user: AdminUser) {
+	async function clearProfile(person: Person, then?: Done) {
 		try {
-			await api.clearProfile(user.id);
-			toasts.push(`${user.username}'s profile is cleared`);
+			await api.clearProfile(person.id);
+			toasts.push(`${person.username}'s profile is cleared`);
+			then?.(true);
+			done++;
 		} catch (e) {
 			toasts.error(e);
 		}
 	}
 
-	/** Whether this administrator may change that account at all. */
-	function manageable(user: AdminUser): boolean {
-		if (user.username === session.status?.username || user.role === 'owner') return false;
-		return owner || user.role === 'user';
+	const RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2, owner: 3 };
+
+	/** Whether that account may be acted on from here, as the server decides it. */
+	function manageable(person: Person): boolean {
+		if (person.username === session.status?.username || person.role === 'owner') return false;
+		return RANK[person.role] < RANK[role];
+	}
+
+	/** Who is being warned, and what to do once it is sent. */
+	let warning = $state<{ person: Person; then?: Done } | null>(null);
+	let warnOpen = $state(false);
+
+	/** What a moderator may do about someone, in the list and on a report. */
+	function moderation(person: Person, then?: Done): MenuEntry[] {
+		return [
+			{
+				label: 'Warn',
+				icon: 'shield',
+				run: () => {
+					warning = { person, then };
+					warnOpen = true;
+				}
+			},
+			{ label: 'Clear profile', icon: 'user', run: () => clearProfile(person, then) },
+			{
+				label: person.disabled ? 'Switch on' : 'Switch off',
+				icon: person.disabled ? 'eye' : 'eye-off',
+				run: () => setDisabled(person, !person.disabled, then)
+			}
+		];
+	}
+
+	function onReport(report: Report, then: Done): MenuEntry[] {
+		const person: Person = {
+			id: report.about_id,
+			username: report.about,
+			role: report.about_role,
+			disabled: report.about_disabled
+		};
+		return manageable(person) ? moderation(person, then) : [];
 	}
 
 	/** An owner sets anyone's role but their own, another owner's included. */
@@ -81,34 +161,38 @@
 		return owner && user.username !== session.status?.username;
 	}
 
-	async function setRole(user: AdminUser, role: 'owner' | 'admin' | 'user') {
+	const NOW: Record<Role, string> = {
+		owner: 'an owner',
+		admin: 'an administrator',
+		moderator: 'a moderator',
+		user: 'a member'
+	};
+
+	async function setRole(user: AdminUser, to: Role) {
 		try {
-			const r = await api.updateUser(user.id, { role });
+			const r = await api.updateUser(user.id, { role: to });
 			user.role = r.role;
-			toasts.push(
-				role === 'owner'
-					? `${user.username} is an owner`
-					: role === 'admin'
-						? `${user.username} is an administrator`
-						: `${user.username} is a member`
-			);
+			toasts.push(`${user.username} is ${NOW[to]}`);
+			done++;
 		} catch (e) {
 			toasts.error(e);
 		}
 	}
 
-	async function setDisabled(user: AdminUser, disabled: boolean) {
+	async function setDisabled(person: Person, disabled: boolean, then?: Done) {
 		try {
-			const r = await api.updateUser(user.id, { disabled });
-			user.disabled = r.disabled;
+			await api.updateUser(person.id, { disabled });
 			if (disabled) {
-				toasts.undoable(`${user.username} is switched off`, async () => {
-					const back = await api.updateUser(user.id, { disabled: false });
-					user.disabled = back.disabled;
+				toasts.undoable(`${person.username} is switched off`, async () => {
+					await api.updateUser(person.id, { disabled: false });
+					then?.(false);
+					await changed();
 				});
 			} else {
-				toasts.push(`${user.username} can sign in again`);
+				toasts.push(`${person.username} can sign in again`);
 			}
+			then?.(true);
+			await changed();
 		} catch (e) {
 			toasts.error(e);
 		}
@@ -131,6 +215,7 @@
 		const timer = setTimeout(async () => {
 			try {
 				await api.deleteUser(user.id);
+				done++;
 			} catch (e) {
 				toasts.error(e);
 				await loadPeople();
@@ -152,6 +237,7 @@
 		try {
 			const r = await api.sendUserReset(user.id);
 			toasts.push(`A reset link is on its way to ${r.email}`);
+			done++;
 		} catch (e) {
 			toasts.error(e);
 		}
@@ -160,7 +246,7 @@
 	const size = fileSize;
 
 	$effect(() => {
-		void loadPeople();
+		if (!denied) void loadPeople();
 	});
 
 	/** Everything that can be done to one account, behind its one button. */
@@ -170,26 +256,27 @@
 			{
 				title: user.username,
 				items: () => {
-					const items: MenuEntry[] = [
-						{
+					const items: MenuEntry[] = [];
+					if (admin) {
+						items.push({
 							label: 'Badges',
 							icon: 'sparkle',
 							run: () => void goto(`/admin/badges?person=${user.id}`)
-						}
-					];
+						});
+					}
 					if (roleSettable(user)) {
 						items.push({
 							label: 'Role',
 							icon: 'crown',
 							children: () =>
-								(['user', 'admin', 'owner'] as const).map((r) => ({
+								(['user', 'moderator', 'admin', 'owner'] as const).map((r) => ({
 									label: ROLE[r],
 									checked: user.role === r,
 									run: () => setRole(user, r)
 								}))
 						});
 					}
-					if (manageable(user)) {
+					if (admin && manageable(user)) {
 						items.push('rule');
 						items.push({
 							label: user.email ? 'Change email' : 'Add email',
@@ -208,17 +295,12 @@
 								run: () => sendReset(user)
 							});
 						}
-						items.push('rule');
-						items.push({
-							label: 'Clear profile',
-							icon: 'user',
-							run: () => clearProfile(user)
-						});
-						items.push({
-							label: user.disabled ? 'Switch on' : 'Switch off',
-							icon: user.disabled ? 'eye' : 'eye-off',
-							run: () => setDisabled(user, !user.disabled)
-						});
+					}
+					if (manageable(user)) {
+						if (items.length) items.push('rule');
+						items.push(...moderation(user));
+					}
+					if (admin && manageable(user)) {
 						items.push('rule', {
 							label: 'Delete',
 							icon: 'trash',
@@ -239,6 +321,14 @@
 </svelte:head>
 
 <AdminEmail user={emailFor} bind:open={emailOpen} />
+<AdminWarn
+	person={warning?.person ?? null}
+	bind:open={warnOpen}
+	onsent={() => {
+		warning?.then?.(true);
+		done++;
+	}}
+/>
 
 <div class="page">
 	<PhoneHead title="Administration" back="/" />
@@ -247,27 +337,30 @@
 		<header class="page-head">
 			<div>
 				<h1>Administration</h1>
-				<p class="sub">This instance, and who can reach it.</p>
+				<p class="sub">{sub}</p>
 			</div>
 		</header>
 		<Empty
 			art="none"
-			title="This page is for administrators"
+			title="This page is for moderators"
 			hint="Ask whoever runs this instance if you need it."
 		/>
 	{:else}
-		<div class="layout" data-tab={tab}>
+		<div class="layout" class:alone={!admin} data-tab={tab}>
 			<div class="main">
 				<header class="page-head">
 					<div>
 						<h1>Administration</h1>
-						<p class="sub">This instance, and who can reach it.</p>
+						<p class="sub">{sub}</p>
 					</div>
+					{#if admin}
+						<div class="actions"><a class="btn" href="/admin/badges">Badges</a></div>
+					{/if}
 				</header>
 
 				<!-- Only a phone draws these: a computer shows every part at once. -->
 				<div class="tabs" role="tablist" aria-label="Administration">
-					{#each [['people', 'People'], ['reports', 'Reports'], ['server', 'Server']] as const as [id, name] (id)}
+					{#each parts as [id, name] (id)}
 						<button
 							class="chip"
 							class:on={tab === id}
@@ -310,8 +403,13 @@
 								<span class="role" data-role={user.role}>
 									{ROLE[user.role]}
 									{#if user.disabled}<span class="flag">Switched off</span>{/if}
-									{#if !user.email}<span class="flag">No email</span>
-									{:else if !user.verified}<span class="flag">Email not confirmed</span>{/if}
+									{#if admin && !user.email}<span class="flag">No email</span>
+									{:else if admin && !user.verified}<span class="flag">Email not confirmed</span
+										>{/if}
+								</span>
+								<span class="joined">
+									{prettyDate(user.created_at)}
+									<span class="faint small">joined</span>
 								</span>
 								<span class="when">
 									{when}
@@ -319,14 +417,16 @@
 										{user.titles === 1 ? '1 title' : `${user.titles.toLocaleString()} titles`}
 									</span>
 								</span>
-								<button
-									class="btn ghost icon-only"
-									aria-label="Options for {user.username}"
-									aria-haspopup="menu"
-									onclick={(e) => personMenu(user, e)}
-								>
-									<Icon name="more" size={18} />
-								</button>
+								{#if admin || manageable(user)}
+									<button
+										class="btn ghost icon-only"
+										aria-label="Options for {user.username}"
+										aria-haspopup="menu"
+										onclick={(e) => personMenu(user, e)}
+									>
+										<Icon name="more" size={18} />
+									</button>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -338,98 +438,113 @@
 						{#if openReports !== null}
 							<span class="count">{openReports ? `${openReports} open` : 'Nothing open'}</span>
 						{/if}
-						<div class="actions">
-							<a class="btn" href="/admin/badges">Badges</a>
-							<a class="btn" href="/admin/database">Database</a>
-						</div>
 					</div>
-					<AdminReports onopen={(n) => (openReports = n)} />
+					<AdminReports
+						onopen={(n) => (openReports = n)}
+						actions={onReport}
+						onchange={() => done++}
+					/>
 				</section>
+
+				{#if admin}
+					<section class="block" data-in="log">
+						<div class="block-head">
+							<h2>Log</h2>
+							<span class="count">What administrators and moderators did, for 180 days</span>
+						</div>
+						<AdminLog version={done} />
+					</section>
+				{/if}
 			</div>
 
-			<div class="side">
-				<section class="panel card" data-in="people">
-					<h2>This instance</h2>
-					<dl class="facts">
-						<div>
-							<dt>Version</dt>
-							<dd>{session.status?.version ?? '—'}</dd>
-						</div>
-						<div>
-							<dt>Accounts</dt>
-							<dd>{instance?.accounts ?? '—'}</dd>
-						</div>
-						<div>
-							<dt>Titles kept</dt>
-							<dd>{instance?.titles?.all.toLocaleString() ?? '—'}</dd>
-						</div>
-						{#if instance?.titles}
-							{@const known = instance.titles}
-							{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0], ['Comics', known.comics ?? 0]] as [name, n] (name)}
-								<div class="part">
-									<dt>{name}</dt>
-									<dd>{Number(n).toLocaleString()}</dd>
-								</div>
-							{/each}
-						{/if}
-						<div>
-							<dt>Database</dt>
-							<dd>{instance ? size(instance.database_bytes) : '—'}</dd>
-						</div>
-						{#if instance}
-							{@const st = instance.storage}
-							{#each [['Libraries and history', st.yours], ['Titles and episodes', st.catalogue], ['Kept from TMDB and others', st.caches], ['Pictures kept', st.pictures], ['Free space', st.free]] as [name, n] (name)}
-								<div class="part">
-									<dt>{name}</dt>
-									<dd>{size(Number(n))}</dd>
-								</div>
-							{/each}
-						{/if}
-						<div>
-							<dt>Updates</dt>
-							<dd><a href="/settings#this-instance">Check in Settings</a></dd>
-						</div>
-					</dl>
-				</section>
+			{#if admin}
+				<div class="side">
+					<section class="panel card" data-in="site">
+						<h2>Announcement</h2>
+						<AdminAnnouncement onchange={() => done++} />
+					</section>
 
-				<section class="panel card" id="server" data-in="server">
-					<h2>Server</h2>
-					<!-- One row an event: whether it went well, what it was and why,
+					<section class="panel card" data-in="site">
+						<h2>Blocked sign-ups</h2>
+						<AdminBlocks onchange={() => done++} />
+					</section>
+
+					<section class="panel card" data-in="people">
+						<h2>This instance</h2>
+						<dl class="facts">
+							<div>
+								<dt>Version</dt>
+								<dd>{session.status?.version ?? '—'}</dd>
+							</div>
+							<div>
+								<dt>Accounts</dt>
+								<dd>{instance?.accounts ?? '—'}</dd>
+							</div>
+							<div>
+								<dt>Titles kept</dt>
+								<dd>{instance?.titles?.all.toLocaleString() ?? '—'}</dd>
+							</div>
+							{#if instance?.titles}
+								{@const known = instance.titles}
+								{#each [['Films', known.films], ['Shows', known.shows], ['Manga', known.manga ?? 0], ['Books', known.books ?? 0], ['Comics', known.comics ?? 0]] as [name, n] (name)}
+									<div class="part">
+										<dt>{name}</dt>
+										<dd>{Number(n).toLocaleString()}</dd>
+									</div>
+								{/each}
+							{/if}
+							<div>
+								<dt>Database size</dt>
+								<dd>{instance ? size(instance.database_bytes) : '—'}</dd>
+							</div>
+							<div>
+								<dt>Updates</dt>
+								<dd><a href="/settings#this-instance">Check in Settings</a></dd>
+							</div>
+						</dl>
+					</section>
+
+					<section class="panel card" id="server" data-in="server">
+						<h2>Server</h2>
+						<!-- One row an event: whether it went well, what it was and why,
 					     and when, each in its own place so nothing wraps under the icon. -->
-					<ul class="events">
-						{#if server?.backup}
-							{@render eventRow('Last backup', server.backup)}
-						{:else if instance?.last_backup}
-							{@render eventRow('Last backup', {
-								ok: true,
-								reason: instance.last_backup.pushed
-									? 'Kept on the server and copied away'
-									: 'Kept on the server only',
-								at: instance.last_backup.at
-							})}
-						{:else}
-							{@render eventRow('Last backup', null)}
-						{/if}
-						{@render eventRow('Last update', server?.update ?? null)}
-						{#if server?.rollback}
-							{@render eventRow(
-								server.rollback.kind === 'restore' ? 'Last restore' : 'Last rollback',
-								server.rollback
-							)}
-						{/if}
-						{#if server?.scripts_current !== null && server?.scripts_current !== undefined}
-							{@render eventRow('Scripts', {
-								ok: server.scripts_current,
-								reason: server.scripts_current
-									? 'Up to date'
-									: 'Older than this version: run install.sh again on the server',
-								at: null
-							})}
-						{/if}
-					</ul>
-					<p class="faint small note">Administrators get a notification when one of these fails.</p>
-				</section>
-			</div>
+						<ul class="events">
+							{#if server?.backup}
+								{@render eventRow('Last backup', server.backup)}
+							{:else if instance?.last_backup}
+								{@render eventRow('Last backup', {
+									ok: true,
+									reason: instance.last_backup.pushed
+										? 'Kept on the server and copied away'
+										: 'Kept on the server only',
+									at: instance.last_backup.at
+								})}
+							{:else}
+								{@render eventRow('Last backup', null)}
+							{/if}
+							{@render eventRow('Last update', server?.update ?? null)}
+							{#if server?.rollback}
+								{@render eventRow(
+									server.rollback.kind === 'restore' ? 'Last restore' : 'Last rollback',
+									server.rollback
+								)}
+							{/if}
+							{#if server?.scripts_current !== null && server?.scripts_current !== undefined}
+								{@render eventRow('Scripts', {
+									ok: server.scripts_current,
+									reason: server.scripts_current
+										? 'Up to date'
+										: 'Older than this version: run install.sh again on the server',
+									at: null
+								})}
+							{/if}
+						</ul>
+						<p class="faint small note">
+							Administrators get a notification when one of these fails.
+						</p>
+					</section>
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -454,6 +569,11 @@
 		grid-template-columns: minmax(0, 1fr) 420px;
 		gap: 0 40px;
 		align-items: start;
+	}
+
+	/* A moderator has no right column. */
+	.layout.alone {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.main {
@@ -523,12 +643,6 @@
 		font-size: 0.8125rem;
 	}
 
-	.block-head .actions {
-		display: flex;
-		gap: 10px;
-		margin-left: auto;
-	}
-
 	.users {
 		list-style: none;
 		margin: 0;
@@ -542,7 +656,7 @@
 
 	.users li {
 		display: grid;
-		grid-template-columns: 36px minmax(0, 1fr) 116px 90px 36px;
+		grid-template-columns: 36px minmax(0, 1fr) 116px 100px 90px 36px;
 		align-items: center;
 		gap: 12px;
 		min-height: 54px;
@@ -582,7 +696,8 @@
 	}
 
 	.who .faint,
-	.when .faint {
+	.when .faint,
+	.joined .faint {
 		font-size: 0.75rem;
 		line-height: 1.3;
 	}
@@ -598,6 +713,7 @@
 	}
 
 	.role,
+	.joined,
 	.when {
 		display: flex;
 		flex-direction: column;
@@ -756,6 +872,7 @@
 
 	/* A phone: the page's own name is in PhoneHead, and one part shows at a time. */
 	@media (max-width: 760px) {
+		.page > .page-head,
 		.main .page-head {
 			display: none;
 		}
@@ -771,11 +888,21 @@
 		.tabs {
 			display: flex;
 			gap: 8px;
+			overflow-x: auto;
+			margin: 0 calc(var(--page-pad) * -1);
+			padding: 0 var(--page-pad);
+			scrollbar-width: none;
 		}
 
-		.layout[data-tab='people'] :is([data-in='reports'], [data-in='server']),
-		.layout[data-tab='reports'] :is([data-in='people'], [data-in='server']),
-		.layout[data-tab='server'] :is([data-in='people'], [data-in='reports']) {
+		.tabs .chip {
+			flex: none;
+		}
+
+		.layout[data-tab='people'] [data-in]:not([data-in='people']),
+		.layout[data-tab='reports'] [data-in]:not([data-in='reports']),
+		.layout[data-tab='site'] [data-in]:not([data-in='site']),
+		.layout[data-tab='server'] [data-in]:not([data-in='server']),
+		.layout[data-tab='log'] [data-in]:not([data-in='log']) {
 			display: none;
 		}
 
@@ -786,10 +913,6 @@
 
 		.find {
 			width: 100%;
-			margin-left: 0;
-		}
-
-		.block-head .actions {
 			margin-left: 0;
 		}
 
@@ -812,6 +935,7 @@
 		}
 
 		.role,
+		.joined,
 		.when {
 			display: none;
 		}

@@ -517,6 +517,73 @@ fn with_the_unread(data: &Value) -> Value {
     data
 }
 
+/// Whether a series is numbered by issue: Hardcover's "Watchmen" holds the
+/// twelve issues at their numbers, and the book of them all at 1 ("1-12").
+fn by_issue(series: &Value) -> bool {
+    let (mut places, mut issues) = (Vec::new(), Vec::new());
+    for entry in series["books"].as_array().into_iter().flatten() {
+        let (Some(place), Some(name)) =
+            (entry["position"].as_f64(), entry["book"]["title"].as_str())
+        else {
+            continue;
+        };
+        if !places.contains(&place) {
+            places.push(place);
+        }
+        if crate::hardcover::forms::issue_named(name) && !issues.contains(&place) {
+            issues.push(place);
+        }
+    }
+    issues.len() > 1 && issues.len() * 2 >= places.len()
+}
+
+/// The answer without single issues, which are no volumes. A series numbered
+/// by issue keeps its collected books, each after the issues of the one
+/// before it, counted from 1. Pure.
+fn without_issues(data: &Value, comic: &Manga) -> Value {
+    let mut data = data.clone();
+    for series in data["series"].as_array_mut().into_iter().flatten() {
+        let numbered = by_issue(series);
+        let Some(entries) = series["books"].as_array_mut() else {
+            continue;
+        };
+        if !numbered {
+            entries.retain(|e| {
+                let name = e["book"]["title"].as_str().unwrap_or("");
+                !crate::hardcover::forms::issue_named(name)
+            });
+            continue;
+        }
+        let holds = |e: &Value| issues_in(e["details"].as_str()?, comic, true);
+        entries.retain(|e| holds(e).is_some());
+        let kept: Vec<Value> = crate::hardcover::one_per_place(&series["books"])
+            .into_iter()
+            .map(|(_, entry)| entry.clone())
+            .collect();
+        let mut reached = 0;
+        let mut volumes = Vec::new();
+        for mut entry in kept {
+            let Some((_, last)) = holds(&entry).filter(|r| r.0 > reached) else {
+                continue;
+            };
+            reached = last;
+            entry["position"] = (volumes.len() + 1).into();
+            entry["details"] = Value::Null;
+            entry["compilation"] = false.into();
+            volumes.push(entry);
+        }
+        series["books"] = volumes.into();
+    }
+    data
+}
+
+/// Whether a set only lists the comic's issues again: as many books as there
+/// are issues, and none said to hold several. Pure.
+fn repeats_the_issues(set: &Set, issues: &Issues) -> bool {
+    let places = set.books.iter().filter_map(Book::whole_place).count() as i64;
+    issues.last > 1 && places >= issues.last && set.books.iter().all(|b| b.chapters.is_none())
+}
+
 /// The sets in Hardcover's answer, holes and all. Pure.
 fn from_answer(
     data: &Value,
@@ -533,14 +600,16 @@ fn from_answer(
             .find(|s| s["id"].as_i64() == Some(id))
     };
     let singles = singles.and_then(series);
-    let mut out = sets(&with_the_unread(data), chosen);
+    let mut out = sets(&without_issues(&with_the_unread(data), comic), chosen);
     for set in &mut out {
         // Hardcover dates a volume nobody has announced yet 2100.
         set.books
             .retain(|b| b.position >= 1.0 && b.year.is_none_or(|y| y <= until));
         if let Some(from) = series(set.edition) {
             for book in &mut set.books {
-                book.chapters = said_of(book, from, singles, comic);
+                // A series numbered by issue says itself what each book holds.
+                let listed = if by_issue(from) { Some(from) } else { singles };
+                book.chapters = said_of(book, from, listed, comic);
             }
         }
         let own = matches!(
@@ -844,6 +913,7 @@ pub(super) async fn of(
     let issues = Issues::of(listed["issues"].as_array().unwrap_or(&none));
     overlay(&mut sets, &row.name, &collected, &issues);
     let over = row.tmdb_status.as_deref() == Some("Ended");
+    sets.retain(|set| !repeats_the_issues(set, &issues));
     mark(&mut sets, &issues, over);
     Ok((sets, books.pending || reading))
 }
@@ -857,6 +927,7 @@ mod tests {
         Manga {
             names: vec![name.into()],
             authors: authors.iter().map(|a| a.to_string()).collect(),
+            novel: false,
         }
     }
 
@@ -889,6 +960,38 @@ mod tests {
             from_answer(&data, chosen, Some(singles), comic, None, 2027),
             &comic.names[0],
         )
+    }
+
+    #[test]
+    fn single_issues_are_no_volumes() {
+        let entry = |id: i64, place: i64, details: &str, title: &str, readers: i64| {
+            json!({ "position": place, "details": details,
+                "compilation": details.contains('-'),
+                "book": { "id": id, "title": title, "users_count": readers,
+                    "cached_image": { "url": "https://assets.hardcover.app/edition/1/a.jpg" } } })
+        };
+        let mut books = vec![
+            entry(1, 1, "1-12", "Watchmen", 4024),
+            entry(2, 1, "1-12", "Watchmen Companion", 6),
+        ];
+        for n in 1..=12 {
+            books.push(entry(
+                100 + n,
+                n,
+                &n.to_string(),
+                &format!("Watchmen #{n}"),
+                30,
+            ));
+        }
+        let data = json!({ "series": [{ "id": 5453, "name": "Watchmen",
+            "author": { "name": "Alan Moore" }, "books": books }] });
+        let watchmen = comic("Watchmen", &["Alan Moore"]);
+        let mut out = from_answer(&data, &[5453], None, &watchmen, Some(1986), 2027);
+        mark(&mut out, &run(12), true);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].books[0].name, "Watchmen");
+        assert_eq!(held(&out[0]), vec![(1, Some((1, 12)))]);
+        assert!(out[0].ticks);
     }
 
     fn held(set: &Set) -> Vec<(i64, Option<Range>)> {

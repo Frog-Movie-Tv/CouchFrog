@@ -110,7 +110,7 @@ type TokenRow = (i64, i64, String, String, i64);
 /// token, and for a switched-off account, which has to stop at once.
 pub async fn identify(pool: &SqlitePool, raw: &str) -> AppResult<Option<(i64, Identity)>> {
     let row: Option<TokenRow> = sqlx::query_as(
-        "SELECT t.id, u.id, u.username, u.role, u.disabled
+        "SELECT t.id, u.id, u.username, u.standing, u.disabled
            FROM api_token t JOIN app_user u ON u.id = t.user_id
           WHERE t.token_hash = ?",
     )

@@ -6,7 +6,7 @@
 	 */
 	import { NAME } from '#lib/brand';
 	import { api, ApiError } from '#lib/api';
-	import { nameLimit } from '#lib/names';
+	import { nameFits, nameLimit } from '#lib/names';
 	import { session } from '#lib/session.svelte';
 	import { toasts } from '#lib/toast.svelte';
 	import Icon from './Icon.svelte';
@@ -155,6 +155,11 @@
 					spellcheck="false"
 					maxlength={choosing ? nameLimit(username) : undefined}
 				/>
+				{#if choosing}
+					<small class="faint" class:wrong={!!username && !nameFits(username)}>
+						2 to 20 letters and numbers, with . _ or - and no spaces.
+					</small>
+				{/if}
 			</label>
 		{/if}
 
@@ -261,7 +266,9 @@
 	{:else if mode === 'up'}
 		<p class="faint small">
 			{#if session.status?.mail}We send one link to confirm the address.{/if}
-			By creating an account you agree to the <a href="/terms">Terms</a> and the
+			You choose who sees your profile next. By creating an account you agree to the
+			<a href="/terms">Terms</a>
+			and the
 			<a href="/privacy">Privacy policy</a>.
 		</p>
 	{/if}
@@ -306,6 +313,10 @@
 
 	.auth .input:focus {
 		border-color: color-mix(in srgb, var(--accent) 80%, transparent);
+	}
+
+	.wrong {
+		color: var(--bad);
 	}
 
 	.auth .input::placeholder {

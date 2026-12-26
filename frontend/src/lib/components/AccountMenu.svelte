@@ -43,8 +43,8 @@
 		{ href: '/import', label: 'Import' },
 		{ href: '/whats-new', label: "What's new" },
 		{ href: '/about', label: 'About' },
-		// Only an administrator can do anything there, so only they see it.
-		...(session.status?.is_admin ? [{ href: '/admin', label: 'Administration' }] : [])
+		// Only moderators and up can do anything there, so only they see it.
+		...(session.status?.is_moderator ? [{ href: '/admin', label: 'Administration' }] : [])
 	]);
 
 	/** The row of the page that is open: exactly it, or a page under it. */

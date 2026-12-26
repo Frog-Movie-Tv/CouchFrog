@@ -490,9 +490,8 @@
 									<a class="btn large" href={titleHref(item)}>View show</a>
 								{:else}
 									<a class="btn primary large" href={titleHref(item)}>
-										<Icon name="play" size={16} filled />
 										{fresh
-											? 'Start watching'
+											? 'Open'
 											: byPage(item)
 												? 'Continue reading'
 												: isReading(item.kind)

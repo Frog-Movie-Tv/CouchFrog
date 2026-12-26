@@ -231,12 +231,24 @@
 	/** Its moment, or when its streamer usually puts episodes out. */
 	const placedAt = (item: AiringItem) => item.air_at ?? item.usual_at;
 
+	/** Today's shows that are out already: folded under a line, so the page
+	 *  opens on what is still to come. All of them out leaves nothing to
+	 *  open on, and then they are the day. */
+	const earlier = $derived(
+		shown && shown.date === week?.today
+			? shownItems.filter((i) => i.kind === 'tv' && !!i.air_at && Date.parse(i.air_at) <= now)
+			: []
+	);
+	const foldsEarlier = $derived(earlier.length > 0 && earlier.length < shownItems.length);
+	let showEarlier = $state(false);
+
 	/** The day's shows by part of the day, each timed part in time order (the
 	 *  most watched first at the same minute), time TBA and films most
 	 *  watched first. A streamer's usual hour places a show without a time. */
 	const parts = $derived.by(() => {
 		const out = PARTS.map((name) => ({ name, items: [] as AiringItem[] }));
 		for (const item of shownItems) {
+			if (foldsEarlier && !showEarlier && earlier.includes(item)) continue;
 			if (item.kind === 'movie') {
 				out[5].items.push(item);
 				continue;
@@ -442,6 +454,17 @@
 		<div class="list" class:stale={loading} aria-busy={loading}>
 			{#if !shownItems.length}
 				<p class="nothing faint">Nothing on this day.</p>
+			{/if}
+			{#if foldsEarlier}
+				<button
+					class="btn small earlier"
+					aria-expanded={showEarlier}
+					onclick={() => (showEarlier = !showEarlier)}
+				>
+					<Icon name={showEarlier ? 'chevron-up' : 'chevron-down'} size={16} />
+					{showEarlier ? 'Hide' : 'Show'}
+					{earlier.length} aired earlier today
+				</button>
 			{/if}
 			{#each parts as part (part.name)}
 				<section aria-label={part.name}>

@@ -6104,13 +6104,32 @@ async fn administrators_manage_accounts_within_their_rank() {
     assert_eq!(code, StatusCode::OK, "{body}");
     assert_eq!(body["accounts"], json!(3));
     assert!(body["database_bytes"].as_i64().unwrap() > 0);
-    // Each byte of the file in one part, and the parts add up to it.
-    let parts: i64 = ["yours", "catalogue", "caches", "pictures", "free"]
-        .iter()
-        .map(|k| body["storage"][k].as_i64().unwrap())
-        .sum();
-    assert_eq!(parts, body["database_bytes"].as_i64().unwrap(), "{body}");
     assert_eq!(body["last_backup"], Value::Null, "no backup script here");
+}
+
+/// Nobody reads the database through the app, whatever their role.
+#[tokio::test]
+async fn the_database_cannot_be_read_from_administration() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    for path in ["/api/admin/db/tables", "/api/admin/db/tables/app_user"] {
+        let (code, _) = h.get(path, Some(&owner)).await;
+        assert_eq!(code, StatusCode::NOT_FOUND, "{path}");
+    }
+}
+
+/// A database that cannot answer is the server's fault, not a sign-out: 401
+/// sends someone with a good session to the sign-in page.
+#[tokio::test]
+async fn a_database_that_cannot_answer_signs_nobody_out() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    assert_eq!(h.get("/api/account", Some(&owner)).await.0, StatusCode::OK);
+    h.state.pool.close().await;
+    for path in ["/api/account", "/api/auth/status", "/api/front"] {
+        let (code, _) = h.get(path, Some(&owner)).await;
+        assert_eq!(code, StatusCode::INTERNAL_SERVER_ERROR, "{path}");
+    }
 }
 
 #[tokio::test]
@@ -8472,172 +8491,6 @@ async fn stats_narrow_days_streaks_and_people_to_a_pick() {
     }
 }
 
-/// Administration → Database: administrators only, secrets kept back, names
-/// checked against the schema, and nothing it answers can write.
-#[tokio::test]
-async fn the_database_view_is_read_only_and_keeps_secrets_back() {
-    let h = Harness::new().await;
-    let (owner, guest) = two_accounts(&h).await;
-    sqlx::query(
-        "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
-         VALUES ('/movie/1', '{\"title\":\"a cached answer\"}', '2026-11-11', '2099-01-01')",
-    )
-    .execute(&h.state.pool)
-    .await
-    .unwrap();
-
-    let (code, _) = h.get("/api/admin/db/tables", Some(&guest)).await;
-    assert_eq!(code, StatusCode::FORBIDDEN);
-    let (code, _) = h.get("/api/admin/db/tables/app_user", Some(&guest)).await;
-    assert_eq!(code, StatusCode::FORBIDDEN);
-    let (code, _) = h.get("/api/admin/db/tables", None).await;
-    assert_eq!(code, StatusCode::UNAUTHORIZED);
-
-    let (code, body) = h.get("/api/admin/db/tables", Some(&owner)).await;
-    assert_eq!(code, StatusCode::OK);
-    let users = body["tables"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["name"] == "app_user")
-        .expect("app_user is listed");
-    assert_eq!(users["rows"], json!(2));
-    assert!(
-        !body.to_string().contains("sqlite_sequence"),
-        "SQLite's own tables stay out"
-    );
-
-    // Secrets go out as whether they are set, never as themselves.
-    let (code, body) = h.get("/api/admin/db/tables/app_user", Some(&owner)).await;
-    assert_eq!(code, StatusCode::OK, "{body}");
-    let text = body.to_string();
-    assert!(!text.contains("$argon2"), "a password hash left: {text}");
-    let at = body["columns"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .position(|c| c["name"] == "password_hash")
-        .unwrap();
-    assert_eq!(body["columns"][at]["hidden"], "secret");
-    assert_eq!(body["rows"][0][at], json!(true));
-    let (_, body) = h.get("/api/admin/db/tables/session", Some(&owner)).await;
-    let at = body["columns"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .position(|c| c["name"] == "token_hash")
-        .unwrap();
-    assert!(body["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|r| r[at] == json!(true)));
-
-    // Nor can a secret be found by searching or sorting on it.
-    let (_, body) = h
-        .get("/api/admin/db/tables/app_user?q=argon2", Some(&owner))
-        .await;
-    assert_eq!(body["total"], json!(0), "{body}");
-    let (code, _) = h
-        .get(
-            "/api/admin/db/tables/app_user?sort=password_hash",
-            Some(&owner),
-        )
-        .await;
-    assert_eq!(code, StatusCode::BAD_REQUEST);
-
-    // A cached answer is its size.
-    let (_, body) = h.get("/api/admin/db/tables/tmdb_cache", Some(&owner)).await;
-    assert!(!body.to_string().contains("a cached answer"), "{body}");
-    let at = body["columns"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .position(|c| c["name"] == "body")
-        .unwrap();
-    assert_eq!(body["rows"][0][at], json!(27), "its length in bytes");
-
-    // Searching, sorting and paging what is plain.
-    let (_, body) = h
-        .get("/api/admin/db/tables/app_user?q=MIHAI", Some(&owner))
-        .await;
-    assert_eq!(body["total"], json!(1), "LIKE ignores case: {body}");
-    let (_, body) = h
-        .get(
-            "/api/admin/db/tables/app_user?sort=username&dir=desc&per_page=1",
-            Some(&owner),
-        )
-        .await;
-    assert_eq!(body["total"], json!(2));
-    assert_eq!(body["rows"].as_array().unwrap().len(), 1);
-    let (_, body) = h
-        .get("/api/admin/db/tables/app_user?per_page=5000", Some(&owner))
-        .await;
-    assert_eq!(body["per_page"], json!(200), "the most a page holds");
-    let (_, body) = h
-        .get("/api/admin/db/tables/app_user?q=%25", Some(&owner))
-        .await;
-    assert_eq!(
-        body["total"],
-        json!(0),
-        "a % is searched for, not a wildcard"
-    );
-
-    // Names the schema does not know are refused, whatever they hold.
-    for path in [
-        "/api/admin/db/tables/nope",
-        "/api/admin/db/tables/sqlite_master",
-        "/api/admin/db/tables/app_user%3B%20DROP%20TABLE%20title",
-    ] {
-        let (code, _) = h.get(path, Some(&owner)).await;
-        assert_eq!(code, StatusCode::NOT_FOUND, "{path}");
-    }
-    for query in [
-        "sort=nope",
-        "sort=username%3B%20DROP%20TABLE%20title",
-        "dir=sideways",
-    ] {
-        let (code, _) = h
-            .get(
-                &format!("/api/admin/db/tables/app_user?{query}"),
-                Some(&owner),
-            )
-            .await;
-        assert_eq!(code, StatusCode::BAD_REQUEST, "{query}");
-    }
-    let (_, body) = h
-        .get(
-            "/api/admin/db/tables/app_user?q=%27%3B%20DELETE%20FROM%20app_user%3B%20--",
-            Some(&owner),
-        )
-        .await;
-    assert_eq!(body["total"], json!(0));
-
-    // No way in writes.
-    let (code, _, _) = h
-        .post("/api/admin/db/tables/app_user", json!({}), Some(&owner))
-        .await;
-    assert!(!code.is_success(), "{code}");
-    let (code, _, _) = h
-        .delete("/api/admin/db/tables/app_user", Some(&owner))
-        .await;
-    assert!(!code.is_success(), "{code}");
-    let (code, _, _) = h
-        .put("/api/admin/db/tables/app_user", json!({}), Some(&owner))
-        .await;
-    assert!(!code.is_success(), "{code}");
-    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM app_user")
-        .fetch_one(&h.state.pool)
-        .await
-        .unwrap();
-    assert_eq!(count, 2);
-    let (_, body) = h.get("/api/admin/db/tables", Some(&owner)).await;
-    assert!(
-        body.to_string().contains("\"title\""),
-        "title is still there"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Recommendations and the Notifications page.
 // ---------------------------------------------------------------------------
@@ -9930,6 +9783,323 @@ async fn block_mute_and_report() {
         )
         .await;
     assert_eq!(code, StatusCode::OK);
+}
+
+/// A moderator looks after reports and members, and nothing else.
+#[tokio::test]
+async fn a_moderator_handles_reports_and_members_only() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let (_, _, moderator) = sign_up(&h, "mod", "a-third-long-pass").await;
+    let moderator = moderator.unwrap();
+    let (_, _, other) = sign_up(&h, "other", "a-fourth-long-pass").await;
+    let other = other.unwrap();
+    let mod_id = user_id(&h, "mod").await;
+    let zjef = user_id(&h, "zjef").await;
+    let mihai = user_id(&h, "mihai").await;
+
+    let (code, _) = h.get("/api/admin/reports", Some(&moderator)).await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let (code, body, _) = h
+        .put(
+            &format!("/api/admin/users/{mod_id}"),
+            json!({ "role": "moderator" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["role"], json!("moderator"));
+    let (_, status) = h.get("/api/auth/status", Some(&moderator)).await;
+    assert_eq!(status["role"], json!("moderator"), "{status}");
+    assert_eq!(status["is_moderator"], json!(true));
+    assert_eq!(status["is_admin"], json!(false));
+
+    // Still a member: the names kept for the site stay out of reach.
+    let (code, body, _) = h
+        .put(
+            "/api/account/username",
+            json!({ "username": "support", "password": "a-third-long-pass" }),
+            Some(&moderator),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+
+    // They are told of a report, and see whom it is about.
+    h.post(
+        "/api/profiles/zjef/report",
+        json!({ "reason": "abuse", "note": "rude" }),
+        Some(&other),
+    )
+    .await;
+    let (_, feed) = h.get("/api/notifications", Some(&moderator)).await;
+    assert!(feed.to_string().contains("\"report\""), "{feed}");
+    let (code, reports) = h.get("/api/admin/reports", Some(&moderator)).await;
+    assert_eq!(code, StatusCode::OK);
+    let report = &reports["reports"][0];
+    assert_eq!(report["about_id"], json!(zjef), "{report}");
+    assert_eq!(report["about_role"], json!("user"));
+    assert_eq!(report["warnings"], json!(0));
+
+    // Members by name, and never an email address, shown or searched.
+    let (code, users) = h.get("/api/admin/users", Some(&moderator)).await;
+    assert_eq!(code, StatusCode::OK);
+    assert!(!users.to_string().contains('@'), "{users}");
+    let (_, users) = h
+        .get("/api/admin/users?q=example.com", Some(&moderator))
+        .await;
+    assert_eq!(users["users"], json!([]));
+
+    // Warn, clear, switch off and on again.
+    let (code, body, _) = h
+        .post(
+            &format!("/api/admin/users/{zjef}/warn"),
+            json!({ "message": "Please keep it kind." }),
+            Some(&moderator),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    let (_, feed) = h.get("/api/notifications", Some(&member)).await;
+    assert!(feed.to_string().contains("Please keep it kind."), "{feed}");
+    assert!(!feed.to_string().contains("\"mod\""), "{feed}");
+    let (_, reports) = h.get("/api/admin/reports", Some(&moderator)).await;
+    assert_eq!(reports["reports"][0]["warnings"], json!(1));
+    let (code, _, _) = h
+        .post(
+            &format!("/api/admin/users/{zjef}/clear-profile"),
+            json!({}),
+            Some(&moderator),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    for disabled in [true, false] {
+        let (code, body, _) = h
+            .put(
+                &format!("/api/admin/users/{zjef}"),
+                json!({ "disabled": disabled }),
+                Some(&moderator),
+            )
+            .await;
+        assert_eq!(code, StatusCode::OK, "{body}");
+    }
+
+    // Nothing above them, and no roles.
+    for (id, change) in [
+        (mihai, json!({ "disabled": true })),
+        (zjef, json!({ "role": "moderator" })),
+    ] {
+        let (code, _, _) = h
+            .put(&format!("/api/admin/users/{id}"), change, Some(&moderator))
+            .await;
+        assert_eq!(code, StatusCode::FORBIDDEN);
+    }
+    for path in [
+        "/api/admin/log",
+        "/api/admin/instance",
+        "/api/admin/server",
+        "/api/admin/badges",
+        "/api/admin/events",
+        "/api/admin/sign-up-blocks",
+    ] {
+        let (code, _) = h.get(path, Some(&moderator)).await;
+        assert_eq!(code, StatusCode::FORBIDDEN, "{path}");
+    }
+    let (code, _, _) = h
+        .delete(&format!("/api/admin/users/{zjef}"), Some(&moderator))
+        .await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/users/{zjef}/email"),
+            json!({ "email": "new@example.com" }),
+            Some(&moderator),
+        )
+        .await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+
+    // One moderator does not act on another; an administrator does.
+    promote(&h, &owner, "other").await;
+    let (code, _, _) = h
+        .put(
+            &format!("/api/admin/users/{mod_id}"),
+            json!({ "disabled": true }),
+            Some(&other),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+}
+
+/// Whatever is done from Administration is written down, by whom and to
+/// whom, and a name goes with its account.
+#[tokio::test]
+async fn the_log_says_who_did_what() {
+    let h = Harness::new().await;
+    let (owner, _) = two_accounts(&h).await;
+    promote(&h, &owner, "zjef").await;
+    let zjef = user_id(&h, "zjef").await;
+    // Nothing changed, nothing written.
+    promote(&h, &owner, "zjef").await;
+    sign_up(&h, "gone", "a-third-long-pass").await;
+    let gone = user_id(&h, "gone").await;
+    h.put(
+        &format!("/api/admin/users/{gone}/email"),
+        json!({ "email": "secret@example.com" }),
+        Some(&owner),
+    )
+    .await;
+    h.delete(&format!("/api/admin/users/{gone}"), Some(&owner))
+        .await;
+
+    let (code, log) = h.get("/api/admin/log", Some(&owner)).await;
+    assert_eq!(code, StatusCode::OK);
+    let lines = log["lines"].as_array().unwrap();
+    let said: Vec<_> = lines
+        .iter()
+        .map(|l| (l["action"].as_str().unwrap(), &l["about"], &l["detail"]))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("deleted", &Value::Null, &json!("gone")),
+            ("email_set", &Value::Null, &Value::Null),
+            ("role", &json!("zjef"), &json!("admin")),
+        ],
+        "{log}"
+    );
+    assert_eq!(lines[0]["by"], json!("mihai"));
+    assert!(!log.to_string().contains('@'), "{log}");
+    assert_eq!(log["more"], json!(false));
+
+    // Thirty a page, and the next one from the last line read.
+    for n in 0..31 {
+        let on = n % 2 == 0;
+        h.put(
+            &format!("/api/admin/users/{zjef}"),
+            json!({ "disabled": on }),
+            Some(&owner),
+        )
+        .await;
+    }
+    let (_, first) = h.get("/api/admin/log", Some(&owner)).await;
+    assert_eq!(first["lines"].as_array().unwrap().len(), 30);
+    assert_eq!(first["more"], json!(true));
+    let last = first["lines"][29]["id"].as_i64().unwrap();
+    let (_, second) = h
+        .get(&format!("/api/admin/log?before={last}"), Some(&owner))
+        .await;
+    assert_eq!(second["lines"].as_array().unwrap().len(), 4, "{second}");
+}
+
+/// One announcement at a time, for visitors too, gone when its time is up.
+#[tokio::test]
+async fn an_announcement_reaches_everyone_until_it_ends() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let say = |text: &str, ends_at: Value| json!({ "text": text, "ends_at": ends_at });
+    let (code, _, _) = h
+        .put(
+            "/api/admin/announcement",
+            say("Hi", Value::Null),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    let (code, body, _) = h
+        .put(
+            "/api/admin/announcement",
+            say("Down for an hour tonight", Value::Null),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    let first = body["announcement"]["id"].as_i64().unwrap();
+    for who in [None, Some(member.as_str())] {
+        let (_, status) = h.get("/api/auth/status", who).await;
+        assert_eq!(
+            status["announcement"]["text"],
+            json!("Down for an hour tonight"),
+            "{status}"
+        );
+    }
+    let (_, unread) = h.get("/api/notifications/unread", Some(&member)).await;
+    assert_eq!(unread["announcement"]["id"], json!(first));
+
+    let later = (chrono::Utc::now() + chrono::Duration::hours(1)).to_rfc3339();
+    let (_, body, _) = h
+        .put(
+            "/api/admin/announcement",
+            say("Back at ten", json!(later)),
+            Some(&owner),
+        )
+        .await;
+    assert!(body["announcement"]["id"].as_i64().unwrap() > first);
+    sqlx::query("UPDATE site_notice SET ends_at = '2020-01-01T00:00:00Z'")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["announcement"], Value::Null);
+
+    h.put(
+        "/api/admin/announcement",
+        say("Again", Value::Null),
+        Some(&owner),
+    )
+    .await;
+    h.delete("/api/admin/announcement", Some(&owner)).await;
+    let (_, status) = h.get("/api/auth/status", None).await;
+    assert_eq!(status["announcement"], Value::Null);
+}
+
+/// A blocked domain takes everything under it, for a new account and for a
+/// member's new address, and lifting the block lets it in again.
+#[tokio::test]
+async fn sign_ups_can_be_refused_by_domain() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    let join = |name: &str, email: &str| json!({ "username": name, "email": email, "password": "a-long-enough-pass" });
+    let (code, body, _) = h
+        .post(
+            "/api/admin/sign-up-blocks",
+            json!({ "value": "@Spam.Example" }),
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["block"]["value"], json!("spam.example"));
+    let id = body["block"]["id"].as_i64().unwrap();
+    for email in ["a@spam.example", "a@mail.spam.example"] {
+        let (code, body, _) = h.post("/api/auth/signup", join("bot", email), None).await;
+        assert_eq!(code, StatusCode::BAD_REQUEST, "{email} {body}");
+    }
+    let (code, _, _) = h
+        .post("/api/auth/signup", join("fine", "a@notspam.example"), None)
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    let (code, _, _) = h
+        .put(
+            "/api/account/email",
+            json!({ "email": "z@spam.example", "password": "another-long-pass" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+
+    h.delete(&format!("/api/admin/sign-up-blocks/{id}"), Some(&owner))
+        .await;
+    let (code, body, _) = h
+        .post("/api/auth/signup", join("bot", "a@spam.example"), None)
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+
+    // An address is compared by its network, and only then.
+    frog::sign_up_blocks::add(&h.state.pool, "203.0.113.9")
+        .await
+        .unwrap();
+    let check = |client: &'static str| frog::sign_up_blocks::check_address(&h.state.pool, client);
+    assert!(check("203.0.113.9").await.is_err());
+    assert!(check("::ffff:203.0.113.9").await.is_err());
+    assert!(check("203.0.113.10").await.is_ok());
+    assert!(check("unknown").await.is_ok());
 }
 
 /// Whatever is wrong with a request, the API answers the guide's

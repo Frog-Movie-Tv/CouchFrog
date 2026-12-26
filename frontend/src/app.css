@@ -1380,17 +1380,17 @@ html[data-zoom] ::view-transition-group(root) {
    are the same element, so they take one size. */
 .front-title {
 	margin: 0;
-	max-width: 900px;
-	font-size: 2.75rem;
-	line-height: 52px;
-	letter-spacing: 0;
+	max-width: 600px;
+	font-size: 3.5rem;
+	line-height: 61px;
+	letter-spacing: -0.025em;
 	/* Filled line by line, as the frame breaks it. */
 	text-wrap: wrap;
 }
 
 @media (max-width: 760px) {
 	.front-title {
-		font-size: 1.625rem;
-		line-height: 32px;
+		font-size: 2.125rem;
+		line-height: 38px;
 	}
 }

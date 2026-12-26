@@ -3,6 +3,10 @@ import { settings } from './settings.svelte';
 import type { TitleRef } from './titles';
 import type { WhenAnswer } from './when.svelte';
 import type {
+	AdminLogLine,
+	Announcement,
+	Role,
+	SignUpBlock,
 	VolumeSets,
 	Issue,
 	ComicUniverse,
@@ -59,8 +63,6 @@ import type {
 	SharedLibrary,
 	PersonDetail,
 	SearchItem,
-	DbTable,
-	DbPage,
 	SeasonDetail,
 	FullStats,
 	MangaStats,
@@ -223,6 +225,11 @@ export interface Report {
 	id: number;
 	from: string;
 	about: string;
+	about_id: number;
+	about_role: Role;
+	about_disabled: boolean;
+	/** How many times that account was warned before. */
+	warnings: number;
 	reason: ReportReason;
 	note: string | null;
 	at: string;
@@ -443,7 +450,7 @@ export const api = {
 		get<{ users: AdminUser[] }>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
 	clearProfile: (id: number) =>
 		send<{ ok: true }>('POST', `/api/admin/users/${id}/clear-profile`, {}),
-	updateUser: (id: number, patch: { role?: 'owner' | 'admin' | 'user'; disabled?: boolean }) =>
+	updateUser: (id: number, patch: { role?: Role; disabled?: boolean }) =>
 		send<{ id: number; role: AdminUser['role']; disabled: boolean }>(
 			'PUT',
 			`/api/admin/users/${id}`,
@@ -482,11 +489,25 @@ export const api = {
 		send<{ badges: HeldBadge[] }>('PUT', '/api/account/badges', { badges }),
 	instance: () => get<InstanceInfo>('/api/admin/instance'),
 	server: () => get<ServerStatus>('/api/admin/server'),
-	dbTables: () => get<{ tables: DbTable[] }>('/api/admin/db/tables'),
-	dbTable: (
-		name: string,
-		ask: { page?: number; per_page?: number; sort?: string; dir?: 'asc' | 'desc'; q?: string }
-	) => get<DbPage>(`/api/admin/db/tables/${encodeURIComponent(name)}${qs(ask)}`),
+	/** Tell a member what has to change, in their notifications and by email. */
+	warn: (id: number, message: string) =>
+		send<{ ok: true }>('POST', `/api/admin/users/${id}/warn`, { message }),
+	/** What administrators did, newest first, or what came before a line. */
+	adminLog: (before?: number) =>
+		get<{ lines: AdminLogLine[]; more: boolean }>(
+			`/api/admin/log${before === undefined ? '' : `?before=${before}`}`
+		),
+	/** One line over every page, until `endsAt` or until it is taken down. */
+	announce: (text: string, endsAt: string | null) =>
+		send<{ announcement: Announcement }>('PUT', '/api/admin/announcement', {
+			text,
+			ends_at: endsAt
+		}),
+	takeDownAnnouncement: () => send<{ announcement: null }>('DELETE', '/api/admin/announcement'),
+	signUpBlocks: () => get<{ blocks: SignUpBlock[] }>('/api/admin/sign-up-blocks'),
+	blockSignUps: (value: string) =>
+		send<{ block: SignUpBlock }>('POST', '/api/admin/sign-up-blocks', { value }),
+	allowSignUps: (id: number) => send<{ ok: true }>('DELETE', `/api/admin/sign-up-blocks/${id}`),
 
 	anilist: () => get<AniListStatus>('/api/anilist'),
 	anilistConnect: () => send<{ url: string }>('POST', '/api/anilist/connect', {}),
@@ -565,7 +586,7 @@ export const api = {
 	trending: (
 		list: 'trending' | 'top' = 'trending',
 		page = 1,
-		kind?: 'manga' | 'books' | 'comics'
+		kind?: 'anime' | 'manga' | 'books' | 'comics'
 	) =>
 		get<{ results: SearchItem[]; next_page?: number | null }>(
 			`/api/discover/trending${qs({ list: list === 'top' ? 'top' : undefined, page: page > 1 ? page : undefined, kind })}`
@@ -577,7 +598,10 @@ export const api = {
 	/** Manga alone, asked beside `searchMore`: AniList answers well before
 	 *  the people and studios that request also waits for. */
 	searchManga: (q: string, signal?: AbortSignal) =>
-		get<{ manga: SearchItem[]; pending?: boolean }>(`/api/search/manga${qs({ q })}`, signal),
+		get<{ manga: SearchItem[]; pending?: boolean; spelled?: string | null }>(
+			`/api/search/manga${qs({ q })}`,
+			signal
+		),
 	/** English books, apart from the rest of a search. `kept` asks only for
 	 *  the books already kept on the server, which answers at once; without it
 	 *  Open Library is asked too. `pending` says more is on its way, and
@@ -727,7 +751,10 @@ export const api = {
 			for_you: Recommendation[] | null;
 			unread: number;
 		}>(`/api/notifications${before ? `?before=${before}` : ''}`),
-	unread: () => get<{ unread: number; badge: FreshBadge | null }>('/api/notifications/unread'),
+	unread: () =>
+		get<{ unread: number; badge: FreshBadge | null; announcement?: Announcement | null }>(
+			'/api/notifications/unread'
+		),
 	/** Off the page: one, or every one. Undo puts them back by id. */
 	removeNotice: (id: number) =>
 		send<{ ids: number[]; unread: number }>('DELETE', `/api/notifications/${id}`),

@@ -62,6 +62,7 @@
 	import { watchedFilmWith, watchShowWith, withLine } from '#lib/together';
 	import type {
 		Companion,
+		Kind,
 		LibraryItem,
 		Provider,
 		SearchItem,
@@ -69,7 +70,15 @@
 		TitleScore,
 		TitleScores
 	} from '#lib/types';
-	import { byPage, isReading, KIND_LABEL, STATUS_ICON, statusLabel, StepWord } from '#lib/types';
+	import {
+		byPage,
+		isLightNovel,
+		isReading,
+		kindLabel,
+		STATUS_ICON,
+		statusLabel,
+		stepWord
+	} from '#lib/types';
 	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
@@ -391,7 +400,12 @@
 		if (age) bits.push(`Rated ${age}`);
 		if (item.kind === 'movie' && item.runtime) bits.push(runtime(item.runtime));
 		if (item.kind === 'tv' && item.season_count) {
-			bits.push(`${item.season_count} season${item.season_count === 1 ? '' : 's'}`);
+			// A season only announced has no episodes, and none is listed below.
+			const listed = (detail?.seasons ?? []).filter(
+				(s) => s.season_number > 0 && s.episode_count > 0
+			).length;
+			const n = listed || item.season_count;
+			bits.push(`${n} season${n === 1 ? '' : 's'}`);
 		}
 		if (item.kind === 'tv' && item.episode_count) {
 			bits.push(`${item.episode_count} episode${item.episode_count === 1 ? '' : 's'}`);
@@ -777,12 +791,21 @@
 				? 'Update page'
 				: isReading(t.kind)
 					? nextVolume(t)
-						? `Volume ${nextVolume(t)} read`
-						: `${volumeSeries ? 'Volume' : StepWord(t.kind)} ${t.watched_episodes + 1} read`
+						? `Mark volume ${nextVolume(t)} read`
+						: `Mark ${volumeSeries ? 'volume' : stepWord(t.kind)} ${t.watched_episodes + 1} read`
 					: up
-						? `${episodeCode(up.season_number, up.episode_number)} watched`
+						? `Mark ${episodeCode(up.season_number, up.episode_number)} watched`
 						: 'Watched';
 		return { label, run };
+	});
+
+	/** The episode a show airs within three weeks: whoever does not track it
+	 *  opens on the season that is on, which is what brought most of them. */
+	const onAir = $derived.by(() => {
+		const next = detail?.coming;
+		if (!next || item?.entry) return null;
+		const at = Date.parse(next.air_at ?? `${next.air_date}T12:00:00Z`);
+		return at - Date.now() < 21 * 86_400_000 ? next : null;
 	});
 
 	const orderKey = $derived(
@@ -878,7 +901,9 @@
 	 * their rail.
 	 */
 	const basedOn = $derived.by((): SearchItem[] => {
-		if (!item || isReading(item.kind)) return [];
+		if (!item) return [];
+		// What is read names only the light novel a manga was drawn from.
+		if (isReading(item.kind)) return adaptations?.based_on ?? [];
 		const paired = adaptations?.based_on ?? [];
 		const named = (franchise?.source_material ?? [])
 			.map(sourceRef)
@@ -925,23 +950,37 @@
 		for (const r of relatedScreens) {
 			put(RELATION_WORD[r.relation] ?? 'Related', r);
 		}
-		for (const b of basedOn) put(`Based on the ${stem(b.kind)}`, b, fix);
-		for (const o of onScreen) put(`Made from this ${stem(item?.kind)}`, o, fix);
+		// A manga's own source is AniList's word, not a pair to take back.
+		const paired = !item || !isReading(item.kind);
+		for (const b of basedOn) put(`Based on the ${stem(b)}`, b, paired ? fix : undefined);
+		for (const o of onScreen) put(`Made from this ${stem(item)}`, o, fix);
+		for (const m of adaptations?.manga ?? []) put('Manga', m);
+		for (const n of adaptations?.light_novels ?? []) put('Light novels', n);
 		return groups;
 	});
 	/** A title as a strip of covers draws it. */
 	type Tied = TitleRef &
-		Pick<SearchItem, 'kind' | 'name' | 'poster_path' | 'year'> & {
+		Pick<SearchItem, 'kind' | 'name' | 'poster_path' | 'year' | 'format'> & {
 			in_library?: SearchItem['in_library'];
 		};
-	const stem = (kind: string | undefined) => (kind === 'manga' || kind === 'comic' ? kind : 'book');
+	const stem = (
+		t:
+			Pick<SearchItem, 'kind' | 'format'> | { kind: Kind; light_novel?: boolean } | null | undefined
+	) =>
+		!t
+			? 'book'
+			: isLightNovel(t)
+				? 'light novel'
+				: t.kind === 'manga' || t.kind === 'comic'
+					? t.kind
+					: 'book';
 
 	let shelfPicker = $state<AddToShelf | undefined>();
 
 	/**
 	 * The title's buttons stay on one line. The shelf, Share and the note are
 	 * drawn while there is room, in that order, and are in the "…" menu
-	 * otherwise; what else the row holds ("S18E802 watched", a score) decides.
+	 * otherwise; what else the row holds ("Mark S18E802 watched", a score) decides.
 	 */
 	const SPARE_ICON = 60; // An icon and the gap beside it.
 	let actionsBox = $state<HTMLElement>();
@@ -1526,6 +1565,41 @@
 	{/if}
 {/snippet}
 
+{#snippet whereToWatch(item: LibraryItem, detail: TitleDetail)}
+	{#if watchCard && providers}
+		<section class="duo-part" aria-labelledby="where-title">
+			<div class="section-head">
+				<h2 id="where-title">
+					{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
+				</h2>
+				{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
+			</div>
+			<div class="card mini-card">
+				{#if hasProviders}
+					<div class="providers">
+						{#each providerGroups as group (group.label)}
+							{@render providerGroup(group.label, group.list)}
+						{/each}
+					</div>
+				{:else}
+					<p class="nowhere">
+						<Icon name={nowhereLine(item, today) === 'In cinemas' ? 'ticket' : 'tv'} size={16} />
+						{nowhereLine(item, today)}
+					</p>
+				{/if}
+				{#if fromJustWatch}
+					<a
+						class="attribution"
+						href={providers.link ?? 'https://www.justwatch.com'}
+						target="_blank"
+						rel="noreferrer noopener">Availability by JustWatch</a
+					>
+				{/if}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
 {#snippet otherList()}
 	<ul>
 		{#each others as o (o.username)}
@@ -1595,7 +1669,7 @@
 				{#each alsoOpen[heading] ? list : list.slice(0, ALSO_SHOWN) as a (titleKey(a))}
 					{@const what = [
 						a.name,
-						KIND_LABEL[a.kind],
+						kindLabel(a),
 						a.year,
 						a.in_library ? statusLabel(a.in_library, a.kind) : null
 					]
@@ -1617,7 +1691,7 @@
 									<span class="also-name">{a.name}</span>
 								{/if}
 							</span>
-							<span class="also-year">{a.year ?? KIND_LABEL[a.kind]}</span>
+							<span class="also-year">{a.year ?? kindLabel(a)}</span>
 						</svelte:element>
 					</li>
 				{/each}
@@ -1722,7 +1796,7 @@
 		</Empty>
 	</div>
 {:else if detail && item}
-	{@const tied = relatedScreens.length + basedOn.length + alsoMade.length + onScreen.length > 0}
+	{@const tied = tiedCovers.length + alsoMade.length > 0}
 	<article
 		class="title-page"
 		class:tinted={!!accent}
@@ -2108,6 +2182,12 @@
 				{/if}
 			</Later>
 
+			<!-- On a phone the page is one column: where to watch it comes before
+			     the episodes and the cast, not after them. -->
+			{#if phone.current && watchCard}<div class="duo">
+					{@render whereToWatch(item, detail)}
+				</div>{/if}
+
 			<Later room="300px">
 				{#if item.kind === 'tv' && detail.seasons.length}
 					<section class="block" id="seasons">
@@ -2148,8 +2228,8 @@
 									fallbackPoster={item.poster_path}
 									seasons={detail.seasons}
 									ratings={detail.ratings ?? []}
-									initialSeason={detail.next_up?.season_number ?? null}
-									initialEpisode={detail.next_up?.episode_number ?? null}
+									initialSeason={detail.next_up?.season_number ?? onAir?.season ?? null}
+									initialEpisode={detail.next_up?.episode_number ?? onAir?.episode ?? null}
 									parts={detail.season_parts ?? []}
 									{partNames}
 									showName={item.name}
@@ -2201,43 +2281,9 @@
 			</Later>
 
 			<Later room="300px">
-				{#if watchCard || others.length}
+				{#if (watchCard && !phone.current) || others.length}
 					<div class="duo">
-						{#if watchCard && providers}
-							<section class="duo-part" aria-labelledby="where-title">
-								<div class="section-head">
-									<h2 id="where-title">
-										{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
-									</h2>
-									{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
-								</div>
-								<div class="card mini-card">
-									{#if hasProviders}
-										<div class="providers">
-											{#each providerGroups as group (group.label)}
-												{@render providerGroup(group.label, group.list)}
-											{/each}
-										</div>
-									{:else}
-										<p class="nowhere">
-											<Icon
-												name={nowhereLine(item, today) === 'In cinemas' ? 'ticket' : 'tv'}
-												size={16}
-											/>
-											{nowhereLine(item, today)}
-										</p>
-									{/if}
-									{#if fromJustWatch}
-										<a
-											class="attribution"
-											href={providers.link ?? 'https://www.justwatch.com'}
-											target="_blank"
-											rel="noreferrer noopener">Availability by JustWatch</a
-										>
-									{/if}
-								</div>
-							</section>
-						{/if}
+						{#if !phone.current}{@render whereToWatch(item, detail)}{/if}
 						{#if others.length}
 							<section class="duo-part" aria-labelledby="others-title">
 								<div class="section-head"><h2 id="others-title">On {NAME}</h2></div>

@@ -183,6 +183,7 @@ pub fn router(state: AppState) -> Router {
             "/admin/users/{id}/clear-profile",
             post(admin::clear_profile),
         )
+        .route("/admin/users/{id}/warn", post(admin::warn))
         .route("/admin/users/{id}/email", put(admin::set_email))
         .route("/admin/users/{id}/reset-mail", post(admin::send_reset))
         .route(
@@ -226,9 +227,17 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/events/{slug}/pin", put(events::set_pin))
         .route("/admin/events/{slug}/restore", put(events::restore))
         .route("/admin/instance", get(admin::instance))
+        .route("/admin/log", get(admin::log))
+        .route(
+            "/admin/announcement",
+            put(admin::announce).delete(admin::take_down_announcement),
+        )
+        .route(
+            "/admin/sign-up-blocks",
+            get(admin::blocks).post(admin::add_block),
+        )
+        .route("/admin/sign-up-blocks/{id}", delete(admin::remove_block))
         .route("/admin/server", get(admin::server))
-        .route("/admin/db/tables", get(admin::db_tables))
-        .route("/admin/db/tables/{name}", get(admin::db_table))
         .route("/anilist", get(anilist::status).delete(anilist::disconnect))
         .route("/anilist/connect", post(anilist::connect))
         .route("/anilist/callback", get(anilist::callback))

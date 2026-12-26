@@ -1,5 +1,8 @@
 //! Running the instance: who has an account, what they may do, and how the
-//! instance itself is doing. Everything here sits behind `AdminAuth`.
+//! instance itself is doing. Everything here sits behind `AdminAuth`, or
+//! `ModAuth` where a moderator has a part: reports, finding a member,
+//! warning them, clearing a profile and switching an account off. What is
+//! done is written down (`admin_log`).
 
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -8,8 +11,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::admin;
-use crate::auth::{self, AdminAuth, Role};
-use crate::dbview;
+use crate::admin_log::{self, Action};
+use crate::auth::{self, AdminAuth, ModAuth, Role};
 use crate::error::{AppError, AppResult};
 use crate::reset;
 use crate::state::AppState;
@@ -20,17 +23,20 @@ pub struct FindUsers {
     pub q: String,
 }
 
+/// Members as Administration lists them. A moderator finds people by name
+/// alone and is not shown an email address.
 pub async fn users(
-    AdminAuth(_): AdminAuth,
+    ModAuth(me): ModAuth,
     State(state): State<AppState>,
     Query(find): Query<FindUsers>,
 ) -> AppResult<Json<Value>> {
-    let rows = admin::users(&state.pool, &find.q).await?;
+    let emails = me.is_admin();
+    let rows = admin::users(&state.pool, &find.q, emails).await?;
     let users: Vec<Value> = rows
         .into_iter()
         .map(
             |(id, username, role, disabled, created_at, titles, last_sign_in, email, verified)| {
-                json!({
+                let mut user = json!({
                     "id": id,
                     "username": username,
                     "role": role,
@@ -38,43 +44,60 @@ pub async fn users(
                     "created_at": created_at,
                     "titles": titles,
                     "last_sign_in": last_sign_in,
-                    "email": email,
-                    "verified": verified,
-                })
+                });
+                if emails {
+                    user["email"] = json!(email);
+                    user["verified"] = json!(verified);
+                }
+                user
             },
         )
         .collect();
     Ok(Json(json!({ "users": users })))
 }
 
-/// Take down someone's display name, bio and pictures: what an open site's
-/// administrator needs when a profile says something it should not. The
-/// same rules as any change to an account.
+/// Take down someone's display name, bio and pictures: what an open site
+/// needs when a profile says something it should not. The same rules as any
+/// change to an account.
 pub async fn clear_profile(
-    AdminAuth(me): AdminAuth,
+    ModAuth(me): ModAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     let Some((target_role, _)) = admin::standing(&state.pool, id).await? else {
         return Err(AppError::NotFound("no such account".into()));
     };
-    if id != me.user_id() && target_role >= me.role() && me.role() < Role::Owner {
-        return Err(AppError::Forbidden(
-            "Only the owner can change an administrator.".into(),
-        ));
+    if id != me.user_id() && me.role() < Role::Owner {
+        outranks(&me, target_role)?;
     }
     admin::clear_profile(&state.pool, id).await?;
-    tracing::info!(
-        cleared = id,
-        by = me.user_id(),
-        "profile cleared by an administrator"
-    );
+    admin_log::note(
+        &state.pool,
+        me.user_id(),
+        Action::ProfileCleared,
+        Some(id),
+        None,
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }
 
-/// Whether `me` may change how the account `id` gets in: never their own
-/// here (Settings has that), never an owner's, and an administrator's only
-/// as an owner.
+/// Whether `me` stands above an account of that role: an owner over
+/// everyone, an administrator over moderators and members, a moderator over
+/// members.
+fn outranks(me: &auth::Auth, target_role: Role) -> AppResult<()> {
+    if me.role() == Role::Owner || target_role < me.role() {
+        return Ok(());
+    }
+    Err(AppError::Forbidden(if target_role >= Role::Admin {
+        "Only an owner can change an administrator.".into()
+    } else {
+        "Only an administrator can change a moderator.".into()
+    }))
+}
+
+/// Whether `me` may act on the account `id`: never their own here (Settings
+/// has that), never an owner's, and otherwise only one they outrank.
 fn may_manage(me: &auth::Auth, id: i64, target_role: Role) -> AppResult<()> {
     if id == me.user_id() {
         return Err(AppError::BadRequest(
@@ -86,12 +109,35 @@ fn may_manage(me: &auth::Auth, id: i64, target_role: Role) -> AppResult<()> {
             "An owner's account cannot be changed.".into(),
         ));
     }
-    if target_role == Role::Admin && me.role() < Role::Owner {
-        return Err(AppError::Forbidden(
-            "Only an owner can change an administrator.".into(),
-        ));
-    }
-    Ok(())
+    outranks(me, target_role)
+}
+
+#[derive(Deserialize)]
+pub struct WarnBody {
+    pub message: String,
+}
+
+/// Tell a member what has to change (`admin::warn`).
+pub async fn warn(
+    ModAuth(me): ModAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<WarnBody>,
+) -> AppResult<Json<Value>> {
+    let Some((target_role, _)) = admin::standing(&state.pool, id).await? else {
+        return Err(AppError::NotFound("no such account".into()));
+    };
+    may_manage(&me, id, target_role)?;
+    admin::warn(&state, id, &body.message).await?;
+    admin_log::note(
+        &state.pool,
+        me.user_id(),
+        Action::Warned,
+        Some(id),
+        Some(body.message.trim()),
+    )
+    .await;
+    Ok(Json(json!({ "ok": true })))
 }
 
 #[derive(Deserialize)]
@@ -124,11 +170,7 @@ pub async fn set_email(
     let (before, was_confirmed) = crate::signup::email_of(&state.pool, id).await?;
     crate::signup::vouched(&state.pool, id, &email).await?;
     reset::withdraw(&state.pool, id).await?;
-    tracing::info!(
-        account = id,
-        by = me.user_id(),
-        "email set by an administrator"
-    );
+    admin_log::note(&state.pool, me.user_id(), Action::EmailSet, Some(id), None).await;
 
     // Behind the answer: a slow relay must not hold the administrator up, and
     // the old address may no longer exist at all.
@@ -206,17 +248,13 @@ pub async fn send_reset(
             "The email could not be sent. Try again in a moment.".into(),
         ));
     }
-    tracing::info!(
-        account = id,
-        by = me.user_id(),
-        "reset link sent by an administrator"
-    );
+    admin_log::note(&state.pool, me.user_id(), Action::ResetSent, Some(id), None).await;
     Ok(Json(json!({ "sent": true, "email": email })))
 }
 
 #[derive(Deserialize)]
 pub struct UserPatch {
-    /// owner | admin | user. Only an owner makes another owner.
+    /// owner | admin | moderator | user. Only an owner sets a role.
     pub role: Option<String>,
     pub disabled: Option<bool>,
 }
@@ -224,12 +262,12 @@ pub struct UserPatch {
 /// Change someone's role or switch their account off.
 ///
 /// Nobody changes themselves here (that is how an instance ends up with no
-/// administrator or owner). Only an owner makes or unmakes administrators and
-/// owners, and an owner's account takes no other change: no administrator
-/// touches it, and no owner switches another off. An administrator manages
-/// ordinary accounts.
+/// administrator or owner). Only an owner sets a role, and an owner's account
+/// takes no other change: no administrator touches it, and no owner switches
+/// another off. An administrator switches moderators and members off, a
+/// moderator members.
 pub async fn update_user(
-    AdminAuth(me): AdminAuth,
+    ModAuth(me): ModAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(patch): Json<UserPatch>,
@@ -239,7 +277,7 @@ pub async fn update_user(
             "Change your own account from Settings.".into(),
         ));
     }
-    let Some((target_role, _)) = admin::standing(&state.pool, id).await? else {
+    let Some((target_role, was_off)) = admin::standing(&state.pool, id).await? else {
         return Err(AppError::NotFound("no such account".into()));
     };
     if target_role == Role::Owner && (me.role() < Role::Owner || patch.disabled.is_some()) {
@@ -247,29 +285,36 @@ pub async fn update_user(
             "An owner's account cannot be changed.".into(),
         ));
     }
-    if target_role == Role::Admin && me.role() < Role::Owner {
-        return Err(AppError::Forbidden(
-            "Only an owner can change an administrator.".into(),
-        ));
-    }
+    outranks(&me, target_role)?;
 
     if let Some(role) = &patch.role {
         let role = match role.as_str() {
             "owner" => Role::Owner,
             "admin" => Role::Admin,
+            "moderator" => Role::Moderator,
             "user" => Role::User,
             _ => {
                 return Err(AppError::BadRequest(
-                    "role must be owner, admin or user".into(),
+                    "role must be owner, admin, moderator or user".into(),
                 ))
             }
         };
         if role != target_role && me.role() < Role::Owner {
             return Err(AppError::Forbidden(
-                "Only an owner can make or remove administrators.".into(),
+                "Only an owner can change someone's role.".into(),
             ));
         }
-        admin::set_role(&state.pool, id, role).await?;
+        if role != target_role {
+            admin::set_role(&state.pool, id, role).await?;
+            admin_log::note(
+                &state.pool,
+                me.user_id(),
+                Action::Role,
+                Some(id),
+                Some(role.as_db()),
+            )
+            .await;
+        }
     }
 
     if let Some(disabled) = patch.disabled {
@@ -278,6 +323,14 @@ pub async fn update_user(
         // as well means the devices list never shows a session that cannot work.
         if disabled {
             auth::destroy_sessions_for(&state.pool, id, None).await?;
+        }
+        if disabled != was_off {
+            let action = if disabled {
+                Action::SwitchedOff
+            } else {
+                Action::SwitchedOn
+            };
+            admin_log::note(&state.pool, me.user_id(), action, Some(id), None).await;
         }
     }
 
@@ -299,7 +352,7 @@ pub async fn update_user(
 /// settings and sessions all go with the account (the foreign keys cascade).
 ///
 /// The same rules as changing an account: never yourself (Settings has that),
-/// never the owner, and only the owner removes an administrator.
+/// never an owner, and only an owner removes an administrator.
 pub async fn delete_user(
     AdminAuth(me): AdminAuth,
     State(state): State<AppState>,
@@ -315,22 +368,22 @@ pub async fn delete_user(
     };
     if target_role == Role::Owner {
         return Err(AppError::Forbidden(
-            "The owner's account cannot be deleted.".into(),
+            "An owner's account cannot be deleted.".into(),
         ));
     }
-    if target_role == Role::Admin && me.role() < Role::Owner {
-        return Err(AppError::Forbidden(
-            "Only the owner can delete an administrator.".into(),
-        ));
-    }
+    outranks(&me, target_role)?;
 
+    let username = admin::username(&state.pool, id).await?;
     auth::destroy_sessions_for(&state.pool, id, None).await?;
     admin::delete_account(&state.pool, id).await?;
-    tracing::info!(
-        deleted = id,
-        by = me.user_id(),
-        "account deleted by an administrator"
-    );
+    admin_log::note(
+        &state.pool,
+        me.user_id(),
+        Action::Deleted,
+        None,
+        username.as_deref(),
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -346,7 +399,6 @@ pub async fn instance(
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "database_bytes": f.database_bytes,
-        "storage": f.storage,
         "accounts": f.accounts,
         "titles": { "all": titles, "films": films, "shows": shows, "manga": manga, "books": books, "comics": comics },
         "last_backup": last_backup(&state.config.database_url),
@@ -383,76 +435,9 @@ pub fn last_backup(database_url: &str) -> Option<Value> {
     Some(json!({ "at": at, "label": label, "pushed": pushed }))
 }
 
-/// Administration → Database: every table with its rows and size.
-pub async fn db_tables(
-    AdminAuth(me): AdminAuth,
-    State(state): State<AppState>,
-) -> AppResult<Json<Value>> {
-    tracing::info!(admin = me.user_id(), "database: tables listed");
-    let mut conn = dbview::reader(&state.config.database_url).await?;
-    let tables = dbview::tables(&mut conn).await?;
-    Ok(Json(json!({ "tables": tables })))
-}
-
-#[derive(Deserialize)]
-pub struct TableQuery {
-    pub page: Option<u32>,
-    pub per_page: Option<u32>,
-    pub sort: Option<String>,
-    /// asc | desc
-    pub dir: Option<String>,
-    pub q: Option<String>,
-}
-
-/// One page of a table, read only, with its secrets kept back.
-pub async fn db_table(
-    AdminAuth(me): AdminAuth,
-    State(state): State<AppState>,
-    Path(name): Path<String>,
-    Query(q): Query<TableQuery>,
-) -> AppResult<Json<Value>> {
-    let descending = match q.dir.as_deref() {
-        None | Some("asc") => false,
-        Some("desc") => true,
-        Some(_) => return Err(AppError::BadRequest("Sort up or down.".into())),
-    };
-    tracing::info!(
-        admin = me.user_id(),
-        table = %name,
-        page = q.page.unwrap_or(1),
-        searched = q.q.as_deref().is_some_and(|t| !t.trim().is_empty()),
-        "database: table read"
-    );
-    let mut conn = dbview::reader(&state.config.database_url).await?;
-    let page = dbview::page(
-        &mut conn,
-        &name,
-        dbview::Ask {
-            page: q.page.unwrap_or(1),
-            per_page: q.per_page.unwrap_or(dbview::PER_PAGE),
-            sort: q.sort,
-            descending,
-            search: q.q,
-        },
-    )
-    .await?
-    .ok_or_else(|| AppError::NotFound("No such table.".into()))?;
-    Ok(Json(json!(page)))
-}
-
 /// Every report about an account, open ones first.
-pub async fn reports(
-    AdminAuth(_): AdminAuth,
-    State(state): State<AppState>,
-) -> AppResult<Json<Value>> {
-    let rows = crate::privacy::reports(&state.pool).await?;
-    let reports: Vec<Value> = rows
-        .into_iter()
-        .map(|(id, from, about, reason, note, at, handled)| {
-            json!({ "id": id, "from": from, "about": about, "reason": reason,
-                    "note": note, "at": at, "handled_at": handled })
-        })
-        .collect();
+pub async fn reports(ModAuth(_): ModAuth, State(state): State<AppState>) -> AppResult<Json<Value>> {
+    let reports = crate::privacy::reports(&state.pool).await?;
     Ok(Json(json!({ "reports": reports })))
 }
 
@@ -463,11 +448,113 @@ pub struct HandledBody {
 
 /// Mark a report dealt with, or open it again.
 pub async fn set_report(
-    AdminAuth(_): AdminAuth,
+    ModAuth(me): ModAuth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(body): Json<HandledBody>,
 ) -> AppResult<Json<Value>> {
-    crate::privacy::set_handled(&state.pool, id, body.handled).await?;
+    let about = crate::privacy::set_handled(&state.pool, id, body.handled).await?;
+    let action = if body.handled {
+        Action::ReportHandled
+    } else {
+        Action::ReportOpened
+    };
+    admin_log::note(&state.pool, me.user_id(), action, Some(about), None).await;
     Ok(Json(json!({ "handled": body.handled })))
+}
+
+#[derive(Deserialize)]
+pub struct LogPage {
+    /// The last line already read; none for the newest.
+    pub before: Option<i64>,
+}
+
+/// What administrators and moderators did, newest first.
+pub async fn log(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+    Query(at): Query<LogPage>,
+) -> AppResult<Json<Value>> {
+    let (lines, more) = admin_log::page(&state.pool, at.before).await?;
+    Ok(Json(json!({ "lines": lines, "more": more })))
+}
+
+#[derive(Deserialize)]
+pub struct AnnouncementBody {
+    pub text: String,
+    /// When it comes down by itself; none to leave it up.
+    pub ends_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// Put an announcement over every page, in place of the one that is up.
+pub async fn announce(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    Json(body): Json<AnnouncementBody>,
+) -> AppResult<Json<Value>> {
+    let notice = crate::site_notice::publish(&state.pool, &body.text, body.ends_at).await?;
+    admin_log::note(
+        &state.pool,
+        me.user_id(),
+        Action::Announced,
+        None,
+        Some(&notice.text),
+    )
+    .await;
+    Ok(Json(json!({ "announcement": notice })))
+}
+
+pub async fn take_down_announcement(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+) -> AppResult<Json<Value>> {
+    if crate::site_notice::take_down(&state.pool).await? {
+        let action = Action::AnnouncementRemoved;
+        admin_log::note(&state.pool, me.user_id(), action, None, None).await;
+    }
+    Ok(Json(json!({ "announcement": null })))
+}
+
+/// Where new accounts may not come from.
+pub async fn blocks(
+    AdminAuth(_): AdminAuth,
+    State(state): State<AppState>,
+) -> AppResult<Json<Value>> {
+    let blocks = crate::sign_up_blocks::all(&state.pool).await?;
+    Ok(Json(json!({ "blocks": blocks })))
+}
+
+#[derive(Deserialize)]
+pub struct BlockBody {
+    /// A domain or a network address, as typed.
+    pub value: String,
+}
+
+pub async fn add_block(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    Json(body): Json<BlockBody>,
+) -> AppResult<Json<Value>> {
+    let block = crate::sign_up_blocks::add(&state.pool, &body.value).await?;
+    admin_log::note(
+        &state.pool,
+        me.user_id(),
+        Action::SignUpsBlocked,
+        None,
+        Some(&block.value),
+    )
+    .await;
+    Ok(Json(json!({ "block": block })))
+}
+
+pub async fn remove_block(
+    AdminAuth(me): AdminAuth,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    if let Some(value) = crate::sign_up_blocks::remove(&state.pool, id).await? {
+        let action = Action::SignUpsAllowed;
+        admin_log::note(&state.pool, me.user_id(), action, None, Some(&value)).await;
+    }
+    Ok(Json(json!({ "ok": true })))
 }

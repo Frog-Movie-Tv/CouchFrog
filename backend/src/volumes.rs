@@ -69,6 +69,8 @@ pub struct Manga {
     pub names: Vec<String>,
     /// Who made it, when known.
     pub authors: Vec<String>,
+    /// A light novel, whose series is the one Hardcover names so.
+    pub novel: bool,
 }
 
 impl Manga {
@@ -104,7 +106,11 @@ impl Manga {
             .filter_map(|a| a["name"].as_str())
             .map(str::to_string)
             .collect();
-        Manga { names, authors }
+        Manga {
+            names,
+            authors,
+            novel: detail["anime_format"].as_str() == Some(crate::quality::NOVEL),
+        }
     }
 }
 
@@ -260,6 +266,12 @@ fn same_maker(series: &Series, manga: &Manga) -> bool {
 /// ("犬夜叉 [Inuyasha]", "クレイモア / Claymore"), and the makers' names
 /// after the manga's ("Pluto: Urasawa x Tezuka").
 fn without_maker(series: &str, manga: &Manga) -> String {
+    let named = if manga.novel {
+        without_novel(series).unwrap_or_else(|| series.to_string())
+    } else {
+        series.to_string()
+    };
+    let series = named.as_str();
     let all = text::words(series);
     let mut words: Vec<String> = all
         .iter()
@@ -284,6 +296,39 @@ fn without_maker(series: &str, manga: &Manga) -> String {
     }
 }
 
+/// A series' name without the words that say it is a light novel's:
+/// "Classroom of the Elite (Light Novel)". `None` when it does not say so.
+fn without_novel(series: &str) -> Option<String> {
+    let mut words = text::words(series);
+    let at = words
+        .iter()
+        .position(|w| matches!(w.as_str(), "novel" | "novels"))?;
+    words.remove(at);
+    if at > 0 && words[at - 1] == "light" {
+        words.remove(at - 1);
+    }
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// The series that may be a light novel's: those that say they are, else
+/// those that do not say they are a manga's. The manga drawn from it has the
+/// same name and the same author.
+fn novel_series(found: &[Series]) -> Vec<Series> {
+    let said: Vec<Series> = found
+        .iter()
+        .filter(|s| s.books > 0 && without_novel(&s.name).is_some())
+        .cloned()
+        .collect();
+    if !said.is_empty() {
+        return said;
+    }
+    found
+        .iter()
+        .filter(|s| !text::words(&s.name).iter().any(|w| w == "manga"))
+        .cloned()
+        .collect()
+}
+
 /// A name's part before its subtitle, when there is one: "Uzumaki: Spiral
 /// into Horror" is "Uzumaki". Pure.
 fn before_subtitle(name: &str) -> Option<String> {
@@ -306,6 +351,13 @@ fn in_japanese_script(c: char) -> bool {
 /// series of one name are one set, the better read: Hardcover has "Vagabond
 /// Definitive Edition" twice, and four series called "Invincible".
 pub fn choose(found: &[Series], manga: &Manga) -> Vec<i64> {
+    let novels;
+    let found = if manga.novel {
+        novels = novel_series(found);
+        &novels
+    } else {
+        found
+    };
     let mut fits: Vec<(Fit, &Series)> = found
         .iter()
         .filter(|s| s.books > 0 && same_maker(s, manga))
@@ -619,7 +671,7 @@ pub fn sets(data: &Value, chosen: &[i64]) -> Vec<Set> {
                     });
                     Some(Book {
                         position,
-                        name: crate::openlibrary::tidy(name),
+                        name: in_english(name, series["name"].as_str(), position),
                         cover,
                         hardcover_id: Some(id),
                         year: book["release_year"].as_i64().filter(|y| *y > 0),
@@ -638,6 +690,48 @@ pub fn sets(data: &Value, chosen: &[i64]) -> Vec<Set> {
             })
         })
         .collect()
+}
+
+/// What other languages call a volume.
+const FOREIGN_VOLUME: [&str; 8] = [
+    "tome", "band", "tomo", "volumen", "deel", "tom", "bind", "sv",
+];
+
+/// A volume's name, or its series' and its number where Hardcover has only
+/// a printing in another language there ("Berserk, Tome 12", 「ベルセルク 12」):
+/// readers file any printing under the English series.
+fn in_english(name: &str, series: Option<&str>, position: f64) -> String {
+    let own = crate::openlibrary::tidy(name);
+    let words = text::words(&own);
+    let foreign = own.chars().any(in_japanese_script)
+        || words.windows(2).any(|w| {
+            FOREIGN_VOLUME.contains(&w[0].as_str()) && w[1].chars().all(|c| c.is_ascii_digit())
+        });
+    match series {
+        Some(series) if foreign => {
+            let series = crate::openlibrary::tidy(series);
+            format!("{series}, Vol. {position}")
+        }
+        _ => own,
+    }
+}
+
+/// Leaves out a year before those of both volumes in front of it, which is
+/// the series' own first year or a slip, not when the volume came out:
+/// Saga's tenth, of 2022, read 2012. Pure.
+fn without_wrong_years(mut sets: Vec<Set>) -> Vec<Set> {
+    for set in &mut sets {
+        let mut before: Vec<i64> = Vec::new();
+        for book in &mut set.books {
+            let Some(year) = book.year else { continue };
+            if before.len() >= 2 && before.iter().rev().take(2).all(|b| year < *b) {
+                book.year = None;
+            } else {
+                before.push(year);
+            }
+        }
+    }
+    sets
 }
 
 /// Fewest books another printing shows with.
@@ -753,6 +847,7 @@ pub async fn for_manga(state: &AppState, manga: &Manga) -> AppResult<Vec<Set>> {
             let shorter = Manga {
                 names: vec![short],
                 authors: manga.authors.clone(),
+                novel: manga.novel,
             };
             chosen = choose(&found, &shorter);
             by = shorter;
@@ -803,6 +898,12 @@ pub async fn of(state: &AppState, title_id: i64, viewer: i64) -> AppResult<Volum
     // Whether what a volume holds is still being asked.
     let asking;
     match row.kind.as_str() {
+        // Wikipedia's chapter lists are the manga's of that name, never the
+        // light novel's.
+        "manga" if row.light_novel => {
+            out = books_of(state, title_id).await?;
+            asking = false;
+        }
         "manga" => {
             let (lists, books) = tokio::join!(
                 crate::wikipedia::volumes_of(state, title_id, WAIT),
@@ -1102,7 +1203,8 @@ pub async fn manga_of_book(pool: &SqlitePool, name: &str, drawn: bool) -> AppRes
     }
     let rows: Vec<(i64, String, Option<String>)> = sqlx::query_as(
         "SELECT id, name, original_name FROM title
-          WHERE kind = 'manga' AND merged_into IS NULL AND search_name LIKE ? ORDER BY id",
+          WHERE kind = 'manga' AND light_novel = 0 AND merged_into IS NULL
+            AND search_name LIKE ? ORDER BY id",
     )
     .bind(format!("%{}%", work[0]))
     .fetch_all(pool)
@@ -1346,9 +1448,18 @@ async fn books_of(state: &AppState, title_id: i64) -> AppResult<Volumes> {
         if row.kind == "comic" {
             let sets = comics::for_comic(&owned, &manga, began).await?;
             let novels = Vec::new();
-            return Ok(Found { sets, novels });
+            return Ok(Found {
+                sets: without_wrong_years(sets),
+                novels,
+            });
         }
         let sets = for_manga(&owned, &manga).await?;
+        if manga.novel {
+            return Ok(Found {
+                sets: without_wrong_years(sets),
+                novels: Vec::new(),
+            });
+        }
         let mut docs = Vec::new();
         for name in manga.names.iter().take(1) {
             // The novels are an extra: the volumes stand without them.
@@ -1358,7 +1469,10 @@ async fn books_of(state: &AppState, title_id: i64) -> AppResult<Volumes> {
             }
         }
         let novels = novels(&docs, &manga, began);
-        Ok::<_, crate::error::AppError>(Found { sets, novels })
+        Ok::<_, crate::error::AppError>(Found {
+            sets: without_wrong_years(sets),
+            novels,
+        })
     });
     match timeout(WAIT, task).await {
         Ok(Ok(Ok(found))) => Ok(Volumes {
@@ -1425,6 +1539,7 @@ mod tests {
         let manga = |name: &str, author: &str| Manga {
             names: vec![name.into()],
             authors: vec![author.into()],
+            novel: false,
         };
         let names = |docs: &[Value], m: &Manga, began: i64| -> Vec<String> {
             novels(docs, m, Some(began))
@@ -1532,6 +1647,7 @@ mod tests {
         let monster = Manga {
             names: vec!["Monster".into()],
             authors: vec!["Naoki Urasawa".into()],
+            novel: false,
         };
         assert_eq!(
             without_maker("Naoki Urasawa's Monster", &monster),
@@ -1564,6 +1680,7 @@ mod tests {
         let manga = |name: &str, authors: &[&str]| Manga {
             names: vec![name.into()],
             authors: authors.iter().map(|a| a.to_string()).collect(),
+            novel: false,
         };
         let found = |id: i64, name: &str| Series {
             id,
@@ -1572,6 +1689,13 @@ mod tests {
             readers: 10,
             books: 5,
         };
+        let elite = [
+            found(1, "Classroom of the Elite (Manga)"),
+            found(2, "Classroom of the Elite (Light Novel)"),
+        ];
+        let mut novel = manga("Classroom of the Elite", &["Shougo Kinugasa"]);
+        novel.novel = true;
+        assert_eq!(choose(&elite, &novel), vec![2]);
         let pluto = manga("Pluto", &["Naoki Urasawa", "Osamu Tezuka"]);
         assert_eq!(choose(&[found(1, "Pluto: Urasawa x Tezuka")], &pluto), [1]);
         let claymore = manga("Claymore", &["Norihiro Yagi"]);
@@ -1681,12 +1805,14 @@ mod tests {
         let manga = Manga {
             names: vec!["Invincible".into()],
             authors: vec!["Robert Kirkman".into()],
+            novel: false,
         };
         assert_eq!(choose(&found, &manga), [2]);
         // Nobody known to have made it: the best read stands, once.
         let unknown = Manga {
             names: vec!["Invincible".into()],
             authors: Vec::new(),
+            novel: false,
         };
         assert_eq!(choose(&found, &unknown), [1]);
     }

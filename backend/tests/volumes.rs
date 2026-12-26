@@ -127,6 +127,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
         names: vec!["Berserk".into()],
         // AniList's spelling; Hardcover writes Kentaro Miura.
         authors: vec!["Kentarou Miura".into()],
+        novel: false,
     };
     let found = series_found("berserk");
     let chosen = volumes::choose(&found, &berserk);
@@ -152,6 +153,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
     let vagabond = Manga {
         names: vec!["Vagabond".into()],
         authors: vec!["Takehiko Inoue".into()],
+        novel: false,
     };
     let found = series_found("vagabond");
     let chosen = volumes::choose(&found, &vagabond);
@@ -175,6 +177,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
     let other = Manga {
         names: vec!["Berserk".into()],
         authors: vec!["Somebody Else".into()],
+        novel: false,
     };
     assert_eq!(
         volumes::choose(&series_found("berserk"), &other)
@@ -398,7 +401,7 @@ mod routes {
                     "node": { "id": 96868, "name": { "full": "Kentarou Miura" } }
                 }] }
             });
-            sqlx::query("INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at) VALUES ('anilist:media:4:30002', ?, '2026-12-01T00:00:00Z', '2099-01-01T00:00:00Z')")
+            sqlx::query("INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at) VALUES ('anilist:media:5:30002', ?, '2026-12-01T00:00:00Z', '2099-01-01T00:00:00Z')")
                 .bind(frog::tmdb::pack(&media))
                 .execute(&h.state.pool)
                 .await
@@ -762,7 +765,7 @@ mod routes {
         let place = last["position"].as_f64().unwrap() as i64;
         let end = last["chapters"][1].as_i64().unwrap();
         // The manga ends there, two chapters past its last volume.
-        let key = "anilist:media:4:30002";
+        let key = "anilist:media:5:30002";
         let (kept,): (Vec<u8>,) = sqlx::query_as("SELECT body FROM tmdb_cache WHERE cache_key = ?")
             .bind(key)
             .fetch_one(&h.state.pool)
