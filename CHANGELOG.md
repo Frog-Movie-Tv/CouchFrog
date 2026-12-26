@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.1](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.5.0...v2.5.1) (2026-12-26)
+
+
+### Fixes
+
+* the server keeps its memory, and a visitor's pages are written once ([2b3ceec](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2b3ceeceb214f387ab08482e071654dbf024797f))
+* the server keeps its memory, and a visitor's pages are written once ([bc38536](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bc38536ff60272be9453c4485439ef4cac9cc25f))
+
 ## [2.5.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.4.0...v2.5.0) (2026-12-26)
 
 
