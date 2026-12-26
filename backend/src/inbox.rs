@@ -462,6 +462,19 @@ async fn badge(pool: &SqlitePool, id: i64) -> Option<crate::mail::Picture> {
     })
 }
 
+/// Why the email came and where to stop it, with that page's address when
+/// the server knows its own: stopping has to be as easy as it was to ask.
+fn stop_line(name: &str, app: Option<&str>) -> String {
+    let choose = format!(
+        "You get this email because you asked for it. Choose which emails {name} \
+         sends in Settings, under Notifications"
+    );
+    match app {
+        Some(app) => format!("{choose}: {}/settings#account", app.trim_end_matches('/')),
+        None => format!("{choose}."),
+    }
+}
+
 /// A pushed notification as an email: its title as the subject and
 /// heading, its line as the text, and a button to where it leads when the
 /// server knows its own address. `dressed` adds the pictures.
@@ -492,10 +505,7 @@ pub fn letter(push: &Value) -> (String, crate::mail::Letter) {
             vec![body.to_string()]
         },
         button,
-        footnote: Some(format!(
-            "You get this email because you asked for it. Choose which emails {name} \
-             sends in Settings, under Notifications."
-        )),
+        footnote: Some(stop_line(name, app.as_deref())),
         ..Default::default()
     };
     (title, letter)
@@ -787,6 +797,16 @@ mod tests {
         let (subject, said) = letter(&json!({}));
         assert_eq!(subject, crate::brand::NAME);
         assert!(said.paragraphs.is_empty());
+    }
+
+    #[test]
+    fn an_email_says_where_to_stop_it() {
+        let with = stop_line("Frog", Some("https://frog.example/"));
+        assert!(
+            with.ends_with("Notifications: https://frog.example/settings#account"),
+            "{with}"
+        );
+        assert!(stop_line("Frog", None).ends_with("under Notifications."));
     }
 
     #[test]
