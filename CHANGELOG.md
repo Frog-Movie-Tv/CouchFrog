@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.5.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.4.0...v2.5.0) (2026-12-26)
+
+
+### Features
+
+* light novels, moderators, a new front page and rules per source ([368dbf6](https://github.com/Frog-Movie-Tv/CouchFrog/commit/368dbf653b91c7650622e27f495adb08ed550808))
+* light novels, moderators, a new front page, and each source by its own rules ([cbacda7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/cbacda7b0c7d82cfa6601348f81cae7eca0f97e1))
+
+
+### Fixes
+
+* a notification email carries the address of its settings ([e3027bf](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e3027bf819d8045f31b64bafb5ed1a0a5e63ab40))
+* an event says "More info", and a moderator takes no reserved name ([0c46640](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0c46640d3e5596a973b1bd111c9ea27e4e4d7726))
+
 ## [2.4.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.3.2...v2.4.0) (2026-12-23)
 
 
