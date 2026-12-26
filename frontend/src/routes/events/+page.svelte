@@ -225,9 +225,7 @@
 							Add to watchlist
 						</button>
 					{/if}
-					<a class="btn large glass" href={titleHref(e.title)}>
-						{film ? 'See the film' : 'See the show'}
-					</a>
+					<a class="btn large glass" href={titleHref(e.title)}> More info </a>
 					{#if e.hidden && !allHidden && e.phase !== 'past'}
 						<button class="btn large glass" onclick={() => show(e)}>
 							<Icon name="eye" size={18} />

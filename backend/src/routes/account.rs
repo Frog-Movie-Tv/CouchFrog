@@ -111,7 +111,7 @@ pub async fn change_username(
 ) -> AppResult<Json<Value>> {
     auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
     auth::check_username(&body.username)?;
-    if auth.role() == Role::User && crate::signup::reserved(&body.username) {
+    if auth.role() < Role::Admin && crate::signup::reserved(&body.username) {
         return Err(AppError::BadRequest(
             "That username is kept for the site itself. Pick another.".into(),
         ));

@@ -212,7 +212,6 @@
 			.filter(Boolean)
 			.join(' · ');
 	});
-	const seeIt = $derived(t?.kind === 'movie' ? 'See the film' : 'See the show');
 </script>
 
 {#if e && t}
@@ -264,11 +263,11 @@
 										<Icon name="check" size={20} />
 										I've seen it
 									</button>
-									<a class="btn large" href={titleHref(t)}>{seeIt}</a>
+									<a class="btn large" href={titleHref(t)}>More info</a>
 								{:else}
 									<a class="btn primary large" href={titleHref(t)}>
-										<Icon name="play" size={16} filled />
-										{t.kind === 'movie' ? seeIt : 'Watch now'}
+										<Icon name="info" size={20} />
+										More info
 									</a>
 								{/if}
 							{:else if !t.entry}
@@ -277,9 +276,9 @@
 									<span><span class="long">Add to w</span><span class="short">W</span>atchlist</span
 									>
 								</button>
-								<a class="btn large" href={titleHref(t)}>{seeIt}</a>
+								<a class="btn large" href={titleHref(t)}>More info</a>
 							{:else}
-								<a class="btn primary large" href={titleHref(t)}>{seeIt}</a>
+								<a class="btn primary large" href={titleHref(t)}>More info</a>
 							{/if}
 							<button
 								class="btn large icon more"

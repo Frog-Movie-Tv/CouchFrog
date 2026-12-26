@@ -9814,6 +9814,16 @@ async fn a_moderator_handles_reports_and_members_only() {
     assert_eq!(status["is_moderator"], json!(true));
     assert_eq!(status["is_admin"], json!(false));
 
+    // Still a member: the names kept for the site stay out of reach.
+    let (code, body, _) = h
+        .put(
+            "/api/account/username",
+            json!({ "username": "support", "password": "a-third-long-pass" }),
+            Some(&moderator),
+        )
+        .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+
     // They are told of a report, and see whom it is about.
     h.post(
         "/api/profiles/zjef/report",

@@ -30,6 +30,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - A new account starts with clearer steps, and Home always has something to
   do next.
 - Buttons say what they do: "Mark S01E04 watched", "I'm watching it".
+- An event's button says "More info", no longer "See the film", which read
+  as if the film played here.
 - Tick a later episode and the ones before it are one press away.
 - Search shows how many results each kind has.
 - More anime and manga in every list, smaller ones included.
