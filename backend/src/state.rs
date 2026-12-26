@@ -59,6 +59,8 @@ pub struct AppState {
     /// The status page's picture of the services Frog reads from, kept by
     /// the worker and read by `/status.json`.
     pub uptime: Arc<crate::uptime::Board>,
+    /// A visitor's front page and Airing as last written (`prerender`).
+    pub pages: Arc<crate::prerender::Kept>,
 }
 
 impl AppState {
@@ -96,6 +98,7 @@ impl AppState {
                 .build()
                 .unwrap_or_default(),
             uptime: Arc::new(crate::uptime::Board::default()),
+            pages: Arc::default(),
         }
     }
 }

@@ -13,6 +13,8 @@
 //! it, in place of the waiting mark (`<noscript>` in `app.html`).
 
 use std::fmt::Write as _;
+use std::future::Future;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use sqlx::SqlitePool;
@@ -27,6 +29,42 @@ use crate::tmdb::models::SearchItem;
 /// Titles a list shows here: the first screen's worth and a little more.
 const LIST: usize = 24;
 
+/// How long a visitor's front page and Airing are kept. Both read the same
+/// for every visitor and take some 180 queries to write, ten times a plain
+/// page: on 2026-12-26 the live server, short of memory, took 16 s for each
+/// `/calendar` a crawler asked for, and every other page waited behind it.
+const KEEP: Duration = Duration::from_secs(300);
+
+/// One kept page and when it was written.
+type Page = tokio::sync::Mutex<Option<(Instant, String)>>;
+
+/// The pages kept (`AppState.pages`, not a static: the tests run many
+/// databases in one process).
+#[derive(Default)]
+pub struct Kept {
+    front: Page,
+    calendar: Page,
+}
+
+/// The page written less than `KEEP` ago, else `write`'s. The lock is held
+/// while it is written, so visitors arriving together wait for one writing
+/// instead of each starting their own.
+async fn kept(page: &Page, write: impl Future<Output = AppResult<String>>) -> AppResult<String> {
+    let mut page = page.lock().await;
+    if let Some((at, html)) = page.as_ref() {
+        if at.elapsed() < KEEP {
+            return Ok(html.clone());
+        }
+    }
+    let html = write.await?;
+    // A page with no list (a provider down, Airing not built yet) is not
+    // kept, so the next visitor has it written again.
+    if html.contains("<section>") {
+        *page = Some((Instant::now(), html.clone()));
+    }
+    Ok(html)
+}
+
 /// The page's content as HTML, for the paths that have one.
 pub async fn body_for(state: &AppState, path: &str, signed_in: bool) -> AppResult<Option<String>> {
     let inner = if let Some(id) = path
@@ -36,9 +74,9 @@ pub async fn body_for(state: &AppState, path: &str, signed_in: bool) -> AppResul
     {
         title(&state.pool, id).await?
     } else if path == "/" && !signed_in {
-        Some(front(state).await?)
+        Some(kept(&state.pages.front, front(state)).await?)
     } else if path == "/calendar" && !signed_in {
-        Some(calendar(&state.pool).await?)
+        Some(kept(&state.pages.calendar, calendar(&state.pool)).await?)
     } else {
         None
     };
@@ -444,6 +482,28 @@ mod tests {
         );
         assert!(h.contains("Pond &amp; Lily (2001)</a> S1E2"), "{h}");
         assert_eq!(section("Empty", &[]), "");
+    }
+
+    #[tokio::test]
+    async fn a_page_is_written_once_while_kept() {
+        let page = Page::default();
+        let list = || async { Ok("<section>one</section>".to_string()) };
+        assert_eq!(kept(&page, list()).await.unwrap(), "<section>one</section>");
+        let again = kept(&page, async { panic!("written a second time") }).await;
+        assert_eq!(again.unwrap(), "<section>one</section>");
+
+        // A page with no list is written again for the next visitor.
+        let empty = Page::default();
+        assert_eq!(
+            kept(&empty, async { Ok("<h1>a</h1>".into()) })
+                .await
+                .unwrap(),
+            "<h1>a</h1>"
+        );
+        assert_eq!(
+            kept(&empty, list()).await.unwrap(),
+            "<section>one</section>"
+        );
     }
 
     #[test]
