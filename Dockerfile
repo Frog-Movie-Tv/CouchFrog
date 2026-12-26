@@ -66,6 +66,15 @@ ENV DATABASE_URL="sqlite:/data/frog.db?mode=rwc" \
 	FROG_LANGUAGE="en-US" \
 	RUST_LOG="frog=info,tower_http=warn"
 
+# glibc keeps an arena of memory per thread, up to eight a core, and hands
+# little of a freed one back. Frog's threads come and go (pictures, SQLite's
+# connections), and on 2026-12-26 its arenas held 600 MB with a 12 MB heap,
+# in a container allowed 320: it swapped until every page took seconds, then
+# was killed, three times in a day. Two arenas, and anything of 128 kB or
+# more straight from the system, which takes it back the moment it is freed.
+ENV MALLOC_ARENA_MAX="2" \
+	MALLOC_MMAP_THRESHOLD_="131072"
+
 # The SQLite file, the TMDB cache and every cached poster live here. This is
 # the only thing worth backing up.
 VOLUME ["/data"]

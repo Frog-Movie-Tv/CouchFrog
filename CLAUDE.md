@@ -1259,6 +1259,19 @@ part you are about to touch; change it when the code changes.
 - **Pictures are remade one at a time** (`images::remade`). A decoded cover
   is tens of megabytes, and a search full of comics decoded thirty together
   and was killed at the container's 320 MB (2026-12-23 and 24).
+- **The image tells glibc to keep two arenas** (`Dockerfile`,
+  `MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`). The kills went on after
+  that (2026-12-25 and twice on 26): the process held 600 MB, 270 in memory
+  and 330 in swap, in eighteen 64 MB arenas, with a heap of 12 MB. glibc
+  gives each thread an arena, up to eight a core, and Frog's threads come
+  and go, so each left one part full. Near the limit every query read from
+  disk: one day of Airing took 3 s, 13 ms on a laptop. When the site is slow
+  on the server, look first at `docker stats` and
+  `dmesg -T | grep -i oom` there, then at the code.
+- **A visitor's front page and Airing are kept five minutes**
+  (`prerender::Kept`, `AppState.pages`). They are the same for every
+  visitor and take some 180 queries to write, ten times a plain page; one
+  writing at a time, the rest wait for it. Signed in, neither is written.
 - **Administration's roles and log** (`auth::Role`, `ModAuth`,
   `admin_log.rs`, `lib/admin-log.ts`). Moderator is `app_user.moderator`
   beside the old `role` column, whose CHECK a migration cannot widen;

@@ -11,7 +11,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Moor Frog —
 
-In progress.
+### Fixes
+
+- The site stays quick through a busy day.
+- The front page and Airing open at once for a visitor.
 
 ## [2.5.0] — Moor Frog — 2026-12-26
 
