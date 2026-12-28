@@ -10,23 +10,27 @@ Developer and operator documentation. Nothing here is user-facing.
 
 ## What this actually runs on
 
-Amsterdam had no A1 capacity when the instance was created, so production runs
-on a **VM.Standard.E2.1.Micro**: 2 vCPU, 954 MB, **amd64**. Always free and
-always available, where A1 rarely is.
+Since 2026-12-28 production runs on an **Ampere A1**
+(`VM.Standard.A1.Flex`): 2 OCPU, 12 GB, a 50 GB disk, **arm64**. That is the
+whole free A1 allowance, so never enlarge it or add a second. Staging runs on
+a **VM.Standard.E2.1.Micro**: 2 vCPU, 954 MB, **amd64**.
 
-Frog is comfortable there — the container sits under 30 MB and the machine
-idles at about a quarter of its memory — but three things follow:
+- **Memory goes to the database.** Frog itself needs a few hundred megabytes.
+  The rest is where the system keeps the database file, which Frog reads in
+  place (`db::MMAP_BYTES`): with all of it in memory no page waits for the
+  disk. `FROG_MEMORY_LIMIT` counts those parts too, so on production it is 4g.
+- **One Frog per machine.** Staging has a machine of its own
+  (`install.sh --staging`), so it can never slow production down.
+- **The keepalive holds memory on the A1** (28%, over the 20% line) and does a
+  short CPU and network touch on the micro, where memory is not tested.
+- **Images are built natively per architecture**, amd64 for staging and arm64
+  for production, on a runner of each rather than through emulation.
 
-- **One Frog per machine.** Staging has a micro of its own
-  (`install.sh --staging`); the two micros are the whole free allowance.
-- **The keepalive holds no memory.** Oracle's memory test is A1-only, so on
-  this shape it does a short CPU and network touch instead.
-- **Images are built natively per architecture.** amd64 is what this machine
-  needs; arm64 is still published for a future A1, on an ARM runner rather
-  than through emulation.
-
-The research below still describes the A1, because that is what the free tier
-documents and what to take if capacity ever appears.
+The free A1 machines ran out in Amsterdam for two months. What ended that was
+upgrading the account to Pay As You Go, which draws on a larger pool and still
+charges nothing inside the free allowance. Two things keep it at zero: a
+compartment quota that refuses anything past the allowance, and a budget of
+1 euro that emails the owners.
 
 ## Researched facts
 
@@ -110,9 +114,9 @@ What the guides agree on, and what we will do:
 - Or loop the OCI CLI launch command across availability domains.
 
 Most guides also recommend upgrading to Pay As You Go for a larger capacity
-pool. **We are not doing that** — Always Free only, per the brief. It is worth
-knowing that this is the usual advice, so neither of us is tempted by it when
-the console says no.
+pool. That is what worked, on 2026-12-28, after the retries had not. Oracle
+says it charges only for use above the Always Free limits after an upgrade;
+the quota and the budget above are there so that nothing goes past them.
 
 Sources: [Oracle, Launching a Linux Instance](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/launchinginstance.htm)
 (official) · [hitrov, OCI CLI retry](https://hitrov.medium.com/resolving-oracle-cloud-out-of-capacity-issue-and-getting-free-vps-with-4-arm-cores-24gb-of-a3d7e6a027a8) ·
@@ -213,8 +217,8 @@ Sources: [googleapis/release-please](https://github.com/googleapis/release-pleas
 - **The repository is public** (`Frog-Movie-Tv/CouchFrog`, MIT), so CI and
   the native arm64 runners cost nothing, and the image needs no sign-in to
   pull.
-- **Two E2.1.Micro instances**, production and staging, since A1 capacity
-  never appeared in Amsterdam.
+- **An Ampere A1 for production**, since 2026-12-28, and an E2.1.Micro for
+  staging. Both free.
 - **One image, `ghcr.io/frog-movie-tv/couchfrog`**: `:main` for every merge,
   `:<version>` and `:latest` for every release.
 
@@ -229,8 +233,10 @@ do, because it needs logins. Work top to bottom.
    identity; **Always Free** does not charge it. Pick **Netherlands Northwest
    (Amsterdam)** as the home region — it cannot be changed later.
 2. Wait for the "your account is ready" email.
-3. **Never click "Upgrade to Pay As You Go."** Not for capacity, not for the
-   idle rule, not for the banner that suggests it.
+3. Try for an A1 as it is first (step 2). If capacity never comes, upgrading
+   to Pay As You Go is what brings it. Before creating anything on an upgraded
+   account, write a quota policy that allows the free amounts and no more, and
+   set a budget with an email alert. Then nothing here can cost money.
 
 ### 2. The machine
 
@@ -248,11 +254,11 @@ Compute → Instances → **Create instance**.
 Check the availability domain says **Always Free Eligible** before creating.
 
 **If A1 capacity is not there**, the fallback is `VM.Standard.E2.1.Micro`:
-2 vCPU and 1 GB, always free, and always available. Frog runs fine on it —
-the container sits around 25 MB — but two things change:
+2 vCPU and 1 GB, always free, and always available. It carried production
+until the database passed a gigabyte and stopped fitting in its memory; for a
+small library it is enough. Two things change:
 
-- **Run production only.** Staging will not fit beside it comfortably. Point
-  staging at a second micro, or go without until an A1 frees up.
+- **One Frog on it.** Staging needs a second machine.
 - **The keepalive works differently.** Oracle's memory test applies to A1
   shapes only, so holding memory there buys nothing and takes RAM the machine
   needs. `keepalive.sh` detects the shape and does a short CPU and network
@@ -261,7 +267,7 @@ the container sits around 25 MB — but two things change:
 **If it says "Out of host capacity":** that is normal and not your fault. Try
 each availability domain in turn. If all three refuse, save the configuration
 as a stack (Create → _Save as stack_) and retry the apply on a loop, or script
-the launch with the OCI CLI. Do not upgrade the account to get capacity.
+the launch with the OCI CLI.
 
 ### 3. Let the internet in — both halves
 
@@ -517,17 +523,11 @@ Nothing is open to the internet except 80 and 443, and SSH by key. The machine
   check against the tag called that up to date.
 - Each update copies the database twice (the backup, then the plain
   snapshot), and the copies grow with the picture cache: 945 MB took about 15
-  minutes on the Always Free machine, with the site slow throughout. The
-  units allow an hour. Production has run with `FROG_IMAGE_CACHE_MB=128` in
-  its `.env` since that day (the old file is kept beside it): the posters
-  went from 615 MB to 115 MB and, compacted with Frog stopped, the database
-  from 1,098 MB to 535 MB. TMDB's cached answers (347 MB) were most of what
-  was left; since 1.8.1 they are kept gzipped, about 80 MB, and the worker
-  packs the old ones over half a day. Once they are packed,
-  compact the database once with Frog stopped and raise
-  `FROG_IMAGE_CACHE_MB` to 384, which keeps the copies about as large as
-  before while far fewer posters have to be fetched again. Changes to them and to the scripts reach the server
-  only by re-running `install.sh` from a checkout.
+  minutes on a micro, with the site slow throughout, and the units allow an
+  hour for it. On the A1 the picture cache is 1024 MB: there is memory for a
+  larger file, and far fewer posters are fetched twice. Changes to the units
+  and to the scripts reach the server only by re-running `install.sh` from a
+  checkout.
 - Otherwise: back up, start the new image, wait for `/healthz`, and on failure
   roll back to the previous digest and say so.
 - Migrations run as the server starts, so healthy means migrated and serving.

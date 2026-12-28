@@ -16,7 +16,8 @@
 set -euo pipefail
 
 MOUNT=/run/frog-keepalive
-# A comfortable margin over the 20% line without crowding the two instances.
+# A comfortable margin over the 20% line. On 12 GB it leaves Frog and the
+# system's copy of the database several times what they use.
 SHARE=28
 
 # The memory test applies to A1 shapes only. On anything else — the E2 micro,
