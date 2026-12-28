@@ -64,7 +64,7 @@ struct Job {
 }
 
 /// Everything the worker does, in one place.
-const JOBS: [Job; 19] = [
+const JOBS: [Job; 20] = [
     Job {
         name: "housekeeping",
         run: |s| Box::pin(async move { housekeeping(&s).await }),
@@ -124,6 +124,10 @@ const JOBS: [Job; 19] = [
     Job {
         name: "indexnow",
         run: |s| Box::pin(async move { crate::indexnow::flush(&s).await }),
+    },
+    Job {
+        name: "sitemap",
+        run: |s| Box::pin(async move { write_sitemap(&s).await }),
     },
     Job {
         name: "older books",
@@ -537,6 +541,20 @@ async fn read_comics_ahead(state: &AppState) -> Next {
     Some(crate::metron::index::fill_or_wait(state).await)
 }
 
+/// How often the sitemap is written again.
+const SITEMAP: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// The sitemap, ready before a crawler asks: it reads every credit Frog keeps,
+/// which took the live server 13 s a time on 2026-12-28. Not on an instance
+/// without a public address, which has none.
+async fn write_sitemap(state: &AppState) -> Next {
+    let app = crate::brand::links().app.as_deref()?;
+    if let Err(e) = crate::seo::prepare_sitemap(state, app).await {
+        tracing::warn!(error = %e, "the sitemap could not be written");
+    }
+    Some(SITEMAP)
+}
+
 /// How often the Comics tab's first list is put together again: what is
 /// known of Metron's series grows for the first hours.
 const POPULAR_COMICS: Duration = Duration::from_secs(60 * 60);
@@ -570,9 +588,21 @@ async fn read_manga_volumes(state: &AppState) -> Next {
     if let Err(e) = crate::volumes::gather_strays(state).await {
         tracing::warn!(error = %e, "volumes kept as books not joined to their manga");
     }
+    if let Err(e) = crate::volumes::gather_doubles(state).await {
+        tracing::info!(error = %e, "doubles of AniList's titles not joined to them");
+    }
+    // Their covers, for the reader's library to show the volume they are on.
+    let covers = if crate::hardcover::enabled(state) {
+        crate::volumes::read_ahead(state).await.unwrap_or_else(|e| {
+            tracing::info!(error = %e, "a title's volumes not looked up");
+            false
+        })
+    } else {
+        false
+    };
     Some(match crate::wikipedia::read_due(state).await {
-        Ok(true) => VOLUMES_TICK,
-        Ok(false) => VOLUMES_REST,
+        Ok(more) if more || covers => VOLUMES_TICK,
+        Ok(_) => VOLUMES_REST,
         Err(e) => {
             tracing::info!(error = %e, "a manga's volumes not read");
             VOLUMES_AFTER_NO_ANSWER

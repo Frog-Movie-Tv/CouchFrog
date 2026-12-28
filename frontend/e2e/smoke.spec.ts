@@ -1081,8 +1081,21 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 		const tabs = await page.locator("nav.tabs[aria-label='Sections']").boundingBox();
 		if (tabs) expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
 	}
-	await expect(page.getByRole('menuitemcheckbox', { name: 'Comfort' })).toBeVisible();
-	await page.keyboard.press('Escape');
+	const comfort = page.getByRole('menuitemcheckbox', { name: 'Comfort' });
+	await expect(comfort).toBeVisible();
+	// Ticking one shelf leaves the menu open for the next.
+	await page.route('**/api/shelves/2/items**', (route) => route.fulfill({ json: { ok: true } }));
+	await comfort.click();
+	await expect(comfort).toHaveAttribute('aria-checked', 'true');
+	await page.waitForTimeout(300);
+	await expect(menu).toBeVisible();
+	// A new shelf is asked for over the page, and stays until it is answered.
+	await menu.getByRole('menuitem', { name: 'New shelf' }).click();
+	await page.waitForTimeout(500);
+	const asked = page.getByRole('dialog', { name: 'New shelf' });
+	await expect(asked.getByLabel('Name')).toBeFocused();
+	await asked.getByRole('button', { name: 'Close' }).click();
+	await expect(asked).toBeHidden();
 	await expect(menu).toBeHidden();
 });
 

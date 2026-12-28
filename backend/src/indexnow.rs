@@ -11,8 +11,8 @@
 //! time, or whose name, synopsis, date or pictures change, is noted
 //! (`title_changed`, a set insert), and the worker sends what has gathered
 //! every few minutes in one request (`flush`), so an import of six hundred
-//! titles is one ping. Only what a page's head indexes goes: a title the
-//! quality gate hides, search and every private page never do.
+//! titles is one ping. Only what the sitemap lists goes: a title the
+//! quality gate has not passed, search and every private page never do.
 //! `frog indexnow-seed` sends the whole sitemap once.
 
 use std::collections::BTreeSet;
@@ -60,6 +60,11 @@ pub fn setup() -> Option<&'static Setup> {
     static SETUP: OnceLock<Option<Setup>> = OnceLock::new();
     SETUP
         .get_or_init(|| {
+            // A copy that only answers this computer is not the live site,
+            // whatever its settings say: its title numbers are its own.
+            if only_here(std::env::var("FROG_BIND").ok().as_deref()) {
+                return None;
+            }
             read(
                 std::env::var("INDEXNOW_KEY").ok().as_deref(),
                 crate::brand::links().app.as_deref(),
@@ -67,6 +72,12 @@ pub fn setup() -> Option<&'static Setup> {
             )
         })
         .as_ref()
+}
+
+/// Whether the server answers its own computer alone.
+fn only_here(bind: Option<&str>) -> bool {
+    bind.and_then(|b| b.trim().parse::<std::net::SocketAddr>().ok())
+        .is_some_and(|b| b.ip().is_loopback())
 }
 
 /// The setup from a key and the site's address: only a key IndexNow
@@ -163,13 +174,13 @@ pub async fn flush(state: &AppState) -> Option<Duration> {
         .map(|p| format!("{}{}", setup.app, if p == "/" { "" } else { p }))
         .collect();
     let ids: Vec<i64> = taken.titles.into_iter().collect();
-    // Shared: titles are nobody's. Only what a title's head indexes
-    // (`seo::head_for`): not merged away, not hidden by the quality gate.
+    // Shared: titles are nobody's. Only what the sitemap lists
+    // (`seo::listed`): not merged away, and passed by the quality gate.
     let indexed: Result<Vec<(i64,)>, _> = sqlx::query_as(
         "SELECT id FROM title
           WHERE id IN (SELECT value FROM json_each(?))
             AND merged_into IS NULL
-            AND COALESCE(quality_tier, '') NOT IN ('hidden', 'blocked')",
+            AND quality_tier = 'listable'",
     )
     .bind(json!(ids).to_string())
     .fetch_all(&state.pool)
@@ -253,6 +264,9 @@ mod tests {
             assert_eq!(read(Some(KEY), Some(app), None), None, "{app}");
         }
         assert_eq!(read(None, Some("https://example.com"), None), None);
+        // A development copy with the live site's settings pings nobody.
+        assert!(only_here(Some("127.0.0.1:8080")));
+        assert!(!only_here(Some("0.0.0.0:8080")) && !only_here(None));
         assert_eq!(read(Some(KEY), None, None), None);
         for key in ["short", "has space in it here", "../../etc/passwd", ""] {
             assert_eq!(

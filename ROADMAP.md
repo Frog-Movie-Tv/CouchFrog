@@ -237,3 +237,11 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
     far a reader is (`catalog::update_title`).
   - No test yet for Metron's `call` and reader, for `PUT /api/t/{id}/volume`
     without a session, or for another account staying untouched by a tick.
+- **Volumes Hardcover does not have (2026-12-28).** All 307 manga and light
+  novels kept on the live site were gone through. Where a volume has no
+  cover, or a manga lists fewer than AniList counts (_Rainbow_, _Vampire
+  Dormitory_, _Detroit Metal City_, _Dragon Quest: The Mark of Erdrick_),
+  Hardcover has no such book. A second source for volumes would have to be
+  free and keyless; none is known yet.
+- **After the search pages ship:** press Validate fix in Google's Search
+  Console, and look at Bing's Webmaster Tools two weeks later.

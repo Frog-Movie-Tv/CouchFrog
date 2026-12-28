@@ -73,6 +73,10 @@ pub async fn body_for(state: &AppState, path: &str, signed_in: bool) -> AppResul
         .and_then(|id| id.parse::<i64>().ok())
     {
         title(&state.pool, id).await?
+    } else if let Some(id) = numbered(path, "/person/") {
+        credited(&state.pool, id, false).await?
+    } else if let Some(id) = numbered(path, "/studio/") {
+        credited(&state.pool, id, true).await?
     } else if path == "/" && !signed_in {
         Some(kept(&state.pages.front, front(state)).await?)
     } else if path == "/calendar" && !signed_in {
@@ -81,6 +85,82 @@ pub async fn body_for(state: &AppState, path: &str, signed_in: bool) -> AppResul
         None
     };
     Ok(inner.map(|html| format!("<main id=\"prerender\">{html}</main>\n")))
+}
+
+/// The number in `/person/{id}` or `/studio/{id}`, and nothing after it.
+fn numbered(path: &str, page: &str) -> Option<i64> {
+    path.strip_prefix(page)?.parse().ok()
+}
+
+/// The most titles of one person or studio written here.
+const CREDITS: i64 = 60;
+
+/// (role, title, name, release day, poster)
+type CreditRow = (String, i64, String, Option<String>, Option<String>);
+
+/// A person's or a studio's page: who they are and the titles Frog lists of
+/// theirs, newest first. Nothing for someone with none, whose page says
+/// noindex as well (`seo::credited`).
+async fn credited(pool: &SqlitePool, id: i64, studio: bool) -> AppResult<Option<String>> {
+    // Shared: credits belong to titles, not to anyone's account.
+    let who: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT name, profile_path FROM title_person
+          WHERE tmdb_id = ? AND role IN (SELECT value FROM json_each(?))
+          ORDER BY profile_path IS NULL LIMIT 1",
+    )
+    .bind(id)
+    .bind(crate::seo::roles(studio))
+    .fetch_optional(pool)
+    .await?;
+    let Some((who, face)) = who.filter(|(w, _)| !w.trim().is_empty()) else {
+        return Ok(None);
+    };
+    let rows: Vec<CreditRow> = sqlx::query_as(
+        "SELECT p.role, t.id, t.name, t.release_date, t.poster_path
+           FROM title_person p JOIN title t ON t.id = p.title_id
+          WHERE p.tmdb_id = ? AND p.role IN (SELECT value FROM json_each(?))
+            AND t.merged_into IS NULL AND t.quality_tier = 'listable'
+          GROUP BY p.role, t.id
+          ORDER BY t.release_date DESC, t.id LIMIT ?",
+    )
+    .bind(id)
+    .bind(crate::seo::roles(studio))
+    .bind(CREDITS)
+    .fetch_all(pool)
+    .await?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let mut h = format!("<article><h1>{}</h1>", escape(&who));
+    if let Some(src) = face.as_deref().and_then(picture) {
+        let _ = write!(
+            h,
+            "<img src=\"{}\" alt=\"{}\" loading=\"lazy\" />",
+            escape(&src),
+            escape(&who)
+        );
+    }
+    for (role, heading) in [
+        ("director", "Directed"),
+        ("creator", "Created"),
+        ("cast", "Appears in"),
+        ("studio", "Films and shows"),
+    ] {
+        let cards: Vec<Card> = rows
+            .iter()
+            .filter(|r| r.0 == role)
+            .map(|(_, id, name, day, poster)| Card {
+                href: format!("/t/{id}"),
+                name: name.clone(),
+                year: day.as_deref().and_then(|d| d.get(..4)).map(str::to_string),
+                poster: poster.clone(),
+                line: None,
+            })
+            .collect();
+        h.push_str(&section(heading, &cards));
+    }
+    h.push_str("</article>");
+    Ok(Some(h))
 }
 
 /// A title's page: everything its first screen says, and where it leads.
@@ -287,7 +367,8 @@ async fn related(pool: &SqlitePool, t: &catalog::TitleRow) -> AppResult<String> 
 /// A visitor's front page: the rows Landing draws.
 async fn front(state: &AppState) -> AppResult<String> {
     let rows = crate::routes::front::build(state, crate::auth::NOBODY).await?;
-    let mut h = format!("<h1>{}</h1>", escape(crate::brand::TAGLINE));
+    // The page's one heading is under the waiting mark (`seo::front_heading`).
+    let mut h = format!("<p>{}</p>", escape(crate::brand::DESCRIPTION));
     for (_, name, items) in rows {
         let cards: Vec<Card> = items
             .iter()
@@ -402,7 +483,14 @@ fn section(name: &str, cards: &[Card]) -> String {
     }
     let mut h = format!("<section><h2>{}</h2><ul>", escape(name));
     for c in cards {
-        let _ = write!(h, "<li><a href=\"{}\">", escape(&c.href));
+        // A title Frog does not keep yet has no page to index at its
+        // provider's address: a crawler has nothing to go there for.
+        let rel = if c.href.starts_with("/title/") {
+            " rel=\"nofollow\""
+        } else {
+            ""
+        };
+        let _ = write!(h, "<li><a href=\"{}\"{rel}>", escape(&c.href));
         if let Some(src) = c.poster.as_deref().and_then(picture) {
             let _ = write!(
                 h,

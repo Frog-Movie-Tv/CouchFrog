@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { titleRel } from '#lib/titles';
 	import { img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { Franchise } from '#lib/types';
@@ -35,6 +36,7 @@
 			this={href ? 'a' : 'div'}
 			class="entry"
 			href={href ?? undefined}
+			rel={titleRel(href)}
 			title={e.name}
 			aria-current={e.current ? 'page' : undefined}
 		>

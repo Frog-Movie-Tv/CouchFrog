@@ -5,6 +5,7 @@
 	import AuthForm, { type FormMode } from '#lib/components/AuthForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import ToneSwitch from '#lib/components/ToneSwitch.svelte';
 	import { session } from '#lib/session.svelte';
 
 	/** Sign-in and sign-up share this screen; /signup opens it on the second. */
@@ -42,6 +43,7 @@
 			<Icon name="chevron-left" size={18} /> <span>Home</span>
 		</a>
 	{/if}
+	<div class="tone"><ToneSwitch /></div>
 	<div class="middle">
 		<div class="panel">
 			<div class="head">
@@ -99,6 +101,13 @@
 		z-index: 1;
 		gap: 4px;
 		padding-left: 12px;
+	}
+
+	.tone {
+		position: absolute;
+		top: max(16px, env(safe-area-inset-top));
+		right: 16px;
+		z-index: 1;
 	}
 
 	.panel {
@@ -178,12 +187,15 @@
 			width: var(--tap);
 			min-height: var(--tap);
 			padding: 0;
-			border-color: var(--on-picture-line);
-			background: var(--on-picture);
 		}
 
 		.home span {
 			display: none;
+		}
+
+		.tone {
+			top: calc(env(safe-area-inset-top, 0px) + 10px);
+			right: 18px;
 		}
 
 		.panel {

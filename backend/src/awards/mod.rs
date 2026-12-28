@@ -30,7 +30,7 @@ pub mod rules;
 use crate::clock::Stamp;
 use chrono::Utc;
 use sqlx::SqlitePool;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::error::AppResult;
 use crate::state::AppState;
@@ -98,6 +98,22 @@ async fn fingerprint(
     ))
 }
 
+/// The rules on one account's facts, off the threads that answer requests: on
+/// a long history they are real work.
+async fn tallied(
+    facts: facts::Facts,
+    tz: chrono_tz::Tz,
+    now: chrono::DateTime<Utc>,
+) -> AppResult<(facts::Facts, HashSet<i64>, rules::Tally)> {
+    tokio::task::spawn_blocking(move || {
+        let ok = eligible::eligible(&facts.logged(), tz, now);
+        let tally = rules::all(&facts, &ok);
+        (facts, ok, tally)
+    })
+    .await
+    .map_err(|e| crate::error::AppError::Other(anyhow::anyhow!("badges stopped: {e}")))
+}
+
 /// Work one account's badges out, unless nothing changed since the last
 /// time. Says what was given and taken.
 pub async fn run(state: &AppState, user_id: i64, force: bool) -> AppResult<give::Settled> {
@@ -117,8 +133,7 @@ pub async fn run(state: &AppState, user_id: i64, force: bool) -> AppResult<give:
         return Ok(give::Settled::default());
     }
     let facts = facts::read(pool, user_id, tz, now).await?;
-    let ok = eligible::eligible(&facts.logged(), tz, now);
-    let mut tally = rules::all(&facts, &ok);
+    let (facts, ok, mut tally) = tallied(facts, tz, now).await?;
     let (from_events, along) = events::earned(pool, user_id, &facts, &ok).await?;
     tally.earned.extend(from_events);
     tally.progress.extend(along);
@@ -170,8 +185,7 @@ pub async fn progress(pool: &SqlitePool, user_id: i64) -> AppResult<Progress> {
         return Ok(map);
     }
     let facts = facts::read(pool, user_id, tz, now).await?;
-    let ok = eligible::eligible(&facts.logged(), tz, now);
-    let mut tally = rules::all(&facts, &ok);
+    let (facts, ok, mut tally) = tallied(facts, tz, now).await?;
     tally
         .progress
         .extend(events::earned(pool, user_id, &facts, &ok).await?.1);

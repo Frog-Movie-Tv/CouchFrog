@@ -620,6 +620,17 @@
 		);
 	}
 
+	/* Dark words need more behind them than light ones: a light theme's
+	   shade holds as far as the words run. */
+	:global(:root[data-tone='light']) .veil {
+		background: linear-gradient(
+			to right,
+			color-mix(in srgb, var(--bg) 95%, transparent),
+			color-mix(in srgb, var(--bg) 88%, transparent) 38%,
+			transparent 76%
+		);
+	}
+
 	.hero:not(.pictured) .veil {
 		display: none;
 	}
@@ -954,6 +965,21 @@
 					color-mix(in srgb, var(--bg) 82%, transparent) 0,
 					color-mix(in srgb, var(--bg) 70%, transparent) 50%,
 					transparent 80%
+				);
+		}
+
+		:global(:root[data-tone='light']) .veil {
+			background:
+				linear-gradient(
+					to bottom,
+					color-mix(in srgb, var(--bg) 70%, transparent),
+					transparent 150px
+				),
+				linear-gradient(
+					to top,
+					color-mix(in srgb, var(--bg) 96%, transparent) 0,
+					color-mix(in srgb, var(--bg) 88%, transparent) 52%,
+					transparent 82%
 				);
 		}
 

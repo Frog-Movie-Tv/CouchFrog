@@ -972,6 +972,7 @@ export interface ActivityItem {
 		name: string;
 		poster_path: string | null;
 		backdrop_path?: string | null;
+		light_novel?: boolean;
 	};
 	/** Started and planned only for a manga or book added with nothing read that day. */
 	did: 'finished' | 'watched' | 'rewatched' | 'started' | 'planned';
@@ -979,12 +980,15 @@ export interface ActivityItem {
 	episodes: number;
 	season: number | null;
 	episode: number | null;
+	/** The first and last chapter or issue, when several were read in a row. */
+	range?: [number, number];
 	/** A book read by the page: `episodes` counts pages. */
 	by_page?: boolean;
 	at: string;
 	/** A season whose last episode was among them: "completed season 2". */
 	finished_season?: number | null;
-	/** The volumes of a manga finished among them, in order. */
+	/** The volumes of a manga or comic finished that day, in order: a card of
+	 *  its own, between the chapters before and after. */
 	volumes?: number[];
 	/** The printing those are of, when it is not the plain volumes. */
 	edition?: string;
@@ -1635,6 +1639,8 @@ export interface MoreResults {
 	manga: SearchItem[];
 	/** AniList's anime by any of their names; TMDB's own come with the titles. */
 	anime?: SearchItem[];
+	/** AniList is still being asked: the same words again bring the rest. */
+	pending?: boolean;
 }
 
 export interface StudioDetail {

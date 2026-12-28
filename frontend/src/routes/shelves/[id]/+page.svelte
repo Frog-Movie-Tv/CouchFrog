@@ -5,25 +5,34 @@
 	import { page } from '$app/state';
 	import { notOut, seenIt } from '#lib/add';
 	import { address, keepInAddress } from '#lib/address';
-	import { api, frogId, img, SEARCH_PAUSE } from '#lib/api';
+	import { api, img } from '#lib/api';
 	import { lastShelf, readShelf } from '#lib/bookcase';
-	import { rowsOf, sortItems, timeLeft, type ItemSort } from '#lib/books';
-	import BookRows from '#lib/components/BookRows.svelte';
+	import {
+		partOf,
+		rowsOf,
+		SHELF_PARTS,
+		sortItems,
+		timeLeft,
+		type ItemSort,
+		type ShelfPart
+	} from '#lib/books';
+	import AddTitles from '#lib/components/AddTitles.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import FaceOut from '#lib/components/FaceOut.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Ledge from '#lib/components/Ledge.svelte';
-	import WatchlistTally from '#lib/components/WatchlistTally.svelte';
-	import { settings } from '#lib/settings.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import ShelfFromList from '#lib/components/ShelfFromList.svelte';
+	import ShelfList from '#lib/components/ShelfList.svelte';
 	import ShelfRules from '#lib/components/ShelfRules.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { failure, type Failure } from '#lib/failure';
-	import { episodeCode, plural, runtime, year } from '#lib/format';
+	import { episodeCode, plural, runtime } from '#lib/format';
 	import { showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
 	import { nextEntry, shelfMenu, titleMenu } from '#lib/menus';
 	import { morph } from '#lib/morph.svelte';
 	import { session } from '#lib/session.svelte';
+	import { whereOn } from '#lib/shelf-words';
 	import { moved, sortable } from '#lib/sortable';
 	import { titleHref } from '#lib/titles';
 	import { toasts } from '#lib/toast.svelte';
@@ -32,10 +41,8 @@
 		kindLabel,
 		type Length,
 		type LibraryItem,
-		type SearchItem,
 		type Shelf,
 		type ShelfRules as Rules,
-		StepWord,
 		byPage
 	} from '#lib/types';
 	import { uniqueBy } from '#lib/unique';
@@ -48,6 +55,8 @@
 	let shelf = $state<Shelf | null>(kept?.shelf ?? null);
 	let items = $state<LibraryItem[]>(kept?.items ?? []);
 	let lengths = $state<Record<string, Length>>(kept?.lengths ?? {});
+	/** Which of its films and shows are anime. */
+	let anime = $state<number[]>(kept?.anime ?? []);
 	let loading = $state(!kept);
 	let error = $state<Failure | null>(null);
 	let editing = $state(false);
@@ -63,11 +72,12 @@
 			shelf = r.shelf;
 			items = uniqueBy(r.items, (i) => i.id);
 			lengths = r.lengths;
+			anime = r.anime;
 			error = null;
 			// A shelf's card can send you here to rename it, or to add to it.
 			const asked = page.url.searchParams;
 			if (asked.get('rename') === '1' && !renaming) startRename();
-			if (asked.get('add') === '1' && !adding && shelf.kind !== 'smart') void openAdding();
+			if (asked.get('add') === '1' && !adding && shelf.kind !== 'smart') adding = true;
 		} catch (e) {
 			error = failure(e, {
 				title: 'No shelf here',
@@ -92,20 +102,48 @@
 	const seenCount = $derived(items.filter(isSeen).length);
 	const minutesAll = $derived(items.reduce((n, i) => n + (lengthOf(i)?.total ?? 0), 0));
 	const minutesLeft = $derived(items.reduce((n, i) => n + (lengthOf(i)?.left ?? 0), 0));
-	/** A shelf of manga and books is read, not seen. */
-	const seenWord = $derived(
-		items.length && items.every((i) => isReading(i.kind)) ? 'read' : 'seen'
-	);
-	/** "14 titles · 5 seen · 31h left", each part only when there is one. */
+	const readCount = $derived(items.filter((i) => isReading(i.kind)).length);
+	/** A shelf of films is seen, one of manga and books read, both finished. */
+	const seenWord = $derived(!readCount ? 'seen' : readCount === items.length ? 'read' : 'finished');
+	const share = $derived(items.length ? seenCount / items.length : 0);
+	const toRead = $derived(items.filter((i) => isReading(i.kind) && !isSeen(i)));
+	/** "19h to watch", and "4 books, manga and comics to read". */
+	const watchLine = $derived(minutesLeft ? `${timeLeft(minutesLeft)} to watch` : '');
+	const readLine = $derived.by(() => {
+		if (!toRead.length) return '';
+		const parts = new Set(toRead.map(partAt));
+		const word = (part: ShelfPart, one: string, many: string) =>
+			parts.has(part) ? [toRead.length === 1 ? one : many] : [];
+		const words = [
+			...word('book', 'book', 'books'),
+			...word('manga', 'manga', 'manga'),
+			...word('comic', 'comic', 'comics')
+		];
+		const last = words.pop();
+		return `${toRead.length} ${words.length ? `${words.join(', ')} and ${last}` : last} to read`;
+	});
+	/** "14 titles · 5 seen · 31h to watch", each part only when there is one. */
 	const facts = $derived(
 		[
 			plural(items.length, 'title'),
 			seenCount ? `${seenCount} ${seenWord}` : '',
-			minutesLeft ? `${timeLeft(minutesLeft)} left` : ''
+			watchLine || (toRead.length ? `${toRead.length} to read` : '')
 		]
 			.filter(Boolean)
 			.join(' · ')
 	);
+
+	/** The kinds that stand here, each with how many: chips once there are two. */
+	const animeIds = $derived(new Set(anime));
+	const partAt = (item: LibraryItem): ShelfPart => partOf(item, animeIds);
+	const parts = $derived(
+		SHELF_PARTS.map((p) => ({
+			...p,
+			count: items.filter((i) => partAt(i) === p.id).length
+		})).filter((p) => p.count > 0)
+	);
+	const mixed = $derived(parts.length > 1);
+	const kindWord = (item: LibraryItem) => (partAt(item) === 'anime' ? 'Anime' : kindLabel(item));
 
 	/** What to watch next: the first in the shelf's own order that is out and not seen. */
 	const next = $derived(items.find((i) => !isSeen(i) && !notOut(i.release_date)) ?? null);
@@ -114,14 +152,10 @@
 	const nextLine = $derived.by(() => {
 		if (!next) return '';
 		const length = lengthOf(next);
-		const parts = [kindLabel(next)];
+		const parts = [kindWord(next)];
 		if (next.kind === 'movie') parts.push(runtime(length?.left || next.runtime));
 		else if (isReading(next.kind)) {
-			if (next.entry && byPage(next)) {
-				if (next.watched_episodes) parts.push(`Page ${next.watched_episodes}`);
-			} else if (next.entry) {
-				parts.push(`${StepWord(next.kind)} ${next.watched_episodes + 1} next`);
-			}
+			parts.push(whereOn(next, length, false));
 		} else {
 			const at = next.next_episode;
 			if (at) parts.push(`Next ${episodeCode(at.season, at.episode)}`);
@@ -207,10 +241,16 @@
 	const oldest = $derived(wanted.get('oldest') === '1');
 	/** Only what is still to see: a filter, beside whichever order is chosen. */
 	const unseenOnly = $derived(wanted.get('unseen') === '1');
-	/** Covers face out, or the list with each title's year and where it stands. */
+	/** Covers face out, or a plain list. */
 	const listView = $derived(wanted.get('view') === 'list');
 	const sorted = $derived(sortItems(items, sortBy, lengths, oldest));
-	const shown = $derived(unseenOnly ? sorted.filter((i) => !isSeen(i)) : sorted);
+	/** One kind of a mixed shelf, or all of it. */
+	const part = $derived(
+		mixed ? (parts.find((p) => p.id === wanted.get('kind'))?.id ?? null) : null
+	);
+	const shown = $derived(
+		sorted.filter((i) => (!unseenOnly || !isSeen(i)) && (!part || partAt(i) === part))
+	);
 
 	/** Write one of the page's own choices into the address, keeping the rest. */
 	function keep(change: (params: URLSearchParams) => void) {
@@ -231,7 +271,7 @@
 		});
 	}
 
-	function setFlag(name: 'unseen' | 'view', value: string | null) {
+	function setFlag(name: 'unseen' | 'view' | 'kind', value: string | null) {
 		keep((params) => {
 			if (value) params.set(name, value);
 			else params.delete(name);
@@ -248,9 +288,6 @@
 		narrow.addEventListener('change', changed);
 		return () => narrow.removeEventListener('change', changed);
 	});
-	/** Three-quarters on a phone, as the size in Settings does. */
-	const size = $derived(Math.round(settings.current.posterSize * (phone ? 0.79 : 1)));
-
 	/** Covers to a ledge: three on a phone, up to six where there is room. */
 	let room = $state(0);
 	const per = $derived(
@@ -310,85 +347,10 @@
 		input.select();
 	}
 
-	/** Adding from your own library, without a trip to each title's page. */
+	/** Adding titles, from everywhere. */
 	let adding = $state(false);
-	let library = $state<LibraryItem[]>([]);
-	let pick = $state('');
-	const candidates = $derived.by(() => {
-		const needle = pick.trim().toLowerCase();
-		const on = new Set(items.map((i) => i.id));
-		return library
-			.filter((i) => !on.has(i.id) && (!needle || i.name.toLowerCase().includes(needle)))
-			.slice(0, 40);
-	});
-
-	/** A watchlist picks from everything, so it searches as you type. */
 	const watchlist = $derived(shelf?.kind === 'watchlist');
-	let found = $state<SearchItem[]>([]);
-	let searching = $state(false);
-	let asked = 0;
-
-	$effect(() => {
-		if (!adding || !watchlist) return;
-		const q = pick.trim();
-		const ask = ++asked;
-		if (q.length < 2) {
-			found = [];
-			searching = false;
-			return;
-		}
-		searching = true;
-		const calling = new AbortController();
-		const wait = setTimeout(() => {
-			api
-				.search(q, 1, {}, calling.signal)
-				.then((r) => {
-					if (ask === asked) found = r.results.slice(0, 24);
-				})
-				.catch(() => undefined)
-				.finally(() => {
-					if (ask === asked) searching = false;
-				});
-		}, SEARCH_PAUSE);
-		return () => {
-			clearTimeout(wait);
-			calling.abort();
-		};
-	});
-
 	const onShelf = $derived(new Set(items.map((i) => i.id)));
-
-	async function addFound(result: SearchItem) {
-		try {
-			const titleId = await frogId(result);
-			if (onShelf.has(titleId)) return;
-			await api.addToShelf(id, titleId);
-			toasts.push(`Added ${result.name}`);
-			await load();
-		} catch (e) {
-			toasts.error(e);
-		}
-	}
-
-	async function openAdding() {
-		adding = true;
-		if (watchlist || library.length) return;
-		try {
-			library = (await api.library({ sort: 'name', order: 'asc', limit: 2000 })).items;
-		} catch (e) {
-			toasts.error(e);
-		}
-	}
-
-	async function add(item: LibraryItem) {
-		try {
-			await api.addToShelf(id, item.id);
-			items = [...items, item];
-			if (shelf) shelf.count = items.length;
-		} catch (e) {
-			toasts.error(e);
-		}
-	}
 
 	async function rename(event: SubmitEvent) {
 		event.preventDefault();
@@ -427,12 +389,6 @@
 		}
 	}
 
-	/** Adding or arranging is over. */
-	function done() {
-		adding = false;
-		editing = false;
-	}
-
 	/**
 	 * A phone's "…": the shelf's menu as its card has it, in the same words,
 	 * each running this page's own action since the shelf is already open.
@@ -455,7 +411,7 @@
 					label: 'Add titles',
 					icon: 'plus',
 					run: () => {
-						void openAdding();
+						adding = true;
 					}
 				});
 				entries.push({
@@ -515,8 +471,8 @@
 							<Icon name="chevron-left" size={18} />
 						</a>
 						<div class="top-tools">
-							{#if adding || editing}
-								<button class="btn primary" onclick={done}>
+							{#if editing}
+								<button class="btn primary" onclick={() => (editing = false)}>
 									<Icon name="check" size={16} /> Done
 								</button>
 							{:else}
@@ -585,23 +541,33 @@
 					{/if}
 				</div>
 
-				{#if !phone}
-					<dl class="tiles">
-						<div>
-							<dt>{items.length === 1 ? 'title' : 'titles'}</dt>
-							<dd>{items.length}</dd>
-						</div>
-						<div>
-							<dt>{seenWord}</dt>
-							<dd>{seenCount}</dd>
-						</div>
-						{#if minutesAll > 0}
-							<div>
-								<dt>left</dt>
-								<dd>{minutesLeft ? timeLeft(minutesLeft) : '0m'}</dd>
-							</div>
+				{#if items.length}
+					<!-- A phone says the figures in the line under the name. -->
+					<div class="tally">
+						{#if !phone}
+							<dl>
+								<div>
+									<dt>{items.length === 1 ? 'title' : 'titles'}</dt>
+									<dd>{items.length}</dd>
+								</div>
+								<div>
+									<dt>{seenWord}</dt>
+									<dd>{seenCount}</dd>
+								</div>
+								<div>
+									<dt>done</dt>
+									<dd>{Math.floor(share * 100)}%</dd>
+								</div>
+							</dl>
 						{/if}
-					</dl>
+						<div class="bar" aria-hidden="true"><i style:width="{share * 100}%"></i></div>
+						{#if !phone && (watchLine || readLine)}
+							<p>
+								{#if watchLine}<span>{watchLine}</span>{/if}
+								{#if readLine}<span>{readLine}</span>{/if}
+							</p>
+						{/if}
+					</div>
 				{/if}
 
 				{#if next && !editing}
@@ -633,31 +599,27 @@
 					</div>
 				{/if}
 
-				{#if !phone}
+				{#if !phone || (shelf.kind !== 'smart' && !editing)}
 					<div class="actions">
 						{#if shelf.kind === 'smart'}
 							<button
-								class="btn"
+								class="btn wide"
 								class:primary={editingRules}
 								onclick={() => (editingRules = !editingRules)}
 							>
 								<Icon name="filter" size={16} /> Rules
 							</button>
 						{:else}
-							<button
-								class="btn"
-								class:primary={adding}
-								onclick={() => (adding ? (adding = false) : openAdding())}
-							>
-								{#if adding}<Icon name="check" size={18} /> Done{:else}<Icon
-										name="plus"
-										size={18}
-									/> Add titles{/if}
+							<button class="btn primary wide" onclick={() => (adding = true)}>
+								<Icon name="plus" size={18} /> Add titles
 							</button>
-							<button class="btn" onclick={() => (listing = true)}>
-								<Icon name="list" size={18} /> Add a list
+							<button class="btn wide" onclick={() => (listing = true)}>
+								<Icon name="list" size={18} />
+								{phone ? 'From a list' : 'Add from a list'}
 							</button>
-							{#if items.length}
+						{/if}
+						{#if !phone}
+							{#if shelf.kind !== 'smart' && items.length}
 								<button class="btn" class:primary={editing} onclick={() => (editing = !editing)}>
 									{#if editing}<Icon name="check" size={18} /> Done{:else}<Icon
 											name="grip"
@@ -665,18 +627,18 @@
 										/> Edit{/if}
 								</button>
 							{/if}
+							<button class="btn icon" aria-label="Rename" title="Rename" onclick={startRename}>
+								<Icon name="pencil" size={18} />
+							</button>
+							<button
+								class="btn icon"
+								aria-label="Delete shelf"
+								title="Delete shelf"
+								onclick={destroy}
+							>
+								<Icon name="trash" size={18} />
+							</button>
 						{/if}
-						<button class="btn icon" aria-label="Rename" title="Rename" onclick={startRename}>
-							<Icon name="pencil" size={18} />
-						</button>
-						<button
-							class="btn icon"
-							aria-label="Delete shelf"
-							title="Delete shelf"
-							onclick={destroy}
-						>
-							<Icon name="trash" size={18} />
-						</button>
 					</div>
 				{/if}
 			</div>
@@ -704,85 +666,14 @@
 					/>
 				{/if}
 
-				{#if adding && watchlist}
-					<section class="adder card" aria-label="Add anything">
-						<input
-							class="input"
-							type="search"
-							placeholder="Search films, shows and anime"
-							aria-label="Search films, shows and anime"
-							bind:value={pick}
-							use:focusName
-						/>
-						{#if found.length}
-							<ul>
-								{#each found as result (`${result.kind}:${result.tmdb_id ?? ''}:${result.anilist_id ?? ''}`)}
-									{@const here = result.id != null && onShelf.has(result.id)}
-									<li>
-										<button class="candidate" disabled={here} onclick={() => addFound(result)}>
-											{#if result.poster_path}
-												<img src={img(result.poster_path, 'w92')} alt="" loading="lazy" />
-											{:else}
-												<span class="thumb"></span>
-											{/if}
-											<span class="who">
-												<strong>{result.name}</strong>
-												<span class="faint"
-													>{result.year ?? ''}{#if result.in_library}{result.year ? ' · ' : ''}In
-														your library{/if}</span
-												>
-											</span>
-											<Icon name={here ? 'check' : 'plus'} size={16} />
-										</button>
-									</li>
-								{/each}
-							</ul>
-						{:else}
-							<p class="faint">
-								{pick.trim().length < 2
-									? 'Type a name. Nothing you add here goes into your library.'
-									: searching
-										? 'Searching'
-										: 'Nothing by that name.'}
-							</p>
-						{/if}
-					</section>
-				{:else if adding}
-					<section class="adder card" aria-label="Add from your library">
-						<input
-							class="input"
-							placeholder="Filter your library"
-							aria-label="Filter your library"
-							bind:value={pick}
-							use:focusName
-						/>
-						{#if candidates.length}
-							<ul>
-								{#each candidates as item (item.id)}
-									<li>
-										<button class="candidate" onclick={() => add(item)}>
-											{#if item.poster_path}
-												<img src={img(item.poster_path, 'w92')} alt="" loading="lazy" />
-											{:else}
-												<span class="thumb"></span>
-											{/if}
-											<span class="who">
-												<strong>{item.name}</strong>
-												<span class="faint">{year(item.release_date)}</span>
-											</span>
-											<Icon name="plus" size={16} />
-										</button>
-									</li>
-								{/each}
-							</ul>
-						{:else}
-							<p class="faint">
-								{library.length
-									? 'Everything that matches is already here.'
-									: 'Loading your library'}
-							</p>
-						{/if}
-					</section>
+				{#if adding}
+					<AddTitles
+						shelfId={id}
+						shelfName={shelf.name}
+						{onShelf}
+						onchange={load}
+						onclose={() => (adding = false)}
+					/>
 				{/if}
 
 				{#if items.length === 0}
@@ -793,23 +684,17 @@
 								>
 							{/if}
 						</Empty>
-					{:else if !adding && watchlist}
+					{:else if watchlist}
 						<Empty
 							art="search"
 							title="Nothing on this wish list yet"
-							hint="Add anything you want to see. It stays out of your library until you start it."
-						>
-							<button class="btn primary" onclick={openAdding}>Add titles</button>
-							<button class="btn" onclick={() => (listing = true)}>Add a list</button>
-						</Empty>
-					{:else if !adding}
+							hint="Add anything you want to see or read. It stays out of your library until you start it."
+						/>
+					{:else}
 						<Empty
 							title="Nothing on this shelf yet"
-							hint="Pick from your library, or use Add to shelf on any title."
-						>
-							<button class="btn primary" onclick={openAdding}>Add from your library</button>
-							<button class="btn" onclick={() => (listing = true)}>Add a list</button>
-						</Empty>
+							hint="Films, shows, books, manga and comics can all stand together here."
+						/>
 					{/if}
 				{:else if editing}
 					<p class="faint hint">Drag to reorder.</p>
@@ -843,21 +728,42 @@
 					</ol>
 				{:else}
 					{#if items.length > 1}
-						<div class="toolbar">
-							<div class="chips sorts" role="group" aria-label="Order">
-								{#each sorts as s (s.value)}
+						<div class="toolbar" class:mixed>
+							<div class="chips sorts" role="group" aria-label={mixed ? 'Kind' : 'Order'}>
+								{#if mixed}
 									<button
 										class="chip"
-										class:on={sortBy === s.value}
-										aria-pressed={sortBy === s.value}
-										onclick={() => sortTo(s.value)}
+										class:on={!part}
+										aria-pressed={!part}
+										onclick={() => setFlag('kind', null)}
 									>
-										{s.label}
-										{#if s.value === 'year' && sortBy === 'year'}
-											<Icon name={oldest ? 'arrow-up' : 'arrow-down'} size={13} />
-										{/if}
+										All <span class="n">{items.length}</span>
 									</button>
-								{/each}
+									{#each parts as p (p.id)}
+										<button
+											class="chip"
+											class:on={part === p.id}
+											aria-pressed={part === p.id}
+											onclick={() => setFlag('kind', p.id)}
+										>
+											{p.label} <span class="n">{p.count}</span>
+										</button>
+									{/each}
+								{:else}
+									{#each sorts as s (s.value)}
+										<button
+											class="chip"
+											class:on={sortBy === s.value}
+											aria-pressed={sortBy === s.value}
+											onclick={() => sortTo(s.value)}
+										>
+											{s.label}
+											{#if s.value === 'year' && sortBy === 'year'}
+												<Icon name={oldest ? 'arrow-up' : 'arrow-down'} size={13} />
+											{/if}
+										</button>
+									{/each}
+								{/if}
 								{#if unseenOnly || (seenCount > 0 && seenCount < items.length)}
 									<button
 										class="chip"
@@ -869,36 +775,38 @@
 									</button>
 								{/if}
 							</div>
-							<div class="segmented views" role="group" aria-label="View">
-								<button class:on={!listView} onclick={() => setFlag('view', null)}>Covers</button>
-								<button class:on={listView} onclick={() => setFlag('view', 'list')}>List</button>
+							<div class="end">
+								{#if mixed}
+									<Select
+										label="Sort"
+										value={sortBy}
+										options={sorts}
+										onchange={(v) => sortTo(v as ItemSort)}
+									/>
+								{/if}
+								<div class="segmented views" role="group" aria-label="View">
+									<button class:on={!listView} onclick={() => setFlag('view', null)}>Covers</button>
+									<button class:on={listView} onclick={() => setFlag('view', 'list')}>List</button>
+								</div>
 							</div>
 						</div>
 					{/if}
 
 					{#if shown.length === 0}
-						<Empty art="done" title="Nothing left to {seenWord === 'read' ? 'read' : 'see'} here">
-							<button class="btn primary" onclick={() => setFlag('unseen', null)}>Show all</button>
+						<Empty art="done" title={unseenOnly ? 'All finished here' : 'Nothing here'}>
+							<button
+								class="btn primary"
+								onclick={() =>
+									keep((params) => {
+										params.delete('unseen');
+										params.delete('kind');
+									})}>Show all</button
+							>
 						</Empty>
 					{:else if listView}
-						{#if watchlist && !adding}
-							<WatchlistTally {items} {lengths} />
-						{/if}
-						<div class="bookcase">
-							<div class="inner">
-								<BookRows
-									items={shown}
-									{lengths}
-									{watchlist}
-									sheen={shelf.kind === 'smart'}
-									{size}
-									{named}
-									{menuFor}
-								/>
-							</div>
-						</div>
+						<ShelfList items={shown} {lengths} {isSeen} {menuFor} />
 					{:else}
-						<!-- Covers face out, a ledge to each row. A fixed number to a
+						<!-- Covers face out, a ledge to each row, their words under it. A fixed number to a
 						     row, so a row of one stands at a cover's width, never the
 						     ledge's. -->
 						<div class="covers" bind:clientWidth={room} style:--per={per}>
@@ -916,10 +824,20 @@
 												menu={menuFor(item)}
 												named={named && r * per + k < 48}
 												first={r === 0}
+												plain
 											/>
 										{/each}
 									</div>
-									<Ledge sheen={shelf.kind === 'smart'} />
+									<Ledge thick sheen={shelf.kind === 'smart'} />
+									<div class="under">
+										{#each row as item (item.id)}
+											<a href={titleHref(item)}>
+												<strong>{item.name}</strong>
+												{#if mixed}<span class="kind-word">{kindWord(item)}</span>{/if}
+												<span class="at">{whereOn(item, lengthOf(item), isSeen(item))}</span>
+											</a>
+										{/each}
+									</div>
 								</div>
 							{/each}
 						</div>
@@ -995,7 +913,7 @@
 		animation: settle 460ms var(--spring) backwards;
 	}
 
-	.tiles,
+	.tally,
 	.next,
 	.actions {
 		animation: settle 460ms var(--spring) 90ms backwards;
@@ -1040,28 +958,34 @@
 		width: min(320px, 70vw);
 	}
 
-	/* Three figures: how many, how many seen, how long is left. The figure
-	   stands over its word; the markup keeps the word first, as a list of
-	   terms asks. */
-	.tiles {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+	/* How many, how many are finished and how far that is, with what is left
+	   in words. The figure stands over its word; the markup keeps the word
+	   first, as a list of terms asks. */
+	.tally {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding: 18px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--bg-elev);
+	}
+
+	.tally dl {
+		display: flex;
+		justify-content: space-between;
 		gap: 10px;
 		margin: 0;
 	}
 
-	.tiles > div {
+	.tally dl > div {
 		display: flex;
 		flex-direction: column-reverse;
 		gap: 2px;
 		min-width: 0;
-		padding: 12px 14px;
-		border: 1px solid var(--line);
-		border-radius: 16px;
-		background: var(--bg-elev);
 	}
 
-	.tiles dd {
+	.tally dd {
 		margin: 0;
 		font-family: var(--font-display);
 		font-size: 1.375rem;
@@ -1071,10 +995,35 @@
 		white-space: nowrap;
 	}
 
-	.tiles dt {
-		color: var(--text-faint);
-		font-size: 0.75rem;
-		line-height: 15px;
+	.tally dt {
+		color: var(--text-dim);
+		font-size: 0.8125rem;
+		line-height: 16px;
+	}
+
+	.tally p {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		margin: 0;
+		color: var(--text-dim);
+		font-size: 0.8125rem;
+		line-height: 1.35;
+	}
+
+	.bar {
+		height: 4px;
+		overflow: hidden;
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--text) 16%, transparent);
+	}
+
+	.bar i {
+		display: block;
+		height: 100%;
+		border-radius: 2px;
+		background: var(--accent);
+		transition: width 400ms var(--ease);
 	}
 
 	/* What to watch next, and the one press that says it is seen. */
@@ -1172,17 +1121,39 @@
 		width: 44px;
 	}
 
+	.actions .wide {
+		flex: 1 0 100%;
+	}
+
 	/* ---- its titles ---- */
 	.toolbar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px 16px;
+		gap: 12px 16px;
 		margin-bottom: 24px;
+	}
+
+	/* The kinds may fill the row; the order and the view then go under it. */
+	.toolbar.mixed {
+		flex-wrap: wrap;
 	}
 
 	.sorts {
 		min-width: 0;
+	}
+
+	.end {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-left: auto;
+	}
+
+	.mixed .end :global(.select) {
+		width: 190px;
 	}
 
 	.views {
@@ -1190,7 +1161,7 @@
 	}
 
 	.row + .row {
-		margin-top: 24px;
+		margin-top: 26px;
 	}
 
 	.row {
@@ -1211,6 +1182,53 @@
 		align-items: end;
 		gap: 20px;
 		padding: 10px 12px 0;
+	}
+
+	/* Each title's words, under the board its cover stands on. */
+	.under {
+		display: grid;
+		grid-template-columns: repeat(var(--per), minmax(0, 1fr));
+		gap: 20px;
+		padding: 12px 12px 0;
+	}
+
+	.under a {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		color: var(--text-dim);
+		font-size: 0.75rem;
+		line-height: 1.35;
+		text-decoration: none;
+	}
+
+	.under strong {
+		overflow: hidden;
+		color: var(--text);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.under a:hover strong {
+		color: var(--accent);
+	}
+
+	.kind-word {
+		color: var(--accent-tint);
+		font-weight: 600;
+	}
+
+	.at {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.n {
+		margin-left: 2px;
+		font-variant-numeric: tabular-nums;
+		opacity: 0.75;
 	}
 
 	.hint {
@@ -1300,84 +1318,6 @@
 		color: var(--bad);
 	}
 
-	.adder {
-		padding: 14px;
-		margin-bottom: 22px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-
-	.adder ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		max-height: 340px;
-		overflow-y: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.candidate {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		width: 100%;
-		min-height: 48px;
-		padding: 6px 10px;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: none;
-		color: var(--text);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.candidate:hover:not(:disabled) {
-		background: var(--bg-hover);
-	}
-
-	.candidate:disabled {
-		cursor: default;
-		color: var(--text-faint);
-	}
-
-	.candidate img,
-	.candidate .thumb {
-		width: 28px;
-		aspect-ratio: 2 / 3;
-		border-radius: 4px;
-		object-fit: cover;
-		background: var(--bg-elev-2);
-		flex: none;
-	}
-
-	.candidate .who {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-width: 0;
-		font-size: 0.88rem;
-	}
-
-	.candidate .who .faint {
-		font-size: 0.76rem;
-	}
-
-	.adder p {
-		font-size: 0.86rem;
-		padding: 4px 2px;
-	}
-
-	/* The list: the planks the shelf's titles stand on with their names
-	   (`.bookcase` in app.css). Inside it, the shelves run wall to wall. */
-	.inner {
-		--case-pad: 30px;
-		overflow: hidden;
-		padding: 0 var(--case-pad) 6px;
-	}
-
 	/* A phone: one column, the shelf's actions at its top, the orders in one
 	   row that scrolls, three covers to a ledge. */
 	@media (max-width: 760px) {
@@ -1440,24 +1380,57 @@
 			flex-wrap: nowrap;
 		}
 
+		/* The kinds scroll alone, so the order and the view stay in reach. */
+		.toolbar.mixed {
+			overflow-x: visible;
+			margin-bottom: 14px;
+		}
+
+		.mixed .sorts {
+			flex: 0 0 calc(100% + 2 * var(--page-pad));
+			margin: 0 calc(var(--page-pad) * -1);
+			padding: 0 var(--page-pad);
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+
+		.mixed .end {
+			flex: 1 0 100%;
+		}
+
 		.stand {
 			gap: 16px;
 			padding: 8px 6px 0;
-			--face-name: 0.6875rem;
+		}
+
+		.under {
+			gap: 16px;
+			padding: 10px 6px 0;
 		}
 
 		.row + .row {
-			margin-top: 8px;
+			margin-top: 18px;
 		}
 
-		.inner {
-			--case-pad: 12px;
+		.tally {
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: none;
+		}
+
+		.actions {
+			flex-wrap: nowrap;
+		}
+
+		.actions .wide {
+			flex: 1 1 0;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.title,
-		.tiles,
+		.tally,
 		.next,
 		.actions,
 		.row {

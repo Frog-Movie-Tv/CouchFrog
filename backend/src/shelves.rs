@@ -24,7 +24,7 @@ use crate::store::{self, STATUSES};
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Rules {
-    /// movie | tv
+    /// movie | tv | manga | book | comic
     pub kind: Option<String>,
     /// Any of these statuses.
     pub statuses: Vec<String>,
@@ -46,6 +46,8 @@ pub struct Rules {
     pub limit: Option<i64>,
 }
 
+/// The kinds a smart shelf can keep to.
+const KINDS: [&str; 5] = ["movie", "tv", "manga", "book", "comic"];
 const PROGRESS: [&str; 4] = ["unstarted", "started", "unfinished", "finished"];
 const MAX_ITEMS: i64 = 500;
 
@@ -53,8 +55,8 @@ impl Rules {
     pub fn validate(&self) -> AppResult<()> {
         let bad = |m: &str| Err(AppError::BadRequest(m.into()));
         if let Some(k) = &self.kind {
-            if k != "movie" && k != "tv" {
-                return bad("That isn't a film or a show.");
+            if !KINDS.contains(&k.as_str()) {
+                return bad("That isn't a kind of title.");
             }
         }
         if self
@@ -239,11 +241,25 @@ pub async fn titles_of(
     user_id: i64,
     row: &ShelfRow,
 ) -> AppResult<Vec<TitleRow>> {
-    if row.2 == "smart" {
-        evaluate(pool, user_id, &rules_of(&row.3)).await
+    let mut titles = if row.2 == "smart" {
+        evaluate(pool, user_id, &rules_of(&row.3)).await?
     } else {
-        manual_titles(pool, row.0).await
+        manual_titles(pool, row.0).await?
+    };
+    // A manga stands on a shelf as the volume its reader is on.
+    if titles
+        .iter()
+        .any(|t| t.kind == "manga" || t.kind == "comic")
+    {
+        let ids = json!(titles.iter().map(|t| t.id).collect::<Vec<_>>()).to_string();
+        let mut covers = crate::volumes::covers::on(pool, user_id, Some(&ids)).await?;
+        for title in &mut titles {
+            if let Some(cover) = covers.remove(&title.id) {
+                title.poster_path = Some(cover);
+            }
+        }
     }
+    Ok(titles)
 }
 
 pub fn summary(row: &ShelfRow, titles: &[TitleRow]) -> Value {
@@ -390,7 +406,11 @@ pub fn length_of(
                 }
             }
         },
-        _ => Length::default(),
+        // Something read has no minutes, only whether it is finished.
+        _ => Length {
+            watched: seen,
+            ..Length::default()
+        },
     }
 }
 
@@ -471,6 +491,32 @@ pub async fn lengths(
                 ),
             )
         })
+        .collect())
+}
+
+/// Which of these titles are anime, by title id: a shelf that holds several
+/// kinds tells them from other films and shows.
+pub async fn anime(pool: &SqlitePool, titles: &[TitleRow]) -> AppResult<Vec<i64>> {
+    let ids = json!(titles.iter().map(|t| t.id).collect::<Vec<_>>()).to_string();
+    // (title, kind, genres, original name, whether AniList has it)
+    type Row = (i64, String, String, Option<String>, bool);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT t.id, t.kind, t.genres_json, t.original_name,
+                EXISTS (SELECT 1 FROM title_external x
+                         WHERE x.title_id = t.id AND x.provider = 'anilist')
+           FROM title t
+          WHERE t.kind IN ('movie', 'tv') AND t.id IN (SELECT value FROM json_each(?))",
+    )
+    .bind(ids)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter(|(_, kind, genres, original, linked)| {
+            let genres: Vec<String> = serde_json::from_str(genres).unwrap_or_default();
+            crate::awards::facts::is_anime(kind, &genres, original.as_deref(), *linked)
+        })
+        .map(|row| row.0)
         .collect())
 }
 

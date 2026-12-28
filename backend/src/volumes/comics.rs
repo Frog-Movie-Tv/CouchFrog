@@ -502,10 +502,10 @@ fn works_of(docs: &[Value], comic: &Manga, since: i64) -> Vec<(i64, Book)> {
     out
 }
 
-/// Hardcover's answer with its new books nobody has marked yet counted as
-/// read once, so a printing's next volumes stand in it (`one_per_place`
-/// keeps no book without a reader).
-fn with_the_unread(data: &Value) -> Value {
+/// Hardcover's answer with its books nobody has marked yet counted as read
+/// once, so a printing's next volumes stand in it (`one_per_place` keeps no
+/// book without a reader).
+pub(super) fn with_the_unread(data: &Value) -> Value {
     let mut data = data.clone();
     for series in data["series"].as_array_mut().into_iter().flatten() {
         for entry in series["books"].as_array_mut().into_iter().flatten() {
@@ -556,7 +556,7 @@ fn without_issues(data: &Value, comic: &Manga) -> Value {
         }
         let holds = |e: &Value| issues_in(e["details"].as_str()?, comic, true);
         entries.retain(|e| holds(e).is_some());
-        let kept: Vec<Value> = crate::hardcover::one_per_place(&series["books"])
+        let kept: Vec<Value> = crate::hardcover::places::one_per_place(series)
             .into_iter()
             .map(|(_, entry)| entry.clone())
             .collect();
@@ -928,6 +928,7 @@ mod tests {
             names: vec![name.into()],
             authors: authors.iter().map(|a| a.to_string()).collect(),
             novel: false,
+            ..Manga::default()
         }
     }
 

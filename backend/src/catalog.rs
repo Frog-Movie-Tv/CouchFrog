@@ -224,6 +224,22 @@ pub async fn find(pool: &SqlitePool, id: &ExternalId) -> AppResult<Option<i64>> 
     Ok(Some(title))
 }
 
+/// The title kept for a provider's address (`/title/{kind}/{id}`), if Frog has
+/// it: by that id, or for an AniList one by the TMDB title it is mapped to.
+/// Nothing is fetched or added.
+pub async fn kept_at(pool: &SqlitePool, id: &ExternalId) -> AppResult<Option<i64>> {
+    if let Some(title) = find(pool, id).await? {
+        return Ok(Some(title));
+    }
+    let ExternalId::AniList(media) = id else {
+        return Ok(None);
+    };
+    match crate::anilist::tmdb_of(pool, *media).await? {
+        Some((kind, tmdb)) => find(pool, &ExternalId::tmdb(&kind, tmdb)).await,
+        None => Ok(None),
+    }
+}
+
 /// The title a provider id is linked to, merged or not.
 pub async fn find_exact(pool: &SqlitePool, id: &ExternalId) -> AppResult<Option<i64>> {
     let row: Option<(i64,)> = sqlx::query_as(
@@ -264,6 +280,39 @@ pub async fn externals(pool: &SqlitePool, title_id: i64) -> AppResult<Externals>
     for (provider, key, is_primary, own) in rows {
         if let Some(id) = ExternalId::parse(&provider, &key) {
             out.add(id, is_primary && own);
+        }
+    }
+    Ok(out)
+}
+
+/// `externals` for every title in one library, read once: asked title by
+/// title, a large library's export never finished.
+pub async fn library_externals(
+    pool: &SqlitePool,
+    user_id: i64,
+) -> AppResult<std::collections::HashMap<i64, Externals>> {
+    let rows: Vec<(i64, String, String, bool, bool)> = sqlx::query_as(
+        "SELECT title_id, provider, external_id, is_primary, own FROM (
+            SELECT l.title_id, x.provider, x.external_id, x.is_primary, 1 AS own, x.added_at,
+                   x.rowid AS seq
+              FROM library_entry l
+              JOIN title_external x ON x.title_id = l.title_id
+             WHERE l.user_id = ?1
+            UNION ALL
+            SELECT l.title_id, x.provider, x.external_id, x.is_primary, 0, x.added_at, x.rowid
+              FROM library_entry l
+              JOIN title m ON m.merged_into = l.title_id
+              JOIN title_external x ON x.title_id = m.id
+             WHERE l.user_id = ?1)
+          ORDER BY title_id, own DESC, is_primary DESC, added_at, seq",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    let mut out: std::collections::HashMap<i64, Externals> = Default::default();
+    for (title_id, provider, key, is_primary, own) in rows {
+        if let Some(id) = ExternalId::parse(&provider, &key) {
+            out.entry(title_id).or_default().add(id, is_primary && own);
         }
     }
     Ok(out)
@@ -680,6 +729,22 @@ async fn ensure_hardcover(state: &AppState, book: i64) -> AppResult<(i64, Value)
             let row = get_title(pool, manga).await?;
             return Ok((manga, kept_detail(&row)));
         }
+        // A manga or a light novel AniList has is AniList's, whichever
+        // address it was opened by. Only what may be one is asked about.
+        let authors: Vec<String> = detail["authors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| a.as_str().map(str::to_lowercase))
+            .collect();
+        if drawn
+            || detail["manga"].as_bool() == Some(true)
+            || !manga_makers_among(pool, &authors).await?.is_empty()
+        {
+            if let Some(theirs) = crate::volumes::anilists(state, &detail, true).await {
+                return ensure_anilist(state, theirs.id).await;
+            }
+        }
     }
     // A book Hardcover merged into another is that other one.
     let id = match detail["id"].as_i64() {
@@ -764,6 +829,19 @@ async fn ensure_comic(state: &AppState, asked: &ExternalId) -> AppResult<(i64, V
             return Ok((title_id, kept_detail(&row)));
         }
     };
+    // A manga is AniList's, whoever printed it as a comic. Metron's are
+    // asked about only under a manga's name.
+    if existing.is_none() {
+        let name = detail["name"].as_str().unwrap_or("").to_lowercase();
+        let hardcovers = matches!(asked, ExternalId::HardcoverSeries(_));
+        if hardcovers || !manga_names_among(pool, &[name]).await?.is_empty() {
+            let mut drawn = detail.clone();
+            drawn["comic"] = serde_json::json!(true);
+            if let Some(theirs) = crate::volumes::anilists(state, &drawn, true).await {
+                return ensure_anilist(state, theirs.id).await;
+            }
+        }
+    }
     let core = TitleCore::from_detail("comic", &detail)
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("a comic came with no name")))?;
     let title_id = keep(state, asked, &core, &detail).await?;
@@ -774,6 +852,44 @@ async fn ensure_comic(state: &AppState, asked: &ExternalId) -> AppResult<(i64, V
         }
     }
     Ok((title_id, detail))
+}
+
+/// Which of `names`, in lower case, are a manga's: one Frog keeps, or a
+/// well known one (`spelling`).
+pub async fn manga_names_among(
+    pool: &SqlitePool,
+    names: &[String],
+) -> AppResult<std::collections::HashSet<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT lower(name) FROM title
+          WHERE kind = 'manga' AND merged_into IS NULL
+            AND lower(name) IN (SELECT value FROM json_each(?))",
+    )
+    .bind(serde_json::json!(names).to_string())
+    .fetch_all(pool)
+    .await?;
+    let mut found = crate::spelling::manga_among(pool, names).await?;
+    found.extend(rows.into_iter().map(|(n,)| n));
+    Ok(found)
+}
+
+/// Which of `people`, in lower case, made a manga Frog keeps. A book of
+/// theirs may be that manga's novel, whatever its readers file it as:
+/// *Another MONSTER* says nothing but who wrote it.
+pub async fn manga_makers_among(
+    pool: &SqlitePool,
+    people: &[String],
+) -> AppResult<std::collections::HashSet<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT lower(p.name) FROM title t
+           JOIN title_person p ON p.title_id = t.id AND p.role = 'creator'
+          WHERE t.kind = 'manga' AND t.merged_into IS NULL
+            AND lower(p.name) IN (SELECT value FROM json_each(?))",
+    )
+    .bind(serde_json::json!(people).to_string())
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(n,)| n).collect())
 }
 
 /// Link a Hardcover book to its Open Library work, found by ISBN, behind
@@ -1128,8 +1244,8 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
         "INSERT INTO title (kind, name, original_name, overview, poster_path, backdrop_path,
                             logo_path, release_date, last_air_date, tmdb_status, runtime,
                             episode_count, season_count, genres_json, tmdb_vote, collection_id,
-                            refreshed_at, search_name, pages)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            refreshed_at, search_name, pages, page_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&core.kind)
     .bind(&core.name)
@@ -1150,6 +1266,7 @@ async fn insert_title(pool: &SqlitePool, id: &ExternalId, core: &TitleCore) -> A
     .bind(Utc::now().stamp())
     .bind(text::search_name(&core.name, core.original_name.as_deref()))
     .bind(core.pages)
+    .bind(Utc::now().stamp())
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
@@ -1187,8 +1304,8 @@ type HeadFacts = (
 
 async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> AppResult<()> {
     // name, overview, release_date, poster_path, backdrop_path: a change
-    // in any of them is a changed page for IndexNow. Most refreshes change
-    // nothing, and those are not announced.
+    // in any of them is a changed page for IndexNow and the sitemap. Most
+    // refreshes change nothing, and those are not announced.
     let before: Option<HeadFacts> = sqlx::query_as(
         "SELECT name, overview, release_date, poster_path, backdrop_path FROM title WHERE id = ?",
     )
@@ -1202,7 +1319,8 @@ async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> App
         core.poster_path.clone(),
         core.backdrop_path.clone(),
     );
-    if before.as_ref() != Some(&after) {
+    let changed = before.as_ref() != Some(&after);
+    if changed {
         crate::indexnow::title_changed(title_id);
     }
     // A book's chapters are its readers' to say (`set_chapters`): Open
@@ -1214,7 +1332,8 @@ async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> App
             last_air_date = ?, tmdb_status = ?, runtime = ?,
             episode_count = CASE WHEN kind = 'book' THEN episode_count ELSE ? END,
             season_count = ?, genres_json = ?, tmdb_vote = ?, collection_id = ?,
-            refreshed_at = ?, pages = COALESCE(?, pages)
+            refreshed_at = ?, pages = COALESCE(?, pages),
+            page_changed_at = COALESCE(?, page_changed_at)
           WHERE id = ?",
     )
     .bind(&core.name)
@@ -1235,6 +1354,7 @@ async fn update_title(pool: &SqlitePool, title_id: i64, core: &TitleCore) -> App
     .bind(core.collection_id)
     .bind(Utc::now().stamp())
     .bind(core.pages)
+    .bind(changed.then(|| Utc::now().stamp()))
     .bind(title_id)
     .execute(pool)
     .await?;
@@ -1466,6 +1586,10 @@ pub async fn upsert_episodes(
     title_id: i64,
     episodes: &[EpisodeInfo],
 ) -> AppResult<()> {
+    let episodes = changed_episodes(pool, title_id, episodes).await?;
+    if episodes.is_empty() {
+        return Ok(());
+    }
     // When this listing learned each day (`dated_at`): an episode listed or
     // dated after it aired is still announced (`crate::announce`).
     let now = Utc::now().stamp();
@@ -1516,6 +1640,66 @@ pub async fn upsert_episodes(
     }
     tx.commit().await?;
     Ok(())
+}
+
+/// (season, episode, TMDB's id, name, synopsis, still, day, minutes, score,
+/// type, who dates it)
+type KeptEpisode = (
+    i64,
+    i64,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    Option<f64>,
+    Option<String>,
+    Option<String>,
+);
+
+/// The episodes that are not kept as they are here. Opening a season lists it
+/// again, almost always as it was, and writing three thousand unchanged rows
+/// held every other write up.
+async fn changed_episodes<'e>(
+    pool: &SqlitePool,
+    title_id: i64,
+    episodes: &'e [EpisodeInfo],
+) -> AppResult<Vec<&'e EpisodeInfo>> {
+    let seasons = episodes.iter().map(|e| e.season_number);
+    let (Some(first), Some(last)) = (seasons.clone().min(), seasons.max()) else {
+        return Ok(Vec::new());
+    };
+    let kept: Vec<KeptEpisode> = sqlx::query_as(
+        "SELECT season_number, episode_number, tmdb_episode_id, name, overview, still_path,
+                air_date, runtime, tmdb_vote, episode_type, air_source
+           FROM episode WHERE title_id = ? AND season_number BETWEEN ? AND ?",
+    )
+    .bind(title_id)
+    .bind(first)
+    .bind(last)
+    .fetch_all(pool)
+    .await?;
+    let kept: std::collections::HashMap<(i64, i64), KeptEpisode> =
+        kept.into_iter().map(|row| ((row.0, row.1), row)).collect();
+    Ok(episodes
+        .iter()
+        .filter(|e| {
+            let Some(k) = kept.get(&(e.season_number, e.episode_number)) else {
+                return true;
+            };
+            // A day AniList or TVmaze gave stands whatever this listing says.
+            let theirs = matches!(k.10.as_deref(), Some("tvmaze" | "anilist"));
+            k.2 != e.tmdb_episode_id
+                || k.3 != e.name
+                || k.4 != e.overview
+                || k.5 != e.still_path
+                || (!theirs && k.6 != e.air_date)
+                || k.7 != e.runtime
+                || k.8 != e.tmdb_vote
+                || k.9 != e.episode_type
+        })
+        .collect())
 }
 
 /// Make sure a show's episodes are listed, from its provider, before

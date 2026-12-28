@@ -1,7 +1,7 @@
 use crate::clock::Stamp;
 use axum::extract::{Path, Query, State};
 use axum::Json;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::auth::Auth;
@@ -33,32 +33,61 @@ pub struct ListQuery {
     pub offset: Option<i64>,
 }
 
+/// More titles than any library holds: the page reads them all at once.
+const MOST_TITLES: i64 = 50_000;
+
 pub async fn list(
     auth: Auth,
     State(state): State<AppState>,
     Query(q): Query<ListQuery>,
-) -> AppResult<Json<Value>> {
+) -> AppResult<Json<Listing>> {
     let filter = q.filter()?;
 
     // The whole library unless asked for less: a Netflix import alone brings
-    // six hundred titles, and the page has no "load more".
+    // six hundred titles, an AniList one ten thousand, and the page has no
+    // "load more".
     let page = Page {
         sort: q.sort.as_deref(),
         order: q.order.as_deref(),
-        limit: q.limit.unwrap_or(10_000).clamp(1, 10_000),
+        limit: q.limit.unwrap_or(MOST_TITLES).clamp(1, MOST_TITLES),
         offset: q.offset.unwrap_or(0).max(0),
     };
 
-    let rows = store::library_titles(&state.pool, auth.user_id(), &filter, &page).await?;
-    let items = store::build_items(&state.pool, auth.user_id(), rows).await?;
-    let counts = store::library_counts(&state.pool, auth.user_id(), &filter).await?;
-    let genres = store::library_genres(&state.pool, auth.user_id(), filter.shelf).await?;
+    let (pool, me) = (&state.pool, auth.user_id());
+    let titles = async {
+        // The Bookshelf, or a page of a list, is a small part of a large
+        // library: its titles first, then the facts of those alone.
+        if q.limit.is_some() || matches!(filter.shelf, Some(store::Shelf::Read)) {
+            let rows = store::library_titles(pool, me, &filter, &page).await?;
+            store::build_items(pool, me, rows).await
+        } else {
+            let (rows, facts) = tokio::try_join!(
+                store::library_titles(pool, me, &filter, &page),
+                store::ItemFacts::load(pool, me),
+            )?;
+            Ok(rows.into_iter().map(|t| facts.item(t)).collect())
+        }
+    };
+    let (items, counts, genres) = tokio::try_join!(
+        titles,
+        store::library_counts(pool, me, &filter),
+        store::library_genres(pool, me, filter.shelf),
+    )?;
 
-    Ok(Json(json!({
-        "items": items,
-        "counts": to_map(counts),
-        "genres": genres,
-    })))
+    Ok(Json(Listing {
+        items: items.into_iter().map(store::LibraryItem::as_card).collect(),
+        counts: to_map(counts),
+        genres,
+    }))
+}
+
+/// The list as it is sent. Written straight from the items: going through a
+/// `Value` first made a map of every one of ten thousand titles.
+#[derive(Serialize)]
+pub struct Listing {
+    items: Vec<store::LibraryItem>,
+    counts: Value,
+    genres: Vec<String>,
 }
 
 impl ListQuery {

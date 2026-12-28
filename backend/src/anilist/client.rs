@@ -55,6 +55,9 @@ struct Pace {
     sent: VecDeque<Instant>,
     /// The last call nobody was waiting on.
     unhurried: Option<Instant>,
+    /// AniList said to slow down, and when it will answer again: until then
+    /// no call goes, since each would only be refused as well.
+    held: Option<Instant>,
 }
 
 impl Pace {
@@ -62,6 +65,7 @@ impl Pace {
         Pace {
             sent: VecDeque::new(),
             unhurried: None,
+            held: None,
         }
     }
 
@@ -69,6 +73,12 @@ impl Pace {
     /// is counted. A hurried call (someone is looking at the page) waits
     /// only when the minute is full.
     fn wait(&mut self, now: Instant, hurried: bool) -> Duration {
+        if let Some(until) = self.held {
+            if until > now {
+                return until - now;
+            }
+            self.held = None;
+        }
         while self
             .sent
             .front()
@@ -291,9 +301,8 @@ impl<'a> Api<'a> {
                     .min(65);
                 tracing::info!(secs, "AniList asked Frog to slow down");
                 last_error = "rate limited".into();
-                if attempt + 1 < ATTEMPTS {
-                    tokio::time::sleep(Duration::from_secs(secs)).await;
-                }
+                // Every call waits it out, this one in its next turn.
+                GATE.lock().await.held = Some(Instant::now() + Duration::from_secs(secs));
                 continue;
             }
             if status == reqwest::StatusCode::UNAUTHORIZED {
@@ -647,6 +656,23 @@ mod tests {
         // A minute after the first call there is room again.
         let later = start + MINUTE;
         assert_eq!(pace.wait(later, true), Duration::ZERO);
+    }
+
+    /// Told to slow down, nothing goes until AniList answers again, a search
+    /// included: each would only be refused, and count against Frog.
+    #[test]
+    fn a_slow_down_holds_every_call() {
+        let start = Instant::now();
+        let mut pace = Pace::new();
+        pace.held = Some(start + Duration::from_secs(30));
+        for hurried in [true, false] {
+            let wait = pace.wait(start + Duration::from_secs(10), hurried);
+            assert_eq!(wait, Duration::from_secs(20));
+        }
+        assert!(pace.sent.is_empty());
+        let after = start + Duration::from_secs(30);
+        assert_eq!(pace.wait(after, true), Duration::ZERO);
+        assert!(pace.held.is_none());
     }
 
     #[test]

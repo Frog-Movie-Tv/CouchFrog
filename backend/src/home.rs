@@ -50,13 +50,9 @@ type AiringRow = (
 /// Everything the home screen draws, in one request.
 pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
     let pool = &state.pool;
-    // Read once: every row below is built from it.
-    let facts = store::ItemFacts::load(pool, me).await?;
-
-    let watching = rows(
-        pool,
-        &format!(
-            "SELECT {TITLE_COLUMNS}
+    // The rows first, then what is known of just the titles in them.
+    let watching = format!(
+        "SELECT {TITLE_COLUMNS}
                FROM library_entry l
                JOIN title t ON t.id = l.title_id
               WHERE l.user_id = ?1 AND l.status = 'watching'
@@ -70,10 +66,40 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
                              WHERE user_id = ?1 AND title_id = t.id) r)) DESC,
                        l.updated_at DESC
               LIMIT 24"
-        ),
-        me,
-    )
-    .await?;
+    );
+    // The Library's newest: books and manga are on the Bookshelf, and in
+    // Continue reading when under way.
+    let recent = format!(
+        "SELECT {TITLE_COLUMNS}
+               FROM library_entry l JOIN title t ON t.id = l.title_id
+              WHERE l.user_id = ?1 AND t.kind IN ('movie', 'tv')
+              ORDER BY l.added_at DESC LIMIT 20"
+    );
+    let favourites = format!(
+        "SELECT {TITLE_COLUMNS}
+               FROM library_entry l JOIN title t ON t.id = l.title_id
+              WHERE l.user_id = ?1 AND l.favourite = 1
+              ORDER BY l.updated_at DESC LIMIT 20"
+    );
+    let (watching, recent, favourites, recommended, this_week, events, shelves) = tokio::try_join!(
+        rows(pool, &watching, me),
+        rows(pool, &recent, me),
+        rows(pool, &favourites, me),
+        recommended(pool, me),
+        airing_this_week(pool, me),
+        crate::events::view::for_home(pool, me),
+        crate::shelves::summaries(pool, me, false),
+    )?;
+    let drawn = [&watching, &recent, &favourites]
+        .into_iter()
+        .flatten()
+        .chain(recommended.iter().map(|(_, title)| title))
+        .chain(this_week.iter().map(|(title, _)| title))
+        .map(|t| t.id);
+    let facts = store::ItemFacts::load_for(pool, me, drawn).await?;
+    let items = |found: Vec<TitleRow>| -> Vec<LibraryItem> {
+        found.into_iter().map(|row| facts.item(row)).collect()
+    };
 
     let mut in_flight = Vec::with_capacity(watching.len());
     for row in watching {
@@ -119,33 +145,8 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
         })
         .partition(|u| matches!(&u.next, Some(n) if !n.aired));
 
-    // The Library's newest: books and manga are on the Bookshelf, and in
-    // Continue reading when under way.
-    let recent = items(
-        pool,
-        &format!(
-            "SELECT {TITLE_COLUMNS}
-               FROM library_entry l JOIN title t ON t.id = l.title_id
-              WHERE l.user_id = ?1 AND t.kind IN ('movie', 'tv')
-              ORDER BY l.added_at DESC LIMIT 20"
-        ),
-        me,
-        &facts,
-    )
-    .await?;
-
-    let favourites = items(
-        pool,
-        &format!(
-            "SELECT {TITLE_COLUMNS}
-               FROM library_entry l JOIN title t ON t.id = l.title_id
-              WHERE l.user_id = ?1 AND l.favourite = 1
-              ORDER BY l.updated_at DESC LIMIT 20"
-        ),
-        me,
-        &facts,
-    )
-    .await?;
+    let recent = items(recent);
+    let favourites = items(favourites);
 
     // The hero is whatever is most live, and whatever it is, it never appears
     // again in the row directly underneath itself.
@@ -167,9 +168,26 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
                 .map(|i| json!({ "item": i, "next": Value::Null }))
         });
 
-    let this_week = airing_this_week(pool, me, &facts).await?;
-    let shelves = crate::shelves::summaries(pool, me, false).await?;
-    let recommended = recommended(pool, me, &facts).await?;
+    let this_week: Vec<Airing> = this_week
+        .into_iter()
+        .map(|(title, episodes)| Airing {
+            item: facts.item(title),
+            air_date: episodes.first().and_then(|e| e.air_date.clone()),
+            episodes,
+        })
+        .collect();
+    let recommended: Vec<Value> = recommended
+        .into_iter()
+        .map(|(w, title)| {
+            json!({
+                "id": w.id,
+                "note": w.note,
+                "created_at": w.created_at,
+                "from": w.from,
+                "item": facts.item(title),
+            })
+        })
+        .collect();
     // Which row the hero was taken out of: when the hero shows other things,
     // the page puts it back there.
     let hero_row = hero_id.map(|id| {
@@ -185,7 +203,7 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
     Ok(json!({
         "hero": hero,
         "hero_row": hero_row,
-        "events": crate::events::view::for_home(pool, me, &facts).await?,
+        "events": events,
         "recommended": recommended,
         "continue": continuing
             .iter()
@@ -212,13 +230,11 @@ pub async fn home(state: &AppState, me: i64) -> AppResult<Value> {
 /// How many recommendations Home's hero can show.
 const HERO_RECOMMENDATIONS: i64 = 6;
 
-/// Recommendations to this account not answered yet, each with its title as
-/// the rest of Home draws one.
+/// Recommendations to this account not answered yet, each with its title.
 async fn recommended(
     pool: &SqlitePool,
     me: i64,
-    facts: &store::ItemFacts,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<(crate::recommend::Waiting, TitleRow)>> {
     let mut out = Vec::new();
     for w in crate::recommend::waiting(pool, me, HERO_RECOMMENDATIONS).await? {
         let row: Option<TitleRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -227,14 +243,9 @@ async fn recommended(
         .bind(w.title_id)
         .fetch_optional(pool)
         .await?;
-        let Some(row) = row else { continue };
-        out.push(json!({
-            "id": w.id,
-            "note": w.note,
-            "created_at": w.created_at,
-            "from": w.from,
-            "item": facts.item(row),
-        }));
+        if let Some(row) = row {
+            out.push((w, row));
+        }
     }
     Ok(out)
 }
@@ -246,8 +257,7 @@ async fn recommended(
 async fn airing_this_week(
     pool: &SqlitePool,
     user_id: i64,
-    facts: &store::ItemFacts,
-) -> AppResult<Vec<Airing>> {
+) -> AppResult<Vec<(TitleRow, Vec<AiringEpisode>)>> {
     // A day either side of the window: a timed episode's moment can fall on
     // the day before the day it is filed under (an anime's day in Japan).
     let found: Vec<AiringRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -293,13 +303,7 @@ async fn airing_this_week(
 
     let mut out = Vec::with_capacity(grouped.len());
     for (title_id, episodes) in grouped {
-        let item = facts.item(crate::catalog::get_title(pool, title_id).await?);
-        let air_date = episodes.first().and_then(|e| e.air_date.clone());
-        out.push(Airing {
-            item,
-            episodes,
-            air_date,
-        });
+        out.push((crate::catalog::get_title(pool, title_id).await?, episodes));
     }
 
     Ok(out)
@@ -504,7 +508,6 @@ pub async fn featured(state: &AppState, me: i64) -> AppResult<Value> {
         .zip(listable)
         .filter_map(|(pick, listable)| listable.then_some(pick));
 
-    let facts = store::ItemFacts::load(pool, me).await?;
     let mut items: Vec<Value> = Vec::new();
     let mut chosen: Vec<i64> = Vec::new();
     for (rank, pick) in ranked {
@@ -532,7 +535,10 @@ pub async fn featured(state: &AppState, me: i64) -> AppResult<Value> {
                 }
             },
         };
-        let item = facts.item(crate::catalog::get_title(pool, title_id).await?);
+        let title = crate::catalog::get_title(pool, title_id).await?;
+        let item = store::ItemFacts::load_for(pool, me, [title_id])
+            .await?
+            .item(title);
         // In the library under another provider's id: not something to offer.
         if item.entry.is_some() || chosen.contains(&item.title.id) {
             continue;
@@ -550,16 +556,6 @@ async fn rows(pool: &SqlitePool, sql: &str, user_id: i64) -> AppResult<Vec<Title
         .bind(user_id)
         .fetch_all(pool)
         .await?)
-}
-
-async fn items(
-    pool: &SqlitePool,
-    sql: &str,
-    user_id: i64,
-    facts: &store::ItemFacts,
-) -> AppResult<Vec<LibraryItem>> {
-    let found = rows(pool, sql, user_id).await?;
-    Ok(found.into_iter().map(|row| facts.item(row)).collect())
 }
 
 /// "View more" from a title: TMDB's recommendations for it a page at a time,

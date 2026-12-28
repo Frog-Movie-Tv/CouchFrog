@@ -80,11 +80,25 @@ pub async fn by_address(state: &AppState, kind: &str, id: i64) -> AppResult<(i64
 
 /// A title page reached by a provider's address. The answer carries Frog's
 /// id, which the page then uses as its own address.
+///
+/// A crawler that runs the page's scripts only gets a title Frog has. Each
+/// title's page links to others by their provider's address, and opening one
+/// adds it: following those, crawlers had added 11,000 titles in one day
+/// (2026-12-26) that nobody had looked for.
 pub async fn detail(
     viewer: Viewer,
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path((kind, id)): Path<(String, i64)>,
 ) -> AppResult<Json<Value>> {
+    if !viewer.signed_in()
+        && crate::seo::crawler(&headers)
+        && catalog::kept_at(&state.pool, &provider_address(&kind, id)?)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::NotFound("no such title".into()));
+    }
     let (title_id, read) = by_address(&state, &kind, id).await?;
     detail_of(&state, viewer.user_id(), title_id, read).await
 }
@@ -258,14 +272,17 @@ pub async fn season(
         ),
     };
 
-    let states = store::season_states(&state.pool, viewer.user_id(), title_id, season).await?;
+    let states: std::collections::HashMap<(i64, i64), store::EpisodeStateRow> =
+        store::season_states(&state.pool, viewer.user_id(), title_id, season)
+            .await?
+            .into_iter()
+            .map(|row| ((row.0, row.1), row))
+            .collect();
 
     let views: Vec<EpisodeView> = episodes
         .into_iter()
         .map(|info| {
-            let found = states
-                .iter()
-                .find(|row| row.0 == info.season_number && row.1 == info.episode_number);
+            let found = states.get(&(info.season_number, info.episode_number));
             let (notes, count, at, undated, air_at) = match found {
                 Some((_, _, n, c, at, u, air_at)) => (
                     n.clone(),

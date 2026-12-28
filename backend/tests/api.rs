@@ -2626,7 +2626,7 @@ async fn smart_shelves_follow_their_rules() {
         json!({ "statuses": ["binged"] }),
         json!({ "progress": "halfway" }),
         json!({ "min_rating": 140 }),
-        json!({ "kind": "book" }),
+        json!({ "kind": "podcast" }),
     ] {
         let (s, _, _) = h
             .post("/api/shelves", smart(bad.clone()), Some(&cookie))
@@ -9646,6 +9646,229 @@ async fn each_page_is_served_with_a_head_of_its_own() {
     let res = h.router().oneshot(req).await.unwrap();
     let body = res.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&body[..], b"User-agent: *\nDisallow: /\n");
+}
+
+/// A page that draws a few titles reads the facts of those alone, and they
+/// are the same facts the whole library's reading gives.
+#[tokio::test]
+async fn the_facts_of_a_few_titles_are_the_whole_librarys() {
+    let h = Harness::new().await;
+    two_accounts(&h).await;
+    let pool = &h.state.pool;
+    for sql in [
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, release_date) VALUES
+            (1, 'tv', 11, 'The Long Pond', '2001-01-01'),
+            (2, 'movie', 12, 'Lily', '2003-01-01'),
+            (3, 'manga', 13, 'Reeds', '2005-01-01'),
+            (4, 'tv', 14, 'Only on a Shelf', '2006-01-01')",
+        "INSERT INTO episode (id, title_id, season_number, episode_number, air_date) VALUES
+            (1, 1, 0, 1, '2001-01-01'), (2, 1, 1, 1, '2001-01-01'),
+            (3, 1, 1, 2, date('now', '-2 day')), (4, 1, 1, 3, date('now', '+9 day')),
+            (5, 4, 1, 1, NULL), (6, 4, 1, 2, '2006-01-08')",
+        "INSERT INTO library_entry (user_id, title_id, status, progress, added_at, updated_at)
+            SELECT 1, id, CASE id WHEN 2 THEN 'completed' ELSE 'watching' END,
+                   CASE id WHEN 3 THEN 12 END, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+              FROM title WHERE id < 4",
+        "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, is_rewatch, undated)
+            VALUES (1, 1, 2, '2026-02-01T20:00:00Z', 0, 0),
+                   (1, 2, NULL, '2026-02-02T20:00:00Z', 0, 0),
+                   (1, 2, NULL, '2026-02-03T20:00:00Z', 1, 0)",
+        "INSERT INTO shelf (id, user_id, name, kind, created_at)
+            VALUES (1, 1, 'Reeds', 'manual', '2026-01-01T00:00:00Z')",
+        "INSERT INTO shelf_item (shelf_id, title_id, position)
+            VALUES (1, 4, 0)",
+    ] {
+        sqlx::query(sql)
+            .execute(pool)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let whole = frog::store::ItemFacts::load(pool, 1).await.unwrap();
+    let few = frog::store::ItemFacts::load_for(pool, 1, [1, 4, 3, 2])
+        .await
+        .unwrap();
+    for id in 1..=4 {
+        let title = frog::catalog::get_title(pool, id).await.unwrap();
+        let json =
+            |f: &frog::store::ItemFacts| serde_json::to_value(f.item(title.clone())).unwrap();
+        assert_eq!(json(&few), json(&whole), "title {id}");
+    }
+    let show = frog::catalog::get_title(pool, 1).await.unwrap();
+    let show = serde_json::to_value(few.item(show)).unwrap();
+    assert_eq!(show["watched_episodes"], 1);
+    assert_eq!(
+        show["total_episodes"], 2,
+        "the one still to come is not out"
+    );
+    assert_eq!(show["new_episodes"], 1);
+    assert_eq!(show["next_episode"]["episode"], 2);
+}
+
+/// Reading a season again writes only the episodes that changed, and leaves
+/// the day AniList or TVmaze gave one alone.
+#[tokio::test]
+async fn an_unchanged_season_is_not_written_again() {
+    use frog::tmdb::models::EpisodeInfo;
+    let h = Harness::new().await;
+    let pool = &h.state.pool;
+    for sql in [
+        "INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (1, 'tv', 11, 'Pond')",
+        "CREATE TABLE written (id INTEGER)",
+        "CREATE TRIGGER wrote AFTER UPDATE ON episode BEGIN INSERT INTO written VALUES (new.id); END",
+    ] {
+        sqlx::query(sql).execute(pool).await.unwrap();
+    }
+    let mut season: Vec<EpisodeInfo> = (1..=3)
+        .map(|n| EpisodeInfo {
+            season_number: 1,
+            episode_number: n,
+            name: Some(format!("Part {n}")),
+            air_date: Some(format!("2026-01-0{n}")),
+            tmdb_vote: Some(7.5),
+            ..Default::default()
+        })
+        .collect();
+    let written = || async {
+        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM written")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        n
+    };
+    let save = |season: Vec<EpisodeInfo>| async move {
+        frog::catalog::upsert_episodes(pool, 1, &season)
+            .await
+            .unwrap();
+    };
+    save(season.clone()).await;
+    save(season.clone()).await;
+    assert_eq!(written().await, 0);
+    season[1].name = Some("The Middle".into());
+    save(season.clone()).await;
+    assert_eq!(written().await, 1);
+    // TVmaze dates the third a day later; TMDB's day is not news.
+    sqlx::query(
+        "UPDATE episode SET air_date = '2026-01-04', air_source = 'tvmaze' WHERE episode_number = 3",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    save(season).await;
+    assert_eq!(written().await, 2, "only the update just above");
+    let (day,): (String,) = sqlx::query_as("SELECT air_date FROM episode WHERE episode_number = 3")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(day, "2026-01-04");
+}
+
+/// A person's and a studio's page say who they are and link what Frog lists
+/// of theirs; one with nothing listed is followed and never indexed. The
+/// sitemap says when a title's words changed, never when it was last read.
+#[tokio::test]
+async fn people_and_studios_are_pages_a_search_engine_can_read() {
+    let h = Harness::new().await;
+    let pool = &h.state.pool;
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, release_date) VALUES
+            (1, 'movie', 11, 'Pond & Lily', '2001-01-01'),
+            (2, 'movie', 12, 'A Hidden Short', '2003-01-01')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    for sql in [
+        "UPDATE title SET quality_tier = CASE id WHEN 1 THEN 'listable' ELSE 'hidden' END,
+                refreshed_at = '2026-12-20T00:00:00Z'",
+        "INSERT INTO title_person (title_id, role, ord, tmdb_id, name, profile_path) VALUES
+            (1, 'cast', 0, 700, 'Ada Frog', '/ada.jpg'),
+            (1, 'director', 0, 700, 'Ada Frog', '/ada.jpg'),
+            (1, 'studio', 0, 700, 'Lily Films', '/lily.png'),
+            (2, 'cast', 0, 701, 'Nobody Much', NULL)",
+    ] {
+        sqlx::query(sql).execute(pool).await.unwrap();
+    }
+    let app = Some("https://frog.test");
+    let head = |path: &'static str| frog::seo::head_for(pool, path, app);
+
+    let ada = head("/person/700").await.unwrap();
+    assert!(ada.title.starts_with("Ada Frog · "), "{ada:?}");
+    assert!(ada.index && ada.found);
+    let data = ada.data.unwrap();
+    assert_eq!(data["@type"], "Person");
+    assert_eq!(data["image"], "https://frog.test/img/w500/ada.jpg");
+    assert_eq!(ada.image.unwrap(), "https://frog.test/img/w500/ada.jpg");
+    // The same number is another company's: the two are never mixed up.
+    let studio = head("/studio/700").await.unwrap();
+    assert!(studio.title.starts_with("Lily Films · "), "{studio:?}");
+    assert_eq!(studio.data.unwrap()["@type"], "Organization");
+    for thin in ["/person/701", "/person/999", "/studio/701"] {
+        let head = head(thin).await.unwrap();
+        assert!(!head.index && head.follow && head.found, "{thin}: {head:?}");
+    }
+    assert!(!head("/title/movie/99").await.unwrap().index);
+
+    let body = |path: &'static str| frog::prerender::body_for(&h.state, path, false);
+    let html = body("/person/700").await.unwrap().unwrap();
+    assert!(html.contains("<h1>Ada Frog</h1>"), "{html}");
+    assert!(html.contains("<h2>Directed</h2>") && html.contains("<h2>Appears in</h2>"));
+    assert!(html.contains("<a href=\"/t/1\">"), "{html}");
+    assert_eq!(body("/person/701").await.unwrap(), None);
+
+    let listed = frog::seo::listed(pool, "https://frog.test").await.unwrap();
+    let title = listed.iter().find(|(l, _)| l.ends_with("/t/1")).unwrap();
+    assert_eq!(title.1, None, "read again is not changed");
+    sqlx::query("UPDATE title SET page_changed_at = '2026-12-01T08:00:00Z' WHERE id = 1")
+        .execute(pool)
+        .await
+        .unwrap();
+    let listed = frog::seo::listed(pool, "https://frog.test").await.unwrap();
+    let day = |end: &str| listed.iter().find(|(l, _)| l.ends_with(end)).cloned();
+    assert_eq!(day("/t/1").unwrap().1.as_deref(), Some("2026-12-01"));
+    assert!(day("/person/700").is_some() && day("/studio/700").is_some());
+    assert!(day("/person/701").is_none() && day("/t/2").is_none());
+}
+
+/// A provider's address leads to Frog's own page when the title is kept. A
+/// crawler asking for one that is not gets nothing fetched for it.
+#[tokio::test]
+async fn a_providers_address_leads_to_the_title_itself() {
+    let h = Harness::new().await;
+    let built = h._dir.path().join("static");
+    std::fs::create_dir_all(&built).unwrap();
+    std::fs::write(built.join("index.html"), "<head></head><body></body>").unwrap();
+    sqlx::query("INSERT INTO title_seed (id, kind, tmdb_id, name) VALUES (1, 'movie', 11, 'Pond')")
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    let router = h.router();
+    let ask = |path: &'static str, agent: &'static str| {
+        let router = router.clone();
+        async move {
+            let req = Request::builder()
+                .uri(path)
+                .header("user-agent", agent)
+                .body(Body::empty())
+                .unwrap();
+            let res = router.oneshot(req).await.unwrap();
+            let to = res
+                .headers()
+                .get("location")
+                .map(|v| v.to_str().unwrap().to_string());
+            (res.status(), to)
+        }
+    };
+    let (status, to) = ask("/title/movie/11?from=x", "Mozilla/5.0").await;
+    assert_eq!(status, StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(to.as_deref(), Some("/t/1?from=x"));
+    // A show of the same number is another title, and is not kept.
+    assert_eq!(ask("/title/tv/11", "Mozilla/5.0").await.0, StatusCode::OK);
+    let bot = "Mozilla/5.0 (compatible; Googlebot/2.1)";
+    assert_eq!(
+        ask("/api/titles/tv/11", bot).await.0,
+        StatusCode::NOT_FOUND,
+        "nothing is added for a crawler"
+    );
 }
 
 /// A title kept private leaves Activity, the profile and the taste match for

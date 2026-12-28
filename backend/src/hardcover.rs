@@ -40,6 +40,7 @@ use crate::tmdb::models::SearchItem;
 
 pub mod forms;
 pub mod pace;
+pub mod places;
 
 /// How long an answer is kept. Books change slowly.
 const KEEP_DAYS: i64 = 7;
@@ -176,7 +177,7 @@ pub async fn keep(state: &AppState, key: &str, body: &Value) -> AppResult<()> {
 // --- reading its answers ---------------------------------------------------------
 
 /// A number Hardcover sends as a number or as text (its search does).
-fn number(v: &Value) -> Option<i64> {
+pub fn number(v: &Value) -> Option<i64> {
     v.as_i64()
         .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
         .filter(|n| *n > 0)
@@ -352,44 +353,6 @@ pub fn spans(entry: &Value) -> bool {
     matches!((number(from), number(to)), (Some(a), Some(b)) if b > a)
 }
 
-/// The entries of a series (`SERIES_SETS`' `books`), one for each place in
-/// reading order, as (place, entry). Hardcover files every edition under a
-/// place: for Berserk's first, volume 1 (798 readers), the Deluxe Edition's
-/// first book, which holds volumes 1 to 3 (266), and two German omnibuses.
-/// A place keeps the entry that is that place alone before one that spans
-/// several, and of those the most read, one with a cover before any without;
-/// a book needs a reader, and is neither an audio drama nor a second record
-/// of another book.
-pub fn one_per_place(entries: &Value) -> Vec<(f64, &Value)> {
-    // (place, (has a cover, is this place alone, readers), entry)
-    let mut out: Vec<(f64, (bool, bool, i64), &Value)> = Vec::new();
-    for entry in entries.as_array().into_iter().flatten() {
-        let book = &entry["book"];
-        let (Some(place), Some(_), Some(name)) = (
-            entry["position"].as_f64().filter(|p| *p >= 0.0),
-            number(&book["id"]),
-            book["title"].as_str().filter(|t| !t.trim().is_empty()),
-        ) else {
-            continue;
-        };
-        let readers = book["users_count"].as_i64().unwrap_or(0);
-        if audio_drama(name) || readers < 1 || number(&book["canonical_id"]).is_some() {
-            continue;
-        }
-        let covered = cover_path(book["cached_image"]["url"].as_str()).is_some();
-        let worth = (covered, !spans(entry), readers);
-        match out.iter_mut().find(|kept| kept.0 == place) {
-            Some(kept) if kept.1 < worth => *kept = (place, worth, entry),
-            Some(_) => {}
-            None => out.push((place, worth, entry)),
-        }
-    }
-    out.sort_by(|a, b| a.0.total_cmp(&b.0));
-    out.into_iter()
-        .map(|(place, _, entry)| (place, entry))
-        .collect()
-}
-
 /// A book from Hardcover's search (a Typesense document) as a list item in
 /// TMDB's shape, marked as Hardcover's.
 pub fn as_item(doc: &Value) -> Option<Value> {
@@ -461,6 +424,9 @@ pub fn as_item(doc: &Value) -> Option<Value> {
         "series": series,
         "left_out": left_out.map(crate::literature::Why::as_str),
         "novel": novel,
+        "manga": novel
+            || crate::quality::volume_of(&name).is_some()
+            || forms::may_be_anilists(doc["book_category_id"].as_i64(), &genres),
     }))
 }
 
@@ -669,16 +635,37 @@ pub fn volume_in(doc: &Value) -> Option<i64> {
         .flatten()
 }
 
+/// Whether a contribution is for making the work: a manga's is often filed
+/// under "Creator" or "Mangaka", and beside it whoever brought it over.
+fn made(contribution: Option<&str>) -> bool {
+    let Some(role) = contribution else {
+        return true;
+    };
+    let words = crate::text::words(role);
+    let has = |of: &[&str]| words.iter().any(|w| of.contains(&w.as_str()));
+    has(&[
+        "author",
+        "writer",
+        "artist",
+        "illustrator",
+        "creator",
+        "mangaka",
+        "story",
+        "art",
+        "penciller",
+        "cartoonist",
+    ]) && !has(&["cover", "translator", "letterer", "editor", "assistant"])
+}
+
 /// Who wrote and drew a book, from the contributors kept with it.
 fn makers_of(book: &Value) -> Vec<(Option<i64>, String)> {
     let mut out: Vec<(Option<i64>, String)> = Vec::new();
     for c in book["cached_contributors"].as_array().into_iter().flatten() {
-        let maker = matches!(
-            c["contribution"].as_str(),
-            None | Some("Author" | "Writer" | "Artist" | "Illustrator")
-        );
         let name = c["author"]["name"].as_str().map(str::trim).unwrap_or("");
-        if maker && !name.is_empty() && !out.iter().any(|(_, n)| n == name) {
+        if made(c["contribution"].as_str())
+            && !name.is_empty()
+            && !out.iter().any(|(_, n)| n == name)
+        {
             out.push((number(&c["author"]["id"]), name.to_string()));
         }
     }
@@ -923,6 +910,10 @@ pub fn shape(book: &Value) -> Option<Value> {
             authors.push((number(&author["id"]), name.to_string()));
         }
     }
+    // Nobody filed as its author: whoever else made it.
+    if authors.is_empty() {
+        authors = makers_of(book);
+    }
     // Its genres, as Frog's (`openlibrary::subjects::genres` reads any
     // free-text subject).
     let tags = &book["cached_tags"];
@@ -966,6 +957,9 @@ pub fn shape(book: &Value) -> Option<Value> {
         "id": id,
         "source": "hardcover",
         "comic": comic,
+        // It may be a manga's volume or a light novel, which AniList has.
+        "manga": crate::quality::volume_of(&name).is_some()
+            || forms::may_be_anilists(book["book_category_id"].as_i64(), &subjects),
         "number_of_episodes": comic.then_some(1),
         "series_type": comic.then_some("Graphic novel"),
         "name": name,
@@ -1301,22 +1295,31 @@ const SERIES_NAMED: &str = "query FrogSeriesNamed($q: String!, $n: Int!) {
 }";
 
 /// Several series with their books. Second records of a book and books
-/// nobody has shelved are left out by Hardcover itself, so 300 entries
+/// nobody has shelved are left out by Hardcover itself, so 500 entries
 /// reach past Berserk's 43 places (75 entries so; 105 with them).
 /// A book nobody has marked yet comes along while it is new: the next
-/// volumes of a printing still coming out have no reader. Manga leave them
-/// out (`one_per_place`), comics do not.
+/// volumes of a printing still coming out have no reader. So does one with an
+/// English cover, which is what a gap is filled with. What a book came out
+/// as in English, and whether only abroad, decides which stands at a place
+/// (`places`).
 const SERIES_SETS: &str = "query FrogSeriesSets($ids: [Int!]!, $new: Int!) {
   series(where: {id: {_in: $ids}}) {
     id name
     author { name }
     books: book_series(where: {position: {_is_null: false},
         book: {canonical_id: {_is_null: true},
-          _or: [{users_count: {_gte: 1}}, {release_year: {_gte: $new}}]}},
-      order_by: [{position: asc}, {book: {users_count: desc}}], limit: 300) {
+          _or: [{users_count: {_gte: 1}}, {release_year: {_gte: $new}},
+            {editions: {language: {code2: {_eq: \"en\"}}, image_id: {_is_null: false}}}]}},
+      order_by: [{position: asc}, {book: {users_count: desc}}], limit: 500) {
       position compilation details
-      book { id title description release_year users_count ratings_count rating
-        cached_image cached_contributors } }
+      book { id title description release_year release_date users_count ratings_count rating
+        pages cached_image cached_contributors book_category_id cached_tags(path: \"Genre\")
+        english: editions(where: {language: {code2: {_eq: \"en\"}}},
+          order_by: {users_count: desc}, limit: 3) { title cached_image }
+        foreign: editions(where: {language: {code2: {_nin: [\"en\", \"ja\", \"ko\", \"zh\"]}}},
+          limit: 1) { id }
+        original: editions(where: {language: {code2: {_in: [\"ja\", \"ko\", \"zh\"]}}},
+          limit: 1) { id } } }
   }
 }";
 
@@ -1336,7 +1339,37 @@ pub async fn series_named(state: &AppState, name: &str) -> AppResult<Vec<Value>>
     Ok(documents(&data))
 }
 
-/// Series by their ids, each with its books (`one_per_place` reads them),
+const SERIES_MAKER: &str = "query FrogSeriesMaker($id: Int!) {
+  series(where: {id: {_eq: $id}}) { author_id }
+}";
+
+const SERIES_BY: &str = "query FrogSeriesBy($by: Int!) {
+  series(where: {author_id: {_eq: $by}, books_count: {_gte: 1}}, limit: 300) {
+    id name books_count primary_books_count author { name } }
+}";
+
+/// Every series by the maker of one, in the shape the series search answers.
+/// A search for a short name does not reach a manga's other printings:
+/// "Monster" finds twenty-five other Monsters before the Perfect Edition.
+pub async fn series_beside(state: &AppState, id: i64) -> AppResult<Vec<Value>> {
+    let key = format!("beside:1:{id}");
+    if let Some(data) = kept(state, &key).await? {
+        return Ok(data.as_array().cloned().unwrap_or_default());
+    }
+    let maker = post_behind(state, SERIES_MAKER, json!({ "id": id })).await?;
+    let mut found = Vec::new();
+    if let Some(by) = maker["series"][0]["author_id"].as_i64() {
+        let data = post_behind(state, SERIES_BY, json!({ "by": by })).await?;
+        for mut series in data["series"].as_array().cloned().unwrap_or_default() {
+            series["author_name"] = series["author"]["name"].clone();
+            found.push(series);
+        }
+    }
+    keep(state, &key, &json!(found)).await?;
+    Ok(found)
+}
+
+/// Series by their ids, each with its books (`places::one_per_place` reads them),
 /// asked in one call or from the last week's answer; with `kept_only`
 /// never asked, and `None` when Hardcover has not said yet.
 pub async fn series_sets(
@@ -1348,7 +1381,7 @@ pub async fn series_sets(
         return Ok(None);
     }
     let listed: Vec<String> = ids.iter().map(i64::to_string).collect();
-    let key = format!("sets:3:{}", listed.join(","));
+    let key = format!("sets:6:{}", listed.join(","));
     if let Some(data) = kept(state, &key).await? {
         return Ok(Some(data));
     }
@@ -1450,6 +1483,30 @@ pub async fn novels_named(state: &AppState, name: &str) -> AppResult<Vec<Value>>
     let mut docs = hits(&data["search"]["results"]);
     docs.extend(hits(&data["light"]["results"]));
     Ok(docs)
+}
+
+const SINGLE: &str = "query FrogSingle($q: String!, $n: Int!) {
+  search(query: $q, query_type: \"Book\", per_page: $n, page: 1) { results }
+}";
+
+/// Books of a name whatever they are filed as: where a manga of one volume
+/// is looked for, which is in no series. Kept a week.
+pub async fn single_named(state: &AppState, name: &str) -> AppResult<Vec<Value>> {
+    let name = typed(name);
+    if name.is_empty() {
+        return Ok(Vec::new());
+    }
+    let key = format!("single:1:{name}");
+    let data = match kept(state, &key).await? {
+        Some(data) => data,
+        None => {
+            let ask = json!({ "q": name, "n": SEARCH_LIMIT });
+            let data = post_behind(state, SINGLE, ask).await?;
+            keep(state, &key, &data).await?;
+            data
+        }
+    };
+    Ok(hits(&data["search"]["results"]))
 }
 
 /// One book, as Hardcover's row for it, kept a week.

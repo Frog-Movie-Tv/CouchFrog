@@ -46,7 +46,10 @@ test('volumes finished in a day are named', () => {
 		'finished volume 2 of Berserk Deluxe Edition'
 	);
 	assert.equal(activityLine(item), 'read 9 chapters of Berserk');
-	assert.equal(activityLine({ ...item, did: 'finished', volumes: [3] }), 'finished Berserk');
+	assert.equal(
+		activityLine({ ...item, did: 'finished', volumes: [3] }),
+		'completed the manga Berserk'
+	);
 });
 
 test('a printing goes by its own name', () => {

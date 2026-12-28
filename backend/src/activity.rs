@@ -21,7 +21,7 @@
 //! it is tested without a database.
 
 use crate::clock::Stamp;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, NaiveTime, TimeZone, Utc};
 use chrono_tz::Tz;
@@ -69,6 +69,8 @@ pub struct Watch {
     pub volume: Option<i64>,
     /// That printing's name, when it is not the manga's own volumes.
     pub edition: Option<String>,
+    /// A light novel, which is of kind `manga`.
+    pub light_novel: bool,
 }
 
 /// What a person did with a title.
@@ -92,6 +94,8 @@ pub struct Title {
     pub name: String,
     pub poster_path: Option<String>,
     pub backdrop_path: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub light_novel: bool,
 }
 
 /// One title's worth of watching by one person. Newest first.
@@ -104,6 +108,10 @@ pub struct Summary {
     /// Which one, when there was just the one.
     pub season: Option<i64>,
     pub episode: Option<i64>,
+    /// The first and last chapter of a manga or issue of a comic read, when
+    /// it was several in a row: "chapters 45 to 48".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<(i64, i64)>,
     /// When the newest of them was.
     pub at: String,
     /// The season whose last episode was among them, the latest when more
@@ -113,8 +121,8 @@ pub struct Summary {
     /// A book read by the page: `episodes` counts pages.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_page: bool,
-    /// The volumes of a manga finished among them, in order: "finished
-    /// volume 3". Empty for a manga whose volumes are not known.
+    /// The volumes of a manga or comic finished that day, in order: "finished
+    /// volume 3". Only on the card that says so (`steps`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub volumes: Vec<i64>,
     /// The printing those are of, when it is not the manga's own volumes.
@@ -149,20 +157,106 @@ fn end_of_day(at: &str, zone: Tz) -> Option<String> {
 /// in `zone`, newest first, each with its day.
 fn by_day(watches: &[Watch], zone: Tz) -> Vec<(String, Summary)> {
     let mut groups: Vec<(String, Vec<&Watch>)> = Vec::new();
+    let mut place: HashMap<(String, i64), usize> = HashMap::new();
     for watch in watches {
         let day = day_of(&watch.watched_at, zone);
-        match groups
-            .iter_mut()
-            .find(|(d, g)| *d == day && g[0].title_id == watch.title_id)
-        {
-            Some((_, group)) => group.push(watch),
-            None => groups.push((day, vec![watch])),
-        }
+        let at = *place
+            .entry((day.clone(), watch.title_id))
+            .or_insert_with(|| {
+                groups.push((day, Vec::new()));
+                groups.len() - 1
+            });
+        groups[at].1.push(watch);
     }
     groups
         .into_iter()
-        .map(|(day, group)| (day, summary(&group)))
+        .flat_map(|(day, group)| {
+            steps(&group)
+                .into_iter()
+                .map(move |card| (day.clone(), card))
+        })
         .collect()
+}
+
+/// A day of one title, newest first. For most it is one card. A manga or a
+/// comic is told in the order it was read: the chapters, the volume they
+/// finished, the chapters after it, and the whole of it completed.
+fn steps(group: &[&Watch]) -> Vec<Summary> {
+    let newest = group[0];
+    let mut read: Vec<&Watch> = group
+        .iter()
+        .copied()
+        .filter(|w| w.status.is_none())
+        .collect();
+    if !matches!(newest.kind.as_str(), "manga" | "comic") || read.is_empty() {
+        return vec![summary(group)];
+    }
+    // As they were read; many marked in one press share a moment.
+    read.sort_by(|a, b| (&a.watched_at, a.episode).cmp(&(&b.watched_at, b.episode)));
+    let after = read
+        .iter()
+        .rposition(|w| w.volume.is_some())
+        .map_or(0, |at| at + 1);
+    let (upto, after) = read.split_at(after);
+    let newest_first = |part: &[&'_ Watch]| -> Vec<Watch> {
+        part.iter()
+            .rev()
+            .map(|w| Watch {
+                // Said on a card of its own.
+                last_episode: false,
+                ..(*w).clone()
+            })
+            .collect()
+    };
+    let chapters = |part: &[&Watch]| {
+        let part: Vec<Watch> = newest_first(part)
+            .into_iter()
+            .filter(|w| w.episode.is_some())
+            .collect();
+        let part: Vec<&Watch> = part.iter().collect();
+        (!part.is_empty()).then(|| Summary {
+            volumes: Vec::new(),
+            edition: None,
+            range: in_a_row(&part),
+            ..summary(&part)
+        })
+    };
+    let mut out = Vec::new();
+    let completed = group
+        .iter()
+        .any(|w| w.status.as_deref() == Some("completed") || (newest.completed && w.last_episode));
+    if completed {
+        out.push(Summary {
+            did: Did::Finished,
+            episodes: 0,
+            season: None,
+            episode: None,
+            volumes: Vec::new(),
+            edition: None,
+            ..summary(group)
+        });
+    }
+    out.extend(chapters(after));
+    if !upto.is_empty() {
+        let part = newest_first(upto);
+        out.push(Summary {
+            episodes: 0,
+            episode: None,
+            ..summary(&part.iter().collect::<Vec<_>>())
+        });
+        out.extend(chapters(upto));
+    }
+    out
+}
+
+/// The first and last of chapters read one after the other; nothing for one
+/// alone, or with a gap between them.
+fn in_a_row(read: &[&Watch]) -> Option<(i64, i64)> {
+    let mut numbers: Vec<i64> = read.iter().filter_map(|w| w.episode).collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    let (first, last) = (*numbers.first()?, *numbers.last()?);
+    (last > first && last - first + 1 == numbers.len() as i64).then_some((first, last))
 }
 
 /// Add up one person's watches, newest first, into a card per title per day
@@ -218,9 +312,11 @@ fn summary(group: &[&Watch]) -> Summary {
             name: newest.name.clone(),
             poster_path: newest.poster_path.clone(),
             backdrop_path: newest.backdrop_path.clone(),
+            light_novel: newest.light_novel,
         },
         did,
         episodes,
+        range: None,
         season: newest.season.filter(|_| one),
         episode: newest.episode.filter(|_| one),
         at: newest.watched_at.clone(),
@@ -338,7 +434,8 @@ async fn watches(
                               OR t.next_air_season <> e.season_number
                               OR t.next_air_episode <= e.episode_number), 0) AS season_end,
                 l.status = 'completed' AS completed, NULL AS status, 1 AS span,
-                0 AS by_page, NULL AS volume, NULL AS edition
+                0 AS by_page, NULL AS volume, NULL AS edition,
+                t.light_novel AS light_novel
            FROM watch_event w
            JOIN title t ON t.id = w.title_id
            JOIN library_entry l ON l.title_id = w.title_id AND l.user_id = w.user_id
@@ -355,7 +452,7 @@ async fn watches(
                 (SELECT v.volume FROM manga_volume v
                   WHERE v.title_id = r.title_id AND v.edition = l.edition AND v.last = r.chapter),
                 (SELECT e.name FROM manga_edition e
-                  WHERE e.title_id = r.title_id AND e.edition = l.edition)
+                  WHERE e.title_id = r.title_id AND e.edition = l.edition), t.light_novel
            FROM chapter_read r
            JOIN title t ON t.id = r.title_id
            JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = r.user_id
@@ -367,7 +464,7 @@ async fn watches(
          SELECT v.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, v.read_at, 0,
                 NULL, NULL, 0, 0, l.status = 'completed', NULL, 0, 0, v.volume,
                 (SELECT e.name FROM manga_edition e
-                  WHERE e.title_id = v.title_id AND e.edition = v.edition)
+                  WHERE e.title_id = v.title_id AND e.edition = v.edition), t.light_novel
            FROM volume_read v
            JOIN title t ON t.id = v.title_id
            JOIN library_entry l ON l.title_id = v.title_id AND l.user_id = v.user_id
@@ -376,7 +473,8 @@ async fn watches(
             AND (?6 = ?1 OR (l.private = 0 AND ?9))
          UNION ALL
          SELECT s.title_id, t.name, t.kind, t.poster_path, t.backdrop_path, s.at, 0,
-                NULL, NULL, 0, 0, l.status = 'completed', s.to_status, 0, 0, NULL, NULL
+                NULL, NULL, 0, 0, l.status = 'completed', s.to_status, 0, 0, NULL, NULL,
+                t.light_novel
            FROM status_change s
            JOIN title t ON t.id = s.title_id AND t.kind IN ('manga', 'book', 'comic')
            JOIN library_entry l ON l.title_id = s.title_id AND l.user_id = s.user_id
@@ -384,9 +482,11 @@ async fn watches(
             AND (?2 IS NULL OR s.at >= ?2) AND s.at < ?3
             AND (?6 = ?1 OR (l.private = 0 AND CASE t.kind WHEN 'movie' THEN ?7
                                    WHEN 'tv' THEN ?8 ELSE ?9 END))
-            AND (SELECT COUNT(*) FROM status_change d
-                  WHERE d.user_id = ?1 AND d.at >= substr(s.at, 1, 10)
-                    AND d.at < substr(s.at, 1, 10) || 'T24') <= ?5
+            -- The busy days once, not each day counted again for every change
+            -- on it: a day of 12,000 changes took seven seconds that way.
+            AND substr(s.at, 1, 10) NOT IN (
+                SELECT substr(d.at, 1, 10) FROM status_change d
+                 WHERE d.user_id = ?1 GROUP BY 1 HAVING COUNT(*) > ?5)
           ORDER BY watched_at DESC
           LIMIT ?4",
     )
@@ -480,6 +580,8 @@ pub async fn feed(pool: &SqlitePool, viewer: i64) -> AppResult<Vec<Card>> {
 /// Watches read at first for one person's page of Activity: a page of 40
 /// cards rarely needs more. Grown fourfold while a day may be cut short.
 const PAGE_WATCHES: i64 = 400;
+/// The most cards one title's day is told in (`steps`).
+const STEPS_MOST: usize = 4;
 /// The most read for one person's page, however long their days.
 const MOST_WATCHES: i64 = 25_600;
 
@@ -515,7 +617,8 @@ pub async fn everything(
                 .filter(|s| before.is_none_or(|b| s.at.as_str() < b))
                 .collect();
             if found.len() > limit || !cut || want >= MOST_WATCHES {
-                found.truncate(limit + 1);
+                // And those told of the same moment as the last (`steps`).
+                found.truncate(limit + STEPS_MOST);
                 cards.extend(found.into_iter().map(|summary| Card {
                     who: person.shown.clone(),
                     summary,
@@ -528,8 +631,14 @@ pub async fn everything(
         }
     }
     cards.sort_by(|a, b| b.summary.at.cmp(&a.summary.at));
-    let next = (cards.len() > limit).then(|| cards[limit - 1].summary.at.clone());
-    cards.truncate(limit);
+    // The next page starts before a moment, so cards of one moment are never
+    // parted: what was left of them would be on neither page.
+    let mut page = limit.min(cards.len());
+    while page > 0 && page < cards.len() && cards[page].summary.at == cards[page - 1].summary.at {
+        page += 1;
+    }
+    let next = (page > 0 && cards.len() > page).then(|| cards[page - 1].summary.at.clone());
+    cards.truncate(page);
     company(pool, &mut cards, &people, zone).await?;
     Ok((cards, next))
 }
@@ -557,6 +666,7 @@ mod tests {
             by_page: false,
             volume: None,
             edition: None,
+            light_novel: false,
         }
     }
 
@@ -613,10 +723,68 @@ mod tests {
         };
         let day = [read(17, None), read(16, Some(2)), read(8, Some(1))];
         let cards = summarise(&day, Tz::UTC);
-        assert_eq!(cards[0].volumes, [1, 2]);
-        assert_eq!(cards[0].episodes, 3);
+        assert_eq!(cards.len(), 3);
+        assert_eq!((cards[0].episodes, cards[0].episode), (1, Some(17)));
+        assert!(cards[0].volumes.is_empty());
+        assert_eq!((cards[1].episodes, &cards[1].volumes[..]), (0, &[1, 2][..]));
+        assert_eq!((cards[2].episodes, cards[2].range), (2, None), "8 and 16");
         let day = [read(17, None)];
         assert!(summarise(&day, Tz::UTC)[0].volumes.is_empty());
+    }
+
+    /// Chapters, the volume they finished, the chapters after it, and then
+    /// the manga completed: newest first, one card each.
+    #[test]
+    fn a_manga_is_told_in_the_order_it_was_read() {
+        let read = |chapter: i64, volume: Option<i64>, minute: i64| Watch {
+            kind: "manga".into(),
+            episode: Some(chapter),
+            completed: chapter > 100,
+            last_episode: chapter == 162,
+            volume,
+            ..film(1, "Monster", &format!("2026-12-01T11:{minute:02}:00Z"))
+        };
+        let day = [
+            read(50, None, 9),
+            read(49, None, 8),
+            read(48, Some(6), 7),
+            read(47, None, 6),
+            read(46, None, 6),
+        ];
+        let told: Vec<_> = summarise(&day, Tz::UTC)
+            .into_iter()
+            .map(|c| (c.did, c.range, c.volumes, c.at[14..16].to_string()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (Did::Watched, Some((49, 50)), vec![], "09".into()),
+                (Did::Watched, None, vec![6], "07".into()),
+                (Did::Watched, Some((46, 48)), vec![], "07".into()),
+            ]
+        );
+        // The last chapter ends a volume and the manga with it.
+        let day = [read(162, Some(18), 9), read(161, None, 9)];
+        let told: Vec<_> = summarise(&day, Tz::UTC)
+            .into_iter()
+            .map(|c| (c.did, c.range, c.volumes))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (Did::Finished, None, vec![]),
+                (Did::Watched, None, vec![18]),
+                (Did::Watched, Some((161, 162)), vec![]),
+            ]
+        );
+        // A volume ticked by hand holds chapters nobody has counted.
+        let by_hand = Watch {
+            episode: None,
+            span: 0,
+            ..read(1, Some(3), 9)
+        };
+        let told = summarise(&[by_hand], Tz::UTC);
+        assert_eq!((told.len(), &told[0].volumes[..]), (1, &[3][..]));
     }
 
     fn episode(id: i64, name: &str, number: i64, at: &str) -> Watch {

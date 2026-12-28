@@ -403,8 +403,13 @@ async fn written_beside(
             let (node, relation) = (&edge["node"], edge["relationType"].as_str().unwrap_or(""));
             let is_novel = crate::anilist::media::is_novel(node);
             let wanted = is_novel || (novel && node["type"].as_str() == Some("MANGA"));
-            // Another story that only shares a character is no part of it.
-            if !wanted || relation == "CHARACTER" {
+            // Another story that only shares a character is no part of it,
+            // unless it is named for this one: AniList files *Berserk: The
+            // Flame Dragon Knight* under Berserk by its character.
+            if !wanted
+                || (relation == "CHARACTER"
+                    && !(is_novel && crate::anilist::media::named_for(node, &media)))
+            {
                 continue;
             }
             if !node["id"].as_i64().is_some_and(|id| seen.insert(id)) {

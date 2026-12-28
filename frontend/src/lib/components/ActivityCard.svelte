@@ -88,8 +88,8 @@
 {/if}
 
 <style>
-	/* Over the title's own picture, under a shade dark enough in every theme
-	   that the words are always light on it. */
+	/* Over the title's own picture, under a shade of the theme's page thick
+	   enough that the theme's own words read on it. */
 	.card {
 		position: relative;
 		isolation: isolate;
@@ -102,7 +102,7 @@
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
 		background: var(--bg-elev);
-		color: #fff;
+		color: var(--text);
 		text-decoration: none;
 		box-shadow: var(--lift);
 	}
@@ -210,9 +210,9 @@
 		inset: 0;
 		background: linear-gradient(
 			90deg,
-			rgb(8 9 14 / 0.9) 0%,
-			rgb(8 9 14 / 0.78) 55%,
-			rgb(8 9 14 / 0.5) 100%
+			color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+			color-mix(in srgb, var(--bg) 84%, transparent) 55%,
+			color-mix(in srgb, var(--bg) 60%, transparent) 100%
 		);
 		transition: background var(--fast) var(--ease);
 	}
@@ -220,9 +220,9 @@
 	.card:hover .shade {
 		background: linear-gradient(
 			90deg,
-			rgb(8 9 14 / 0.84) 0%,
-			rgb(8 9 14 / 0.68) 55%,
-			rgb(8 9 14 / 0.38) 100%
+			color-mix(in srgb, var(--bg) 88%, transparent) 0%,
+			color-mix(in srgb, var(--bg) 78%, transparent) 55%,
+			color-mix(in srgb, var(--bg) 52%, transparent) 100%
 		);
 	}
 
@@ -231,7 +231,7 @@
 		width: 58px;
 		aspect-ratio: 2 / 3;
 		border-radius: var(--radius-sm);
-		background: rgb(255 255 255 / 0.08);
+		background: var(--bg-elev-2);
 		overflow: hidden;
 		box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.7);
 	}
@@ -249,7 +249,7 @@
 		gap: 5px;
 		min-width: 0;
 		flex: 1;
-		text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+		text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 60%, transparent);
 	}
 
 	.who {
@@ -274,7 +274,7 @@
 		margin-left: auto;
 		padding: 2px 8px;
 		border-radius: 999px;
-		background: rgb(255 255 255 / 0.14);
+		background: color-mix(in srgb, var(--bg) 40%, color-mix(in srgb, var(--text) 24%, transparent));
 		font-size: 0.72rem;
 		font-weight: 700;
 		white-space: nowrap;
@@ -282,13 +282,14 @@
 	}
 
 	.amount.done {
-		background: color-mix(in srgb, var(--status-completed, #3fb950) 70%, transparent);
+		background: var(--status-completed);
+		color: var(--status-completed-ink, var(--status-on));
 	}
 
 	.line {
 		font-size: 0.86rem;
 		line-height: 1.3;
-		color: rgb(255 255 255 / 0.86);
+		color: color-mix(in srgb, var(--text) 88%, transparent);
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
@@ -302,7 +303,7 @@
 		min-width: 0;
 		margin-top: auto;
 		font-size: 0.74rem;
-		color: rgb(255 255 255 / 0.66);
+		color: var(--text-dim);
 		white-space: nowrap;
 	}
 

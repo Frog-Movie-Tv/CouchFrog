@@ -27,10 +27,11 @@ pub async fn get(
     let titles = titles_of(&state.pool, auth.user_id(), &row).await?;
     let shelf = summary(&row, &titles);
     let lengths = shelves::lengths(&state.pool, auth.user_id(), &titles).await?;
+    let anime = shelves::anime(&state.pool, &titles).await?;
     let items = store::build_items(&state.pool, auth.user_id(), titles).await?;
-    Ok(Json(
-        json!({ "shelf": shelf, "items": items, "lengths": lengths }),
-    ))
+    Ok(Json(json!({
+        "shelf": shelf, "items": items, "lengths": lengths, "anime": anime,
+    })))
 }
 
 fn clean_name(name: &str) -> AppResult<String> {

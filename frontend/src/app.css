@@ -1018,27 +1018,6 @@ textarea.input {
 	font-size: 1.35rem;
 }
 
-/* An opened shelf: its titles stand on matte planks with no case around
-   them, the front edge lit by the shelf's colour (`--glow`, else the
-   accent). The page is the wall, as on the Shelves page's floating ledges. */
-.bookcase {
-	/* Mixed from the text and the page, so a dark page has a dark plank and
-	   a light one a light plank, never a grey band across it. */
-	--shelf-top: linear-gradient(
-		180deg,
-		color-mix(in srgb, var(--text) 30%, var(--bg)),
-		color-mix(in srgb, var(--text) 16%, var(--bg))
-	);
-	--shelf-face: linear-gradient(
-		180deg,
-		color-mix(in srgb, var(--text) 10%, var(--bg)),
-		color-mix(in srgb, var(--text) 4%, var(--bg))
-	);
-	--shelf-lit: var(--glow, var(--accent));
-	position: relative;
-	padding-top: 6px;
-}
-
 /* A heading that stays put while its list scrolls under it (Diary, Activity,
    the Calendar's days): a strip of the bars' fill, so the list never reads
    through it. */

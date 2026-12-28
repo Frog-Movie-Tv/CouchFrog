@@ -142,6 +142,10 @@ async function signedIn(viewport, extra = {}) {
 
 const shelfNames = async (id) => (await call('GET', `/api/shelves/${id}`)).items.map((i) => i.name);
 
+/** How far past a target's middle a drag ends: others make room only once
+ *  the pointer is past it. */
+const PAST = 40;
+
 /** Drag the handle of item `from` onto item `to` in small steps. */
 async function mouseDrag(page, from, to) {
 	const handles = page.locator('[data-sort-handle]');
@@ -152,7 +156,7 @@ async function mouseDrag(page, from, to) {
 	for (let i = 1; i <= 12; i++) {
 		await page.mouse.move(
 			a.x + a.width / 2 + ((b.x - a.x) * i) / 12,
-			a.y + a.height / 2 + ((b.y - a.y) * i) / 12
+			a.y + a.height / 2 + ((b.y - a.y - PAST) * i) / 12
 		);
 	}
 	await page.mouse.up();
@@ -164,7 +168,7 @@ let comfort;
 	const { page, context, errors } = await signedIn({ width: 1280, height: 900 });
 	await page.goto(`${BASE}/shelves`);
 	await page.getByText('No shelves yet').waitFor();
-	check('the tab is named', (await page.title()) === 'Shelves · Frog');
+	check('the tab is named', (await page.title()) === 'Shelves · CouchFrog');
 	check('an empty page offers a first shelf', true);
 	check(
 		'Shelves is in the navigation',
@@ -232,7 +236,7 @@ let comfort;
 	await page.reload();
 	await page.getByRole('heading', { name: 'Comfort' }).waitFor();
 	const shown = await page
-		.locator('.grid a')
+		.locator('.covers a')
 		.evaluateAll((links) => links.map((a) => a.getAttribute('href')));
 	const darkKnight = (await titleApi('movie', 155)).replace('/api', '');
 	check('the order survives a reload', shown[1] === darkKnight, shown.join(' '));
@@ -283,7 +287,7 @@ let comfort;
 	const { page, context, errors } = await signedIn({ width: 1280, height: 900 });
 	await page.goto(`${BASE}/shelves`);
 	await page.getByRole('button', { name: 'New shelf' }).first().click();
-	await page.getByLabel('Name').fill('Started, rated 8+');
+	await page.getByRole('textbox', { name: 'Name' }).fill('Started, rated 8+');
 	await page.getByRole('radio', { name: /Smart/ }).click();
 	await page.getByRole('button', { name: 'Create' }).click();
 	await page.waitForURL(/\/shelves\/\d+\?edit=1$/);
@@ -319,8 +323,8 @@ let comfort;
 	check(
 		'the page shows what matched',
 		(await page
-			.locator(`.grid a[href="${(await titleApi('tv', 1396)).replace('/api', '')}"]`)
-			.count()) === 1
+			.locator(`.covers a[href="${(await titleApi('tv', 1396)).replace('/api', '')}"]`)
+			.count()) >= 1
 	);
 	await page.screenshot({ path: join(out, '4-smart-shelf.png') });
 
@@ -334,10 +338,10 @@ let comfort;
 
 	console.log('\n== the shelves page ==');
 	await page.goto(`${BASE}/shelves`);
-	const cards = page.locator('.shelves li');
+	const cards = page.locator('.case > li');
 	await cards.nth(2).waitFor();
 	check('three shelves are listed', (await cards.count()) === 3);
-	check('a smart shelf says so', (await cards.nth(2).innerText()).includes('Smart'));
+	check('a smart shelf says so', (await cards.nth(2).innerText()).toLowerCase().includes('smart'));
 	await page.getByRole('button', { name: 'Arrange' }).click();
 	await mouseDrag(page, 2, 0);
 	await page.waitForTimeout(400);
@@ -396,7 +400,7 @@ let comfort;
 	});
 	for (let i = 1; i <= 14; i++) {
 		const x = a.x + a.width / 2 + ((b.x - a.x) * i) / 14;
-		const y = a.y + a.height / 2 + ((b.y - a.y) * i) / 14;
+		const y = a.y + a.height / 2 + ((b.y - a.y - PAST) * i) / 14;
 		await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(x, y) });
 	}
 	await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

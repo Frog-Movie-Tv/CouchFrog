@@ -5,7 +5,7 @@
 	 * row comes from `/api/front`, through the same listing rules as search.
 	 */
 	import { goto } from '$app/navigation';
-	import { BRAND, NAME, pageTitle } from '#lib/brand';
+	import { BRAND, FRONT_TITLE, NAME } from '#lib/brand';
 	import { api, img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
@@ -15,7 +15,7 @@
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Later from '#lib/components/Later.svelte';
 	import { uniqueBy } from '#lib/unique';
-	import { titleHref, titleKey } from '#lib/titles';
+	import { titleHref, titleKey, titleRel } from '#lib/titles';
 	import { daysFrom } from '#lib/day';
 	import { clockTime } from '#lib/format';
 	import type { AiringItem, AiringWeek, FrontRow } from '#lib/types';
@@ -137,7 +137,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle()}</title>
+	<title>{FRONT_TITLE}</title>
 </svelte:head>
 
 <div class="landing">
@@ -200,7 +200,7 @@
 		<section class="scene">
 			<div class="look tonight">
 				{#each soon as item (item.tmdb_id)}
-					<a href={titleHref(item)}>
+					<a href={titleHref(item)} rel={titleRel(titleHref(item))}>
 						<img src={img(item.poster_path, 'w185')} alt="" loading="lazy" />
 						<span class="which"><b>{item.name}</b><small>{dayName(item.air_at!)}</small></span>
 						<time datetime={item.air_at}>{clockTime(item.air_at)}</time>

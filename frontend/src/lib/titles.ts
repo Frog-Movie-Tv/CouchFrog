@@ -29,6 +29,15 @@ export function titleHref(t: TitleRef): string | null {
 	return null;
 }
 
+/**
+ * A link's `rel`: a title Frog does not have yet lives at its provider's
+ * address, which has nothing for a search engine to index, so a crawler is
+ * told not to go there. A person's click opens it all the same.
+ */
+export function titleRel(href: string | null | undefined): 'nofollow' | undefined {
+	return href?.startsWith('/title/') ? 'nofollow' : undefined;
+}
+
 /** Whether two references name the same title. */
 export function sameTitle(a: TitleRef, b: TitleRef): boolean {
 	if (a.id && b.id) return a.id === b.id;

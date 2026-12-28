@@ -66,7 +66,11 @@ const SCOPED_FRAGMENTS: [&str; 7] = [
 ];
 
 /// Statements that are global on purpose, each with its reason.
-const ALLOWED: [(&str, &str); 20] = [
+const ALLOWED: [(&str, &str); 21] = [
+    (
+        "SELECT t.id FROM title t LEFT JOIN volume_cover_check c",
+        "which title to look volume covers up for: any that somebody keeps, never whose",
+    ),
     (
         "SELECT t.id FROM title t LEFT JOIN manga_volume_check c",
         "which manga to look volumes up for: any that somebody keeps, never whose",

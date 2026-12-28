@@ -536,7 +536,7 @@ async fn sitemap(
     let Some(app) = crate::brand::links().app.clone() else {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
-    match crate::seo::sitemap(&state.pool, &app).await {
+    match crate::seo::kept_sitemap(&state, &app).await {
         Ok(xml) => (
             [(
                 header::CONTENT_TYPE,
@@ -587,6 +587,23 @@ fn page_tag(html: &str) -> String {
     format!("W/\"{}\"", &hash[..32])
 }
 
+/// Where a provider's address (`/title/movie/603`) leads when Frog keeps the
+/// title: its own page, said by the server, so a crawler reads one page and
+/// not two. One Frog does not have is left to the app, which fetches it.
+async fn own_address(state: &AppState, uri: &axum::http::Uri) -> Option<HeaderValue> {
+    let (kind, id) = uri.path().strip_prefix("/title/")?.split_once('/')?;
+    let address = titles::provider_address(kind, id.parse().ok()?).ok()?;
+    let title = match crate::catalog::kept_at(&state.pool, &address).await {
+        Ok(title) => title?,
+        Err(e) => {
+            tracing::warn!(error = %e, "a provider's address could not be looked up");
+            return None;
+        }
+    };
+    let query = uri.query().map(|q| format!("?{q}")).unwrap_or_default();
+    HeaderValue::from_str(&format!("/t/{title}{query}")).ok()
+}
+
 async fn page(
     axum::extract::State(state): axum::extract::State<AppState>,
     uri: axum::http::Uri,
@@ -597,6 +614,17 @@ async fn page(
     let Ok(html) = tokio::fs::read_to_string(&index).await else {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
+    if let Some(to) = own_address(&state, &uri).await {
+        // Asked about again each time: the title may be merged into another.
+        return (
+            axum::http::StatusCode::MOVED_PERMANENTLY,
+            [
+                (header::LOCATION, to),
+                (header::CACHE_CONTROL, HeaderValue::from_static("no-cache")),
+            ],
+        )
+            .into_response();
+    }
     let app = crate::brand::links().app.as_deref();
     // No such page or title: the app still draws its not-found page, but the
     // answer says 404, so nothing indexes it as a page.

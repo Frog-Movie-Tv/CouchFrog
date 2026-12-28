@@ -54,3 +54,13 @@ export function volumeRead(book: Volume, at: ReadTo, byHand = false): boolean {
 	if (byHand) return !!at.volume?.by_hand && (book.position ?? 0) <= at.volume.number;
 	return !!book.chapters && at.chapter >= book.chapters[1];
 }
+
+/** Where someone is in a printing they follow: "Perfect Edition", 3 of 9. */
+export interface PrintingPlace {
+	name: string;
+	read: number;
+	of: number;
+	/** The volume that comes next, and what marks it read. */
+	next: number | null;
+	press: (() => Promise<void>) | null;
+}

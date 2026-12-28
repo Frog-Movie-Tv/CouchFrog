@@ -38,6 +38,7 @@ mod place;
 mod reconcile;
 pub mod records;
 mod sync;
+pub mod theirs;
 
 pub use client::{public_list, Api, Remote, View};
 pub use idmap::{anilist_for_title, anilist_of, ensure_map, season_parts, tmdb_of, SeasonPart};
