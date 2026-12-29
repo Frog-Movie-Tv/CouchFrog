@@ -10,6 +10,7 @@ import {
 	landed,
 	onCard,
 	OPENING_S,
+	TALL,
 	wrap
 } from '../src/lib/carousel.ts';
 
@@ -28,8 +29,8 @@ test('the middle card stands straight and level, its neighbours mirror each othe
 });
 
 test('a card never outgrows the room it has', () => {
-	assert.equal(cardWidth(1440, 1000), 1440 * 0.235);
-	assert.ok(cardWidth(1920, 224) <= 200);
+	assert.equal(cardWidth(1440, 1000), 1440 * 0.2);
+	assert.ok(cardWidth(1920, 336) * TALL <= 300);
 	assert.ok(cardWidth(390, 0) > 0);
 });
 
@@ -43,6 +44,7 @@ test('a title alone is drawn once, a few go round the whole width', () => {
 test('the pointer finds the card under it', () => {
 	assert.ok(onCard(0, 0, 0, 300, 1440));
 	assert.ok(!onCard(0, 0, 1, 300, 1440));
+	assert.ok(onCard(0, 200, 0, 300, 1440));
 	const [x, y] = cardPoint(1, 0.3, 0.3, 300, 1440);
 	assert.ok(onCard(x, y, 1, 300, 1440));
 	assert.ok(!onCard(0, 400, 0, 300, 1440));

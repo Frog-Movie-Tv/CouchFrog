@@ -138,7 +138,7 @@
 	--header-h: 68px;
 	/* Home's hero: as tall as its cards need, and never so tall that the
 	   first row is out of sight. */
-	--home-hero-h: clamp(500px, 70svh, min(800px, calc(290px + 26.5vw)));
+	--home-hero-h: clamp(540px, 76svh, min(860px, calc(300px + 30vw)));
 	/* The one size of a square icon button on a phone, and its place: 44,
 	   the least a finger hits surely (the drawing's 42 was under it). */
 	--tap: 44px;
@@ -1280,7 +1280,7 @@ html[data-zoom] ::view-transition-group(root) {
 	:root {
 		--header-h: env(safe-area-inset-top, 0px);
 		--page-pad: 20px;
-		--home-hero-h: clamp(480px, 66svh, 540px);
+		--home-hero-h: clamp(500px, 70svh, 620px);
 	}
 
 	.page {

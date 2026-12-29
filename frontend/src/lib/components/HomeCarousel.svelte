@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * Home's hero: a strip of covers that drifts by, with the name, one line
-	 * and one button of the title in the middle, and its picture, soft, behind
-	 * it all. Events, what is next, what airs this week, recommendations and
+	 * Home's hero: a strip of posters that drifts by, with the name, one line
+	 * and one button of the title in the middle, and its backdrop behind it
+	 * all. Events, what is next, what airs this week, recommendations and
 	 * what is trending go round together (`home-slides.ts`). `carousel.ts`
 	 * says where the cards stand and `carousel-gl.ts` draws them.
 	 */
@@ -22,10 +22,11 @@
 		onCard,
 		OPENING,
 		OPENING_S,
+		TALL,
 		wrap,
 		type Point
 	} from '#lib/carousel';
-	import { createStrip, face, type Card, type Strip } from '#lib/carousel-gl';
+	import { createStrip, face, HIGH, WIDE, type Card, type Strip } from '#lib/carousel-gl';
 	import { clockParts, isOut, opening as opens, label, pad, shouldCelebrate } from '#lib/events';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
 	import { keepOrder, type Slide } from '#lib/home-slides';
@@ -74,7 +75,7 @@
 	let hero: HTMLElement | undefined = $state();
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let slot: HTMLElement | undefined = $state();
-	const backs: HTMLCanvasElement[] = $state([]);
+	const backs: HTMLImageElement[] = $state([]);
 	const words: HTMLElement[] = $state([]);
 	const buttons: HTMLElement[] = $state([]);
 	const cards: HTMLImageElement[] = $state([]);
@@ -170,35 +171,38 @@
 	}
 
 	// --- pictures -----------------------------------------------------------
-	/** The one picture a slide has: on its card, and soft behind the hero. */
-	function source(s: Slide): string | null {
+	/** On its card. */
+	const poster = (s: Slide) => img(s.item.poster_path ?? s.item.backdrop_path, 'w500');
+	/** Behind the hero. */
+	function behind(s: Slide): string | null {
 		const { backdrop_path: wide, poster_path: tall } = s.item;
 		const path = style === 'poster' ? (tall ?? wide) : (wide ?? tall);
 		return img(path, path === tall ? 'w780' : 'w1280');
 	}
 
 	const faces: Record<string, HTMLCanvasElement> = {};
-	const pictureKey = (s: Slide) => `${s.key} ${source(s)}`;
+	const pictureKey = (s: Slide) => `${s.key} ${poster(s)}`;
 
 	/** A title with no picture is a card in its own colour, with its name. */
 	function plainFace(s: Slide): HTMLCanvasElement {
 		const plain = document.createElement('canvas');
-		plain.width = plain.height = 640;
+		plain.width = WIDE;
+		plain.height = HIGH;
 		const ctx = plain.getContext('2d');
 		if (!ctx) return plain;
 		ctx.fillStyle = s.item.accent.shade;
-		ctx.fillRect(0, 0, 640, 640);
+		ctx.fillRect(0, 0, WIDE, HIGH);
 		ctx.fillStyle = '#fff';
 		ctx.font = "400 72px 'League Gothic', sans-serif";
 		ctx.textAlign = 'center';
-		ctx.fillText(s.item.name, 320, 340, 560);
+		ctx.fillText(s.item.name, WIDE / 2, HIGH / 2, WIDE - 60);
 		return plain;
 	}
 
 	async function load(s: Slide) {
 		const key = pictureKey(s);
 		if (faces[key]) return;
-		const src = source(s);
+		const src = poster(s);
 		let made: HTMLCanvasElement | null = null;
 		if (src) {
 			const image = new Image();
@@ -212,43 +216,17 @@
 		show(s);
 	}
 
-	/** Puts a picture that is there on its card and behind the hero. */
+	/** Puts a picture that is there on its card. */
 	function show(s: Slide) {
 		const key = pictureKey(s);
 		const picture = faces[key];
-		const place = ring.findIndex((r) => r.key === s.key);
-		if (!picture || place < 0) return;
+		if (!picture || !ring.some((r) => r.key === s.key)) return;
 		if (strip && !strip.has(key)) strip.picture(key, picture);
-		const back = backs[place];
-		const soft = back?.getContext('2d');
-		if (back && soft && back.dataset.of !== key) {
-			back.dataset.of = key;
-			// Drawn small and blurred once, not by CSS on every frame. A
-			// browser that cannot blur here gets it smaller still, and the
-			// stretching softens it.
-			const can = 'filter' in soft;
-			back.width = can ? 240 : 48;
-			back.height = can ? 150 : 30;
-			if (can) soft.filter = 'blur(5px)';
-			soft.drawImage(
-				picture,
-				0,
-				120,
-				640,
-				400,
-				-back.width * 0.05,
-				-back.height * 0.05,
-				back.width * 1.1,
-				back.height * 1.1
-			);
-		}
 		version++;
 	}
 
 	$effect(() => {
 		const now = ring;
-		void style;
-		void backs.length;
 		strip?.keep(now.map(pictureKey));
 		for (const s of now) {
 			if (faces[pictureKey(s)]) show(s);
@@ -342,7 +320,7 @@
 			if (!card) return;
 			const scale = Math.max(0, right - left) / size.card;
 			card.style.width = `${size.card}px`;
-			card.style.transform = `translate(${left}px, ${y - (size.card * scale) / 2}px) scale(${scale})`;
+			card.style.transform = `translate(${left}px, ${y - (size.card * TALL * scale) / 2}px) scale(${scale})`;
 			card.style.filter = `brightness(${1 - 0.4 * Math.min(1, Math.abs(d))})`;
 		});
 	}
@@ -715,7 +693,13 @@
 >
 	<div class="backs" aria-hidden="true">
 		{#each ring as slide, i (slide.key)}
-			<canvas bind:this={backs[i]}></canvas>
+			<img
+				src={behind(slide)}
+				alt=""
+				decoding="async"
+				style:background={slide.item.accent.shade}
+				bind:this={backs[i]}
+			/>
 		{/each}
 	</div>
 
@@ -742,7 +726,7 @@
 		<canvas class:gone={flat} bind:this={canvas}></canvas>
 		{#if flat}
 			{#each ring as slide, i (slide.key)}
-				<img class="flat" src={source(slide)} alt="" draggable="false" bind:this={cards[i]} />
+				<img class="flat" src={poster(slide)} alt="" draggable="false" bind:this={cards[i]} />
 			{/each}
 		{/if}
 	</a>
@@ -867,13 +851,14 @@
 		padding: 104px 0 10px;
 	}
 
-	/* The page shows through them: enough for the words on top, and all of it
-	   at the foot, where the rows begin. */
+	/* The page shows through them: enough for the words to stand out, and all
+	   of it at the foot, where the rows begin. */
 	.backs {
 		mask-image: linear-gradient(
-			rgb(0 0 0 / 0.45),
-			rgb(0 0 0 / 0.58) 40%,
-			rgb(0 0 0 / 0.28) 74%,
+			rgb(0 0 0 / 0.4),
+			rgb(0 0 0 / 0.5) 22%,
+			rgb(0 0 0 / 0.72) 50%,
+			rgb(0 0 0 / 0.5) 76%,
 			transparent
 		);
 		position: absolute;
@@ -883,7 +868,7 @@
 		transition: opacity 0.7s;
 	}
 
-	.backs canvas {
+	.backs img {
 		position: absolute;
 		left: -9%;
 		top: -3%;
@@ -926,8 +911,8 @@
 		left: 0;
 		top: 0;
 		transform-origin: 0 0;
-		aspect-ratio: 1;
-		border-radius: 5%;
+		aspect-ratio: 2 / 3;
+		border-radius: 5% / 3.4%;
 		object-fit: cover;
 	}
 
@@ -942,6 +927,7 @@
 
 	.words {
 		margin-top: 14px;
+		text-shadow: 0 0 18px var(--bg);
 	}
 
 	.words > div,
@@ -994,7 +980,7 @@
 		padding: 0 16px;
 		font-size: 0.9375rem;
 		line-height: 23px;
-		color: color-mix(in srgb, var(--text) 76%, transparent);
+		color: color-mix(in srgb, var(--text) 90%, transparent);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

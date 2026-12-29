@@ -121,7 +121,7 @@
 		<div class="row">
 			<span class="label">
 				<strong>Hero</strong>
-				<span class="faint">The covers going round at the top of Home</span>
+				<span class="faint">What stands behind the posters at the top of Home</span>
 			</span>
 			<Select
 				label="Hero"

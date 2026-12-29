@@ -1052,7 +1052,8 @@ part you are about to touch; change it when the code changes.
   2026-12-29: no frames, counts or helper buttons; only the hero moves).
   The hero (`HomeCarousel.svelte`) is a slow strip of up to eight titles, one
   of each kind in turn (`home-slides.ts`: events, what you are watching, what
-  airs this week, recommendations, trending), drawn on one WebGL canvas
+  airs this week, recommendations, trending): posters, with the backdrop of
+  the one in the middle behind them, drawn on one WebGL canvas
   (`carousel-gl.ts`) along a curve worked out in `carousel.ts`, pure and
   tested. Without WebGL2, or once the browser takes it away, the same cards
   are plain images (`flat`). The canvas is set up once per hero (`run`): one
@@ -1068,7 +1069,9 @@ part you are about to touch; change it when the code changes.
 - **Home's rows stand in the order someone puts them** (`HomeOrder.svelte`,
   in Settings → Home and behind Edit Home at Home's foot). `HOME_LAYOUT` is
   the order it comes in: Up next, Coming up, Collections, then the rest.
-  Reading and Activity share a line while one follows the other. Accounts
+  On a computer a row with few titles shares its line with the next, cards
+  grow a little to fill what is left, and Activity never stands alone while
+  a row follows it (`lib/home-rows.ts`, pure and tested). Accounts
   from before the shelves had them put on top without asking; that exact
   order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
 - **Home ticks the next episode** (`HomeCard`'s tick, `menus::nextEntry`,

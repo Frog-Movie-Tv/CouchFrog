@@ -15,8 +15,9 @@ In progress.
 
 ### Highlights
 
-- **A new Home.** What you are watching, what airs this week and what is
-  worth a look drift past at the top. Drag them, or click one to open it.
+- **A new Home.** The posters of what you are watching, what airs this week
+  and what is worth a look drift past at the top. Drag them, or click one to
+  open it.
 - **Your Home, your order.** Edit Home, at the foot of the page, puts Up
   next, Coming up, Collections and the rest in the order you like.
 

@@ -5,10 +5,12 @@
  * (`carousel-gl.ts`), the pointer and the test (`tests/carousel.test.mjs`).
  */
 
+/** A card is a poster: this much taller than it is wide. */
+export const TALL = 1.5;
 /** From one card's middle to the next, in cards. */
 export const GAP = 1.13;
 /** How much of the hero's room a card may take: the middle one is larger. */
-const ROOM = 1.12;
+const ROOM = 1.17;
 
 export type Point = [number, number];
 
@@ -22,7 +24,8 @@ const grow = (d: number) => 1 + 0.1 * Math.exp(-(d * d * 1.7));
 
 /**
  * A point of a card, from the middle of the strip. `d` is how many cards the
- * card is from the middle, `sx` and `sy` run from -0.5 to 0.5 over it, and
+ * card is from the middle, `sx` and `sy` run from -0.5 to 0.5 over it (its
+ * width and its height), `card` is its width, and
  * `push` bends it with the speed of the strip.
  */
 export function cardPoint(
@@ -38,16 +41,17 @@ export function cardPoint(
 	const eye = r * 1.087;
 	const angle = (d * card * GAP + sx * size) / r;
 	const near = eye / (eye + r * (1 - Math.cos(angle)));
-	const h = (sy * size) / card;
+	const down = sy * size * TALL;
+	const h = down / card;
 	return [
 		r * Math.sin(angle) * near * (1 - 0.1 * h * h) + push * card * (0.25 - h * h),
-		sy * size * near
+		down * near
 	];
 }
 
 /** How wide a card is in a hero this wide, with this much height for it. */
 export const cardWidth = (wide: number, room: number) =>
-	Math.max(1, Math.min(clamp(wide * 0.235, 250, 500), room / ROOM));
+	Math.max(1, Math.min(clamp(wide * 0.2, 180, 380), room / ROOM / TALL));
 
 /** A place on the strip, which is a ring of `count` cards. */
 export const wrap = (at: number, count: number) => ((at % count) + count) % count;
@@ -65,7 +69,7 @@ export function inView(at: number, count: number, card: number, wide: number): [
 	if (count === 1) return [[0, -at]];
 	const half = wide / 2;
 	const out: [number, number][] = [];
-	for (let k = -6; k <= 6; k++) {
+	for (let k = -8; k <= 8; k++) {
 		const place = Math.round(at) + k;
 		const d = place - at;
 		if (Math.abs(d) * card * GAP >= 1.1 * radius(card, wide)) continue;
@@ -121,14 +125,14 @@ export function archPoint(
 	tall: number
 ): Point {
 	const r = archRadius(wide, tall);
-	const size = Math.min(r * 0.33, 150);
+	const size = Math.min(r * 0.32, 140);
 	const turn = (1 - clamp(t / OPENING.rise, 0, 1)) ** 3;
 	const a = (((d + 0.5) * 23 - turn * 60) * Math.PI) / 180;
 	const pop = clamp((t - (d + 4) * 0.09) / 0.45, 0, 1);
 	const k = size * (1 - (1 - pop) ** 3);
 	return [
-		wide / 2 + Math.sin(a) * r + (sx * Math.cos(a) - sy * Math.sin(a)) * k,
-		tall * 0.5 + r * 0.45 - Math.cos(a) * r + (sx * Math.sin(a) + sy * Math.cos(a)) * k
+		wide / 2 + Math.sin(a) * r + (sx * Math.cos(a) - sy * TALL * Math.sin(a)) * k,
+		tall * 0.5 + r * 0.45 - Math.cos(a) * r + (sx * Math.sin(a) + sy * TALL * Math.cos(a)) * k
 	];
 }
 

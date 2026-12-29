@@ -20,6 +20,7 @@
 	import { activityLine } from '#lib/activity';
 	import { failure, type Failure } from '#lib/failure';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
+	import { across, linesOf } from '#lib/home-rows';
 	import { slidesOf } from '#lib/home-slides';
 	import { contextMenu } from '#lib/menu.svelte';
 	import { opening } from '#lib/opening.svelte';
@@ -227,31 +228,25 @@
 			.filter(Boolean)
 			.join(' · ');
 
-	const rows = $derived.by(() => {
+	/** The rows with something in them, in this account's order, and the lines
+	 *  they stand on: short ones share one (lib/home-rows). */
+	const lines = $derived.by(() => {
 		if (!data) return [];
-		const available: Record<string, boolean> = {
-			shelves: data.shelves.length > 0,
-			continue: following.length > 0,
-			reading: (data.reading?.length ?? 0) > 0,
-			thisweek: coming.length > 0,
-			recent: recent.length > 0,
-			favourites: data.favourites.length > 0,
-			because: because.length > 0,
-			activity: activity.length > 0
+		const counts: Record<string, number> = {
+			shelves: data.shelves.length,
+			continue: following.length,
+			reading: data.reading?.length ?? 0,
+			thisweek: coming.length,
+			recent: recent.length,
+			favourites: data.favourites.length,
+			because: because[0]?.items.length ?? 0,
+			activity: activity.length
 		};
-		return settings.current.homeRows.filter((id) => available[id]);
-	});
-
-	/** Reading and Activity share a line while one follows the other. */
-	const PAIR = ['reading', 'activity'];
-	const blocks = $derived.by(() => {
-		const out: string[][] = [];
-		for (const row of rows) {
-			const before = out.at(-1);
-			if (PAIR.includes(row) && before?.length === 1 && PAIR.includes(before[0])) before.push(row);
-			else out.push([row]);
-		}
-		return out;
+		return linesOf(
+			settings.current.homeRows
+				.filter((id) => counts[id] > 0)
+				.map((id) => ({ id, count: counts[id] }))
+		);
 	});
 
 	let editing = $state(false);
@@ -312,10 +307,18 @@
 			<!-- An event is no help to someone with nothing tracked: where to begin
 			     stands under it. -->
 			{#if showEmpty}{@render first()}{/if}
-			{#each blocks as block (block[0])}
+			{#each lines as line (line[0].row)}
 				<Later room="280px">
-					<div class="block" class:pair={block.length > 1}>
-						{#each block as row (row)}<div>{@render rowOf(row)}</div>{/each}
+					<div class="line-of" style:--parts={line.map((cell) => `${cell.part}fr`).join(' ')}>
+						{#each line as cell (cell.row)}
+							<div
+								class:only={cell.row === 'continue' && following.length === 1}
+								style:--all={across(cell.row)}
+								style:--fit={cell.cards}
+							>
+								{@render rowOf(cell.row)}
+							</div>
+						{/each}
 					</div>
 				</Later>
 			{/each}
@@ -389,12 +392,7 @@
 			{/each}
 		</Rail>
 	{:else if row === 'reading'}
-		<Rail
-			poster
-			title="Continue reading"
-			href="/bookshelf?status=watching"
-			width="var(--reading, var(--standing))"
-		>
+		<Rail poster title="Continue reading" href="/bookshelf?status=watching" width="var(--standing)">
 			{#each data.reading ?? [] as entry (entry.item.id)}
 				<ContinueCard {entry} menu={menuOfNext(entry)} ontick={() => tickNext(entry)} />
 			{/each}
@@ -403,7 +401,7 @@
 		<section class="activity">
 			<h2><a href="/activity?who=following">Activity</a></h2>
 			<ul>
-				{#each activity.slice(0, 5) as item (`${item.who.username}:${item.title.id}`)}
+				{#each activity.slice(0, 6) as item (`${item.who.username}:${item.title.id}`)}
 					<li>
 						<a href={titleHref(item.title)}>
 							<Avatar src={item.who.avatar} name={item.who.username} size={36} />
@@ -461,14 +459,8 @@
 		border-radius: 0;
 	}
 
-	/* Four pictures lying down, six covers, five fans of covers, across the
-	   page; what does not fit is a scroll away. */
 	.rows {
 		--gap: 24px;
-		--lying: calc((100% - 3 * var(--gap)) / 4);
-		--standing: calc((100% - 5 * var(--gap)) / 6);
-		--fan: calc((100% - 4 * var(--gap)) / 5);
-		--floor: calc((100% - 3 * var(--gap)) / 4);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 84px;
@@ -478,7 +470,21 @@
 		padding-top: 38px;
 	}
 
-	.block > div {
+	/* As many cards across as the row's width holds (lib/home-rows); what does
+	   not fit is a scroll away. */
+	.line-of {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 84px 64px;
+	}
+
+	.line-of > div {
+		--across: var(--all);
+		--even: calc((100% - (var(--across) - 1) * var(--gap)) / var(--across));
+		--lying: var(--even);
+		--standing: var(--even);
+		--fan: var(--even);
+		--floor: var(--even);
 		min-width: 0;
 	}
 
@@ -582,6 +588,11 @@
 		gap: 22px;
 	}
 
+	/* The sixth is for a line of its own, where they stand two by two. */
+	.activity li:nth-child(6) {
+		display: none;
+	}
+
 	.activity li a {
 		display: flex;
 		align-items: center;
@@ -662,14 +673,27 @@
 		background: color-mix(in srgb, var(--text) 7%, transparent);
 	}
 
-	@media (min-width: 761px) {
-		/* Side by side, each row ends at its own column. */
-		.pair {
-			--page-pad: 0px;
-			--reading: calc((100% - 3 * var(--gap)) / 4);
-			display: grid;
+	@media (min-width: 900px) {
+		.line-of {
+			grid-template-columns: var(--parts);
+		}
+
+		.line-of > div {
+			--across: var(--fit);
+		}
+
+		.line-of > div:only-child .activity ul {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 96px;
+			column-gap: 64px;
+		}
+
+		.line-of > div:only-child .activity li {
+			display: block;
+		}
+
+		/* Side by side, each row ends at its own column. */
+		.line-of > div:not(:only-child) {
+			--page-pad: 0px;
 		}
 	}
 
@@ -678,8 +702,8 @@
 			--gap: 16px;
 		}
 
-		.pair {
-			gap: 48px;
+		.line-of {
+			column-gap: 40px;
 		}
 
 		.shelf {
@@ -703,20 +727,27 @@
 	@media (max-width: 760px) {
 		.rows {
 			--gap: 14px;
+			gap: 52px;
+		}
+
+		.line-of > div {
 			--lying: 244px;
 			--standing: 128px;
 			--fan: 204px;
 			--floor: 216px;
-			gap: 52px;
+		}
+
+		/* One picture alone has the whole width. */
+		.line-of > .only {
+			--lying: 100%;
 		}
 
 		.rows.under {
 			padding-top: 30px;
 		}
 
-		.pair {
-			display: grid;
-			gap: 52px;
+		.line-of {
+			row-gap: 52px;
 		}
 
 		h2 {

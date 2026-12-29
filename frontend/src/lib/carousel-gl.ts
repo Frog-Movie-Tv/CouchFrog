@@ -1,4 +1,4 @@
-import type { Point } from './carousel';
+import { TALL, type Point } from './carousel';
 
 /**
  * Draws the carousel's cards on a canvas with WebGL2: each card a small mesh
@@ -9,9 +9,10 @@ import type { Point } from './carousel';
 
 /** Into how many pieces a card is cut, across and down. */
 const COLS = 20;
-const ROWS = 8;
-/** A card's picture, square. */
-const SIDE = 640;
+const ROWS = 10;
+/** A card's picture. */
+export const WIDE = 500;
+export const HIGH = WIDE * TALL;
 
 const VERTEX = `#version 300 es
 in vec2 p; in vec2 uv; uniform vec2 size; out vec2 v;
@@ -22,7 +23,7 @@ const FRAGMENT = `#version 300 es
 precision mediump float;
 in vec2 v; uniform sampler2D t; uniform float light; out vec4 o;
 void main() {
-	vec2 q = abs(v - .5) - .45;
+	vec2 most = vec2(.5, ${TALL / 2}), q = abs(v - .5) * most * 2. - most + .05;
 	float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .05, e = fwidth(d);
 	float a = 1. - smoothstep(-e, e * .2, d);
 	o = vec4(texture(t, v).rgb * light, 1.) * a;
@@ -49,13 +50,14 @@ export interface Strip {
 	destroy(): void;
 }
 
-/** A picture cut square from its middle, for a card. */
+/** A picture cut to a card's shape from its middle. */
 export function face(image: CanvasImageSource & { width: number; height: number }) {
 	const canvas = document.createElement('canvas');
-	canvas.width = canvas.height = SIDE;
-	const side = Math.min(image.width, image.height);
-	const [x, y] = [(image.width - side) / 2, (image.height - side) / 2];
-	canvas.getContext('2d')?.drawImage(image, x, y, side, side, 0, 0, SIDE, SIDE);
+	canvas.width = WIDE;
+	canvas.height = HIGH;
+	const wide = Math.min(image.width, image.height / TALL);
+	const [x, y] = [(image.width - wide) / 2, (image.height - wide * TALL) / 2];
+	canvas.getContext('2d')?.drawImage(image, x, y, wide, wide * TALL, 0, 0, WIDE, HIGH);
 	return canvas;
 }
 
