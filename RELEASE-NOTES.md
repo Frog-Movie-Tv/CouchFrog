@@ -45,7 +45,8 @@ In progress.
 - Shelves are called Collections, everywhere.
 - Home opens sooner, most of all on a slow connection.
 - On a tablet, Home's short rows share a line.
-- Home's rows show whole cards, in any order you put them.
+- Home's rows show whole cards, in any order you put them, and a short row
+  shares its line with the next.
 - Up next on Home shows how far through each show you are.
 - Because you watched on Home is a row of covers like the others.
 - The top bar looks the same on Home as on every page.

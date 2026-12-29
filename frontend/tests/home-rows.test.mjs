@@ -21,6 +21,30 @@ test('full rows each have a line of their own', () => {
 	);
 });
 
+test('a line left mostly empty takes the scrolling row beside it, in whole cards', () => {
+	// One cover between two full rows had most of a line to itself.
+	const after = linesOf(rows({ shelves: 5, thisweek: 1, because: 14 }));
+	assert.deepEqual(names(after), ['shelves', 'thisweek+because']);
+	near(after[1][0].cards, 1);
+	near(after[1][1].cards, 5);
+	near(after[1][0].part + after[1][1].part, 1);
+	// With none after it, the one before.
+	const before = linesOf(rows({ because: 14, thisweek: 1, shelves: 5 }));
+	assert.deepEqual(names(before), ['because+thisweek', 'shelves']);
+	// Four across leaves three, and the cards grow to the line's end.
+	const [[one, three]] = linesOf(rows({ thisweek: 1, continue: 9 }));
+	near(three.cards, 3);
+	near(one.part + three.part, 1);
+	// A row that fills its line by growing keeps it, and so does a full one.
+	assert.deepEqual(names(linesOf(rows({ continue: 3, because: 14 }))), ['continue', 'because']);
+	assert.deepEqual(names(linesOf(rows({ thisweek: 1, shelves: 5 }))), ['thisweek', 'shelves']);
+	// Each scrolling row fills one line only.
+	assert.deepEqual(names(linesOf(rows({ thisweek: 1, because: 14, recent: 1 }))), [
+		'thisweek+because',
+		'recent'
+	]);
+});
+
 test('two short rows stand side by side and fill the line', () => {
 	const [line, ...others] = linesOf(rows({ continue: 1, shelves: 3, activity: 5, because: 20 }));
 	assert.deepEqual(names([line, ...others]), ['continue+shelves', 'activity', 'because']);
@@ -31,9 +55,9 @@ test('two short rows stand side by side and fill the line', () => {
 	near(others[0][0].part, 1);
 });
 
-test('a row that scrolls never shares a line: it would be cut off mid-page', () => {
-	assert.deepEqual(names(linesOf(rows({ continue: 1, thisweek: 12 }))), ['continue', 'thisweek']);
+test('a row that scrolls keeps its line beside Activity and beside a row that fills its own', () => {
 	assert.deepEqual(names(linesOf(rows({ activity: 5, continue: 5 }))), ['activity', 'continue']);
+	assert.deepEqual(names(linesOf(rows({ shelves: 4, continue: 9 }))), ['shelves', 'continue']);
 	assert.deepEqual(names(linesOf(rows({ shelves: 2, continue: 4 }))), ['shelves', 'continue']);
 });
 

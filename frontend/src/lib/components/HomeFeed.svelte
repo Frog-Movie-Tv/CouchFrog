@@ -731,12 +731,19 @@
 	}
 
 	@media (min-width: 761px) {
+		/* Each column counts the gap after its last card as its own, so a
+		   cover is as wide in a row of one as in the row of five beside it;
+		   shared out by cards alone, the single one came out a gap wider. */
 		.line-of {
+			--between: 64px;
 			grid-template-columns: var(--parts);
+			column-gap: calc(var(--between) - var(--gap));
+			margin-right: calc(var(--gap) * -1);
 		}
 
 		.line-of > div {
 			--across: var(--fit);
+			padding-right: var(--gap);
 		}
 
 		/* In one column beside a row of pictures, Activity is about as tall as
@@ -759,7 +766,7 @@
 		}
 
 		.line-of {
-			column-gap: 40px;
+			--between: 40px;
 		}
 
 		.shelf {

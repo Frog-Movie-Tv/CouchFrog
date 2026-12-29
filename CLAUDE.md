@@ -1098,9 +1098,14 @@ part you are about to touch; change it when the code changes.
   the order it comes in: Up next, Coming up, Collections, then the rest.
   From 761 px a row with few titles shares its line with the next and cards
   grow a little to fill what is left (`lib/home-rows.ts`, pure and tested).
-  Only a row that fits whole shares a line: one that scrolls was cut off in
-  the middle of the page, and with Activity before it one part came out
-  below nothing, which broke the whole line. Activity takes what the
+  A row that scrolls keeps the page's width: sharing, it was cut off in the
+  middle of the page, and with Activity before it one part came out below
+  nothing, which broke the whole line. The one exception fills a hole: a
+  line its cards cannot fill by growing (one cover between two full rows)
+  takes the scrolling row after it, else before it, which shows as many
+  whole cards as the line has left. Each column counts the gap after its
+  last card as its own (`--between` in `HomeFeed`), so a cover is as wide
+  in a row of one as in the row of five beside it. Activity takes what the
   pictures beside it leave, two people in one column or four in two (a
   container query in `HomeFeed`). On a computer a row shows whole cards and
   stops at the page's edge (`Rail`'s `poster`); the rest is a scroll or an
