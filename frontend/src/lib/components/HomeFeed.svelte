@@ -20,7 +20,7 @@
 	import { activityDid, activityGroups } from '#lib/activity';
 	import { failure, type Failure } from '#lib/failure';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
-	import { across, linesOf } from '#lib/home-rows';
+	import { across, cardOf, columnsOf, linesOf } from '#lib/home-rows';
 	import { posterPath, slidesOf } from '#lib/home-slides';
 	import { contextMenu } from '#lib/menu.svelte';
 	import { opening } from '#lib/opening.svelte';
@@ -328,12 +328,13 @@
 			{#if showEmpty}{@render first()}{/if}
 			{#each lines as line (line[0].row)}
 				<Later room="280px">
-					<div class="line-of" style:--parts={line.map((cell) => `${cell.part}fr`).join(' ')}>
+					<div class="line-of" style:--parts={columnsOf(line)}>
 						{#each line as cell (cell.row)}
 							<div
 								class:only={cell.row === 'continue' && following.length === 1}
 								style:--all={across(cell.row)}
 								style:--fit={cell.cards}
+								style:--card={cardOf(line, cell)}
 							>
 								{@render rowOf(cell.row)}
 							</div>
@@ -504,7 +505,7 @@
 
 	.line-of > div {
 		--across: var(--all);
-		--even: calc((100% - (var(--across) - 1) * var(--gap)) / var(--across));
+		--even: var(--card, calc((100% - (var(--across) - 1) * var(--gap)) / var(--across)));
 		--lying: var(--even);
 		--standing: var(--even);
 		--fan: var(--even);
@@ -736,6 +737,11 @@
 		   shared out by cards alone, the single one came out a gap wider. */
 		.line-of {
 			--between: 64px;
+			/* "Continue reading", the longest name over a row of one cover, and
+			   the room its heading keeps beside the name. */
+			--head: 192px;
+			/* A card says its width from the line's (`cardOf`). */
+			container-type: inline-size;
 			grid-template-columns: var(--parts);
 			column-gap: calc(var(--between) - var(--gap));
 			margin-right: calc(var(--gap) * -1);

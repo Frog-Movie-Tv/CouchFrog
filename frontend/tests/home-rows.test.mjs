@@ -1,7 +1,7 @@
 // How Home's rows share a line. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linesOf } from '../src/lib/home-rows.ts';
+import { cardOf, columnsOf, linesOf } from '../src/lib/home-rows.ts';
 
 const rows = (counts) => Object.entries(counts).map(([id, count]) => ({ id, count }));
 const names = (lines) => lines.map((line) => line.map((cell) => cell.row).join('+'));
@@ -43,6 +43,46 @@ test('a line left mostly empty takes the scrolling row beside it, in whole cards
 		'thisweek+because',
 		'recent'
 	]);
+});
+
+test('lying pictures and covers on one line are one height', () => {
+	// Three lying pictures stood beside a cover half again as tall.
+	const [line] = linesOf(rows({ continue: 6, reading: 1 }));
+	assert.deepEqual(names([line]), ['continue+reading']);
+	assert.deepEqual(
+		line.map((cell) => [cell.cards, cell.unit]),
+		[
+			[3, 2.4],
+			[1, 1]
+		]
+	);
+	// A cover u wide, a lying picture 2.4 of that: 3 × 2.4 + 1 covers fill it.
+	const columns = columnsOf(line);
+	assert.match(
+		columns,
+		/^calc\(3 \* \(2\.4 \* min\(.+ \/ 8\.2, .+ \/ 7\.\d+, .+\) \+ var\(--gap\)\)\) max\(calc\(1 \* \(1 \* min/
+	);
+	// A cover alone keeps room for its row's name, and is no wider for it.
+	assert.match(columns, /, calc\(var\(--head\) \+ var\(--gap\)\)\)$/);
+	assert.match(cardOf(line, line[1]), /^calc\(1 \* min\(\(100cqw - /);
+	assert.match(cardOf(line, line[0]), /^calc\(2\.4 \* min\(\(100cqw - /);
+	assert.equal(
+		cardOf(...linesOf(rows({ thisweek: 1, because: 14 })).map((l) => [l, l[0]])[0]),
+		undefined
+	);
+	// One lying picture takes five covers beside it, not six small ones.
+	const [[lying, covers]] = linesOf(rows({ continue: 1, because: 14 }));
+	assert.deepEqual([lying.cards, covers.cards], [1, 5]);
+	// Activity has what such pictures leave.
+	const beside = linesOf(rows({ activity: 5, continue: 1, thisweek: 1 }))[0];
+	assert.match(columnsOf(beside), /^minmax\(0, 1fr\) calc\(1 \* \(2\.4 \* \(/);
+	// A line of one shape is shares, as it was, and a fan stands beside fans only.
+	assert.equal(
+		columnsOf(linesOf(rows({ thisweek: 1, because: 14 }))[0]),
+		'0.16666666666666666fr 0.8333333333333334fr'
+	);
+	assert.deepEqual(names(linesOf(rows({ thisweek: 1, shelves: 9 }))), ['thisweek', 'shelves']);
+	assert.deepEqual(names(linesOf(rows({ shelves: 2, continue: 9 }))), ['shelves', 'continue']);
 });
 
 test('two short rows stand side by side and fill the line', () => {

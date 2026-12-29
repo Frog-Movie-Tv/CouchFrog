@@ -47,6 +47,7 @@ In progress.
 - On a tablet, Home's short rows share a line.
 - Home's rows show whole cards, in any order you put them, and a short row
   shares its line with the next.
+- Rows that share a line on Home stand as tall as each other.
 - Up next on Home shows how far through each show you are.
 - Because you watched on Home is a row of covers like the others.
 - The top bar looks the same on Home as on every page.
