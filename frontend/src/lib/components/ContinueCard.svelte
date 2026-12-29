@@ -102,6 +102,9 @@
 	{wide}
 	tint={item.accent.shade}
 	title={more || undefined}
+	progress={item.total_episodes > 0
+		? Math.min(1, item.watched_episodes / item.total_episodes)
+		: undefined}
 	{menu}
 	tick={canTick && ontick ? { label: tickLabel, run: ontick } : undefined}
 />

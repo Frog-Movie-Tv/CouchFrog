@@ -448,18 +448,16 @@
 				poster
 				title="Because you watched {group.seed.name}"
 				href="/t/{group.seed.id}/more"
-				width="var(--floor)"
+				width="var(--standing)"
 			>
 				{#each uniqueBy(group.items, titleKey) as item (titleKey(item))}
-					<a class="tile" href={titleHref(item)} use:contextMenu={menuOfFound(item)}>
-						<strong>{item.name}</strong>
-						<span class="line">{KIND_LABEL[item.kind]}</span>
-						<span class="stands">
-							{#if item.poster_path}
-								<img src={img(item.poster_path, 'w342')} alt="" loading="lazy" decoding="async" />
-							{/if}
-						</span>
-					</a>
+					<HomeCard
+						href={titleHref(item)}
+						src={img(item.poster_path, 'w342')}
+						name={item.name}
+						line={[KIND_LABEL[item.kind], item.year].filter(Boolean).join(' · ')}
+						menu={menuOfFound(item)}
+					/>
 				{/each}
 			</Rail>
 		{/each}
@@ -510,7 +508,6 @@
 		--lying: var(--even);
 		--standing: var(--even);
 		--fan: var(--even);
-		--floor: var(--even);
 		min-width: 0;
 	}
 
@@ -520,8 +517,7 @@
 		letter-spacing: 0.01em;
 	}
 
-	.shelf,
-	.tile {
+	.shelf {
 		display: block;
 		min-width: 0;
 		color: inherit;
@@ -529,7 +525,6 @@
 	}
 
 	.shelf strong,
-	.tile strong,
 	.line {
 		display: block;
 		overflow: hidden;
@@ -537,8 +532,7 @@
 		white-space: nowrap;
 	}
 
-	.shelf strong,
-	.tile strong {
+	.shelf strong {
 		font-size: 0.9375rem;
 		font-weight: 600;
 		line-height: 21px;
@@ -620,8 +614,7 @@
 		transform: translateX(var(--off)) rotate(var(--turned)) scale(0.88);
 	}
 
-	.leaf img,
-	.stands img {
+	.leaf img {
 		display: block;
 		width: 100%;
 		height: 100%;
@@ -636,9 +629,24 @@
 		gap: 26px;
 	}
 
-	/* The fourth is for a line of its own, where they stand two by two. */
+	/* The fourth is for where they stand two by two. */
 	.activity li:nth-child(4) {
 		display: none;
+	}
+
+	.activity {
+		container-type: inline-size;
+	}
+
+	@container (min-width: 720px) {
+		.activity ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 64px;
+		}
+
+		.activity li:nth-child(4) {
+			display: flex;
+		}
 	}
 
 	.activity li {
@@ -701,31 +709,8 @@
 		}
 	}
 
-	/* A cover standing in a quiet room of its own. */
-	.tile {
-		padding: 20px 20px 30px;
-		border-radius: 12px;
-		background: var(--bg-elev);
-	}
-
-	.stands {
-		display: block;
-		width: 46%;
-		aspect-ratio: 2 / 3;
-		margin: 26px auto 0;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--bg-elev-2);
-		box-shadow: 0 16px 22px -8px rgb(0 0 0 / 0.6);
-	}
-
-	.stands img,
 	.leaf img {
 		transition: filter var(--fast) var(--ease);
-	}
-
-	.tile:hover img {
-		filter: brightness(1.12);
 	}
 
 	.edit {
@@ -754,13 +739,12 @@
 			--across: var(--fit);
 		}
 
-		.line-of > div:only-child .activity ul {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			column-gap: 64px;
-		}
-
-		.line-of > div:only-child .activity li {
-			display: flex;
+		/* In one column beside a row of pictures, Activity is about as tall as
+		   they are: two people, or the room under the pictures stood empty. */
+		@container (max-width: 719.98px) {
+			.line-of > div:not(:only-child) .activity li:nth-child(n + 3) {
+				display: none;
+			}
 		}
 
 		/* Side by side, each row ends at its own column. */
@@ -806,7 +790,6 @@
 			--lying: 244px;
 			--standing: 128px;
 			--fan: 204px;
-			--floor: 216px;
 		}
 
 		/* One picture alone has the whole width. */

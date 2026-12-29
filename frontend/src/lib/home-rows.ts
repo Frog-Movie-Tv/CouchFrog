@@ -1,16 +1,18 @@
 /**
  * How Home's rows share the page's width on a computer. A row with a few
  * titles would leave most of its line empty, so the next one stands beside
- * it, and cards grow a little to fill what is still left. Pure, for the test
+ * it, and cards grow a little to fill what is still left. Only a row that
+ * fits whole shares a line: one that scrolls has the page's width, or it was
+ * cut off in the middle of the page. Pure, for the test
  * (`tests/home-rows.test.mjs`); a phone gives every row a line of its own.
  */
 
 /** How many cards of a row fill the page. */
-const ACROSS: Record<string, number> = { continue: 4, because: 4, shelves: 5 };
+const ACROSS: Record<string, number> = { continue: 4, shelves: 5 };
 export const across = (row: string) => ACROSS[row] ?? 6;
 
-/** The least of a line another row is worth starting in. */
-const LEAST = 0.4;
+/** What Activity needs of a line: it is words, and fits any width over this. */
+const WORDS = 0.4;
 /** How much larger a card may get to fill its line. */
 const GROWS = 1.35;
 /** More rows than this on a line is a list of headings. */
@@ -33,32 +35,27 @@ export interface Cell {
 export function linesOf(rows: Row[]): Cell[][] {
 	const lines: { row: string; need: number }[][] = [];
 	let used = 1;
-	rows.forEach((row, i) => {
+	for (const row of rows) {
 		const line = lines.at(-1);
-		// Activity is words, and fits any width. It never has a line to itself
-		// while a row follows it, and Reading before it leaves it half.
-		const halved =
-			(line?.length === 1 && line[0].row === 'activity') ||
-			(row.id === 'reading' && rows[i + 1]?.id === 'activity');
-		const need =
-			row.id === 'activity' ? LEAST : Math.min(halved ? 0.5 : 1, row.count / across(row.id));
-		if (line && line.length < MOST && used + Math.min(need, LEAST) < 1.001) {
+		const need = row.id === 'activity' ? WORDS : Math.min(1, row.count / across(row.id));
+		if (line && line.length < MOST && used + need < 1.001) {
 			line.push({ row: row.id, need });
 			used += need;
-			return;
+			continue;
 		}
 		lines.push([{ row: row.id, need }]);
 		used = need;
-	});
+	}
 	return lines.map((line) => {
-		const total = line.reduce((sum, cell) => sum + cell.need, 0);
-		// One takes what the others leave: Activity, or a row that scrolls.
-		const words = line.findIndex((cell) => cell.row === 'activity');
-		const rest = words >= 0 ? words : total > 1 ? line.length - 1 : -1;
-		const grown = rest >= 0 ? 1 : Math.min(1 / total, GROWS);
-		return line.map(({ row, need }, i) => {
-			const part = i === rest ? 1 - (total - need) : need * grown;
-			return { row, part, cards: (part / grown) * across(row) };
-		});
+		// Activity takes what the pictures leave, and they grow only so far
+		// that it keeps what it needs.
+		const words = line.some((cell) => cell.row === 'activity');
+		const pictures = line.reduce((sum, cell) => sum + (cell.row === 'activity' ? 0 : cell.need), 0);
+		const grown = Math.min((words ? 1 - WORDS : 1) / pictures, GROWS);
+		return line.map(({ row, need }) => ({
+			row,
+			part: row === 'activity' ? 1 - pictures * grown : need * grown,
+			cards: need * across(row)
+		}));
 	});
 }

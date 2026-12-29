@@ -474,10 +474,6 @@
 		if (event.key === 'Escape' && moreOpen) moreOpen = false;
 	}
 	const showChrome = $derived(!isAuthScreen(current));
-	/** Home's hero runs up under the bar, which has a fill of its own only
-	 *  once the page scrolls under it. */
-	let scrolled = $state(false);
-	const overHero = $derived(current === '/' && session.authenticated && !scrolled);
 
 	// The opening is for the site opened on Home, by someone signed in.
 	$effect(() => {
@@ -512,7 +508,7 @@
 	);
 </script>
 
-<svelte:window onkeydown={closeMore} onscroll={() => (scrolled = scrollY > 8)} />
+<svelte:window onkeydown={closeMore} />
 
 <!-- A page that takes a moment to come says so, along the top edge. -->
 <!-- The phone's tabs are equal columns, so their capsule needs no measuring:
@@ -539,7 +535,6 @@
 			class="bar"
 			class:visitor={!session.authenticated}
 			class:home={current === '/'}
-			class:over-hero={overHero}
 			bind:this={barEl}
 		>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
@@ -1346,8 +1341,14 @@
 		}
 	}
 
-	.bar.over-hero {
-		background: none;
+	/* The opening's covers have the whole screen: the bar's fill comes with
+	   the rest of it. On Home it is otherwise the bar of every page. */
+	:global(:root[data-opening]) .bar {
+		background-color: transparent;
 		backdrop-filter: none;
+	}
+
+	.bar {
+		transition: background-color 0.7s;
 	}
 </style>

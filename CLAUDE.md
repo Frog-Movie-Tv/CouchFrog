@@ -1096,9 +1096,17 @@ part you are about to touch; change it when the code changes.
 - **Home's rows stand in the order someone puts them** (`HomeOrder.svelte`,
   in Settings → Home and behind Edit Home at Home's foot). `HOME_LAYOUT` is
   the order it comes in: Up next, Coming up, Collections, then the rest.
-  From 761 px a row with few titles shares its line with the next, cards
-  grow a little to fill what is left, and Activity never stands alone while
-  a row follows it (`lib/home-rows.ts`, pure and tested). Accounts
+  From 761 px a row with few titles shares its line with the next and cards
+  grow a little to fill what is left (`lib/home-rows.ts`, pure and tested).
+  Only a row that fits whole shares a line: one that scrolls was cut off in
+  the middle of the page, and with Activity before it one part came out
+  below nothing, which broke the whole line. Activity takes what the
+  pictures beside it leave, two people in one column or four in two (a
+  container query in `HomeFeed`). On a computer a row shows whole cards and
+  stops at the page's edge (`Rail`'s `poster`); the rest is a scroll or an
+  arrow away. Up next's cards carry a thin bar of how far through the show
+  someone is (`HomeCard`'s `progress`). The top bar on Home is the bar of
+  every page; only the opening clears its fill. Accounts
   from before the shelves had them put on top without asking; that exact
   order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
 - **Home ticks the next episode** (`HomeCard`'s tick, `menus::nextEntry`,
@@ -1947,7 +1955,11 @@ part you are about to touch; change it when the code changes.
   that, YouTube says "playing" before it draws a frame, while it still seeks to the
   start with its button up, and says it too when autoplay is then refused, so
   a timer from that state showed the button. `verify-trailer` checks it
-  frame by frame. The picture fades only as it lifts: when the
+  frame by frame. The picture thins out towards its foot, so the trailer
+  has a cover of its own in the page's colour (`.ambient::after`), or it
+  showed through there, playing, while the picture was still up; seen again
+  on 2026-12-29: YouTube's pause button still stood 2.7 s into playing and
+  was gone at 4.5 s. The picture fades only as it lifts: when the
   player buffers, ends or the tab is hidden it is back at once, since a fade
   back let YouTube's play button show through. It loops 3 s before the end
   (`AMBIENT_LOOP`, from the player's `infoDelivery` times), so the end

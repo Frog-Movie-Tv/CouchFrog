@@ -45,6 +45,11 @@ In progress.
 - Shelves are called Collections, everywhere.
 - Home opens sooner, most of all on a slow connection.
 - On a tablet, Home's short rows share a line.
+- Home's rows show whole cards, in any order you put them.
+- Up next on Home shows how far through each show you are.
+- Because you watched on Home is a row of covers like the others.
+- The top bar looks the same on Home as on every page.
+- A trailer behind a title no longer shows through before its picture lifts.
 - On a phone, Home's posters can be paused, and a tap on one always opens it.
 - Undo brings back what you hid or dismissed on Home, at once.
 - Because you watched shows on Home as soon as you switch it on.

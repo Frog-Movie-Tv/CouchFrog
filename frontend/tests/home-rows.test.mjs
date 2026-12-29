@@ -16,40 +16,62 @@ test('full rows each have a line of their own', () => {
 			[1, 4],
 			[1, 6],
 			[1, 5],
-			[1, 4]
+			[1, 6]
 		]
 	);
 });
 
 test('two short rows stand side by side and fill the line', () => {
 	const [line, ...others] = linesOf(rows({ continue: 1, shelves: 3, activity: 5, because: 20 }));
-	assert.deepEqual(names([line, ...others]), ['continue+shelves', 'activity+because']);
+	assert.deepEqual(names([line, ...others]), ['continue+shelves', 'activity', 'because']);
 	near(line[0].part + line[1].part, 1);
 	near(line[0].cards, 1);
 	near(line[1].cards, 3);
-	// Activity has half, and the long row scrolls in the other.
-	near(others[0][0].part, 0.5);
-	near(others[0][1].cards, 2);
+	// Activity alone has the page's width.
+	near(others[0][0].part, 1);
 });
 
-test('a long row takes what a short one leaves, and scrolls', () => {
-	const [line] = linesOf(rows({ continue: 1, thisweek: 12 }));
-	near(line[1].part, 0.75);
-	near(line[1].cards, 4.5);
+test('a row that scrolls never shares a line: it would be cut off mid-page', () => {
+	assert.deepEqual(names(linesOf(rows({ continue: 1, thisweek: 12 }))), ['continue', 'thisweek']);
+	assert.deepEqual(names(linesOf(rows({ activity: 5, continue: 5 }))), ['activity', 'continue']);
+	assert.deepEqual(names(linesOf(rows({ shelves: 2, continue: 4 }))), ['shelves', 'continue']);
 });
 
-test('Reading and Activity share a line, whichever comes first', () => {
-	for (const [reading, activity] of [
-		[1, 5],
-		[30, 5]
+test('Activity stands beside a row that fits, whichever comes first', () => {
+	for (const order of [
+		{ activity: 5, continue: 2 },
+		{ continue: 2, activity: 5 }
 	]) {
-		const line = linesOf(rows({ reading, activity }))[0];
-		assert.deepEqual(names([line]), ['reading+activity']);
+		const [line] = linesOf(rows(order));
+		assert.equal(line.length, 2);
 		near(line[0].part + line[1].part, 1);
+		near(line.find((cell) => cell.row === 'continue').cards, 2);
+		// The pictures grow, and Activity keeps the least it needs.
+		near(line.find((cell) => cell.row === 'activity').part, 0.4);
 	}
-	const line = linesOf(rows({ activity: 5, reading: 30 }))[0];
-	assert.deepEqual(names([line]), ['activity+reading']);
-	near(line[1].cards, 3);
+	// One cover grows only so far; Activity has the rest of the line.
+	const [[words, cover]] = linesOf(rows({ activity: 5, thisweek: 1 }));
+	near(cover.part, (1 / 6) * 1.35);
+	near(words.part + cover.part, 1);
+});
+
+test('every part is a real share of the line, in any order', () => {
+	// Activity, a short row and a full one once made a part below nothing,
+	// and the whole line fell apart.
+	const ids = ['activity', 'thisweek', 'continue', 'shelves', 'reading', 'because'];
+	for (let turn = 0; turn < ids.length; turn++) {
+		const order = [...ids.slice(turn), ...ids.slice(0, turn)];
+		for (const count of [1, 3, 12]) {
+			for (const line of linesOf(order.map((id, i) => ({ id, count: i % 2 ? count : 1 })))) {
+				const total = line.reduce((sum, cell) => sum + cell.part, 0);
+				assert.ok(total < 1.001, `${order} at ${count}: a line of ${total}`);
+				for (const cell of line) {
+					const least = cell.row === 'activity' ? 0.399 : 0.1;
+					assert.ok(cell.part > least, `${cell.row} has ${cell.part}`);
+				}
+			}
+		}
+	}
 });
 
 test('a row alone grows only so far, and no line is a list of headings', () => {
