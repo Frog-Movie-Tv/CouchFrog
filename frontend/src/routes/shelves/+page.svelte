@@ -76,7 +76,7 @@
 	const summary = $derived.by(() => {
 		const titles = titlesOn(shelves);
 		return [
-			plural(shelves.length, 'shelf', 'shelves'),
+			plural(shelves.length, 'collection', 'collections'),
 			titles ? plural(titles, 'title') : '',
 			toGo > 0 ? `${timeLeft(toGo)} left on your wish lists` : ''
 		]
@@ -109,7 +109,10 @@
 			})
 			.catch((e) => {
 				if (!shelves.length)
-					failed = failure(e, { title: 'Could not load shelves', hint: 'Try again in a minute.' });
+					failed = failure(e, {
+						title: 'Could not load collections',
+						hint: 'Try again in a minute.'
+					});
 			})
 			.finally(() => (loading = false));
 	}
@@ -169,7 +172,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Shelves')}</title>
+	<title>{pageTitle('Collections')}</title>
 </svelte:head>
 
 <div class="page">
@@ -217,10 +220,10 @@
 				{#if !arranging}
 					<button
 						class="btn primary square"
-						aria-label="New shelf"
+						aria-label="New collection"
 						onclick={() => (creating = true)}
 					>
-						<Icon name="plus" size={18} /> <span class="word">New shelf</span>
+						<Icon name="plus" size={18} /> <span class="word">New collection</span>
 					</button>
 				{/if}
 			</div>
@@ -228,12 +231,12 @@
 	</div>
 
 	{#if loading}
-		<Spinner label="Loading shelves" />
+		<Spinner label="Loading collections" />
 	{:else if failed}
 		<LoadFailed {failed} onretry={load} />
 	{:else if shelves.length === 0}
-		<Empty title="No shelves yet" hint="Group titles your way, by hand or by rules.">
-			<button class="btn primary" onclick={() => (creating = true)}>New shelf</button>
+		<Empty title="No collections yet" hint="Group titles your way, by hand or by rules.">
+			<button class="btn primary" onclick={() => (creating = true)}>New collection</button>
 		</Empty>
 	{:else}
 		<ol

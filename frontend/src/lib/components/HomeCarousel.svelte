@@ -29,7 +29,7 @@
 	import { createStrip, face, HIGH, WIDE, type Card, type Strip } from '#lib/carousel-gl';
 	import { clockParts, isOut, opening as opens, label, pad, shouldCelebrate } from '#lib/events';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
-	import { keepOrder, type Slide } from '#lib/home-slides';
+	import { keepOrder, posterPath, type Slide } from '#lib/home-slides';
 	import { contextMenu, menu, type MenuSource } from '#lib/menu.svelte';
 	import { nextEntry } from '#lib/menus';
 	import { opening } from '#lib/opening.svelte';
@@ -109,16 +109,16 @@
 	$effect.pre(() => {
 		const now = slides;
 		untrack(() => {
-			const was = ring[near]?.key;
+			// Others came or went: the one it stands at, or is on its way to,
+			// keeps its place.
+			const goal = Math.round(target ?? at);
+			const was = ring.length ? wrap(goal, ring.length) : 0;
+			const key = ring[was]?.key;
 			ring = keepOrder(ring, now);
-			const same = ring.findIndex((s) => s.key === was);
-			// Others came or went: the one being looked at stays in the middle.
-			at = ring.length
-				? same >= 0
-					? same + (at - Math.round(at))
-					: Math.min(near, ring.length - 1)
-				: 0;
-			target = target === null ? null : Math.round(at);
+			const same = ring.findIndex((s) => s.key === key);
+			const place = same >= 0 ? same : Math.max(0, Math.min(was, ring.length - 1));
+			at = same >= 0 ? place + (at - goal) : place;
+			target = target === null ? null : place;
 			near = ring.length ? wrap(Math.round(at), ring.length) : 0;
 			version++;
 		});
@@ -153,6 +153,8 @@
 		};
 		strip?.resize(wide, tall);
 		version++;
+		// A canvas given a size is wiped: drawn again now, not a frame later.
+		if (ring.length) strip?.draw(standing(shownAt));
 	}
 
 	function cardAt(x: number, y: number) {
@@ -171,13 +173,29 @@
 
 	// --- pictures -----------------------------------------------------------
 	/** On its card. */
-	const poster = (s: Slide) => img(s.item.poster_path ?? s.item.backdrop_path, 'w500');
-	/** Behind the hero. */
-	function behind(s: Slide): string | null {
+	const poster = (s: Slide) => img(posterPath(s), 'w500');
+	/** Behind the hero: its address, and at which widths it comes. It is dimmed
+	 *  and behind the cards, so a phone takes the smaller one (`sizes`). */
+	function behind(s: Slide): { src: string | null; srcset?: string } {
 		const { backdrop_path: wide, poster_path: tall } = s.item;
 		const path = style === 'poster' ? (tall ?? wide) : (wide ?? tall);
-		return img(path, path === tall ? 'w780' : 'w1280');
+		if (path === tall) return { src: img(path, 'w780') };
+		return {
+			src: img(path, 'w1280'),
+			srcset: `${img(path, 'w780')} 780w, ${img(path, 'w1280')} 1280w`
+		};
 	}
+
+	/** The backdrops asked for: the middle title's and its neighbours', as the
+	 *  strip comes to them. All eight at once held the posters back. */
+	let asked = $state.raw<Record<string, true>>({});
+	$effect(() => {
+		const keys = [-1, 0, 1].flatMap((by) => ring[wrap(near + by, ring.length)]?.key ?? []);
+		untrack(() => {
+			if (keys.some((key) => !asked[key]))
+				asked = { ...asked, ...Object.fromEntries(keys.map((key) => [key, true])) };
+		});
+	});
 
 	const faces: Record<string, HTMLCanvasElement> = {};
 	const pictureKey = (s: Slide) => `${s.key} ${poster(s)}`;
@@ -198,13 +216,18 @@
 		return plain;
 	}
 
-	async function load(s: Slide) {
+	/** Once per picture: the ring and the opening both ask for it. */
+	const loading: Record<string, Promise<void>> = {};
+	const load = (s: Slide) => (loading[pictureKey(s)] ??= fetched(s));
+
+	async function fetched(s: Slide) {
 		const key = pictureKey(s);
-		if (faces[key]) return;
 		const src = poster(s);
 		let made: HTMLCanvasElement | null = null;
 		if (src) {
 			const image = new Image();
+			// The opening waits for these, so they go before the rows' pictures.
+			image.fetchPriority = 'high';
 			image.src = src;
 			made = await image.decode().then(
 				() => face(image),
@@ -326,6 +349,8 @@
 
 	let last = 0;
 	let onScreen = true;
+	/** How far the opening had played at the last frame. */
+	let shownAt = 0;
 
 	function frame(time: number) {
 		const dt = clamp((time - last) / 1000, 0, 0.04);
@@ -336,6 +361,7 @@
 			move(dt);
 			look();
 		} else t = play(time);
+		shownAt = t;
 		const now = `${at} ${t} ${version} ${over?.d}`;
 		if (now === drawn) return;
 		drawn = now;
@@ -366,6 +392,8 @@
 		ring.forEach(show);
 		const sized = new ResizeObserver(measure);
 		sized.observe(box);
+		// The cards have what the words and buttons leave, and those change too.
+		if (slot) sized.observe(slot);
 		const seen = new IntersectionObserver((e) => (onScreen = e[e.length - 1].isIntersecting));
 		seen.observe(box);
 		let next = requestAnimationFrame(function again(time) {
@@ -374,6 +402,8 @@
 		});
 		return () => {
 			cancelAnimationFrame(next);
+			// Left in the middle of the opening: the name goes back to its corner.
+			brand?.cancel();
 			sized.disconnect();
 			seen.disconnect();
 			room.removeEventListener('webglcontextlost', lost);
@@ -458,7 +488,17 @@
 	/** The press moved the strip: the click that ends it opens nothing. */
 	let moved = false;
 
+	/** A finger's click comes a moment after it lifts. The card under it is let
+	 *  go only then: let go at once, the link had no address left to open. */
+	let lifting: ReturnType<typeof setTimeout> | undefined;
+	function leave(e: PointerEvent) {
+		clearTimeout(lifting);
+		if (e.pointerType === 'mouse') pointer.in = false;
+		else lifting = setTimeout(() => (pointer.in = false), 350);
+	}
+
 	function place(e: PointerEvent) {
+		clearTimeout(lifting);
 		const r = hero!.getBoundingClientRect();
 		Object.assign(pointer, { x: e.clientX - r.left, y: e.clientY - r.top, in: true });
 		if (tip) tip.style.transform = tipAt();
@@ -494,7 +534,7 @@
 		const was = drag;
 		drag = null;
 		dragging = false;
-		if (e.pointerType !== 'mouse') pointer.in = false;
+		if (e.pointerType !== 'mouse') leave(e);
 		if (!was.far) return;
 		// Held still before letting go: it stays, instead of flying on.
 		if (e.timeStamp - was.at > 90) speed = 0;
@@ -519,6 +559,9 @@
 	function keys(e: KeyboardEvent) {
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 		e.preventDefault();
+		// A title's own link or button leaves with it, and the next key would
+		// go nowhere: the hero itself keeps the keyboard.
+		if ((e.target as HTMLElement).closest('.words, .buttons')) hero?.focus({ preventScroll: true });
 		step(e.key === 'ArrowRight' ? 1 : -1);
 	}
 
@@ -684,14 +727,18 @@
 	bind:this={hero}
 	aria-roledescription={ring.length > 1 ? 'carousel' : undefined}
 	aria-label="Featured"
+	tabindex="-1"
 	onkeydown={keys}
 	onfocusin={(e) => (focused = (e.target as HTMLElement).matches(':focus-visible'))}
 	onfocusout={() => (focused = false)}
 >
 	<div class="backs" aria-hidden="true">
 		{#each ring as slide, i (slide.key)}
+			{@const back = asked[slide.key] ? behind(slide) : null}
 			<img
-				src={behind(slide)}
+				src={back?.src}
+				srcset={back?.srcset}
+				sizes="(max-width: 760px) 50vw, 100vw"
 				alt=""
 				decoding="async"
 				style:background={slide.item.accent.shade}
@@ -716,7 +763,7 @@
 		onpointermove={drags}
 		onpointerup={up}
 		onpointercancel={up}
-		onpointerleave={() => (pointer.in = false)}
+		onpointerleave={leave}
 		onwheel={wheel}
 		onclick={(e) => moved && e.preventDefault()}
 	>
@@ -1064,10 +1111,51 @@
 		right: var(--page-pad);
 	}
 
-	/* A finger turns the strip itself. */
+	/* A finger turns the strip itself, and still needs a way to stop it: Pause
+	   stands beside the buttons, which give way when two of them need the room. */
 	@media (hover: none) {
-		.quiet:not(:focus-visible) {
+		.quiet:not(.pause, :focus-visible) {
 			display: none;
+		}
+
+		.controls {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
+			padding-inline: var(--page-pad);
+			gap: 0;
+		}
+
+		.controls > * {
+			grid-row: 1;
+		}
+
+		.buttons {
+			grid-column: 2;
+		}
+
+		.quiet:first-child {
+			grid-column: 1;
+			justify-self: end;
+		}
+
+		.quiet:not(:first-child) {
+			grid-column: 3;
+			justify-self: start;
+		}
+
+		.quiet.pause {
+			position: static;
+			justify-self: end;
+			width: 36px;
+			margin-right: -12px;
+			opacity: 0.75;
+		}
+	}
+
+	@media (hover: none) and (max-width: 350px) {
+		.do {
+			min-width: 0;
+			padding: 0 16px;
 		}
 	}
 

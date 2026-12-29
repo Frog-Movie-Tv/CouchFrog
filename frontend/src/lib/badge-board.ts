@@ -39,7 +39,7 @@ export const GROUPS: { id: BadgeGroup; label: string; about: string }[] = [
 	{ id: 'taste', label: 'Taste', about: 'What you watch and how you rate it.' },
 	{ id: 'anime', label: 'Anime and manga', about: 'Episodes, films and chapters.' },
 	{ id: 'events', label: 'Events', about: 'Ready before the big ones, and there when they open.' },
-	{ id: 'frog', label: `Your ${NAME}`, about: 'Your library, your shelves and your people.' },
+	{ id: 'frog', label: `Your ${NAME}`, about: 'Your library, your collections and your people.' },
 	{ id: 'collector', label: 'Collector', about: 'Badges for badges.' },
 	{ id: 'custom', label: 'Made here', about: 'Made here, earned like any other.' },
 	{ id: 'given', label: 'Given by hand', about: `From the people who run ${NAME}.` }

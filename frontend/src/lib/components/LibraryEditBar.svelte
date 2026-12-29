@@ -220,10 +220,10 @@
 				aria-expanded={menu === 'shelf'}
 				onclick={openShelves}
 			>
-				<Icon name="layers" size={19} /><span>Shelf</span>
+				<Icon name="layers" size={19} /><span>Collection</span>
 			</button>
 			{#if menu === 'shelf' && shelves}
-				<div class="menu" role="menu" aria-label="Add to a shelf">
+				<div class="menu" role="menu" aria-label="Add to a collection">
 					{#each shelves as shelf (shelf.id)}
 						<button role="menuitem" onclick={() => addTo(shelf)}>{shelf.name}</button>
 					{/each}
@@ -235,7 +235,7 @@
 							creating = true;
 						}}
 					>
-						<Icon name="plus" size={15} /> New shelf
+						<Icon name="plus" size={15} /> New collection
 					</button>
 				</div>
 			{/if}

@@ -24,7 +24,7 @@ miss an episode. Free, open source, with no ads and no trackers.
 - **One library** for films, shows, anime, manga, comics and books.
 - **Tick episodes** as you watch; Home always knows what is next.
 - **An airing calendar** with the time each episode airs where you are.
-- **Shelves** of your own, by hand or by rules.
+- **Collections** of your own, by hand or by rules.
 - **Stats** and a year in review you can share.
 - **Friends**: follow people, see what they watch, recommend a title.
 - **Bring your history** from Netflix, Letterboxd, Trakt, IMDb, TV Time,

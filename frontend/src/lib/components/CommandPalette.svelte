@@ -131,7 +131,13 @@
 			icon: 'star',
 			run: () => goto('/rate')
 		},
-		{ id: 'p-shelves', group: GO, label: 'Shelves', icon: 'layers', run: () => goto('/shelves') },
+		{
+			id: 'p-shelves',
+			group: GO,
+			label: 'Collections',
+			icon: 'layers',
+			run: () => goto('/shelves')
+		},
 		{ id: 'p-search', group: GO, label: 'Search', icon: 'search', run: () => goto('/search') },
 		{ id: 'p-cal', group: GO, label: 'Calendar', icon: 'calendar', run: () => goto('/calendar') },
 		{

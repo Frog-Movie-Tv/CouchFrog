@@ -172,7 +172,7 @@ test('a bad title or shelf address reads like Frog, not like the server', async 
 		['/title/book/1', "That isn't a film or a show"],
 		['/title/movie/abc', "This title isn't on TMDB"],
 		['/t/abc', "This title isn't here"],
-		['/shelves/99999', 'No shelf here']
+		['/shelves/99999', 'No collection here']
 	] as const) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { name: heading })).toBeVisible();
@@ -1055,11 +1055,11 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 	// A phone keeps the shelves behind the title's "…".
 	if (isMobile) {
 		await page.getByRole('button', { name: 'More actions' }).click();
-		await page.getByRole('menuitem', { name: 'Add to shelf' }).click();
+		await page.getByRole('menuitem', { name: 'Add to collection' }).click();
 	} else {
-		await page.getByRole('button', { name: 'Add to shelf' }).click();
+		await page.getByRole('button', { name: 'Add to collection' }).click();
 	}
-	const menu = page.getByRole('menu', { name: 'Shelves' });
+	const menu = page.getByRole('menu', { name: 'Collections' });
 	await expect(menu).toBeVisible();
 	await page.waitForTimeout(400);
 	const box = (await menu.boundingBox())!;
@@ -1090,9 +1090,9 @@ test('the shelves menu stays on the screen and never widens the page', async ({
 	await page.waitForTimeout(300);
 	await expect(menu).toBeVisible();
 	// A new shelf is asked for over the page, and stays until it is answered.
-	await menu.getByRole('menuitem', { name: 'New shelf' }).click();
+	await menu.getByRole('menuitem', { name: 'New collection' }).click();
 	await page.waitForTimeout(500);
-	const asked = page.getByRole('dialog', { name: 'New shelf' });
+	const asked = page.getByRole('dialog', { name: 'New collection' });
 	await expect(asked.getByLabel('Name')).toBeFocused();
 	await asked.getByRole('button', { name: 'Close' }).click();
 	await expect(asked).toBeHidden();
@@ -2443,7 +2443,7 @@ test('a very long name never widens a page on a phone', async ({
 
 		await tab.goto('/shelves');
 		await settled(tab);
-		await tab.getByRole('button', { name: 'New shelf' }).click();
+		await tab.getByRole('button', { name: 'New collection' }).click();
 		await tab.getByRole('dialog').getByRole('textbox').first().fill(LONG.shelf);
 		note('new shelf dialog', await pastTheEdge(tab, '[role="dialog"]'));
 		await tab.keyboard.press('Escape');
@@ -2861,8 +2861,19 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 	// Still, so each step stands at once and nothing drifts on by itself.
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await signIn(page);
-	const item = (id: number, kind: 'movie' | 'tv', name: string) =>
-		titleAnswer(id, kind, name, {}).item;
+	const item = (id: number, kind: 'movie' | 'tv', name: string) => ({
+		...titleAnswer(id, kind, name, {}).item,
+		backdrop_path: `/back${id}.jpg`
+	});
+	await page.route('**/img/**', (route) =>
+		route.fulfill({
+			contentType: 'image/png',
+			body: Buffer.from(
+				'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+				'base64'
+			)
+		})
+	);
 	const sam = { username: 'sam', display_name: 'Sam', avatar: false };
 	const today = new Date().toISOString().slice(0, 10);
 	let home = {
@@ -2917,13 +2928,18 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 
 	const hero = page.getByRole('region', { name: 'Featured' });
 	await expect(hero).toBeVisible();
+	// Of five backdrops, only the middle title's and its neighbours' are asked
+	// for: all at once held the posters back.
+	await expect(hero.locator('.backs img')).toHaveCount(5);
+	await expect(hero.locator('.backs img[src]')).toHaveCount(3);
 	const names = hero.locator('h2');
 	const shown = hero.locator('.words > div:not([inert])');
 	const buttons = hero.locator('.buttons > div:not([inert])');
-	// A finger turns the strip itself, so a phone draws no arrows: its keys do.
+	// A finger turns the strip itself, so a phone draws no arrows: its keys
+	// do, from the first title's button on and without focusing anything again.
 	const onward = () =>
 		isMobile
-			? buttons.locator('a, button').first().press('ArrowRight')
+			? page.keyboard.press('ArrowRight')
 			: hero.getByRole('button', { name: 'Next', exact: true }).click();
 	// One of each kind in turn, so a long list of one never pushes the
 	// others out.
@@ -2939,6 +2955,7 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 	await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible();
 	await expect(page.locator('.rows')).toContainText('Continuing Show');
 
+	if (isMobile) await buttons.getByRole('button').first().focus();
 	await onward();
 	await expect(shown).toContainText('Airing Show');
 	await expect(shown).toContainText('Season 2, episode 3');
@@ -2965,6 +2982,54 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 	await expect(names).toHaveCount(4);
 	expect(answered).toEqual([{ answer: 'dismissed' }]);
 	await expect(hero).not.toContainText('Recommended Film');
+});
+
+test('Home reading itself again does not turn the hero back', async ({ page }) => {
+	await signIn(page);
+	const next = {
+		season_number: 1,
+		episode_number: 2,
+		name: 'The Second',
+		still_path: null,
+		air_date: '2020-01-01',
+		air_at: null,
+		aired: true
+	};
+	const home = {
+		hero: { item: titleAnswer(9611, 'tv', 'First Show', {}).item, next },
+		hero_row: 'continue',
+		recommended: [],
+		continue: [{ item: titleAnswer(9612, 'tv', 'Second Show', {}).item, next }],
+		waiting: [],
+		this_week: [],
+		recent: [],
+		favourites: [],
+		shelves: []
+	};
+	let reads = 0;
+	await page.route('**/api/home', async (route) => {
+		// The second answer comes while the strip is on its way.
+		if (reads++) await new Promise((done) => setTimeout(done, 200));
+		await route.fulfill({ json: home });
+	});
+	await page.route('**/api/home/featured', (route) => route.fulfill({ json: { items: [] } }));
+	await page.route('**/api/t/*/episodes/**', (route) => route.fulfill({ json: { ok: true } }));
+	await page.goto('/');
+
+	const hero = page.getByRole('region', { name: 'Featured' });
+	const shown = hero.locator('.words > div:not([inert])');
+	await expect(page.locator('html')).not.toHaveAttribute('data-opening', /./, { timeout: 15000 });
+	// With the keyboard in it, it does not drift on by itself.
+	await shown.locator('a').focus();
+	const from = (await shown.locator('h2').innerText()).trim();
+	const again = page.waitForResponse('**/api/home');
+	await hero.locator('.buttons > div:not([inert]) button').dispatchEvent('click');
+	await page.keyboard.press('ArrowRight');
+	await again;
+	await expect(shown).toContainText(from === 'First Show' ? 'Second Show' : 'First Show');
+	// And it stays there once the strip has come to rest.
+	await page.waitForTimeout(900);
+	await expect(shown).not.toContainText(from);
 });
 
 test('Home’s rows stand in the order someone puts them', async ({ page }, testInfo) => {

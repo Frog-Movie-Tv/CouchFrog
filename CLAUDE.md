@@ -703,8 +703,9 @@ part you are about to touch; change it when the code changes.
   accent. Zero is midnight on the release day where each person is (01:00
   where a zone skips midnight), unless a moment is pinned. A film stays an
   event while TMDB lists it in cinemas (`in_cinemas_at`, three days' grace,
-  at least 7 days and at most 90 from zero: `events::ends`); a season gets 7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among the
-  titles of its carousel (below), with the countdown under the name. At zero, or on the first Home open within three days of
+  at least 7 days and at most 90 from zero: `events::ends`); a season
+  gets 7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among
+  the titles of its carousel (below), with the countdown under the name. At zero, or on the first Home open within three days of
   it, a small burst of confetti plays (`Confetti.svelte`), once per account
   (`event_seen`), never under reduced motion. Two days after the event is
   over the worker deletes it; its badge goes with it unless someone holds it
@@ -1081,19 +1082,51 @@ part you are about to touch; change it when the code changes.
   are plain images (`flat`). The canvas is set up once per hero (`run`): one
   whose context was let go cannot start again. Only the title in the middle
   can be reached; the rest are `inert`. The strip stops for the pointer, the
-  keyboard, Pause and reduced motion. `HomeFeed` draws the rows with
+  keyboard, Pause and reduced motion. A backdrop is asked for only as the
+  strip comes to it (`asked`: the middle title's and its neighbours'), 780
+  wide on a phone: eight of 1280 at once held back the posters the opening
+  waits for. Where nothing hovers, Previous and Next are not drawn (a
+  finger turns the strip) and Pause is, beside the buttons: something that
+  moves by itself needs a way to stop it. A resize draws the canvas again in
+  the same step (`measure`): a canvas given a size is wiped, and a frame
+  later was a flicker. `HomeFeed` draws the rows with
   `HomeCard`: each row's name is the link to its page.
 - **Opening the site on Home plays the opening** (`opening.svelte.ts`, about
   2.75 s; `data-opening` on `<html>`): the covers rise in an arch round the
   name, which then travels to the bar. Never on another page, never for a
   visitor, never under reduced motion, and it gives up after 3.5 s without
-  Home's answer.
+  Home's answer. The offline worker is registered three seconds after it
+  (`+layout.svelte`): installing it downloads the whole app (some 245
+  files after every release), which used to share the line with the page
+  being opened.
 - **Home's rows stand in the order someone puts them** (`HomeOrder.svelte`,
   in Settings → Home and behind Edit Home at Home's foot). `HOME_LAYOUT` is
   the order it comes in: Up next, Coming up, Collections, then the rest.
-  On a computer a row with few titles shares its line with the next, cards
-  grow a little to fill what is left, and Activity never stands alone while
-  a row follows it (`lib/home-rows.ts`, pure and tested). Accounts
+  From 761 px a row with few titles shares its line with the next and cards
+  grow a little to fill what is left (`lib/home-rows.ts`, pure and tested).
+  A row that scrolls keeps the page's width: sharing, it was cut off in the
+  middle of the page, and with Activity before it one part came out below
+  nothing, which broke the whole line. The one exception fills a hole: a
+  line its cards cannot fill by growing (one cover between two full rows)
+  takes the scrolling row after it, else before it, which shows as many
+  whole cards as the line has left. Each column counts the gap after its
+  last card as its own (`--between` in `HomeFeed`), so a cover is as wide
+  in a row of one as in the row of five beside it. Lying pictures (Up
+  next) and covers on one line are one height, or the room under the lower
+  ones stood empty: a cover is `u` wide and a lying picture 2.4 of that
+  (`columnsOf`), and since a cover alone is then narrower than its row's
+  name, its column keeps room for the name (`--head`) and the card takes
+  its width from the line, which is a container (`cardOf`, `--card`). A
+  fan of covers has a height of its own and shares only with fans.
+  Activity takes what the
+  pictures beside it leave, two people in one column or four in two (a
+  container query in `HomeFeed`). On a computer a row shows whole cards and
+  stops at the page's edge (`Rail`'s `poster`); the rest is a scroll or an
+  arrow away. Up next's cards carry a thin bar of how far through the show
+  someone is (`HomeCard`'s `progress`). What is read (a book, a manga,
+  a comic) is drawn as a book there too (`HomeCard`'s `book`, the card
+  Search and a collection use), with no bar: its line says where someone is. The top bar on Home is the bar of
+  every page; only the opening clears its fill. Accounts
   from before the shelves had them put on top without asking; that exact
   order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
 - **Home ticks the next episode** (`HomeCard`'s tick, `menus::nextEntry`,
@@ -1144,6 +1177,9 @@ part you are about to touch; change it when the code changes.
   `/api/events-hidden`): Settings → Home or the menu on an event in Home's hero. Home then
   has no event and no event reminder is sent; the Events page still lists
   them, under a note that they are hidden, with a button to show them.
+- **A shelf is called a collection** wherever someone reads it (the owner's
+  call: a shelf sounded like the Bookshelf). Code, the API and addresses
+  (`/shelves`) keep shelf.
 - **Shelves have one place on Home**, the Collections row. A shelf used to be
   able to add a row of its own, which showed it twice; saved layouts lose those
   rows as they load (`introduceRows`).
@@ -1432,7 +1468,7 @@ part you are about to touch; change it when the code changes.
   whole completed. A volume alone hid whatever was read after it.
 - **An Activity row** (`ActivityCard.svelte`, `lib/activity.ts`) is words on
   the page's own panel with the cover at its end; Home's is one line with
-  no cover. A day that
+  no cover, one name and one day over all of someone's (`activityGroups`). A day that
   holds a season's last listed episode, not a rewatch, says "completed
   season N of …" (`Summary.finished_season`), unless TMDB says a later
   episode of that season is still to air (`next_air_season`,
@@ -1945,7 +1981,11 @@ part you are about to touch; change it when the code changes.
   that, YouTube says "playing" before it draws a frame, while it still seeks to the
   start with its button up, and says it too when autoplay is then refused, so
   a timer from that state showed the button. `verify-trailer` checks it
-  frame by frame. The picture fades only as it lifts: when the
+  frame by frame. The picture thins out towards its foot, so the trailer
+  has a cover of its own in the page's colour (`.ambient::after`), or it
+  showed through there, playing, while the picture was still up; seen again
+  on 2026-12-29: YouTube's pause button still stood 2.7 s into playing and
+  was gone at 4.5 s. The picture fades only as it lifts: when the
   player buffers, ends or the tab is hidden it is back at once, since a fade
   back let YouTube's play button show through. It loops 3 s before the end
   (`AMBIENT_LOOP`, from the player's `infoDelivery` times), so the end

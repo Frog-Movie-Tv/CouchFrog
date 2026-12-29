@@ -51,8 +51,8 @@
 		{#if open}
 			<div class="confirm">
 				<p class="warning">
-					Every title, watch, note and shelf goes. Your account and settings stay. This cannot be
-					undone. <a href="/api/export/library.json" download>Download a backup first</a>.
+					Every title, watch, note and collection goes. Your account and settings stay. This cannot
+					be undone. <a href="/api/export/library.json" download>Download a backup first</a>.
 				</p>
 
 				<label class="field">
