@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// Tables that gained a `user_id` in migration 0008, and personal tables
 /// added since.
-const PERSONAL: [&str; 34] = [
+const PERSONAL: [&str; 35] = [
     "calendar_feed",
     "password_reset",
     "season_rating",
@@ -48,6 +48,7 @@ const PERSONAL: [&str; 34] = [
     "event_seen",
     "email_verification",
     "follow",
+    "follow_request",
     "block",
     "mute",
     "report",

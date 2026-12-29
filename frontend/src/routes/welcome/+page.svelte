@@ -33,10 +33,11 @@
 		void settings.save();
 	});
 
-	/** The three most people choose between; Settings has the fourth. */
+	/** The ones most people choose between; Settings has them all. */
 	const SEES: { value: ProfileVisibility; label: string; means: string }[] = [
 		{ value: 'public', label: 'Everyone', means: 'Anyone can open your profile.' },
 		{ value: 'members', label: 'Members', means: 'Anyone signed in can open it.' },
+		{ value: 'followers', label: 'Followers you accept', means: 'People ask, and you decide.' },
 		{ value: 'private', label: 'Only you', means: 'Nobody else can find it.' }
 	];
 	let visibility = $state<ProfileVisibility | null>(null);

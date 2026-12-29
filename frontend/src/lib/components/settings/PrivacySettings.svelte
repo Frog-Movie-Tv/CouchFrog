@@ -23,6 +23,8 @@
 	const MEANS: Record<ProfileVisibility, string> = {
 		public: 'Anyone can open your profile',
 		members: 'Anyone signed in can open your profile',
+		followers:
+			'Only followers you accept can open your profile. Other members see your name and picture',
 		following: 'Only the people you follow can open your profile',
 		private: 'Nobody else finds a profile by your name'
 	};
@@ -60,12 +62,17 @@
 	const VISIBILITY: { value: ProfileVisibility; label: string }[] = [
 		{ value: 'public', label: 'Everyone' },
 		{ value: 'members', label: 'Signed-in members' },
+		{ value: 'followers', label: 'Followers you accept' },
 		{ value: 'following', label: 'People you follow' },
 		{ value: 'private', label: 'Only you' }
 	];
 
 	const PARTS: { id: ProfileHide; label: string; hint: string }[] = [
-		{ id: 'library', label: 'Library', hint: 'Your library, Bookshelf and what you are watching' },
+		{
+			id: 'library',
+			label: 'Library',
+			hint: 'Your library, Bookshelf, list of ratings and what you are watching'
+		},
 		{ id: 'ratings', label: 'Ratings', hint: 'Every score, and your taste match' },
 		{ id: 'stats', label: 'Stats', hint: 'Figures and favourite genres' }
 	];

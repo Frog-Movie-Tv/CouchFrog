@@ -47,6 +47,10 @@ pub const DIGEST: &str = "digest";
 pub const EVENT: &str = "event";
 /// Someone started following you (`crate::follows`).
 pub const FOLLOW: &str = "follow";
+/// Someone asks to follow you. It needs an answer, so no switch covers it.
+pub const FOLLOW_REQUEST: &str = "follow_request";
+/// Someone let you follow them.
+pub const FOLLOW_ACCEPTED: &str = "follow_accepted";
 /// An account was reported (`crate::privacy`). Administrators and moderators only.
 pub const REPORT: &str = "report";
 /// The moderators warn you about something (`crate::admin::warn`). No
@@ -98,7 +102,7 @@ impl Wants {
             TOGETHER => self.together,
             DIGEST => self.digest,
             EVENT => self.events,
-            FOLLOW => self.follows,
+            FOLLOW | FOLLOW_ACCEPTED => self.follows,
             _ => true,
         }
     }
@@ -128,7 +132,7 @@ impl Wants {
             TOGETHER => self.together,
             DIGEST => self.digest,
             EVENT => self.events,
-            FOLLOW => self.follows,
+            FOLLOW | FOLLOW_REQUEST | FOLLOW_ACCEPTED => self.follows,
             _ => false,
         }
     }
@@ -340,7 +344,9 @@ async fn dressed(
         }
     }
     letter.face = match (about.kind.as_str(), &who) {
-        (FOLLOW | TOGETHER, Some((username, _))) => face(pool, user_id, username).await,
+        (FOLLOW | FOLLOW_REQUEST | FOLLOW_ACCEPTED | TOGETHER, Some((username, _))) => {
+            face(pool, user_id, username).await
+        }
         (BADGE, _) => match about.badge_id {
             Some(id) => badge(pool, id).await,
             None => None,

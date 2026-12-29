@@ -36,10 +36,21 @@ pub async fn feed(
     } else {
         None
     };
+    // Who asks to follow is read from the requests, not from what was told:
+    // a notification taken off the page leaves its request to answer.
+    let requests: Vec<Value> = crate::follows::requests(pool, me)
+        .await?
+        .into_iter()
+        .map(|(username, display_name, avatar, at)| {
+            json!({ "username": username, "display_name": display_name,
+                    "avatar": avatar, "created_at": at })
+        })
+        .collect();
     Ok(Json(json!({
         "items": items,
         "next": next,
         "for_you": for_you,
+        "follow_requests": requests,
         "unread": inbox::unread(pool, me).await?,
     })))
 }

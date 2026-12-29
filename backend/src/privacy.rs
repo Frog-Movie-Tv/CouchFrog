@@ -124,7 +124,7 @@ fn not_yourself(user_id: i64, other: i64) -> AppResult<()> {
 }
 
 /// Block someone: neither sees the other from now on, and neither follows
-/// the other any more.
+/// the other any more, or waits to.
 pub async fn block(pool: &SqlitePool, user_id: i64, other: i64) -> AppResult<()> {
     not_yourself(user_id, other)?;
     let mut tx = pool.begin().await?;
@@ -137,6 +137,14 @@ pub async fn block(pool: &SqlitePool, user_id: i64, other: i64) -> AppResult<()>
     sqlx::query(
         "DELETE FROM follow WHERE (user_id = ?1 AND follows_id = ?2)
                                OR (user_id = ?2 AND follows_id = ?1)",
+    )
+    .bind(user_id)
+    .bind(other)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "DELETE FROM follow_request WHERE (user_id = ?1 AND follows_id = ?2)
+                                       OR (user_id = ?2 AND follows_id = ?1)",
     )
     .bind(user_id)
     .bind(other)

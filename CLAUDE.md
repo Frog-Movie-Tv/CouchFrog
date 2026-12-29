@@ -653,7 +653,9 @@ part you are about to touch; change it when the code changes.
   a show announces nothing it already had. One account failing in
   `announce::run` no longer stops the rest. A new follower is told once per
   pair for good (ref_key `follow:{follower}:{followed}`, `follows::tell_followed`),
-  so following again never tells twice. The bell's
+  so following again never tells twice, and so are a request to follow, which
+  no switch turns off, and its yes. An answered request takes its line with
+  it (`follows::forget_asked`), so asking again after a no is told again. The bell's
   number (`lib/inbox.svelte.ts`) is read on load, on focus and every three
   minutes. A version change is noted once per account at startup
   (`inbox::note_update`).
@@ -701,8 +703,7 @@ part you are about to touch; change it when the code changes.
   accent. Zero is midnight on the release day where each person is (01:00
   where a zone skips midnight), unless a moment is pinned. A film stays an
   event while TMDB lists it in cinemas (`in_cinemas_at`, three days' grace,
-  at least 7 days and at most 90 from zero: `events::ends`); a season gets
-  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among the
+  at least 7 days and at most 90 from zero: `events::ends`); a season gets 7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among the
   titles of its carousel (below), with the countdown under the name. At zero, or on the first Home open within three days of
   it, a small burst of confetti plays (`Confetti.svelte`), once per account
   (`event_seen`), never under reduced motion. Two days after the event is
@@ -1060,6 +1061,10 @@ part you are about to touch; change it when the code changes.
 - **Two pages hold four.** Calendar looks ahead: Month, Agenda and Airing
   (`/calendar?view=airing`, drawn by `AiringView.svelte`). Activity looks
   back: Everyone and Diary (`/activity?view=diary`, `DiaryView.svelte`).
+  The Diary shows a month at a time, or Full history; a search always reads
+  all of it (`/api/diary?q=`, and `title_id=` for one title, which is what a
+  film's Watch history asks). Watches with no date come last, one line per
+  title (`/api/diary/undated`).
   `/airing`, `/diary` and `/calendar?view=diary` only send people there, so
   old links and bookmarks still work. Saved settings move as they load
   (`current()` in `lib/settings.svelte.ts`): the menu's place that held
@@ -1449,15 +1454,21 @@ part you are about to touch; change it when the code changes.
   `store::SharedItem`, which has no notes field: do not hand that route
   `LibraryItem`.
 - **Who sees a profile is one rule** (`profiles::SEES`, Settings → Account
-  → Privacy): `profile_visibility` public, members (signed in), following
-  (accounts the owner follows) or private. `visible`, finding people,
+  → Privacy): `profile_visibility` public, members (signed in), followers
+  (whoever the owner accepted), following (accounts the owner follows) or
+  private. With followers, Follow only asks (`follow_request`,
+  `follows::ask`) and the owner answers on the Notifications page; everyone
+  who followed before stays. Until then `profiles::locked` gives a signed-in
+  member a name and a picture and nothing else (a visitor nothing at all),
+  and such an account is found by searching its name, never listed. Private stays invisible: those people were promised
+  nobody finds them. `visible`, finding people,
   `store::shown_to` and Recommend all read that fragment, and
   `tests/scoping.rs` holds them to it. `profile_public` is written as
   "visibility is public", so the previous image, which reads only that,
   hides anything less than public; the API's `public` still sets public or
   private. `profile_hides` keeps library, ratings or stats from everyone
   but the owner (`Privacy::keeps`): a hidden library takes the Library,
-  Bookshelf and Compare tabs and the profile's rows of titles, hidden
+  Ratings, Bookshelf and Compare tabs and the profile's rows of titles, hidden
   ratings every score and the taste match, hidden stats the figures and
   genres. Profiles are never indexed (`seo::OPEN` has no `/people/`). A
   profile is edited on itself, `/people/{name}?edit` (`ProfileSettings`

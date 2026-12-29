@@ -5311,6 +5311,206 @@ async fn hidden_parts_of_a_profile_stay_with_its_owner() {
     );
 }
 
+/// A hidden library keeps the ratings list too: it names the same titles and
+/// says where each stands.
+#[tokio::test]
+async fn a_hidden_library_takes_the_ratings_list_with_it() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    let ratings = "/api/profiles/zjef/ratings";
+    assert_eq!(h.get(ratings, Some(&owner)).await.0, StatusCode::OK);
+
+    h.put(
+        "/api/account/profile",
+        json!({ "hides": ["library"] }),
+        Some(&member),
+    )
+    .await;
+    assert_eq!(h.get(ratings, Some(&owner)).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(h.get(ratings, None).await.0, StatusCode::NOT_FOUND);
+    let (code, mine) = h.get(ratings, Some(&member)).await;
+    assert_eq!(code, StatusCode::OK, "its owner keeps it");
+    assert_eq!(mine["ratings"].as_array().unwrap().len(), 1);
+}
+
+/// An account that accepts its followers shows a name and nothing else until
+/// it says yes, and closes again when it takes the follower out.
+#[tokio::test]
+async fn a_profile_for_accepted_followers_opens_on_a_yes() {
+    let h = Harness::new().await;
+    let (owner, member) = two_accounts(&h).await;
+    someone_to_see(&h, &member).await;
+    let (_, _, third) = sign_up(&h, "third", "a-third-long-pass").await;
+    let third = third.expect("signed in");
+    let (code, _, _) = h
+        .put(
+            "/api/account/profile",
+            json!({ "visibility": "followers", "bio": "my secret bio" }),
+            Some(&member),
+        )
+        .await;
+    assert_eq!(code, StatusCode::OK);
+
+    // mihai followed before, and still sees it.
+    let (_, seen) = h.get("/api/profiles/zjef", Some(&owner)).await;
+    assert!(seen["stats"].is_object(), "{seen}");
+
+    // A visitor finds nothing, as with any profile that is not for everyone.
+    for path in ["/api/profiles/zjef", "/api/profiles/zjef/images/avatar"] {
+        assert_eq!(h.get(path, None).await.0, StatusCode::NOT_FOUND, "{path}");
+    }
+    // Another member gets the name, and every part of it stays shut.
+    {
+        let who = Some(third.as_str());
+        let (code, shut) = h.get("/api/profiles/zjef", who).await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(shut["locked"], json!(true), "{shut}");
+        assert_eq!(shut["username"], json!("zjef"));
+        assert_eq!(shut["stats"], Value::Null);
+        for told in ["Film 9301", "my secret bio", "joined"] {
+            assert!(!shut.to_string().contains(told), "{told}: {shut}");
+        }
+        for part in ["library", "ratings", "bookshelf", "badges"] {
+            let path = format!("/api/profiles/zjef/{part}");
+            assert_eq!(h.get(&path, who).await.0, StatusCode::NOT_FOUND, "{part}");
+        }
+    }
+    let (_, everyone) = h.get("/api/activity", Some(&third)).await;
+    assert!(!everyone.to_string().contains("Film 9301"), "{everyone}");
+
+    // Found by name, never listed unasked.
+    let (_, listed) = h.get("/api/profiles", Some(&third)).await;
+    assert!(!listed.to_string().contains("\"zjef\""), "{listed}");
+    let (_, found) = h.get("/api/profiles?q=zje", Some(&third)).await;
+    assert_eq!(found["profiles"][0]["locked"], json!(true), "{found}");
+
+    // Following asks; asking twice is one request, told once.
+    for _ in 0..2 {
+        let (code, answer, _) = h
+            .put("/api/profiles/zjef/follow", json!({}), Some(&third))
+            .await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(answer, json!({ "following": false, "requested": true }));
+    }
+    let (_, page) = h.get("/api/notifications", Some(&member)).await;
+    assert_eq!(page["follow_requests"].as_array().unwrap().len(), 1);
+    assert_eq!(page["follow_requests"][0]["username"], json!("third"));
+    assert_eq!(page["items"][0]["kind"], json!("follow_request"));
+    assert_eq!(page["items"].as_array().unwrap().len(), 1, "{page}");
+
+    // Only the one asked can accept, and only what was asked.
+    for (path, who) in [
+        ("/api/profiles/third/request", &owner),
+        ("/api/profiles/zjef/request", &third),
+        ("/api/profiles/mihai/request", &member),
+    ] {
+        let (code, _, _) = h.put(path, json!({}), Some(who)).await;
+        assert_eq!(code, StatusCode::NOT_FOUND, "{path}");
+    }
+    let (_, shut) = h.get("/api/profiles/zjef", Some(&third)).await;
+    assert_eq!(shut["locked"], json!(true));
+    assert_eq!(shut["requested"], json!(true));
+
+    // Declined, asked again, taken back, asked again and accepted.
+    let ask = || h.put("/api/profiles/zjef/follow", json!({}), Some(&third));
+    let asked = || async {
+        let (_, page) = h.get("/api/notifications", Some(&member)).await;
+        let items = page["items"].as_array().unwrap().clone();
+        items
+            .iter()
+            .filter(|n| n["kind"] == json!("follow_request"))
+            .count()
+    };
+    h.delete("/api/profiles/third/request", Some(&member)).await;
+    let (_, shut) = h.get("/api/profiles/zjef", Some(&third)).await;
+    assert_eq!(shut["requested"], json!(false));
+    assert_eq!(asked().await, 0, "an answered request leaves the page");
+    ask().await;
+    assert_eq!(asked().await, 1, "asking again after a no is told again");
+    h.delete("/api/profiles/zjef/follow", Some(&third)).await;
+    let (code, _, _) = h
+        .put("/api/profiles/third/request", json!({}), Some(&member))
+        .await;
+    assert_eq!(code, StatusCode::NOT_FOUND, "taken back");
+    ask().await;
+    let (code, _, _) = h
+        .put("/api/profiles/third/request", json!({}), Some(&member))
+        .await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(asked().await, 0);
+
+    let (_, open) = h.get("/api/profiles/zjef", Some(&third)).await;
+    assert_eq!(open["following"], json!(true), "{open}");
+    assert!(open["stats"].is_object());
+    assert_eq!(activity(&h, &third).await.len(), 1);
+    let (_, told) = h.get("/api/notifications", Some(&third)).await;
+    assert_eq!(told["items"][0]["kind"], json!("follow_accepted"));
+
+    // Taken out of the followers: shut again.
+    h.delete("/api/profiles/third/follower", Some(&member))
+        .await;
+    let (_, shut) = h.get("/api/profiles/zjef", Some(&third)).await;
+    assert_eq!(shut["locked"], json!(true));
+
+    // Blocked: the request goes, and there is no account to ask any more.
+    ask().await;
+    h.put("/api/profiles/third/block", json!({}), Some(&member))
+        .await;
+    let (_, page) = h.get("/api/notifications", Some(&member)).await;
+    assert_eq!(page["follow_requests"], json!([]));
+    assert_eq!(
+        h.get("/api/profiles/zjef", Some(&third)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(ask().await.0, StatusCode::NOT_FOUND);
+    let (_, found) = h.get("/api/profiles?q=zje", Some(&third)).await;
+    assert_eq!(found["profiles"], json!([]));
+}
+
+/// The diary can be asked for one name or one title, and lists what has no
+/// date apart, by title.
+#[tokio::test]
+async fn the_diary_finds_a_title_and_lists_what_has_no_date() {
+    let h = Harness::new().await;
+    let (owner, guest) = two_accounts(&h).await;
+    let id = user_id(&h, "mihai").await;
+    for film in [9401, 9402] {
+        track(&h, id, film, None).await;
+        watch(&h, id, film, false).await;
+    }
+    for undated in [true, true, false] {
+        sqlx::query(
+            "INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, is_rewatch,
+                                      source, undated)
+             VALUES (?, 9401, NULL, '2026-01-02T20:00:00Z', 1, 'manual', ?)",
+        )
+        .bind(id)
+        .bind(undated)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+    }
+
+    let (_, all) = h.get("/api/diary", Some(&owner)).await;
+    assert_eq!(all["total"], json!(3), "{all}");
+    for find in ["q=film%209401", "title_id=9401"] {
+        let (_, one) = h.get(&format!("/api/diary?{find}"), Some(&owner)).await;
+        assert_eq!(one["total"], json!(2), "{find}: {one}");
+        assert_eq!(one["entries"].as_array().unwrap().len(), 2);
+        assert_eq!(one["entries"][1]["day"], json!("2026-01-02"));
+        assert_eq!(one["undated"], json!(2));
+    }
+    let (_, none) = h.get("/api/diary?q=9402", Some(&owner)).await;
+    assert_eq!(none["undated"], json!(0));
+
+    let (_, loose) = h.get("/api/diary/undated", Some(&owner)).await;
+    assert_eq!(loose["entries"].as_array().unwrap().len(), 1, "{loose}");
+    assert_eq!(loose["entries"][0]["count"], json!(2));
+    let (_, theirs) = h.get("/api/diary/undated", Some(&guest)).await;
+    assert_eq!(theirs["entries"], json!([]), "only one's own");
+}
+
 /// Activity's Everyone shows an open profile nobody follows, and the viewer's
 /// own watches; Following shows only whom they follow, and a library kept
 /// back keeps its owner out of Everyone too.

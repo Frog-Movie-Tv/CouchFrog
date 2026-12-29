@@ -12,6 +12,7 @@
 	import BookCover from '#lib/components/BookCover.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import DatePicker from '#lib/components/DatePicker.svelte';
+	import WatchHistory from '#lib/components/WatchHistory.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
 	import Later from '#lib/components/Later.svelte';
@@ -1394,6 +1395,9 @@
 		}
 	}
 
+	/** The dates behind "Watched 3 times", in a dialog. */
+	let historyOpen = $state(false);
+
 	/** The rewatch count opens what can be done with it. */
 	function rewatchMenu(e: MouseEvent) {
 		const button = e.currentTarget as HTMLElement;
@@ -2070,7 +2074,22 @@
 
 					{#if history && (history.started || history.finished || history.rewatches > 0)}
 						<p class="history">
-							{#if history.started && history.started === history.finished}
+							{#if item.kind === 'movie' && history.rewatches > 0}
+								<!-- A date alone reads as the first time; this one is the last. -->
+								<span>Watched {times(history.rewatches + 1)}</span>
+								{#if history.finished}
+									{@render dayEdit('Last on', 'finished', history.finished)}
+								{/if}
+								<button
+									type="button"
+									class="rewatched"
+									aria-haspopup="dialog"
+									onclick={() => (historyOpen = true)}
+								>
+									<Icon name="clock" size={13} />
+									Watch history
+								</button>
+							{:else if history.started && history.started === history.finished}
 								{@render dayEdit(
 									isReading(item.kind) ? 'Read' : 'Watched',
 									'finished',
@@ -2084,13 +2103,21 @@
 									{@render dayEdit('Finished', 'finished', history.finished)}
 								{/if}
 							{/if}
-							{#if history.rewatches > 0}
+							{#if history.rewatches > 0 && item.kind !== 'movie'}
 								<button type="button" class="rewatched" aria-haspopup="menu" onclick={rewatchMenu}>
 									<Icon name="repeat" size={13} />
 									Rewatched {times(history.rewatches)}
 								</button>
 							{/if}
 						</p>
+						{#if item.kind === 'movie'}
+							<WatchHistory
+								titleId={item.id}
+								name={item.name}
+								times={history.rewatches + 1}
+								bind:open={historyOpen}
+							/>
+						{/if}
 					{/if}
 
 					{#if franchise && hasParts}
@@ -3934,7 +3961,7 @@
 		color: var(--accent);
 	}
 
-	/* The count opens Watched it again and Take back a rewatch. */
+	/* A film's opens its dates; any other's, Watched it again and Take back a rewatch. */
 	.rewatched {
 		display: inline-flex;
 		align-items: center;

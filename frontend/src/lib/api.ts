@@ -10,7 +10,10 @@ import type {
 	VolumeSets,
 	Issue,
 	ComicUniverse,
+	DiaryEntry,
+	FollowRequest,
 	FreshBadge,
+	UndatedEntry,
 	TitleMerge,
 	Rewind,
 	Keepers,
@@ -543,10 +546,31 @@ export const api = {
 	reports: () => get<{ reports: Report[] }>('/api/admin/reports'),
 	setReport: (id: number, handled: boolean) =>
 		send<{ handled: boolean }>('PUT', `/api/admin/reports/${id}`, { handled }),
+	/** Follow someone, or ask to when they accept their followers. */
 	follow: (username: string) =>
-		send<{ following: boolean }>('PUT', `/api/profiles/${encodeURIComponent(username)}/follow`, {}),
+		send<{ following: boolean; requested: boolean }>(
+			'PUT',
+			`/api/profiles/${encodeURIComponent(username)}/follow`,
+			{}
+		),
+	/** Stop following, or take back having asked. */
 	unfollow: (username: string) =>
-		send<{ following: boolean }>('DELETE', `/api/profiles/${encodeURIComponent(username)}/follow`),
+		send<{ following: boolean; requested: boolean }>(
+			'DELETE',
+			`/api/profiles/${encodeURIComponent(username)}/follow`
+		),
+	/** Accept or decline someone who asks to follow you. */
+	answerFollow: (username: string, accept: boolean) =>
+		send<{ accepted: boolean }>(
+			accept ? 'PUT' : 'DELETE',
+			`/api/profiles/${encodeURIComponent(username)}/request`,
+			{}
+		),
+	removeFollower: (username: string) =>
+		send<{ follows_you: boolean }>(
+			'DELETE',
+			`/api/profiles/${encodeURIComponent(username)}/follower`
+		),
 	profile: (username: string) => get<Profile>(`/api/profiles/${encodeURIComponent(username)}`),
 	profileRatings: (username: string) =>
 		get<{ ratings: RatedTitle[] }>(`/api/profiles/${encodeURIComponent(username)}/ratings`),
@@ -753,6 +777,7 @@ export const api = {
 			items: Notice[];
 			next: number | null;
 			for_you: Recommendation[] | null;
+			follow_requests?: FollowRequest[];
 			unread: number;
 		}>(`/api/notifications${before ? `?before=${before}` : ''}`),
 	unread: () =>
@@ -783,6 +808,12 @@ export const api = {
 	togetherOf: (titleId: number) => get<{ with: Companion[] }>(`/api/t/${titleId}/together`),
 	setTogether: (titleId: number, ids: number[]) =>
 		send<{ with: Companion[] }>('PUT', `/api/t/${titleId}/together`, { with: ids }),
+	/** The diary, newest first: all of it, titles by name, or one title. */
+	diary: (find: { q?: string; title_id?: number; limit?: number; offset?: number }) =>
+		get<{ entries: DiaryEntry[]; total: number; undated: number }>(`/api/diary${qs(find)}`),
+	/** Watches with no date, one entry per title, by name. */
+	diaryUndated: (find: { q?: string; limit?: number; offset?: number }) =>
+		get<{ entries: UndatedEntry[] }>(`/api/diary/undated${qs(find)}`),
 	/** Who one diary day's watches of a title were with. */
 	setDiaryWith: (body: { title_id: number; day: string; film: boolean; with: number[] }) =>
 		send<{ with: Companion[] }>('PUT', '/api/diary/with', body),

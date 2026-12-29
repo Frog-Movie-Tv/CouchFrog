@@ -98,15 +98,16 @@
 
 	async function toggleFollow(person: PersonSummary) {
 		pending = person.username;
-		const on = !person.following;
 		try {
-			await (on ? api.follow(person.username) : api.unfollow(person.username));
+			const now = await (person.following || person.requested
+				? api.unfollow(person.username)
+				: api.follow(person.username));
 			for (const list of [profiles, found ?? []]) {
 				const hit = list.find((p) => p.username === person.username);
-				if (hit) hit.following = on;
+				if (hit) Object.assign(hit, now);
 			}
-			if (on && !profiles.some((p) => p.username === person.username)) {
-				profiles = [...profiles, { ...person, following: true }];
+			if (now.following && !profiles.some((p) => p.username === person.username)) {
+				profiles = [...profiles, { ...person, ...now }];
 			}
 		} catch (e) {
 			toasts.error(e);
@@ -137,20 +138,25 @@
 					<Badges badges={person.badges ?? []} size={18} still />
 				</span>
 				<span class="faint"
-					>@{person.username}{person.follows_you ? ' \u00b7 Follows you' : ''}</span
+					>@{person.username}{person.follows_you ? ' \u00b7 Follows you' : ''}{person.locked
+						? ' \u00b7 Private account'
+						: ''}</span
 				>
 			</span>
 		</a>
 		<button
 			class="btn follow"
-			class:primary={!person.following}
+			class:primary={!person.following && !person.requested}
 			disabled={pending === person.username}
-			aria-label="{person.following ? 'Unfollow' : 'Follow'} {person.display_name ??
-				person.username}"
+			aria-label="{person.following
+				? 'Unfollow'
+				: person.requested
+					? 'Take back your request to follow'
+					: 'Follow'} {person.display_name ?? person.username}"
 			onclick={() => toggleFollow(person)}
 		>
-			<Icon name={person.following ? 'check' : 'plus'} size={16} />
-			{person.following ? 'Following' : 'Follow'}
+			<Icon name={person.following ? 'check' : person.requested ? 'clock' : 'plus'} size={16} />
+			{person.following ? 'Following' : person.requested ? 'Requested' : 'Follow'}
 		</button>
 	</li>
 {/snippet}

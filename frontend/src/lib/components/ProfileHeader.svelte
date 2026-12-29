@@ -20,9 +20,11 @@
 	interface Props {
 		profile: Profile;
 		tab: ProfileTab;
+		/** Following, or who follows, changed here: what may be seen may have too. */
+		onchange?: () => void;
 	}
 
-	let { profile, tab }: Props = $props();
+	let { profile, tab, onchange }: Props = $props();
 
 	let nav: HTMLElement | undefined = $state();
 
@@ -47,23 +49,34 @@
 
 	let busy = $state(false);
 	/** What a click here changed, for this profile only: the page's copy is the shell's. */
-	let changed = $state<{ username: string; following: boolean; followers: number } | null>(null);
+	let changed = $state<{
+		username: string;
+		following: boolean;
+		requested: boolean;
+		followers: number;
+	} | null>(null);
 	const mine = $derived(changed?.username === profile.username ? changed : null);
 	const following = $derived(mine?.following ?? profile.following ?? false);
-	const followers = $derived(mine?.followers ?? profile.followers);
+	const requested = $derived(mine?.requested ?? profile.requested ?? false);
+	// A locked profile keeps its counts to itself.
+	const followers = $derived(profile.locked ? undefined : (mine?.followers ?? profile.followers));
 
 	// Asking to follow while signed out signs in first and then follows
 	// (`api.ts`), so the button reads the answer rather than guessing.
 	async function toggleFollow() {
 		busy = true;
 		try {
-			const r = await (following ? api.unfollow(profile.username) : api.follow(profile.username));
+			const r = await (following || requested
+				? api.unfollow(profile.username)
+				: api.follow(profile.username));
 			const before = followers ?? 0;
 			changed = {
 				username: profile.username,
 				following: r.following,
+				requested: r.requested,
 				followers: r.following === following ? before : Math.max(0, before + (r.following ? 1 : -1))
 			};
+			onchange?.();
 		} catch (e) {
 			toasts.error(e);
 		} finally {
@@ -105,6 +118,16 @@
 		}
 	}
 
+	async function removeFollower() {
+		try {
+			await api.removeFollower(profile.username);
+			toasts.push(`${shownName} no longer follows you`);
+			onchange?.();
+		} catch (e) {
+			toasts.error(e);
+		}
+	}
+
 	function openMore(e: MouseEvent) {
 		const button = e.currentTarget as HTMLElement;
 		showFrom(
@@ -115,6 +138,9 @@
 					muted
 						? { label: 'Unmute', icon: 'bell', run: () => setMuted(false) }
 						: { label: 'Mute', icon: 'bell-off', run: () => setMuted(true) },
+					...(profile.follows_you
+						? [{ label: 'Remove follower', icon: 'x' as const, run: removeFollower }]
+						: []),
 					{
 						label: 'Report…',
 						icon: 'shield',
@@ -136,6 +162,18 @@
 	);
 	const shownName = $derived(profile.display_name || profile.username);
 	const base = $derived(`/people/${encodeURIComponent(profile.username)}`);
+	/** Who sees your own profile, when that is not everyone. */
+	const seenBy = $derived(
+		profile.me
+			? {
+					public: null,
+					members: 'Only signed-in members can see this.',
+					followers: 'Only followers you accept can see this.',
+					following: 'Only people you follow can see this.',
+					private: 'Only you can see this.'
+				}[profile.visibility ?? 'public']
+			: null
+	);
 
 	// A part its owner keeps to themself has no tab.
 	const kept = $derived(new Set(profile.hidden ?? []));
@@ -146,7 +184,10 @@
 		...(profile.bookshelf && !kept.has('library')
 			? [{ id: 'bookshelf', label: 'Bookshelf', href: `${base}/bookshelf` }]
 			: []),
-		...(kept.has('ratings') ? [] : [{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` }]),
+		// The list names titles, so a hidden library takes it along.
+		...(kept.has('ratings') || kept.has('library')
+			? []
+			: [{ id: 'ratings', label: 'Ratings', href: `${base}/ratings` }]),
 		{ id: 'badges', label: 'Badges', href: `${base}/badges` }
 	] as { id: ProfileTab; label: string; href: string }[]);
 	/** Compare stands beside Follow: a page of its own, for someone else's open library. */
@@ -181,7 +222,8 @@
 				</div>
 				<p class="faint handle">
 					<span class="at" title="@{profile.username}">@{profile.username}</span>
-					<span>· joined {prettyDate(profile.joined)}</span>
+					{#if profile.joined}<span>· joined {prettyDate(profile.joined)}</span>{/if}
+					{#if profile.locked}<span>· Private account</span>{/if}
 					{#if profile.follows_you}<span>· Follows you</span>{/if}
 				</p>
 				{#if followers !== undefined}
@@ -202,9 +244,15 @@
 				</a>
 			{:else}
 				<div class="actions edit">
-					<button class="btn" class:primary={!following} disabled={busy} onclick={toggleFollow}>
-						{#if !following}<Icon name="user-plus" size={15} />{/if}
-						{following ? 'Following' : 'Follow'}
+					<button
+						class="btn"
+						class:primary={!following && !requested}
+						disabled={busy}
+						title={requested ? 'Take back your request' : undefined}
+						onclick={toggleFollow}
+					>
+						{#if !following}<Icon name={requested ? 'clock' : 'user-plus'} size={15} />{/if}
+						{following ? 'Following' : requested ? 'Requested' : 'Follow'}
 					</button>
 					{#if comparable}
 						<a
@@ -230,26 +278,28 @@
 		{#if profile.bio}
 			<p class="bio">{profile.bio}</p>
 		{/if}
-		{#if profile.me && !profile.public}
+		{#if seenBy}
 			<p class="private faint">
-				Only you can see this. <a href="{base}?edit">Show it to others</a>
+				{seenBy} <a href="/settings#account">Change who sees it</a>
 			</p>
 		{/if}
 	</div>
 
-	<nav class="tabs chips" aria-label="Profile" bind:this={nav} data-sveltekit-reset="false">
-		{#each tabs as t (t.id)}
-			<a
-				class="chip"
-				href={t.href}
-				onclick={keepPlace}
-				class:on={tab === t.id}
-				aria-current={tab === t.id ? 'page' : undefined}
-			>
-				{t.label}
-			</a>
-		{/each}
-	</nav>
+	{#if !profile.locked}
+		<nav class="tabs chips" aria-label="Profile" bind:this={nav} data-sveltekit-reset="false">
+			{#each tabs as t (t.id)}
+				<a
+					class="chip"
+					href={t.href}
+					onclick={keepPlace}
+					class:on={tab === t.id}
+					aria-current={tab === t.id ? 'page' : undefined}
+				>
+					{t.label}
+				</a>
+			{/each}
+		</nav>
+	{/if}
 </header>
 
 {#if opened && whole}
