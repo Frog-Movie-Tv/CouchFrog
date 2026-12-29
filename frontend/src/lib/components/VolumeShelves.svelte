@@ -3,7 +3,7 @@
 	import { api, img } from '#lib/api';
 	import { toasts } from '#lib/toast.svelte';
 	import type { LibraryItem, Volume, VolumeSets } from '#lib/types';
-	import { editionNamed, tickable, volumeRead } from '#lib/volumes';
+	import { editionNamed, tickable, volumeRead, type PrintingPlace } from '#lib/volumes';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
 	import ReadCard from '#lib/components/ReadCard.svelte';
@@ -26,9 +26,11 @@
 	interface Props {
 		item: LibraryItem;
 		onchange: (item: LibraryItem) => void;
+		/** Where the reader is in a printing they follow, for the page's head. */
+		onplace?: (place: PrintingPlace | null) => void;
 	}
 
-	let { item, onchange }: Props = $props();
+	let { item, onchange, onplace }: Props = $props();
 
 	type Set = VolumeSets['sets'][number];
 
@@ -63,6 +65,9 @@
 					edition = res.edition ?? 0;
 					if (res.pending && tries < AGAIN.length) {
 						timer = setTimeout(() => ask(tries + 1), AGAIN[tries]);
+					} else if (tries > 0 && untrack(() => item.entry)) {
+						// Their covers were not known yet when the page was read.
+						void again();
 					}
 				})
 				.catch(() => {
@@ -95,6 +100,29 @@
 	const readCount = $derived(counted.filter(isRead).length);
 	/** The first one not read yet, once one is. */
 	const next = $derived(counted.find((book) => !isRead(book)));
+
+	/** The one whose cover the library shows for the whole title. */
+	const onShelf = $derived(
+		item.entry
+			? followed?.books.find((book) => book.cover && book.cover === item.poster_path)
+			: null
+	);
+
+	$effect(() => {
+		const set = item.entry && followed?.edition ? followed : null;
+		const upTo = next;
+		onplace?.(
+			set
+				? {
+						name: editionNamed(set.name, item.name),
+						read: readCount,
+						of: counted.length,
+						next: upTo?.position ?? null,
+						press: upTo ? () => press(upTo) : null
+					}
+				: null
+		);
+	});
 
 	/** The row that was already turned to where the reader is. */
 	let turned = '';
@@ -206,7 +234,9 @@
 		>
 			{#snippet action()}
 				{#if ticked && item.entry}
-					<span class="tally" class:beside={i === 0 && choices.length > 1}>{readCount} read</span>
+					<span class="tally" class:beside={i === 0 && choices.length > 1}
+						>{readCount} of {counted.length} read</span
+					>
 				{/if}
 				{#if i === 0 && choices.length > 1}
 					<Select
@@ -230,7 +260,7 @@
 					src={img(book.cover, 'w342')}
 					{name}
 					title={book.cover ? book.name : item.name}
-					sub={book.year}
+					sub={ticked && book === onShelf ? 'On your shelf now' : book.year}
 					{read}
 					next={book === next}
 					hint={read ? `Mark ${name} unread` : `Mark read up to ${name}`}

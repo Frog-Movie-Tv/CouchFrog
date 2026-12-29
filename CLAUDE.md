@@ -4,9 +4,9 @@ Frog is a film, TV, anime, manga and book tracker that anyone can sign up for.
 One Rust binary serves the API and the built SvelteKit app; one SQLite file
 holds everything.
 
-It runs as a public site on an Oracle Cloud free instance, behind Caddy and
-Cloudflare, and updates itself by pulling the newest release image. Staging
-runs on a second free instance, behind Cloudflare Access, following `:main`.
+It runs as a public site on Oracle Cloud's free Ampere machine (2 cores,
+12 GB, arm64), behind Caddy and Cloudflare, and updates itself by pulling the
+newest release image. Staging runs on a small free instance (1 GB), behind Cloudflare Access, following `:main`.
 `docs/DEPLOY-ORACLE.md` is the whole story. It still runs on a laptop for
 development, which is what `scripts/dev.ps1` is for.
 
@@ -66,7 +66,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/release.rs    when an episode is out; what a show's status should be
   src/transfer/     imports (matching.rs, apply.rs) and exports (export.rs)
   src/anilist/      AniList: client, idmap, place, reconcile, library, local,
-                    media, records, sync — docs/ANILIST.md has the map
+                    media, records, sync, theirs — docs/ANILIST.md has the map
   src/ratings.rs    scores from other sites, on the title itself
   src/tokens.rs     personal tokens and TokenAuth, the extension's only way in
   src/feed.rs       the private calendar feed: its code, and the iCalendar it reads
@@ -82,7 +82,8 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/sift.rs       what a search leaves out: blank, upload, home video, adult
   src/literature.rs what a book search lists: literature, one card per work
   src/hardcover.rs  Hardcover's client: a book search, a book, a series' books;
-                    hardcover/forms.rs keeps its comics and manga out of Books
+                    hardcover/forms.rs keeps its comics and manga out of Books;
+                    hardcover/places.rs picks the book for each volume
   src/metron/       comics: Metron's client, a search by series, a series'
                     issues and its universe (mod), their shapes (shape.rs) and
                     every series read ahead (index.rs)
@@ -346,6 +347,21 @@ never see. `cargo test seo` holds these rules.
 - Every new public route must be added to the sitemap; every noindexed
   route must stay out of it.
 - Root `<html>` tag keeps `lang="en"`.
+- A person or a studio is indexed only with a title Frog lists; one with none
+  is `noindex, follow` (`seo::credited`).
+- A provider's address (`/title/movie/603`) answers 301 to `/t/{id}` once
+  Frog keeps the title, and is `noindex` before that. Links to one carry
+  `rel="nofollow"` (`titleRel` in `lib/titles.ts`, `prerender::section`), and
+  a crawler asking the API for one it does not keep gets a 404
+  (`seo::crawler`): following them, crawlers were adding titles nobody asked
+  for. Use `titleRel` on any new link that may lead there.
+- The sitemap's `lastmod` is the day a title's words or pictures changed
+  (`title.page_changed_at`), left out when unknown, never the day it was
+  last read. The worker writes the sitemap every six hours
+  (`seo::prepare_sitemap`), so a crawler never waits for it.
+- Sign in and Sign up are plain links; the page to come back to is added on
+  the click (`comeBack` in `+layout.svelte`), or every page has a sign-in
+  address of its own.
 - When adding a new route, state in your summary whether it's indexed or
   noindexed and why.
 - New or changed public pages must trigger an IndexNow ping via the existing
@@ -359,7 +375,8 @@ never see. `cargo test seo` holds these rules.
 - Title pages include JSON-LD structured data.
 
 IndexNow (`indexnow.rs`) runs only with `INDEXNOW_KEY` and a live https
-`APP_URL` (never localhost, an IP or a staging host). The helper is
+`APP_URL` (never localhost, an IP or a staging host), and never on a copy
+bound to 127.0.0.1, which may carry the live site's `.env`. The helper is
 `indexnow::title_changed` for a title (called when one is first stored or
 its name, synopsis, date or pictures change) and `indexnow::page_changed`
 for an open page; both only note the address, and the worker sends what
@@ -368,8 +385,8 @@ the whole sitemap once. The private API robots.txt closes is
 `seo::PRIVATE_API`; a new route that answers only an account about itself
 goes there.
 
-The content is `prerender.rs`: for a title, a visitor's front page and a
-visitor's Calendar the server writes the page's main content as plain HTML
+The content is `prerender.rs`: for a title, a person, a studio, a visitor's
+front page and a visitor's Calendar the server writes the page's main content as plain HTML
 (`<main id="prerender">`, before the app's own container), with a real
 link for every title and person it names. It is clipped out of sight while
 the scripts load and removed by `+layout.svelte` as the app starts, so
@@ -658,7 +675,7 @@ part you are about to touch; change it when the code changes.
   (`together.ts`'s `watchedFilmWith`, the line under the buttons on the day
   it was watched and the "…" menu any day after, for its last dated watch)
   or on the Diary's entry. Both are `PUT /api/diary/with`.
-- **Events** (`backend/src/events/`, `EventHero.svelte`,
+- **Events** (`backend/src/events/`, `HomeCarousel.svelte`,
   `EventTools.svelte`). A countdown on Home to a film's release, made by
   nobody: every six hours `events::auto` reads TMDB's films in cinemas in
   `FROG_REGION` (`/movie/now_playing`, three pages) and those coming to them
@@ -685,11 +702,8 @@ part you are about to touch; change it when the code changes.
   where a zone skips midnight), unless a moment is pinned. A film stays an
   event while TMDB lists it in cinemas (`in_cinemas_at`, three days' grace,
   at least 7 days and at most 90 from zero: `events::ends`); a season gets
-  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) as a carousel
-  in the featured hero's place: it turns every eight seconds
-  (`events::turn`, `TURN_MS`), stops while the pointer or focus is on it,
-  has arrows and a dot per event (a dot fills as its turn runs), and is
-  swiped on a phone. At zero, or on the first Home open within three days of
+  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among the
+  titles of its carousel (below), with the countdown under the name. At zero, or on the first Home open within three days of
   it, a small burst of confetti plays (`Confetti.svelte`), once per account
   (`event_seen`), never under reduced motion. Two days after the event is
   over the worker deletes it; its badge goes with it unless someone holds it
@@ -1051,11 +1065,35 @@ part you are about to touch; change it when the code changes.
   (`current()` in `lib/settings.svelte.ts`): the menu's place that held
   Airing or the Diary becomes Activity's, a tab or landing page goes where
   its page went, and hiding either hides nothing.
-- **Home ticks the next episode** (`ContinueCard`'s tick, `menus::nextEntry`,
-  the same action as the title page's), and beside Continue watching on a
-  screen 1100 px and wider stands Coming up, read from `this_week`, which
-  then takes This week's place. A card says how many are left and when it
-  was last watched. Library cards say what is new (`LibraryItem.new_episodes`,
+- **Home is one moving thing and quiet rows** (the owner's design,
+  2026-12-29: no frames, counts or helper buttons; only the hero moves).
+  The hero (`HomeCarousel.svelte`) is a slow strip of up to eight titles, one
+  of each kind in turn (`home-slides.ts`: events, what you are watching, what
+  airs this week, recommendations, trending): posters, with the backdrop of
+  the one in the middle behind them, drawn on one WebGL canvas
+  (`carousel-gl.ts`), straight and on one line, never bent (the owner's
+  call), where `carousel.ts` puts them, pure and tested. Without WebGL2, or once the browser takes it away, the same cards
+  are plain images (`flat`). The canvas is set up once per hero (`run`): one
+  whose context was let go cannot start again. Only the title in the middle
+  can be reached; the rest are `inert`. The strip stops for the pointer, the
+  keyboard, Pause and reduced motion. `HomeFeed` draws the rows with
+  `HomeCard`: each row's name is the link to its page.
+- **Opening the site on Home plays the opening** (`opening.svelte.ts`, about
+  2.75 s; `data-opening` on `<html>`): the covers rise in an arch round the
+  name, which then travels to the bar. Never on another page, never for a
+  visitor, never under reduced motion, and it gives up after 3.5 s without
+  Home's answer.
+- **Home's rows stand in the order someone puts them** (`HomeOrder.svelte`,
+  in Settings → Home and behind Edit Home at Home's foot). `HOME_LAYOUT` is
+  the order it comes in: Up next, Coming up, Collections, then the rest.
+  On a computer a row with few titles shares its line with the next, cards
+  grow a little to fill what is left, and Activity never stands alone while
+  a row follows it (`lib/home-rows.ts`, pure and tested). Accounts
+  from before the shelves had them put on top without asking; that exact
+  order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
+- **Home ticks the next episode** (`HomeCard`'s tick, `menus::nextEntry`,
+  the same action as the title page's), and the hero's Watched is the same.
+  Library cards say what is new (`LibraryItem.new_episodes`,
   released in the last seven days and unwatched, `ItemFacts.fresh`) and
   what is next (`next_episode`, after the furthest watched); the New chip
   is `narrow`'s `fresh`, counted like a status.
@@ -1098,10 +1136,10 @@ part you are about to touch; change it when the code changes.
   install (Firefox on a computer). Dismissed is for good, on that browser;
   Settings → Connections (`InstallApp`) opens it whenever asked.
 - **Every event can be hidden at once** (`app_setting` `events_hidden`,
-  `/api/events-hidden`): Settings → Home or an event hero's menu. Home then
+  `/api/events-hidden`): Settings → Home or the menu on an event in Home's hero. Home then
   has no event and no event reminder is sent; the Events page still lists
   them, under a note that they are hidden, with a button to show them.
-- **Shelves have one place on Home**, the Your shelves row. A shelf used to be
+- **Shelves have one place on Home**, the Collections row. A shelf used to be
   able to add a row of its own, which showed it twice; saved layouts lose those
   rows as they load (`introduceRows`).
 - **Shelves are a bookcase** (`shelves::bookcase`, `lib/books.ts`,
@@ -1155,7 +1193,7 @@ part you are about to touch; change it when the code changes.
   over spines, Figma of 2026-12-20). The Shelves page is a row per shelf on
   a computer (its name, facts and a bar of how much is seen on the left, its
   covers standing face out on a ledge) and a card per shelf on a phone,
-  which is also Home's Your shelves card. The next title to see wears a NEXT
+  (Home's Collections draws a fan of three covers). The next title to see wears a NEXT
   tag, seen ones are dimmed with a check, and what does not fit is a "+N"
   tile. `tallyOf`, `nextOnShelf` and `shelfNote` in `books.ts` work those
   out from the bookcase's answer; seen is the server's word
@@ -1167,8 +1205,16 @@ part you are about to touch; change it when the code changes.
   covers, six to a ledge, on the right. A phone has the same in one column,
   three covers to a ledge. Seen is the title page's own action (`seenIt` for
   a film, `nextEntry` for a show in progress or something read), so its Undo
-  is the same. The List view is the plank of spines from before.
-  `?view=list` and `?unseen=1` live in the address beside the sort.
+  is the same. A shelf holds anything (the owner's pick of 2026-12-28): films,
+  shows, anime, manga, books and comics together, books and comics drawn as
+  books, each with its name, kind and place under the ledge
+  (`lib/shelf-words.ts`). Where kinds are mixed, chips narrow to one of them
+  (`?kind=`, `partOf` in `books.ts`; the server says which titles are anime,
+  `shelves::anime`) and the order is a `Select`. Add titles (`AddTitles`,
+  `?add=1`) searches everything at once. Time to watch counts films and shows
+  only; what is read is counted in titles. The List view (`ShelfList`) is the
+  owner's own words: name, year and length, no cover, no ledge, nothing over
+  it. `?view=list` and `?unseen=1` live in the address beside the sort.
 - **A phone has five tabs** (`+layout.svelte`, `lib/settings.svelte.ts`):
   Home, Search, Library, Calendar and You. You is a menu over the page
   (`.you`, `role="menu"`): the profile, then Activity, Stats, People, Rate
@@ -1238,8 +1284,7 @@ part you are about to touch; change it when the code changes.
   the filters, and Select titles moved into the "…" menu. Search's films,
   shows and anime are rows too (`TitleRow`, with + or the title's menu at
   the end), three to a part in All with "See all N" (`ROW_SHOWS`); books,
-  manga and comics keep their covers. Home's Continue watching is a compact
-  row with the tick as a filled square.
+  manga and comics keep their covers.
 - **Before and next** (`PartsStrip.svelte`, `watch-order.ts`'s `partsAround`
   and `partWhen`). Under a title's buttons: the part before it and whether
   it is seen, this one, and the next with its day while that is still to
@@ -1247,6 +1292,26 @@ part you are about to touch; change it when the code changes.
   of the watch order the page already carries, so it costs no request:
   neighbours on the main line for a chain, the thread's nearest in a
   universe, and nothing for a title that stands alone or is an extra.
+- **What made a large library slow** (found on 2026-12-28 on a copy of the
+  live data, with an account of 10,990 titles and 38,072 watches). None of it
+  was the machine: each was work repeated per row that could be done once.
+  Activity counted a day's status changes again for each of them (5.7 s, a day
+  of 12,000 from an import); an undated episode's "is it out" read its whole
+  show (`idx_episode_dated`); a title's merged ids read the whole title table
+  (`idx_title_merged`), which with one round of queries per title meant an
+  export never finished (`transfer/export.rs` now reads each table once and
+  groups by title); Stats looked up a poster for every name in every cast to
+  show ten; a list of twenty search results read every id in the library
+  (`store::library_ids` takes what is wanted). Before adding a query to a
+  list, ask what it does for that account. `ItemFacts::load` and `/api/library`
+  ask side by side (`tokio::try_join!`), which is why the pool holds sixteen
+  connections. `db::connect` reads the file in place (`mmap_size`), and moves
+  rows a thousand at a time (`row_buffer_size`): at sqlx's fifty, half the
+  time of a long list went to two threads waking each other. A library list
+  leaves the synopsis out (`LibraryItem::as_card`).
+- **AniList's "slow down" holds for every call** (`Pace.held`), and people,
+  studios and characters wait one second for it at most (`MORE_WAIT`): the
+  answer says `pending` and the page asks again, as it does for manga.
 - **Administration never reads the database for anyone** (2026-12-24, the
   owners' call): no table browser and no storage breakdown. The breakdown
   asked SQLite's `dbstat`, which walks the whole file: 697 MB on the live
@@ -1256,16 +1321,18 @@ part you are about to touch; change it when the code changes.
   page asks for must not grow with the size of the database.
 - **A busy database is an error, never a sign-out** (`auth::session_user`):
   a session that could not be read used to answer 401.
-- **Pictures are remade one at a time** (`images::remade`). A decoded cover
-  is tens of megabytes, and a search full of comics decoded thirty together
-  and was killed at the container's 320 MB (2026-12-23 and 24).
+- **Pictures are remade one per core at a time, four at most**
+  (`images::remade`). A decoded cover is tens of megabytes, and a search full
+  of comics decoded thirty together and was killed at the container's 320 MB
+  (2026-12-23 and 24).
 - **The image tells glibc to keep two arenas** (`Dockerfile`,
   `MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`). The kills went on after
   that (2026-12-25 and twice on 26): the process held 600 MB, 270 in memory
   and 330 in swap, in eighteen 64 MB arenas, with a heap of 12 MB. glibc
   gives each thread an arena, up to eight a core, and Frog's threads come
   and go, so each left one part full. Near the limit every query read from
-  disk: one day of Airing took 3 s, 13 ms on a laptop. When the site is slow
+  disk: one day of Airing took 3 s, 13 ms on a laptop. The setting stays on
+  the Ampere: what Frog does not hold, the system keeps the database in. When the site is slow
   on the server, look first at `docker stats` and
   `dmesg -T | grep -i oom` there, then at the code.
 - **A visitor's front page and Airing are kept five minutes**
@@ -1301,6 +1368,19 @@ part you are about to touch; change it when the code changes.
   in 1.12: `moveTheme` sends them to Glass and Glass Light. Poster light
   (Settings → Appearance) sets `--room` on the body from a title's palette
   while its page is open.
+- **The first frame wears the theme** (`app.html`'s first script,
+  `rememberLook` in `lib/settings.svelte.ts`). Every page drew its waiting
+  mark dark, whatever theme was chosen. The look is kept on the browser
+  (`frog.look`: theme, tone, page colour and the properties a first frame
+  shows) and put on before anything draws; the script stands above
+  `%sveltekit.head%`, whose own policy would refuse it. The tone outlives a
+  sign-out, and a visitor changes it with the switch at the top right
+  (`ToneSwitch`: the front page, sign in, sign up). A new account starts from
+  a tone picked there (`frog.look.picked`), never from what the account before
+  it left. Words over a picture take
+  the theme's own colour, so a light theme's shade is heavier than a dark
+  one's: dark words need more behind them (`.hero-text::before` on a
+  title's page, under `:root[data-tone='light']`). Look at a new picture's words on Glass Light.
 - **The library filter matches `title.search_name`**, the name and original
   name with case and accents folded out (`text::fold`), against the typed
   term folded the same way. SQL cannot fold accents, so `upsert_title`
@@ -1341,10 +1421,13 @@ part you are about to touch; change it when the code changes.
   hundred to a request). Saved settings from before carry `defaultStatus`
   over only when it was not the Watchlist (`current()` in
   `lib/settings.svelte.ts`).
-- **An Activity card** (`ActivityCard.svelte`, `lib/activity.ts`) stands on
-  the title's backdrop (a book's or manga's blurred cover when it has none)
-  under a shade dark in every theme, so its words are always light; how much
-  was watched is a figure beside the name (`activityAmount`). A day that
+- **Activity tells a manga in the order it was read** (`activity::steps`):
+  a day of one manga or comic is up to four cards, the chapters up to a
+  volume's end, the volumes finished, the chapters after them, and the
+  whole completed. A volume alone hid whatever was read after it.
+- **An Activity row** (`ActivityCard.svelte`, `lib/activity.ts`) is words on
+  the page's own panel with the cover at its end; Home's is one line with
+  no cover. A day that
   holds a season's last listed episode, not a rewatch, says "completed
   season N of …" (`Summary.finished_season`), unless TMDB says a later
   episode of that season is still to air (`next_air_season`,
@@ -1785,7 +1868,8 @@ part you are about to touch; change it when the code changes.
   any left (`fill_missing_episodes`, 25 a tick). Without them a show has no next
   episode, and its total is only TMDB's count.
 - **Lists of titles are built from one reading** (`store::ItemFacts`): six
-  queries for the whole account, then `item` per title. One of them is who
+  queries for the whole account, or for the titles a short list shows
+  (`load_for`), then `item` per title. One of them is who
   each title was watched with (`watch_with` and `watching_with`), which only
   the owner's `LibraryItem` carries; `SharedItem` leaves it out. Library and shelves go
   through `build_items`; Home loads it once and shares it across its rows. On
@@ -1992,6 +2076,25 @@ part you are about to touch; change it when the code changes.
   it the other records of that name by the same author. A name Hardcover
   knows nothing of still goes to Open Library; one whose answers were all
   comics or manga answers none.
+- **A work AniList has is AniList's** (`anilist/theirs.rs`, the owner's rule
+  of 2026-12-28). Hardcover filed Monster: Perfect Edition as a comic and
+  Another MONSTER as a plain book, so each stood in Frog twice. `behind`
+  (pure) says which AniList entry another source's work is: one of
+  AniList's names or synonyms is the work's, printing words aside, and one
+  maker's name word is shared, translators and letterers not counting.
+  `find` asks AniList six names a call and keeps the answer a week
+  (`hardcover:anilists:`). Comics leaves out what is a manga
+  (`comics::without_manga`; Metron's only under a manga's name, since its
+  lists name no makers), Books a manga's novels AniList has
+  (`browse::without_anilists`), opening either leads to AniList's title
+  (`catalog::ensure_hardcover`, `ensure_comic`), and the "manga volumes"
+  job joins those kept from before (`volumes::gather_doubles`). Only what
+  may be one is asked about: by its genres (`forms::may_be_anilists`), or
+  because its author made a manga Frog keeps. A novel AniList lacks stays a
+  book. AniList ties Berserk's novel to it only as CHARACTER, which
+  `written_beside` lets through for a novel named for the manga. In a book
+  search AniList's card takes the place and rank of the book it is, or
+  "another monster" lost both: AniList names it "Mou Hitotsu no MONSTER".
 - **A manga lists its volumes, each with its own cover** (`volumes.rs`,
   `/api/t/{id}/volumes`). AniList counts a manga's volumes and has one
   cover for all of them; Hardcover keeps each volume as a book in a
@@ -2007,20 +2110,66 @@ part you are about to touch; change it when the code changes.
   Miura and Hardcover Kentaro Miura. "Berserk of Gluttony" starts with
   Berserk and is another work; four series are called "Invincible". The
   chosen series' books come in one call (`hardcover::series_sets`), and
-  each place keeps one (`hardcover::one_per_place`): Berserk's first place
+  each place keeps one (`places::one_per_place`): Berserk's first place
   holds volume 1 (798 readers), the Deluxe Edition's first book, which is
   volumes 1 to 3 (266), and two German omnibuses, so an entry that is
   that place alone stands before one that spans several (Hardcover's
   `compilation` on the entry, or `details` such as "1-3"), then the most
-  read with a cover. Both answers are kept a week (`hardcover:named:`,
-  `hardcover:sets:`). The page never waits: the lookup is a task of its
+  read with a cover. Before any of that an English book goes first and one
+  named for another printing or another volume last (`places::strays`):
+  the most read book at Monster's fifth place is the Perfect Edition's
+  third. A place with no cover is still listed, by its name; gaps are filled
+  up to AniList's count when at least half the volumes are there
+  (`volumes::filled`); a printing nobody published in English is not listed
+  (`out_by`), nor a volume before its day. The other printings also come
+  from everything by the same maker (`hardcover::series_beside`), since a
+  search for "Monster" never reached the Perfect Edition. All 307 manga and
+  novels kept on the live site were gone through on 2026-12-28, and what
+  went wrong became rules for every title. A series may go by any of
+  AniList's names, two at once, or its own script (`volumes::fits`:
+  Maid-sama's English volumes are "会長はメイド様! [Kaichou wa Maid Sama!]").
+  A novel and its manga share a name and an author, so a series is told by
+  its volumes (`forms::series_told`): the Accel World manga listed the
+  novels. Of several series of one manga the one with most in English
+  stands and takes what only the others have (`best_of`). A series far
+  longer than the manga is its parent's (`as_long`: Tokyo Ghoul for
+  _Tokyo Ghoul: Jack_), and the name before a subtitle is tried only when
+  AniList has no other work by it (`another_has`). A maker under a pen name
+  is trusted for a name of three words or more (`pen_name`: Buronson), before
+  the romaji is tried, which finds a French edition. A series that counts as
+  many books as AniList does is the manga's own (`by_count`: "Dragon Ball
+  (42 Books)"), and one of its own name in fewer, thicker books is a printing,
+  never filled up to AniList's count (`in_thicker_books`: Fist of the North
+  Star's eighteen of 300 pages). What follows the name and ends in "Edition"
+  is a printing whatever it is called (`a_printing`: Death Note's Black
+  Edition). A manga of one volume leaves its sequels to themselves
+  (`only_its_own`: The Ghost in the Shell). A few volumes from abroad, or one out of the
+  middle, are no row (`own_enough`), and
+  a manga or a light novel of one volume, which is in no series, is looked up
+  as a book (`single`; "Jujutsu Kaisen, Vol. 0" is Jujutsu Kaisen 0). The
+  answers are kept a week (`hardcover:named:`, `hardcover:sets:`). The page never waits: the lookup is a task of its
   own, the request waits 1.5 s and otherwise answers `pending`, as
   adaptations do. A book's `cover` is a picture path like a Hardcover
   book's `poster_path` (`img(cover)`), and it opens at
-  `/title/hardcover/{hardcover_id}`. Hardcover's series do not say their
-  language, so a translated printing named like an English one lists too
-  (the German Berserk Master Edition). `cargo run --example hardcover_check
-  -- volumes 30002` prints Berserk's.
+  `/title/hardcover/{hardcover_id}`. `cargo run --example hardcover_check
+-- volumes 30002` prints Berserk's.
+- **A cover moves with its reader** (`volumes/covers.rs`, `volume_cover`; the
+  owner's pick of 2026-12-28). A manga or a comic shows the cover of the
+  volume its reader is on, in the printing they follow, wherever that is
+  their own library: Home, the Library, shelves, its page. Every volume's
+  cover is kept once for everyone as its volumes are looked up, and which one
+  is a reader's is worked out as a list is read, so a tick, a sync and a
+  change of printing move it by themselves. Their profile shows it to others
+  too; a title's page shows a visitor its own cover. The worker looks kept
+  titles up again every fourteen days (`volumes::read_ahead`).
+- **Another printing moves by chapters too** (`volumes/holds.rs`). Wikipedia
+  says which chapters the plain volumes hold and seldom which a deluxe or a
+  perfect edition does, so a printing's books are read by the volumes in
+  them: what each says ("1-3", "Collects volumes 4-6"), a count in its name
+  ("3-in-1"), else by size, when its books share the manga's volumes out
+  evenly and are as much thicker (`by_thickness`). Monster's nine perfect
+  volumes hold two each, so AniList at chapter 50 is volume 3. A printing
+  nothing says that of is ticked by hand.
 - **Volumes tick, and finish the manga** (`volumes.rs`, `wikipedia/`,
   `VolumeShelves.svelte`, `ReadCard.svelte`, `PUT /api/t/{id}/volume`).
   Someone without AniList reads a manga here by its volumes. A press puts
@@ -2322,5 +2471,7 @@ part you are about to touch; change it when the code changes.
 - **Moving Netflix shows left On hold.** A show an import left On hold with
   nothing ticked stays On hold: paused is the person's word everywhere in
   Frog, and nothing changes it behind their back. Decided 2026-11-06.
-- **Oracle Pay As You Go.** Always Free only, whatever the console suggests
-  when A1 capacity runs out.
+- **Paying Oracle.** The account is Pay As You Go since 2026-12-28, which is
+  what got the Ampere, and everything on it stays inside the free allowance:
+  a quota refuses more and a budget warns. Never enlarge the machine or add
+  a second A1.

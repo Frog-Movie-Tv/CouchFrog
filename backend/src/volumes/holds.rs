@@ -5,8 +5,10 @@
 //! their name ("Includes Vols. 4, 5 & 6") or description ("Collects Berserk
 //! volumes 7-9"), and a printing's name may say how many each holds
 //! ("3-in-1", VIZBIG). A reader's ticks rest on this, so a book counts only
-//! when one of those says so and nothing contradicts it. Nothing is worked
-//! out from averages: *Fruits Basket Collector's Edition* never says what its
+//! when one of those says so and nothing contradicts it. A printing that is
+//! all there says it by its size as well: nine books for eighteen volumes,
+//! each twice as thick as a volume, hold two each (`by_thickness`: *Monster:
+//! Perfect Edition*). Nothing is worked out from averages: *Fruits Basket Collector's Edition* never says what its
 //! twelve books hold, and gets no ticks.
 
 use crate::text;
@@ -28,6 +30,7 @@ pub struct Said {
     /// Hardcover's `details`, which spans places for a book that covers
     /// several of its series ("27-28").
     pub details: String,
+    pub pages: Option<i64>,
 }
 
 /// Digits at the start of `text`, and what follows them.
@@ -173,15 +176,44 @@ pub fn plain(books: &[Said], manga: &[String], total: i64) -> Vec<Option<Range>>
         .collect()
 }
 
+/// How many pages a book of a set has, the middle one of those that say; not
+/// when most say nothing. Pure.
+pub fn pages(books: &[Said]) -> Option<i64> {
+    let mut known: Vec<i64> = books.iter().filter_map(|b| b.pages).collect();
+    known.sort_unstable();
+    (known.len() * 2 > books.len()).then(|| known[known.len() / 2])
+}
+
+/// How many volumes each book of a finished printing holds, by its size: its
+/// books are all there, share the manga's volumes out evenly, and are as
+/// much thicker than one of them (`thick`, in pages). Either alone proves
+/// little: six books of a nine-book printing would share eighteen volumes by
+/// three. Pure.
+fn by_thickness(books: &[Said], total: i64, thick: Option<i64>) -> Option<i64> {
+    let count = books.len() as i64;
+    let in_order = books
+        .iter()
+        .zip(1..)
+        .all(|(book, place)| book.place == Some(place));
+    if count < 2 || !in_order || total % count != 0 {
+        return None;
+    }
+    let each = total / count;
+    let times = pages(books)? as f64 / thick? as f64;
+    let near = (each as f64 * 0.8)..=(each as f64 * 1.3);
+    ((2..=HOLDS_MOST).contains(&each) && near.contains(&times)).then_some(each)
+}
+
 /// The volumes each book of another printing holds, among the `total` that
-/// are known; `whole` when that is all of them. A book nothing tells of is
-/// `None`.
+/// are known; `whole` when that is all of them, `thick` how many pages one
+/// of them has. A book nothing tells of is `None`.
 pub fn printing(
     set: &str,
     books: &[Said],
     manga: &[String],
     total: i64,
     whole: bool,
+    thick: Option<i64>,
 ) -> Vec<Option<Range>> {
     let says: Vec<Option<Range>> = books
         .iter()
@@ -201,7 +233,8 @@ pub fn printing(
                     .count()
                     >= 2
             })
-        });
+        })
+        .or_else(|| by_thickness(books, total, thick.filter(|_| whole)));
     // *Dragon Ball VIZBIG* starts its numbers over at its sixth book, and
     // the one before holds four volumes: from there only what is said counts.
     let starts_over = books.iter().any(|b| {
@@ -305,6 +338,7 @@ mod tests {
             name: name.into(),
             description: description.into(),
             details: place.to_string(),
+            pages: None,
         }
     }
 
@@ -335,14 +369,14 @@ mod tests {
         let name = |n: i64| format!("Vagabond (Omnibus), Vol. {n}");
         let mut books: Vec<Said> = (1..=11).map(|n| book(n, &name(n), "")).collect();
         books.push(book(12, "Vagabond (VIZBIG Edition), Vol. 12", ""));
-        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 37, false);
+        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 37, false, None);
         assert_eq!(held[0], Some((1, 3)));
         assert_eq!(held[11], Some((34, 36)));
         // Not known yet how far a volume past the list reaches.
-        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 35, false);
+        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 35, false, None);
         assert_eq!(held[11], None);
         // A manga that is over: its last book holds what is left.
-        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 35, true);
+        let held = printing("Vagabond Omnibus", &books, &of("Vagabond"), 35, true, None);
         assert_eq!(held[11], Some((34, 35)));
     }
 
@@ -366,7 +400,14 @@ mod tests {
                 "Collects Berserk volumes 10-12.",
             ),
         ];
-        let held = printing("Berserk Deluxe Edition", &books, &of("Berserk"), 42, false);
+        let held = printing(
+            "Berserk Deluxe Edition",
+            &books,
+            &of("Berserk"),
+            42,
+            false,
+            None,
+        );
         assert_eq!(held[0], Some((1, 3)));
         assert_eq!(held[3], Some((10, 12)));
         // One book's word is not a rule for the others.
@@ -376,6 +417,7 @@ mod tests {
             &of("Berserk"),
             42,
             false,
+            None,
         );
         assert_eq!(held, [None, None, Some((7, 9))]);
     }
@@ -397,8 +439,34 @@ mod tests {
             &of("Fruits Basket"),
             23,
             true,
+            None,
         );
         assert!(held.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn a_finished_printing_twice_as_thick_holds_two_each() {
+        let of_pages = |count: i64, pages: i64| -> Vec<Said> {
+            (1..=count)
+                .map(|n| Said {
+                    pages: Some(pages),
+                    ..book(n, &format!("Monster: Perfect Edition, Vol. {n}"), "")
+                })
+                .collect()
+        };
+        let held = |books: &[Said], whole: bool, thick: Option<i64>| {
+            let set = "Monster: Perfect Edition";
+            printing(set, books, &of("Monster"), 18, whole, thick)
+        };
+        let all = held(&of_pages(9, 420), true, Some(208));
+        assert_eq!((all[0], all[8]), (Some((1, 2)), Some((17, 18))));
+        let nothing = |held: Vec<Option<Range>>| held.iter().all(Option::is_none);
+        // Six of the nine are out: they share the volumes evenly as well.
+        assert!(nothing(held(&of_pages(6, 420), true, Some(208))));
+        // More volumes are coming, or nobody says how thick they are.
+        assert!(nothing(held(&of_pages(9, 420), false, Some(208))));
+        assert!(nothing(held(&of_pages(9, 420), true, None)));
+        assert!(nothing(held(&of_pages(8, 420), true, Some(208))));
     }
 
     #[test]
@@ -408,7 +476,7 @@ mod tests {
             book(5, "20th Century Boys: Édition Deluxe, Tome 05", ""),
         ];
         let set = "20th Century Boys (2-in-1 Omnibus)";
-        let held = printing(set, &books, &of("20th Century Boys"), 22, true);
+        let held = printing(set, &books, &of("20th Century Boys"), 22, true, None);
         assert_eq!(held, [None, None]);
         // Hardcover's second Skip Beat! says 3 to 5; its neighbours leave 4
         // to 6 for it.
@@ -425,7 +493,7 @@ mod tests {
             name(3, "7, 8 & 9"),
         ];
         let set = "Skip·Beat!, (3-in-1 Edition)";
-        let held = printing(set, &books, &of("Skip Beat!"), 48, false);
+        let held = printing(set, &books, &of("Skip Beat!"), 48, false, None);
         assert_eq!(held, [Some((1, 3)), Some((4, 6)), Some((7, 9))]);
     }
 
@@ -457,7 +525,7 @@ mod tests {
             ),
         ];
         let set = "Dragon Ball VIZBIG Edition";
-        let held = printing(set, &books, &of("Dragon Ball"), 42, true);
+        let held = printing(set, &books, &of("Dragon Ball"), 42, true, None);
         assert_eq!(held[2], Some((7, 9)));
         assert_eq!(held[3], Some((10, 12)));
         assert_eq!(held[4..], [None, None, None]);

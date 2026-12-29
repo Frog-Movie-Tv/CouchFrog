@@ -4,15 +4,17 @@
 		done?: number;
 		/** A smart shelf: a slow glint runs along its edge. */
 		sheen?: boolean;
+		/** A board with a front edge, for the shelf's own page. */
+		thick?: boolean;
 	}
 
-	let { done = 0, sheen = false }: Props = $props();
+	let { done = 0, sheen = false, thick = false }: Props = $props();
 </script>
 
 <!-- The floating ledge every shelf stands on, the Shelves page's and the
      Bookshelf's: a hairline with a faint floor under it, its progress and
      glint in the shelf's colour (`--glow`, else the accent). -->
-<div class="ledge" class:sheen style:--done={done} aria-hidden="true"></div>
+<div class="ledge" class:sheen class:thick style:--done={done} aria-hidden="true"></div>
 
 <style>
 	/* A hairline the covers stand on, with a quiet floor of light under it:
@@ -28,6 +30,14 @@
 			transparent
 		);
 		border-radius: 0 0 var(--pop-radius) var(--pop-radius);
+	}
+
+	.thick {
+		margin: 0;
+		border: 1px solid var(--line-strong);
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--text) 13%, var(--bg));
+		box-shadow: var(--shadow-1);
 	}
 
 	/* How much is seen, along the line itself. */

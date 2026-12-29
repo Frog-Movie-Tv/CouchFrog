@@ -40,7 +40,9 @@ pub const BOOKS_ONLY: &str = "book_category_id:!=[4,10]";
 /// plain books and their series' other volumes as graphic novels.
 pub const DRAWN_ONLY: &str = "book_category_id:=[4,10]";
 
-/// Hardcover's category for a graphic novel, and for a light novel.
+/// Hardcover's category for a plain book, for a graphic novel, and for a
+/// light novel.
+const BOOK: i64 = 1;
 pub const GRAPHIC_NOVEL: i64 = 4;
 const LIGHT_NOVEL: i64 = 10;
 
@@ -189,6 +191,132 @@ const PRINTINGS: [&str; 9] = [
     "2 in 1",
 ];
 
+/// How a volume of a series is told, by pictures or by words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Told {
+    Drawn,
+    Written,
+}
+
+/// What one volume says of how it is told: its category, else its name
+/// ("Accel World, Vol. 1 (light novel)"), else a light novel's genre.
+fn volume_told(book: &Value) -> Option<Told> {
+    let words = text::words(book["title"].as_str().unwrap_or(""));
+    if words.windows(2).any(|w| w[0] == "light" && w[1] == "novel") {
+        return Some(Told::Written);
+    }
+    match book["book_category_id"].as_i64() {
+        Some(GRAPHIC_NOVEL) => Some(Told::Drawn),
+        Some(LIGHT_NOVEL) => Some(Told::Written),
+        _ => genres_of(book)
+            .iter()
+            .any(|g| g.contains("light novel"))
+            .then_some(Told::Written),
+    }
+}
+
+/// A book's genres, in small letters.
+fn genres_of(book: &Value) -> Vec<String> {
+    book["cached_tags"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["tag"].as_str())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Whether a volume credits an illustrator beside its author, as a light
+/// novel does and a manga may.
+fn illustrated(book: &Value) -> bool {
+    book["cached_contributors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c["contribution"].as_str())
+        .any(|role| role.eq_ignore_ascii_case("illustrator"))
+}
+
+/// How a series is told (`SERIES_SETS`' answer), from its volumes: a light
+/// novel and the manga drawn from it share a name and an author. A third of
+/// them saying so is enough, since most of Hardcover's volumes say nothing;
+/// a comics genre alone, which readers give light novels as well, decides
+/// only where no volume says it is written. Pure.
+pub fn series_told(series: &Value) -> Option<Told> {
+    let books: Vec<&Value> = series["books"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| &e["book"])
+        .collect();
+    let count = |told: Told| {
+        books
+            .iter()
+            .filter(|b| volume_told(b) == Some(told))
+            .count()
+    };
+    let (drawn, written) = (count(Told::Drawn), count(Told::Written));
+    if written > drawn && written * 3 >= books.len() {
+        return Some(Told::Written);
+    }
+    let comics = books
+        .iter()
+        .filter(|b| {
+            genres_of(b)
+                .iter()
+                .any(|g| ["manga", "comic", "graphic"].iter().any(|w| g.contains(w)))
+        })
+        .count();
+    (drawn > written || (written == 0 && comics > 0 && comics * 2 >= books.len()))
+        .then_some(Told::Drawn)
+}
+
+/// Whether a series told as drawn may be a novel's: no volume is filed as a
+/// comic, only its readers' genres say so, and a third of them credit an
+/// illustrator. Killing Slimes' novels are under Comics. Pure.
+fn may_be_written(series: &Value) -> bool {
+    let books: Vec<&Value> = series["books"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| &e["book"])
+        .collect();
+    let pictures = books.iter().filter(|b| illustrated(b)).count();
+    pictures * 3 >= books.len() && !books.iter().any(|b| volume_told(b) == Some(Told::Drawn))
+}
+
+/// Whether an entry of a manga's series is a book of words beside it: filed
+/// as a plain book, before the first volume or between two, where the volumes
+/// are filed as comics. Death Note's place 0 is a novel of the film.
+fn beside_it(entry: &Value) -> bool {
+    entry["book"]["book_category_id"].as_i64() == Some(BOOK)
+        && entry["position"]
+            .as_f64()
+            .is_some_and(|p| p < 1.0 || p.fract() != 0.0)
+}
+
+/// Series without those told the other way than `told`, and the ones that
+/// stay without any volume that says it is. Pure.
+pub fn told_as(data: &Value, told: Told) -> Value {
+    let mut data = data.clone();
+    if let Some(series) = data["series"].as_array_mut() {
+        series.retain(|s| {
+            series_told(s).is_none_or(|t| t == told) || (told == Told::Written && may_be_written(s))
+        });
+        for books in series.iter_mut().filter_map(|s| s["books"].as_array_mut()) {
+            books.retain(|e| volume_told(&e["book"]).is_none_or(|t| t == told));
+            let comics = books
+                .iter()
+                .filter(|e| e["book"]["book_category_id"].as_i64() == Some(GRAPHIC_NOVEL))
+                .count();
+            if told == Told::Drawn && comics * 2 > books.len() {
+                books.retain(|e| !beside_it(e));
+            }
+        }
+    }
+    data
+}
+
 /// Whether a hit is a novel, whatever its genres say: its name says so
 /// ("All You Need Is Kill (Novel)"), or it credits whoever thought of the
 /// story apart from its author and nobody who drew it (*One Piece: Ace's
@@ -309,6 +437,19 @@ pub fn graphic_novel(hit: &Hit<'_>) -> bool {
         && !hit.names.first().is_some_and(|n| issue_named(n))
 }
 
+/// Whether a book may be one AniList has: a light novel by its category, or
+/// one its readers file with manga or comics, as they do a manga's novels.
+pub fn may_be_anilists(category: Option<i64>, subjects: &[String]) -> bool {
+    category == Some(LIGHT_NOVEL)
+        || subjects.iter().any(|s| {
+            let words = text::words(s);
+            words
+                .iter()
+                .any(|w| MANGA_WORDS.contains(&w.as_str()) || w == "comics" || w == "japan")
+                || light_novel(&words)
+        })
+}
+
 /// Whether a search document is a manga's volume.
 pub fn is_manga(doc: &Value) -> bool {
     kind(&hit(doc)) == Kind::Manga
@@ -327,6 +468,52 @@ pub fn is_book(doc: &Value) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_light_novels_volumes_are_told_from_the_mangas() {
+        use serde_json::json;
+        let volume = |title: &str, category: i64, genre: &str| {
+            json!({ "book": { "title": title, "book_category_id": category,
+                "cached_tags": [{ "tag": genre }] } })
+        };
+        let series = |books: Vec<serde_json::Value>| json!({ "id": 1, "books": books });
+        // Accel World's novels carry the manga's genre and no category.
+        let novels = series(vec![
+            volume("Accel World, Vol. 1 (light novel)", 1, "Manga"),
+            volume("Accel World, Vol. 2", 1, "Manga"),
+        ]);
+        assert_eq!(series_told(&novels), Some(Told::Written));
+        let manga = series(vec![volume("Berserk, Vol. 1", 4, "Fantasy")]);
+        assert_eq!(series_told(&manga), Some(Told::Drawn));
+        let by_genre = series(vec![volume("Maid-sama!, Vol. 1", 1, "Manga")]);
+        assert_eq!(series_told(&by_genre), Some(Told::Drawn));
+        assert_eq!(series_told(&series(vec![volume("X", 1, "Fantasy")])), None);
+        // A novel beside a manga's volumes, and a chapter drawn beside them.
+        let beside = json!({ "series": [{ "id": 1, "books": [
+            { "position": 0, "book": { "title": "L, Change the WorLd", "book_category_id": 1 } },
+            { "position": 0.1, "book": { "title": "Vol. 0", "book_category_id": 4 } },
+            { "position": 1, "book": { "title": "Vol. 1", "book_category_id": 4 } },
+            { "position": 2, "book": { "title": "Vol. 2", "book_category_id": 1 } },
+            { "position": 3, "book": { "title": "Vol. 3", "book_category_id": 4 } },
+        ] }] });
+        let left = told_as(&beside, Told::Drawn);
+        assert_eq!(left["series"][0]["books"].as_array().unwrap().len(), 4);
+        // An author and an illustrator, whatever its readers call it.
+        let mut slimes = volume("Killing Slimes, Vol. 1", 1, "Comics & Graphic Novels");
+        slimes["book"]["cached_contributors"] =
+            json!([{ "contribution": "Author" }, { "contribution": "Illustrator" }]);
+        let slimes = json!({ "series": [series(vec![slimes])] });
+        for told in [Told::Drawn, Told::Written] {
+            assert_eq!(
+                told_as(&slimes, told)["series"].as_array().unwrap().len(),
+                1
+            );
+        }
+
+        let both = json!({ "series": [novels, manga] });
+        let told = |t| told_as(&both, t)["series"].as_array().unwrap().len();
+        assert_eq!((told(Told::Drawn), told(Told::Written)), (1, 1));
+    }
+
     #[test]
     fn a_novel_filed_as_a_graphic_novel_is_a_book() {
         let doc = |genre: &str, audiobook: bool, role: &str, series: Vec<&str>| {

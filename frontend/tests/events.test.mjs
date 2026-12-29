@@ -1,5 +1,5 @@
-// The words and numbers of an event: the countdown, the lines, how Home turns
-// through them and whether the confetti plays. Run with `npm test`.
+// The words and numbers of an event: the countdown, the lines and
+// whether the confetti plays. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -8,8 +8,7 @@ import {
 	label,
 	listLine,
 	opening,
-	shouldCelebrate,
-	turn
+	shouldCelebrate
 } from '../src/lib/events.ts';
 
 test('the clock counts down and never below zero', () => {
@@ -58,14 +57,6 @@ test('the confetti plays once, after zero, before the event is over', () => {
 		false,
 		'a film weeks into its run is no opening'
 	);
-});
-
-test('Home turns through its events, round from the last to the first', () => {
-	assert.equal(turn(0, 1, 3), 1);
-	assert.equal(turn(2, 1, 3), 0, 'after the last, the first');
-	assert.equal(turn(0, -1, 3), 2, 'back from the first, the last');
-	assert.equal(turn(5, 1, 3), 0, 'a place past the end, once one went');
-	assert.equal(turn(0, 1, 0), 0);
 });
 
 test('days are counted the way people say them', () => {

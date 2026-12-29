@@ -41,6 +41,9 @@ export function family(font: FontChoice): string {
 	return `'${font.family}', var(--font-display)`;
 }
 
+/** The front page's title for a visitor, as the server writes it in the head. */
+export const FRONT_TITLE = `${brand.name} · ${brand.front}`;
+
 /** "Library · CouchFrog", or the name alone. */
 export function pageTitle(name?: string | null): string {
 	return name ? `${name} · ${NAME}` : NAME;

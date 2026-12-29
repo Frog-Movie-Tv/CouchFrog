@@ -151,18 +151,25 @@ pub fn paced_syncs(synced: &[&Logged], all: &[Logged]) -> HashSet<i64> {
             .or_default()
             .push(w);
     }
+    // Every moment something was recorded, in order, so what came before a
+    // batch is found by searching rather than by reading them all again.
+    let mut moments: Vec<(DateTime<Utc>, i64)> = all
+        .iter()
+        .filter_map(|w| Some((w.logged_at?, w.id)))
+        .collect();
+    moments.sort_unstable();
     let mut out = HashSet::new();
     for batch in batches.values() {
         let ids: HashSet<i64> = batch.iter().map(|w| w.id).collect();
         let Some(moment) = batch.iter().filter_map(|w| w.logged_at).min() else {
             continue;
         };
-        let before = all
+        let end = moments.partition_point(|(at, _)| *at < moment - Duration::seconds(1));
+        let before = moments[..end]
             .iter()
-            .filter(|w| !ids.contains(&w.id))
-            .filter_map(|w| w.logged_at)
-            .filter(|at| *at < moment - Duration::seconds(1))
-            .max();
+            .rev()
+            .find(|(_, id)| !ids.contains(id))
+            .map(|(at, _)| *at);
         let Some(before) = before else {
             continue;
         };

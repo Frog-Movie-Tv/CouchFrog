@@ -1,28 +1,12 @@
 /**
- * Shelves drawn as a bookcase: how thick each title's spine is, how many stand
- * face out, the orders a shelf's titles can be put in, and when a
- * watchlist is done. Pure, so `tests/books.test.mjs` runs it without a browser.
+ * Shelves and the Bookshelf's spines: how thick and tall each spine is, how
+ * many covers stand face out, the orders a shelf's titles can be put in, and
+ * what is said of a whole shelf. Pure, so `tests/books.test.mjs` runs it without a browser.
  */
 import { runtime } from './duration';
 
-/** The thinnest spine, for anything 45 minutes or shorter. */
-export const THIN = 13;
-/** The thickest, for two hundred hours and more. */
+/** The thickest a spine gets. */
 export const THICK = 42;
-const SHORT = 45;
-const LONG = 12000;
-
-/**
- * A spine's width in pixels from the title's whole length. Logarithmic, so a
- * short series still reads thicker than a long film without One Piece taking
- * the shelf; the curve spreads films apart, where most of a shelf sits. A
- * title with no known length stands at a film's width.
- */
-export function spineWidth(minutes: number): number {
-	if (!minutes || minutes <= 0) return 20;
-	const at = Math.log(Math.max(minutes, SHORT) / SHORT) / Math.log(LONG / SHORT);
-	return Math.round(THIN + (THICK - THIN) * Math.min(1, at) ** 0.7);
-}
 
 /** How tall a spine stands, as part of a poster's height. One height per
  *  kind of title, so a shelf of films reads as a set rather than at random,
@@ -75,42 +59,6 @@ export function rowsOf<T>(items: T[], width: (t: T) => number, room: number, gap
 	return rows;
 }
 
-export interface Standing<T> {
-	/** Face out, first in the shelf's order. */
-	faces: T[];
-	/** By their spines, after. */
-	spines: T[];
-	/** What does not fit, lying in a pile. */
-	rest: number;
-}
-
-/**
- * What stands on a shelf `width` pixels wide: up to three-fifths of it face
- * out (never fewer than three), spines in what is left, and the rest counted.
- * `room` is kept free at the end for the pile and the empty spine after it.
- */
-export function stand<T extends { minutes: number }>(
-	books: T[],
-	total: number,
-	width: number,
-	face: number,
-	gap: number,
-	room = 120
-): Standing<T> {
-	const space = Math.max(0, width - room);
-	const fit = Math.max(3, Math.floor((space * 0.6 + gap) / (face + gap)));
-	const faces = books.slice(0, Math.min(books.length, fit));
-	let free = space - faces.length * (face + gap);
-	const spines: T[] = [];
-	for (const book of books.slice(faces.length)) {
-		const w = spineWidth(book.minutes) + 3;
-		if (free < w) break;
-		free -= w;
-		spines.push(book);
-	}
-	return { faces, spines, rest: Math.max(0, total - faces.length - spines.length) };
-}
-
 export type ShelfFilter = 'all' | 'watchlist' | 'manual' | 'smart';
 
 interface ShelfLike {
@@ -158,17 +106,11 @@ export function sortItems<T extends ItemLike>(
 			return oldest ? ya - yb : yb - ya;
 		});
 	if (by === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
-	if (by === 'short') list.sort((a, b) => done(a) - done(b) || left(a) - left(b));
-	if (by === 'long') list.sort((a, b) => done(a) - done(b) || left(b) - left(a));
+	// Something read, or not out yet, has no time to go by: after what has.
+	const last = (i: T) => (done(i) ? 2 : left(i) > 0 ? 0 : 1);
+	if (by === 'short') list.sort((a, b) => last(a) - last(b) || left(a) - left(b));
+	if (by === 'long') list.sort((a, b) => last(a) - last(b) || left(b) - left(a));
 	return list;
-}
-
-/** The day a watchlist is done at `hours` a day, starting today. */
-export function doneBy(minutesLeft: number, hours: number, today: Date): Date {
-	const days = Math.ceil(minutesLeft / (hours * 60));
-	const day = new Date(today);
-	day.setDate(day.getDate() + days);
-	return day;
 }
 
 /** A title standing on a shelf, as far as the Shelves page is told. */
@@ -199,13 +141,14 @@ export function seenOnShelf(book: Stood, thisYear: number): boolean {
 	return !!book.year && Number(book.year) <= thisYear;
 }
 
-/** The first title on a shelf with something left to watch that is out. */
+/** The first title on a shelf that is out and has something left to watch or read. */
 export function nextOnShelf<T extends Stood>(books: T[], thisYear: number): T | null {
-	return books.find((b) => b.left > 0 && (!b.year || Number(b.year) <= thisYear)) ?? null;
+	const open = (b: T) => (watchable(b.kind) ? b.left > 0 : !b.watched);
+	return books.find((b) => open(b) && (!b.year || Number(b.year) <= thisYear)) ?? null;
 }
 
 export interface ShelfTally {
-	/** How many are seen; null when not every title is known, or some are read. */
+	/** How many are finished; null when not every title is known. */
 	seen: number | null;
 	/** How much of the shelf is watched, 0 to 1; null when nothing says. */
 	share: number | null;
@@ -214,7 +157,7 @@ export interface ShelfTally {
 /**
  * What can be said of a whole shelf from the titles the Shelves page is sent:
  * it gets the first 48, so a count of seen titles is only said for a shelf
- * that is all there, and only of films and shows.
+ * that is all there.
  */
 export function tallyOf(
 	books: Stood[],
@@ -222,7 +165,7 @@ export function tallyOf(
 	minutes: { total: number; left: number } | undefined,
 	thisYear: number
 ): ShelfTally {
-	const whole = count > 0 && books.length >= count && books.every((b) => watchable(b.kind));
+	const whole = count > 0 && books.length >= count;
 	const seen = whole ? books.filter((b) => seenOnShelf(b, thisYear)).length : null;
 	const share =
 		seen !== null
@@ -240,7 +183,7 @@ export function timeLeft(minutes: number): string {
 
 /**
  * What a shelf says of itself after its count: how many are left when it is
- * nearly done, how many are seen on a smart shelf (its titles come and go by
+ * nearly done, how many are finished on a smart shelf (its titles come and go by
  * its rules, so hours left say little), else the time left to watch. Empty
  * when the answer holds none of it.
  */
@@ -253,12 +196,12 @@ export function shelfNote(
 	const seen = tally.seen;
 	if (seen !== null) {
 		const unseen = count - seen;
-		if (unseen === 0) return 'all seen';
-		if (unseen <= 3) return `${unseen} left to see`;
-		if (smart && seen > 0) return `${seen} seen`;
+		if (unseen === 0) return 'all finished';
+		if (unseen <= 3) return `${unseen} to go`;
+		if (smart && seen > 0) return `${seen} finished`;
 	}
 	if (minutesLeft > 0) return `${timeLeft(minutesLeft)} left`;
-	return seen ? `${seen} seen` : '';
+	return seen ? `${seen} finished` : '';
 }
 
 /**
@@ -284,4 +227,30 @@ export function titlesOn(shelves: { count: number; books?: { id: number }[] }[])
 		for (const book of books) ids.add(book.id);
 	}
 	return ids.size;
+}
+
+/** The parts a shelf is told apart by, in the order their chips stand. */
+export const SHELF_PARTS = [
+	{ id: 'film', label: 'Films' },
+	{ id: 'show', label: 'Shows' },
+	{ id: 'anime', label: 'Anime' },
+	{ id: 'manga', label: 'Manga' },
+	{ id: 'book', label: 'Books' },
+	{ id: 'comic', label: 'Comics' }
+] as const;
+
+export type ShelfPart = (typeof SHELF_PARTS)[number]['id'];
+
+/** Which part of a mixed shelf a title is in. A light novel stands with
+ *  books, as it does on the Bookshelf. */
+export function partOf(
+	t: { id: number; kind: string; light_novel?: boolean },
+	anime: ReadonlySet<number>
+): ShelfPart {
+	if (t.kind === 'movie' || t.kind === 'tv') {
+		if (anime.has(t.id)) return 'anime';
+		return t.kind === 'movie' ? 'film' : 'show';
+	}
+	if (t.kind === 'comic') return 'comic';
+	return t.kind === 'book' || t.light_novel ? 'book' : 'manga';
 }

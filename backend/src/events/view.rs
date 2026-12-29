@@ -153,22 +153,26 @@ async fn summary(pool: &SqlitePool, v: &Viewer, k: &Known, facts: &ItemFacts) ->
 }
 
 /// The events Home draws: live or just out, switched on, not hidden.
-pub async fn for_home(pool: &SqlitePool, user_id: i64, facts: &ItemFacts) -> AppResult<Vec<Value>> {
+pub async fn for_home(pool: &SqlitePool, user_id: i64) -> AppResult<Vec<Value>> {
     let viewer = Viewer::load(pool, user_id).await?;
     let mut out = Vec::new();
     if viewer.all_hidden {
         return Ok(out);
     }
-    for k in known(pool, false).await? {
-        if viewer.hidden.contains(&k.row.id)
-            || !matches!(
+    let mut shown = known(pool, false).await?;
+    shown.retain(|k| {
+        !viewer.hidden.contains(&k.row.id)
+            && matches!(
                 k.phase_for(viewer.tz, viewer.now),
                 Phase::Live | Phase::Premiered
             )
-        {
-            continue;
-        }
-        out.push(summary(pool, &viewer, &k, facts).await?);
+    });
+    if shown.is_empty() {
+        return Ok(out);
+    }
+    let facts = ItemFacts::load_for(pool, user_id, shown.iter().map(|k| k.title_id)).await?;
+    for k in shown {
+        out.push(summary(pool, &viewer, &k, &facts).await?);
     }
     // The most anticipated first: Home leads with it and turns through the
     // rest. One never listed by TMDB (made by hand) counts as most.
@@ -184,9 +188,18 @@ pub async fn for_home(pool: &SqlitePool, user_id: i64, facts: &ItemFacts) -> App
 /// The Events page: now, scheduled and past, hidden ones marked.
 pub async fn list(pool: &SqlitePool, user_id: i64, admin: bool) -> AppResult<Value> {
     let viewer = Viewer::load(pool, user_id).await?;
-    let facts = ItemFacts::load(pool, user_id).await?;
+    let (found, away) = (
+        known(pool, admin).await?,
+        if admin {
+            taken_away(pool).await?
+        } else {
+            Vec::new()
+        },
+    );
+    let titles = found.iter().chain(&away).map(|k| k.title_id);
+    let facts = ItemFacts::load_for(pool, user_id, titles).await?;
     let mut events = Vec::new();
-    for k in known(pool, admin).await? {
+    for k in found {
         let mut v = summary(pool, &viewer, &k, &facts).await?;
         v["on"] = json!(k.row.on());
         if admin {
@@ -199,7 +212,7 @@ pub async fn list(pool: &SqlitePool, user_id: i64, admin: bool) -> AppResult<Val
     // lasts as long as its toast, and this is how one comes back after.
     let mut removed = Vec::new();
     if admin {
-        for k in taken_away(pool).await? {
+        for k in away {
             removed.push(summary(pool, &viewer, &k, &facts).await?);
         }
         removed.sort_by(|a, b| a["zero"].as_str().cmp(&b["zero"].as_str()));
@@ -225,7 +238,7 @@ async fn badge(pool: &SqlitePool, user_id: i64, slug: &str) -> AppResult<Value> 
 /// One event's own page.
 pub async fn page(pool: &SqlitePool, user_id: i64, k: &Known) -> AppResult<Value> {
     let viewer = Viewer::load(pool, user_id).await?;
-    let facts = ItemFacts::load(pool, user_id).await?;
+    let facts = ItemFacts::load_for(pool, user_id, [k.title_id]).await?;
     let mut v = summary(pool, &viewer, k, &facts).await?;
     v["on"] = json!(k.row.on());
 

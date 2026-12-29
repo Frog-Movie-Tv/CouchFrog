@@ -50,6 +50,7 @@ described in `.env.example`:
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`   | Cloudflare Turnstile on sign-up                                                                        |
 | `FROG_REGION`                              | Which country's release dates and streaming services to show (`BE` by default)                         |
 | `FROG_IMAGE_CACHE_MB`                      | How much room posters and stills may take (512 by default)                                             |
+| `FROG_MEMORY_LIMIT`                        | The most memory the container may take on a server (`deploy/compose.yml`, 320m unless set)            |
 
 `.env` is in `.gitignore` and stays there. Never commit a key.
 

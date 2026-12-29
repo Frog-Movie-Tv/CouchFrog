@@ -301,12 +301,12 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
         .bind(user_id)
         .fetch_all(pool)
         .await?;
-    let reading: Vec<CardRow> =
+    let mut reading: Vec<CardRow> =
         sqlx::query_as(sqlx::AssertSqlSafe(under_way("('manga', 'book', 'comic')")))
             .bind(user_id)
             .fetch_all(pool)
             .await?;
-    let favourites: Vec<CardRow> = sqlx::query_as(
+    let mut favourites: Vec<CardRow> = sqlx::query_as(
         "SELECT t.kind, t.id, t.name, t.poster_path, l.rating
            FROM library_entry l JOIN title t ON t.id = l.title_id
           WHERE l.user_id = ? AND l.favourite = 1
@@ -328,7 +328,13 @@ pub async fn facts(pool: &SqlitePool, user_id: i64, pins_json: &str) -> AppResul
     .fetch_all(pool)
     .await?;
 
-    let pinned = pinned(pool, user_id, pins_json).await?;
+    let mut pinned = pinned(pool, user_id, pins_json).await?;
+    let covers = crate::volumes::covers::on(pool, user_id, None).await?;
+    for row in reading.iter_mut().chain(&mut favourites).chain(&mut pinned) {
+        if let Some(cover) = covers.get(&row.1) {
+            row.3 = Some(cover.clone());
+        }
+    }
 
     let figures = crate::stats::figures(pool, user_id).await?;
     let (chapters, pages): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(

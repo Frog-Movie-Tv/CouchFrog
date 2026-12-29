@@ -480,6 +480,7 @@
 								<a
 									class="item"
 									href={titleHref({ id: item.id, kind: item.kind, tmdb_id: item.tmdb_id })}
+									rel={item.id ? undefined : 'nofollow'}
 									title={more || undefined}
 								>
 									<span class="time" class:tba={!item.air_at}>

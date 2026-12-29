@@ -15,7 +15,7 @@
 		SearchItem,
 		SourceMaterial
 	} from '#lib/types';
-	import { sameTitle, titleHref } from '#lib/titles';
+	import { sameTitle, titleHref, titleRel } from '#lib/titles';
 	import { isLightNovel, STATUS_ICON, statusLabel } from '#lib/types';
 	import {
 		byYear,
@@ -276,7 +276,7 @@
 			{#if mark === 'here'}<span class="eyebrow">You're here</span>
 			{:else if mark === 'next'}<span class="eyebrow">Up next</span>{/if}
 			{#if href}
-				<a class="name" {href} title={e.name}>{e.name}</a>
+				<a class="name" {href} rel={titleRel(href)} title={e.name}>{e.name}</a>
 			{:else}
 				<span class="name" title={e.name}>{e.name}</span>
 			{/if}
@@ -470,7 +470,12 @@
 			<ul>
 				{#each list as l (l.label + l.name + l.line)}
 					<li>
-						<svelte:element this={l.href ? 'a' : 'span'} class="link" href={l.href}>
+						<svelte:element
+							this={l.href ? 'a' : 'span'}
+							class="link"
+							href={l.href}
+							rel={titleRel(l.href)}
+						>
 							{#if l.poster}
 								<img class="art" src={img(l.poster, 'w92')} alt="" loading="lazy" />
 							{:else}

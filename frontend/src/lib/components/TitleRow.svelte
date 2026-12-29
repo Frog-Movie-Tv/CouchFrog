@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { img } from '#lib/api';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
-	import { titleHref, type TitleRef } from '#lib/titles';
+	import { titleHref, type TitleRef, titleRel } from '#lib/titles';
 	import type { HTMLAnchorAttributes, MouseEventHandler } from 'svelte/elements';
 	import type { Kind, Status } from '#lib/types';
 	import { KIND_ICON, statusLabel } from '#lib/types';
@@ -65,7 +65,14 @@
 </script>
 
 <div class="title-row">
-	<a {...rest} class={['link', extra]} href={href ?? undefined} title={name} use:contextMenu={menu}>
+	<a
+		{...rest}
+		class={['link', extra]}
+		href={href ?? undefined}
+		rel={titleRel(href)}
+		title={name}
+		use:contextMenu={menu}
+	>
 		<span class="art">
 			{#if src && !failed}
 				<img

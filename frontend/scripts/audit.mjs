@@ -190,7 +190,6 @@ const ROUTES = [
 	'/admin',
 	'/admin/badges',
 	'/events',
-	'/events/avengers-doomsday',
 	'/title/tv/95396',
 	'/title/movie/157336',
 	'/person/73457'
@@ -235,6 +234,16 @@ const ACTIONS = [
 		press: (page) => page.getByRole('button', { name: 'New badge' }).first()
 	}
 ];
+
+// An event's page: which films have one, and at what address, is the server's
+// to say, once it has read what is in cinemas.
+let event;
+for (let i = 0; i < 40 && !event; i++) {
+	event = (await (await call('GET', '/api/events')).json()).events?.[0];
+	if (!event) await new Promise((r) => setTimeout(r, 1000));
+}
+if (event) ROUTES.push(`/events/${event.slug}`);
+else console.log('no event in cinemas: its page was not opened');
 
 const browser = await chromium.launch();
 

@@ -139,6 +139,10 @@ pub struct SearchItem {
     /// as one made from a manga. Never sent.
     #[serde(default, skip_serializing)]
     pub novel: bool,
+    /// For a book: it may be a manga or a light novel AniList has, by what
+    /// its readers file it as (`forms::may_be_anilists`). Never sent.
+    #[serde(default, skip_serializing)]
+    pub maybe_anilists: bool,
     /// For a book: the series it is part of, and where in each, from Open
     /// Library or Wikidata. "mistborn" answers *The Well of Ascension*,
     /// whose own name does not hold the word.
@@ -237,6 +241,7 @@ impl SearchItem {
             in_library: None,
             left_out: str_at(v, "left_out"),
             novel: v["novel"].as_bool() == Some(true),
+            maybe_anilists: v["manga"].as_bool() == Some(true),
             around: v.get("around").and_then(Value::as_bool) == Some(true),
             series: v
                 .get("series")

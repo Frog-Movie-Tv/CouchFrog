@@ -3,6 +3,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import Icon from './Icon.svelte';
 	import { api } from '#lib/api';
+	import { portal } from '#lib/portal';
 	import { toasts } from '#lib/toast.svelte';
 	import type { Shelf } from '#lib/types';
 
@@ -60,14 +61,17 @@
 
 <svelte:window onkeydown={onKey} />
 
+<!-- Both at the end of the page: drawn inside a title's row of buttons, the
+     row measured itself anew and dropped the button that had opened it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="scrim" transition:fade={{ duration: 120 }} onclick={onclose}></div>
+<div class="scrim" use:portal transition:fade={{ duration: 120 }} onclick={onclose}></div>
 
 <div
 	class="dialog"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="new-shelf-title"
+	use:portal
 	transition:fly={{ y: 16, duration: 180 }}
 >
 	<form onsubmit={create}>
@@ -98,7 +102,8 @@
 			>
 				<span class="dot" aria-hidden="true"></span>
 				<span class="words"
-					><strong>Hand-picked</strong><small>Titles from your library, in your own order</small
+					><strong>Hand-picked</strong><small
+						>Films, shows, books, manga and comics, in your own order</small
 					></span
 				>
 			</button>

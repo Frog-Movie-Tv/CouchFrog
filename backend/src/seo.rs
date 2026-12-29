@@ -15,11 +15,13 @@
 //! Search is open but says `noindex, follow`: its answers are other pages'.
 //! CLAUDE.md's "SEO rules" are what every page's head must hold.
 
+use axum::body::Bytes;
 use axum::http::HeaderMap;
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
 
 use crate::error::AppResult;
+use crate::state::AppState;
 
 /// The pages a visitor may open, as the frontend's `lib/open-pages.ts` has
 /// them. Only these are indexed.
@@ -196,31 +198,16 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
         head.follow = true;
     }
 
-    let mut title_id = path
+    let title_id = path
         .strip_prefix("/t/")
         .and_then(|rest| rest.split('/').next())
         .map(|id| id.parse::<i64>().ok());
-    // A provider's address (`/title/movie/603`) opens Frog's own page, so it
-    // reads as that page, and names it as the one to index.
-    if let Some(rest) = path.strip_prefix("/title/") {
-        let mut parts = rest.split('/');
-        if let (Some(kind), Some(tmdb)) = (parts.next(), parts.next()) {
-            let kind = if kind == "movie" { "movie" } else { "tv" };
-            let found: Option<(i64,)> = sqlx::query_as(
-                "SELECT t.id FROM title_external x JOIN title t ON t.id = x.title_id
-                  WHERE x.provider = 'tmdb' AND x.external_id = ? AND t.kind = ?
-                    AND t.merged_into IS NULL",
-            )
-            .bind(tmdb)
-            .bind(kind)
-            .fetch_optional(pool)
-            .await?;
-            match found {
-                Some((id,)) => title_id = Some(Some(id)),
-                // Not kept here yet: the page fetches it, but has nothing to say now.
-                None => head.index = false,
-            }
-        }
+    // A provider's address (`/title/movie/603`) is sent on to Frog's own page
+    // before it gets here (`routes::own_address`). What is left is a title
+    // Frog does not keep yet: the page fetches it, but has nothing to say now.
+    if path.starts_with("/title/") {
+        head.index = false;
+        head.canonical = None;
     }
     if let Some(None) = title_id {
         head.found = false;
@@ -291,11 +278,11 @@ pub async fn head_for(pool: &SqlitePool, path: &str, app: Option<&str>) -> AppRe
             head.found = false;
         }
     } else if let Some(id) = path.strip_prefix("/person/").and_then(numeric) {
-        (head.title, head.description) = credited(pool, id, false).await?;
+        credited_head(&mut head, credited(pool, id, false).await?, app, path);
     } else if let Some(id) = path.strip_prefix("/studio/").and_then(numeric) {
-        (head.title, head.description) = credited(pool, id, true).await?;
+        credited_head(&mut head, credited(pool, id, true).await?, app, path);
     } else if path == "/" {
-        head.title = format!("{name} · {}", crate::brand::TAGLINE);
+        head.title = format!("{name} · {}", crate::brand::FRONT);
         head.description = format!(
             "Track every film, show, anime, manga and book in one place. See when new \
              episodes air, rate them, and follow what your friends watch on {name}."
@@ -478,22 +465,73 @@ fn title_description(kind: &str, title: &str, overview: Option<&str>) -> String 
     )
 }
 
+/// The credits that make someone a person here, and those of a studio, as the
+/// JSON list a query takes them in.
+pub(crate) fn roles(studio: bool) -> &'static str {
+    if studio {
+        r#"["studio"]"#
+    } else {
+        r#"["cast","director","creator"]"#
+    }
+}
+
+/// What a person's or a studio's page says of them.
+struct Credited {
+    title: String,
+    description: String,
+    /// Their name and picture, when a title kept here credits them.
+    who: Option<(String, Option<String>)>,
+    /// Whether any title of theirs is one Frog lists. Without one the page
+    /// has nothing to index yet.
+    listed: bool,
+    studio: bool,
+}
+
+/// Write someone's page into its head. One with nothing here to show, or
+/// nobody by that number, is followed and never indexed.
+fn credited_head(head: &mut Head, c: Credited, app: Option<&str>, path: &str) {
+    head.title = c.title;
+    head.description = c.description;
+    if !c.listed {
+        head.index = false;
+        head.follow = true;
+    }
+    let (Some((who, picture)), Some(app)) = (c.who, app) else {
+        return;
+    };
+    let mut data = json!({
+        "@context": "https://schema.org",
+        "@type": if c.studio { "Organization" } else { "Person" },
+        "name": who,
+        "url": format!("{app}{path}"),
+    });
+    if let Some(p) = picture.filter(|p| p.starts_with('/')) {
+        let picture = format!("{app}/img/w500{p}");
+        data[if c.studio { "logo" } else { "image" }] = json!(picture);
+        // A logo is often white on nothing: a link's card keeps the site's own.
+        if !c.studio {
+            head.image = Some(picture);
+        }
+    }
+    head.data = Some(data);
+}
+
 /// A person's or a studio's head, from the credits Frog keeps: their name
 /// and the titles they are best known for here.
-async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(String, String)> {
+async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<Credited> {
     let name = crate::brand::NAME;
     // Shared: credits belong to titles, not to anyone's account.
-    let who: Option<(String,)> = sqlx::query_as(
-        "SELECT name FROM title_person
-          WHERE tmdb_id = ? AND (role = 'studio') = ?
-          LIMIT 1",
+    let who: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT name, profile_path FROM title_person
+          WHERE tmdb_id = ? AND role IN (SELECT value FROM json_each(?))
+          ORDER BY profile_path IS NULL LIMIT 1",
     )
     .bind(tmdb_id)
-    .bind(studio)
+    .bind(roles(studio))
     .fetch_optional(pool)
     .await?;
-    let Some((who,)) = who.filter(|(w,)| !w.trim().is_empty()) else {
-        return Ok(if studio {
+    let Some((who, picture)) = who.filter(|(w, _)| !w.trim().is_empty()) else {
+        let (title, description) = if studio {
             (
                 format!("Studio · {name}"),
                 format!("The films and shows this studio made, on {name}."),
@@ -503,16 +541,23 @@ async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(S
                 format!("Cast and crew · {name}"),
                 format!("The films and shows this person made, on {name}."),
             )
+        };
+        return Ok(Credited {
+            title,
+            description,
+            who: None,
+            listed: false,
+            studio,
         });
     };
     let known: Vec<(String,)> = sqlx::query_as(
         "SELECT t.name FROM title_person p JOIN title t ON t.id = p.title_id
-          WHERE p.tmdb_id = ? AND (p.role = 'studio') = ?
+          WHERE p.tmdb_id = ? AND p.role IN (SELECT value FROM json_each(?))
             AND t.merged_into IS NULL AND t.quality_tier = 'listable'
           GROUP BY t.id ORDER BY MIN(p.ord), t.id LIMIT 3",
     )
     .bind(tmdb_id)
-    .bind(studio)
+    .bind(roles(studio))
     .fetch_all(pool)
     .await?;
     let known: Vec<String> = known.into_iter().map(|(t,)| t).collect();
@@ -536,10 +581,13 @@ async fn credited(pool: &SqlitePool, tmdb_id: i64, studio: bool) -> AppResult<(S
         .chain(short)
         .find(|d| d.chars().count() <= DESCRIPTION_MAX)
         .unwrap_or_else(|| format!("Every film and show {who} {made}, on {name}."));
-    Ok((
-        format!("{who} · {name}"),
-        shorten(&description, DESCRIPTION_MAX),
-    ))
+    Ok(Credited {
+        title: format!("{who} · {name}"),
+        description: shorten(&description, DESCRIPTION_MAX),
+        listed: !known.is_empty(),
+        who: Some((who.to_string(), picture)),
+        studio,
+    })
 }
 
 /// "A", "A and B", "A, B and C".
@@ -839,6 +887,47 @@ pub fn robots(app: Option<&str>) -> String {
     }
 }
 
+/// Whether a request comes from a crawler, as it names itself. Only for what
+/// it is not worth fetching for one; nothing private rests on it.
+pub fn crawler(headers: &HeaderMap) -> bool {
+    const NAMES: &[&str] = &[
+        "bot",
+        "crawl",
+        "spider",
+        "slurp",
+        "bingpreview",
+        "google-inspectiontool",
+        "googleother",
+        "facebookexternalhit",
+        "headlesschrome",
+    ];
+    headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_lowercase)
+        .is_some_and(|ua| NAMES.iter().any(|n| ua.contains(n)))
+}
+
+/// Write the sitemap and keep it (`AppState.sitemap`): it reads every title
+/// and every credit, so the worker does it, never a request.
+pub async fn prepare_sitemap(state: &AppState, app: &str) -> AppResult<()> {
+    let xml = Bytes::from(sitemap(&state.pool, app).await?);
+    *state.sitemap.lock().await = Some(xml);
+    Ok(())
+}
+
+/// The sitemap as last written. Asked for before the worker's first, it is
+/// written now, once, however many ask.
+pub async fn kept_sitemap(state: &AppState, app: &str) -> AppResult<Bytes> {
+    let mut kept = state.sitemap.lock().await;
+    if let Some(xml) = kept.as_ref() {
+        return Ok(xml.clone());
+    }
+    let xml = Bytes::from(sitemap(&state.pool, app).await?);
+    *kept = Some(xml.clone());
+    Ok(xml)
+}
+
 /// The open pages, every listed title anyone has opened here, and the people
 /// and studios credited most across them. Search and every private page
 /// stay out.
@@ -862,8 +951,9 @@ pub fn listed_page(path: &str) -> bool {
     PAGES.contains(&path)
 }
 
-/// Every address the sitemap lists, with the day it last changed when
-/// known: what `frog indexnow-seed` sends as well.
+/// Every address the sitemap lists, with the day its words or picture last
+/// changed when known (the day Frog last read it says nothing: every title
+/// is read again each week, and a date that always moves is ignored): what `frog indexnow-seed` sends as well.
 pub async fn listed(pool: &SqlitePool, app: &str) -> AppResult<Vec<(String, Option<String>)>> {
     let mut out: Vec<(String, Option<String>)> = PAGES
         .iter()
@@ -875,15 +965,15 @@ pub async fn listed(pool: &SqlitePool, app: &str) -> AppResult<Vec<(String, Opti
         })
         .collect();
     let titles: Vec<(i64, Option<String>)> = sqlx::query_as(
-        "SELECT id, refreshed_at FROM title
+        "SELECT id, page_changed_at FROM title
           WHERE merged_into IS NULL AND quality_tier = 'listable'
           ORDER BY id LIMIT ?",
     )
     .bind(SITEMAP_TITLES)
     .fetch_all(pool)
     .await?;
-    for (id, refreshed) in titles {
-        let day = refreshed
+    for (id, changed) in titles {
+        let day = changed
             .as_deref()
             .and_then(|d| d.get(..10))
             .map(str::to_string);
@@ -894,11 +984,11 @@ pub async fn listed(pool: &SqlitePool, app: &str) -> AppResult<Vec<(String, Opti
     let credited = |studio: bool, most: i64| {
         sqlx::query_as::<_, (i64,)>(
             "SELECT p.tmdb_id FROM title_person p JOIN title t ON t.id = p.title_id
-              WHERE (p.role = 'studio') = ? AND p.ord < 6 AND p.tmdb_id > 0
+              WHERE p.role IN (SELECT value FROM json_each(?)) AND p.ord < 6 AND p.tmdb_id > 0
                 AND t.merged_into IS NULL AND t.quality_tier = 'listable'
               GROUP BY p.tmdb_id ORDER BY COUNT(*) DESC, p.tmdb_id LIMIT ?",
         )
-        .bind(studio)
+        .bind(roles(studio))
         .bind(most)
         .fetch_all(pool)
     };

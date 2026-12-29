@@ -19,6 +19,8 @@ pub const NAME: &str = env!("BRAND_NAME");
 pub const SLUG: &str = env!("BRAND_SLUG");
 pub const ORGANISATION: &str = env!("BRAND_ORGANISATION");
 pub const TAGLINE: &str = env!("BRAND_TAGLINE");
+/// What the front page is called after the name, in a search's results.
+pub const FRONT: &str = env!("BRAND_FRONT");
 pub const DESCRIPTION: &str = env!("BRAND_DESCRIPTION");
 pub const REPOSITORY: &str = env!("BRAND_REPOSITORY");
 

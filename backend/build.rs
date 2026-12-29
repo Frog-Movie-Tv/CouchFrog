@@ -19,6 +19,7 @@ fn main() {
         ("slug", "BRAND_SLUG"),
         ("organisation", "BRAND_ORGANISATION"),
         ("tagline", "BRAND_TAGLINE"),
+        ("front", "BRAND_FRONT"),
         ("description", "BRAND_DESCRIPTION"),
         ("repository", "BRAND_REPOSITORY"),
     ] {

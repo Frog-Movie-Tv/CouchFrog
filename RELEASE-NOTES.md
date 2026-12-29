@@ -13,6 +13,42 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Highlights
+
+- **A new Home.** The posters of what you are watching, what airs this week
+  and what is worth a look drift past at the top. Drag them, or click one to
+  open it.
+- **Your Home, your order.** Edit Home, at the foot of the page, puts Up
+  next, Coming up, Collections and the rest in the order you like.
+- **Faster everywhere.** Home, the Library, Activity, Stats and every title
+  open in a moment, however large your library is.
+- **Shelves for everything.** Put films, shows, anime, manga, books and comics
+  on one shelf, add any of them from one search, and show one kind at a time.
+- **Covers that keep up with you.** Your manga and comics wear the cover of the
+  volume you are on, in the edition you read.
+
+### Improvements
+
+- Up next holds everything you are in the middle of, with one tick for the
+  next episode.
+- Coming up counts the days to each new episode.
+- Exports of large libraries are ready in seconds.
+- A title's name, facts and synopsis read clearly over any picture.
+- A shelf's List is a plain list: name, year and length.
+- Tick a title onto several shelves in one go, or start a new shelf for it, right
+  from its page.
+- Deluxe, perfect and omnibus editions move along as you read, AniList included.
+- Light themes are light from the first moment, in Activity and on Home too, and
+  a switch at the top right changes light and dark before you sign in.
+- Search shows people, studios and characters sooner.
+- Activity tells a manga in the order it was read: the chapters, the volume they
+  finished, the chapters after it, and the whole manga completed.
+- A manga's page has every volume and printing in English, each with the right
+  cover: Monster's Perfect Edition is whole.
+- A manga or light novel appears once, wherever you search: its printings and
+  novels are on its own page.
+- People and studios are easier to find from Google and Bing.
+
 ## [2.5.1] — Moor Frog — 2026-12-26
 
 A few improvements and fixes.

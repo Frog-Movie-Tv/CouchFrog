@@ -1,15 +1,8 @@
 <script lang="ts">
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
+	import HomeOrder from '#lib/components/HomeOrder.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import {
-		GO_KEYS,
-		HOME_LAYOUT,
-		HOME_ROWS,
-		MAX_TABS,
-		NAV_PAGES,
-		settings,
-		type HeroStyle
-	} from '#lib/settings.svelte';
+	import { GO_KEYS, MAX_TABS, NAV_PAGES, settings, type HeroStyle } from '#lib/settings.svelte';
 	import { moved, sortable } from '#lib/sortable';
 	import { toasts } from '#lib/toast.svelte';
 	import { api } from '#lib/api';
@@ -33,39 +26,6 @@
 			eventsShown = before;
 			toasts.error(e);
 		}
-	}
-
-	/** The order while a row is being dragged; saved once it is let go. */
-	let rowDraft = $state<string[] | null>(null);
-	const rows = $derived((rowDraft ?? s.homeRows).filter((id) => rowInfo(id)));
-
-	function saveRows() {
-		if (rowDraft) settings.set('homeRows', rowDraft);
-		rowDraft = null;
-	}
-
-	function toggleRow(id: string) {
-		settings.set(
-			'homeRows',
-			s.homeRows.includes(id) ? s.homeRows.filter((r) => r !== id) : [...s.homeRows, id]
-		);
-	}
-
-	const hiddenRows = $derived(HOME_ROWS.filter((r) => !s.homeRows.includes(r.id)));
-
-	/** A layout kept from before has rows a new one leaves off. */
-	const isLayout = $derived(
-		s.homeRows.length === HOME_LAYOUT.length && s.homeRows.every((id, i) => id === HOME_LAYOUT[i])
-	);
-
-	function useLayout() {
-		const before = [...s.homeRows];
-		settings.set('homeRows', [...HOME_LAYOUT]);
-		toasts.undoable('Home uses the new layout', () => settings.set('homeRows', before));
-	}
-
-	function rowInfo(id: string): { label: string; hint: string } | undefined {
-		return HOME_ROWS.find((r) => r.id === id);
 	}
 
 	let navDraft = $state<string[] | null>(null);
@@ -161,7 +121,7 @@
 		<div class="row">
 			<span class="label">
 				<strong>Hero</strong>
-				<span class="faint">The title at the top of Home</span>
+				<span class="faint">What stands behind the posters at the top of Home</span>
 			</span>
 			<Select
 				label="Hero"
@@ -191,48 +151,7 @@
 	</div>
 
 	<h3 class="sub">Home rows</h3>
-	<ul
-		class="builder list-pane"
-		use:sortable={{
-			onmove: (from, to) => (rowDraft = moved(rows, from, to)),
-			onend: saveRows
-		}}
-	>
-		{#each rows as id (id)}
-			{@const row = rowInfo(id)}
-			{#if row}
-				<li data-sort-item>
-					<button
-						class="grip"
-						data-sort-handle
-						aria-label="Move {row.label}: drag, or use the arrow keys"
-					>
-						<Icon name="grip" size={16} />
-					</button>
-					<span class="label">
-						<strong>{row.label}</strong><span class="faint">{row.hint}</span>
-					</span>
-					<button class="icon-btn" aria-label="Remove {row.label}" onclick={() => toggleRow(id)}>
-						<Icon name="x" size={15} />
-					</button>
-				</li>
-			{/if}
-		{/each}
-	</ul>
-
-	{#if hiddenRows.length || !isLayout}
-		<div class="actions">
-			{#each hiddenRows as row (row.id)}
-				<button class="btn ghost small" onclick={() => toggleRow(row.id)}>
-					<Icon name="plus" size={14} />
-					{row.label}
-				</button>
-			{/each}
-			{#if !isLayout}
-				<button class="btn small" onclick={useLayout}>Use the new layout</button>
-			{/if}
-		</div>
-	{/if}
+	<HomeOrder />
 </section>
 
 <section class="block">
@@ -360,13 +279,6 @@
 
 	.label .faint {
 		font-size: 0.78rem;
-	}
-
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 9px;
-		align-items: center;
 	}
 
 	.builder {
@@ -527,27 +439,6 @@
 		box-shadow: var(--shadow-2);
 	}
 
-	.icon-btn {
-		display: grid;
-		place-items: center;
-		width: 28px;
-		height: 28px;
-		border-radius: 7px;
-		border: 1px solid var(--line);
-		background: var(--bg-elev-2);
-		color: var(--text-dim);
-		cursor: pointer;
-	}
-
-	.icon-btn:hover:not(:disabled) {
-		color: var(--text);
-	}
-
-	.icon-btn:disabled {
-		opacity: 0.35;
-		cursor: not-allowed;
-	}
-
 	/* With a mouse, a shortcut is offered where the pointer is, so the
 	   list reads as names and switches until then. */
 	@media (hover: hover) {
@@ -581,7 +472,6 @@
 
 	@media (max-width: 760px) {
 		/* Big enough for a finger. */
-		.icon-btn,
 		.tab-toggle,
 		.grip {
 			width: 44px;

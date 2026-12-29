@@ -321,7 +321,9 @@ pub fn books_named(items: &mut Vec<SearchItem>, term: &str) {
 /// histories and "blue lock" unrelated anthologies. A book stays when each
 /// word typed (small words aside) is in its name, its authors' or its
 /// series', or near enough to one to be a slip ("the hobit"), the last one
-/// perhaps still being typed; and whatever is on the bookshelf.
+/// perhaps still being typed; and whatever is on the bookshelf. A manga or a
+/// light novel among them is AniList's card for a book that answered under
+/// another name ("Another MONSTER" is "Mou Hitotsu no MONSTER"), and stays.
 pub fn books_close(items: &mut Vec<SearchItem>, term: &str) {
     let typed = text::words(term);
     // A number ("harry potter 1") is a place in a series, rarely in a name.
@@ -333,7 +335,7 @@ pub fn books_close(items: &mut Vec<SearchItem>, term: &str) {
         return;
     }
     items.retain(|i| {
-        if i.in_library.is_some() {
+        if i.in_library.is_some() || i.kind == "manga" {
             return true;
         }
         let mut named = text::words(&i.name);
@@ -386,6 +388,7 @@ mod tests {
             authors: Vec::new(),
             left_out: None,
             novel: false,
+            maybe_anilists: false,
             around: false,
             series: Vec::new(),
             rank: None,

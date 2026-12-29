@@ -21,12 +21,14 @@
 	$effect(() => {
 		let timer: ReturnType<typeof setTimeout>;
 		const tick = () => {
-			now = Date.now();
-			if (now >= target && !told) {
+			// Not read back from `now`: the effect would run itself again.
+			const time = Date.now();
+			now = time;
+			if (time >= target && !told) {
 				told = true;
 				onzero?.();
 			}
-			timer = setTimeout(tick, 1000 - (now % 1000) + 5);
+			timer = setTimeout(tick, 1000 - (time % 1000) + 5);
 		};
 		tick();
 		return () => clearTimeout(timer);

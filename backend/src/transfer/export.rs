@@ -11,8 +11,9 @@
 use crate::clock::Stamp;
 use chrono::Utc;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
-use crate::catalog::{self, ExternalId};
+use crate::catalog::{self, ExternalId, Externals};
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::store;
@@ -33,14 +34,27 @@ type ExportRow = (
     i64,
 );
 
-/// (season, episode, my rating, my notes, watch count, latest dated watch)
-type EpisodeExportRow = (i64, i64, Option<f64>, Option<String>, i64, Option<String>);
+/// (title, season, episode, my notes, watch count, latest dated watch)
+type EpisodeExportRow = (i64, i64, i64, Option<String>, i64, Option<String>);
 
-/// (watched_at, is_rewatch, source)
-type WatchExportRow = (String, i64, String);
+/// (title, watched_at, is_rewatch, source)
+type WatchExportRow = (i64, String, i64, String);
 
-/// (started, finished, rewatches, counted progress)
-type KeptRow = (Option<String>, Option<String>, i64, Option<i64>);
+/// (title, started, finished, rewatches, counted progress)
+type KeptRow = (i64, Option<String>, Option<String>, i64, Option<i64>);
+
+/// (title, season, episode, watched_at, who with)
+type TogetherRow = (i64, Option<i64>, Option<i64>, String, String);
+
+/// Rows of a whole library under the title each belongs to, in the order
+/// they came.
+fn by_title<T>(rows: Vec<T>, title: impl Fn(&T) -> i64) -> HashMap<i64, Vec<T>> {
+    let mut out: HashMap<i64, Vec<T>> = HashMap::new();
+    for row in rows {
+        out.entry(title(&row)).or_default().push(row);
+    }
+    out
+}
 
 async fn export_rows(state: &AppState, user_id: i64) -> AppResult<Vec<ExportRow>> {
     Ok(sqlx::query_as(
@@ -69,74 +83,97 @@ fn tmdb_id_of(key: Option<&str>) -> Option<i64> {
 pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
     let rows = export_rows(state, user_id).await?;
 
-    let mut titles = Vec::with_capacity(rows.len());
-    for (title_id, kind, tmdb, name, release_date, status, rating, favourite, notes, added_at, _) in
-        rows
-    {
-        let ids = catalog::externals(&state.pool, title_id).await?;
-        let episodes: Vec<EpisodeExportRow> = sqlx::query_as(
-            "SELECT e.season_number, e.episode_number, CAST(NULL AS REAL), s.notes,
-                    (SELECT COUNT(*) FROM watch_event w
-                      WHERE w.user_id = ?1 AND w.episode_id = e.id),
-                    (SELECT MAX(w.watched_at) FROM watch_event w
-                      WHERE w.user_id = ?1 AND w.episode_id = e.id AND w.undated = 0)
-               FROM episode e
+    // Each kind of record for the whole library at once, then handed out title
+    // by title: asked for one title at a time, ten thousand of them took more
+    // than the minute a browser waits.
+    let pool = &state.pool;
+    let episodes = async {
+        let rows: Vec<EpisodeExportRow> = sqlx::query_as(
+            "SELECT e.title_id, e.season_number, e.episode_number, s.notes, COUNT(w.id),
+                    MAX(CASE WHEN w.undated = 0 THEN w.watched_at END)
+               FROM library_entry l
+               JOIN episode e ON e.title_id = l.title_id
                LEFT JOIN episode_state s ON s.episode_id = e.id AND s.user_id = ?1
-              WHERE e.title_id = ?2
-                AND (s.notes IS NOT NULL
-                     OR EXISTS (SELECT 1 FROM watch_event w
-                                 WHERE w.user_id = ?1 AND w.episode_id = e.id))
-              ORDER BY e.season_number, e.episode_number",
+               LEFT JOIN watch_event w ON w.user_id = ?1 AND w.episode_id = e.id
+              WHERE l.user_id = ?1
+              GROUP BY e.id
+             HAVING s.notes IS NOT NULL OR COUNT(w.id) > 0
+              ORDER BY e.title_id, e.season_number, e.episode_number",
         )
         .bind(user_id)
-        .bind(title_id)
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?;
-
-        let watches: Vec<WatchExportRow> = sqlx::query_as(
-            "SELECT w.watched_at, w.is_rewatch, w.source
+        AppResult::Ok(by_title(rows, |r| r.0))
+    };
+    let watches = async {
+        let rows: Vec<WatchExportRow> = sqlx::query_as(
+            "SELECT w.title_id, w.watched_at, w.is_rewatch, w.source
                FROM watch_event w
-              WHERE w.user_id = ? AND w.title_id = ? AND w.episode_id IS NULL
-              ORDER BY w.watched_at",
+              WHERE w.user_id = ? AND w.episode_id IS NULL
+              ORDER BY w.title_id, w.watched_at, w.id",
         )
         .bind(user_id)
-        .bind(title_id)
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?;
-
-        let (started_at, finished_at, rewatch_count, progress): KeptRow = sqlx::query_as(
-            "SELECT started_at, finished_at, rewatch_count, progress FROM library_entry
-                  WHERE user_id = ? AND title_id = ?",
+        AppResult::Ok(by_title(rows, |r| r.0))
+    };
+    let kept = async {
+        let rows: Vec<KeptRow> = sqlx::query_as(
+            "SELECT title_id, started_at, finished_at, rewatch_count, progress
+               FROM library_entry WHERE user_id = ?",
         )
         .bind(user_id)
-        .bind(title_id)
-        .fetch_one(&state.pool)
+        .fetch_all(pool)
         .await?;
-
-        // Who each watch was with, by username: ids mean nothing on another Frog.
-        let together: Vec<(Option<i64>, Option<i64>, String, String)> = sqlx::query_as(
-            "SELECT e.season_number, e.episode_number, w.watched_at, u.username
+        let rows: HashMap<i64, KeptRow> = rows.into_iter().map(|r| (r.0, r)).collect();
+        AppResult::Ok(rows)
+    };
+    // Who each watch was with, by username: ids mean nothing on another Frog.
+    let together = async {
+        let rows: Vec<TogetherRow> = sqlx::query_as(
+            "SELECT w.title_id, e.season_number, e.episode_number, w.watched_at, u.username
                FROM watch_with x
                JOIN watch_event w ON w.id = x.watch_event_id
                JOIN app_user u ON u.id = x.with_user_id
                LEFT JOIN episode e ON e.id = w.episode_id
-              WHERE x.user_id = ?1 AND w.user_id = ?1 AND w.title_id = ?2
-              ORDER BY w.watched_at",
+              WHERE x.user_id = ?1 AND w.user_id = ?1
+              ORDER BY w.title_id, w.watched_at, w.id, u.id",
         )
         .bind(user_id)
-        .bind(title_id)
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?;
+        AppResult::Ok(by_title(rows, |r| r.0))
+    };
+    let (mut ids, mut episodes, mut watches, mut kept, mut together, mut reads, mut volumes) = tokio::try_join!(
+        catalog::library_externals(pool, user_id),
+        episodes,
+        watches,
+        kept,
+        together,
+        store::library_reads(pool, user_id),
+        store::library_volumes(pool, user_id),
+    )?;
 
-        let reads = if kind == "manga" || kind == "book" || kind == "comic" {
-            store::held_reads(&state.pool, user_id, title_id).await?
-        } else {
-            Vec::new()
-        };
-        let volumes = if kind == "manga" || kind == "comic" {
-            store::held_volumes(&state.pool, user_id, title_id).await?
-        } else {
-            Vec::new()
+    let mut titles = Vec::with_capacity(rows.len());
+    for (title_id, kind, tmdb, name, release_date, status, rating, favourite, notes, added_at, _) in
+        rows
+    {
+        let ids: Externals = ids.remove(&title_id).unwrap_or_default();
+        let episodes = episodes.remove(&title_id).unwrap_or_default();
+        let watches = watches.remove(&title_id).unwrap_or_default();
+        let together = together.remove(&title_id).unwrap_or_default();
+        let reads = reads
+            .remove(&title_id)
+            .filter(|_| matches!(kind.as_str(), "manga" | "book" | "comic"))
+            .unwrap_or_default();
+        let volumes = volumes
+            .remove(&title_id)
+            .filter(|_| matches!(kind.as_str(), "manga" | "comic"))
+            .unwrap_or_default();
+        // Taken out of the library while this was read: it is not in it.
+        let Some((_, started_at, finished_at, rewatch_count, progress)) = kept.remove(&title_id)
+        else {
+            continue;
         };
 
         let mut title = json!({
@@ -162,14 +199,14 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
             "progress": progress,
             "episodes": episodes
                 .into_iter()
-                .map(|(s, e, rating, notes, watched, watched_at)| json!({
-                    "season": s, "episode": e, "rating": rating,
+                .map(|(_, s, e, notes, watched, watched_at)| json!({
+                    "season": s, "episode": e, "rating": Value::Null,
                     "notes": notes, "watched": watched > 0, "watched_at": watched_at,
                 }))
                 .collect::<Vec<_>>(),
             "watches": watches
                 .into_iter()
-                .map(|(at, rewatch, source)| json!({
+                .map(|(_, at, rewatch, source)| json!({
                     "watched_at": at, "rewatch": rewatch == 1, "source": source,
                 }))
                 .collect::<Vec<_>>(),
@@ -180,7 +217,7 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
             // Who watches were with, where anyone was named.
             "watched_with": together
                 .into_iter()
-                .map(|(season, episode, at, username)| json!({
+                .map(|(_, season, episode, at, username)| json!({
                     "season": season, "episode": episode, "watched_at": at, "with": username,
                 }))
                 .collect::<Vec<_>>(),
@@ -221,6 +258,7 @@ pub async fn library_json(state: &AppState, user_id: i64) -> AppResult<Value> {
 /// they come last.
 pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
     let rows = export_rows(state, user_id).await?;
+    let ids = catalog::library_externals(&state.pool, user_id).await?;
 
     let mut out = String::from(concat!(
         "Type,TMDB ID,Title,Year,Status,Rating,Favourite,Added,Watches,",
@@ -241,7 +279,7 @@ pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
         watches,
     ) in rows
     {
-        let anilist = catalog::externals(&state.pool, title_id).await?.anilist;
+        let anilist = ids.get(&title_id).and_then(|x| x.anilist.first());
         let year = release_date.unwrap_or_default();
         let year = year.get(0..4).unwrap_or("");
         out.push_str(&format!(
@@ -264,7 +302,7 @@ pub async fn library_csv(state: &AppState, user_id: i64) -> AppResult<String> {
             added_at.get(0..10).unwrap_or(""),
             watches,
             title_id,
-            anilist.first().map(|id| id.to_string()).unwrap_or_default(),
+            anilist.map(|id| id.to_string()).unwrap_or_default(),
         ));
     }
     Ok(out)

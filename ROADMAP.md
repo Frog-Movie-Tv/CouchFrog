@@ -133,9 +133,9 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   HTTP/1.1, and counts a fresh browser's first frames as the page
   blocking. See "What Lighthouse on this laptop cannot say" in CLAUDE.md.
 - **Home draws its hero's picture last.** A title's page now arrives with
-  its backdrop (`seo::title_backdrop`); Home's featured picture is still
-  asked for only once the app has `/api/home`. The server could name the
-  first featured title's backdrop the same way for a signed-in page. A
+  its backdrop (`seo::title_backdrop`); the pictures of Home's carousel are
+  still asked for only once the app has `/api/home`. The server could name
+  the first few the same way for a signed-in page. A
   title with no backdrop (most books) also still draws its largest thing,
   the name or the logo, only after the scripts.
 - **The first layout of a page takes 55 ms on a laptop** whatever is on
@@ -237,3 +237,11 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
     far a reader is (`catalog::update_title`).
   - No test yet for Metron's `call` and reader, for `PUT /api/t/{id}/volume`
     without a session, or for another account staying untouched by a tick.
+- **Volumes Hardcover does not have (2026-12-28).** All 307 manga and light
+  novels kept on the live site were gone through. Where a volume has no
+  cover, or a manga lists fewer than AniList counts (_Rainbow_, _Vampire
+  Dormitory_, _Detroit Metal City_, _Dragon Quest: The Mark of Erdrick_),
+  Hardcover has no such book. A second source for volumes would have to be
+  free and keyless; none is known yet.
+- **After the search pages ship:** press Validate fix in Google's Search
+  Console, and look at Bing's Webmaster Tools two weeks later.

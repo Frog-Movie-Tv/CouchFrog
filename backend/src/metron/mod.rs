@@ -506,6 +506,21 @@ pub async fn detail(state: &AppState, id: i64) -> AppResult<Value> {
         .ok_or_else(|| fail("Metron gave a series no name"))
 }
 
+/// Who made a series, from its first issue. With `kept_only` Metron is not
+/// asked, and `None` says it has not been.
+pub async fn makers(state: &AppState, id: i64, kept_only: bool) -> AppResult<Option<Vec<String>>> {
+    let key = format!("makers:{id}");
+    if let Some(names) = kept(state, &key).await? {
+        return Ok(serde_json::from_value(names).ok());
+    }
+    if kept_only {
+        return Ok(None);
+    }
+    let detail = detail(state, id).await?;
+    keep(state, &key, &detail["authors"], 30).await?;
+    Ok(serde_json::from_value(detail["authors"].clone()).ok())
+}
+
 /// A comic's universe and its reading order, for a title's page: the
 /// universe its first issue names, with each of its series in order.
 pub async fn reading_order(state: &AppState, series_id: i64) -> AppResult<Option<Value>> {

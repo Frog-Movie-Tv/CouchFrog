@@ -106,7 +106,17 @@
 		};
 	}
 
-	const key = (i: ActivityItem) => `${i.who.username}:${i.title.id}:${i.at}`;
+	// A manga's day is several cards, which may share a moment.
+	const key = (i: ActivityItem) =>
+		[
+			i.who.username,
+			i.title.id,
+			i.at,
+			i.did,
+			i.volumes?.join(),
+			i.range?.join() ?? i.episode,
+			i.episodes
+		].join(':');
 
 	/** The cards under the day they happened, in your own time zone. */
 	const days = $derived.by(() => {
@@ -259,7 +269,7 @@
 							</h2>
 							<div class="rows">
 								{#each group.items as item (key(item))}
-									<ActivityCard {item} row />
+									<ActivityCard {item} />
 								{/each}
 							</div>
 						</section>

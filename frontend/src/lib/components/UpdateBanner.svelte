@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { announcements } from '#lib/announcement.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { session } from '#lib/session.svelte';
@@ -38,7 +39,7 @@
 
 <!-- An announcement stands in the same place on a phone, and goes first. -->
 {#if show && !announcements.showing}
-	<div class="banner" role="status">
+	<div class="banner" class:low={page.url.pathname === '/'} role="status" data-rises>
 		<img src="/mascots/popcorn.svg" alt="" width="30" height="30" />
 		<span>
 			<strong>Updated to {version}</strong>
@@ -67,6 +68,12 @@
 		background: var(--bg-float);
 		border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
 		box-shadow: var(--shadow-2);
+	}
+
+	/* Home's title stands where it would. */
+	.low {
+		top: auto;
+		bottom: 24px;
 	}
 
 	span {

@@ -9,6 +9,7 @@
 
 use serde_json::{json, Value};
 
+use crate::anilist::theirs::{self, Work};
 use crate::error::AppResult;
 use crate::hardcover;
 use crate::metron;
@@ -39,7 +40,10 @@ pub async fn search(
     term: &str,
     kept_only: bool,
 ) -> (Vec<SearchItem>, bool) {
-    let (found, pending) = metron::search_listed(state, user_id, term, kept_only).await;
+    let (mut found, pending) = metron::search_listed(state, user_id, term, kept_only).await;
+    if !without_metrons_manga(state, &mut found, kept_only).await {
+        return (found, true);
+    }
     if pending || !hardcover::enabled(state) || found.iter().any(|c| answers(c, term)) {
         return (found, pending);
     }
@@ -69,6 +73,9 @@ pub async fn search(
         return (found, false);
     }
     let mut novels = novels;
+    if !without_manga(state, &mut novels, kept_only).await {
+        return (found, true);
+    }
     if let Err(e) = crate::routes::search::annotate_library(state, user_id, &mut novels).await {
         tracing::warn!(error = %e, "graphic novels not marked with the library");
     }
@@ -87,7 +94,7 @@ const POPULAR: usize = 60;
 const COLLECTED_WITHIN: i32 = 30;
 
 /// Where the finished list is kept, a week.
-const POPULAR_KEY: &str = "comics-popular:1";
+const POPULAR_KEY: &str = "comics-popular:2";
 
 /// Comics before anything is typed, from what the worker prepared; put
 /// together now only when it has not come to it yet.
@@ -149,7 +156,7 @@ pub async fn prepare(state: &AppState) -> AppResult<Vec<SearchItem>> {
         let series = hardcover::comic_series(state, some, false).await?;
         whole.extend(series.iter().flatten().filter_map(hardcover::comic_card));
     }
-    let list: Vec<SearchItem> = found
+    let mut list: Vec<SearchItem> = found
         .into_iter()
         .filter_map(|(metrons, series, item)| match (metrons, series) {
             (Some(metrons), _) => Some(metrons),
@@ -160,10 +167,100 @@ pub async fn prepare(state: &AppState) -> AppResult<Vec<SearchItem>> {
             (None, None) => Some(item),
         })
         .collect();
+    without_metrons_manga(state, &mut list, false).await;
+    without_manga(state, &mut list, false).await;
     if !list.is_empty() {
         hardcover::keep(state, POPULAR_KEY, &json!(list)).await?;
     }
     Ok(list)
+}
+
+/// Leaves out the comics of Hardcover's that are a manga of AniList's
+/// (`theirs`), which Manga lists. One AniList has not been asked about, or
+/// could not say of, goes as well: a double is worse than a wait. False when
+/// one did, so the page asks again.
+async fn without_manga(state: &AppState, comics: &mut Vec<SearchItem>, kept_only: bool) -> bool {
+    let of_hardcover = |c: &SearchItem| c.hardcover_id.is_some() || c.hardcover_series_id.is_some();
+    let works: Vec<Work> = comics
+        .iter()
+        .filter(|c| of_hardcover(c))
+        .map(|c| Work {
+            name: c.name.clone(),
+            makers: c.authors.clone(),
+            drawn: true,
+        })
+        .collect();
+    let found = said(state, &works, kept_only).await;
+    let mut verdicts = found.iter();
+    comics.retain(|c| !of_hardcover(c) || matches!(verdicts.next(), Some(Some(None))));
+    found.iter().all(Option::is_some)
+}
+
+/// The same for Metron's, which names no maker in a list: only one of a
+/// manga's own name (*Lone Wolf and Cub*) is read for who made it, since
+/// Marvel's *Emma* is no manga. One Metron cannot say of stays.
+async fn without_metrons_manga(
+    state: &AppState,
+    comics: &mut Vec<SearchItem>,
+    kept_only: bool,
+) -> bool {
+    let names: Vec<String> = comics
+        .iter()
+        .filter(|c| c.metron_id.is_some())
+        .map(|c| c.name.to_lowercase())
+        .collect();
+    let manga = match crate::catalog::manga_names_among(&state.pool, &names).await {
+        Ok(manga) => manga,
+        Err(e) => {
+            tracing::warn!(error = %e, "manga names not read");
+            return true;
+        }
+    };
+    let mut works: Vec<(i64, Work)> = Vec::new();
+    let mut waiting: Vec<i64> = Vec::new();
+    for c in comics.iter() {
+        let Some(id) = c.metron_id else { continue };
+        if !manga.contains(&c.name.to_lowercase()) {
+            continue;
+        }
+        match metron::makers(state, id, kept_only).await {
+            Ok(Some(makers)) => works.push((
+                id,
+                Work {
+                    name: c.name.clone(),
+                    makers,
+                    drawn: true,
+                },
+            )),
+            Ok(None) => waiting.push(id),
+            Err(e) => tracing::info!(id, error = %e, "who made a comic not read"),
+        }
+    }
+    let asked: Vec<Work> = works.iter().map(|(_, w)| w.clone()).collect();
+    for ((id, _), theirs) in works.iter().zip(said(state, &asked, kept_only).await) {
+        match theirs {
+            Some(Some(_)) => comics.retain(|c| c.metron_id != Some(*id)),
+            Some(None) => {}
+            None => waiting.push(*id),
+        }
+    }
+    comics.retain(|c| !c.metron_id.is_some_and(|id| waiting.contains(&id)));
+    waiting.is_empty()
+}
+
+/// What AniList says of each work, `None` where it has not.
+async fn said(
+    state: &AppState,
+    works: &[Work],
+    kept_only: bool,
+) -> Vec<Option<Option<theirs::Theirs>>> {
+    match theirs::find(state, works, kept_only, true).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::info!(error = %e, "comics not checked with AniList");
+            vec![None; works.len()]
+        }
+    }
 }
 
 /// Whether Metron's series is the comic a book of Hardcover's collects: of

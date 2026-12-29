@@ -128,6 +128,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
         // AniList's spelling; Hardcover writes Kentaro Miura.
         authors: vec!["Kentarou Miura".into()],
         novel: false,
+        ..Manga::default()
     };
     let found = series_found("berserk");
     let chosen = volumes::choose(&found, &berserk);
@@ -154,6 +155,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
         names: vec!["Vagabond".into()],
         authors: vec!["Takehiko Inoue".into()],
         novel: false,
+        ..Manga::default()
     };
     let found = series_found("vagabond");
     let chosen = volumes::choose(&found, &vagabond);
@@ -178,6 +180,7 @@ fn a_mangas_series_are_its_volumes_and_its_other_printings() {
         names: vec!["Berserk".into()],
         authors: vec!["Somebody Else".into()],
         novel: false,
+        ..Manga::default()
     };
     assert_eq!(
         volumes::choose(&series_found("berserk"), &other)
@@ -558,17 +561,18 @@ mod routes {
                 "year": 1990
             })
         );
-        // The series by name, their books and the novels: three calls, then none.
-        assert_eq!(h.asked(), 3);
+        // The series by name, who made it (their other printings), the books and
+        // the novels: four calls, then none.
+        assert_eq!(h.asked(), 4);
         let again = h.settled("/api/t/9001/volumes", None).await;
         assert_eq!(again, body);
-        assert_eq!(h.asked(), 3);
+        assert_eq!(h.asked(), 4);
 
         // A film of the same name has no volumes, and Hardcover is not asked.
         let (status, body) = h.get("/api/t/9002/volumes").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, none());
-        assert_eq!(h.asked(), 3);
+        assert_eq!(h.asked(), 4);
         let (status, _) = h.get("/api/t/424242/volumes").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
@@ -695,6 +699,57 @@ mod routes {
             h.settled("/api/t/9001/volumes", Some(&two)).await["edition"],
             json!(0)
         );
+    }
+
+    /// The library shows the volume a reader is on, in the printing they
+    /// read; the title keeps its own picture for everyone else.
+    #[tokio::test]
+    async fn the_cover_is_the_volume_its_reader_is_on() {
+        let wiki = Wiki::default();
+        let h = Harness::with_lists(&wiki).await;
+        let sets = h.settled("/api/t/9001/volumes", None).await["sets"].clone();
+        let cover = |set: usize, book: usize| sets[set]["books"][book]["cover"].clone();
+        let end = |book: usize| sets[0]["books"][book]["chapters"][1].as_i64().unwrap();
+        let me = h.sign_in("one").await;
+        sqlx::query(
+            "INSERT INTO library_entry (user_id, title_id, status, added_at, updated_at)
+             SELECT id, 9001, 'planned', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'
+               FROM app_user",
+        )
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+        let shown = async |set: &'static str| {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE library_entry SET {set}"
+            )))
+            .execute(&h.state.pool)
+            .await
+            .unwrap();
+            let shelf = "/api/library?shelf=read";
+            let (_, mine) = h.send("GET", shelf, Some(&me), Value::Null).await;
+            let (_, page) = h.send("GET", "/api/t/9001", Some(&me), Value::Null).await;
+            let poster = mine["items"][0]["poster_path"].clone();
+            assert_eq!(
+                poster, page["item"]["poster_path"],
+                "its page says the same"
+            );
+            poster
+        };
+        // On the watchlist it is the manga's own picture.
+        let own = shown("status = 'planned'").await;
+        assert!(own != cover(0, 0) && own != cover(0, 1), "{own}");
+        assert_eq!(shown("status = 'watching'").await, cover(0, 0));
+        // The first is read: the second takes its place.
+        let first = Box::leak(format!("progress = {}", end(0)).into_boxed_str());
+        assert_eq!(shown(first).await, cover(0, 1));
+        // In another printing, read by hand, nothing says which book it is.
+        let deluxe = Box::leak(format!("edition = {}", sets[1]["edition"]).into_boxed_str());
+        assert_eq!(shown(deluxe).await, own);
+        // All of it read: the first of that printing.
+        assert_eq!(shown("status = 'completed'").await, cover(1, 0));
+        let (_, everyones) = h.get("/api/t/9001").await;
+        assert_eq!(everyones["item"]["poster_path"], own);
     }
 
     /// A manga nobody has listed the chapters of, read by its volumes alone:

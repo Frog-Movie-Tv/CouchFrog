@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { titleRel } from '#lib/titles';
 	import { img } from '#lib/api';
 	import Icon from '#lib/components/Icon.svelte';
 	import { localDay } from '#lib/day';
@@ -39,6 +40,7 @@
 		class:here={where === 'here'}
 		class:seen
 		href={href ?? undefined}
+		rel={titleRel(href)}
 		aria-current={where === 'here' ? 'page' : undefined}
 	>
 		<span class="art">

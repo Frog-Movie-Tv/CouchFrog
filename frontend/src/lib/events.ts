@@ -69,18 +69,6 @@ export function shouldCelebrate(
 	);
 }
 
-/** How long Home's hero shows one event before it turns to the next. */
-export const TURN_MS = 8000;
-
-/**
- * The event Home's hero turns to from `at`, a step `by` (1 on, −1 back),
- * round from the last to the first. Events come most anticipated first.
- */
-export function turn(at: number, by: number, count: number): number {
-	if (count <= 0) return 0;
-	return (((at + by) % count) + count) % count;
-}
-
 /** Days until a moment, counted the way people say it: "In 3 days". */
 export function inDays(zero: string, now: number): string {
 	const days = Math.ceil((Date.parse(zero) - now) / 86_400_000);

@@ -97,10 +97,17 @@ pub fn fit(content_type: String, bytes: Vec<u8>, width: u32) -> (String, Vec<u8>
     ("image/jpeg".to_string(), lighter)
 }
 
-/// Pictures are remade one at a time. Opened, a cover is every pixel at four
-/// bytes: a page of comics opened thirty at once ran the server out of its
-/// 320 MB and it was killed. The rest wait their turn as small files.
-static REMAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+/// Pictures are remade as many at a time as there are cores. Opened, a cover
+/// is every pixel at four bytes, and a page of comics once opened thirty at
+/// once and ran a small server out of memory; more than one a core would not
+/// be sooner anyway. The rest wait their turn as small files.
+static REMAKING: std::sync::LazyLock<tokio::sync::Semaphore> = std::sync::LazyLock::new(|| {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    tokio::sync::Semaphore::new(cores.min(REMAKING_MOST))
+});
+
+/// The most pictures open at once, however many cores there are.
+const REMAKING_MOST: usize = 4;
 
 /// `make` on one picture, in its turn and off the async threads: decoding a
 /// cover takes long enough to hold up other requests. The picture as it came
@@ -594,9 +601,10 @@ mod slim_tests {
     use super::{cover_shaped, fit, fit_width, slim, sniff, HEAVY_PNG};
     use image::{ImageFormat, Rgba, RgbaImage};
 
-    /// However many are asked for together, one is open at a time.
+    /// However many are asked for together, no more are open than there are
+    /// cores, and never more than `REMAKING_MOST`.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn pictures_are_remade_one_at_a_time() {
+    async fn pictures_are_remade_a_few_at_a_time() {
         use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
         static OPEN: AtomicUsize = AtomicUsize::new(0);
         static MOST: AtomicUsize = AtomicUsize::new(0);
@@ -613,7 +621,8 @@ mod slim_tests {
         for one in asked {
             assert_eq!(one.await.unwrap().1, vec![1]);
         }
-        assert_eq!(MOST.load(SeqCst), 1);
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        assert!(MOST.load(SeqCst) <= cores.min(super::REMAKING_MOST));
     }
 
     /// A PNG too noisy to compress, so it is heavy at a small size.

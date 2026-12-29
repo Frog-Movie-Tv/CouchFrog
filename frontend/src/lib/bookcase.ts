@@ -15,6 +15,7 @@ export interface ShelfAnswer {
 	shelf: Shelf;
 	items: LibraryItem[];
 	lengths: Record<string, Length>;
+	anime: number[];
 }
 
 let owner: string | null = null;

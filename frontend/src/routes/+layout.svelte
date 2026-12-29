@@ -14,6 +14,7 @@
 	import { NAME, applyBrand } from '#lib/brand';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
+	import ToneSwitch from '#lib/components/ToneSwitch.svelte';
 	import BadgeCard from '#lib/components/BadgeCard.svelte';
 	import Announcement from '#lib/components/Announcement.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
@@ -29,6 +30,7 @@
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { offline } from '#lib/offline.svelte';
+	import { opening } from '#lib/opening.svelte';
 	import { keepSubscribed } from '#lib/push';
 	import SignInSheet from '#lib/components/SignInSheet.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -468,6 +470,15 @@
 		if (event.key === 'Escape' && moreOpen) moreOpen = false;
 	}
 	const showChrome = $derived(!isAuthScreen(current));
+	/** Home's hero runs up under the bar, which has a fill of its own only
+	 *  once the page scrolls under it. */
+	let scrolled = $state(false);
+	const overHero = $derived(current === '/' && session.authenticated && !scrolled);
+
+	// The opening is for the site opened on Home, by someone signed in.
+	$effect(() => {
+		if (current !== '/' || (checked && !session.authenticated)) opening.end();
+	});
 	/* A title's own page fills a phone's screen: its buttons take the foot,
 	   so the tabs step aside there. The page reads `data-bare` for its room. */
 	const bare = $derived(
@@ -479,10 +490,17 @@
 	// The rating deck fills the screen; a footer under it would let the deck
 	// scroll away beneath the bar mid-swipe.
 	const showFooter = $derived(showChrome && current !== '/rate');
-	/** Where signing in from the bar comes back to. */
-	const back = $derived(
-		current === '/' ? '' : `?next=${encodeURIComponent(current + page.url.search)}`
-	);
+	/**
+	 * Signing in from the bar comes back to this page. The link itself stays
+	 * plain: with the page in it, every page had a sign-in address of its own
+	 * for a search engine to read. A new tab or a window keeps the plain one.
+	 */
+	function comeBack(e: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+		if (current === '/' || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		const next = encodeURIComponent(current + page.url.search);
+		goto(`${e.currentTarget.pathname}?next=${next}`).catch(() => {});
+	}
 
 	const version = $derived(session.status?.version ?? '');
 	const updated = $derived(
@@ -490,7 +508,7 @@
 	);
 </script>
 
-<svelte:window onkeydown={closeMore} />
+<svelte:window onkeydown={closeMore} onscroll={() => (scrolled = scrollY > 8)} />
 
 <!-- A page that takes a moment to come says so, along the top edge. -->
 <!-- The phone's tabs are equal columns, so their capsule needs no measuring:
@@ -517,6 +535,7 @@
 			class="bar"
 			class:visitor={!session.authenticated}
 			class:home={current === '/'}
+			class:over-hero={overHero}
 			bind:this={barEl}
 		>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
@@ -566,8 +585,9 @@
 						<Icon name="search" size={16} />
 						<span>Search</span>
 					</a>
-					<a class="btn guest" href="/login{back}">Sign in</a>
-					<a class="btn primary guest" href="/signup{back}">Create account</a>
+					<ToneSwitch />
+					<a class="btn guest" href="/login" onclick={comeBack}>Sign in</a>
+					<a class="btn primary guest" href="/signup" onclick={comeBack}>Create account</a>
 				{:else}
 					{#if session.status && !session.status.tmdb_configured}
 						<a class="pill warn" href="/about">Metadata not connected</a>
@@ -610,7 +630,8 @@
 			{@render tabGlider()}
 			{#each GUEST_TABS as link (link.href)}
 				<a
-					href={link.href === '/login' ? `/login${back}` : link.href}
+					href={link.href}
+					onclick={link.href === '/login' ? comeBack : undefined}
 					class:active={isActive(link.href)}
 				>
 					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
@@ -771,6 +792,19 @@
 		backface-visibility: hidden;
 		transform: translateZ(0);
 		contain: layout style;
+	}
+
+	/* The opening is about the name alone: it stands over the covers, and the
+	   rest of the bar comes after (HomeCarousel.svelte moves it). */
+	:global(:root[data-opening]) .bar > :not(.brand),
+	:global(:root[data-opening='wait']) .brand,
+	:global(:root[data-opening]) .tabs {
+		opacity: 0;
+	}
+
+	.bar > :not(.brand),
+	.tabs {
+		transition: opacity 0.7s;
 	}
 
 	.brand {
@@ -1066,6 +1100,10 @@
 			border-color: var(--on-picture-line);
 		}
 
+		:global(:root[data-tone='light']) .bar.home .bell {
+			background: color-mix(in srgb, var(--bg) 78%, transparent);
+		}
+
 		/* A visitor's Home says how to sign in itself. */
 		.bar.home .guest {
 			display: none;
@@ -1302,5 +1340,10 @@
 		.bar {
 			background: color-mix(in srgb, var(--bg-bar) 45%, var(--bg-float));
 		}
+	}
+
+	.bar.over-hero {
+		background: none;
+		backdrop-filter: none;
 	}
 </style>

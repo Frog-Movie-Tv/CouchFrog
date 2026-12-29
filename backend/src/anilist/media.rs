@@ -27,7 +27,7 @@ const MEDIA_QUERY: &str = "query ($id: Int) {
   Media(id: $id) {
     id type format status episodes chapters volumes duration countryOfOrigin source
     season seasonYear
-    title { english romaji native }
+    title { english romaji native } synonyms
     description(asHtml: false)
     startDate { year month day }
     endDate { year month day }
@@ -636,6 +636,11 @@ pub async fn as_tmdb(state: &AppState, kind: &str, media: &Value) -> AppResult<V
         "id": media_id,
         "source": "anilist",
         "original_name": original,
+        // Its other names, which another source may keep it under.
+        "also_named": std::iter::once(&media["title"]["romaji"])
+            .chain(media["synonyms"].as_array().into_iter().flatten())
+            .filter(|n| n.is_string())
+            .collect::<Vec<_>>(),
         "overview": media["description"].as_str().map(plain_text),
         "poster_path": poster,
         "backdrop_path": image_path(media["bannerImage"].as_str()),
@@ -838,6 +843,23 @@ const NAME_SEARCH: &str = "query ($search: String) {
   }
 }";
 
+/// Whether an entry's name begins with another's: *Berserk: The Flame
+/// Dragon Knight* is Berserk's.
+pub fn named_for(entry: &Value, other: &Value) -> bool {
+    let names = |m: &Value| -> Vec<Vec<String>> {
+        ["english", "romaji"]
+            .iter()
+            .filter_map(|k| m["title"][*k].as_str())
+            .map(crate::text::words)
+            .filter(|w| !w.is_empty())
+            .collect()
+    };
+    let others = names(other);
+    names(entry)
+        .iter()
+        .any(|n| others.iter().any(|o| n.starts_with(o)))
+}
+
 /// Anime, manga and characters by name, in one AniList call, kept a day.
 /// The answer's `anime` goes through `anime_found`, its `manga` through
 /// `manga_found`; its `characters` are read by the search route.
@@ -921,14 +943,18 @@ pub async fn novels_found(
         .unwrap_or_default();
     let mut out = Vec::new();
     for media in rank_named(found, &crate::text::words(term)) {
-        if let Some(mut item) = work(state, &media).await? {
-            if item.poster_path.is_some() {
-                item.authors = writers(&media);
-                out.push(item);
-            }
-        }
+        out.extend(novel_card(state, &media).await?);
     }
     Ok(out)
+}
+
+/// A light novel as Books lists it, with who wrote it; none without a cover.
+pub async fn novel_card(state: &AppState, media: &Value) -> AppResult<Option<SearchItem>> {
+    let card = work(state, media).await?;
+    Ok(card.filter(|c| c.poster_path.is_some()).map(|mut card| {
+        card.authors = writers(media);
+        card
+    }))
 }
 
 /// Manga by name, best match first, as list items. AniList is the only

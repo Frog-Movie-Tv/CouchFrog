@@ -716,9 +716,13 @@ export const api = {
 	stats: () => get<Stats>('/api/library/stats'),
 	shelves: () => get<{ shelves: Shelf[] }>('/api/shelves'),
 	shelf: (id: number) =>
-		get<{ shelf: Shelf; items: LibraryItem[]; lengths: Record<string, Length> }>(
-			`/api/shelves/${id}`
-		),
+		get<{
+			shelf: Shelf;
+			items: LibraryItem[];
+			lengths: Record<string, Length>;
+			/** Which of its films and shows are anime, by id. */
+			anime: number[];
+		}>(`/api/shelves/${id}`),
 	createShelf: (body: {
 		name: string;
 		kind: Shelf['kind'];

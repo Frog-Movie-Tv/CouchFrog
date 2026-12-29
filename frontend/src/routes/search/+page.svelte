@@ -391,34 +391,47 @@
 						// `more` carries the manga too, and fills them in below.
 					});
 			void askManga(0);
-			api
-				.searchMore(q, ask.signal)
-				.then((res) => {
-					if (mine !== moreToken) return;
-					more = {
-						...res,
-						people: uniqueBy(res.people, (p) => p.id),
-						studios: uniqueBy(res.studios, (s) => s.id),
-						manga: uniqueBy(res.manga ?? [], titleKey),
-						anime: uniqueBy(res.anime ?? [], titleKey)
-					};
-					moreReady = true;
-					moreFor = q;
-					if (mangaFor !== q) {
-						mangaFound = more.manga;
-						mangaFor = q;
-					}
-				})
-				.catch((e) => {
-					if (mine !== moreToken || isAbort(e)) return;
-					more = NONE;
-					moreReady = true;
-					moreFor = q;
-					if (mangaFor !== q) {
-						mangaFound = [];
-						mangaFor = q;
-					}
-				});
+			const askMore = (tries: number): void => {
+				api
+					.searchMore(q, ask.signal)
+					.then((res) => {
+						if (mine !== moreToken) return;
+						more = {
+							...res,
+							people: uniqueBy(res.people, (p) => p.id),
+							studios: uniqueBy(res.studios, (s) => s.id),
+							manga: uniqueBy(res.manga ?? [], titleKey),
+							anime: uniqueBy(res.anime ?? [], titleKey)
+						};
+						moreReady = true;
+						moreFor = q;
+						if (mangaFor !== q && !res.pending) {
+							mangaFound = more.manga;
+							mangaFor = q;
+						}
+						// AniList was slow: what is here shows, and it is asked again
+						// for the characters and anime it still owes.
+						more.pending = !!res.pending && tries < BOOKS_AGAIN.length;
+						if (more.pending) {
+							setTimeout(() => {
+								if (mine === moreToken) askMore(tries + 1);
+							}, BOOKS_AGAIN[tries]);
+						}
+					})
+					.catch((e) => {
+						if (mine !== moreToken || isAbort(e)) return;
+						// Asked again: what the first answer brought stands.
+						if (tries) more = { ...more, pending: false };
+						else more = NONE;
+						moreReady = true;
+						moreFor = q;
+						if (mangaFor !== q) {
+							mangaFound = [];
+							mangaFor = q;
+						}
+					});
+			};
+			askMore(0);
 		}, MORE_PAUSE);
 		return () => clearTimeout(timer);
 	});
@@ -810,14 +823,14 @@
 		t === 'movies' || t === 'shows'
 			? resultsFor === q && !loading
 			: t === 'anime'
-				? resultsFor === q && moreFor === q
+				? resultsFor === q && moreFor === q && !more.pending
 				: t === 'books'
 					? booksFor === q || !q
 					: t === 'comics'
 						? comicsFor === q || !q
 						: t === 'manga'
 							? mangaFor === q || !q
-							: moreFor === q || !q;
+							: !q || (moreFor === q && !(t === 'characters' && more.pending));
 	// Two providers' answers can turn out to be one title of Frog's. Anime
 	// is AniList's answer by any of its names first, then what TMDB marked
 	// as anime, each once; films and shows are the rest.
@@ -953,7 +966,7 @@
 	const allBooks = $derived(q && booksFor === q ? booksShown : []);
 	const allManga = $derived(q && mangaFor === q ? manga : []);
 	const allIn = $derived(
-		resultsFor === q && (!q || (moreFor === q && (booksFor === q || booksPending)))
+		resultsFor === q && (!q || (moreFor === q && !more.pending && (booksFor === q || booksPending)))
 	);
 	let top = $state<SearchItem[]>([]);
 	let topFor = $state<string | null>(null);
@@ -1148,6 +1161,7 @@
 		searched &&
 			!loading &&
 			moreReadyNow &&
+			!moreNow.pending &&
 			booksReady &&
 			TABS.every((t) => t.id === 'all' || counts[t.id] === 0)
 	);

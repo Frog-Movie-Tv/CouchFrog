@@ -3,7 +3,6 @@
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { address, keepInAddress } from '#lib/address';
 	import { api } from '#lib/api';
 	import { keepShelves, lastShelves } from '#lib/bookcase';
@@ -30,8 +29,7 @@
 	let shelves = $state<Shelf[]>(lastShelves() ?? []);
 	let loading = $state(lastShelves() === null);
 	let failed = $state<Failure | null>(null);
-	// Home's "New shelf" tile lands here with ?new=1.
-	let creating = $state(page.url.searchParams.has('new'));
+	let creating = $state(false);
 	let arranging = $state(false);
 
 	const FILTERS: { value: ShelfFilter; label: string }[] = [

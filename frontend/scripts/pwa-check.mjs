@@ -173,7 +173,7 @@ for (const [path, heading] of [
 	['/settings', 'Settings'],
 	['/activity?view=diary', 'Activity'],
 	['/stats', 'Stats'],
-	['/shelves', 'Shelves']
+	['/shelves', 'Library']
 ]) {
 	await page.goto(BASE + path).catch(() => {});
 	await page.waitForTimeout(1200);
