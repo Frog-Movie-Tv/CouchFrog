@@ -13,7 +13,6 @@ use frog::awards;
 use frog::config::Config;
 use frog::events::{self, badge, make, records, sync, view};
 use frog::state::AppState;
-use frog::store::ItemFacts;
 
 mod common;
 
@@ -119,10 +118,7 @@ impl Harness {
     }
 
     async fn home(&self, user: i64) -> Vec<serde_json::Value> {
-        let facts = ItemFacts::load(&self.state.pool, user).await.unwrap();
-        view::for_home(&self.state.pool, user, &facts)
-            .await
-            .unwrap()
+        view::for_home(&self.state.pool, user).await.unwrap()
     }
 
     async fn held(&self, user: i64) -> HashSet<String> {

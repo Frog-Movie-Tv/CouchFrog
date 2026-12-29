@@ -2,6 +2,7 @@
 //! and backups carry, and putting it back exactly.
 
 use super::*;
+use std::collections::HashMap;
 
 /// A library entry whole, as a row: what it takes to put one back exactly.
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -215,6 +216,56 @@ pub async fn held_volumes(
     .bind(title_id)
     .fetch_all(pool)
     .await?)
+}
+
+/// (title, chapter, read at, source, span)
+type LibraryReadRow = (i64, i64, String, String, i64);
+
+/// `held_reads` for the whole library at once, by title.
+pub async fn library_reads(
+    pool: &SqlitePool,
+    user_id: i64,
+) -> AppResult<HashMap<i64, Vec<ReadRecord>>> {
+    let rows: Vec<LibraryReadRow> = sqlx::query_as(
+        "SELECT title_id, chapter, read_at, source, span FROM chapter_read
+          WHERE user_id = ? ORDER BY title_id, chapter, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    let mut out: HashMap<i64, Vec<ReadRecord>> = HashMap::new();
+    for (title_id, chapter, read_at, source, span) in rows {
+        out.entry(title_id).or_default().push(ReadRecord {
+            chapter,
+            read_at,
+            source,
+            span,
+        });
+    }
+    Ok(out)
+}
+
+/// `held_volumes` for the whole library at once, by title.
+pub async fn library_volumes(
+    pool: &SqlitePool,
+    user_id: i64,
+) -> AppResult<HashMap<i64, Vec<VolumeRecord>>> {
+    let rows: Vec<(i64, i64, i64, Option<String>)> = sqlx::query_as(
+        "SELECT title_id, edition, volume, read_at FROM volume_read
+          WHERE user_id = ? ORDER BY title_id, edition, volume",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    let mut out: HashMap<i64, Vec<VolumeRecord>> = HashMap::new();
+    for (title_id, edition, volume, read_at) in rows {
+        out.entry(title_id).or_default().push(VolumeRecord {
+            edition,
+            volume,
+            read_at,
+        });
+    }
+    Ok(out)
 }
 
 /// Tick volumes of one printing by hand, read at `at`, or on no known day;

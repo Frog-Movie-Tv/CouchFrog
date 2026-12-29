@@ -20,6 +20,8 @@
 		named?: boolean;
 		/** One of the first on the page: its picture is asked for at once. */
 		first?: boolean;
+		/** The picture alone: its words stand under the ledge. */
+		plain?: boolean;
 	}
 
 	let {
@@ -31,21 +33,35 @@
 		seen = false,
 		menu,
 		named = false,
-		first = false
+		first = false,
+		plain = false
 	}: Props = $props();
 </script>
 
 <!-- A title standing face out on a ledge, on the Shelves page and on a
-     shelf's own: its cover with its name on the foot, a link to the title.
+     shelf's own: its cover with its name on the foot, a link to the title;
+     something read stands there as the book it is.
      The cover is `Poster`; whoever lays the ledge out gives this its width,
      and may set the name's size with `--face-name`. -->
 <div
 	class="face"
 	class:next
 	class:seen
+	class:read={isReading(kind)}
 	style:view-transition-name={named ? `book-${id}` : undefined}
 >
-	<Poster cover morph {menu} {kind} ref={{ id }} {name} {posterPath} {first} />
+	<Poster
+		cover={!plain}
+		book={isReading(kind)}
+		bare
+		morph
+		{menu}
+		{kind}
+		ref={{ id }}
+		{name}
+		{posterPath}
+		{first}
+	/>
 	{#if next}
 		<span class="tag status-tag">Next</span>
 	{/if}
@@ -64,7 +80,7 @@
 
 	/* A cover on a ledge is a smaller thing than a card in a grid, and so
 	   is the name on it. */
-	.face :global(.art.cover) {
+	.face :global(.art) {
 		border-radius: 8px;
 	}
 
@@ -83,7 +99,14 @@
 		outline-offset: 0;
 	}
 
-	.seen :global(.art) {
+	/* A book is ringed a little way off, clear of its pages. */
+	.next.read :global(.shelved) {
+		border-radius: 6px;
+		outline: 2px solid var(--accent);
+		outline-offset: 5px;
+	}
+
+	.seen :global(:is(.art, .shelved)) {
 		opacity: 0.45;
 		transition:
 			opacity 260ms var(--ease),
@@ -92,8 +115,8 @@
 	}
 
 	/* Pointed at, it is a cover to open like any other. */
-	.seen:hover :global(.art),
-	.seen:focus-within :global(.art) {
+	.seen:hover :global(:is(.art, .shelved)),
+	.seen:focus-within :global(:is(.art, .shelved)) {
 		opacity: 1;
 	}
 
@@ -132,7 +155,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.seen :global(.art) {
+		.seen :global(:is(.art, .shelved)) {
 			transition: none;
 		}
 	}

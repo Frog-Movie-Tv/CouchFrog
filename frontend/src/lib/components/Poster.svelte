@@ -8,7 +8,7 @@
 	import { morph as opened } from '#lib/morph.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { withLine } from '#lib/together';
-	import { titleHref, type TitleRef } from '#lib/titles';
+	import { titleHref, type TitleRef, titleRel } from '#lib/titles';
 	import { untrack } from 'svelte';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 	import type { Kind, Mate, Status } from '#lib/types';
@@ -175,6 +175,7 @@
 <a
 	class="poster"
 	href={href ?? undefined}
+	rel={titleRel(href)}
 	title={name}
 	style:view-transition-name={named ? `poster-${key}` : undefined}
 	use:contextMenu={menu}

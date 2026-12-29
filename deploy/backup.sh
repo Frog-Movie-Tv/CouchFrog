@@ -118,8 +118,8 @@ else
 		commit-tree "$tree" -m "backup: $INSTANCE $STAMP ($LABEL)")"
 	git reset -q --soft "$commit"
 	# Every copy is encrypted and none shares anything with another, so git
-	# is told not to look for deltas: on a micro instance that search took
-	# longer than the backup itself.
+	# is told not to look for deltas: that search takes longer than the
+	# backup itself, and finds nothing.
 	if git -c core.bigFileThreshold=1m -c pack.window=0 \
 		push -q --force origin HEAD 2> "$TMP/push.err"; then
 		log "pushed to the backup repository"

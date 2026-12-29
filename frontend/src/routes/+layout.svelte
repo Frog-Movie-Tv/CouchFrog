@@ -14,6 +14,7 @@
 	import { NAME, applyBrand } from '#lib/brand';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
+	import ToneSwitch from '#lib/components/ToneSwitch.svelte';
 	import BadgeCard from '#lib/components/BadgeCard.svelte';
 	import Announcement from '#lib/components/Announcement.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
@@ -489,10 +490,17 @@
 	// The rating deck fills the screen; a footer under it would let the deck
 	// scroll away beneath the bar mid-swipe.
 	const showFooter = $derived(showChrome && current !== '/rate');
-	/** Where signing in from the bar comes back to. */
-	const back = $derived(
-		current === '/' ? '' : `?next=${encodeURIComponent(current + page.url.search)}`
-	);
+	/**
+	 * Signing in from the bar comes back to this page. The link itself stays
+	 * plain: with the page in it, every page had a sign-in address of its own
+	 * for a search engine to read. A new tab or a window keeps the plain one.
+	 */
+	function comeBack(e: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+		if (current === '/' || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		const next = encodeURIComponent(current + page.url.search);
+		goto(`${e.currentTarget.pathname}?next=${next}`).catch(() => {});
+	}
 
 	const version = $derived(session.status?.version ?? '');
 	const updated = $derived(
@@ -577,8 +585,9 @@
 						<Icon name="search" size={16} />
 						<span>Search</span>
 					</a>
-					<a class="btn guest" href="/login{back}">Sign in</a>
-					<a class="btn primary guest" href="/signup{back}">Create account</a>
+					<ToneSwitch />
+					<a class="btn guest" href="/login" onclick={comeBack}>Sign in</a>
+					<a class="btn primary guest" href="/signup" onclick={comeBack}>Create account</a>
 				{:else}
 					{#if session.status && !session.status.tmdb_configured}
 						<a class="pill warn" href="/about">Metadata not connected</a>
@@ -621,7 +630,8 @@
 			{@render tabGlider()}
 			{#each GUEST_TABS as link (link.href)}
 				<a
-					href={link.href === '/login' ? `/login${back}` : link.href}
+					href={link.href}
+					onclick={link.href === '/login' ? comeBack : undefined}
 					class:active={isActive(link.href)}
 				>
 					<Icon name={link.icon as IconName} size={22} filled={isActive(link.href)} />
@@ -1088,6 +1098,10 @@
 			min-height: var(--tap);
 			background: var(--on-picture);
 			border-color: var(--on-picture-line);
+		}
+
+		:global(:root[data-tone='light']) .bar.home .bell {
+			background: color-mix(in srgb, var(--bg) 78%, transparent);
 		}
 
 		/* A visitor's Home says how to sign in itself. */

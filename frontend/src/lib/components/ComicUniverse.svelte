@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api';
-	import { titleHref } from '#lib/titles';
+	import { titleHref, titleRel } from '#lib/titles';
 	import type { ComicUniverse } from '#lib/types';
 	import Icon from './Icon.svelte';
 
@@ -89,7 +89,7 @@
 					{#if s.here}
 						<span class="name">{s.name}<span class="you">This series</span></span>
 					{:else}
-						<a class="name" {href}>{s.name}</a>
+						<a class="name" {href} rel={titleRel(href)}>{s.name}</a>
 					{/if}
 					<span class="facts">
 						{years(s.year_began, s.year_end)}{#if s.issue_count}<span class="dot" aria-hidden="true"

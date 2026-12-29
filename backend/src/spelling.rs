@@ -11,6 +11,7 @@
 //! dozen words. The rules for one word are a book search's own
 //! (`openlibrary::index::near`).
 
+use std::collections::HashSet;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
@@ -169,6 +170,18 @@ pub async fn corrected(state: &AppState, term: &str, sources: &[&str]) -> Option
             None
         }
     }
+}
+
+/// Which of `names`, in lower case, are a well known manga's.
+pub async fn manga_among(pool: &SqlitePool, names: &[String]) -> AppResult<HashSet<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT lower(name) FROM known_name
+          WHERE source = 'manga' AND lower(name) IN (SELECT value FROM json_each(?))",
+    )
+    .bind(serde_json::json!(names).to_string())
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(n,)| n).collect())
 }
 
 async fn names(pool: &SqlitePool, kept: &Names) -> AppResult<Arc<Vec<Known>>> {

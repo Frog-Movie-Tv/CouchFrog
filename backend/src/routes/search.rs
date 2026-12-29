@@ -711,6 +711,7 @@ async fn from_library(
                 authors: Vec::new(),
                 left_out: None,
                 novel: false,
+                maybe_anilists: false,
                 around: false,
                 series: Vec::new(),
                 rank: None,
@@ -920,6 +921,7 @@ async fn known_titles(state: &AppState, user_id: i64, term: &str) -> AppResult<V
                 authors: Vec::new(),
                 left_out: None,
                 novel: false,
+                maybe_anilists: false,
                 around: false,
                 series: Vec::new(),
                 rank: None,
@@ -1039,8 +1041,12 @@ pub async fn annotate_library(
         return Ok(());
     }
 
-    // Every provider id of every title in the library, with its status.
-    let rows = crate::store::library_ids(&state.pool, user_id).await?;
+    let wanted: Vec<(String, String)> = items
+        .iter()
+        .filter_map(SearchItem::external)
+        .map(|x| (x.provider().to_string(), x.key()))
+        .collect();
+    let rows = crate::store::library_ids(&state.pool, user_id, &wanted).await?;
 
     for item in items.iter_mut() {
         let Some(source) = item.external() else {
@@ -1113,6 +1119,7 @@ mod tests {
             authors: Vec::new(),
             left_out: None,
             novel: false,
+            maybe_anilists: false,
             around: false,
             series: Vec::new(),
             rank: None,

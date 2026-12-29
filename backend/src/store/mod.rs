@@ -76,6 +76,18 @@ pub struct LibraryItem {
     pub volume: Option<VolumeRead>,
 }
 
+impl LibraryItem {
+    /// As a grid or a row draws it, which shows no synopsis: a third of a
+    /// large library's weight on the way to a phone.
+    pub fn as_card(mut self) -> Self {
+        self.title.overview = None;
+        // Sent already read, as `genres` and `accent`.
+        self.title.genres_json = String::new();
+        self.title.accent_json = None;
+        self
+    }
+}
+
 /// A manga's volume read whole: which, and of which printing when it is not
 /// the manga's own volumes.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -92,12 +104,12 @@ pub struct VolumeRead {
     pub by_hand: bool,
 }
 
-/// The furthest volume of each manga in a library that is read whole; of
-/// one title with `title_id`.
+/// The furthest volume of each manga in a library that is read whole; with
+/// `only`, a JSON list of ids, of those titles.
 async fn volumes_read(
     pool: &SqlitePool,
     user_id: i64,
-    title_id: Option<i64>,
+    only: Option<&str>,
 ) -> AppResult<std::collections::HashMap<i64, VolumeRead>> {
     // (title, furthest volume, how many, the printing's name, ticked by hand)
     type ReadRow = (i64, Option<i64>, i64, Option<String>, bool);
@@ -109,7 +121,7 @@ async fn volumes_read(
                   WHERE e.title_id = l.title_id AND e.edition = l.edition), 0
            FROM library_entry l
            JOIN manga_volume v ON v.title_id = l.title_id AND v.edition = l.edition
-          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id = ?2)
+          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id IN (SELECT value FROM json_each(?2)))
           GROUP BY l.title_id
          UNION ALL
          SELECT l.title_id, MAX(v.volume),
@@ -122,13 +134,13 @@ async fn volumes_read(
            JOIN title t ON t.id = l.title_id
            JOIN volume_read v ON v.title_id = l.title_id AND v.user_id = l.user_id
                              AND v.edition = l.edition
-          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id = ?2)
+          WHERE l.user_id = ?1 AND (?2 IS NULL OR l.title_id IN (SELECT value FROM json_each(?2)))
             AND NOT EXISTS (SELECT 1 FROM manga_volume m
                              WHERE m.title_id = l.title_id AND m.edition = l.edition)
           GROUP BY l.title_id",
     )
     .bind(user_id)
-    .bind(title_id)
+    .bind(only)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -1122,12 +1134,14 @@ pub async fn last_watched_at(
 pub async fn build_item(
     pool: &SqlitePool,
     user_id: i64,
-    title: TitleRow,
+    mut title: TitleRow,
 ) -> AppResult<LibraryItem> {
     let entry = get_entry(pool, user_id, title.id).await?;
     let mut p = progress(pool, user_id, title.id).await?;
-    if let Some(n) = local_progress(pool, user_id).await?.get(&title.id) {
-        p.watched = *n;
+    if entry.is_some() && is_counted(pool, title.id).await? {
+        p.watched = counted_progress(pool, user_id, title.id)
+            .await?
+            .unwrap_or(0);
     }
     let last = last_watched_at(pool, user_id, title.id).await?;
     let (film_again,): (i64,) = sqlx::query_as(
@@ -1143,9 +1157,16 @@ pub async fn build_item(
         .await?
         .remove(&title.id)
         .unwrap_or_default();
-    let volume = volumes_read(pool, user_id, Some(title.id))
+    let only = format!("[{}]", title.id);
+    let volume = volumes_read(pool, user_id, Some(&only))
         .await?
         .remove(&title.id);
+    if let Some(cover) = crate::volumes::covers::on(pool, user_id, Some(&only))
+        .await?
+        .remove(&title.id)
+    {
+        title.poster_path = Some(cover);
+    }
     let total = if p.total > 0 {
         p.total
     } else {
@@ -1169,27 +1190,67 @@ pub async fn build_item(
     })
 }
 
+/// One statement in two forms: over the whole library, or over the titles
+/// whose ids are the JSON list in `?2`, which SQLite then looks up one by one.
+macro_rules! of_titles {
+    ($only:expr, $column:literal, [$($head:expr),+], [$($tail:expr),*]) => {
+        if $only.is_some() {
+            concat!(
+                $($head,)+
+                " AND ", $column, " IN (SELECT value FROM json_each(?2))",
+                $($tail,)*
+            )
+        } else {
+            concat!($($head,)+ $($tail,)*)
+        }
+    };
+}
+
+/// The rows of a statement written by `of_titles!`, as a map by title.
+async fn by_title<V>(
+    pool: &SqlitePool,
+    user_id: i64,
+    only: Option<&str>,
+    sql: &'static str,
+) -> AppResult<std::collections::HashMap<i64, V>>
+where
+    (i64, V): for<'r> FromRow<'r, sqlx::sqlite::SqliteRow>,
+    V: Send + Unpin,
+{
+    let mut q = sqlx::query_as::<_, (i64, V)>(sql).bind(user_id);
+    if let Some(ids) = only {
+        q = q.bind(ids);
+    }
+    Ok(q.fetch_all(pool).await?.into_iter().collect())
+}
+
 /// Episodes watched of each title that has no episode list (an AniList-only
 /// title AniList lists no episodes for), as a count.
 async fn local_progress(
     pool: &SqlitePool,
     user_id: i64,
+    only: Option<&str>,
 ) -> AppResult<std::collections::HashMap<i64, i64>> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT l.title_id, COALESCE(l.progress, 0)
+    by_title(
+        pool,
+        user_id,
+        only,
+        of_titles!(
+            only,
+            "l.title_id",
+            ["SELECT l.title_id, COALESCE(l.progress, 0)
            FROM library_entry l JOIN title t ON t.id = l.title_id
-          WHERE l.user_id = ?
+          WHERE l.user_id = ?1
             AND (t.kind IN ('book', 'comic')
                  OR (EXISTS (SELECT 1 FROM title_external x
                               WHERE x.title_id = t.id AND x.provider = 'anilist'
                                 AND x.is_primary = 1)
                      AND NOT EXISTS (SELECT 1 FROM episode e
-                                      WHERE e.title_id = t.id AND e.season_number > 0)))",
+                                      WHERE e.title_id = t.id AND e.season_number > 0)))"],
+            []
+        ),
     )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().collect())
+    .await
 }
 
 /// Whether a title's progress is a count rather than its ticked episodes: a
@@ -1472,7 +1533,7 @@ pub async fn build_items(
     user_id: i64,
     titles: Vec<TitleRow>,
 ) -> AppResult<Vec<LibraryItem>> {
-    let facts = ItemFacts::load(pool, user_id).await?;
+    let facts = ItemFacts::load_for(pool, user_id, titles.iter().map(|t| t.id)).await?;
     Ok(titles.into_iter().map(|t| facts.item(t)).collect())
 }
 
@@ -1494,143 +1555,224 @@ pub struct ItemFacts {
     fresh: std::collections::HashMap<i64, i64>,
     next: std::collections::HashMap<i64, i64>,
     volumes: std::collections::HashMap<i64, VolumeRead>,
+    covers: std::collections::HashMap<i64, String>,
 }
 
 /// One number for an episode's place in a show, as the SQL below writes it.
 const PLACE: i64 = 100_000;
 
 impl ItemFacts {
+    /// For the whole library: the Library page, which draws all of it.
     pub async fn load(pool: &SqlitePool, user_id: i64) -> AppResult<Self> {
-        use std::collections::HashMap;
+        Self::read(pool, user_id, None).await
+    }
 
-        let entries: HashMap<i64, LibraryEntry> = sqlx::query_as::<_, EntryOfTitle>(
-            "SELECT title_id, status, rating, favourite, notes, started_at, finished_at,
-                    rewatch_count, added_at, updated_at, notify, private
-               FROM library_entry WHERE user_id = ?",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .map(|r| (r.title_id, r.entry))
-        .collect();
+    /// For these titles alone, in or out of the library. A page that draws a
+    /// few titles asks for those: the facts of ten thousand others were most
+    /// of the wait for a large library's Home.
+    pub async fn load_for(
+        pool: &SqlitePool,
+        user_id: i64,
+        titles: impl IntoIterator<Item = i64>,
+    ) -> AppResult<Self> {
+        let ids: Vec<i64> = titles.into_iter().collect();
+        Self::read(pool, user_id, Some(&serde_json::json!(ids).to_string())).await
+    }
 
-        let watched: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(
-            "SELECT e.title_id, COUNT(DISTINCT e.id)
-               FROM episode e
-               JOIN watch_event w ON w.episode_id = e.id AND w.user_id = ?
-              WHERE e.season_number > 0
-              GROUP BY e.title_id",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+    async fn read(pool: &SqlitePool, user_id: i64, only: Option<&str>) -> AppResult<Self> {
+        let entries = async {
+            let mut q =
+                sqlx::query_as::<_, EntryOfTitle>(of_titles!(
+                only,
+                "title_id",
+                ["SELECT title_id, status, rating, favourite, notes, started_at, finished_at,
+                         rewatch_count, added_at, updated_at, notify, private
+                    FROM library_entry WHERE user_id = ?1"],
+                []
+            ))
+                .bind(user_id);
+            if let Some(ids) = only {
+                q = q.bind(ids);
+            }
+            let rows = q.fetch_all(pool).await?;
+            AppResult::Ok(rows.into_iter().map(|r| (r.title_id, r.entry)).collect())
+        };
+
+        let watched = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "e.title_id",
+                ["SELECT e.title_id, COUNT(DISTINCT e.id)
+                    FROM episode e
+                    JOIN watch_event w ON w.episode_id = e.id AND w.user_id = ?1
+                   WHERE e.season_number > 0"],
+                [" GROUP BY e.title_id"]
+            ),
+        );
 
         // A title stays on a hand-picked shelf after it leaves the library.
-        let totals: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(concat!(
-            "SELECT e.title_id, COUNT(*)
-               FROM episode e
-              WHERE e.season_number > 0
-                AND e.title_id IN (SELECT title_id FROM library_entry WHERE user_id = ?1
-                                   UNION
-                                   SELECT i.title_id FROM shelf_item i
-                                     JOIN shelf s ON s.id = i.shelf_id
-                                    WHERE s.user_id = ?1)
-                AND ",
-            crate::released!(),
-            " GROUP BY e.title_id"
-        ))
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+        let totals = by_title(
+            pool,
+            user_id,
+            only,
+            if only.is_some() {
+                // Every one of them, whoever keeps it; `?1` is not asked for.
+                concat!(
+                    "SELECT e.title_id, COUNT(*)
+                       FROM episode e
+                      WHERE ?1 IS NOT NULL AND e.season_number > 0
+                        AND e.title_id IN (SELECT value FROM json_each(?2)) AND ",
+                    crate::released!(),
+                    " GROUP BY e.title_id"
+                )
+            } else {
+                concat!(
+                    "SELECT e.title_id, COUNT(*)
+                       FROM episode e
+                      WHERE e.season_number > 0
+                        AND e.title_id IN (SELECT title_id FROM library_entry WHERE user_id = ?1
+                                           UNION
+                                           SELECT i.title_id FROM shelf_item i
+                                             JOIN shelf s ON s.id = i.shelf_id
+                                            WHERE s.user_id = ?1)
+                        AND ",
+                    crate::released!(),
+                    " GROUP BY e.title_id"
+                )
+            },
+        );
 
-        let last: HashMap<i64, Option<String>> = sqlx::query_as::<_, (i64, Option<String>)>(
-            "SELECT title_id, MAX(at) FROM (
-                SELECT title_id, watched_at AS at FROM watch_event
-                 WHERE user_id = ?1 AND undated = 0
-                UNION ALL
-                SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1
-                UNION ALL
-                SELECT title_id, read_at FROM volume_read
-                 WHERE user_id = ?1 AND read_at IS NOT NULL)
-              GROUP BY title_id",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
-        let counted = local_progress(pool, user_id).await?;
-        let film_again: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(
-            "SELECT title_id, COUNT(*) FROM watch_event
-              WHERE user_id = ? AND episode_id IS NULL AND is_rewatch = 1
-              GROUP BY title_id",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+        let last = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "title_id",
+                ["SELECT title_id, MAX(at) FROM (
+                    SELECT title_id, watched_at AS at FROM watch_event
+                     WHERE user_id = ?1 AND undated = 0
+                    UNION ALL
+                    SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1
+                    UNION ALL
+                    SELECT title_id, read_at FROM volume_read
+                     WHERE user_id = ?1 AND read_at IS NOT NULL)
+                  WHERE title_id IS NOT NULL"],
+                [" GROUP BY title_id"]
+            ),
+        );
+        let film_again = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "title_id",
+                ["SELECT title_id, COUNT(*) FROM watch_event
+                   WHERE user_id = ?1 AND episode_id IS NULL AND is_rewatch = 1"],
+                [" GROUP BY title_id"]
+            ),
+        );
 
-        let with = mates(pool, user_id, None).await?;
         // The library page filters by name in the browser, against the same
         // folded name the server would match.
-        let names: HashMap<i64, String> = sqlx::query_as::<_, (i64, String)>(
-            "SELECT t.id, COALESCE(t.search_name, lower(t.name || char(10) || COALESCE(t.original_name, '')))
-               FROM library_entry l JOIN title t ON t.id = l.title_id
-              WHERE l.user_id = ?",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+        let names = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "l.title_id",
+                ["SELECT t.id, COALESCE(t.search_name,
+                                        lower(t.name || char(10) || COALESCE(t.original_name, '')))
+                    FROM library_entry l JOIN title t ON t.id = l.title_id
+                   WHERE l.user_id = ?1"],
+                []
+            ),
+        );
 
         // Out in the last week and not watched: the poster's "new".
-        let fresh: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(concat!(
-            "SELECT e.title_id, COUNT(*)
-               FROM episode e
-               JOIN library_entry l ON l.title_id = e.title_id AND l.user_id = ?1
-              WHERE e.season_number > 0 AND e.air_date >= date('now', '-7 day')
-                AND NOT EXISTS (SELECT 1 FROM watch_event w
-                                 WHERE w.user_id = ?1 AND w.episode_id = e.id)
-                AND ",
-            crate::released!(),
-            " GROUP BY e.title_id"
-        ))
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+        let fresh = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "l.title_id",
+                [
+                    "SELECT e.title_id, COUNT(*)
+                       FROM episode e
+                       JOIN library_entry l ON l.title_id = e.title_id AND l.user_id = ?1
+                      WHERE e.season_number > 0 AND e.air_date >= date('now', '-7 day')
+                        AND NOT EXISTS (SELECT 1 FROM watch_event w
+                                         WHERE w.user_id = ?1 AND w.episode_id = e.id)
+                        AND ",
+                    crate::released!()
+                ],
+                [" GROUP BY e.title_id"]
+            ),
+        );
 
         // The episode after the furthest watched, when it is out. Home's Up
         // next (`next_episode`) weighs dated watches too; a card only needs
         // where someone has got to.
-        let next: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(concat!(
-            "WITH far AS (
-                SELECT e.title_id, MAX(e.season_number * 100000 + e.episode_number) AS at
-                  FROM episode e
-                  JOIN watch_event w ON w.episode_id = e.id AND w.user_id = ?1
-                 WHERE e.season_number > 0
-                 GROUP BY e.title_id)
-             SELECT e.title_id, MIN(e.season_number * 100000 + e.episode_number)
-               FROM episode e JOIN far ON far.title_id = e.title_id
-              WHERE e.season_number > 0
-                AND e.season_number * 100000 + e.episode_number > far.at
-                AND ",
-            crate::released!(),
-            " GROUP BY e.title_id"
-        ))
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+        let next = by_title(
+            pool,
+            user_id,
+            only,
+            of_titles!(
+                only,
+                "e.title_id",
+                ["WITH far AS (
+                    SELECT e.title_id, MAX(e.season_number * 100000 + e.episode_number) AS at
+                      FROM episode e
+                      JOIN watch_event w ON w.episode_id = e.id AND w.user_id = ?1
+                     WHERE e.season_number > 0"],
+                [
+                    " GROUP BY e.title_id)
+                 SELECT e.title_id, MIN(e.season_number * 100000 + e.episode_number)
+                   FROM episode e JOIN far ON far.title_id = e.title_id
+                  WHERE e.season_number > 0
+                    AND e.season_number * 100000 + e.episode_number > far.at
+                    AND ",
+                    crate::released!(),
+                    " GROUP BY e.title_id"
+                ]
+            ),
+        );
+
+        // Side by side, on connections of their own: one after the other they
+        // were half a second for a library of ten thousand.
+        let (
+            entries,
+            watched,
+            totals,
+            last,
+            counted,
+            film_again,
+            with,
+            names,
+            fresh,
+            next,
+            volumes,
+            covers,
+        ) = tokio::try_join!(
+            entries,
+            watched,
+            totals,
+            last,
+            local_progress(pool, user_id, only),
+            film_again,
+            mates(pool, user_id, None),
+            names,
+            fresh,
+            next,
+            volumes_read(pool, user_id, only),
+            crate::volumes::covers::on(pool, user_id, only),
+        )?;
 
         Ok(ItemFacts {
             entries,
@@ -1643,11 +1785,16 @@ impl ItemFacts {
             names,
             fresh,
             next,
-            volumes: volumes_read(pool, user_id, None).await?,
+            volumes,
+            covers,
         })
     }
 
-    pub fn item(&self, title: TitleRow) -> LibraryItem {
+    pub fn item(&self, mut title: TitleRow) -> LibraryItem {
+        // A manga stands in its reader's lists as the volume they are on.
+        if let Some(cover) = self.covers.get(&title.id) {
+            title.poster_path = Some(cover.clone());
+        }
         let total = self.totals.get(&title.id).copied().unwrap_or(0);
         let seen = self
             .counted
@@ -1850,19 +1997,28 @@ pub async fn library_sources(
     .await?)
 }
 
-/// Every provider id of every library title, with its status:
-/// (provider, provider's id, title id, status).
+/// Those of `wanted`, `(provider, key)` pairs, that are in the library, each
+/// with its status: (provider, provider's id, title id, status). Only what is
+/// asked for: a list of twenty used to read the whole library's ids.
 pub async fn library_ids(
     pool: &SqlitePool,
     user_id: i64,
+    wanted: &[(String, String)],
 ) -> AppResult<Vec<(String, String, i64, String)>> {
+    if wanted.is_empty() || user_id == crate::auth::NOBODY {
+        return Ok(Vec::new());
+    }
+    let asked = serde_json::to_string(wanted).unwrap_or_else(|_| "[]".into());
     Ok(sqlx::query_as(
         "SELECT x.provider, x.external_id, l.title_id, l.status
-           FROM library_entry l
-           JOIN title_external x ON x.title_id = l.title_id
-          WHERE l.user_id = ?",
+           FROM json_each(?2) j
+           JOIN title_external x
+             ON x.provider = json_extract(j.value, '$[0]')
+            AND x.external_id = json_extract(j.value, '$[1]')
+           JOIN library_entry l ON l.title_id = x.title_id AND l.user_id = ?1",
     )
     .bind(user_id)
+    .bind(asked)
     .fetch_all(pool)
     .await?)
 }

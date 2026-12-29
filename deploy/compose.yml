@@ -45,9 +45,10 @@ services:
       retries: 3
       start_period: 20s
 
-    # Sized for the smallest Always Free shape, which has under a gigabyte in
-    # total. Frog itself sits around 25 MB; this is room to breathe, not a
-    # target. Raise it with FROG_MEMORY_LIMIT on a larger shape.
+    # The most Frog may take, which install.sh sets for the machine it is on
+    # (FROG_MEMORY_LIMIT in .env). It counts the parts of the database read in
+    # place, which the system gives back when asked, so on a large machine
+    # leave room for the whole file. Unset, it suits the smallest free one.
     deploy:
       resources:
         limits:

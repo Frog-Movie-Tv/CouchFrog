@@ -72,6 +72,8 @@ ENV DATABASE_URL="sqlite:/data/frog.db?mode=rwc" \
 # in a container allowed 320: it swapped until every page took seconds, then
 # was killed, three times in a day. Two arenas, and anything of 128 kB or
 # more straight from the system, which takes it back the moment it is freed.
+# It holds on a large machine too: memory Frog does not hold is memory the
+# system keeps the database in, which is what makes the pages fast.
 ENV MALLOC_ARENA_MAX="2" \
 	MALLOC_MMAP_THRESHOLD_="131072"
 

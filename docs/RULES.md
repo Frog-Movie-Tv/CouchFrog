@@ -73,6 +73,16 @@ one with more votes.
 
 ## AniList (anime and manga)
 
+**AniList comes first.** Every manga and light novel it has is listed from
+AniList alone. Another source's record of the same work is left out of
+search, opens as AniList's, and one kept from before is joined to it, with
+what people read (`backend/src/anilist/theirs.rs`). It is the same work when
+one of AniList's names for it, its other names among them, is the record's
+own, printing words aside, and they share a maker. _Monster: Perfect
+Edition_ is AniList's _Monster_; Walter Dean Myers' _Monster_ is a book. Other sources
+only add to AniList's page: volumes and printings from Hardcover, and which
+chapters a volume holds from Wikipedia.
+
 `judge_anilist` in `backend/src/quality.rs`; `anilist` in `quality.json`.
 
 - Not adult, by AniList's own mark. Its names and descriptions are not
@@ -90,7 +100,7 @@ order.
   followers, or whose name answers what you typed less well than a book's
   does, is ranked among the books instead (Kuji Furumiya's _Babel_ stands
   under R. F. Kuang's). Another source's record of the same light novel gives
-  way to AniList's.
+  its place to AniList's.
 - On the page of the manga or anime AniList ties them to, and of another light
   novel. A light novel's own page also shows its manga and anime.
 
@@ -158,7 +168,8 @@ Latin alphabet when no language is given).
 - Manga, by its genres and series; comics, by a penciller, inker, colourist
   or letterer in the credits, an issue number in the name ("Watchmen #4") or
   a series named as a comic's printing.
-- A novel stays a novel, even one made from a manga.
+- A novel made from a manga is AniList's when AniList has it, and a book when
+  it does not.
 
 **In a search**
 
@@ -172,7 +183,37 @@ Hardcover numbers a comic's series by issue (_Watchmen_), its collected books
 are counted in order instead.
 
 **In Comics**, Hardcover fills in what Metron lacks: a graphic novel that is
-whole in itself, or a series it has every volume of in English.
+whole in itself, or a series it has every volume of in English. Never one that
+is a manga of AniList's.
+
+**On a manga's page** (`backend/src/hardcover/places.rs`, `volumes.rs`)
+
+- The series is the manga's: it goes by one of AniList's names for it, by
+  the same maker, and holds pictures. A light novel's page holds the novels
+  and never the manga's volumes. One longer than the manga by more than half
+  is another work's.
+- A series that counts as many books as the manga has volumes is the manga's
+  own ("Dragon Ball (42 Books)").
+- A manga or light novel of one volume is the book of its name by its maker,
+  one filed as a comic or a novel before one nobody filed.
+- Of several series of one manga, the one with most volumes in English
+  stands, and takes from the others the volumes it lacks.
+- A few volumes that only came out abroad, or one out of the middle, are not
+  a row.
+- A name that ends in "Edition" after the manga's is another printing
+  ("Death Note: Black Edition").
+- A manga of one volume lists that one; what follows it in its series is a
+  work of its own.
+- A plain book before or between a manga's volumes is a novel, not a volume.
+- Fewer books than AniList counts, each as much thicker, are a printing of
+  their own (_Fist of the North Star_ in eighteen), not a row with holes.
+- One book for each volume: an English one first, then one that is not
+  another printing's, then one with a cover, then the most read.
+- The cover is an English edition's where there is one.
+- A printing lists only what came out in English. A volume that is not out
+  yet waits for its day.
+- A volume Hardcover has no cover for, or does not have, is listed by its
+  name, so the row has no holes.
 
 ## Metron (comics)
 
@@ -187,6 +228,9 @@ whole in itself, or a series it has every volume of in English.
 
 Metron counts no readers, so nothing is asked of how known a comic is. A
 longer run ranks higher.
+
+A series under a manga's name is read for who made it, and is left to AniList
+when it is that manga (_Lone Wolf and Cub_). Marvel's _Emma_ stays.
 
 ## Any book search, whichever source answered
 

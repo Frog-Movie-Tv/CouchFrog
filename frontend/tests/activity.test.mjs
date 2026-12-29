@@ -50,7 +50,22 @@ test('a manga is read, by the chapter', () => {
 		activityLine(item({ title: berserk, episodes: 1, episode: 132 })),
 		'read chapter 132 of Berserk'
 	);
-	assert.equal(activityLine(item({ title: berserk, did: 'finished' })), 'finished Berserk');
+	assert.equal(
+		activityLine(item({ title: berserk, episodes: 4, range: [45, 48] })),
+		'read chapters 45–48 of Berserk'
+	);
+	assert.equal(
+		activityLine(item({ title: berserk, volumes: [6] })),
+		'finished volume 6 of Berserk'
+	);
+	assert.equal(
+		activityLine(item({ title: berserk, did: 'finished' })),
+		'completed the manga Berserk'
+	);
+	assert.equal(
+		activityLine(item({ title: { ...berserk, light_novel: true }, did: 'finished' })),
+		'completed the light novel Berserk'
+	);
 });
 
 test('a book added with nothing read says what it is to them', () => {

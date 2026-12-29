@@ -96,7 +96,9 @@
 					{ value: ANY, label: 'Anything' },
 					{ value: 'movie', label: 'Films' },
 					{ value: 'tv', label: 'Shows' },
-					{ value: 'manga', label: 'Manga' }
+					{ value: 'manga', label: 'Manga' },
+					{ value: 'book', label: 'Books' },
+					{ value: 'comic', label: 'Comics' }
 				]}
 				onchange={(v) => (draft.kind = v === ANY ? null : (v as Kind))}
 			/>

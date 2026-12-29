@@ -61,6 +61,8 @@ pub struct AppState {
     pub uptime: Arc<crate::uptime::Board>,
     /// A visitor's front page and Airing as last written (`prerender`).
     pub pages: Arc<crate::prerender::Kept>,
+    /// The sitemap as last written (`seo::prepare_sitemap`).
+    pub sitemap: Arc<tokio::sync::Mutex<Option<axum::body::Bytes>>>,
 }
 
 impl AppState {
@@ -99,6 +101,7 @@ impl AppState {
                 .unwrap_or_default(),
             uptime: Arc::new(crate::uptime::Board::default()),
             pages: Arc::default(),
+            sitemap: Arc::default(),
         }
     }
 }

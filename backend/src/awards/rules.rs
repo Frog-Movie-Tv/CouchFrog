@@ -209,17 +209,25 @@ pub fn status_history(f: &Facts, eligible: &HashSet<i64>) -> Tally {
     let mut out = Tally::default();
     let ws = finished_days(f, eligible);
     let near = Duration::hours(CHANGE_HOURS);
+    let by_title = ws
+        .iter()
+        .fold(HashMap::<i64, Vec<&Watch>>::new(), |mut m, w| {
+            m.entry(w.title_id).or_default().push(*w);
+            m
+        });
     let watched = |title: i64, from: DateTime<Utc>, to: DateTime<Utc>| {
-        ws.iter()
-            .copied()
-            .find(|w| w.title_id == title && w.watched_at >= from && w.watched_at <= to)
-    };
-    let kind = |title: i64| {
-        f.entries
+        by_title
+            .get(&title)?
             .iter()
-            .find(|e| e.title_id == title)
-            .map(|e| e.kind.as_str())
+            .copied()
+            .find(|w| w.watched_at >= from && w.watched_at <= to)
     };
+    let kinds: HashMap<i64, &str> = f
+        .entries
+        .iter()
+        .map(|e| (e.title_id, e.kind.as_str()))
+        .collect();
+    let kind = |title: i64| kinds.get(&title).copied();
     let onward = |to: Option<&str>| matches!(to, Some("watching" | "completed"));
 
     // A dropped show taken up again, and an episode of it watched.
@@ -351,14 +359,15 @@ pub fn totals(f: &Facts) -> Tally {
 
     // Finished shows, on the day they were finished where Frog knows it.
     let finished = |e: &&Entry| e.status == "completed";
+    let mut last_dated: HashMap<i64, DateTime<Utc>> = HashMap::new();
+    for w in watches.iter().filter(|w| !w.undated) {
+        let last = last_dated.entry(w.title_id).or_insert(w.watched_at);
+        *last = (*last).max(w.watched_at);
+    }
     let finished_on = |e: &Entry| {
-        e.finished_at.map(|t| f.day(t)).or_else(|| {
-            watches
-                .iter()
-                .filter(|w| w.title_id == e.title_id && !w.undated)
-                .map(|w| f.day(w.watched_at))
-                .max()
-        })
+        e.finished_at
+            .or_else(|| last_dated.get(&e.title_id).copied())
+            .map(|t| f.day(t))
     };
     let shows_done: Vec<&Entry> = f
         .entries
@@ -576,12 +585,11 @@ pub fn totals(f: &Facts) -> Tally {
             )
         })
         .filter(|e| {
-            let eps: Vec<&&Episode> = seasons
-                .iter()
-                .filter(|((t, _), _)| *t == e.title_id)
+            let mut eps = seasons
+                .range((e.title_id, i64::MIN)..=(e.title_id, i64::MAX))
                 .flat_map(|(_, v)| v.iter())
-                .collect();
-            !eps.is_empty() && eps.iter().all(|ep| seen.contains_key(&ep.id))
+                .peekable();
+            eps.peek().is_some() && eps.all(|ep| seen.contains_key(&ep.id))
         })
         .map(|e| e.title_id)
         .collect();
@@ -944,7 +952,7 @@ pub fn moments(f: &Facts, eligible: &HashSet<i64>) -> Tally {
         [("speedrun", 6, 1, 7), ("metamorphosis", 1, 5, 30)]
     {
         let found = shows.iter().find_map(|(t, eps)| {
-            let season_count = seasons.keys().filter(|(x, _)| x == t).count();
+            let season_count = seasons.range((*t, i64::MIN)..=(*t, i64::MAX)).count();
             if eps.len() < least_eps || season_count < least_seasons {
                 return None;
             }

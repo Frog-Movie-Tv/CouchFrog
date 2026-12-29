@@ -26,6 +26,7 @@
 	import WatchOrderCard from '#lib/components/WatchOrderCard.svelte';
 	import PartsStrip from '#lib/components/PartsStrip.svelte';
 	import VolumeShelves from '#lib/components/VolumeShelves.svelte';
+	import type { PrintingPlace } from '#lib/volumes';
 	import ComicIssues from '#lib/components/ComicIssues.svelte';
 	import ComicUniverse from '#lib/components/ComicUniverse.svelte';
 	import EpisodeOrderList from '#lib/components/EpisodeOrderList.svelte';
@@ -49,7 +50,7 @@
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
-	import { sameTitle, titleHref, titleKey, type TitleRef } from '#lib/titles';
+	import { sameTitle, titleHref, titleKey, type TitleRef, titleRel } from '#lib/titles';
 	import { contextMenu, showFrom, type MenuEntry, type MenuSource } from '#lib/menu.svelte';
 	import { nextEntry, nextVolume } from '#lib/menus';
 	import { seenIt } from '#lib/add';
@@ -769,6 +770,10 @@
 		if (isReading(t.kind) && t.total_episodes > 0 && t.watched_episodes >= t.total_episodes) {
 			return null;
 		}
+		// A printing is read by the volume, whatever chapters are in it.
+		if (printing?.press && printing.next !== null) {
+			return { label: `Mark volume ${printing.next} read`, run: printing.press };
+		}
 		const up = detail?.next_up;
 		const entry = nextEntry(
 			{
@@ -798,6 +803,9 @@
 						: 'Watched';
 		return { label, run };
 	});
+
+	/** Where they are in a printing they follow; the volume rows say it. */
+	let printing = $state.raw<PrintingPlace | null>(null);
 
 	/** The episode a show airs within three weeks: whoever does not track it
 	 *  opens on the season that is on, which is what brought most of them. */
@@ -1680,6 +1688,7 @@
 							this={titleHref(a) ? 'a' : 'span'}
 							class="also-one"
 							href={titleHref(a) ?? undefined}
+							rel={titleRel(titleHref(a))}
 							title={what}
 							aria-label={what}
 							use:contextMenu={menu?.(a)}
@@ -1970,6 +1979,9 @@
 					{#if isReading(item.kind) && item.entry}
 						<div class="reading" class:none={oneBook}>
 							<ChapterCount {item} onchange={updateItem} />
+							{#if printing && !item.volume?.edition}
+								<p class="printing">{printing.name} · {printing.read} of {printing.of} read</p>
+							{/if}
 						</div>
 					{:else if item.total_episodes > 0 && item.entry}
 						<a class="card progress-card" href="#seasons">
@@ -2122,9 +2134,9 @@
 			{#if !(phone.current && isBook)}{@render seriesRow()}{/if}
 
 			{#if item.kind === 'manga'}
-				<VolumeShelves {item} onchange={updateItem} />
+				<VolumeShelves {item} onchange={updateItem} onplace={(at) => (printing = at)} />
 			{:else if item.kind === 'comic'}
-				<VolumeShelves {item} onchange={updateItem} />
+				<VolumeShelves {item} onchange={updateItem} onplace={(at) => (printing = at)} />
 				<ComicIssues {item} onchange={updateItem} />
 				<ComicUniverse titleId={item.id} />
 			{/if}
@@ -2699,7 +2711,41 @@
 		display: none;
 	}
 
+	/* The page's colour gathers behind the words and thins out round them:
+	   the veil alone leaves line art and bright pictures showing between the
+	   letters. Heavier on a light theme, whose words have no shadow. */
+	.hero.pictured .hero-text {
+		--behind: 66%;
+		position: relative;
+		isolation: isolate;
+	}
+
+	:global(:root[data-tone='light']) .hero.pictured .hero-text {
+		--behind: 86%;
+	}
+
+	.hero.pictured .hero-text::before {
+		content: '';
+		position: absolute;
+		inset: -56px -72px;
+		z-index: -1;
+		background: color-mix(in srgb, var(--bg) var(--behind), transparent);
+		mask-image:
+			linear-gradient(to right, transparent, #000 72px, #000 calc(100% - 72px), transparent),
+			linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+		mask-composite: intersect;
+		pointer-events: none;
+	}
+
 	/* The cover, then the words, rise in after the picture. */
+	/* Which printing they read, and how far they are in it. */
+	.printing {
+		margin: 8px 0 0;
+		color: var(--text-dim);
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+	}
+
 	.poster-slot {
 		animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms backwards;
 	}
@@ -4154,6 +4200,20 @@
 				color-mix(in srgb, var(--bg) 80%, transparent) 70%,
 				var(--bg)
 			);
+		}
+
+		/* The words begin beside the poster here, straight on the picture. */
+		:global(:root[data-tone='light']) .veil {
+			background: linear-gradient(
+				to bottom,
+				transparent 20%,
+				color-mix(in srgb, var(--bg) 88%, transparent) 54%,
+				var(--bg)
+			);
+		}
+
+		.hero.pictured .hero-text::before {
+			content: none;
 		}
 
 		.hero-top {

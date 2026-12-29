@@ -76,7 +76,11 @@
 
 <svelte:window
 	onclick={(e) => {
-		if (open && root && !root.contains(e.target as Node)) open = false;
+		// The menu is at the end of the page, not inside `root`, and stays open
+		// so several shelves can be ticked. The path is read, since the tick
+		// that was pressed is already drawn anew.
+		const path = e.composedPath();
+		if (open && root && !path.includes(root) && !(panel && path.includes(panel))) open = false;
 	}}
 	onkeydown={(e) => {
 		if (open && e.key === 'Escape') open = false;

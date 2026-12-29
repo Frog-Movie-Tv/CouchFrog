@@ -12,8 +12,8 @@ set -euo pipefail
 [ "$(id -u)" = "0" ] || { echo "run this with sudo"; exit 1; }
 
 ROOT=/opt/frog
-# One Frog per machine: a micro instance cannot carry two, so staging has a
-# machine of its own.
+# One Frog per machine, so staging can never take anything from production:
+# it has a machine of its own.
 INSTANCES="production"
 [ "${1:-}" = "--staging" ] && INSTANCES="staging"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -82,12 +82,21 @@ rm -rf "$ROOT/caddy/sites"
 cp -r "$HERE/sites" "$ROOT/caddy/sites"
 chmod +x "$ROOT"/deploy/*.sh
 
+MEMORY_MB=$(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1024 ))
+MEMORY_LIMIT=$(( MEMORY_MB / 3 ))
+[ "$MEMORY_LIMIT" -ge 320 ] || MEMORY_LIMIT=320
 for instance in $INSTANCES; do
 	env_file="$ROOT/$instance/.env"
 	if [ ! -f "$env_file" ]; then
 		cp "$HERE/instance.env.example" "$env_file"
 		if [ "$instance" = "staging" ]; then
 			sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=main/; s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=frog-staging/' "$env_file"
+		fi
+		# Sized for this machine: a third of its memory, and more room for
+		# pictures where there is a disk to match.
+		sed -i "s/^# FROG_MEMORY_LIMIT=.*/FROG_MEMORY_LIMIT=${MEMORY_LIMIT}m/" "$env_file"
+		if [ "$MEMORY_MB" -ge 4000 ]; then
+			sed -i 's/^# FROG_IMAGE_CACHE_MB=.*/FROG_IMAGE_CACHE_MB=1024/' "$env_file"
 		fi
 		echo "    created $env_file — fill it in"
 	fi

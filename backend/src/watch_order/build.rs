@@ -221,7 +221,11 @@ async fn related_view(
     user_id: i64,
     related: Vec<RelatedWork>,
 ) -> AppResult<Vec<Value>> {
-    let library = crate::store::library_ids(&state.pool, user_id).await?;
+    let wanted: Vec<(String, String)> = related
+        .iter()
+        .map(|r| ("tmdb".to_string(), format!("{}/{}", r.kind, r.tmdb_id)))
+        .collect();
+    let library = crate::store::library_ids(&state.pool, user_id, &wanted).await?;
     let mut out = Vec::new();
     for r in related {
         let id = catalog::find(&state.pool, &ExternalId::tmdb(&r.kind, r.tmdb_id)).await?;
@@ -250,7 +254,17 @@ async fn statuses(
     user_id: i64,
     entries: &[Entry],
 ) -> AppResult<Vec<(Option<i64>, Option<String>, bool)>> {
-    let library = crate::store::library_ids(&state.pool, user_id).await?;
+    let wanted: Vec<(String, String)> = entries
+        .iter()
+        .flat_map(|e| {
+            let tmdb = e.tmdb_key().map(|k| ("tmdb".to_string(), k));
+            let anilist = e
+                .anilist_id
+                .map(|id| ("anilist".to_string(), id.to_string()));
+            tmdb.into_iter().chain(anilist)
+        })
+        .collect();
+    let library = crate::store::library_ids(&state.pool, user_id, &wanted).await?;
     let mut out = Vec::with_capacity(entries.len());
     for e in entries {
         let mine = library.iter().find(|(p, k, _, _)| {

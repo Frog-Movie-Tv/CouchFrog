@@ -37,6 +37,11 @@ pub struct BooksQuery {
 /// in the queue behind a sync, and no more.
 const ANILIST_WAIT: Duration = Duration::from_millis(3500);
 
+/// How long the people, studios and characters of a search wait for AniList.
+/// It answers in about 0.4 s; busy, it held them all for seconds (2.8 s on
+/// average and 7.6 at worst on the live site, 2026-12-28).
+const MORE_WAIT: Duration = Duration::from_millis(1000);
+
 /// How long Books waits for AniList's manga, to leave them out: Books is
 /// already the slowest list, and a miss only shows a volume or two.
 const MANGA_FOR_BOOKS: Duration = Duration::from_millis(1500);
@@ -62,22 +67,33 @@ pub async fn more(
     // A printing typed ("vagabond omnibus") finds its manga: AniList knows
     // the work, and Hardcover's printings show only on its page.
     let work = text::work_named(term);
+    let user_id = viewer.user_id();
     let (people, studios, named) = tokio::join!(
         people(&state, term),
         studios(&state, term),
-        by_name(&state, &work)
+        by_name_within(&state, &work, MORE_WAIT)
     );
+    // AniList slow or busy: what TMDB found shows now, and the page asks
+    // again for the rest, which finishes behind and is kept.
+    let asks = state.config.anilist.is_some() && work.chars().count() >= 2;
+    let mut pending = named.is_none() && asks;
     let named = named.unwrap_or(Value::Null);
-    let characters = characters(&state, term, &named).await;
-    let mut manga = manga(&state, viewer.user_id(), &work, &named).await;
-    let mut anime = anime(&state, viewer.user_id(), term, &named).await;
+    let (characters, mut manga, mut anime) = tokio::join!(
+        characters(&state, term, &named),
+        manga(&state, user_id, &work, &named),
+        anime(&state, user_id, term, &named)
+    );
     // Neither answers the words typed: most likely a slip (`spelling`).
     let none = |r: &AppResult<Vec<Value>>| r.as_ref().is_ok_and(Vec::is_empty);
     if !named.is_null() && none(&manga) && none(&anime) {
         if let Some(meant) = crate::spelling::corrected(&state, &work, &["anime", "manga"]).await {
-            let named = by_name(&state, &meant).await.unwrap_or(Value::Null);
-            manga = self::manga(&state, viewer.user_id(), &meant, &named).await;
-            anime = self::anime(&state, viewer.user_id(), &meant, &named).await;
+            let named = by_name_within(&state, &meant, MORE_WAIT).await;
+            pending = named.is_none();
+            let named = named.unwrap_or(Value::Null);
+            (manga, anime) = tokio::join!(
+                self::manga(&state, user_id, &meant, &named),
+                self::anime(&state, user_id, &meant, &named)
+            );
         }
     }
     let quiet = |r: AppResult<Vec<Value>>, what: &str| {
@@ -92,6 +108,7 @@ pub async fn more(
         "characters": quiet(characters, "characters"),
         "manga": quiet(manga, "manga"),
         "anime": quiet(anime, "anime"),
+        "pending": pending,
     })))
 }
 
@@ -140,6 +157,10 @@ pub async fn manga_alone(
 /// AniList's manga and characters for a name, in one call, or nothing when
 /// AniList is not set up, too slow or failing: the rest of the search stands.
 async fn by_name(state: &AppState, term: &str) -> Option<Value> {
+    by_name_within(state, term, ANILIST_WAIT).await
+}
+
+async fn by_name_within(state: &AppState, term: &str, wait: Duration) -> Option<Value> {
     if term.chars().count() < 2 || state.config.anilist.is_none() {
         return None;
     }
@@ -148,7 +169,7 @@ async fn by_name(state: &AppState, term: &str) -> Option<Value> {
     // running out of time the same way every time.
     let (owned, typed) = (state.clone(), term.to_string());
     let asked = tokio::spawn(async move { anilist::media::search_by_name(&owned, &typed).await });
-    match timeout(ANILIST_WAIT, asked).await {
+    match timeout(wait, asked).await {
         Ok(Ok(Ok(data))) => Some(data),
         Ok(Err(e)) => {
             tracing::warn!(error = %e, "AniList name search stopped");
@@ -486,7 +507,8 @@ async fn hardcover_books(
             Err(_) => tracing::info!(series, "Hardcover series slow; listed without it"),
         }
     }
-    let mut found = match shown_items(state, user_id, term, found, named.as_ref()).await {
+    let shown = shown_items(state, user_id, term, found, named.as_ref(), kept_only).await;
+    let mut found = match shown {
         Ok(found) => found,
         Err(e) => {
             tracing::warn!(error = %e, "Hardcover's books not listed");
@@ -622,7 +644,8 @@ async fn shown(
     }
     crate::openlibrary::series::look_up_soon(state, &docs);
     let found = crate::openlibrary::listed(&docs);
-    let mut found = shown_items(state, user_id, term, found, named.as_ref()).await?;
+    let mut found =
+        shown_items(state, user_id, term, found, named.as_ref(), named.is_none()).await?;
     if let Some(named) = &named {
         novels_first(state, user_id, term, named, &mut found).await;
     }
@@ -637,6 +660,7 @@ async fn shown_items(
     term: &str,
     mut found: Vec<SearchItem>,
     named: Option<&Value>,
+    kept_only: bool,
 ) -> AppResult<Vec<SearchItem>> {
     let work = work_of(term);
     let mut manga = match named {
@@ -654,8 +678,11 @@ async fn shown_items(
         manga.clear();
     }
     // The light novels above the books: another source's record of one goes.
+    let mut novels_listed: Vec<i64> = Vec::new();
     if let Some(named) = named {
-        manga.extend(light_novels(state, user_id, term, named).await);
+        let novels = light_novels(state, user_id, term, named).await;
+        novels_listed.extend(novels.iter().filter_map(|n| n.anilist_id));
+        manga.extend(novels);
     }
     manga.retain(crate::quality::books_give_way_to);
     crate::routes::search::listed(state, user_id, &mut found, term).await?;
@@ -664,6 +691,8 @@ async fn shown_items(
     crate::literature::screen(&mut found, term);
     crate::sift::books_named(&mut found, term);
     crate::quality::books_without_manga(&mut found, &manga);
+    let mut novels =
+        without_anilists(state, user_id, &mut found, named, novels_listed, kept_only).await;
     // Comics as the Comics tab has them, if it has asked: Metron is slow and
     // counted, so Books never asks it.
     let (comics, _) = crate::comics::search(state, user_id, term, true).await;
@@ -678,6 +707,17 @@ async fn shown_items(
     crate::ranking::mark(&mut found, term);
     crate::ranking::humble_namesakes(&mut found, term);
     crate::ranking::series_in_order(&mut found, term);
+    // AniList's card stands where the book it is would have.
+    novels.retain(|(_, book)| {
+        let mut alone = vec![book.clone()];
+        crate::sift::books_close(&mut alone, term);
+        !alone.is_empty()
+    });
+    for (card, book) in &mut novels {
+        crate::ranking::mark(std::slice::from_mut(book), term);
+        card.rank = book.rank;
+    }
+    found.extend(novels.into_iter().map(|(card, _)| card));
     // Two sources in one list have no order of their own: the best answer
     // first, and for equals the order they came in.
     found.sort_by(|a, b| {
@@ -687,6 +727,107 @@ async fn shown_items(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     Ok(found)
+}
+
+/// The most books of one search AniList is asked about.
+const ASKED_OF_ANILIST: usize = 12;
+
+/// Leaves out the books that are a manga's or a light novel AniList has
+/// (`anilist::theirs`): AniList's own card stands for it. First by what it
+/// answered for the words typed, then by asking for each book that may be
+/// one. A book AniList has not spoken of stays.
+///
+/// Answers the light novels that take a book's place, each with that book:
+/// *Another MONSTER* is AniList's under a synonym that only starts with
+/// "another monster", so its own answer for those words lists no card of it.
+/// `listed` is the light novels that are listed for themselves.
+async fn without_anilists(
+    state: &AppState,
+    user_id: i64,
+    books: &mut Vec<SearchItem>,
+    named: Option<&Value>,
+    mut listed: Vec<i64>,
+    kept_only: bool,
+) -> Vec<(SearchItem, SearchItem)> {
+    use crate::anilist::theirs::{self, Work};
+    let work = |b: &SearchItem| Work {
+        name: b.name.clone(),
+        makers: b.authors.clone(),
+        drawn: false,
+    };
+    let mut theirs: Vec<(SearchItem, i64, Option<Value>)> = Vec::new();
+    if let Some(novels) = named.and_then(|n| n["novels"]["media"].as_array()) {
+        books.retain(|b| {
+            let Some(found) = theirs::behind(novels, &work(b)).filter(|_| b.in_library.is_none())
+            else {
+                return true;
+            };
+            let media = novels.iter().find(|m| m["id"] == found.id).cloned();
+            theirs.push((b.clone(), found.id, media));
+            false
+        });
+    }
+    let people: Vec<String> = books
+        .iter()
+        .flat_map(|b| &b.authors)
+        .map(|a| a.to_lowercase())
+        .collect();
+    let makers = crate::catalog::manga_makers_among(&state.pool, &people)
+        .await
+        .unwrap_or_default();
+    let asked: Vec<Work> = books
+        .iter()
+        .filter(|b| {
+            b.in_library.is_none()
+                && (b.maybe_anilists
+                    || b.authors.iter().any(|a| makers.contains(&a.to_lowercase())))
+        })
+        .take(ASKED_OF_ANILIST)
+        .map(work)
+        .collect();
+    if !asked.is_empty() {
+        let asking = theirs::with_media(state, &asked, kept_only, true);
+        match timeout(MANGA_FOR_BOOKS, asking).await {
+            Ok(Ok(found)) => {
+                for (work, said) in asked.iter().zip(found) {
+                    let Some(Some((found, media))) = said else {
+                        continue;
+                    };
+                    let double = |b: &SearchItem| b.in_library.is_none() && b.name == work.name;
+                    if let Some(book) = books.iter().find(|b| double(b)).cloned() {
+                        books.retain(|b| !double(b));
+                        theirs.push((book, found.id, found.novel.then_some(media)));
+                    }
+                }
+            }
+            Ok(Err(e)) => tracing::info!(error = %e, "books not checked with AniList"),
+            Err(_) => tracing::info!("AniList slow; books listed unchecked"),
+        }
+    }
+    let mut instead: Vec<(SearchItem, SearchItem)> = Vec::new();
+    for (book, id, media) in theirs {
+        let Some(media) = media.filter(|_| !listed.contains(&id)) else {
+            continue;
+        };
+        listed.push(id);
+        match anilist::media::novel_card(state, &media).await {
+            Ok(Some(card)) => instead.push((card, book)),
+            Ok(None) => {}
+            Err(e) => tracing::warn!(error = %e, "a light novel's card not made"),
+        }
+    }
+    let mut cards: Vec<SearchItem> = instead.iter().map(|(card, _)| card.clone()).collect();
+    if let Err(e) = crate::routes::search::annotate_library(state, user_id, &mut cards).await {
+        tracing::warn!(error = %e, "light novels not marked");
+    }
+    // One card may go as it is marked, never move.
+    instead
+        .into_iter()
+        .filter_map(|(card, book)| {
+            let marked = cards.iter().find(|c| c.anilist_id == card.anilist_id)?;
+            Some((marked.clone(), book))
+        })
+        .collect()
 }
 
 /// How long a search waits to hear whether a studio has any titles.

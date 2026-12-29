@@ -135,10 +135,13 @@ async fn genre_rows(
         .all(
             pool,
             &format!(
-                "SELECT g.value, COUNT(DISTINCT t.id), CAST(COALESCE(SUM({MINUTES}), 0) AS REAL)
-                   FROM scoped s
-                   JOIN title t ON t.id = s.title_id
-                   LEFT JOIN episode e ON e.id = s.episode_id,
+                "SELECT g.value, COUNT(DISTINCT t.id), CAST(COALESCE(SUM(m.minutes), 0) AS REAL)
+                   FROM (SELECT s.title_id, SUM({MINUTES}) AS minutes
+                           FROM scoped s
+                           JOIN title t ON t.id = s.title_id
+                           LEFT JOIN episode e ON e.id = s.episode_id
+                          GROUP BY s.title_id) m
+                   JOIN title t ON t.id = m.title_id,
                    json_each(t.genres_json) g
                   GROUP BY g.value
                   ORDER BY 2 DESC, 3 DESC
@@ -447,37 +450,35 @@ pub async fn stats(state: &AppState, user_id: i64, q: &StatsQuery) -> AppResult<
         .await?;
 
     // Every title counted above, watched or only rated, a row per unit.
-    let facts: Vec<FactRow> = scope
-        .all(
-            pool,
-            &format!(
-                "SELECT t.id, t.kind, t.name, t.poster_path, t.genres_json,
-                        substr(t.release_date, 1, 4), l.rating, l.status,
-                        CASE WHEN s.undated = 0 THEN substr(s.watched_at, 1, {unit_len}) ELSE '' END
-                          AS unit,
-                        CAST(COALESCE(SUM({MINUTES}), 0) AS REAL),
-                        COALESCE(SUM(s.episode_id IS NULL), 0),
-                        COALESCE(SUM(s.episode_id IS NOT NULL), 0),
-                        COALESCE(SUM(s.is_rewatch), 0)
-                   FROM scoped s
-                   JOIN title t ON t.id = s.title_id
-                   LEFT JOIN episode e ON e.id = s.episode_id
-                   LEFT JOIN library_entry l ON l.title_id = t.id AND {mine}
-                  GROUP BY t.id, unit
-                 UNION ALL
-                 SELECT t.id, t.kind, t.name, t.poster_path, t.genres_json,
-                        substr(t.release_date, 1, 4), l.rating, l.status, '', 0.0, 0, 0, 0
-                   FROM library_entry l
-                   JOIN title t ON t.id = l.title_id
-                  WHERE {rated} AND l.title_id NOT IN (SELECT title_id FROM scoped)
-                  ORDER BY 1, 9"
-            ),
-        )
-        .await?;
-
-    let actors = people(&scope, pool, "'cast'").await?;
-    let directors = people(&scope, pool, "'director', 'creator'").await?;
-    let studios = people(&scope, pool, "'studio'").await?;
+    // The slowest of the page by far, so side by side with the people.
+    let facts_sql = format!(
+        "SELECT t.id, t.kind, t.name, t.poster_path, t.genres_json,
+                substr(t.release_date, 1, 4), l.rating, l.status,
+                CASE WHEN s.undated = 0 THEN substr(s.watched_at, 1, {unit_len}) ELSE '' END
+                  AS unit,
+                CAST(COALESCE(SUM({MINUTES}), 0) AS REAL),
+                COALESCE(SUM(s.episode_id IS NULL), 0),
+                COALESCE(SUM(s.episode_id IS NOT NULL), 0),
+                COALESCE(SUM(s.is_rewatch), 0)
+           FROM scoped s
+           JOIN title t ON t.id = s.title_id
+           LEFT JOIN episode e ON e.id = s.episode_id
+           LEFT JOIN library_entry l ON l.title_id = t.id AND {mine}
+          GROUP BY t.id, unit
+         UNION ALL
+         SELECT t.id, t.kind, t.name, t.poster_path, t.genres_json,
+                substr(t.release_date, 1, 4), l.rating, l.status, '', 0.0, 0, 0, 0
+           FROM library_entry l
+           JOIN title t ON t.id = l.title_id
+          WHERE {rated} AND l.title_id NOT IN (SELECT title_id FROM scoped)
+          ORDER BY 1, 9"
+    );
+    let (facts, actors, directors, studios) = tokio::try_join!(
+        scope.all::<FactRow>(pool, &facts_sql),
+        people(&scope, pool, "'cast'"),
+        people(&scope, pool, "'director', 'creator'"),
+        people(&scope, pool, "'studio'"),
+    )?;
 
     // Titles whose credits have not been fetched yet, so the page can say the
     // people rankings are still filling in.
@@ -983,17 +984,24 @@ async fn people(scope: &Scope, pool: &SqlitePool, roles: &str) -> AppResult<Vec<
         .all(
             pool,
             &format!(
-                "SELECT p.tmdb_id, MAX(p.name), MAX(p.profile_path), COUNT(DISTINCT p.title_id) AS n,
+                // The ten first, then a poster for each: looked up inside, it
+                // was looked up for every name in every cast.
+                "SELECT b.tmdb_id, b.name, b.picture, b.n,
                         (SELECT t.poster_path FROM title_person q JOIN title t ON t.id = q.title_id
-                          WHERE q.tmdb_id = p.tmdb_id AND t.poster_path IS NOT NULL
+                          WHERE q.tmdb_id = b.tmdb_id
+                            AND q.role IN ('cast', 'director', 'creator', 'studio')
+                            AND t.poster_path IS NOT NULL
                             AND q.title_id IN (SELECT title_id FROM scoped)
                           ORDER BY t.tmdb_vote DESC LIMIT 1)
-                   FROM title_person p
-                  WHERE p.role IN ({roles})
-                    AND p.title_id IN (SELECT title_id FROM scoped)
-                  GROUP BY p.tmdb_id
-                  ORDER BY n DESC, MIN(p.ord) ASC, MAX(p.name)
-                  LIMIT 10"
+                   FROM (SELECT p.tmdb_id, MAX(p.name) AS name, MAX(p.profile_path) AS picture,
+                                COUNT(DISTINCT p.title_id) AS n, MIN(p.ord) AS ord
+                           FROM title_person p
+                          WHERE p.role IN ({roles})
+                            AND p.title_id IN (SELECT title_id FROM scoped)
+                          GROUP BY p.tmdb_id
+                          ORDER BY n DESC, ord ASC, name
+                          LIMIT 10) b
+                  ORDER BY b.n DESC, b.ord ASC, b.name"
             ),
         )
         .await?;

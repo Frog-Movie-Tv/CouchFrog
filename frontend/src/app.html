@@ -3,7 +3,23 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="theme-color" content="#08080c" />
+		<meta name="theme-color" content="#05060b" />
+		<!-- The theme last drawn on this browser (`rememberLook` in
+		     lib/settings.svelte.ts), put on before anything shows: the mark
+		     waited on a dark page whatever theme was chosen. It stands above
+		     the page's own script policy, which would refuse it. -->
+		<script>
+			try {
+				const look = JSON.parse(localStorage.getItem('frog.look'));
+				const root = document.documentElement;
+				root.dataset.theme = look.theme;
+				root.dataset.tone = look.tone;
+				for (const name in look.style) root.style.setProperty(name, look.style[name]);
+				document.querySelector('meta[name="theme-color"]').content = look.page;
+			} catch {
+				// A first visit: the page's own theme stands.
+			}
+		</script>
 		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />

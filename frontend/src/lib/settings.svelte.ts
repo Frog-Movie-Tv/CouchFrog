@@ -213,6 +213,15 @@ export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 ];
 
 const KEY = 'frog.settings.v2';
+/** How the page last looked here, for `app.html` to draw before the scripts
+ *  run. It outlives a sign-out: the light or dark of it stays. */
+const LOOK = 'frog.look';
+/** Set while light or dark here was picked by a visitor, with the switch:
+ *  the account they then make starts from it. What an earlier account left
+ *  behind says nothing about the next one. */
+const PICKED = 'frog.look.picked';
+/** The properties of a look: what `apply` writes that a first frame shows. */
+const LOOKS = /^--(room|bg|accent|status)-?/;
 /** How clear the top bar may be made, of Transparency's 100. */
 const BAR_CLEAR_MOST = 40;
 
@@ -309,13 +318,50 @@ function readLocal(): Partial<Settings> {
 	}
 }
 
+/** The plain light or dark theme this browser last showed, for whoever is
+ *  not signed in. */
+function deviceTheme(): ThemeName {
+	if (!browser) return DEFAULTS.theme;
+	try {
+		const look = JSON.parse(localStorage.getItem(LOOK) ?? '{}') as { tone?: string };
+		return look.tone === 'light' ? 'glass-light' : DEFAULTS.theme;
+	} catch {
+		return DEFAULTS.theme;
+	}
+}
+
+/** What an account that has saved nothing yet starts from: the tone it picked
+ *  on the way in, else the default. */
+function firstTheme(): ThemeName {
+	try {
+		return localStorage.getItem(PICKED) ? deviceTheme() : DEFAULTS.theme;
+	} catch {
+		return DEFAULTS.theme;
+	}
+}
+
+function rememberLook(root: HTMLElement, theme: ThemeName, tone: 'light' | 'dark') {
+	const page = getComputedStyle(root).getPropertyValue('--bg').trim();
+	// The browser's own bar, and a phone's status bar, match the page.
+	const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+	if (bar && page) bar.content = page;
+	const style: Record<string, string> = {};
+	for (const name of root.style)
+		if (LOOKS.test(name)) style[name] = root.style.getPropertyValue(name);
+	try {
+		localStorage.setItem(LOOK, JSON.stringify({ theme, tone, page, style }));
+	} catch {
+		// Private mode: the next first frame is the default theme's.
+	}
+}
+
 /**
  * Preferences live on the server so a phone and a laptop agree, with a local
  * copy kept purely so the first paint after a reload is not the default theme
  * flashing before the fetch lands.
  */
 class SettingsStore {
-	current = $state<Settings>(introduceRows({ ...DEFAULTS, ...readLocal() }));
+	current = $state<Settings>(introduceRows({ ...DEFAULTS, theme: deviceTheme(), ...readLocal() }));
 	loaded = $state(false);
 
 	private timer: ReturnType<typeof setTimeout> | null = null;
@@ -360,9 +406,15 @@ class SettingsStore {
 			const res = await fetch('/api/settings', { credentials: 'same-origin' });
 			if (res.ok) {
 				// An account that has never saved anything starts from the
-				// defaults, not from whatever this device last showed.
+				// defaults, not from whatever this device last showed: only
+				// light or dark picked on the way in stays.
 				const saved = current(await res.json());
-				this.current = introduceRows({ ...DEFAULTS, ...saved, ...this.changedDuringLoad });
+				this.current = introduceRows({
+					...DEFAULTS,
+					theme: firstTheme(),
+					...saved,
+					...this.changedDuringLoad
+				});
 			}
 		} catch {
 			// Offline: the local copy is already applied.
@@ -391,7 +443,24 @@ class SettingsStore {
 	 */
 	forget() {
 		this.loaded = false;
-		this.current = introduceRows({ ...DEFAULTS });
+		try {
+			localStorage.removeItem(PICKED);
+		} catch {
+			// Private mode kept nothing.
+		}
+		this.current = introduceRows({ ...DEFAULTS, theme: deviceTheme() });
+		this.apply();
+	}
+
+	/** Light or dark for a visitor: kept on this browser, saved nowhere else. */
+	visitorTone(tone: 'light' | 'dark') {
+		this.current = { ...this.current, theme: tone === 'light' ? 'glass-light' : 'glass' };
+		this.cacheLocally();
+		try {
+			localStorage.setItem(PICKED, '1');
+		} catch {
+			// Private mode: it lasts as long as the page.
+		}
 		this.apply();
 	}
 
@@ -540,6 +609,7 @@ class SettingsStore {
 			}
 		}
 
+		rememberLook(root, s.theme, tone);
 		applyFavicon(s.mascot);
 	}
 }
