@@ -204,7 +204,7 @@ export const HOME_LAYOUT = ['continue', 'thisweek', 'shelves', 'reading', 'activ
 export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
 	{ id: 'continue', label: 'Up next', hint: 'Films and shows you are part-way through' },
 	{ id: 'thisweek', label: 'Coming up', hint: 'Episodes due in the next seven days' },
-	{ id: 'shelves', label: 'Collections', hint: 'Every shelf, one tap away' },
+	{ id: 'shelves', label: 'Collections', hint: 'Every collection, one tap away' },
 	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
 	{ id: 'activity', label: 'Activity', hint: `What everyone on ${NAME} has been watching` },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },

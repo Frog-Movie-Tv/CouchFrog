@@ -78,7 +78,7 @@
 		<button type="button" class="btn ghost small close" aria-label="Close" onclick={onclose}>
 			<Icon name="x" size={16} />
 		</button>
-		<h2 id="new-shelf-title">New shelf</h2>
+		<h2 id="new-shelf-title">New collection</h2>
 
 		<label class="field">
 			<span>Name</span>
@@ -91,7 +91,7 @@
 			/>
 		</label>
 
-		<div class="kinds" role="radiogroup" aria-label="Kind of shelf">
+		<div class="kinds" role="radiogroup" aria-label="Kind of collection">
 			<button
 				type="button"
 				class="kind"

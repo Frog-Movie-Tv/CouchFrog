@@ -39,3 +39,33 @@ export function activityLine(item: ActivityItem): string {
 	}
 	return `${item.did} ${name}`;
 }
+
+/** "watched 6 episodes of": the line up to the title, which a row sets apart. */
+export function activityDid(item: ActivityItem): string {
+	const line = activityLine(item);
+	const name = item.title.name;
+	return line.endsWith(name) ? line.slice(0, line.length - name.length).trimEnd() : line;
+}
+
+/** What one person did on one day, or in one "2 weeks ago". */
+export interface ActivityGroup {
+	who: ActivityItem['who'];
+	when: string;
+	items: ActivityItem[];
+}
+
+/** One name and one day over everything they did then, in the order it came. */
+export function activityGroups(
+	items: ActivityItem[],
+	when: (at: string) => string
+): ActivityGroup[] {
+	const groups = new Map<string, ActivityGroup>();
+	for (const item of items) {
+		const day = when(item.at);
+		const key = `${item.who.username} ${day}`;
+		const group = groups.get(key);
+		if (group) group.items.push(item);
+		else groups.set(key, { who: item.who, when: day, items: [item] });
+	}
+	return [...groups.values()];
+}

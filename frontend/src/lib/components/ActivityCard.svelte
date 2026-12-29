@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { activityLine } from '#lib/activity';
+	import { activityDid } from '#lib/activity';
 	import { img } from '#lib/api';
 	import { titleHref } from '#lib/titles';
 	import { session } from '#lib/session.svelte';
@@ -14,13 +14,7 @@
 
 	const name = $derived(item.who.display_name || item.who.username);
 	const poster = $derived(img(item.title.poster_path, 'w185'));
-	/** "watched 6 episodes of": the line up to the title, which a row sets apart. */
-	const did = $derived.by(() => {
-		const line = activityLine(item);
-		return line.endsWith(item.title.name)
-			? line.slice(0, line.length - item.title.name.length).trimEnd()
-			: line;
-	});
+	const did = $derived(activityDid(item));
 
 	/** "With Sam", "With you and Ana": who they watched it with that day. */
 	const company = $derived.by(() => {

@@ -1076,7 +1076,7 @@
 		// The buttons there was no room for are lines here: on a phone both.
 		if (phone.current || !roomFor('shelf')) {
 			out.push({
-				label: 'Add to shelf',
+				label: 'Add to collection',
 				icon: 'bookmark',
 				// After the menu's own click has finished closing things.
 				run: () => void setTimeout(() => shelfPicker?.show(), 0)
@@ -1840,7 +1840,7 @@
 				<img class="wash" src={img(item.poster_path, 'w92')} alt="" />
 			{/if}
 			{#if ambient && !trailerOpen && item.backdrop_path}
-				<div class="ambient" aria-hidden="true">
+				<div class="ambient" class:lifted={ambientPlaying} aria-hidden="true">
 					<!-- YouTube plays most trailers only for a page that says where it
 					     is, as the trailer player below does. -->
 					<iframe
@@ -2659,6 +2659,22 @@
 		/* Under the picture, never hidden itself: a browser pauses a muted
 		   video nobody can see, and YouTube flashes its button on resuming. */
 		z-index: -3;
+	}
+
+	/* The picture thins out towards its foot, and the trailer under it showed
+	   through there, playing, while the picture was still up. So the trailer
+	   has a cover of its own in the page's colour, which lifts with the
+	   picture and is back with it at once. */
+	.ambient::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: var(--bg);
+	}
+
+	.ambient.lifted::after {
+		opacity: 0;
+		transition: opacity 700ms ease;
 	}
 
 	/* The picture lifts off once the trailer's time has moved past its start,

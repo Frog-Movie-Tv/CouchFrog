@@ -21,14 +21,14 @@
 		[
 			{ key: 'watch', href: '/library', label: 'Watch' },
 			{ key: 'read', href: '/bookshelf', label: 'Read' },
-			{ key: 'shelves', href: '/shelves', label: 'Shelves' }
+			{ key: 'shelves', href: '/shelves', label: 'Collections' }
 		].filter((h) => h.key !== 'read' || at === 'read' || bookshelf.shown)
 	);
 </script>
 
 <div class="library-switch">
 	<h1>Library</h1>
-	<nav class="segmented" aria-label="Library, Bookshelf or Shelves">
+	<nav class="segmented" aria-label="Library, Bookshelf or Collections">
 		{#each halves as h (h.key)}
 			<a
 				href={h.href}
@@ -71,6 +71,12 @@
 			gap: 8px 12px;
 		}
 
+		/* Too narrow for all three words: the switch scrolls, the page does not. */
+		.segmented {
+			flex: 0 1 auto;
+			min-width: 0;
+		}
+
 		.segmented a {
 			min-height: 34px;
 		}
@@ -85,7 +91,22 @@
 	/* The narrowest phones: the switch's words move closer. */
 	@media (max-width: 380px) {
 		.segmented a {
-			padding-inline: 10px;
+			padding-inline: 8px;
+		}
+	}
+
+	/* The smallest phones still sold: the heading gives a little too. */
+	@media (max-width: 340px) {
+		.library-switch {
+			column-gap: 8px;
+		}
+
+		h1 {
+			font-size: 1.5rem;
+		}
+
+		.segmented a {
+			padding-inline: 6px;
 		}
 	}
 </style>

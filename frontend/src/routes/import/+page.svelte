@@ -444,7 +444,7 @@
 			<div class="export card">
 				<div class="export-text">
 					<strong>Everything you keep here</strong>
-					<span class="faint">Library, watches, ratings, notes and shelves in one file.</span>
+					<span class="faint">Library, watches, ratings, notes and collections in one file.</span>
 				</div>
 				<div class="actions">
 					<a class="btn" href="/api/export/library.json" download>Backup file</a>

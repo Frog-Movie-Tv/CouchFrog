@@ -278,6 +278,19 @@
 		padding-bottom: 2px;
 	}
 
+	/* On a computer Home's rows show whole cards and stop there: the track ran
+	   on through the gutter, so the next card stood cut in half at the page's
+	   edge. The rest is a scroll or an arrow away, a card at a time. The few
+	   pixels are a focus ring's. */
+	@media (min-width: 761px) {
+		.rail.poster .track {
+			padding-inline: 4px;
+			margin-inline: -4px;
+			scroll-padding-inline: 4px;
+			scroll-snap-type: x mandatory;
+		}
+	}
+
 	.rail.sized .track {
 		grid-auto-columns: var(--card-w);
 	}

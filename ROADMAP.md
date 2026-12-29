@@ -138,6 +138,16 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   the first few the same way for a signed-in page. A
   title with no backdrop (most books) also still draws its largest thing,
   the name or the logo, only after the scripts.
+- **Home's opening, the owners' calls.** The rows and the bar wait for the
+  opening's end and then fade in; letting them in as the covers land would
+  show Home 1.15 s sooner, and looks different. It also plays on a reload
+  and on Back, and waits 3.5 s for a slow answer before giving up.
+- **Home's hero, small things.** Under about 530 px in a window with a mouse,
+  Pause lies over Next on a title with two buttons. Opened in a background
+  tab, the name is in its corner before the covers rise. A window wider than
+  about 3,800 px and short runs out of covers at its edges. Without WebGL a
+  title with no picture is a broken image. Coming back to Home decodes every
+  poster again.
 - **The first layout of a page takes 55 ms on a laptop** whatever is on
   it (177 or 1,003 boxes made no difference), four times that as a phone
   profile counts it. Not yet known why: the 113 kB of styles the page

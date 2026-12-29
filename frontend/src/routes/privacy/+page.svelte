@@ -26,8 +26,8 @@
 			<strong>Your account:</strong> your username, email address, and your password as a one-way hash.
 		</li>
 		<li>
-			<strong>Your library:</strong> titles, statuses, ratings, watches and reads, notes, shelves, badges
-			and settings.
+			<strong>Your library:</strong> titles, statuses, ratings, watches and reads, notes, collections,
+			badges and settings.
 		</li>
 		<li>
 			<strong>Your devices:</strong> the sessions you are signed in with, when each was last used, and

@@ -22,8 +22,9 @@ In progress.
   next, Coming up, Collections and the rest in the order you like.
 - **Faster everywhere.** Home, the Library, Activity, Stats and every title
   open in a moment, however large your library is.
-- **Shelves for everything.** Put films, shows, anime, manga, books and comics
-  on one shelf, add any of them from one search, and show one kind at a time.
+- **Collections for everything.** Put films, shows, anime, manga, books and
+  comics in one collection, add any of them from one search, and show one kind
+  at a time.
 - **Covers that keep up with you.** Your manga and comics wear the cover of the
   volume you are on, in the edition you read.
 
@@ -34,13 +35,29 @@ In progress.
 - Coming up counts the days to each new episode.
 - Exports of large libraries are ready in seconds.
 - A title's name, facts and synopsis read clearly over any picture.
-- A shelf's List is a plain list: name, year and length.
-- Tick a title onto several shelves in one go, or start a new shelf for it, right
-  from its page.
+- A collection's List is a plain list: name, year and length.
+- Tick a title into several collections in one go, or start a new one for it,
+  right from its page.
 - Deluxe, perfect and omnibus editions move along as you read, AniList included.
 - Light themes are light from the first moment, in Activity and on Home too, and
   a switch at the top right changes light and dark before you sign in.
 - Search shows people, studios and characters sooner.
+- Shelves are called Collections, everywhere.
+- Home opens sooner, most of all on a slow connection.
+- On a tablet, Home's short rows share a line.
+- Home's rows show whole cards, in any order you put them, and a short row
+  shares its line with the next.
+- Rows that share a line on Home stand as tall as each other.
+- Books, manga and comics on Home are drawn as books.
+- Up next on Home shows how far through each show you are.
+- Because you watched on Home is a row of covers like the others.
+- The top bar looks the same on Home as on every page.
+- A trailer behind a title no longer shows through before its picture lifts.
+- On a phone, Home's posters can be paused, and a tap on one always opens it.
+- Undo brings back what you hid or dismissed on Home, at once.
+- Because you watched shows on Home as soon as you switch it on.
+- Activity on Home puts what someone did on one day under one name, so the
+  titles are easy to read down the list.
 - Activity tells a manga in the order it was read: the chapters, the volume they
   finished, the chapters after it, and the whole manga completed.
 - A manga's page has every volume and printing in English, each with the right
