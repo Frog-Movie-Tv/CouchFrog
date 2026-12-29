@@ -29,6 +29,7 @@
 	import { bookshelf } from '#lib/bookshelf.svelte';
 	import { reachable } from '#lib/people.svelte';
 	import { offline } from '#lib/offline.svelte';
+	import { opening } from '#lib/opening.svelte';
 	import { keepSubscribed } from '#lib/push';
 	import SignInSheet from '#lib/components/SignInSheet.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -468,6 +469,15 @@
 		if (event.key === 'Escape' && moreOpen) moreOpen = false;
 	}
 	const showChrome = $derived(!isAuthScreen(current));
+	/** Home's hero runs up under the bar, which has a fill of its own only
+	 *  once the page scrolls under it. */
+	let scrolled = $state(false);
+	const overHero = $derived(current === '/' && session.authenticated && !scrolled);
+
+	// The opening is for the site opened on Home, by someone signed in.
+	$effect(() => {
+		if (current !== '/' || (checked && !session.authenticated)) opening.end();
+	});
 	/* A title's own page fills a phone's screen: its buttons take the foot,
 	   so the tabs step aside there. The page reads `data-bare` for its room. */
 	const bare = $derived(
@@ -490,7 +500,7 @@
 	);
 </script>
 
-<svelte:window onkeydown={closeMore} />
+<svelte:window onkeydown={closeMore} onscroll={() => (scrolled = scrollY > 8)} />
 
 <!-- A page that takes a moment to come says so, along the top edge. -->
 <!-- The phone's tabs are equal columns, so their capsule needs no measuring:
@@ -517,6 +527,7 @@
 			class="bar"
 			class:visitor={!session.authenticated}
 			class:home={current === '/'}
+			class:over-hero={overHero}
 			bind:this={barEl}
 		>
 			<a class="brand hit" href="/" aria-label="{NAME}, home">
@@ -771,6 +782,19 @@
 		backface-visibility: hidden;
 		transform: translateZ(0);
 		contain: layout style;
+	}
+
+	/* The opening is about the name alone: it stands over the covers, and the
+	   rest of the bar comes after (HomeCarousel.svelte moves it). */
+	:global(:root[data-opening]) .bar > :not(.brand),
+	:global(:root[data-opening='wait']) .brand,
+	:global(:root[data-opening]) .tabs {
+		opacity: 0;
+	}
+
+	.bar > :not(.brand),
+	.tabs {
+		transition: opacity 0.7s;
 	}
 
 	.brand {
@@ -1302,5 +1326,10 @@
 		.bar {
 			background: color-mix(in srgb, var(--bg-bar) 45%, var(--bg-float));
 		}
+	}
+
+	.bar.over-hero {
+		background: none;
+		backdrop-filter: none;
 	}
 </style>

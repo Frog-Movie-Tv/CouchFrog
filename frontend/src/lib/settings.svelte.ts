@@ -197,19 +197,15 @@ export const MAX_TABS = 4;
 
 /**
  * Home as a new account has it: what to watch next and what airs this week
- * first, side by side with Coming up, then the shelves and the rest.
+ * first, then the shelves and the rest.
  */
 export const HOME_LAYOUT = ['continue', 'thisweek', 'shelves', 'reading', 'activity', 'because'];
 
 export const HOME_ROWS: { id: string; label: string; hint: string }[] = [
-	{ id: 'shelves', label: 'Your shelves', hint: 'Every shelf, one tap away' },
-	{
-		id: 'continue',
-		label: 'Keep going',
-		hint: 'Films and shows you are part-way through, then those waiting on an episode'
-	},
+	{ id: 'continue', label: 'Up next', hint: 'Films and shows you are part-way through' },
+	{ id: 'thisweek', label: 'Coming up', hint: 'Episodes due in the next seven days' },
+	{ id: 'shelves', label: 'Collections', hint: 'Every shelf, one tap away' },
 	{ id: 'reading', label: 'Continue reading', hint: 'Manga and books you are part-way through' },
-	{ id: 'thisweek', label: 'This week', hint: 'Episodes due in the next seven days' },
 	{ id: 'activity', label: 'Activity', hint: `What everyone on ${NAME} has been watching` },
 	{ id: 'because', label: 'Because you watched', hint: 'More like what you rated highly' },
 	{ id: 'recent', label: 'Recently added', hint: 'The newest films and shows in your library' },
@@ -224,29 +220,30 @@ const BAR_CLEAR_MOST = 40;
 const FIRST_ROWS = ['continue', 'upnext', 'thisweek', 'recent', 'favourites'];
 
 /**
- * Give a saved layout the rows added since it was saved, once, just after
- * "Airing this week". A row turned off afterwards stays off.
+ * The order an account from before the shelves had been given for it: they
+ * went on top by themselves. Nobody chose it, so it becomes Home's own order,
+ * once: `ORDERED` among the rows seen says that is done, and someone who
+ * arranges their rows this way afterwards keeps them.
+ */
+const GIVEN = ['shelves', 'continue', 'reading', 'thisweek', 'activity', 'because'].join();
+const ORDERED = 'ordered';
+
+/**
+ * Give a saved layout the rows added since it was saved, once, each after the
+ * row it follows on Home as it comes. A row turned off afterwards stays off.
  */
 function introduceRows(s: Settings): Settings {
 	const seen = s.homeRowsSeen ?? FIRST_ROWS;
 	const all = HOME_ROWS.map((r) => r.id);
-	const fresh = all.filter((id) => !seen.includes(id));
-	// Shelves have the one row at the top; a layout may still name single ones.
-	const rows = [...new Set(s.homeRows)].filter((id) => !id.startsWith('shelf:'));
-	if (!fresh.length && s.homeRowsSeen) return { ...s, homeRows: rows };
-	for (const id of fresh) {
-		if (rows.includes(id)) continue;
-		// Shelves lead: they are how you get to what you put together.
-		// What is read sits under what is watched, as it did inside that row.
-		const after =
-			id === 'shelves'
-				? -1
-				: id === 'reading' && rows.includes('continue')
-					? rows.indexOf('continue')
-					: rows.indexOf('thisweek');
-		rows.splice(after >= 0 ? after + 1 : id === 'shelves' ? 0 : rows.length, 0, id);
+	// Shelves have the one row; a layout may still name single ones.
+	let rows = [...new Set(s.homeRows)].filter((id) => !id.startsWith('shelf:'));
+	if (!seen.includes(ORDERED) && rows.join() === GIVEN) rows = [...HOME_LAYOUT];
+	for (const id of all) {
+		if (seen.includes(id) || rows.includes(id)) continue;
+		const before = all.slice(0, all.indexOf(id)).filter((r) => rows.includes(r));
+		rows.splice(rows.indexOf(before.at(-1) ?? '') + 1, 0, id);
 	}
-	return { ...s, homeRows: rows, homeRowsSeen: all };
+	return { ...s, homeRows: rows, homeRowsSeen: [...all, ORDERED] };
 }
 
 /**

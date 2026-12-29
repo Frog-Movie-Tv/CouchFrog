@@ -43,3 +43,16 @@ export function episodeSpan(entry: AiringEntry): string {
 		? `${start}–E${last.episode_number}`
 		: `${start} – S${last.season_number} · E${last.episode_number}`;
 }
+
+/** "Season 5, episode 3", written out for Home's hero; "episodes 3 to 5" for
+ * a run of them in one season. */
+export function episodeWords(entry: AiringEntry): string {
+	const regular = entry.episodes.filter((e) => e.season_number > 0);
+	const first = regular[0];
+	if (!first) return 'A special';
+	const last = regular[regular.length - 1];
+	const season = `Season ${first.season_number}, `;
+	return first === last || last.season_number !== first.season_number
+		? `${season}episode ${first.episode_number}`
+		: `${season}episodes ${first.episode_number} to ${last.episode_number}`;
+}

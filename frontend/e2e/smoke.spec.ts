@@ -1612,7 +1612,7 @@ test('controls are big enough to touch on a phone', async ({ page, isMobile }) =
 	}
 });
 
-test('a shelf shows once on Home, in the row at the top', async ({ page }, testInfo) => {
+test('a shelf shows once on Home, in Collections', async ({ page }, testInfo) => {
 	await signIn(page);
 	seedLibrary(testInfo.project.name);
 	const made = await page.request.post('/api/shelves', {
@@ -1630,7 +1630,7 @@ test('a shelf shows once on Home, in the row at the top', async ({ page }, testI
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Your shelves' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Collections' })).toBeVisible();
 	// Rows for one shelf arrive after the rest, so this has to wait for them.
 	await page.waitForLoadState('networkidle');
 	await expect(page.getByText('Keepers')).toHaveCount(1);
@@ -2170,7 +2170,7 @@ test('Home shows what your people watched, and a profile how alike you rate', as
 	});
 
 	await page.goto('/');
-	const row = page.locator('.rail', { has: page.getByRole('heading', { name: 'Activity' }) });
+	const row = page.locator('section.activity');
 	await expect(row.getByText('watched Seen 9130')).toBeVisible();
 	await expect(row.getByText('Mira')).toBeVisible();
 	await expect(page.getByText(secret)).toHaveCount(0);
@@ -2837,16 +2837,29 @@ test('a notification can be removed, and Clear all takes the rest, each with Und
 	await them.dispose();
 });
 
-test('Home’s hero takes turns: recommendations, trending, what airs this week', async ({
+test('Home’s hero goes round: what you watch, what airs, recommendations, trending', async ({
 	page
 }) => {
+	// Still, so each step stands at once and nothing drifts on by itself.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await signIn(page);
 	const item = (id: number, kind: 'movie' | 'tv', name: string) =>
 		titleAnswer(id, kind, name, {}).item;
 	const sam = { username: 'sam', display_name: 'Sam', avatar: false };
 	const today = new Date().toISOString().slice(0, 10);
 	let home = {
-		hero: { item: item(9601, 'tv', 'Continuing Show'), next: null },
+		hero: {
+			item: item(9601, 'tv', 'Continuing Show'),
+			next: {
+				season_number: 1,
+				episode_number: 2,
+				name: 'The Second',
+				still_path: null,
+				air_date: today,
+				air_at: null,
+				aired: true
+			}
+		},
 		hero_row: 'continue',
 		recommended: [
 			{
@@ -2886,46 +2899,87 @@ test('Home’s hero takes turns: recommendations, trending, what airs this week'
 
 	const hero = page.getByRole('region', { name: 'Featured' });
 	await expect(hero).toBeVisible();
-	const dots = hero.getByRole('group', { name: 'Choose a slide' }).getByRole('button');
+	const names = hero.locator('h2');
+	const shown = hero.locator('.words > div:not([inert])');
+	const buttons = hero.locator('.buttons > div:not([inert])');
+	const next = hero.getByRole('button', { name: 'Next', exact: true });
 	// One of each kind in turn, so a long list of one never pushes the
-	// others out: recommendation, trending, this week, recommendation.
-	await expect(dots).toHaveCount(4);
-	await expect(dots.nth(0)).toHaveAccessibleName(/Recommended Film/);
-	await expect(dots.nth(1)).toHaveAccessibleName(/Trending Film/);
-	await expect(dots.nth(2)).toHaveAccessibleName(/Airing Show/);
-	await expect(dots.nth(3)).toHaveAccessibleName(/Second Pick/);
+	// others out.
+	await expect(names).toHaveText([
+		'Continuing Show',
+		'Airing Show',
+		'Recommended Film',
+		'Trending Film',
+		'Second Pick'
+	]);
+	await expect(shown).toContainText('Continuing Show');
+	// What you are in the middle of keeps its place in the row as well.
+	await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible();
+	await expect(page.locator('.rows')).toContainText('Continuing Show');
+
+	await next.click();
+	await expect(shown).toContainText('Airing Show');
+	await expect(shown).toContainText('Season 2, episode 3');
+	await expect(buttons.getByRole('link', { name: 'View show' })).toBeVisible();
+
 	// A recommendation, with who sent it and their note.
-	await expect(hero).toContainText('Recommended by Sam');
-	await expect(hero).toContainText('The second season is the one');
-	// Never what you are in the middle of; that goes back in its row.
-	await expect(hero).not.toContainText('Continuing Show');
-	await expect(page.getByRole('heading', { name: 'Continue watching' })).toBeVisible();
-	await expect(page.locator('main')).toContainText('Continuing Show');
+	await next.click();
+	await expect(shown).toContainText('Recommended by Sam');
+	await expect(shown).toContainText('The second season is the one');
+	await next.click();
+	await expect(shown).toContainText('#2 trending this week');
+	await next.click();
+	await expect(shown).toContainText('Second Pick');
+	// Round again, past the last to the first.
+	await next.click();
+	await expect(shown).toContainText('Continuing Show');
 
-	// It turns by itself, about every eight seconds: trending, with its place.
-	await expect(hero).toContainText('Trending Film', { timeout: 11000 });
-	await expect(hero).toContainText('#2');
-	await expect(hero).toContainText('Trending this week');
-	await expect(hero.getByRole('link', { name: 'More info' })).toBeVisible();
-	await dots.nth(2).click();
-	await expect(hero).toContainText('Airing Show');
-	await expect(hero).toContainText('S02E03');
-	await expect(hero.getByRole('link', { name: 'View show' })).toBeVisible();
-	await dots.nth(3).click();
-	await expect(hero).toContainText('Second Pick');
-
-	// Declining answers it and takes it out of the rotation.
-	await dots.nth(0).click();
-	await expect(hero).toContainText('Recommended Film');
+	// Declining answers it and takes it out.
+	await next.click();
+	await next.click();
+	await expect(shown).toContainText('Recommended Film');
 	home = { ...home, recommended: home.recommended.slice(1) };
-	// The slide shown, not the one fading out behind it.
-	await hero
-		.getByRole('group', { name: '1 of 4' })
-		.getByRole('button', { name: 'Not for me' })
-		.click();
-	await expect(dots).toHaveCount(3);
+	await buttons.getByRole('button', { name: 'Not for me' }).click();
+	await expect(names).toHaveCount(4);
 	expect(answered).toEqual([{ answer: 'dismissed' }]);
 	await expect(hero).not.toContainText('Recommended Film');
+});
+
+test('Home’s rows stand in the order someone puts them', async ({ page }, testInfo) => {
+	await signIn(page);
+	seedLibrary(testInfo.project.name);
+	const made = await page.request.post('/api/shelves', {
+		data: { name: 'Ordered', kind: 'manual', title_ids: [9102] }
+	});
+	const { shelf } = await made.json();
+	const saved = await (await page.request.get('/api/settings')).json();
+	const seen = ['continue', 'thisweek', 'shelves', 'reading', 'activity', 'because'];
+	await page.request.put('/api/settings', {
+		data: {
+			...saved,
+			homeRows: ['shelves', 'favourites'],
+			homeRowsSeen: [...seen, 'recent', 'favourites', 'ordered']
+		}
+	});
+	await page.goto('/');
+	const rows = page.locator('.rows h2');
+	await expect(rows).toHaveText(['Collections', 'Favourites']);
+
+	// From Home itself, with the keyboard, and kept for the next visit.
+	await page.getByRole('button', { name: 'Edit Home' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit Home' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: /^Move Collections/ }).press('ArrowDown');
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(rows).toHaveText(['Favourites', 'Collections']);
+	await expect
+		.poll(async () => (await (await page.request.get('/api/settings')).json()).homeRows)
+		.toEqual(['favourites', 'shelves']);
+
+	await page.request.delete(`/api/shelves/${shelf.id}`);
+	await page.request.put('/api/settings', { data: saved });
+	clearLibrary(testInfo.project.name);
 });
 
 test("a studio's titles go in together, and come out together", async ({ page }, testInfo) => {

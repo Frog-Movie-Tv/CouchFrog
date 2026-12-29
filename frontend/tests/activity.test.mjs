@@ -1,7 +1,7 @@
 // The words of a card on Home. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityAmount, activityLine } from '../src/lib/activity.ts';
+import { activityLine } from '../src/lib/activity.ts';
 
 const item = (fields) => ({
 	title: { id: 1, kind: 'tv', name: 'Dark', poster_path: null },
@@ -21,18 +21,6 @@ test("a season's last episode completes the season", () => {
 		activityLine(item({ episodes: 3, finished_season: 2 })),
 		'completed season 2 of Dark'
 	);
-	assert.equal(activityAmount(item({ episodes: 3, finished_season: 2 })), 'Season 2');
-});
-
-test('a card says how much beside the name', () => {
-	assert.equal(activityAmount(item({ episodes: 6 })), '6 episodes');
-	assert.equal(activityAmount(item({ episodes: 1, season: 2, episode: 3 })), 'S2 E3');
-	assert.equal(activityAmount(item({ title: { kind: 'movie', name: 'Heat' } })), 'Film');
-	assert.equal(
-		activityAmount(item({ title: { kind: 'manga', name: 'Berserk' }, episodes: 12 })),
-		'12 chapters'
-	);
-	assert.equal(activityAmount(item({ did: 'planned', title: { kind: 'book' } })), null);
 });
 
 test('a binge is a count', () => {

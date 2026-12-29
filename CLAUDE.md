@@ -658,7 +658,7 @@ part you are about to touch; change it when the code changes.
   (`together.ts`'s `watchedFilmWith`, the line under the buttons on the day
   it was watched and the "…" menu any day after, for its last dated watch)
   or on the Diary's entry. Both are `PUT /api/diary/with`.
-- **Events** (`backend/src/events/`, `EventHero.svelte`,
+- **Events** (`backend/src/events/`, `HomeCarousel.svelte`,
   `EventTools.svelte`). A countdown on Home to a film's release, made by
   nobody: every six hours `events::auto` reads TMDB's films in cinemas in
   `FROG_REGION` (`/movie/now_playing`, three pages) and those coming to them
@@ -685,11 +685,8 @@ part you are about to touch; change it when the code changes.
   where a zone skips midnight), unless a moment is pinned. A film stays an
   event while TMDB lists it in cinemas (`in_cinemas_at`, three days' grace,
   at least 7 days and at most 90 from zero: `events::ends`); a season gets
-  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) as a carousel
-  in the featured hero's place: it turns every eight seconds
-  (`events::turn`, `TURN_MS`), stops while the pointer or focus is on it,
-  has arrows and a dot per event (a dot fills as its turn runs), and is
-  swiped on a phone. At zero, or on the first Home open within three days of
+  7. Home shows events from 45 days before (`SHOWS_FROM_DAYS`) among the
+  titles of its carousel (below), with the countdown under the name. At zero, or on the first Home open within three days of
   it, a small burst of confetti plays (`Confetti.svelte`), once per account
   (`event_seen`), never under reduced motion. Two days after the event is
   over the worker deletes it; its badge goes with it unless someone holds it
@@ -1051,11 +1048,32 @@ part you are about to touch; change it when the code changes.
   (`current()` in `lib/settings.svelte.ts`): the menu's place that held
   Airing or the Diary becomes Activity's, a tab or landing page goes where
   its page went, and hiding either hides nothing.
-- **Home ticks the next episode** (`ContinueCard`'s tick, `menus::nextEntry`,
-  the same action as the title page's), and beside Continue watching on a
-  screen 1100 px and wider stands Coming up, read from `this_week`, which
-  then takes This week's place. A card says how many are left and when it
-  was last watched. Library cards say what is new (`LibraryItem.new_episodes`,
+- **Home is one moving thing and quiet rows** (the owner's design,
+  2026-12-29: no frames, counts or helper buttons; only the hero moves).
+  The hero (`HomeCarousel.svelte`) is a slow strip of up to eight titles, one
+  of each kind in turn (`home-slides.ts`: events, what you are watching, what
+  airs this week, recommendations, trending), drawn on one WebGL canvas
+  (`carousel-gl.ts`) along a curve worked out in `carousel.ts`, pure and
+  tested. Without WebGL2, or once the browser takes it away, the same cards
+  are plain images (`flat`). The canvas is set up once per hero (`run`): one
+  whose context was let go cannot start again. Only the title in the middle
+  can be reached; the rest are `inert`. The strip stops for the pointer, the
+  keyboard, Pause and reduced motion. `HomeFeed` draws the rows with
+  `HomeCard`: each row's name is the link to its page.
+- **Opening the site on Home plays the opening** (`opening.svelte.ts`, about
+  2.75 s; `data-opening` on `<html>`): the covers rise in an arch round the
+  name, which then travels to the bar. Never on another page, never for a
+  visitor, never under reduced motion, and it gives up after 3.5 s without
+  Home's answer.
+- **Home's rows stand in the order someone puts them** (`HomeOrder.svelte`,
+  in Settings → Home and behind Edit Home at Home's foot). `HOME_LAYOUT` is
+  the order it comes in: Up next, Coming up, Collections, then the rest.
+  Reading and Activity share a line while one follows the other. Accounts
+  from before the shelves had them put on top without asking; that exact
+  order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
+- **Home ticks the next episode** (`HomeCard`'s tick, `menus::nextEntry`,
+  the same action as the title page's), and the hero's Watched is the same.
+  Library cards say what is new (`LibraryItem.new_episodes`,
   released in the last seven days and unwatched, `ItemFacts.fresh`) and
   what is next (`next_episode`, after the furthest watched); the New chip
   is `narrow`'s `fresh`, counted like a status.
@@ -1098,10 +1116,10 @@ part you are about to touch; change it when the code changes.
   install (Firefox on a computer). Dismissed is for good, on that browser;
   Settings → Connections (`InstallApp`) opens it whenever asked.
 - **Every event can be hidden at once** (`app_setting` `events_hidden`,
-  `/api/events-hidden`): Settings → Home or an event hero's menu. Home then
+  `/api/events-hidden`): Settings → Home or the menu on an event in Home's hero. Home then
   has no event and no event reminder is sent; the Events page still lists
   them, under a note that they are hidden, with a button to show them.
-- **Shelves have one place on Home**, the Your shelves row. A shelf used to be
+- **Shelves have one place on Home**, the Collections row. A shelf used to be
   able to add a row of its own, which showed it twice; saved layouts lose those
   rows as they load (`introduceRows`).
 - **Shelves are a bookcase** (`shelves::bookcase`, `lib/books.ts`,
@@ -1155,7 +1173,7 @@ part you are about to touch; change it when the code changes.
   over spines, Figma of 2026-12-20). The Shelves page is a row per shelf on
   a computer (its name, facts and a bar of how much is seen on the left, its
   covers standing face out on a ledge) and a card per shelf on a phone,
-  which is also Home's Your shelves card. The next title to see wears a NEXT
+  (Home's Collections draws a fan of three covers). The next title to see wears a NEXT
   tag, seen ones are dimmed with a check, and what does not fit is a "+N"
   tile. `tallyOf`, `nextOnShelf` and `shelfNote` in `books.ts` work those
   out from the bookcase's answer; seen is the server's word
@@ -1238,8 +1256,7 @@ part you are about to touch; change it when the code changes.
   the filters, and Select titles moved into the "…" menu. Search's films,
   shows and anime are rows too (`TitleRow`, with + or the title's menu at
   the end), three to a part in All with "See all N" (`ROW_SHOWS`); books,
-  manga and comics keep their covers. Home's Continue watching is a compact
-  row with the tick as a filled square.
+  manga and comics keep their covers.
 - **Before and next** (`PartsStrip.svelte`, `watch-order.ts`'s `partsAround`
   and `partWhen`). Under a title's buttons: the part before it and whether
   it is seen, this one, and the next with its day while that is still to
@@ -1341,10 +1358,9 @@ part you are about to touch; change it when the code changes.
   hundred to a request). Saved settings from before carry `defaultStatus`
   over only when it was not the Watchlist (`current()` in
   `lib/settings.svelte.ts`).
-- **An Activity card** (`ActivityCard.svelte`, `lib/activity.ts`) stands on
-  the title's backdrop (a book's or manga's blurred cover when it has none)
-  under a shade dark in every theme, so its words are always light; how much
-  was watched is a figure beside the name (`activityAmount`). A day that
+- **An Activity row** (`ActivityCard.svelte`, `lib/activity.ts`) is words on
+  the page's own panel with the cover at its end; Home's is one line with
+  no cover. A day that
   holds a season's last listed episode, not a rewatch, says "completed
   season N of …" (`Summary.finished_season`), unless TMDB says a later
   episode of that season is still to air (`next_air_season`,

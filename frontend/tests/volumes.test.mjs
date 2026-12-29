@@ -1,7 +1,7 @@
 // A manga's volumes, as ticks and as words. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityAmount, activityLine } from '../src/lib/activity.ts';
+import { activityLine } from '../src/lib/activity.ts';
 import { editionNamed, tickable, volumeRead, volumesNamed } from '../src/lib/volumes.ts';
 
 const book = (first, last) => ({ position: 2, name: 'Monster, Vol. 2', chapters: [first, last] });
@@ -40,7 +40,6 @@ test('volumes finished in a day are named', () => {
 		episode: null
 	};
 	assert.equal(activityLine({ ...item, volumes: [3] }), 'finished volume 3 of Berserk');
-	assert.equal(activityAmount({ ...item, volumes: [3] }), 'Volume 3');
 	assert.equal(
 		activityLine({ ...item, volumes: [2], edition: 'Berserk Deluxe Edition' }),
 		'finished volume 2 of Berserk Deluxe Edition'

@@ -4,6 +4,10 @@
 
 	interface Props {
 		title?: string;
+		/** The page behind the row: its title is the link there. */
+		href?: string;
+		/** As Home draws its rows: a poster's letters, nothing else in sight. */
+		poster?: boolean;
 		action?: Snippet;
 		/** Wider cards, for the 16:9 continue-watching tiles. */
 		wide?: boolean;
@@ -12,7 +16,7 @@
 		children: Snippet;
 	}
 
-	let { title, action, wide = false, width, children }: Props = $props();
+	let { title, href, poster = false, action, wide = false, width, children }: Props = $props();
 
 	let track: HTMLDivElement | undefined = $state();
 	let atStart = $state(true);
@@ -58,10 +62,14 @@
 <!-- Resizing changes whether a row still fits, so the arrows re-decide. -->
 <svelte:window onresize={measure} />
 
-<section class="rail" class:wide class:sized={!!width} style:--card-w={width}>
+<section class="rail" class:wide class:poster class:sized={!!width} style:--card-w={width}>
 	{#if title || action}
 		<div class="section-head">
-			{#if title}<h2>{title}</h2>{/if}
+			{#if title}
+				<h2>
+					{#if href}<a {href}>{title}</a>{:else}{title}{/if}
+				</h2>
+			{/if}
 			<div class="tools">
 				{#if action}{@render action()}{/if}
 				<!-- A row that fits has nothing to scroll to, and two dead arrows
@@ -136,6 +144,45 @@
 		}
 		30% {
 			opacity: 1;
+		}
+	}
+
+	.rail.poster {
+		margin-bottom: 0;
+	}
+
+	.poster .section-head {
+		margin-bottom: 22px;
+	}
+
+	.poster h2 {
+		font: 400 34px/1 var(--font-poster);
+		letter-spacing: 0.01em;
+	}
+
+	/* The arrows are there for whoever reaches for them. */
+	.poster .arrow {
+		border-color: transparent;
+		background: none;
+		opacity: 0;
+	}
+
+	.poster:hover .arrow,
+	.poster .arrow:focus-visible {
+		opacity: 0.75;
+	}
+
+	.poster .arrow:disabled {
+		opacity: 0;
+	}
+
+	@media (max-width: 760px) {
+		.poster .section-head {
+			margin-bottom: 16px;
+		}
+
+		.poster h2 {
+			font-size: 30px;
 		}
 	}
 
@@ -225,6 +272,10 @@
 		.rail.wide .track {
 			grid-auto-columns: 340px;
 		}
+	}
+
+	.rail.poster .track {
+		padding-bottom: 2px;
 	}
 
 	.rail.sized .track {

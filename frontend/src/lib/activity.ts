@@ -32,27 +32,3 @@ export function activityLine(item: ActivityItem): string {
 	}
 	return `${item.did} ${name}`;
 }
-
-/**
- * How much it was, as a card shows it beside the name: "6 episodes",
- * "S2 E3", "Season 2", "12 chapters", "Film". Nothing for a book only put
- * on the list.
- */
-export function activityAmount(item: ActivityItem): string | null {
-	const kind = item.title.kind;
-	const reading = kind === 'manga' || kind === 'book' || kind === 'comic';
-	if (item.did === 'planned') return null;
-	if (item.did === 'started') return 'Started';
-	if (item.did === 'finished') return 'Finished';
-	if (item.finished_season != null) return `Season ${item.finished_season}`;
-	if (reading) {
-		if (item.volumes?.length) return volumesNamed(item.volumes);
-		const part = item.by_page ? 'Page' : kind === 'comic' ? 'Issue' : 'Chapter';
-		if (item.episodes > 1) return `${item.episodes} ${part.toLowerCase()}s`;
-		if (item.episode !== null) return `${part} ${item.episode}`;
-		return kind === 'book' ? 'Book' : kind === 'comic' ? 'Comic' : 'Manga';
-	}
-	if (item.episodes > 1) return `${item.episodes} episodes`;
-	if (item.episodes === 1 && item.episode !== null) return `S${item.season} E${item.episode}`;
-	return item.title.kind === 'movie' ? 'Film' : null;
-}

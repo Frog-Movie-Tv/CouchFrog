@@ -259,7 +259,7 @@
 							</h2>
 							<div class="rows">
 								{#each group.items as item (key(item))}
-									<ActivityCard {item} row />
+									<ActivityCard {item} />
 								{/each}
 							</div>
 						</section>

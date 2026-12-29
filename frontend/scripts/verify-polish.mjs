@@ -108,27 +108,11 @@ async function signedIn(viewport, extra = {}) {
 		}
 	});
 
-	console.log('\n== hero on Pond Light ==');
+	console.log('\n== hero on Glass Light ==');
 	await page.goto(`${BASE}/`);
-	await page.waitForTimeout(2500);
-	const label = page.locator('.hero-label');
-	const text = (await label.textContent())?.trim();
-	check(
-		'the hero says Start watching for an untouched show',
-		text === 'Start watching' || text === 'Continue watching',
-		text
-	);
-	const color = await label.evaluate((el) => getComputedStyle(el).color);
-	// Read from the page, so a change of shade does not read as a failure.
-	const accent = await page.evaluate(() => {
-		const probe = document.createElement('i');
-		probe.style.color = 'var(--accent)';
-		document.body.append(probe);
-		const value = getComputedStyle(probe).color;
-		probe.remove();
-		return value;
-	});
-	check('the label uses the accent colour, not faint grey', color === accent, color);
+	await page.waitForTimeout(5000);
+	const tick = page.locator('.hero').getByRole('button', { name: /^(Mark|Tick|Watched)/ });
+	check('the hero ticks the next episode of an untouched show', (await tick.count()) > 0);
 	await page.screenshot({ path: join(out, '1-hero-glass-light.png') });
 
 	console.log('\n== calendar on desktop ==');

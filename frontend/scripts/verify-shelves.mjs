@@ -262,10 +262,10 @@ let comfort;
 
 	console.log('\n== on Home ==');
 	await page.goto(`${BASE}/`);
-	await page.getByRole('heading', { name: 'Your shelves' }).waitFor();
+	await page.getByRole('heading', { name: 'Collections' }).waitFor();
 	await page.waitForLoadState('networkidle');
 	check(
-		'the shelf is on Home once, in the row at the top',
+		'the shelf is on Home once, in Collections',
 		(await page.getByText('Comfort films').count()) === 1
 	);
 	check(

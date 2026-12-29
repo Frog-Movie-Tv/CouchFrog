@@ -13,6 +13,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Highlights
+
+- **A new Home.** What you are watching, what airs this week and what is
+  worth a look drift past at the top. Drag them, or click one to open it.
+- **Your Home, your order.** Edit Home, at the foot of the page, puts Up
+  next, Coming up, Collections and the rest in the order you like.
+
+### Improvements
+
+- Up next holds everything you are in the middle of, with one tick for the
+  next episode.
+- Coming up counts the days to each new episode.
+
 ## [2.5.1] — Moor Frog — 2026-12-26
 
 A few improvements and fixes.

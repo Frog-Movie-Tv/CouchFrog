@@ -12,6 +12,7 @@
 @import '@fontsource-variable/jetbrains-mono';
 /* The wordmark's face, in the one weight it is drawn in (brand.json). */
 @import '@fontsource/bricolage-grotesque/800.css';
+@import '@fontsource/league-gothic/400.css';
 
 /* ---------------------------------------------------------------------------
    Frog design tokens.
@@ -135,6 +136,9 @@
 	--page-pad: 80px;
 	/* The top bar's height: pages start under it. A phone has no bar. */
 	--header-h: 68px;
+	/* Home's hero: as tall as its cards need, and never so tall that the
+	   first row is out of sight. */
+	--home-hero-h: clamp(500px, 70svh, min(800px, calc(290px + 26.5vw)));
 	/* The one size of a square icon button on a phone, and its place: 44,
 	   the least a finger hits surely (the drawing's 42 was under it). */
 	--tap: 44px;
@@ -150,6 +154,8 @@
 	--font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-display: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	/* Home's titles, tall and narrow as on a film poster. */
+	--font-poster: 'League Gothic', 'Bahnschrift Condensed', Impact, sans-serif;
 	/* The logo and hero headings only. `applyBrand` (lib/brand.ts) writes the
 	   face brand.json names; these hold until it has. */
 	--font-wordmark: var(--font-display);
@@ -1018,6 +1024,20 @@ textarea.input {
 	font-size: 1.35rem;
 }
 
+/* The opening (lib/opening.svelte.ts): what stands round the covers stays
+   out of sight until they have landed, and then fades in. */
+[data-rises] {
+	transition: opacity 0.7s;
+}
+
+:root[data-opening] [data-rises] {
+	opacity: 0;
+}
+
+:root[data-opening] body {
+	overflow: hidden;
+}
+
 /* An opened shelf: its titles stand on matte planks with no case around
    them, the front edge lit by the shelf's colour (`--glow`, else the
    accent). The page is the wall, as on the Shelves page's floating ledges. */
@@ -1260,6 +1280,7 @@ html[data-zoom] ::view-transition-group(root) {
 	:root {
 		--header-h: env(safe-area-inset-top, 0px);
 		--page-pad: 20px;
+		--home-hero-h: clamp(480px, 66svh, 540px);
 	}
 
 	.page {

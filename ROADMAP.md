@@ -133,9 +133,9 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
   HTTP/1.1, and counts a fresh browser's first frames as the page
   blocking. See "What Lighthouse on this laptop cannot say" in CLAUDE.md.
 - **Home draws its hero's picture last.** A title's page now arrives with
-  its backdrop (`seo::title_backdrop`); Home's featured picture is still
-  asked for only once the app has `/api/home`. The server could name the
-  first featured title's backdrop the same way for a signed-in page. A
+  its backdrop (`seo::title_backdrop`); the pictures of Home's carousel are
+  still asked for only once the app has `/api/home`. The server could name
+  the first few the same way for a signed-in page. A
   title with no backdrop (most books) also still draws its largest thing,
   the name or the logo, only after the scripts.
 - **The first layout of a page takes 55 ms on a laptop** whatever is on
