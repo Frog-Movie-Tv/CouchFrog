@@ -2851,7 +2851,8 @@ test('a notification can be removed, and Clear all takes the rest, each with Und
 });
 
 test('Home’s hero goes round: what you watch, what airs, recommendations, trending', async ({
-	page
+	page,
+	isMobile
 }) => {
 	// Still, so each step stands at once and nothing drifts on by itself.
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -2915,7 +2916,11 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 	const names = hero.locator('h2');
 	const shown = hero.locator('.words > div:not([inert])');
 	const buttons = hero.locator('.buttons > div:not([inert])');
-	const next = hero.getByRole('button', { name: 'Next', exact: true });
+	// A finger turns the strip itself, so a phone draws no arrows: its keys do.
+	const onward = () =>
+		isMobile
+			? buttons.locator('a, button').first().press('ArrowRight')
+			: hero.getByRole('button', { name: 'Next', exact: true }).click();
 	// One of each kind in turn, so a long list of one never pushes the
 	// others out.
 	await expect(names).toHaveText([
@@ -2930,26 +2935,26 @@ test('Home’s hero goes round: what you watch, what airs, recommendations, tren
 	await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible();
 	await expect(page.locator('.rows')).toContainText('Continuing Show');
 
-	await next.click();
+	await onward();
 	await expect(shown).toContainText('Airing Show');
 	await expect(shown).toContainText('Season 2, episode 3');
 	await expect(buttons.getByRole('link', { name: 'View show' })).toBeVisible();
 
 	// A recommendation, with who sent it and their note.
-	await next.click();
+	await onward();
 	await expect(shown).toContainText('Recommended by Sam');
 	await expect(shown).toContainText('The second season is the one');
-	await next.click();
+	await onward();
 	await expect(shown).toContainText('#2 trending this week');
-	await next.click();
+	await onward();
 	await expect(shown).toContainText('Second Pick');
 	// Round again, past the last to the first.
-	await next.click();
+	await onward();
 	await expect(shown).toContainText('Continuing Show');
 
 	// Declining answers it and takes it out.
-	await next.click();
-	await next.click();
+	await onward();
+	await onward();
 	await expect(shown).toContainText('Recommended Film');
 	home = { ...home, recommended: home.recommended.slice(1) };
 	await buttons.getByRole('button', { name: 'Not for me' }).click();

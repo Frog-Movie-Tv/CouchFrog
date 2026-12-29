@@ -90,7 +90,6 @@
 	let speed = 0;
 	let target: number | null = null;
 	let drive = 0;
-	let push = 0;
 	let size = { wide: 0, tall: 0, card: 1, x: 0, y: 0 };
 	/** Counts what else changes the picture, so a strip that stands still is
 	 *  not drawn again. */
@@ -135,7 +134,7 @@
 	const step = (by: number) => go(Math.round(target ?? at) + by);
 
 	const point = (d: number, sx: number, sy: number): Point => {
-		const [x, y] = cardPoint(d, sx, sy, size.card, size.wide, push);
+		const [x, y] = cardPoint(d, sx, sy, size.card);
 		return [size.x + x, size.y + y];
 	};
 
@@ -158,7 +157,7 @@
 
 	function cardAt(x: number, y: number) {
 		for (const [i, d] of inView(at, ring.length, size.card, size.wide)) {
-			if (onCard(x - size.x, y - size.y, d, size.card, size.wide)) return { slide: ring[i], d };
+			if (onCard(x - size.x, y - size.y, d, size.card)) return { slide: ring[i], d };
 		}
 		return null;
 	}
@@ -337,9 +336,7 @@
 			move(dt);
 			look();
 		} else t = play(time);
-		push += ((still ? 0 : clamp(speed * -0.09, -0.3, 0.3)) - push) * Math.min(1, dt * 9);
-		if (Math.abs(push) < 0.0002) push = 0;
-		const now = `${at} ${push} ${t} ${version} ${over?.d}`;
+		const now = `${at} ${t} ${version} ${over?.d}`;
 		if (now === drawn) return;
 		drawn = now;
 		if (flat) layFlat();

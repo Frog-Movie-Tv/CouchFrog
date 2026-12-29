@@ -1,15 +1,11 @@
 import { TALL, type Point } from './carousel';
 
 /**
- * Draws the carousel's cards on a canvas with WebGL2: each card a small mesh
- * that bends round the strip (`carousel.ts` says where its points go), with
- * its picture on it. `null` where the browser has no WebGL2, and the hero
+ * Draws the carousel's cards on a canvas with WebGL2: `carousel.ts` says
+ * where the corners of each go, and its picture is drawn between them. `null` where the browser has no WebGL2, and the hero
  * then lays its cards out flat.
  */
 
-/** Into how many pieces a card is cut, across and down. */
-const COLS = 20;
-const ROWS = 10;
 /** A card's picture. */
 export const WIDE = 500;
 export const HIGH = WIDE * TALL;
@@ -85,17 +81,8 @@ export function createStrip(canvas: HTMLCanvasElement): Strip | null {
 	const size = gl.getUniformLocation(made, 'size');
 	const light = gl.getUniformLocation(made, 'light');
 
-	const uv: number[] = [];
-	const order: number[] = [];
-	for (let r = 0; r <= ROWS; r++) {
-		for (let c = 0; c <= COLS; c++) {
-			uv.push(c / COLS, r / ROWS);
-			if (r === ROWS || c === COLS) continue;
-			const a = r * (COLS + 1) + c;
-			const b = a + COLS + 1;
-			order.push(a, b, a + 1, a + 1, b, b + 1);
-		}
-	}
+	// A card is its four corners.
+	const uv = [0, 0, 1, 0, 0, 1, 1, 1];
 	const points = new Float32Array(uv.length);
 
 	function attribute(name: string, data: Float32Array, use: number) {
@@ -109,8 +96,6 @@ export function createStrip(canvas: HTMLCanvasElement): Strip | null {
 	}
 	attribute('uv', new Float32Array(uv), gl.STATIC_DRAW);
 	const moving = attribute('p', points, gl.DYNAMIC_DRAW);
-	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order), gl.STATIC_DRAW);
 	gl.enable(gl.BLEND);
 	gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 	gl.clearColor(0, 0, 0, 0);
@@ -155,7 +140,7 @@ export function createStrip(canvas: HTMLCanvasElement): Strip | null {
 				gl.bufferSubData(gl.ARRAY_BUFFER, 0, points);
 				gl.bindTexture(gl.TEXTURE_2D, texture);
 				gl.uniform1f(light, card.light);
-				gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0);
+				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 			}
 		},
 		// The browser keeps only so many of these: Home opened again and again

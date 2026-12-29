@@ -1,7 +1,6 @@
 /**
- * Where the cards of Home's carousel stand. The strip lies on the outside of
- * a wide cylinder, so a card further from the middle turns away, and its
- * edges bend as in a lens. Pure numbers, for the drawing
+ * Where the cards of Home's carousel stand: straight, side by side on one
+ * line, the middle one a little larger. Pure numbers, for the drawing
  * (`carousel-gl.ts`), the pointer and the test (`tests/carousel.test.mjs`).
  */
 
@@ -10,14 +9,11 @@ export const TALL = 1.5;
 /** From one card's middle to the next, in cards. */
 export const GAP = 1.13;
 /** How much of the hero's room a card may take: the middle one is larger. */
-const ROOM = 1.17;
+const ROOM = 1.12;
 
 export type Point = [number, number];
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-
-/** The radius the strip bends round, for a card and a hero this wide. */
-const radius = (card: number, wide: number) => Math.max(card * 4.6, wide * 0.974);
 
 /** The middle card is a tenth larger, and its neighbours a little. */
 const grow = (d: number) => 1 + 0.1 * Math.exp(-(d * d * 1.7));
@@ -25,28 +21,11 @@ const grow = (d: number) => 1 + 0.1 * Math.exp(-(d * d * 1.7));
 /**
  * A point of a card, from the middle of the strip. `d` is how many cards the
  * card is from the middle, `sx` and `sy` run from -0.5 to 0.5 over it (its
- * width and its height), `card` is its width, and
- * `push` bends it with the speed of the strip.
+ * width and its height), and `card` is its width.
  */
-export function cardPoint(
-	d: number,
-	sx: number,
-	sy: number,
-	card: number,
-	wide: number,
-	push = 0
-): Point {
+export function cardPoint(d: number, sx: number, sy: number, card: number): Point {
 	const size = card * grow(d);
-	const r = radius(card, wide);
-	const eye = r * 1.087;
-	const angle = (d * card * GAP + sx * size) / r;
-	const near = eye / (eye + r * (1 - Math.cos(angle)));
-	const down = sy * size * TALL;
-	const h = down / card;
-	return [
-		r * Math.sin(angle) * near * (1 - 0.1 * h * h) + push * card * (0.25 - h * h),
-		down * near
-	];
+	return [d * card * GAP + sx * size, sy * size * TALL];
 }
 
 /** How wide a card is in a hero this wide, with this much height for it. */
@@ -72,32 +51,15 @@ export function inView(at: number, count: number, card: number, wide: number): [
 	for (let k = -8; k <= 8; k++) {
 		const place = Math.round(at) + k;
 		const d = place - at;
-		if (Math.abs(d) * card * GAP >= 1.1 * radius(card, wide)) continue;
-		if (Math.abs(cardPoint(d, 0, 0, card, wide)[0]) < half + card)
-			out.push([wrap(place, count), d]);
+		if (Math.abs(d) * card * GAP < half + card) out.push([wrap(place, count), d]);
 	}
 	return out;
 }
 
-/** Points along an edge, enough to follow its bend. */
-const EDGE = [-0.5, -0.25, 0, 0.25, 0.5];
-
 /** Whether a point, from the middle of the strip, lies on the card at `d`. */
-export function onCard(x: number, y: number, d: number, card: number, wide: number): boolean {
-	const at = (sx: number, sy: number) => cardPoint(d, sx, sy, card, wide);
-	const edge = [
-		...EDGE.map((s) => at(s, -0.5)),
-		...EDGE.map((s) => at(0.5, s)),
-		...EDGE.map((s) => at(-s, 0.5)),
-		...EDGE.map((s) => at(-0.5, -s))
-	];
-	let inside = false;
-	for (let a = 0, b = edge.length - 1; a < edge.length; b = a++) {
-		const [x1, y1] = edge[a];
-		const [x2, y2] = edge[b];
-		if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
-	}
-	return inside;
+export function onCard(x: number, y: number, d: number, card: number): boolean {
+	const [right, foot] = cardPoint(d, 0.5, 0.5, card);
+	return Math.abs(x - d * card * GAP) <= right - d * card * GAP && Math.abs(y) <= foot;
 }
 
 /** How fast the strip drifts by itself, in cards a second: about eight

@@ -21,11 +21,15 @@ test('the strip is a ring, and the shortest way round is taken', () => {
 	assert.equal(away(1, 7.5, 8), 1.5);
 });
 
-test('the middle card stands straight and level, its neighbours mirror each other', () => {
-	assert.deepEqual(cardPoint(0, 0, 0, 300, 1440), [0, 0]);
-	const [left, right] = [-1, 1].map((d) => cardPoint(d, 0, 0.5, 300, 1440));
-	assert.ok(Math.abs(left[0] + right[0]) < 1e-9);
-	assert.equal(left[1], right[1]);
+test('every card stands straight and upright, on one line', () => {
+	for (const d of [-3, -1, 0, 0.4, 2]) {
+		const at = (sx, sy) => cardPoint(d, sx, sy, 300);
+		const [[left, top], [right, level]] = [at(-0.5, -0.5), at(0.5, -0.5)];
+		assert.equal(top, level);
+		assert.equal(at(-0.5, 0.5)[0], left);
+		assert.equal(at(0.5, 0.5)[1], -top);
+		assert.ok(right < cardPoint(d + 1, -0.5, 0, 300)[0], 'never over its neighbour');
+	}
 });
 
 test('a card never outgrows the room it has', () => {
@@ -42,12 +46,12 @@ test('a title alone is drawn once, a few go round the whole width', () => {
 });
 
 test('the pointer finds the card under it', () => {
-	assert.ok(onCard(0, 0, 0, 300, 1440));
-	assert.ok(!onCard(0, 0, 1, 300, 1440));
-	assert.ok(onCard(0, 200, 0, 300, 1440));
-	const [x, y] = cardPoint(1, 0.3, 0.3, 300, 1440);
-	assert.ok(onCard(x, y, 1, 300, 1440));
-	assert.ok(!onCard(0, 400, 0, 300, 1440));
+	assert.ok(onCard(0, 0, 0, 300));
+	assert.ok(!onCard(0, 0, 1, 300));
+	assert.ok(onCard(0, 200, 0, 300));
+	const [x, y] = cardPoint(1, 0.3, 0.3, 300);
+	assert.ok(onCard(x, y, 1, 300));
+	assert.ok(!onCard(0, 400, 0, 300));
 });
 
 test('the opening ends with every card on the strip', () => {

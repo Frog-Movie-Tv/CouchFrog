@@ -1071,8 +1071,8 @@ part you are about to touch; change it when the code changes.
   of each kind in turn (`home-slides.ts`: events, what you are watching, what
   airs this week, recommendations, trending): posters, with the backdrop of
   the one in the middle behind them, drawn on one WebGL canvas
-  (`carousel-gl.ts`) along a curve worked out in `carousel.ts`, pure and
-  tested. Without WebGL2, or once the browser takes it away, the same cards
+  (`carousel-gl.ts`), straight and on one line, never bent (the owner's
+  call), where `carousel.ts` puts them, pure and tested. Without WebGL2, or once the browser takes it away, the same cards
   are plain images (`flat`). The canvas is set up once per hero (`run`): one
   whose context was let go cannot start again. Only the title in the middle
   can be reached; the rest are `inert`. The strip stops for the pointer, the
