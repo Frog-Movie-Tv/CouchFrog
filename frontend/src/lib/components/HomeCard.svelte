@@ -2,6 +2,7 @@
 	/** A title on Home: its picture, its name and one line. Nothing on the
 	 *  picture but a round tick, for whoever points at it. */
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
+	import BookCover from './BookCover.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -11,6 +12,9 @@
 		line?: string;
 		/** A picture that lies down, for an episode; otherwise a cover. */
 		wide?: boolean;
+		/** Something read: drawn as the book it is, as Search and a
+		 *  collection draw it. */
+		book?: boolean;
 		/** Its colour, until the picture is there. */
 		tint?: string;
 		/** Everything there is to say, for a pointer that rests on it. */
@@ -22,7 +26,19 @@
 		progress?: number;
 	}
 
-	let { href, src, name, line, wide = false, tint, title, menu, tick, progress }: Props = $props();
+	let {
+		href,
+		src,
+		name,
+		line,
+		wide = false,
+		book = false,
+		tint,
+		title,
+		menu,
+		tick,
+		progress
+	}: Props = $props();
 
 	let ticking = $state(false);
 	async function press() {
@@ -38,12 +54,18 @@
 
 <div class="cover-card" class:wide use:contextMenu={menu}>
 	<a {href} {title}>
-		<span class="art" style:--tint={tint}>
-			{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
-			{#if progress !== undefined}
-				<span class="progress"><i style:width="{Math.round(progress * 100)}%"></i></span>
-			{/if}
-		</span>
+		{#if book && !wide}
+			<!-- The line under it says how far someone is: a bar across a turned
+			     book's foot read as part of its cover. -->
+			<BookCover card {src} {name} />
+		{:else}
+			<span class="art" style:--tint={tint}>
+				{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
+				{#if progress !== undefined}
+					<span class="progress"><i style:width="{Math.round(progress * 100)}%"></i></span>
+				{/if}
+			</span>
+		{/if}
 		<strong>{name}</strong>
 		{#if line}<span class="line">{line}</span>{/if}
 	</a>

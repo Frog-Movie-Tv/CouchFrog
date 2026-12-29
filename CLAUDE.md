@@ -1117,7 +1117,9 @@ part you are about to touch; change it when the code changes.
   container query in `HomeFeed`). On a computer a row shows whole cards and
   stops at the page's edge (`Rail`'s `poster`); the rest is a scroll or an
   arrow away. Up next's cards carry a thin bar of how far through the show
-  someone is (`HomeCard`'s `progress`). The top bar on Home is the bar of
+  someone is (`HomeCard`'s `progress`). What is read (a book, a manga,
+  a comic) is drawn as a book there too (`HomeCard`'s `book`, the card
+  Search and a collection use), with no bar: its line says where someone is. The top bar on Home is the bar of
   every page; only the opening clears its fill. Accounts
   from before the shelves had them put on top without asking; that exact
   order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).

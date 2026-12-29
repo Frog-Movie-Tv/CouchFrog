@@ -39,7 +39,7 @@
 		SearchItem,
 		UpNextEntry
 	} from '#lib/types';
-	import { KIND_LABEL } from '#lib/types';
+	import { isReading, KIND_LABEL } from '#lib/types';
 
 	let data = $state<HomeData | null>(null);
 	let loading = $state(true);
@@ -357,6 +357,7 @@
 			src={img(item.poster_path ?? item.backdrop_path, 'w342')}
 			name={item.name}
 			line={String(year(item.release_date) ?? '')}
+			book={isReading(item.kind)}
 			tint={item.accent.shade}
 			menu={menuOf(item)}
 		/>
@@ -457,6 +458,7 @@
 						src={img(item.poster_path, 'w342')}
 						name={item.name}
 						line={[KIND_LABEL[item.kind], item.year].filter(Boolean).join(' · ')}
+						book={isReading(item.kind)}
 						menu={menuOfFound(item)}
 					/>
 				{/each}

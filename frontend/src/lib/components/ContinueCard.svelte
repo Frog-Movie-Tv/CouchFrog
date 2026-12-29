@@ -98,6 +98,7 @@
 	href={titleHref(item)}
 	{src}
 	name={item.name}
+	book={manga}
 	{line}
 	{wide}
 	tint={item.accent.shade}
