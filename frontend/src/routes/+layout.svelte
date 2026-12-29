@@ -85,8 +85,12 @@
 
 	$effect(() => showCutOffText());
 
+	// Installing the offline worker downloads the whole app: it waits until
+	// the page that was opened is drawn, or the two share one line.
 	$effect(() => {
-		if (session.authenticated) void offline.register();
+		if (!session.authenticated || opening.stage !== 'done') return;
+		const wait = setTimeout(() => void offline.register(), 3000);
+		return () => clearTimeout(wait);
 	});
 
 	// This browser's notifications, sent back once a session is known, in case

@@ -414,7 +414,7 @@
 				<span class="label">
 					<strong>Delete account</strong>
 					<span class="faint"
-						>Your library, diary, shelves and settings go with it. This cannot be undone.</span
+						>Your library, diary, collections and settings go with it. This cannot be undone.</span
 					>
 				</span>
 				{#if !leaving}

@@ -134,7 +134,11 @@ function titleEntries(t: MenuTitle, ctx: TitleMenuContext): MenuEntry[] {
 		});
 	}
 
-	entries.push({ label: 'Add to shelf', icon: 'layers', children: () => shelfChoices(t, changed) });
+	entries.push({
+		label: 'Add to collection',
+		icon: 'layers',
+		children: () => shelfChoices(t, changed)
+	});
 	// Nobody to recommend to, nothing offered.
 	if (reachable.recommend !== false) {
 		entries.push({ label: 'Recommend…', icon: 'share', run: () => void recommendTitle(t) });
@@ -339,7 +343,7 @@ async function shelfChoices(t: MenuTitle, changed: () => unknown): Promise<MenuE
 	if (!session.authenticated) await signIn.ask();
 	const id = await frogId(t);
 	const { shelves } = await api.titleShelves(id);
-	if (!shelves.length) return [{ label: 'No shelves yet', disabled: true }];
+	if (!shelves.length) return [{ label: 'No collections yet', disabled: true }];
 	return shelves.map((s) => ({
 		label: s.name,
 		checked: s.on,
@@ -414,7 +418,7 @@ export function shelfMenu(
 			{ label: 'Rename', icon: 'pencil', run: () => goto(`${href}?rename=1`) },
 			'rule',
 			{
-				label: 'Delete shelf',
+				label: 'Delete collection',
 				icon: 'trash',
 				danger: true,
 				run: async () => {

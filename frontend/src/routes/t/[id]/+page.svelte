@@ -1076,7 +1076,7 @@
 		// The buttons there was no room for are lines here: on a phone both.
 		if (phone.current || !roomFor('shelf')) {
 			out.push({
-				label: 'Add to shelf',
+				label: 'Add to collection',
 				icon: 'bookmark',
 				// After the menu's own click has finished closing things.
 				run: () => void setTimeout(() => shelfPicker?.show(), 0)

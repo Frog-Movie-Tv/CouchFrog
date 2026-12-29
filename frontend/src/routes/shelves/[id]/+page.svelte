@@ -80,7 +80,7 @@
 			if (asked.get('add') === '1' && !adding && shelf.kind !== 'smart') adding = true;
 		} catch (e) {
 			error = failure(e, {
-				title: 'No shelf here',
+				title: 'No collection here',
 				hint: 'It may have been deleted, or it belongs to someone else.'
 			});
 		} finally {
@@ -423,7 +423,12 @@
 				});
 			}
 			entries.push({ label: 'Rename', icon: 'pencil', run: startRename });
-			entries.push('rule', { label: 'Delete shelf', icon: 'trash', danger: true, run: destroy });
+			entries.push('rule', {
+				label: 'Delete collection',
+				icon: 'trash',
+				danger: true,
+				run: destroy
+			});
 			// Copy link is the card's own entry, taken as it is.
 			const link = shelfMenu(here)
 				.items()
@@ -440,25 +445,25 @@
 			? `${shelf.name} · ${NAME}`
 			: error
 				? `${error.heading} · ${NAME}`
-				: pageTitle('Shelf')}</title
+				: pageTitle('Collection')}</title
 	>
 </svelte:head>
 
 <div class="page" style:--glow={shelf?.accent ?? undefined}>
 	{#if loading}
-		<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Shelves</a>
-		<Spinner label="Loading shelf" />
+		<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Collections</a>
+		<Spinner label="Loading collection" />
 	{:else if error || !shelf}
-		<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Shelves</a>
+		<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Collections</a>
 		<Empty
 			art={error && !error.missing ? 'failed' : 'lost'}
-			title={error?.title ?? 'No shelf here'}
+			title={error?.title ?? 'No collection here'}
 			hint={error?.hint}
 		>
 			{#if error && !error.missing}
 				<button class="btn primary" onclick={load}>Try again</button>
 			{/if}
-			<a class="btn" class:primary={!error || error.missing} href="/shelves">All shelves</a>
+			<a class="btn" class:primary={!error || error.missing} href="/shelves">All collections</a>
 		</Empty>
 	{:else}
 		<div class="shelf">
@@ -467,7 +472,7 @@
 			<div class="about">
 				<div class="top">
 					{#if phone}
-						<a class="btn icon tap" href="/shelves" aria-label="Shelves" title="Shelves">
+						<a class="btn icon tap" href="/shelves" aria-label="Collections" title="Collections">
 							<Icon name="chevron-left" size={18} />
 						</a>
 						<div class="top-tools">
@@ -496,7 +501,7 @@
 								</button>
 								<button
 									class="btn icon tap"
-									aria-label="Shelf options"
+									aria-label="Collection options"
 									aria-haspopup="menu"
 									title="Options"
 									onclick={(e) => showFrom(e.currentTarget, { ...ownMenu, title: shelf?.name }, e)}
@@ -506,7 +511,7 @@
 							{/if}
 						</div>
 					{:else}
-						<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Shelves</a>
+						<a class="back" href="/shelves"><Icon name="chevron-left" size={16} /> Collections</a>
 					{/if}
 				</div>
 
@@ -517,7 +522,7 @@
 								class="input"
 								bind:value={draftName}
 								maxlength="60"
-								aria-label="Shelf name"
+								aria-label="Collection name"
 								use:focusName
 								onkeydown={(e) => {
 									if (e.key === 'Escape') renaming = false;
@@ -535,7 +540,7 @@
 					{/if}
 					{#if phone}<p class="facts">{facts}</p>{/if}
 					{#if shelf.kind === 'smart'}
-						<p class="kind"><Icon name="sparkle" size={14} /> Smart shelf</p>
+						<p class="kind"><Icon name="sparkle" size={14} /> Smart collection</p>
 					{:else if watchlist}
 						<p class="kind"><Icon name="bookmark" size={14} /> Wish list</p>
 					{/if}
@@ -580,7 +585,7 @@
 								<span class="thumb"></span>
 							{/if}
 							<span class="next-words">
-								<span class="over">Next on this shelf</span>
+								<span class="over">Next in this collection</span>
 								<strong>{next.name}</strong>
 								<span class="line">{nextLine}</span>
 							</span>
@@ -632,8 +637,8 @@
 							</button>
 							<button
 								class="btn icon"
-								aria-label="Delete shelf"
-								title="Delete shelf"
+								aria-label="Delete collection"
+								title="Delete collection"
 								onclick={destroy}
 							>
 								<Icon name="trash" size={18} />
@@ -692,7 +697,7 @@
 						/>
 					{:else}
 						<Empty
-							title="Nothing on this shelf yet"
+							title="Nothing in this collection yet"
 							hint="Films, shows, books, manga and comics can all stand together here."
 						/>
 					{/if}

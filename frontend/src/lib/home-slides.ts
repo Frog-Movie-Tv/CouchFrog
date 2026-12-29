@@ -19,6 +19,9 @@ export type Slide = { key: string; item: LibraryItem } & (
 	| { kind: 'featured'; rank: number }
 );
 
+/** The picture on a slide's card. */
+export const posterPath = (s: Slide) => s.item.poster_path ?? s.item.backdrop_path;
+
 /** At most this many titles go round. */
 export const MAX_SLIDES = 8;
 

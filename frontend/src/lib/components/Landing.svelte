@@ -240,8 +240,8 @@
 					</span>
 				{/each}
 			</div>
-			<h2>Build your own shelves</h2>
-			<p>Group titles your way, by hand or by rule, and see what comes next on each.</p>
+			<h2>Build your own collections</h2>
+			<p>Group titles your way, by hand or by rule, and see what comes next in each.</p>
 		</section>
 
 		<section class="scene full">

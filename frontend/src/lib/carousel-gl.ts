@@ -74,7 +74,9 @@ function program(gl: WebGL2RenderingContext): WebGLProgram | null {
 }
 
 export function createStrip(canvas: HTMLCanvasElement): Strip | null {
-	const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true });
+	// The shader softens every card's edge itself: the browser smoothing the
+	// whole canvas as well was four times the work on a large screen.
+	const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true });
 	const made = gl && program(gl);
 	if (!gl || !made) return null;
 	gl.useProgram(made);
@@ -123,8 +125,10 @@ export function createStrip(canvas: HTMLCanvasElement): Strip | null {
 		},
 		resize(wide, tall) {
 			const ratio = Math.min(devicePixelRatio || 1, 2);
-			canvas.width = Math.round(wide * ratio);
-			canvas.height = Math.round(tall * ratio);
+			// Setting a size wipes the canvas, the same size too.
+			const [w, h] = [Math.round(wide * ratio), Math.round(tall * ratio)];
+			if (canvas.width !== w) canvas.width = w;
+			if (canvas.height !== h) canvas.height = h;
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.uniform2f(size, wide, tall);
 		},

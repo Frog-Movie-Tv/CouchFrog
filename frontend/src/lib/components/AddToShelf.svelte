@@ -93,19 +93,25 @@
 		bind:this={button}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label="Add to shelf"
-		title="Add to shelf"
+		aria-label="Add to collection"
+		title="Add to collection"
 		onclick={toggleMenu}
 	>
-		<Icon name="bookmark" size={20} /> <span class="label">Add to shelf</span>
+		<Icon name="bookmark" size={20} /> <span class="label">Add to collection</span>
 	</button>
 
 	{#if open && shelves}
 		<div class="layer" use:portal>
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<div class="scrim" onclick={() => (open = false)}></div>
-			<div class="menu" role="menu" aria-label="Shelves" bind:this={panel} use:anchorTo={button}>
-				<p class="eyebrow">Add to shelf</p>
+			<div
+				class="menu"
+				role="menu"
+				aria-label="Collections"
+				bind:this={panel}
+				use:anchorTo={button}
+			>
+				<p class="eyebrow">Add to collection</p>
 				{#each shelves as shelf (shelf.id)}
 					<button
 						class="item"
@@ -130,7 +136,7 @@
 					}}
 				>
 					<span class="tick"><Icon name="plus" size={15} /></span>
-					<span class="label">New shelf</span>
+					<span class="label">New collection</span>
 				</button>
 			</div>
 		</div>

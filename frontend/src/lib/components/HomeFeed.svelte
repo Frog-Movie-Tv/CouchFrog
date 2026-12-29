@@ -17,11 +17,11 @@
 	import Later from '#lib/components/Later.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import { activityLine } from '#lib/activity';
+	import { activityDid, activityGroups } from '#lib/activity';
 	import { failure, type Failure } from '#lib/failure';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
 	import { across, linesOf } from '#lib/home-rows';
-	import { slidesOf } from '#lib/home-slides';
+	import { posterPath, slidesOf } from '#lib/home-slides';
 	import { contextMenu } from '#lib/menu.svelte';
 	import { opening } from '#lib/opening.svelte';
 	import { episodeSpan, firstMoment } from '#lib/thisweek';
@@ -58,25 +58,31 @@
 		if (untrack(() => settings.current.heroStyle) !== 'off') {
 			void api
 				.featured()
-				.then((r) => (featured = r.items))
+				// Too late, and it waits for the next open: the hero does not shift.
+				.then((r) => {
+					if (!settled) featured = r.items;
+				})
 				.catch(() => undefined)
 				.finally(() => (settled = true));
 			setTimeout(() => (settled = true), FEATURED_MS);
 		} else settled = true;
-		// Recommendations may need TMDB; Home does not wait for them.
-		// Read once: the effect must not rerun on every settings change.
-		if (untrack(() => settings.current.homeRows.includes('because'))) {
-			const ask = () =>
-				void api
-					.because()
-					.then((r) => (because = r.rows))
-					.catch(() => undefined);
-			ask();
-			// Another title of yours leads the row every two minutes, and a
-			// Home left open follows it.
-			const every = setInterval(ask, 120_000);
-			return () => clearInterval(every);
-		}
+	});
+
+	// Recommendations may need TMDB; Home does not wait for them. Asked for
+	// when the row is on, also when it was switched on just now.
+	const showsBecause = $derived(settings.current.homeRows.includes('because'));
+	$effect(() => {
+		if (!session.authenticated || !showsBecause) return;
+		const ask = () =>
+			void api
+				.because()
+				.then((r) => (because = r.rows))
+				.catch(() => undefined);
+		ask();
+		// Another title of yours leads the row every two minutes, and a
+		// Home left open follows it.
+		const every = setInterval(ask, 120_000);
+		return () => clearInterval(every);
 	});
 
 	// Only those who show the row ask for everyone's watching, and that is
@@ -98,6 +104,10 @@
 		failed = null;
 		try {
 			data = await api.home();
+			// The answer already leaves out what is hidden or answered, and an
+			// Undo has to bring it back.
+			hiddenNow = [];
+			answered = [];
 		} catch (e) {
 			failed = failure(e, { title: 'Could not load Home', hint: 'Try again in a minute.' });
 		} finally {
@@ -163,7 +173,16 @@
 
 	// The opening is the hero's: a Home without one is simply there.
 	$effect(() => {
-		if (failed || (data && settled && !slides.length)) opening.end();
+		if (failed || isEmpty || (data && settled && !slides.length)) opening.end();
+	});
+
+	// While the hero waits for what is trending, its posters are on their way.
+	$effect(() => {
+		if (settled) return;
+		for (const slide of slides) {
+			const src = img(posterPath(slide), 'w500');
+			if (src) new Image().src = src;
+		}
 	});
 
 	/** Nothing tracked yet: a new account is welcomed instead. */
@@ -401,16 +420,23 @@
 		<section class="activity">
 			<h2><a href="/activity?who=following">Activity</a></h2>
 			<ul>
-				{#each activity.slice(0, 6) as item (`${item.who.username}:${item.title.id}`)}
+				{#each activityGroups(activity, relativeDate).slice(0, 4) as group (`${group.who.username} ${group.when}`)}
 					<li>
-						<a href={titleHref(item.title)}>
-							<Avatar src={item.who.avatar} name={item.who.username} size={36} />
-							<span class="did">
-								<b>{item.who.display_name || item.who.username}</b>
-								<span>{activityLine(item)}</span>
-							</span>
-							<time datetime={item.at}>{relativeDate(item.at)}</time>
-						</a>
+						<Avatar src={group.who.avatar} name={group.who.username} size={36} />
+						<div>
+							<p class="who">
+								<b>{group.who.display_name || group.who.username}</b>
+								<time datetime={group.items[0].at}>{group.when}</time>
+							</p>
+							{#each group.items.slice(0, 3) as item (item)}
+								<a class="did" href={titleHref(item.title)}>
+									{activityDid(item)} <b>{item.title.name}</b>
+								</a>
+							{/each}
+							{#if group.items.length > 3}
+								<a class="did" href="/activity?who=following">and {group.items.length - 3} more</a>
+							{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>
@@ -564,6 +590,28 @@
 		filter: brightness(0.6);
 	}
 
+	/* Five across between 1100 and 1360 px, a card is narrower than its fan:
+	   it takes the small one, or the side covers lie over the neighbours. */
+	.shelf {
+		container-type: inline-size;
+	}
+
+	@container (max-width: 218px) {
+		.fan {
+			--off: 30px;
+			height: 132px;
+		}
+
+		.shelf:hover .fan {
+			--off: 38px;
+		}
+
+		.leaf {
+			width: 80px;
+			height: 120px;
+		}
+	}
+
 	.leaf.left {
 		transform: translateX(calc(var(--off) * -1)) rotate(calc(var(--turned) * -1)) scale(0.88);
 	}
@@ -585,48 +633,72 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 22px;
+		gap: 26px;
 	}
 
-	/* The sixth is for a line of its own, where they stand two by two. */
-	.activity li:nth-child(6) {
+	/* The fourth is for a line of its own, where they stand two by two. */
+	.activity li:nth-child(4) {
 		display: none;
 	}
 
-	.activity li a {
+	.activity li {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 16px;
-		color: inherit;
-		text-decoration: none;
+		/* Or one long name, kept on its line, widens the page. */
+		min-width: 0;
+	}
+
+	.activity li > div {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.who {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		margin: 0;
+		font-size: 0.875rem;
+		line-height: 24px;
+		color: var(--text-dim);
+	}
+
+	.who b {
+		font-weight: 500;
 	}
 
 	.did {
-		flex: 1;
-		min-width: 0;
+		display: block;
 		font-size: 0.9375rem;
-		line-height: 21px;
+		line-height: 30px;
 		color: var(--text-dim);
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
+		text-decoration: none;
 		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
+	.did::first-letter {
+		text-transform: uppercase;
+	}
+
+	/* The titles are what is read down the list. */
 	.did b {
-		font-weight: 500;
+		font-weight: 600;
 		color: var(--text);
 	}
 
-	.activity li a:hover .did {
+	.did:hover {
 		color: var(--text);
 	}
 
-	time {
-		flex: none;
-		font-size: 0.875rem;
-		color: var(--text-dim);
+	/* Room for a finger. */
+	@media (hover: none) {
+		.did {
+			line-height: 38px;
+		}
 	}
 
 	/* A cover standing in a quiet room of its own. */
@@ -673,7 +745,7 @@
 		background: color-mix(in srgb, var(--text) 7%, transparent);
 	}
 
-	@media (min-width: 900px) {
+	@media (min-width: 761px) {
 		.line-of {
 			grid-template-columns: var(--parts);
 		}
@@ -688,7 +760,7 @@
 		}
 
 		.line-of > div:only-child .activity li {
-			display: block;
+			display: flex;
 		}
 
 		/* Side by side, each row ends at its own column. */

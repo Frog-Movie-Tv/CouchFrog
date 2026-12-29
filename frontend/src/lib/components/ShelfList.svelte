@@ -50,7 +50,7 @@
 
 	a {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 4ch 12ch;
+		grid-template-columns: minmax(0, 1fr) 4ch 14ch;
 		align-items: baseline;
 		gap: 24px;
 		padding: 13px 10px;
