@@ -261,7 +261,11 @@ pub async fn login(
         }
     }
 
-    state.login_failures.clear(&keys);
+    // The account's count goes; the address only gets this try back. Cleared
+    // whole, one sign-in to an account of your own bought eight more guesses
+    // at everyone else's.
+    state.login_failures.clear(&keys[..1]);
+    state.login_failures.release(&keys[1..]);
     issue(state, jar, headers, user_id, body.remember).await
 }
 

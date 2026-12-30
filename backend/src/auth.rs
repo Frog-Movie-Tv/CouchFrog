@@ -682,12 +682,19 @@ pub async fn insert_user(pool: &SqlitePool, name: &str, hash: &str, role: Role) 
 
 /// The account's own password, checked before anything that changes how it
 /// signs in or what it holds.
-pub async fn check_password(pool: &SqlitePool, user_id: i64, password: &str) -> AppResult<()> {
+///
+/// A session is not the password: whoever holds one (a stolen cookie, a
+/// laptop left open) gets the same few guesses as at sign-in, counted
+/// against the account.
+pub async fn check_password(state: &AppState, user_id: i64, password: &str) -> AppResult<()> {
+    let keys = crate::throttle::password_keys(user_id);
+    state.login_failures.admit(&keys).map_err(too_many_tries)?;
     let (hash,): (String,) = sqlx::query_as("SELECT password_hash FROM app_user WHERE id = ?")
         .bind(user_id)
-        .fetch_one(pool)
+        .fetch_one(&state.pool)
         .await?;
     if verify_password(password, &hash) {
+        state.login_failures.clear(&keys);
         Ok(())
     } else {
         Err(AppError::BadRequest("That password is not right.".into()))

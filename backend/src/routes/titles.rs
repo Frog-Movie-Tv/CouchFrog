@@ -679,6 +679,21 @@ pub async fn rate_season(
     })))
 }
 
+/// A book's chapters and pages are one count for everyone, and a new count
+/// moves every reader's place in it: one account could set every reader of
+/// every book back to the start. So a member counts a book only while nobody
+/// else is in it; after that it takes a moderator.
+async fn may_recount(state: &AppState, auth: &Auth, title_id: i64) -> AppResult<()> {
+    if auth.role() >= crate::auth::Role::Moderator
+        || !catalog::read_by_others(&state.pool, title_id, auth.user_id()).await?
+    {
+        return Ok(());
+    }
+    Err(AppError::Forbidden(
+        "Other people are reading this book, so only a moderator can change its length.".into(),
+    ))
+}
+
 #[derive(Deserialize)]
 pub struct ChaptersBody {
     /// How many chapters the book has; null forgets the count.
@@ -688,11 +703,12 @@ pub struct ChaptersBody {
 /// Say how many chapters a book has. Open Library does not know, so its
 /// readers do, and the count is the same for everyone reading it.
 pub async fn set_chapters(
-    _auth: Auth,
+    auth: Auth,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
     Json(body): Json<ChaptersBody>,
 ) -> AppResult<Json<Value>> {
+    may_recount(&state, &auth, title_id).await?;
     catalog::set_chapters(&state.pool, title_id, body.chapters).await?;
     let row = catalog::get_title(&state.pool, title_id).await?;
     Ok(Json(json!({ "chapters": row.episode_count })))
@@ -705,11 +721,12 @@ pub struct PagesBody {
 
 /// Say how many pages a book has, for one that came without a length.
 pub async fn set_pages(
-    _auth: Auth,
+    auth: Auth,
     State(state): State<AppState>,
     Path(title_id): Path<i64>,
     Json(body): Json<PagesBody>,
 ) -> AppResult<Json<Value>> {
+    may_recount(&state, &auth, title_id).await?;
     catalog::set_pages(&state.pool, title_id, body.pages).await?;
     Ok(Json(json!({ "pages": body.pages })))
 }

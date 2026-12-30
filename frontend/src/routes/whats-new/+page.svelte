@@ -48,17 +48,21 @@
 	 * angle bracket was never escaped and so never matched on the way out.
 	 */
 	function render(item: string): string {
-		return item
-			.replace(/&/g, '&amp;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;')
-			.replace(/&lt;(\/?)(kbd|em|strong|code)&gt;/g, '<$1$2>')
-			.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-			.replace(/`([^`]+)`/g, '<code>$1</code>')
-			.replace(
-				/\[([^\]]+)\]\(([^)]+)\)/g,
-				'<a href="$2" rel="noreferrer noopener" target="_blank">$1</a>'
-			);
+		return (
+			item
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				// A quote in a link's address would close its href and add attributes.
+				.replace(/"/g, '&quot;')
+				.replace(/&lt;(\/?)(kbd|em|strong|code)&gt;/g, '<$1$2>')
+				.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+				.replace(/`([^`]+)`/g, '<code>$1</code>')
+				.replace(
+					/\[([^\]]+)\]\(([^)]+)\)/g,
+					'<a href="$2" rel="noreferrer noopener" target="_blank">$1</a>'
+				)
+		);
 	}
 
 	/** The newest two are open; the ones before them are rows that open. */

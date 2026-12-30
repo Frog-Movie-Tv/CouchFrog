@@ -68,7 +68,7 @@ pub async fn disable(
     State(state): State<AppState>,
     Json(body): Json<PasswordBody>,
 ) -> AppResult<Json<Value>> {
-    crate::auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    crate::auth::check_password(&state, auth.user_id(), &body.password).await?;
     two_factor::disable(&state.pool, auth.user_id()).await?;
     Ok(Json(json!({ "ok": true })))
 }
@@ -79,7 +79,7 @@ pub async fn new_recovery_codes(
     State(state): State<AppState>,
     Json(body): Json<PasswordBody>,
 ) -> AppResult<Json<Value>> {
-    crate::auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    crate::auth::check_password(&state, auth.user_id(), &body.password).await?;
     let codes = two_factor::new_codes(&state.pool, auth.user_id()).await?;
     Ok(Json(json!({ "recovery_codes": codes })))
 }

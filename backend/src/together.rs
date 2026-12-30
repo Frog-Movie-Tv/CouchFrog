@@ -53,6 +53,30 @@ pub async fn allowed(pool: &SqlitePool, user_id: i64, with: &[i64]) -> AppResult
     Ok(out)
 }
 
+/// An undo sends back who each watch was with, and the browser's word for
+/// that is not enough: it once named any account by its number and read the
+/// username back. Anyone this account may not name is left off, quietly, so
+/// the rest of the undo still lands.
+pub async fn keep_nameable(
+    pool: &SqlitePool,
+    user_id: i64,
+    entries: &mut [crate::store::EntryRecord],
+) -> AppResult<()> {
+    let names_someone = entries
+        .iter()
+        .any(|e| e.watches.iter().any(|w| !w.with.is_empty()));
+    if !names_someone {
+        return Ok(());
+    }
+    let people = crate::recommend::people(pool, user_id, None, inbox::TOGETHER).await?;
+    for e in entries {
+        for w in &mut e.watches {
+            w.with.retain(|id| people.iter().any(|p| p.id == *id));
+        }
+    }
+    Ok(())
+}
+
 /// Who a show is being watched with now.
 pub async fn default_for(pool: &SqlitePool, user_id: i64, title_id: i64) -> AppResult<Vec<i64>> {
     let rows: Vec<(i64,)> = sqlx::query_as(

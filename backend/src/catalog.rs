@@ -1016,6 +1016,20 @@ async fn rescale(conn: &mut SqliteConnection, title_id: i64, by: f64) -> AppResu
     Ok(())
 }
 
+/// Whether anyone but `user_id` has a place in this book. A count changed
+/// under them moves that place, so the route asks before a member changes it.
+pub async fn read_by_others(pool: &SqlitePool, title_id: i64, user_id: i64) -> AppResult<bool> {
+    let (found,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM library_entry
+                         WHERE title_id = ? AND user_id != ? AND progress > 0)",
+    )
+    .bind(title_id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(found)
+}
+
 /// Books Open Library still describes that were not looked up at Hardcover
 /// lately, as (id, name).
 pub async fn open_library_books(pool: &SqlitePool, most: i64) -> AppResult<Vec<(i64, String)>> {

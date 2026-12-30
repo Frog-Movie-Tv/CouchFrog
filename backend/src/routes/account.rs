@@ -77,7 +77,7 @@ pub async fn change_password(
     State(state): State<AppState>,
     Json(body): Json<PasswordBody>,
 ) -> AppResult<Json<Value>> {
-    auth::check_password(&state.pool, auth.user_id(), &body.current).await?;
+    auth::check_password(&state, auth.user_id(), &body.current).await?;
     if !auth::password_long_enough(&body.password) {
         return Err(AppError::BadRequest(
             "A new password needs at least 8 characters.".into(),
@@ -109,7 +109,7 @@ pub async fn change_username(
     State(state): State<AppState>,
     Json(body): Json<UsernameBody>,
 ) -> AppResult<Json<Value>> {
-    auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    auth::check_password(&state, auth.user_id(), &body.password).await?;
     auth::check_username(&body.username)?;
     if auth.role() < Role::Admin && crate::signup::reserved(&body.username) {
         return Err(AppError::BadRequest(
@@ -140,7 +140,7 @@ pub async fn set_email(
     headers: axum::http::HeaderMap,
     Json(body): Json<EmailBody>,
 ) -> AppResult<Json<Value>> {
-    auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    auth::check_password(&state, auth.user_id(), &body.password).await?;
     let email = crate::signup::check_email(&body.email)?;
     crate::sign_up_blocks::check_domain(&state.pool, &email).await?;
     if crate::signup::email_taken(&state.pool, &email, Some(auth.user_id())).await? {
@@ -512,7 +512,7 @@ pub async fn delete(
             "The owner's account cannot be deleted.".into(),
         ));
     }
-    auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    auth::check_password(&state, auth.user_id(), &body.password).await?;
     crate::admin::delete_account(&state.pool, auth.user_id()).await?;
     let jar = jar.add(auth::clear_cookie(state.config.secure_cookies));
     Ok((jar, Json(json!({ "ok": true }))))
@@ -544,7 +544,7 @@ pub async fn clear_library(
             "Type {CLEAR_PHRASE} to confirm."
         )));
     }
-    auth::check_password(&state.pool, auth.user_id(), &body.password).await?;
+    auth::check_password(&state, auth.user_id(), &body.password).await?;
 
     let gone = store::empty_library(&state.pool, auth.user_id()).await?;
     tracing::info!(

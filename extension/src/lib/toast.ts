@@ -85,6 +85,9 @@ export function showToast(
 		b.textContent = a.label;
 		if (a.primary) b.className = 'primary';
 		b.addEventListener('click', (e) => {
+			// The page can reach this button and click it for the person, which
+			// logged a watch they never agreed to. Only a real press counts.
+			if (!e.isTrusted) return;
 			e.stopPropagation();
 			hideToast();
 			onAction(a.action);

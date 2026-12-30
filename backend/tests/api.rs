@@ -9691,6 +9691,9 @@ async fn a_visitor_is_held_to_a_browsing_pace_and_an_account_is_not() {
     // Pictures are counted apart, so the page's posters still load.
     let (status, _) = h.get("/img/w342/abc.jpg", None).await;
     assert_ne!(status, StatusCode::TOO_MANY_REQUESTS);
+    // One picture asked for under a new name each time is refused, not kept.
+    let (status, _) = h.get("/img/w342/abc.jpg%3F1", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 /// Each page is served with its own head, which is what a link preview and
@@ -10668,4 +10671,118 @@ async fn a_notification_email_carries_the_cover_and_the_person_inside_it() {
         recommended.body.contains('…'),
         "a long overview is cut short"
     );
+}
+
+#[tokio::test]
+async fn an_undo_names_only_people_the_account_may_name() {
+    let h = Harness::new().await;
+    let (_, guest) = two_accounts(&h).await;
+    let (code, body, _) = sign_up(&h, "piet", "one-more-long-pass").await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+    let mihai = account_id(&h, "mihai").await;
+    let zjef = account_id(&h, "zjef").await;
+    let piet = account_id(&h, "piet").await;
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, release_date) VALUES
+            (1, 'movie', 11, 'Undone Film', '2001-01-01')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+
+    // An undo written by hand, naming a friend and someone who follows
+    // nobody. By its number any account at all could be named this way, and
+    // the library then answered with that account's name, private or not.
+    let forged = json!({ "action": "restore", "entries": [{
+        "title_id": 1, "status": "completed", "rating": null, "favourite": false, "notes": null,
+        "started_at": null, "finished_at": null, "rewatch_count": 0,
+        "added_at": "2000-01-01", "updated_at": "2000-01-01", "notify": true, "progress": null,
+        "watches": [{ "season": null, "episode": null, "watched_at": "2021-05-01T12:00:00Z",
+                      "is_rewatch": false, "source": "manual", "undated": false,
+                      "with": [mihai, piet] }]
+    }] });
+    bulk(&h, forged, &guest).await;
+    let named: Vec<(i64,)> =
+        sqlx::query_as("SELECT with_user_id FROM watch_with WHERE user_id = ?")
+            .bind(zjef)
+            .fetch_all(&h.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        named,
+        vec![(mihai,)],
+        "the friend stays, the stranger does not"
+    );
+}
+
+#[tokio::test]
+async fn a_books_length_takes_a_moderator_once_someone_else_is_reading_it() {
+    let h = Harness::new().await;
+    let (owner, guest) = two_accounts(&h).await;
+    let mihai = account_id(&h, "mihai").await;
+    sqlx::query(
+        "INSERT INTO title_seed (id, kind, tmdb_id, name, release_date) VALUES
+            (1, 'book', 11, 'Shared Book', '2001-01-01')",
+    )
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+
+    // Nobody is in it yet: any reader may count its chapters.
+    let (code, body, _) = h
+        .put("/api/t/1/chapters", json!({ "chapters": 40 }), Some(&guest))
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+
+    bulk(
+        &h,
+        json!({ "action": "add", "status": "watching", "title_ids": [1] }),
+        &owner,
+    )
+    .await;
+    sqlx::query("UPDATE library_entry SET progress = 12 WHERE user_id = ? AND title_id = 1")
+        .bind(mihai)
+        .execute(&h.state.pool)
+        .await
+        .unwrap();
+
+    // One chapter and then none sent every reader back to the start.
+    for (path, body) in [
+        ("/api/t/1/chapters", json!({ "chapters": 1 })),
+        ("/api/t/1/chapters", json!({ "chapters": null })),
+        ("/api/t/1/pages", json!({ "pages": 9 })),
+    ] {
+        let (code, _, _) = h.put(path, body, Some(&guest)).await;
+        assert_eq!(code, StatusCode::FORBIDDEN, "{path}");
+    }
+    let (progress,): (Option<i64>,) =
+        sqlx::query_as("SELECT progress FROM library_entry WHERE user_id = ? AND title_id = 1")
+            .bind(mihai)
+            .fetch_one(&h.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(progress, Some(12), "the reader's place stands");
+
+    // Whoever reads it alone, or a moderator and up, still may.
+    let (code, body, _) = h
+        .put("/api/t/1/chapters", json!({ "chapters": 45 }), Some(&owner))
+        .await;
+    assert_eq!(code, StatusCode::OK, "{body:?}");
+}
+
+#[tokio::test]
+async fn a_signed_in_account_gets_only_a_few_guesses_at_its_password() {
+    let h = Harness::new().await;
+    let (_, guest) = two_accounts(&h).await;
+    let wrong = json!({ "current": "not-the-password", "password": "a-new-long-pass" });
+    for _ in 0..8 {
+        let (code, _, _) = h
+            .put("/api/account/password", wrong.clone(), Some(&guest))
+            .await;
+        assert_eq!(code, StatusCode::BAD_REQUEST);
+    }
+    // A session is not the password: the ninth try waits, right or wrong.
+    let right = json!({ "current": "another-long-pass", "password": "a-new-long-pass" });
+    let (code, _, _) = h.put("/api/account/password", right, Some(&guest)).await;
+    assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
 }
