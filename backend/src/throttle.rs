@@ -78,45 +78,63 @@ fn key(kind: &str, value: &str) -> Key {
 pub fn sign_in_keys(username: &str, client: &str) -> [Key; 2] {
     [
         key("user", &username.trim().to_lowercase()),
-        key("ip", client),
+        key("ip", &network(client)),
     ]
 }
 
 /// Who to throttle at a reset link: a code names nobody until it is right, so
 /// the address is all there is to count.
 pub fn reset_keys(client: &str) -> [Key; 1] {
-    [key("reset", client)]
+    [key("reset", &network(client))]
 }
 
 /// Who to throttle when a token is wrong: it names nobody until it is right.
 pub fn token_keys(client: &str) -> [Key; 1] {
-    [key("token", client)]
+    [key("token", &network(client))]
 }
 
 /// Who to throttle at sign-up: the address, as there is no account yet.
 pub fn sign_up_keys(client: &str) -> [Key; 1] {
-    [key("sign-up", client)]
+    [key("sign-up", &network(client))]
 }
 
 /// Who to throttle asking for a forgotten-password email: the address, as the
 /// account is not known until the lookup. Counted with sign-ups' limit.
 pub fn forgot_keys(client: &str) -> [Key; 1] {
-    [key("forgot", client)]
+    [key("forgot", &network(client))]
 }
 
 /// Who to throttle when nobody is signed in.
 pub fn visitor_keys(client: &str) -> [Key; 1] {
-    [key("visitor", client)]
+    [key("visitor", &network(client))]
 }
 
 /// Who to throttle asking for pictures when nobody is signed in.
 pub fn picture_keys(client: &str) -> [Key; 1] {
-    [key("picture", client)]
+    [key("picture", &network(client))]
 }
 
 /// Who to throttle asking for confirmation emails: the account.
 pub fn email_keys(user_id: i64) -> [Key; 1] {
     [key("email", &user_id.to_string())]
+}
+
+/// Who to throttle typing their own password while signed in: the account.
+pub fn password_keys(user_id: i64) -> [Key; 1] {
+    [key("password", &user_id.to_string())]
+}
+
+/// The network a caller counts as. An IPv6 customer holds a whole /64, so
+/// that is what is counted: by the full address every limit here had 2^64
+/// tries. IPv4, and anything that is no address, stands as it is.
+fn network(client: &str) -> String {
+    match client.parse::<std::net::Ipv6Addr>() {
+        Ok(v6) if v6.to_ipv4_mapped().is_none() => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        _ => client.to_string(),
+    }
 }
 
 pub struct Throttle {
@@ -422,5 +440,21 @@ mod tests {
         let attempts = throttle.attempts.lock().unwrap();
         assert!(attempts.contains_key(&live[0]));
         assert!(attempts.contains_key(&new[0]));
+    }
+    #[test]
+    fn an_ipv6_caller_is_counted_by_its_network() {
+        // One customer's /64: two of its addresses are one caller.
+        assert_eq!(
+            sign_up_keys("2a02:1810:abcd:12:1::1"),
+            sign_up_keys("2a02:1810:abcd:12:ffff:ffff:ffff:fffe")
+        );
+        assert_ne!(
+            sign_up_keys("2a02:1810:abcd:12::1"),
+            sign_up_keys("2a02:1810:abcd:13::1")
+        );
+        // IPv4 is one address, written as IPv6 or not.
+        assert_ne!(sign_up_keys("203.0.113.7"), sign_up_keys("203.0.113.8"));
+        assert_eq!(network("::ffff:203.0.113.7"), "::ffff:203.0.113.7");
+        assert_eq!(network("unknown"), "unknown");
     }
 }

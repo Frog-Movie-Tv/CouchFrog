@@ -28,5 +28,28 @@ pub async fn proxy(
         HeaderValue::from_static("public, max-age=31536000, immutable"),
     );
 
+    // A logo can be an SVG, and an SVG can carry script. Inside <img> it
+    // never runs; opened as a page of its own it would run as Frog, with the
+    // session. So opened that way it downloads, and is boxed in besides.
+    let plain = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "image/avif",
+    ]
+    .iter()
+    .any(|kind| content_type.starts_with(kind));
+    if !plain {
+        headers.insert(
+            header::CONTENT_DISPOSITION,
+            HeaderValue::from_static("attachment"),
+        );
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"),
+        );
+    }
+
     Ok((StatusCode::OK, headers, bytes))
 }

@@ -127,9 +127,9 @@ pub fn origin(headers: &HeaderMap) -> String {
             .map(|v| v.split(',').next().unwrap_or("").trim().to_string())
             .filter(|v| !v.is_empty())
     };
-    let host = read("x-forwarded-host")
-        .or_else(|| read("host"))
-        .unwrap_or_else(|| "localhost".into());
+    // Never `X-Forwarded-Host`: Caddy passes on whatever a caller sends
+    // there, and a reset link mailed to that host hands over the account.
+    let host = read("host").unwrap_or_else(|| "localhost".into());
     let proto = read("x-forwarded-proto").unwrap_or_else(|| "http".into());
     format!("{proto}://{host}")
 }

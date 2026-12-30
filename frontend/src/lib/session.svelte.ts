@@ -46,6 +46,12 @@ class Session {
 	async refresh(): Promise<AuthStatus | null> {
 		try {
 			const answer = await api.status();
+			// The offline copy belongs to whoever was signed in. A session that
+			// ran out, or was ended from another device, never passed through
+			// logout(), and its library stayed on a shared computer.
+			const someoneElse = this.status?.username && this.status.username !== answer.username;
+			if (browser && (!answer.authenticated || someoneElse))
+				navigator.serviceWorker?.controller?.postMessage('frog:signed-out');
 			// The same account as remembered: written field by field, so only
 			// what changed draws again. A new object would send every page
 			// that reads the session back for its data a second time.

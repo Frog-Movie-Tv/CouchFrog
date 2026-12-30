@@ -177,6 +177,11 @@ pub async fn cached_image(
     size: &str,
     path: &str,
 ) -> AppResult<(String, Vec<u8>)> {
+    // A `?` or `#` after the name is the same picture at its host and a new
+    // key here: asked for with a counter after it, one cover filled the disk.
+    if path.contains(['?', '#', '\\']) {
+        return Err(AppError::BadRequest("bad image path".into()));
+    }
     if size == "anilist" {
         let path = format!("/{}", path.trim_start_matches('/'));
         return anilist_image(state, &path).await;

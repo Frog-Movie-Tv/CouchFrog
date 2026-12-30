@@ -193,6 +193,59 @@ here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 - **Someone else's library** shows no "new" or "next" on its posters:
   `SharedItem` has neither field.
 
+### Security, left from the review of 2026-12-30
+
+Three readers went through sign-in, who sees what, and the browser,
+extension and server. What any account could misuse was fixed the same day
+(CLAUDE.md, "What the security review of 2026-12-30 settled"). Still to do,
+most serious first:
+
+- **The extension logs for any page.** With its defaults a page that plays a
+  three-minute video and names a film in its JSON-LD writes a watch into the
+  account. Log without asking only on a domain the person has confirmed once.
+- **Pictures are read without a ceiling.** `images::fetch_remote` and
+  `Tmdb::fetch_image` read any size, and `image::load_from_memory` decodes
+  without limits, four at once in 320 MB: cap the bytes and the pixels. Take
+  a picture's type from its bytes (`images::sniff`), not from its host, and
+  check the budget in `images::keep`, not only every half hour.
+- **The page's header policy allows inline script.** The hashes are a meta
+  tag that starts under the server-written head. Put them in Caddy's header
+  and drop `'unsafe-inline'`; then a slip in `seo.rs` is no longer a hole.
+- **Two-factor is switched on with a session alone** (`two_factor::start`),
+  and nobody can clear it for someone locked out. Ask for the password, and
+  give an administrator a way to clear it.
+- **A password change keeps the extension's tokens and the calendar feed.**
+  A reset ends the tokens since 2026-12-30; a change should offer to.
+- **An address never confirmed is held for good** (`signup::email_taken`),
+  and sign-up says which addresses have an account. Remove an unconfirmed
+  account when its link runs out.
+- **Anyone can hold an account at the sign-in wait** with eight wrong tries
+  every ten minutes on its name. Count against the account once it is
+  found, and let the right password through.
+- **Signed-in accounts have no request limit**, so signing up steps round
+  the one that guards the providers' quotas. One limit per account in `Auth`.
+- **Password checks run on the async workers** (Argon2, 19 MiB each): move
+  them to `spawn_blocking` behind a small semaphore.
+- **Reports have no limit**: one open report per reporter and account.
+- **Caddy** (reaches the server only by re-running `install.sh`): leave
+  `code=` and the feed's code out of the log, send `X-Forwarded-Host {host}`
+  upstream, and use a zone certificate for Authenticated Origin Pulls in
+  place of Cloudflare's shared one.
+- **`/api/` answers carry no `Cache-Control`**: privacy at the edge rests on
+  a rule in Cloudflare's dashboard. Send `private` by default.
+- **Releases**: pin the workflows' actions to commit hashes, give `ci.yml`
+  `permissions: contents: read`, and have the server pull an image by digest.
+- **Any member links or parts a film and its book** (`link_adaptation`,
+  `unlink_adaptation`), for everyone.
+- **Small ones**: a moderator can switch on an account an administrator
+  switched off; a badge hidden from beside the name still shows its holder
+  count to anyone; pins stay when a library is hidden; an avatar keeps its
+  EXIF; block, mute and report answer differently for a private name; a
+  doubly encoded `..` leaves AniList's folders (same host); the extension
+  takes an `http://` address (needed on a home network) and its popup
+  commands do not check who sent them; undo carries `logged_at` from the
+  browser; the first-run setup can be won twice at once on an empty instance.
+
 ## Known issues
 
 - **A title opened by its provider address stops Playwright's WebKit.**

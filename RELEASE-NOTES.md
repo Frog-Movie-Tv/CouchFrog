@@ -77,6 +77,12 @@ In progress.
 - A manga or light novel appears once, wherever you search: its printings and
   novels are on its own page.
 - People and studios are easier to find from Google and Bing.
+- Resetting your password also disconnects the browser extension. Connect it
+  again with a new token.
+- Your place in a book stays yours: once someone else is reading it, its
+  chapters and pages are a moderator's to change.
+- Every screen that asks for your password allows a few tries, then a wait.
+- A session that ended takes its offline copy of your library with it.
 
 ## [2.5.1] — Moor Frog — 2026-12-26
 

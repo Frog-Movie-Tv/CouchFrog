@@ -295,10 +295,12 @@ pub async fn bulk(
             bulk::check_size(&title_ids)?;
             json!({ "before": bulk::remove(pool, me, &title_ids).await? })
         }
-        BulkBody::Restore { entries } => {
+        BulkBody::Restore { mut entries } => {
+            undo_checked(pool, me, &mut entries).await?;
             json!({ "restored": store::restore_entries(pool, me, &entries, false).await? })
         }
-        BulkBody::Unmark { entries } => {
+        BulkBody::Unmark { mut entries } => {
+            undo_checked(pool, me, &mut entries).await?;
             json!({ "restored": store::restore_entries(pool, me, &entries, true).await? })
         }
         BulkBody::Watched { title_ids, marking } => {
@@ -345,4 +347,17 @@ pub async fn bulk(
             json!({ "added": bulk::add_to_shelf(pool, me, shelf_id, &title_ids).await? })
         }
     }))
+}
+
+/// What an undo sends back is the browser's word: no more titles than any
+/// other action takes, and nobody named on a watch this account may not name.
+async fn undo_checked(
+    pool: &sqlx::SqlitePool,
+    me: i64,
+    entries: &mut [EntryRecord],
+) -> AppResult<()> {
+    if entries.len() > bulk::MAX_TITLES {
+        return Err(AppError::BadRequest("too many titles at once".into()));
+    }
+    crate::together::keep_nameable(pool, me, entries).await
 }

@@ -919,6 +919,36 @@ part you are about to touch; change it when the code changes.
   its own (`seo::head_for`: a title's name, picture and JSON-LD), written
   between the `<!-- brand -->` markers of `index.html`; with no `APP_URL`
   every response says noindex and robots.txt refuses everything.
+- **What the security review of 2026-12-30 settled.** Each of these was a
+  hole any account could use; keep them shut. What is still open is in
+  ROADMAP.md.
+  - **An undo is the browser's word.** `restore_entries` writes what it is
+    sent into the signed-in account, so the route checks it first
+    (`routes::library::undo_checked`): no more titles than any action, and
+    `together::keep_nameable` drops anyone the account may not name. By
+    number, any account could be named, and the library answered its name.
+  - **A book's length is everyone's.** `catalog::set_chapters` moves every
+    reader's place (`rescale`), so `routes::titles::may_recount` lets a
+    member change chapters or pages only while nobody else is in the book.
+  - **A session is not the password.** `auth::check_password` takes the
+    state and counts wrong tries against the account, eight in ten minutes
+    as at sign-in. A right password at sign-in clears the account's count
+    and gives the address only that try back (`release`).
+  - **An IPv6 caller is its /64** (`throttle::network`), in every limit
+    that counts an address.
+  - **The picture proxy keeps one key per picture and runs no script.** A
+    path with `?` or `#` is refused (`images::cached_image`): each was the
+    same picture under a new key. Anything that is not a plain raster
+    picture (TMDB's SVG logos) is sent as a download with a sandbox policy
+    (`routes::images::proxy`), which `<img>` ignores.
+  - **A mailed link's host is never a header a caller can add**
+    (`seo::origin` reads `Host`, not `X-Forwarded-Host`).
+  - **A reset ends the extension's tokens** with the sessions
+    (`reset::redeem`).
+  - **The offline copy goes when the server says nobody is signed in**, or
+    that it is someone else (`session.refresh`).
+  - **The extension's toast takes real presses only** (`isTrusted`): its
+    shadow root is open, so a page could click Log itself.
 - **Titles are Frog's** (`backend/src/catalog.rs`,
   `docs/CATALOG-IDENTITY.md`). `title.id` is the identity; provider ids are
   rows in `title_external`. `/t/{id}` is a title's page and API; a

@@ -225,10 +225,15 @@ pub async fn redeem(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM session WHERE user_id = ?")
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
+    // A reset is what someone does after losing the account to somebody
+    // else, so what signs in without the password goes with the sessions:
+    // the extension's tokens.
+    for sql in [
+        "DELETE FROM session WHERE user_id = ?",
+        "DELETE FROM api_token WHERE user_id = ?",
+    ] {
+        sqlx::query(sql).bind(user_id).execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     Ok(Some(username))
 }
