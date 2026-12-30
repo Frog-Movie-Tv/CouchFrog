@@ -9,9 +9,9 @@ people working on Frog.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## Upcoming — Moor Frog —
+## Upcoming — Agile Frog —
 
-In progress.
+A new Home, collections for everything, and a faster site.
 
 ### Highlights
 
