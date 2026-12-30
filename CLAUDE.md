@@ -1404,9 +1404,10 @@ part you are about to touch; change it when the code changes.
   read from `app.css`): text, dim and faint text at 4.5:1 on the page, and
   the accent's ink at 3:1, the bar for bold button labels, since an accent
   bright enough to read as text on a dark page cannot also hold 4.5 under
-  white. Glass's blue went from #3d9bff to #3893fa for it, and in 2.2 the
-  accent became violet (#9580f2 on Glass, #6246ea on Glass Light, chosen by
-  the owner over the blue); status colours kept their blues.
+  white. Glass's blue went from #3d9bff to #3893fa for it, and on
+  2026-12-30 the accent became the name's own green (#6cc46b with dark words on
+  Glass, #2c7742 with white on Glass Light, the owner's call over the violet of
+  2.2); the extension wears the same.
 - **Themes are tokens only, five of them** (Glass, Glass Light, Pond, Ember,
   Aurora). Each block also answers to `data-theme-preview`, which is how
   `ThemePreview` draws a theme as itself inside another. Aurora's light
@@ -1570,9 +1571,9 @@ part you are about to touch; change it when the code changes.
   open eyes have them (`LIDS`); a new one with open eyes needs its line
   there, and never under reduced motion.
 - **A filled button deepens its accent** (`--accent-deepen`, `.btn.primary`
-  and `.chip.on` in `app.css`). Glass's violet is as bright as it is to
-  read as text on the dark page, which leaves white on it at 3.2:1; a
-  quarter deeper a label reads at 5.2:1. Themes with dark ink set 0%, and so does anything
+  and `.chip.on` in `app.css`). It is for an accent bright enough to
+  read as text on a dark page and too bright for white words. Every theme has
+  dark ink on its accent now, or a dark accent, and sets 0%; so does anything
   that brings an accent with its own ink (a profile's colour, a poster's).
   `tests/profile-colours.test.mjs` holds every theme's label to 4.5.
 - **AniList's covers are fitted and heavy PNGs kept as JPEGs**

@@ -60,6 +60,7 @@ In progress.
   Library, on profiles, in Stats and on their own page.
 - Home is set in the same type as every other page, and its buttons are the
   ones you know.
+- Buttons, links and highlights are the green of CouchFrog.
 - Up next on Home shows how far through each show you are.
 - Because you watched on Home is a row of covers like the others.
 - The top bar looks the same on Home as on every page.

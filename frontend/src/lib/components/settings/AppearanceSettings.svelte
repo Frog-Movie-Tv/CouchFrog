@@ -26,7 +26,7 @@
 	const ownColour = $derived(
 		hex(s.glowColour) ??
 			hex((THEMES.find((t) => t.id === s.theme) ?? THEMES[0]).swatches[2]) ??
-			'#9580f2'
+			'#6cc46b'
 	);
 
 	function pickColour(value: string) {
