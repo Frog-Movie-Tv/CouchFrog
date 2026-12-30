@@ -1122,7 +1122,11 @@
 		}
 
 		.quiet.pause {
-			position: static;
+			/* Never static: its larger tap area (`.hit` in app.css) is placed from
+			   the nearest positioned box, which was then the whole row, so a tap
+			   on any button beside it pressed Pause. */
+			position: relative;
+			right: auto;
 			justify-self: end;
 			width: 36px;
 			margin-right: -12px;
