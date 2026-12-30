@@ -345,7 +345,8 @@ pub fn router(state: AppState) -> Router {
         // An address under /api that is no route: a JSON 404, not the app's
         // page with a 200 that a caller would try to read as an answer.
         .fallback(no_such_api)
-        .layer(axum::middleware::from_fn(json_errors));
+        .layer(axum::middleware::from_fn(json_errors))
+        .layer(axum::middleware::from_fn(plain_dashes));
 
     // The versioned API for people's own programs: a personal token and
     // nothing else, so any origin may call it (CORS without credentials).
@@ -400,6 +401,36 @@ pub fn router(state: AppState) -> Router {
 
 async fn no_such_api() -> crate::error::AppError {
     crate::error::AppError::NotFound("no such address".into())
+}
+
+/// Every JSON answer without an en or em dash (`text::plain_dashes`): names
+/// and descriptions come from a dozen sources, and this is the one place
+/// they all pass. A file to keep (an export, a backup) is left as it is.
+async fn plain_dashes(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let res = next.run(req).await;
+    let is_json = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if !is_json || res.headers().contains_key(header::CONTENT_DISPOSITION) {
+        return res;
+    }
+    let (mut parts, body) = res.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
+        return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    if !crate::text::has_long_dash(&bytes) {
+        return axum::response::Response::from_parts(parts, axum::body::Body::from(bytes));
+    }
+    let plain = crate::text::plain_dashes(&String::from_utf8_lossy(&bytes)).into_owned();
+    // The length changed with the text.
+    parts.headers.remove(header::CONTENT_LENGTH);
+    axum::response::Response::from_parts(parts, axum::body::Body::from(plain))
 }
 
 /// What axum answers itself, before a handler runs (a body that does not
@@ -641,7 +672,7 @@ async fn page(
     let signed_in = crate::auth::token_from_headers(&asked).is_some();
     let html = match crate::seo::head_for(&state.pool, uri.path(), app).await {
         Ok(head) => {
-            let mut block = crate::seo::render(&head);
+            let mut block = crate::text::plain_dashes(&crate::seo::render(&head)).into_owned();
             if head.found {
                 block.push_str(&crate::seo::first_asks(uri.path(), signed_in));
                 block.push_str(&crate::seo::first_pictures(&head));
@@ -653,7 +684,10 @@ async fn page(
                 // The page's content before its scripts, for anything that
                 // reads the HTML alone. A failure leaves the page as it was.
                 match crate::prerender::body_for(&state, uri.path(), signed_in).await {
-                    Ok(Some(body)) => html = crate::prerender::inject(&html, &body),
+                    Ok(Some(body)) => {
+                        let body = crate::text::plain_dashes(&body);
+                        html = crate::prerender::inject(&html, &body)
+                    }
                     Ok(None) => {}
                     Err(e) => tracing::warn!(error = %e, "page content not written"),
                 }

@@ -64,6 +64,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
   src/images.rs     the picture cache and its budget
   src/bulk.rs       one action on many titles; marking aired episodes
   src/release.rs    when an episode is out; what a show's status should be
+  src/region.rs     the country a title's page answers someone for
   src/transfer/     imports (matching.rs, apply.rs) and exports (export.rs)
   src/anilist/      AniList: client, idmap, place, reconcile, library, local,
                     media, records, sync, theirs — docs/ANILIST.md has the map
@@ -261,6 +262,14 @@ each with its own throwaway database.
 ## Conventions
 
 - Comments explain _why_, not what. Match the density of the file you are in.
+- **No en or em dash anywhere someone reads** (the owner's rule, 2026-12-30).
+  Write a hyphen in the site's own words ("S1 E1-E3", an empty value is "-").
+  What providers and people write passes `text::plain_dashes` on its way
+  out: every JSON answer under `/api` (`routes::plain_dashes`; a file to
+  keep, sent with `Content-Disposition`, is left alone), a page's head and
+  prerendered content, the calendar feed, every push (`push::broadcast`) and every email
+  (`mail::send`). What Frog keeps is never changed: names are still parsed
+  with their dashes (`volumes.rs`, `franchise.rs`). `/v1` answers as kept.
 - Ratings are stored 0–100. Score formats are display only.
 - Errors: database and internal faults show a generic message and log the
   detail; anything the user can act on keeps its own message.
@@ -875,6 +884,22 @@ part you are about to touch; change it when the code changes.
 - **Search filters** match a name here, over three of TMDB's pages, because
   TMDB can only filter when there is no name (`/discover`). A status filter
   without "Not in my library" goes through `shelves::evaluate` instead.
+- **Where someone is** (`region.rs`). Where to watch and a title's age
+  rating answer for one country: the one chosen in Settings → Watching
+  (the prefs' `region`, mirrored to `app_setting` `region` on every save
+  as the time zone is), else the country the request came from
+  (Cloudflare's `CF-IPCountry`, which costs nothing and is never kept),
+  else `FROG_REGION`. `/api/auth/status` says both (`region`,
+  `region_auto`), and the card's country links to the setting. TMDB's
+  detail carries every country's services, so no extra call. An
+  AniList-only title's links are kept under the instance's region for
+  everyone. Airing's films and events stay the instance's: the worker
+  gathers them once for all.
+- **A cast picture is laid over its circle** (`.face img` in
+  `routes/t/[id]`, `position: absolute`). As a grid item its
+  `height: 100%` never met the circle's height, so the portrait stood
+  whole from its top, `object-position` did nothing, and a face low in
+  the picture lost its chin (issue 215).
 - **What is followed** is one SQL fragment, `release::FOLLOWED`, shared by the
   calendar, Airing this week and notifications.
 

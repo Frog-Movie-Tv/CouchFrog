@@ -367,7 +367,7 @@ test('seasons are placed by name, by count, or not at all', () => {
 	assert.equal(egghead.season, 22);
 	// TMDB numbers this season 1089 onwards too: exactly 1098 and 1099.
 	assert.equal(egghead.episode_offset, 1097);
-	assert.equal(egghead.warning, 'Netflix numbers these 1098–1099; check the episodes');
+	assert.equal(egghead.warning, 'Netflix numbers these 1098-1099; check the episodes');
 
 	assert.equal(byLabel(rows, 'Beyblade X').season, 1);
 	assert.equal(byLabel(rows, 'Beyblade X').warning, undefined);

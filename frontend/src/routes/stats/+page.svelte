@@ -1079,7 +1079,7 @@
 						Longest streak
 						{#if streaksShown && streaksShown.longest.days > 1}
 							<span class="faint">
-								{shortDate(streaksShown.longest.from)} – {shortDate(streaksShown.longest.to)}
+								{shortDate(streaksShown.longest.from)} - {shortDate(streaksShown.longest.to)}
 							</span>
 						{/if}
 					</span>

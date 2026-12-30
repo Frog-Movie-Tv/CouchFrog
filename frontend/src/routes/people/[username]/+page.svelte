@@ -181,7 +181,7 @@
 								<strong
 									>{#if 'rating' in t}<Score
 											value={t.rating}
-											empty="—"
+											empty="-"
 										/>{:else}{t.value}{/if}</strong
 								>
 								<span class="what">{t.label}</span>

@@ -115,6 +115,8 @@ export interface Settings {
 	clock24: boolean;
 	/** The IANA zone days and times are shown in; empty follows the device. */
 	timeZone?: string;
+	/** The country Where to watch answers for ("FR"); empty follows where they are. */
+	region?: string;
 
 	/** Smaller artwork everywhere, for mobile data. */
 	dataSaver: boolean;

@@ -100,7 +100,7 @@
 								size={64}
 							/>
 							<span class="percent">
-								<strong>{compared.taste ? `${compared.taste.percent}%` : '—'}</strong>
+								<strong>{compared.taste ? `${compared.taste.percent}%` : '-'}</strong>
 								<span>taste match</span>
 							</span>
 							<Avatar src={profile.avatar} name={profile.username} size={64} />
@@ -152,11 +152,11 @@
 											</span>
 											<span class="side">
 												<span class="eyebrow">You</span>
-												<b><Score value={b.mine.rating} empty="—" /></b>
+												<b><Score value={b.mine.rating} empty="-" /></b>
 											</span>
 											<span class="side">
 												<span class="eyebrow">{name}</span>
-												<b><Score value={b.theirs.rating} empty="—" /></b>
+												<b><Score value={b.theirs.rating} empty="-" /></b>
 											</span>
 										</a>
 									</li>

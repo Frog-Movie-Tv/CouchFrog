@@ -30,8 +30,8 @@ test('one whose chapters nobody has listed is read by hand', () => {
 test('volumes finished in a day are named', () => {
 	assert.equal(volumesNamed([3]), 'Volume 3');
 	assert.equal(volumesNamed([3, 4]), 'Volumes 3 and 4');
-	assert.equal(volumesNamed([3, 4, 5, 6]), 'Volumes 3–6');
-	assert.equal(volumesNamed([1, 2, 3, 5]), 'Volumes 1–3, 5');
+	assert.equal(volumesNamed([3, 4, 5, 6]), 'Volumes 3-6');
+	assert.equal(volumesNamed([1, 2, 3, 5]), 'Volumes 1-3, 5');
 	const item = {
 		title: { id: 2, kind: 'manga', name: 'Berserk', poster_path: null },
 		did: 'watched',

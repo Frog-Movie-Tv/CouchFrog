@@ -71,13 +71,13 @@
 								<span class="seasons">
 									{#each t.seasons as s (`${s.season}-${s.first_episode}`)}
 										<span class="season">
-											{partName(s)} <b><Score value={s.rating} empty="—" /></b>
+											{partName(s)} <b><Score value={s.rating} empty="-" /></b>
 										</span>
 									{/each}
 								</span>
 							{/if}
 						</span>
-						<span class="score"><Score value={t.rating} empty="—" /></span>
+						<span class="score"><Score value={t.rating} empty="-" /></span>
 					</a>
 				</li>
 			{/each}

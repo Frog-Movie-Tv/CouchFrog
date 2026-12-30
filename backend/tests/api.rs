@@ -1447,6 +1447,98 @@ async fn cache_film(h: &Harness, id: i64, name: &str, year: &str, actors: &[(i64
     .unwrap();
 }
 
+/// Where to watch answers for the country a request came from, or the one
+/// chosen in Settings, and a provider's long dash leaves as a hyphen while
+/// the kept name stays as it was written.
+#[tokio::test]
+async fn a_titles_page_answers_for_the_viewers_country_and_without_long_dashes() {
+    let h = Harness::new().await;
+    let (_, _, cookie) = h
+        .post(
+            "/api/auth/setup",
+            json!({ "username": "mihai", "password": "a-long-enough-pass" }),
+            None,
+        )
+        .await;
+    let cookie = cookie.unwrap();
+
+    let stream =
+        |id: i64, name: &str| json!({ "flatrate": [{ "provider_id": id, "provider_name": name }] });
+    let detail = json!({
+        "id": 31,
+        "title": "Mission \u{2013} Possible",
+        "overview": "A plan\u{2014}and a frog.",
+        "release_date": "2020-05-01",
+        "runtime": 100,
+        "genres": [{ "id": 18, "name": "Drama" }],
+        "watch/providers": { "results": {
+            "BE": stream(1, "Belgian Stream"),
+            "US": stream(2, "American Stream"),
+            "FR": stream(3, "French Stream"),
+        }},
+    });
+    sqlx::query(
+        "INSERT INTO tmdb_cache (cache_key, body, fetched_at, expires_at)
+         VALUES (?, ?, '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')",
+    )
+    .bind("/movie/31?lang=en-US&append_to_response=credits,videos,images,watch/providers,recommendations,similar,external_ids,release_dates,keywords&include_image_language=en,null,ja")
+    .bind(detail.to_string())
+    .execute(&h.state.pool)
+    .await
+    .unwrap();
+    let id = h.tid("movie", 31).await;
+
+    let page = |country: Option<&'static str>| {
+        let mut req = Request::builder()
+            .uri(format!("/api/t/{id}"))
+            .header(header::COOKIE, &cookie);
+        if let Some(country) = country {
+            req = req.header("cf-ipcountry", country);
+        }
+        h.call(req.body(Body::empty()).unwrap())
+    };
+    let stream_of = |body: &Value| body["providers"]["flatrate"][0]["name"].clone();
+
+    // Nothing chosen and no country said: the instance's own.
+    let (status, body, _) = page(None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["provider_region"], "BE");
+    assert_eq!(stream_of(&body), "Belgian Stream");
+    assert_eq!(body["item"]["name"], "Mission - Possible");
+    let whole = body.to_string();
+    assert!(whole.contains("A plan - and a frog."), "{whole}");
+    assert!(!whole.contains(['\u{2013}', '\u{2014}']), "{whole}");
+    let (kept,): (String,) = sqlx::query_as("SELECT name FROM title WHERE id = ?")
+        .bind(id)
+        .fetch_one(&h.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        kept, "Mission \u{2013} Possible",
+        "what is kept is not changed"
+    );
+
+    // Where the request came from.
+    let (_, body, _) = page(Some("US")).await;
+    assert_eq!(body["provider_region"], "US");
+    assert_eq!(stream_of(&body), "American Stream");
+
+    // A choice wins over it, and leaving it empty follows the request again.
+    h.put("/api/settings", json!({ "region": "fr" }), Some(&cookie))
+        .await;
+    let (_, body, _) = page(Some("US")).await;
+    assert_eq!(body["provider_region"], "FR");
+    assert_eq!(stream_of(&body), "French Stream");
+    let (_, status) = h.get("/api/auth/status", Some(&cookie)).await;
+    assert_eq!(status["region"], "FR");
+    assert_eq!(status["region_auto"], "BE");
+
+    h.put("/api/settings", json!({ "region": "" }), Some(&cookie))
+        .await;
+    let (_, body, _) = page(Some("US")).await;
+    assert_eq!(body["provider_region"], "US");
+}
+
 /// Credits are stored when a title is added, and stats rank people, genres,
 /// decades and ratings over all time or over one year's dated watches.
 #[tokio::test]
@@ -1950,7 +2042,7 @@ async fn new_episodes_and_films_are_announced_once_when_they_come_out() {
     assert_eq!(noon[0].episode_ids.len(), 2);
     let payload = noon[0].payload();
     assert_eq!(payload["title"], json!("Followed"));
-    assert_eq!(payload["body"], json!("2 new episodes · S2 E1–E2"));
+    assert_eq!(payload["body"], json!("2 new episodes · S2 E1-E2"));
     // The show's own address, by Frog's id.
     assert_eq!(
         payload["url"],

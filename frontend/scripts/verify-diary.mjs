@@ -191,7 +191,7 @@ const subtitle = await groups.first().locator('.detail').textContent();
 check('the day shows one entry for the show', groupCount === 1, `${groupCount} entries`);
 check(
 	'the entry reads as a range with a count',
-	/S\d\dE\d\d–S?\d*E?\d\d · \d+ episodes/.test(subtitle ?? ''),
+	/S\d\dE\d\d-S?\d*E?\d\d · \d+ episodes/.test(subtitle ?? ''),
 	subtitle?.trim()
 );
 await groups.first().locator('.what').click();

@@ -131,7 +131,7 @@
 	const range = $derived.by(() => {
 		const days = week?.days ?? [];
 		if (!days.length) return '';
-		return `${dayDate(days[0].date)} – ${dayDate(days[days.length - 1].date)}`;
+		return `${dayDate(days[0].date)} - ${dayDate(days[days.length - 1].date)}`;
 	});
 
 	const anyFilter = $derived(list !== 'all' || !!kind || !!genre || !!search);

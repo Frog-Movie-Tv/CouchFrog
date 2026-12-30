@@ -47,7 +47,7 @@
 		runtime,
 		year
 	} from '#lib/format';
-	import { factRows, nowhereLine, releaseChip, studiosBesides } from '#lib/title-facts';
+	import { codeName, factRows, nowhereLine, releaseChip, studiosBesides } from '#lib/title-facts';
 	import { providerLink } from '#lib/providers';
 	import { settings } from '#lib/settings.svelte';
 	import { toasts } from '#lib/toast.svelte';
@@ -1584,7 +1584,17 @@
 				<h2 id="where-title">
 					{isReading(item.kind) ? 'Where to read' : 'Where to watch'}
 				</h2>
-				{#if fromJustWatch}<span class="region">{detail.provider_region}</span>{/if}
+				{#if fromJustWatch && session.status?.authenticated}
+					<a
+						class="region"
+						href="/settings#watching"
+						title="Change your region"
+						aria-label="Region {codeName('region', detail.provider_region)}: change it in Settings"
+						>{detail.provider_region}</a
+					>
+				{:else if fromJustWatch}
+					<span class="region">{detail.provider_region}</span>
+				{/if}
 			</div>
 			<div class="card mini-card">
 				{#if hasProviders}
@@ -3502,6 +3512,11 @@
 		font-size: 0.84rem;
 		font-weight: 650;
 		color: var(--text-dim);
+		text-decoration: none;
+	}
+
+	.region:hover {
+		color: var(--accent);
 	}
 
 	.mini-card {
@@ -3644,11 +3659,15 @@
 		transform: scale(1.05);
 	}
 
+	/* Laid over the circle. As a grid item its height never met the circle's:
+	   the portrait stood whole from its top, and a chin low in it was cut. */
 	.face img {
+		position: absolute;
+		inset: 0;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: center 22%;
+		object-position: center 36%;
 	}
 
 	.pname {

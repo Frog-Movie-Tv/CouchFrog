@@ -56,7 +56,7 @@ test('every message lands on its kind of problem', () => {
 	assert.deepEqual(kinds('TMDB lists no season 4 for this show; check the match'), ['season']);
 	for (const warning of [
 		'2 of 7 episodes not found by name; counted next to the ones that were',
-		'Netflix numbers these 1089–1101; check the episodes',
+		'Netflix numbers these 1089-1101; check the episodes',
 		'Could not place this part; check the episodes',
 		'Special: matched to the show, episodes not ticked'
 	]) {
@@ -72,7 +72,7 @@ test('a closest match with anything against it is not a closest match any more',
 
 	const numbered = row({
 		note: CLOSEST,
-		warning: 'Netflix numbers these 1–76; check the episodes'
+		warning: 'Netflix numbers these 1-76; check the episodes'
 	});
 	assert.deepEqual(problemsOf(numbered), ['match', 'episodes']);
 	assert.equal(canKeepMatch(numbered), false);

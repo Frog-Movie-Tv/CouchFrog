@@ -1069,7 +1069,7 @@ export function settleNetflix<T extends Settling>(rows: T[], now: Date = new Dat
 				// episodes, and the row stays flagged.
 				const absolute = hi > season.episodes;
 				if (absolute || hi - lo + 1 === inc.progress) inc.episode_offset = lo - 1;
-				if (absolute) inc.warning = `Netflix numbers these ${lo}–${hi}; check the episodes`;
+				if (absolute) inc.warning = `Netflix numbers these ${lo}-${hi}; check the episodes`;
 				// The number says which episode it is, so each lands on its own day.
 				inc.watches = meta.numbered?.map((episode, i) => ({
 					season: season.number,

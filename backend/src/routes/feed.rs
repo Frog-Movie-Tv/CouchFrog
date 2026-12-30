@@ -30,6 +30,8 @@ pub async fn read(
         return Err(AppError::NotFound("no such calendar".into()));
     };
     let body = crate::feed::read(&state.pool, user_id, &crate::seo::origin(&headers)).await?;
+    // Read in a calendar, so held to the site's rule: no long dash.
+    let body = crate::text::plain_dashes(&body).into_owned();
     Ok((
         StatusCode::OK,
         [

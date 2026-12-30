@@ -237,14 +237,14 @@ impl Announcement {
                     None => format!("New episode · {}", code(*s, *e)),
                 },
                 [first, .., last] if first.0 == last.0 => format!(
-                    "{} new episodes · S{} E{}–E{}",
+                    "{} new episodes · S{} E{}-E{}",
                     self.episodes.len(),
                     first.0,
                     first.1,
                     last.1
                 ),
                 [first, .., last] => format!(
-                    "{} new episodes · {}–{}",
+                    "{} new episodes · {}-{}",
                     self.episodes.len(),
                     code(first.0, first.1),
                     code(last.0, last.1)
@@ -402,9 +402,9 @@ mod tests {
         let p = show(vec![(1, 4, Some("Episode 4"))]).payload();
         assert_eq!(p["body"], "New episode · S1 E4");
         let p = show(vec![(1, 1, None), (1, 2, None), (1, 3, None)]).payload();
-        assert_eq!(p["body"], "3 new episodes · S1 E1–E3");
+        assert_eq!(p["body"], "3 new episodes · S1 E1-E3");
         let p = show(vec![(1, 8, None), (2, 1, None)]).payload();
-        assert_eq!(p["body"], "2 new episodes · S1 E8–S2 E1");
+        assert_eq!(p["body"], "2 new episodes · S1 E8-S2 E1");
     }
 
     #[test]

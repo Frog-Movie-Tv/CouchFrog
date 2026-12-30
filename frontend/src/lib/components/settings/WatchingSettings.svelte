@@ -8,6 +8,9 @@
 	import Score from '#lib/components/Score.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { deviceZone } from '#lib/day';
+	import { REGIONS } from '#lib/regions';
+	import { session } from '#lib/session.svelte';
+	import { codeName } from '#lib/title-facts';
 	import { SCORE_FORMATS, type ScoreFormat } from '#lib/format';
 	import { settings } from '#lib/settings.svelte';
 	import { STATUS_ICON, STATUS_LABEL, STATUSES, type Status, statusLabel } from '#lib/types';
@@ -68,6 +71,17 @@
 			(zone) => ({ value: zone, label: zone.replaceAll('_', ' ') })
 		)
 	];
+
+	/** Where they are, then every country Where to watch knows, by name. */
+	const regionOptions = $derived.by(() => {
+		const here = session.status?.region_auto;
+		return [
+			{ value: '', label: here ? `Automatic (${codeName('region', here)})` : 'Automatic' },
+			...REGIONS.map((code) => ({ value: code, label: codeName('region', code) })).sort((a, b) =>
+				a.label.localeCompare(b.label)
+			)
+		];
+	});
 </script>
 
 <section class="block">
@@ -142,6 +156,19 @@
 				onchange={(e) => settings.set('spoilerProtection', e.currentTarget.checked)}
 			/>
 		</label>
+
+		<div class="row">
+			<span class="label">
+				<strong>Region</strong>
+				<span class="faint">For where to watch and age ratings</span>
+			</span>
+			<Select
+				label="Region"
+				value={s.region ?? ''}
+				options={regionOptions}
+				onchange={(v) => settings.set('region', v)}
+			/>
+		</div>
 
 		<div class="row">
 			<span class="label">

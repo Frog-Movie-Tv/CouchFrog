@@ -67,6 +67,11 @@ In progress.
 - A trailer behind a title no longer shows through before its picture lifts.
 - On a phone, Home's posters can be paused, and a tap on one always opens it.
 - On a phone, the button under Home's posters answers every tap.
+- Where to watch follows the country you are in. Settings, Watching has a
+  Region to pick another, and age ratings follow it too.
+- Cast pictures show the whole face.
+- Names, descriptions and notifications read with a plain hyphen, never a
+  long dash.
 - Undo brings back what you hid or dismissed on Home, at once.
 - Because you watched shows on Home as soon as you switch it on.
 - Activity on Home puts what someone did on one day under one name, so the
@@ -2069,7 +2074,7 @@ out.
 - **When did you watch this?** Marking a season or a whole show asks: today,
   on release, on a date you pick, or you don't know. Undated episodes count
   towards your progress and stay out of the diary.
-- **A tidier diary.** A day of one show is one entry, such as "S04E08–E16 ·
+- **A tidier diary.** A day of one show is one entry, such as "S04E08-E16 ·
   9 episodes", that opens to show each episode. Change the date of any entry.
 - **Two-factor sign-in.** Turn it on in Settings → Security, scan the code
   with any authenticator app, and keep ten recovery codes for a lost phone.

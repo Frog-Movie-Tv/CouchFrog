@@ -25,7 +25,7 @@ export function episodeRange(entry: AiringEntry): string {
 		last.season_number === first.season_number
 			? `E${String(last.episode_number).padStart(2, '0')}`
 			: episodeCode(last.season_number, last.episode_number);
-	return `${start}–${end}`;
+	return `${start}-${end}`;
 }
 
 /** "S5 · E3" for one, "S5 · E3–E4" for a run of them, as Home's cards and
@@ -40,8 +40,8 @@ export function episodeSpan(entry: AiringEntry): string {
 	const start = `S${first.season_number} · E${first.episode_number}`;
 	if (run.length === 1) return start;
 	return last.season_number === first.season_number
-		? `${start}–E${last.episode_number}`
-		: `${start} – S${last.season_number} · E${last.episode_number}`;
+		? `${start}-E${last.episode_number}`
+		: `${start} - S${last.season_number} · E${last.episode_number}`;
 }
 
 /** "Season 5, episode 3", written out for Home's hero; "episodes 3 to 5" for

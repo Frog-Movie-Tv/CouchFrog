@@ -52,7 +52,7 @@ test('a manga is read, by the chapter', () => {
 	);
 	assert.equal(
 		activityLine(item({ title: berserk, episodes: 4, range: [45, 48] })),
-		'read chapters 45–48 of Berserk'
+		'read chapters 45-48 of Berserk'
 	);
 	assert.equal(
 		activityLine(item({ title: berserk, volumes: [6] })),

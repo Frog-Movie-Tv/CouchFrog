@@ -282,6 +282,10 @@ pub async fn broadcast(
         return Ok(out);
     }
     let vapid = Vapid::load_or_create(&state.pool).await?;
+    // A notification is read like the site: no en or em dash in it.
+    let plain: serde_json::Value =
+        serde_json::from_str(&crate::text::plain_dashes(&payload.to_string()))?;
+    let payload = &plain;
     for (endpoint, p256dh, auth, created_at) in subs {
         let result = send(&state.http, &vapid, &endpoint, &p256dh, &auth, payload).await;
         match result {
