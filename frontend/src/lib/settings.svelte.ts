@@ -30,14 +30,14 @@ export const THEMES: {
 		label: 'Glass',
 		hint: 'The default',
 		tone: 'dark',
-		swatches: ['#05060b', '#2a3b6e', '#9580f2']
+		swatches: ['#05060b', '#2a3b6e', '#6cc46b']
 	},
 	{
 		id: 'glass-light',
 		label: 'Glass Light',
 		hint: 'Frosted, in daylight',
 		tone: 'light',
-		swatches: ['#eef1f7', '#ffffff', '#6246ea']
+		swatches: ['#eef1f7', '#ffffff', '#2c7742']
 	},
 	{
 		id: 'pond',

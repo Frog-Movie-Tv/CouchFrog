@@ -26,16 +26,16 @@ const CSS = `
 button {
 	font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer;
 	min-height: 32px; padding: 0 12px; border-radius: 10px;
-	border: 1px solid rgba(149, 128, 242, 0.38); background: transparent; color: #f5f5f7;
+	border: 1px solid rgba(108, 196, 107, 0.38); background: transparent; color: #f5f5f7;
 }
-button:hover { background: rgba(149, 128, 242, 0.12); }
-button.primary, button.primary:hover { background: #7060b6; border-color: transparent; color: #fff; }
+button:hover { background: rgba(108, 196, 107, 0.12); }
+button.primary, button.primary:hover { background: #6cc46b; border-color: transparent; color: #06140a; }
 @media (prefers-color-scheme: light) {
 	.toast { background: rgba(250, 250, 253, 0.98); color: #111216; border-color: rgba(20, 24, 40, 0.1); }
-	button:not(.primary) { color: #111216; border-color: rgba(98, 70, 234, 0.38); }
-	button.primary, button.primary:hover { background: #6246ea; }
+	button:not(.primary) { color: #111216; border-color: rgba(44, 119, 66, 0.38); }
+	button.primary, button.primary:hover { background: #2c7742; color: #fff; }
 }
-button:focus-visible { outline: 2px solid #9580f2; outline-offset: 2px; }
+button:focus-visible { outline: 2px solid #6cc46b; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 `;

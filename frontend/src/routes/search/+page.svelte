@@ -1192,7 +1192,6 @@
 		<Poster
 			labelled
 			{first}
-			book={isReading(item.kind)}
 			kindBadge={!isReading(item.kind)}
 			menu={menuOf(item)}
 			kind={item.kind}

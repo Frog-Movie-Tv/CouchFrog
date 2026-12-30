@@ -61,11 +61,6 @@
 			href: 'https://github.com/productiontype/Newsreader'
 		},
 		{
-			name: 'League Gothic',
-			role: 'Titles on Home, SIL Open Font Licence',
-			href: 'https://github.com/theleagueof/league-gothic'
-		},
-		{
 			name: 'JetBrains Mono',
 			role: 'Monospace, SIL Open Font Licence',
 			href: 'https://www.jetbrains.com/lp/mono/'

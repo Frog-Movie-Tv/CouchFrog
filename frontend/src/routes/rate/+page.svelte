@@ -2,6 +2,7 @@
 	import { pageTitle } from '#lib/brand';
 	import { chooseStatus, statusEntries } from '#lib/add';
 	import { api, img } from '#lib/api';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
@@ -565,7 +566,11 @@
 <svelte:window onkeydown={onKey} />
 
 {#snippet face(it: LibraryItem)}
-	{#if it.poster_path}
+	{#if isReading(it.kind)}
+		<div class="bound">
+			<BookCover card first src={img(it.poster_path, 'w342')} name={it.name} />
+		</div>
+	{:else if it.poster_path}
 		<img class="poster" src={img(it.poster_path, 'w342')} alt="" draggable="false" />
 	{:else}
 		<span class="nameplate">{it.name}</span>
@@ -1012,6 +1017,17 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		pointer-events: none;
+	}
+
+	/* A book stands whole on the card, on its own shade. */
+	.bound {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		grid-template-columns: 74%;
+		justify-content: center;
 		pointer-events: none;
 	}
 

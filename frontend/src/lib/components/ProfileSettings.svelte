@@ -2,6 +2,7 @@
 	import { backCloses } from '#lib/layers.svelte';
 	import { api, img } from '#lib/api';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import BannerPicker from '#lib/components/settings/BannerPicker.svelte';
 	import ProfileLook from '#lib/components/settings/ProfileLook.svelte';
@@ -9,7 +10,7 @@
 	import { session } from '#lib/session.svelte';
 	import { moved, sortable } from '#lib/sortable';
 	import { toasts } from '#lib/toast.svelte';
-	import type { Account, LibraryItem, ProfileEdit } from '#lib/types';
+	import { type Account, isReading, type LibraryItem, type ProfileEdit } from '#lib/types';
 
 	const BIO_MAX = 600;
 	const PINS_MAX = 4;
@@ -493,8 +494,10 @@
 								aria-label="{on ? 'Unpin' : 'Pin'} {t.name}"
 								onclick={() => togglePin(t.id)}
 							>
-								<span class="choice-art">
-									{#if poster}
+								<span class="choice-art" class:bound={isReading(t.kind)}>
+									{#if isReading(t.kind)}
+										<BookCover card src={poster} name={t.name} />
+									{:else if poster}
 										<img src={poster} alt="" loading="lazy" />
 									{:else}
 										<span class="choice-blank">{t.name}</span>
@@ -1015,6 +1018,13 @@
 		transition:
 			box-shadow var(--fast) var(--ease),
 			transform var(--fast) var(--ease);
+	}
+
+	/* A book has edges of its own, and turns past the frame's. */
+	.choice-art.bound {
+		overflow: visible;
+		background: none;
+		box-shadow: none;
 	}
 
 	.choice-art img {
