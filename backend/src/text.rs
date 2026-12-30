@@ -152,8 +152,66 @@ fn closeness_of(have: Vec<String>, typed: &[String]) -> Closeness {
     }
 }
 
+/// Whether the bytes hold a figure dash, en dash, em dash or bar (U+2012 to
+/// U+2015, `E2 80 92` to `E2 80 95`). A byte search, because every API
+/// answer is asked this and most hold none.
+pub fn has_long_dash(bytes: &[u8]) -> bool {
+    let mut rest = bytes;
+    while let Some(at) = rest.iter().position(|&b| b == 0xE2) {
+        if rest.get(at + 1) == Some(&0x80) && matches!(rest.get(at + 2), Some(0x92..=0x95)) {
+            return true;
+        }
+        rest = &rest[at + 1..];
+    }
+    false
+}
+
+/// Text as the site shows it: no en or em dash anywhere (the owner's rule,
+/// 2026-12-30), whoever wrote it. A range keeps its shape ("1–3" is "1-3",
+/// "A – B" is "A - B"); an em dash set tight between two words gets room
+/// ("word—word" is "word - word"), or it would read as one hyphenated word.
+/// What Frog keeps is never changed, only what it answers.
+pub fn plain_dashes(text: &str) -> std::borrow::Cow<'_, str> {
+    if !has_long_dash(text.as_bytes()) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\u{2012}' | '\u{2013}' => out.push('-'),
+            '\u{2014}' | '\u{2015}' => {
+                if out.chars().next_back().is_some_and(char::is_alphanumeric) {
+                    out.push(' ');
+                }
+                out.push('-');
+                if chars.peek().is_some_and(|n| n.is_alphanumeric()) {
+                    out.push(' ');
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_long_dash_is_shown_as_a_hyphen() {
+        assert_eq!(
+            plain_dashes("Mission: Impossible \u{2013} The Final Reckoning"),
+            "Mission: Impossible - The Final Reckoning"
+        );
+        assert_eq!(plain_dashes("S1 E1\u{2013}E3"), "S1 E1-E3");
+        assert_eq!(plain_dashes("Part 8\u{2014}JoJolion"), "Part 8 - JoJolion");
+        assert_eq!(plain_dashes("one \u{2014} two"), "one - two");
+        assert_eq!(plain_dashes("\"\u{2014}\""), "\"-\"");
+        // Nothing to change costs nothing, and other marks stay.
+        let plain = "Spider-Man\u{2019}s caf\u{e9} \u{2026}";
+        assert!(matches!(plain_dashes(plain), std::borrow::Cow::Borrowed(_)));
+    }
 
     #[test]
     fn a_name_answers_without_its_apostrophe() {

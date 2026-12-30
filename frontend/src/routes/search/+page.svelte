@@ -1135,7 +1135,7 @@
 		fromYear && toYear
 			? fromYear === toYear
 				? String(fromYear)
-				: `${fromYear}–${toYear}`
+				: `${fromYear}-${toYear}`
 			: fromYear
 				? `${fromYear} on`
 				: toYear

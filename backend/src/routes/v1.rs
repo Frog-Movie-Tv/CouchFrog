@@ -58,9 +58,10 @@ pub async fn library(
 pub async fn title(
     auth: TokenAuth,
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    crate::routes::titles::detail_for(&state, auth.user_id(), title_id).await
+    crate::routes::titles::detail_for(&state, auth.user_id(), title_id, &headers).await
 }
 
 /// This API's OpenAPI 3.1 description. No token needed.

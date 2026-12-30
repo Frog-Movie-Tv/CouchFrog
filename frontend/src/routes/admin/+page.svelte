@@ -474,15 +474,15 @@
 						<dl class="facts">
 							<div>
 								<dt>Version</dt>
-								<dd>{session.status?.version ?? '—'}</dd>
+								<dd>{session.status?.version ?? '-'}</dd>
 							</div>
 							<div>
 								<dt>Accounts</dt>
-								<dd>{instance?.accounts ?? '—'}</dd>
+								<dd>{instance?.accounts ?? '-'}</dd>
 							</div>
 							<div>
 								<dt>Titles kept</dt>
-								<dd>{instance?.titles?.all.toLocaleString() ?? '—'}</dd>
+								<dd>{instance?.titles?.all.toLocaleString() ?? '-'}</dd>
 							</div>
 							{#if instance?.titles}
 								{@const known = instance.titles}
@@ -495,7 +495,7 @@
 							{/if}
 							<div>
 								<dt>Database size</dt>
-								<dd>{instance ? size(instance.database_bytes) : '—'}</dd>
+								<dd>{instance ? size(instance.database_bytes) : '-'}</dd>
 							</div>
 							<div>
 								<dt>Updates</dt>

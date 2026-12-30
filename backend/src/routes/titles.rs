@@ -100,7 +100,7 @@ pub async fn detail(
         return Err(AppError::NotFound("no such title".into()));
     }
     let (title_id, read) = by_address(&state, &kind, id).await?;
-    detail_of(&state, viewer.user_id(), title_id, read).await
+    detail_of(&state, viewer.user_id(), title_id, read, &headers).await
 }
 
 /// One request per title page. Everything the page draws above the fold comes
@@ -108,9 +108,10 @@ pub async fn detail(
 pub async fn detail_by_id(
     viewer: Viewer,
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path(title_id): Path<i64>,
 ) -> AppResult<Json<Value>> {
-    detail_of(&state, viewer.user_id(), title_id, None).await
+    detail_of(&state, viewer.user_id(), title_id, None, &headers).await
 }
 
 /// What other sites score a title, and its age rating. Apart from the page
@@ -125,8 +126,13 @@ pub async fn scores(
 }
 
 /// A title's page for one account, as `detail_by_id` answers it.
-pub async fn detail_for(state: &AppState, user_id: i64, title_id: i64) -> AppResult<Json<Value>> {
-    detail_of(state, user_id, title_id, None).await
+pub async fn detail_for(
+    state: &AppState,
+    user_id: i64,
+    title_id: i64,
+    headers: &axum::http::HeaderMap,
+) -> AppResult<Json<Value>> {
+    detail_of(state, user_id, title_id, None, headers).await
 }
 
 async fn detail_of(
@@ -134,6 +140,7 @@ async fn detail_of(
     user_id: i64,
     title_id: i64,
     read: Option<Value>,
+    headers: &axum::http::HeaderMap,
 ) -> AppResult<Json<Value>> {
     let (row, raw) = match read {
         Some(raw) => (catalog::get_title(&state.pool, title_id).await?, raw),
@@ -142,6 +149,13 @@ async fn detail_of(
     let kind = row.kind.clone();
     let external = catalog::externals(&state.pool, title_id).await?;
     let anilist_only = external.primary == Some("anilist");
+    // Where to watch and the age rating are the viewer's country's. An
+    // AniList-only title's links are kept under the instance's, for everyone.
+    let region = if anilist_only {
+        state.tmdb.region().to_string()
+    } else {
+        crate::region::of(state, user_id, headers).await
+    };
     let item = store::build_item(&state.pool, user_id, row).await?;
 
     // Where it sits in its franchise, with the page, so the card draws with
@@ -209,7 +223,7 @@ async fn detail_of(
         "others": others,
         "external": external,
         "tagline": models::str_at(&raw, "tagline"),
-        "age_rating": models::age_rating(&raw, state.tmdb.region()),
+        "age_rating": models::age_rating(&raw, &region),
         "homepage": models::str_at(&raw, "homepage"),
         "cast": models::cast(&raw, 60),
         "crew": models::key_crew(&raw),
@@ -218,8 +232,8 @@ async fn detail_of(
         "links": facts::links(&raw, &kind, &external),
         "coming": coming,
         "trailers": models::trailers(&raw),
-        "providers": models::providers(&raw, state.tmdb.region()),
-        "provider_region": state.tmdb.region(),
+        "providers": models::providers(&raw, &region),
+        "provider_region": region,
         "seasons": models::seasons(&raw),
         "season_parts": season_parts,
         "recommendations": alike("recommendations"),

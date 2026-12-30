@@ -250,7 +250,7 @@
 				Source code <Icon name="book-open" size={18} />
 			</a>
 			<span class="version">
-				Version {session.status?.version ?? '—'}{codename ? ` · ${codename}` : ''}
+				Version {session.status?.version ?? '-'}{codename ? ` · ${codename}` : ''}
 			</span>
 		</div>
 	</div>
@@ -311,16 +311,16 @@
 					<dl class="facts">
 						<div>
 							<dt>Signed in as</dt>
-							<dd>{session.status?.username ?? '—'}</dd>
+							<dd>{session.status?.username ?? '-'}</dd>
 						</div>
 						<div>
 							<dt>Version</dt>
-							<dd>{session.status?.version ?? '—'}</dd>
+							<dd>{session.status?.version ?? '-'}</dd>
 						</div>
 						{#if session.status?.is_admin}
 							<div>
 								<dt>Region</dt>
-								<dd>{session.status?.region ?? '—'}</dd>
+								<dd>{session.status?.region ?? '-'}</dd>
 							</div>
 							<div>
 								<dt>Metadata</dt>

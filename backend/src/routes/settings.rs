@@ -41,6 +41,13 @@ pub async fn put(
     if let Some(zone) = body["timeZone"].as_str().filter(|z| !z.is_empty()) {
         crate::announce::set_time_zone(&state.pool, auth.user_id(), zone).await?;
     }
+    // The country for where to watch; left empty, where they are stands.
+    crate::region::choose(
+        &state.pool,
+        auth.user_id(),
+        body["region"].as_str().unwrap_or_default(),
+    )
+    .await?;
 
     Ok(Json(body))
 }

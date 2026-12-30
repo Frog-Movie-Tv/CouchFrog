@@ -102,7 +102,15 @@ pub async fn status(
         "is_moderator": identity.as_ref().is_some_and(|i| i.role >= Role::Moderator),
         "announcement": crate::site_notice::current(&state.pool).await?,
         "tmdb_configured": state.tmdb.is_configured(),
-        "region": state.config.region,
+        // The country a title's page answers this viewer for, and what it
+        // would be with nothing chosen in Settings.
+        "region": crate::region::of(
+            &state,
+            identity.as_ref().map_or(crate::auth::NOBODY, |i| i.user_id),
+            &headers,
+        )
+        .await,
+        "region_auto": crate::region::pick(None, crate::region::seen(&headers), state.tmdb.region()),
         "version": env!("CARGO_PKG_VERSION"),
     })))
 }

@@ -81,7 +81,7 @@
 	const born = $derived(
 		[
 			person?.birthday
-				? `${prettyDate(person.birthday)}${person.deathday ? ` – ${prettyDate(person.deathday)}` : ''}`
+				? `${prettyDate(person.birthday)}${person.deathday ? ` - ${prettyDate(person.deathday)}` : ''}`
 				: null,
 			person?.place_of_birth
 		]

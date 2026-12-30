@@ -240,7 +240,7 @@
 					b.season_number === a.season_number
 						? `E${String(b.episode_number).padStart(2, '0')}`
 						: episodeCode(b.season_number, b.episode_number);
-				return `${start}–${end}`;
+				return `${start}-${end}`;
 			})
 			.join(', ');
 	}
@@ -255,7 +255,7 @@
 		if (!chapters.length) return '';
 		const first = chapters[0];
 		const last = chapters[chapters.length - 1];
-		const range = first === last ? `${part} ${first}` : `${part}s ${first}–${last}`;
+		const range = first === last ? `${part} ${first}` : `${part}s ${first}-${last}`;
 		return entry.volumes?.length ? `${range} · ${volumesNamed(entry.volumes)} finished` : range;
 	}
 

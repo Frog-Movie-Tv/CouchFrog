@@ -773,7 +773,10 @@ export interface AuthStatus {
 	/** The line over every page, when an administrator put one up. */
 	announcement?: Announcement | null;
 	tmdb_configured: boolean;
+	/** The country a title's page answers this viewer for. */
 	region: string;
+	/** What it is with nothing chosen in Settings: where they are. */
+	region_auto?: string;
 	version: string;
 	/** Cloudflare Turnstile's site key, when sign-up and sign-in ask for it. */
 	turnstile: string | null;

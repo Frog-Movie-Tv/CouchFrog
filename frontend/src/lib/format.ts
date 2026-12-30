@@ -55,7 +55,7 @@ const SMILEYS = ['', '🙁', '😐', '🙂'];
 
 export function formatScore(value: number | null, format: ScoreFormat): string {
 	const shown = toDisplay(value, format);
-	if (shown === null) return '–';
+	if (shown === null) return '-';
 
 	switch (format) {
 		case 'pt100':
@@ -73,7 +73,7 @@ export function formatScore(value: number | null, format: ScoreFormat): string {
 			return `${count} ${full === 1 && !half ? 'star' : 'stars'}`;
 		}
 		case 'smiley3':
-			return SMILEYS[Math.max(1, Math.min(3, Math.round(shown)))] ?? '–';
+			return SMILEYS[Math.max(1, Math.min(3, Math.round(shown)))] ?? '-';
 	}
 }
 

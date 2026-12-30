@@ -474,7 +474,7 @@
 		{#if busy}
 			<div class="progress card">
 				<div class="bar"><i style:width="{pct}%"></i></div>
-				<span>{progress.label} — {progress.done} of {progress.total}</span>
+				<span>{progress.label}: {progress.done} of {progress.total}</span>
 			</div>
 		{/if}
 

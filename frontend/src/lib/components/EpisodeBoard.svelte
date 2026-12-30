@@ -134,7 +134,7 @@
 									{#each Array(widest - s.episodes.length) as _, i (i)}
 										<td class="pad"></td>
 									{/each}
-									<td class="avg">{s.average !== null ? s.average.toFixed(1) : '–'}</td>
+									<td class="avg">{s.average !== null ? s.average.toFixed(1) : '-'}</td>
 								</tr>
 							{/each}
 						</tbody>

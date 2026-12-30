@@ -256,8 +256,11 @@ impl Mail {
         let to_box: Mailbox = to
             .parse()
             .map_err(|_| AppError::BadRequest("That email address does not look right.".into()))?;
-        let body = letter.text();
-        let html = letter.html();
+        // An email is read like the site: no en or em dash in it.
+        let plain = |text: String| crate::text::plain_dashes(&text).into_owned();
+        let subject = &plain(subject.to_string());
+        let body = plain(letter.text());
+        let html = plain(letter.html());
         let png = ContentType::parse("image/png").expect("a fixed type");
         let mut related = MultiPart::related()
             .singlepart(SinglePart::html(html.clone()))

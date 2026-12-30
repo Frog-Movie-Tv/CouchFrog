@@ -61,8 +61,8 @@
 
 	function years(from: number | null, to: number | null): string {
 		if (!from) return '';
-		if (!to || to === from) return to === from ? String(from) : `${from}–`;
-		return `${from}–${to}`;
+		if (!to || to === from) return to === from ? String(from) : `${from}-`;
+		return `${from}-${to}`;
 	}
 </script>
 

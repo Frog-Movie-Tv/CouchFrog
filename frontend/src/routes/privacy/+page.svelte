@@ -116,7 +116,7 @@
 	</ul>
 	<p>
 		Some of them are in the United States. Where data leaves the EU, it goes under the European
-		Commission's standard contractual clauses or the EU–US Data Privacy Framework.
+		Commission's standard contractual clauses or the EU-US Data Privacy Framework.
 	</p>
 
 	<h2>How long we keep it</h2>

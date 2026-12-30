@@ -1231,13 +1231,13 @@
 											item.entry.status,
 											item.kind
 										)}</span
-									>{:else}—{/if}
+									>{:else}-{/if}
 							</td>
 							<td class="num">
-								{item.total_episodes > 0 ? `${item.watched_episodes}/${item.total_episodes}` : '—'}
+								{item.total_episodes > 0 ? `${item.watched_episodes}/${item.total_episodes}` : '-'}
 							</td>
 							<td class="num"><Score value={item.entry?.rating ?? null} /></td>
-							<td>{relativeDate(item.last_watched_at) || '—'}</td>
+							<td>{relativeDate(item.last_watched_at) || '-'}</td>
 						</tr>
 					{/each}
 				</tbody>

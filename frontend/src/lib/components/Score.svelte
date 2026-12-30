@@ -17,7 +17,7 @@
 		format?: ScoreFormat;
 	}
 
-	let { value, empty = '–', format: own }: Props = $props();
+	let { value, empty = '-', format: own }: Props = $props();
 
 	const format = $derived(own ?? settings.current.scoreFormat);
 	const text = $derived(value == null ? empty : formatScore(value, format));

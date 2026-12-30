@@ -622,7 +622,7 @@
 									<span class="faint">
 										{u.episodes === 1
 											? `Episode ${u.first_episode}`
-											: `Episodes ${u.first_episode}–${u.first_episode + u.episodes - 1}`}
+											: `Episodes ${u.first_episode}-${u.first_episode + u.episodes - 1}`}
 									</span>
 								{/if}
 							</span>

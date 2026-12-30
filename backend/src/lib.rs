@@ -50,6 +50,7 @@ pub mod quality;
 pub mod ranking;
 pub mod ratings;
 pub mod recommend;
+pub mod region;
 pub mod release;
 pub mod reset;
 pub mod routes;

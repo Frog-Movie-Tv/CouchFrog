@@ -90,7 +90,7 @@ function appDay(services, every, now) {
 }
 
 function percent(share) {
-  if (share === null) return "—";
+  if (share === null) return "-";
   return `${share >= 99.95 ? 100 : share.toFixed(share >= 99 ? 2 : 1)}%`;
 }
 

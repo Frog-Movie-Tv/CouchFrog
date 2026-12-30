@@ -56,7 +56,7 @@
 			<span class="label">
 				<strong>{NAME} {status?.version ?? ''}</strong>
 				<span class="faint"
-					>Signed in as {status?.username ?? '—'}{status?.region
+					>Signed in as {status?.username ?? '-'}{status?.region
 						? ` · Region ${status.region}`
 						: ''}</span
 				>
@@ -80,7 +80,7 @@
 		<p class="update available">
 			<strong>Version {update.tag} is out.</strong>
 			<a href={update.url} target="_blank" rel="noreferrer noopener">Read the notes</a>
-			— {NAME} installs it on its own, usually within the hour.
+			{NAME} installs it on its own, usually within the hour.
 		</p>
 	{:else if update.state === 'current'}
 		<p class="update faint">You are on the newest release.</p>

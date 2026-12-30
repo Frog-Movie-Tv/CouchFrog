@@ -9,7 +9,7 @@ function numbers(volumes: number[]): string {
 		if (run && n === run[1] + 1) run[1] = n;
 		else runs.push([n, n]);
 	}
-	return runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ');
+	return runs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ');
 }
 
 /**

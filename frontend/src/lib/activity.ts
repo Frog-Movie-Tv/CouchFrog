@@ -26,7 +26,7 @@ export function activityLine(item: ActivityItem): string {
 		}
 		const did = item.did === 'rewatched' ? 'reread' : 'read';
 		const part = item.by_page ? 'page' : item.title.kind === 'comic' ? 'issue' : 'chapter';
-		if (item.range) return `${did} ${part}s ${item.range[0]}–${item.range[1]} of ${name}`;
+		if (item.range) return `${did} ${part}s ${item.range[0]}-${item.range[1]} of ${name}`;
 		if (item.episodes > 1) return `${did} ${item.episodes} ${part}s of ${name}`;
 		if (item.episode !== null && !item.by_page) {
 			return `${did} ${part} ${item.episode} of ${name}`;
