@@ -45,6 +45,16 @@ fn normalise(value: &str, fallback_days: i64) -> String {
 pub struct DiaryQuery {
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    /// Only titles whose name holds this.
+    pub q: Option<String>,
+    /// Only this title.
+    pub title_id: Option<i64>,
+}
+
+impl DiaryQuery {
+    fn find(&self) -> timeline::Find {
+        timeline::Find::new(self.q.as_deref(), self.title_id)
+    }
 }
 
 /// Everything watched and read, newest first, one entry per title per day.
@@ -56,10 +66,22 @@ pub async fn diary(
     let limit = q.limit.unwrap_or(60).clamp(1, 300);
     let offset = q.offset.unwrap_or(0).max(0);
     let (entries, total, undated) =
-        timeline::diary(&state.pool, auth.user_id(), limit, offset).await?;
+        timeline::diary(&state.pool, auth.user_id(), &q.find(), limit, offset).await?;
     Ok(Json(
         json!({ "entries": entries, "total": total, "undated": undated }),
     ))
+}
+
+/// The watches with no date, one entry per title, by name.
+pub async fn undated(
+    auth: Auth,
+    State(state): State<AppState>,
+    Query(q): Query<DiaryQuery>,
+) -> AppResult<Json<Value>> {
+    let limit = q.limit.unwrap_or(60).clamp(1, 300);
+    let offset = q.offset.unwrap_or(0).max(0);
+    let entries = timeline::undated(&state.pool, auth.user_id(), &q.find(), limit, offset).await?;
+    Ok(Json(json!({ "entries": entries })))
 }
 
 #[derive(Debug, Deserialize)]

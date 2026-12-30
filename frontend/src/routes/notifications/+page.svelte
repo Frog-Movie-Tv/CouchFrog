@@ -17,6 +17,7 @@
 	import { toasts } from '#lib/toast.svelte';
 	import {
 		statusLabel,
+		type FollowRequest,
 		type Notice,
 		type NoticeKinds,
 		type NoticeWants,
@@ -32,6 +33,8 @@
 
 	let items = $state<Notice[]>([]);
 	let forYou = $state<Recommendation[]>([]);
+	/** Who waits for your yes, above everything until answered. */
+	let requests = $state<FollowRequest[]>([]);
 	let next = $state<number | null>(null);
 	let loading = $state(true);
 	let more = $state(false);
@@ -48,6 +51,7 @@
 			const r = await api.notifications();
 			items = r.items;
 			forYou = r.for_you ?? [];
+			requests = r.follow_requests ?? [];
 			next = r.next;
 			// Something waiting for an answer: that is what the page opens on.
 			// Read again after a change, it stays where it is.
@@ -150,6 +154,22 @@
 		}
 	}
 
+	async function answerFollow(asker: FollowRequest, accept: boolean) {
+		const before = requests;
+		requests = requests.filter((r) => r.username !== asker.username);
+		try {
+			await api.answerFollow(asker.username, accept);
+			// Its line is answered with it.
+			items = items.filter(
+				(n) => !(n.kind === 'follow_request' && n.actor?.username === asker.username)
+			);
+			toasts.push(accept ? `${personName(asker)} now follows you` : 'Request declined');
+		} catch (e) {
+			requests = before;
+			toasts.error(e);
+		}
+	}
+
 	/**
 	 * Off the page, with Undo. A recommendation's line goes, the
 	 * recommendation stays in For you to answer.
@@ -243,7 +263,10 @@
 	}
 
 	const unreadCount = $derived(items.filter((i) => !i.read).length);
-	const shown = $derived(onlyUnread ? items.filter((i) => !i.read) : items);
+	/** Still to answer, so it stands at the top and not a second time in the list. */
+	const waits = (n: Notice) =>
+		n.kind === 'follow_request' && requests.some((r) => r.username === n.actor?.username);
+	const shown = $derived(items.filter((i) => !(onlyUnread && i.read) && !waits(i)));
 
 	const groups = $derived.by(() => {
 		const out: { name: string; items: Notice[] }[] = [];
@@ -396,6 +419,18 @@
 					href: n.actor ? `/people/${encodeURIComponent(n.actor.username)}` : null,
 					icon: 'user-plus'
 				};
+			case 'follow_request':
+				return {
+					text: `${who} asked to follow you`,
+					href: n.actor ? `/people/${encodeURIComponent(n.actor.username)}` : null,
+					icon: 'user-plus'
+				};
+			case 'follow_accepted':
+				return {
+					text: `${who} accepted your request`,
+					href: n.actor ? `/people/${encodeURIComponent(n.actor.username)}` : null,
+					icon: 'user-plus'
+				};
 			case 'report':
 				return {
 					text: `${text('username') ?? who} was reported`,
@@ -477,6 +512,37 @@
 				{/if}
 			</div>
 
+			{#if requests.length}
+				<section class="group">
+					<h2>Follow requests</h2>
+					<ul class="notices">
+						{#each requests as asker (asker.username)}
+							<li class="asks">
+								<a class="notice" href="/people/{encodeURIComponent(asker.username)}">
+									<span class="art">
+										<Avatar src={avatarOf(asker)} name={personName(asker)} size={40} />
+									</span>
+									<span class="words">
+										<strong>{personName(asker)}</strong>
+										<time class="faint" datetime={asker.created_at}
+											>{relativeDate(asker.created_at)}</time
+										>
+									</span>
+								</a>
+								<div class="end">
+									<button class="btn primary" onclick={() => answerFollow(asker, true)}>
+										Accept
+									</button>
+									<button class="btn ghost" onclick={() => answerFollow(asker, false)}>
+										Decline
+									</button>
+								</div>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
 			{#if loading && !items.length && !forYou.length}
 				<Spinner label="Loading notifications" />
 			{:else if failed}
@@ -521,7 +587,7 @@
 						</li>
 					{/each}
 				</ul>
-			{:else if !items.length}
+			{:else if !items.length && !requests.length}
 				<Empty
 					art="rest"
 					title="Nothing yet"
@@ -529,7 +595,7 @@
 				>
 					<a class="btn primary" href="/library">Open library</a>
 				</Empty>
-			{:else if !shown.length}
+			{:else if items.length && !shown.length && !requests.length}
 				<Empty art="rest" title="All caught up" hint="Nothing unread." />
 			{:else}
 				{#each groups as group (group.name)}

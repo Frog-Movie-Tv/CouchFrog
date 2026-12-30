@@ -84,6 +84,7 @@ pub fn router(state: AppState) -> Router {
         .route("/airing", get(airing::week))
         .route("/airing/day", get(airing::day))
         .route("/diary", get(timeline::diary))
+        .route("/diary/undated", get(timeline::undated))
         .route("/bookshelf", get(bookshelf::get).put(bookshelf::put))
         .route("/library", get(library::list))
         .route("/library/stats", get(library::stats))
@@ -253,6 +254,14 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/profiles/{username}/follow",
             put(profiles::follow).delete(profiles::unfollow),
+        )
+        .route(
+            "/profiles/{username}/request",
+            put(profiles::accept).delete(profiles::decline),
+        )
+        .route(
+            "/profiles/{username}/follower",
+            delete(profiles::remove_follower),
         )
         .route(
             "/profiles/{username}/block",

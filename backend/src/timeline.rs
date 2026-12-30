@@ -240,6 +240,71 @@ type DiaryGroupRow = (
 /// (season, episode, name, rewatch)
 type DiaryEpisodeRow = (i64, i64, Option<String>, i64);
 
+/// Which entries of a diary to read: those whose title's name holds the words
+/// (`?2`), and those of one title (`?3`). Nothing given reads all of it.
+#[derive(Debug, Default, Clone)]
+pub struct Find {
+    pub words: String,
+    pub title_id: i64,
+}
+
+impl Find {
+    pub fn new(words: Option<&str>, title_id: Option<i64>) -> Self {
+        Self {
+            words: words
+                .unwrap_or_default()
+                .trim()
+                .to_lowercase()
+                .replace(['\\', '%', '_'], ""),
+            title_id: title_id.unwrap_or(0),
+        }
+    }
+}
+
+/// `Find` as SQL, for title `t`.
+const FOUND: &str = "(?2 = '' OR lower(t.name || char(10) || COALESCE(t.original_name, ''))
+                                   LIKE '%' || ?2 || '%')
+              AND (?3 = 0 OR t.id = ?3)";
+
+/// (kind, title id, name, poster, watches, film, rating)
+type UndatedRow = (String, i64, String, Option<String>, i64, bool, Option<f64>);
+
+/// The watches with no date, one entry per title, by name: they belong to no
+/// day of the diary, so they are listed after all of them.
+pub async fn undated(
+    pool: &SqlitePool,
+    user_id: i64,
+    find: &Find,
+    limit: i64,
+    offset: i64,
+) -> AppResult<Vec<Value>> {
+    let rows: Vec<UndatedRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT t.kind, t.id, t.name, t.poster_path, COUNT(*), w.episode_id IS NULL AS film,
+                l.rating
+           FROM watch_event w
+           JOIN title t ON t.id = w.title_id
+           JOIN library_entry l ON l.title_id = t.id AND l.user_id = w.user_id
+          WHERE w.user_id = ?1 AND w.undated = 1 AND {FOUND}
+          GROUP BY t.id, film
+          ORDER BY t.name COLLATE NOCASE, t.id
+          LIMIT ?4 OFFSET ?5"
+    )))
+    .bind(user_id)
+    .bind(&find.words)
+    .bind(find.title_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(kind, id, name, poster_path, count, film, rating)| {
+            json!({ "id": id, "kind": kind, "title": name, "poster_path": poster_path,
+                    "count": count, "film": film, "rating": if film { rating } else { None } })
+        })
+        .collect())
+}
+
 /// Everything watched and read, newest first, one entry per title per day.
 ///
 /// Ticking eight episodes in an evening is one thing that happened, not
@@ -249,14 +314,15 @@ type DiaryEpisodeRow = (i64, i64, Option<String>, i64);
 /// pages. Watches recorded without a date are counted but not listed. A
 /// manga's day is its chapters read (`chapter_read`), grouped the same way.
 /// Returns the page's entries, how many there are in all, and how many
-/// watches have no date.
+/// watches have no date, all of them within `find`.
 pub async fn diary(
     pool: &SqlitePool,
     user_id: i64,
+    find: &Find,
     limit: i64,
     offset: i64,
 ) -> AppResult<(Vec<Value>, i64, i64)> {
-    let groups: Vec<DiaryGroupRow> = sqlx::query_as(
+    let groups: Vec<DiaryGroupRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM (
             SELECT substr(w.watched_at, 1, 10) AS day,
                    MAX(w.watched_at) AS latest,
@@ -270,7 +336,7 @@ pub async fn diary(
               JOIN title t ON t.id = w.title_id
               -- Only what is in the library: a title taken out leaves the diary.
               JOIN library_entry l ON l.title_id = t.id AND l.user_id = ?1
-             WHERE w.user_id = ?1 AND w.undated = 0
+             WHERE w.user_id = ?1 AND w.undated = 0 AND {FOUND}
              GROUP BY day, t.id, film
             UNION ALL
             SELECT substr(r.read_at, 1, 10) AS day,
@@ -285,12 +351,14 @@ pub async fn diary(
                      WHERE user_id = ?1 AND read_at IS NOT NULL) r
               JOIN title t ON t.id = r.title_id
               JOIN library_entry l ON l.title_id = t.id AND l.user_id = r.user_id
-             WHERE r.user_id = ?1
+             WHERE r.user_id = ?1 AND {FOUND}
              GROUP BY day, t.id)
           ORDER BY day DESC, latest DESC
-          LIMIT ?2 OFFSET ?3",
-    )
+          LIMIT ?4 OFFSET ?5"
+    )))
     .bind(user_id)
+    .bind(&find.words)
+    .bind(find.title_id)
     .bind(limit)
     .bind(offset)
     .fetch_all(pool)
@@ -412,29 +480,39 @@ pub async fn diary(
         }));
     }
 
-    let (total,): (i64,) = sqlx::query_as(
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM (
             SELECT 1 FROM watch_event w
+             JOIN title t ON t.id = w.title_id
              JOIN library_entry l ON l.title_id = w.title_id AND l.user_id = w.user_id
-             WHERE w.user_id = ?1 AND w.undated = 0
+             WHERE w.user_id = ?1 AND w.undated = 0 AND {FOUND}
              GROUP BY substr(w.watched_at, 1, 10), w.title_id, w.episode_id IS NULL
             UNION ALL
             SELECT 1 FROM (SELECT title_id, read_at FROM chapter_read WHERE user_id = ?1
                            UNION ALL
                            SELECT title_id, read_at FROM volume_read
                             WHERE user_id = ?1 AND read_at IS NOT NULL) r
-             GROUP BY substr(r.read_at, 1, 10), r.title_id)",
-    )
+             JOIN title t ON t.id = r.title_id
+             -- As listed above, or the count never meets the entries.
+             JOIN library_entry l ON l.title_id = r.title_id AND l.user_id = ?1
+             WHERE {FOUND}
+             GROUP BY substr(r.read_at, 1, 10), r.title_id)"
+    )))
     .bind(user_id)
+    .bind(&find.words)
+    .bind(find.title_id)
     .fetch_one(pool)
     .await?;
 
-    let (undated,): (i64,) = sqlx::query_as(
+    let (undated,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM watch_event w
+               JOIN title t ON t.id = w.title_id
                JOIN library_entry l ON l.title_id = w.title_id AND l.user_id = w.user_id
-              WHERE w.user_id = ? AND w.undated = 1",
-    )
+              WHERE w.user_id = ?1 AND w.undated = 1 AND {FOUND}"
+    )))
     .bind(user_id)
+    .bind(&find.words)
+    .bind(find.title_id)
     .fetch_one(pool)
     .await?;
 

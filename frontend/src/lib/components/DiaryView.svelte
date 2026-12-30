@@ -1,13 +1,15 @@
 <script lang="ts">
-	/* The diary: what was watched, day by day, a month at a time. Activity
-	   shows it as its Diary view, under the head it hands over. */
+	/* The diary: what was watched, day by day, a month at a time or all of it,
+	   and any title in it by name. Activity shows it as its Diary view, under
+	   the head it hands over. */
 	import type { Snippet } from 'svelte';
 	import { titleHref } from '#lib/titles';
 	import Score from '#lib/components/Score.svelte';
-	import { api, ApiError, img } from '#lib/api';
+	import { api, img, SEARCH_PAUSE } from '#lib/api';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
+	import LoadMore from '#lib/components/LoadMore.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import YearInReview from '#lib/components/YearInReview.svelte';
 	import { localDay } from '#lib/day';
@@ -18,41 +20,17 @@
 	import { toasts } from '#lib/toast.svelte';
 	import { whenWatched } from '#lib/when.svelte';
 	import { volumesNamed } from '#lib/volumes';
-	import { isReading, KIND_ICON, StepWord, stepWord, type Companion, type Kind } from '#lib/types';
+	import {
+		isReading,
+		KIND_ICON,
+		StepWord,
+		stepWord,
+		type DiaryEntry as Entry,
+		type DiaryEpisode as Episode,
+		type UndatedEntry
+	} from '#lib/types';
 	import { contextMenu, type MenuSource } from '#lib/menu.svelte';
 	import { namesOf, peoplePicker, reachable } from '#lib/people.svelte';
-
-	interface Episode {
-		season_number: number;
-		episode_number: number;
-		name: string | null;
-		rewatch: boolean;
-	}
-
-	interface Entry {
-		day: string;
-		watched_at: string;
-		/** Frog's id for the title. */
-		id: number;
-		kind: Kind;
-		title: string;
-		poster_path: string | null;
-		film: boolean;
-		count: number;
-		rewatch: boolean;
-		imported: boolean;
-		rating: number | null;
-		episodes: Episode[];
-		/** A manga's chapters read that day. */
-		chapters: number[];
-		/** A book read by the page: `chapters` holds its first and last. */
-		by_page?: boolean;
-		/** The volumes those chapters finished, and of which printing. */
-		volumes?: number[];
-		edition?: string | null;
-		/** Who these watches were with. */
-		with?: Companion[];
-	}
 
 	interface Props {
 		/** The page's own heading and view switch, drawn at the head of the list. */
@@ -69,32 +47,80 @@
 	let loadingMore = $state(false);
 	let open = $state<string | null>(null);
 
+	/** Every month under the other, rather than one at a time. */
+	let everything = $state(false);
+	let term = $state('');
+	/** The words last asked for: `term`, once typing pauses. */
+	let asked = $state('');
+	$effect(() => {
+		const words = term.trim();
+		const timer = setTimeout(() => (asked = words), words ? SEARCH_PAUSE : 0);
+		return () => clearTimeout(timer);
+	});
+	// A search is over the whole diary, whichever month was open.
+	const all = $derived(everything || !!asked);
+
 	$effect(() => {
 		if (!session.authenticated) return;
-		void load(0);
+		void load(0, asked);
 	});
 
-	async function load(offset: number) {
+	/** Which reading is the last one asked for: an older answer is dropped. */
+	let turn = 0;
+
+	async function load(offset: number, q = asked) {
 		// One page at a time: the same page read twice would list its entries twice.
 		if (offset > 0 && loadingMore) return;
-		if (offset > 0) loadingMore = true;
-		else failed = null;
+		const mine = offset > 0 ? turn : ++turn;
+		loadingMore = offset > 0;
+		if (offset === 0) failed = null;
 		try {
-			const res = await fetch(`/api/diary?limit=60&offset=${offset}`, {
-				credentials: 'same-origin'
-			});
-			if (!res.ok) throw new ApiError('Could not load your diary', res.status);
-			const data = await res.json();
+			const data = await api.diary({ q, limit: 60, offset });
+			if (mine !== turn) return;
+			if (offset === 0) {
+				loose = [];
+				looseDone = false;
+				at = 0;
+				gaveUp = false;
+			}
 			entries = offset === 0 ? data.entries : [...entries, ...data.entries];
 			total = data.total;
 			undated = data.undated;
 		} catch (e) {
+			if (mine !== turn) return;
 			if (offset > 0) toasts.error(e);
 			else
 				failed = failure(e, { title: 'Could not load your diary', hint: 'Try again in a minute.' });
 		} finally {
-			loading = false;
-			loadingMore = false;
+			if (mine === turn) {
+				loading = false;
+				loadingMore = false;
+			}
+		}
+	}
+
+	/** Watches with no date, after every day that has one. */
+	let loose = $state<UndatedEntry[]>([]);
+	let looseDone = $state(false);
+	let loadingLoose = $state(false);
+	const LOOSE_PAGE = 60;
+
+	async function loadLoose() {
+		if (loadingLoose) return;
+		const mine = turn;
+		loadingLoose = true;
+		try {
+			const r = await api.diaryUndated({ q: asked, limit: LOOSE_PAGE, offset: loose.length });
+			if (mine !== turn) return;
+			loose = [...loose, ...r.entries];
+			looseDone = r.entries.length < LOOSE_PAGE;
+		} catch (e) {
+			if (mine !== turn) return;
+			// Not asked again and again; opening the diary afresh reads it.
+			looseDone = true;
+			toasts.error(e);
+		} finally {
+			loadingLoose = false;
 		}
 	}
 
@@ -131,7 +157,7 @@
 	// it is whole, so its days and its figures are all there.
 	let gaveUp = $state(false);
 	$effect(() => {
-		if (loading || failed || loadingMore || whole || !entries.length || gaveUp) return;
+		if (all || loading || failed || loadingMore || whole || !entries.length || gaveUp) return;
 		const had = entries.length;
 		// A page that could not be read is not asked for again and again.
 		void load(had).then(() => {
@@ -143,16 +169,16 @@
 	// on stops at the first entry of the month before it.
 	const canOlder = $derived(at < months.length - 1);
 
-	/** The month's entries under the day they were on. */
-	const days = $derived.by(() => {
+	/** A month's entries under the day they were on. */
+	function byDay(list: Entry[]) {
 		const out: { day: string; entries: Entry[] }[] = [];
-		for (const entry of shown?.entries ?? []) {
+		for (const entry of list) {
 			const last = out.at(-1);
 			if (last?.day === entry.day) last.entries.push(entry);
 			else out.push({ day: entry.day, entries: [entry] });
 		}
 		return out;
-	});
+	}
 
 	/** The month in figures, from its own entries. */
 	const figures = $derived.by(() => {
@@ -172,7 +198,7 @@
 			},
 			...(issues ? [{ label: 'Issues', value: issues }] : []),
 			...(pages ? [{ label: 'Pages', value: pages }] : []),
-			{ label: 'Days', value: days.length }
+			{ label: 'Days', value: byDay(list).length }
 		];
 	});
 
@@ -260,7 +286,6 @@
 							: `${plural(changed, 'watch', 'watches')} redated`
 			);
 			open = null;
-			at = 0;
 			await load(0);
 		} catch (e) {
 			toasts.error(e);
@@ -310,11 +335,105 @@
 	}
 </script>
 
+{#snippet dayList(list: Entry[], label: string | undefined)}
+	<ol class="days" aria-label={label}>
+		{#each byDay(list) as group (group.day)}
+			<li class="day">
+				<span class="date">
+					<strong>{Number(group.day.slice(8, 10))}</strong>
+					<small>{weekday(group.day)}</small>
+				</span>
+				<ul class="entries">
+					{#each group.entries as entry (keyOf(entry))}
+						{@const key = keyOf(entry)}
+						{@const expandable = entry.episodes.length > 1}
+						{@const rated = (entry.film || isReading(entry.kind)) && entry.rating !== null}
+						<li class="entry" use:contextMenu={entryMenu(entry)}>
+							<div class="row">
+								<a class="art" href={titleHref(entry)} aria-label={entry.title}>
+									{#if entry.poster_path}
+										<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
+									{:else}
+										<Icon name={KIND_ICON[entry.kind]} size={16} />
+									{/if}
+								</a>
+
+								<button
+									class="what"
+									aria-expanded={expandable ? open === key : undefined}
+									disabled={!expandable}
+									onclick={() => (open = open === key ? null : key)}
+								>
+									<span class="line">
+										<strong>{entry.title}</strong>
+										{#if entry.rewatch}<span class="tag">Rewatch</span>{/if}
+										{#if entry.imported}<span class="tag">Imported</span>{/if}
+									</span>
+									<span class="detail">
+										{#if isReading(entry.kind)}
+											{chapterRange(entry)}
+											{#if entry.count > 1}· {plural(entry.count, partOf(entry))}{/if}
+										{:else if entry.film}
+											Film
+										{:else if entry.episodes.length === 1}
+											{range(entry.episodes)}
+											{#if entry.episodes[0].name}· {entry.episodes[0].name}{/if}
+										{:else}
+											{range(entry.episodes)} · {plural(entry.count, 'episode')}
+											<Icon name={open === key ? 'chevron-up' : 'chevron-down'} size={13} />
+										{/if}
+										{#if entry.with?.length}
+											<span class="with inline">· with {namesOf(entry.with)}</span>
+										{/if}
+									</span>
+								</button>
+
+								{#if entry.with?.length}
+									<span class="with aside" aria-hidden="true">with {namesOf(entry.with)}</span>
+								{/if}
+
+								{#if rated}
+									<span class="score">
+										{#if settings.current.scoreFormat !== 'star5'}
+											<Icon name="star" size={14} filled />
+										{/if}
+										<Score value={entry.rating} />
+									</span>
+								{/if}
+
+								<button
+									class="icon-btn hit"
+									aria-label="Change date for {entry.title} on {entry.day}"
+									title="Change date"
+									onclick={() => changeDate(entry)}
+								>
+									<Icon name="calendar" size={15} />
+								</button>
+							</div>
+
+							{#if expandable && open === key}
+								<ul class="episodes">
+									{#each entry.episodes as ep, n (n)}
+										<li>
+											<span class="code">{episodeCode(ep.season_number, ep.episode_number)}</span>
+											<span class="ep-name">{ep.name ?? 'Untitled'}</span>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</li>
+		{/each}
+	</ol>
+{/snippet}
+
 <div class="diary">
 	<div class="main">
 		<div class="head-row">
 			{@render head?.()}
-			{#if shown}
+			{#if shown && !all}
 				<div class="stepper">
 					<button
 						class="btn icon hit"
@@ -337,10 +456,90 @@
 			{/if}
 		</div>
 
+		{#if entries.length || undated || term}
+			<div class="tools">
+				<label class="find">
+					<Icon name="search" size={17} />
+					<input
+						bind:value={term}
+						placeholder="Search your diary"
+						aria-label="Search your diary"
+						autocomplete="off"
+						autocapitalize="off"
+						spellcheck="false"
+						enterkeyhint="search"
+						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					/>
+					{#if term}
+						<button class="clear hit" aria-label="Clear search" onclick={() => (term = '')}>
+							<Icon name="x" size={16} />
+						</button>
+					{/if}
+				</label>
+				<button
+					class="chip"
+					class:on={everything}
+					aria-pressed={everything}
+					onclick={() => (everything = !everything)}
+				>
+					Full history
+				</button>
+			</div>
+		{/if}
+
 		{#if loading}
 			<Spinner label="Reading your diary" />
 		{:else if failed}
 			<LoadFailed {failed} onretry={() => load(0)} />
+		{:else if asked && !entries.length && !undated}
+			<Empty
+				art="search"
+				title="Nothing by that name"
+				hint="Check the spelling, or try part of the title."
+			/>
+		{:else if all && (entries.length || undated)}
+			{#each months as month (month.key)}
+				<section class="month">
+					<h2>{month.label}</h2>
+					{@render dayList(month.entries, month.label)}
+				</section>
+			{/each}
+			<LoadMore
+				more={entries.length < total}
+				loading={loadingMore}
+				onmore={() => load(entries.length)}
+			/>
+			{#if undated && entries.length >= total}
+				<section class="month">
+					<h2>Without a date</h2>
+					<ul class="entries">
+						{#each loose as entry (`${entry.id}-${entry.film}`)}
+							<li class="entry">
+								<a class="row loose" href={titleHref(entry)}>
+									<span class="art">
+										{#if entry.poster_path}
+											<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
+										{:else}
+											<Icon name={KIND_ICON[entry.kind]} size={16} />
+										{/if}
+									</span>
+									<span class="what">
+										<span class="line"><strong>{entry.title}</strong></span>
+										<span class="detail">
+											{#if entry.film}
+												Film{#if entry.count > 1}&nbsp;· {entry.count} times{/if}
+											{:else}
+												{plural(entry.count, 'episode')}
+											{/if}
+										</span>
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+					<LoadMore more={!looseDone} loading={loadingLoose} onmore={loadLoose} />
+				</section>
+			{/if}
 		{:else if !entries.length}
 			<Empty
 				art="rest"
@@ -349,102 +548,14 @@
 					? `${plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.`
 					: 'Tick an episode, mark a film watched or read a chapter, and it shows up here.'}
 			>
-				<a class="btn primary" href="/library">Open library</a>
+				{#if undated}
+					<button class="btn primary" onclick={() => (everything = true)}>Show them</button>
+				{:else}
+					<a class="btn primary" href="/library">Open library</a>
+				{/if}
 			</Empty>
 		{:else}
-			<ol class="days" aria-label={shown?.label}>
-				{#each days as group (group.day)}
-					<li class="day">
-						<span class="date">
-							<strong>{Number(group.day.slice(8, 10))}</strong>
-							<small>{weekday(group.day)}</small>
-						</span>
-						<ul class="entries">
-							{#each group.entries as entry (keyOf(entry))}
-								{@const key = keyOf(entry)}
-								{@const expandable = entry.episodes.length > 1}
-								{@const rated = (entry.film || isReading(entry.kind)) && entry.rating !== null}
-								<li class="entry" use:contextMenu={entryMenu(entry)}>
-									<div class="row">
-										<a class="art" href={titleHref(entry)} aria-label={entry.title}>
-											{#if entry.poster_path}
-												<img src={img(entry.poster_path, 'w92')} alt="" loading="lazy" />
-											{:else}
-												<Icon name={KIND_ICON[entry.kind]} size={16} />
-											{/if}
-										</a>
-
-										<button
-											class="what"
-											aria-expanded={expandable ? open === key : undefined}
-											disabled={!expandable}
-											onclick={() => (open = open === key ? null : key)}
-										>
-											<span class="line">
-												<strong>{entry.title}</strong>
-												{#if entry.rewatch}<span class="tag">Rewatch</span>{/if}
-												{#if entry.imported}<span class="tag">Imported</span>{/if}
-											</span>
-											<span class="detail">
-												{#if isReading(entry.kind)}
-													{chapterRange(entry)}
-													{#if entry.count > 1}· {plural(entry.count, partOf(entry))}{/if}
-												{:else if entry.film}
-													Film
-												{:else if entry.episodes.length === 1}
-													{range(entry.episodes)}
-													{#if entry.episodes[0].name}· {entry.episodes[0].name}{/if}
-												{:else}
-													{range(entry.episodes)} · {plural(entry.count, 'episode')}
-													<Icon name={open === key ? 'chevron-up' : 'chevron-down'} size={13} />
-												{/if}
-												{#if entry.with?.length}
-													<span class="with inline">· with {namesOf(entry.with)}</span>
-												{/if}
-											</span>
-										</button>
-
-										{#if entry.with?.length}
-											<span class="with aside" aria-hidden="true">with {namesOf(entry.with)}</span>
-										{/if}
-
-										{#if rated}
-											<span class="score">
-												{#if settings.current.scoreFormat !== 'star5'}
-													<Icon name="star" size={14} filled />
-												{/if}
-												<Score value={entry.rating} />
-											</span>
-										{/if}
-
-										<button
-											class="icon-btn hit"
-											aria-label="Change date for {entry.title} on {entry.day}"
-											title="Change date"
-											onclick={() => changeDate(entry)}
-										>
-											<Icon name="calendar" size={15} />
-										</button>
-									</div>
-
-									{#if expandable && open === key}
-										<ul class="episodes">
-											{#each entry.episodes as ep, n (n)}
-												<li>
-													<span class="code"
-														>{episodeCode(ep.season_number, ep.episode_number)}</span
-													>
-													<span class="ep-name">{ep.name ?? 'Untitled'}</span>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					</li>
-				{/each}
-			</ol>
+			{@render dayList(shown?.entries ?? [], shown?.label)}
 
 			{#if !whole && !gaveUp}
 				<Spinner label="Reading the rest of the month" />
@@ -453,12 +564,13 @@
 			{#if undated}
 				<p class="undated">
 					{plural(undated, 'watch', 'watches')} without a date are counted, but not shown here.
+					<button onclick={() => (everything = true)}>Show them</button>
 				</p>
 			{/if}
 		{/if}
 	</div>
 
-	{#if shown}
+	{#if shown && !all}
 		<aside class="side">
 			<section class="panel card" aria-busy={!whole}>
 				<h2>{thisMonth ? 'This month' : shown.label}</h2>
@@ -517,6 +629,83 @@
 		font-size: 0.9375rem;
 		font-weight: 600;
 		white-space: nowrap;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 18px;
+	}
+
+	.find {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		max-width: 360px;
+		height: 42px;
+		padding: 0 14px;
+		background: var(--bg-elev-2);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-btn);
+		color: var(--text-faint);
+		transition: border-color var(--fast) var(--ease);
+	}
+
+	.find:focus-within {
+		border-color: var(--accent);
+	}
+
+	.find input {
+		flex: 1;
+		min-width: 0;
+		background: none;
+		border: none;
+		outline: none;
+		color: var(--text);
+		font: inherit;
+		font-size: 0.875rem;
+	}
+
+	.clear {
+		display: grid;
+		place-items: center;
+		padding: 4px;
+		background: none;
+		border: none;
+		color: var(--text-faint);
+		cursor: pointer;
+	}
+
+	.tools .chip {
+		flex: none;
+	}
+
+	.month:not(:first-of-type) {
+		margin-top: 28px;
+	}
+
+	.month h2 {
+		margin-bottom: 12px;
+		font-size: 1rem;
+		font-weight: 600;
+	}
+
+	.loose {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.undated button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
 	}
 
 	.days,

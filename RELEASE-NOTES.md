@@ -25,11 +25,19 @@ In progress.
 - **Collections for everything.** Put films, shows, anime, manga, books and
   comics in one collection, add any of them from one search, and show one kind
   at a time.
+- **Your whole diary.** Search it for any title, or turn on Full history to see
+  every month in one go. Watches without a date sit at the end.
+- **Accept your followers.** Settings, Privacy has a new choice: people ask to
+  follow you, and only the ones you accept see your profile.
 - **Covers that keep up with you.** Your manga and comics wear the cover of the
   volume you are on, in the edition you read.
 
 ### Improvements
 
+- A film you saw more than once says how many times and when you last did.
+  Watch history lists every date.
+- A profile says when its library is private, and a private library keeps its
+  ratings to itself too.
 - Up next holds everything you are in the middle of, with one tick for the
   next episode.
 - Coming up counts the days to each new episode.

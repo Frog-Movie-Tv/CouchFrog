@@ -1,7 +1,8 @@
 //! Profiles: what another account is watching. Reading one needs no
 //! session; comparing and following do. A private, switched-off or
 //! unconfirmed profile answers exactly like a missing one, so looking does
-//! not reveal who has an account. Following
+//! not reveal who has an account. One that accepts its followers shows a
+//! signed-in member its name and picture, and can be asked. Following
 //! someone is here too (`follows.rs`).
 
 use axum::extract::{Path, Query, State};
@@ -38,12 +39,19 @@ pub async fn list(
 ) -> AppResult<Json<Value>> {
     let rows = profiles::listed(&state.pool, auth.user_id(), &find.q).await?;
     let mut out = Vec::with_capacity(rows.len());
-    for (user_id, username, display_name, me, avatar, following, follows_you) in rows {
+    for (user_id, username, display_name, me, avatar, following, follows_you, locked, requested) in
+        rows
+    {
         // Only the badges they show, even on your own card.
-        let held = badges::held(&state.pool, user_id, false).await?;
+        let held = if locked {
+            Vec::new()
+        } else {
+            badges::held(&state.pool, user_id, false).await?
+        };
         out.push(json!({
             "username": username, "display_name": display_name, "me": me, "avatar": avatar,
             "following": following, "follows_you": follows_you,
+            "locked": locked, "requested": requested,
             "badges": shaped(&username, &held),
         }));
     }
@@ -118,17 +126,29 @@ pub async fn report(
     Ok(Json(json!({ "reported": true })))
 }
 
-/// Follow someone: their watching joins your Activity and Your people.
+/// Follow someone: their watching joins your Activity and Your people. One
+/// who accepts their followers is asked instead.
 pub async fn follow(
     auth: Auth,
     State(state): State<AppState>,
     Path(username): Path<String>,
 ) -> AppResult<Json<Value>> {
-    let (user_id, ..) = visible(&state, auth.user_id(), &username).await?;
-    if crate::follows::follow(&state.pool, auth.user_id(), user_id).await? {
-        crate::follows::tell_followed(&state, auth.user_id(), user_id).await?;
+    let me = auth.user_id();
+    let user_id = match visible(&state, me, &username).await {
+        Ok(user) => user.0,
+        Err(AppError::NotFound(_)) => {
+            let other = profiles::locked(&state.pool, me, &username).await?.0;
+            if crate::follows::ask(&state.pool, me, other).await? {
+                crate::follows::tell_asked(&state, me, other).await?;
+            }
+            return Ok(Json(json!({ "following": false, "requested": true })));
+        }
+        Err(e) => return Err(e),
+    };
+    if crate::follows::follow(&state.pool, me, user_id).await? {
+        crate::follows::tell_followed(&state, me, user_id).await?;
     }
-    Ok(Json(json!({ "following": true })))
+    Ok(Json(json!({ "following": true, "requested": false })))
 }
 
 pub async fn unfollow(
@@ -136,9 +156,50 @@ pub async fn unfollow(
     State(state): State<AppState>,
     Path(username): Path<String>,
 ) -> AppResult<Json<Value>> {
-    let (user_id, ..) = visible(&state, auth.user_id(), &username).await?;
-    crate::follows::unfollow(&state.pool, auth.user_id(), user_id).await?;
-    Ok(Json(json!({ "following": false })))
+    let me = auth.user_id();
+    let user_id = match visible(&state, me, &username).await {
+        Ok(user) => user.0,
+        Err(AppError::NotFound(_)) => profiles::locked(&state.pool, me, &username).await?.0,
+        Err(e) => return Err(e),
+    };
+    crate::follows::unfollow(&state.pool, me, user_id).await?;
+    Ok(Json(json!({ "following": false, "requested": false })))
+}
+
+/// Accept someone who asked to follow you.
+pub async fn accept(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let asker = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::follows::accept(&state.pool, auth.user_id(), asker).await?;
+    crate::follows::forget_asked(&state.pool, asker, auth.user_id()).await?;
+    crate::follows::tell_accepted(&state, auth.user_id(), asker).await?;
+    Ok(Json(json!({ "accepted": true })))
+}
+
+/// Decline someone who asked to follow you. They are not told.
+pub async fn decline(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let asker = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::follows::drop_request(&state.pool, asker, auth.user_id()).await?;
+    crate::follows::forget_asked(&state.pool, asker, auth.user_id()).await?;
+    Ok(Json(json!({ "accepted": false })))
+}
+
+/// Take someone out of your followers. They are not told.
+pub async fn remove_follower(
+    auth: Auth,
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> AppResult<Json<Value>> {
+    let follower = crate::privacy::account_id(&state.pool, &username).await?;
+    crate::follows::unfollow(&state.pool, follower, auth.user_id()).await?;
+    Ok(Json(json!({ "follows_you": false })))
 }
 
 fn cards(rows: Vec<CardRow>) -> Vec<Value> {
@@ -190,9 +251,11 @@ pub async fn ratings(
 ) -> AppResult<Json<Value>> {
     let user_id = visible(&state, viewer.user_id(), &username).await?.0;
     let pool = &state.pool;
-    if profiles::privacy(pool, user_id)
-        .await?
-        .keeps("ratings", user_id, viewer.user_id())
+    // The list names titles and where each stands, so a hidden library keeps it too.
+    let privacy = profiles::privacy(pool, user_id).await?;
+    if ["ratings", "library"]
+        .iter()
+        .any(|part| privacy.keeps(part, user_id, viewer.user_id()))
     {
         return Err(AppError::NotFound("no such profile".into()));
     }
@@ -301,14 +364,50 @@ async fn visible(state: &AppState, viewer: i64, username: &str) -> AppResult<pro
     profiles::visible(&state.pool, viewer, username).await
 }
 
+/// A profile waiting behind its owner's yes: a name, a picture and whether
+/// the viewer asked. The rest is empty rather than missing, so the app draws
+/// it as any other.
+async fn locked_profile(
+    pool: &sqlx::SqlitePool,
+    viewer: i64,
+    username: &str,
+) -> AppResult<Json<Value>> {
+    let (user_id, username, display_name, picture) =
+        profiles::locked(pool, viewer, username).await?;
+    let (_, follows_you) = crate::follows::between(pool, viewer, user_id).await?;
+    Ok(Json(json!({
+        "username": username,
+        "display_name": display_name,
+        "avatar": picture.map(|at| store::picture_address(&username, "avatar", &at)),
+        "locked": true,
+        "requested": crate::follows::asked(pool, viewer, user_id).await?,
+        "me": false,
+        "public": false,
+        "following": false,
+        "follows_you": follows_you,
+        "muted": crate::privacy::is_muted(pool, viewer, user_id).await?,
+        "hidden": profiles::HIDEABLE,
+        "stats": null,
+        "taste": null,
+        "badges": [], "genres": [], "pinned": [], "watching": [],
+        "reading": [], "favourites": [], "recent": [],
+    })))
+}
+
 pub async fn get(
     viewer: Viewer,
     State(state): State<AppState>,
     Path(username): Path<String>,
 ) -> AppResult<Json<Value>> {
-    let (user_id, username, joined, public, display_name, bio, banner_backdrop, pins_json) =
-        visible(&state, viewer.user_id(), &username).await?;
     let pool = &state.pool;
+    let (user_id, username, joined, public, display_name, bio, banner_backdrop, pins_json) =
+        match visible(&state, viewer.user_id(), &username).await {
+            Ok(user) => user,
+            Err(AppError::NotFound(_)) => {
+                return locked_profile(pool, viewer.user_id(), &username).await
+            }
+            Err(e) => return Err(e),
+        };
     let privacy = profiles::privacy(pool, user_id).await?;
     let keeps = |part: &str| privacy.keeps(part, user_id, viewer.user_id());
     let facts = profiles::facts(pool, user_id, &pins_json).await?;
@@ -494,15 +593,24 @@ pub async fn bookshelf(
     library(viewer, state, username, Query(q)).await
 }
 
-/// A profile picture or banner, to whoever may see the profile.
+/// A profile picture or banner, to whoever may see the profile; the picture
+/// also to whoever may ask to follow it.
 pub async fn image(
     viewer: Viewer,
     State(state): State<AppState>,
     Path((username, kind)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> AppResult<Response> {
-    let user = visible(&state, viewer.user_id(), &username).await?;
-    let row = profiles::picture(&state.pool, user.0, &kind).await?;
+    let user_id = match visible(&state, viewer.user_id(), &username).await {
+        Ok(user) => user.0,
+        Err(AppError::NotFound(_)) if kind == "avatar" => {
+            profiles::locked(&state.pool, viewer.user_id(), &username)
+                .await?
+                .0
+        }
+        Err(e) => return Err(e),
+    };
+    let row = profiles::picture(&state.pool, user_id, &kind).await?;
     let Some((mime, bytes, updated_at)) = row else {
         return Err(AppError::NotFound("no picture".into()));
     };

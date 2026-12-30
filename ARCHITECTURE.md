@@ -168,7 +168,7 @@ when more than one area reads them. See CLAUDE.md for the rule.
 | `account` | One account's own settings: name, password, devices, profile fields and uploaded pictures. |
 | `admin` | Administration's reads and writes: every account, roles, switching off, deleting, and how big the instance is. Who may act on whom stays in `routes::admin`. |
 | `signup` | Open sign-up: reserved names, throwaway domains, Turnstile, and the confirmation link (made, opened once, swept after an hour). |
-| `follows` | Who follows whom: follow, unfollow, both ways, and the counts on a profile. |
+| `follows` | Who follows whom: follow, unfollow, both ways, asking and accepting, and the counts on a profile. |
 | `prefs` | Each account's preferences blob (`app_setting` `preferences`). |
 | `two_factor` | Authenticator secrets and recovery codes: turning it on and off, and `second_factor_ok` at sign-in. |
 | `profiles` | What a profile shows of one account, to whoever `visible` lets see it: cards, ratings, figures, pictures. |
@@ -362,6 +362,7 @@ flash and no client-side work.
 ```
 app_user ── session, recovery_code, password_reset, app_setting,
             email_verification, follow (one way, to another account),
+            follow_request (asked, not yet answered),
             block, mute (each to another account), report (about another),
             admin_action (what they did, or was done to them; either may go),
             user_image, push_subscription, push_sent, push_sent_title,

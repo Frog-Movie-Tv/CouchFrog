@@ -1152,8 +1152,9 @@ export interface CalendarFeedStatus {
 	last_read_at?: string | null;
 }
 
-/** Who may see a profile: anyone, anyone signed in, whom it follows, nobody else. */
-export type ProfileVisibility = 'public' | 'members' | 'following' | 'private';
+/** Who may see a profile: anyone, anyone signed in, the followers it accepts,
+ * whom it follows, nobody else. */
+export type ProfileVisibility = 'public' | 'members' | 'followers' | 'following' | 'private';
 
 /** A part of a profile its owner may keep to themself. */
 export type ProfileHide = 'library' | 'ratings' | 'stats';
@@ -1185,8 +1186,17 @@ export interface PersonSummary {
 	following?: boolean;
 	/** Whether they follow you. */
 	follows_you?: boolean;
+	/** They accept their followers, and have not accepted you: a name and a picture. */
+	locked?: boolean;
+	/** You asked to follow them, and wait for an answer. */
+	requested?: boolean;
 	/** The badges they show, in their order. */
 	badges: HeldBadge[];
+}
+
+/** Someone who asks to follow you. */
+export interface FollowRequest extends Actor {
+	created_at: string;
 }
 
 /** A badge as someone holds it, with its pictures' addresses. */
@@ -1503,9 +1513,16 @@ export interface Profile {
 	username: string;
 	display_name: string | null;
 	bio: string | null;
-	joined: string;
+	/** Left out while the profile is locked. */
+	joined?: string;
 	public: boolean;
 	me: boolean;
+	/** Its owner accepts their followers, and has not accepted you: a name and a picture. */
+	locked?: boolean;
+	/** You asked to follow them, and wait for an answer. */
+	requested?: boolean;
+	/** Who sees it, on your own profile only. */
+	visibility?: ProfileVisibility | null;
 	/** What its owner keeps from you; empty on your own. */
 	hidden?: ProfileHide[];
 	/** Whether you follow them, and they you. */
@@ -1797,6 +1814,8 @@ export type NoticeKind =
 	| 'digest'
 	| 'event'
 	| 'follow'
+	| 'follow_request'
+	| 'follow_accepted'
 	| 'report'
 	| 'warning';
 
@@ -1824,6 +1843,50 @@ export interface Companion {
 	username: string;
 	display_name: string | null;
 	avatar: boolean;
+}
+
+export interface DiaryEpisode {
+	season_number: number;
+	episode_number: number;
+	name: string | null;
+	rewatch: boolean;
+}
+
+/** One title on one day of the diary. */
+export interface DiaryEntry {
+	day: string;
+	watched_at: string;
+	/** Frog's id for the title. */
+	id: number;
+	kind: Kind;
+	title: string;
+	poster_path: string | null;
+	film: boolean;
+	count: number;
+	rewatch: boolean;
+	imported: boolean;
+	rating: number | null;
+	episodes: DiaryEpisode[];
+	/** A manga's chapters read that day. */
+	chapters: number[];
+	/** A book read by the page: `chapters` holds its first and last. */
+	by_page?: boolean;
+	/** The volumes those chapters finished, and of which printing. */
+	volumes?: number[];
+	edition?: string | null;
+	/** Who these watches were with. */
+	with?: Companion[];
+}
+
+/** A title's watches that have no date. */
+export interface UndatedEntry {
+	id: number;
+	kind: Kind;
+	title: string;
+	poster_path: string | null;
+	film: boolean;
+	count: number;
+	rating: number | null;
 }
 
 /** A title recommended to you. */

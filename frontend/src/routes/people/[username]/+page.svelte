@@ -160,7 +160,15 @@
 					{@render underWay('Reading now', profile.reading ?? [])}
 
 					{#if !profile.pinned.length && !profile.watching.length && !profile.reading?.length && !profile.favourites.length && !profile.recent.length}
-						<Empty art="rest" title="Nothing here yet" />
+						{#if profile.hidden?.includes('library')}
+							<Empty
+								art="rest"
+								title="Private library"
+								hint="Only {profile.display_name || profile.username} sees what is in it."
+							/>
+						{:else}
+							<Empty art="rest" title="Nothing here yet" />
+						{/if}
 					{/if}
 
 					{@render rail('Favourites', profile.favourites)}

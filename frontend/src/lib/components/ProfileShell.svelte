@@ -86,6 +86,12 @@
 	});
 
 	const shownName = $derived(profile?.display_name || profile?.username || '');
+	/** What a locked profile says of itself, before and after asking. */
+	const lockedHint = $derived(
+		profile?.requested
+			? `You asked to follow ${shownName}. Their profile opens once they accept.`
+			: `Follow ${shownName} to see what they watch and read. They accept their followers themselves.`
+	);
 	/*
 	 * The profile's own colour, on this page only and for everyone who opens
 	 * it: the accent tokens are scoped here, never on the app's theme.
@@ -113,7 +119,12 @@
 	</title>
 </svelte:head>
 
-<div class="page" class:bleed={!bare && !!profile} class:coloured={!!colour} style={colour}>
+<div
+	class="page"
+	class:bleed={!!profile && (!bare || profile.locked)}
+	class:coloured={!!colour}
+	style={colour}
+>
 	{#if loading && !profile}
 		<Spinner label="Loading profile" />
 	{:else if failed && !failed.missing}
@@ -137,9 +148,15 @@
 		</div>
 	{:else}
 		<div class="profile">
-			{#if !bare}<ProfileHeader {profile} {tab} />{/if}
+			{#if !bare || profile.locked}
+				<ProfileHeader {profile} {tab} onchange={() => load(username)} />
+			{/if}
 			<div class="tab-body">
-				{@render children(profile)}
+				{#if profile.locked}
+					<Empty art="rest" title="This account is private" hint={lockedHint} />
+				{:else}
+					{@render children(profile)}
+				{/if}
 			</div>
 		</div>
 	{/if}

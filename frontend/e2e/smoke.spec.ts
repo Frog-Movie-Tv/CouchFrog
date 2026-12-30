@@ -1693,6 +1693,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/calendar',
 		'/api/account/merges',
 		'/api/diary',
+		'/api/diary/undated',
 		'/api/export/library.json',
 		'/api/auth/two-factor',
 		'/api/stats',
@@ -1850,6 +1851,7 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/profiles/someone/follow',
 		'/api/profiles/someone/block',
 		'/api/profiles/someone/mute',
+		'/api/profiles/someone/request',
 		'/api/account/privacy/shares',
 		'/api/admin/reports/1',
 		'/api/admin/announcement',
@@ -1880,7 +1882,9 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/admin/sign-up-blocks/1',
 		'/api/profiles/someone/follow',
 		'/api/profiles/someone/block',
-		'/api/profiles/someone/mute'
+		'/api/profiles/someone/mute',
+		'/api/profiles/someone/request',
+		'/api/profiles/someone/follower'
 	]) {
 		const res = await request.delete(path, { data: {} });
 		expect(res.status(), `DELETE ${path} should be 401`).toBe(401);
@@ -3339,6 +3343,91 @@ test('a film watched with someone reaches them, and they add it to their own dia
 	await them.put('/api/account/profile', { data: { public: false } });
 	await them.dispose();
 	seedTitles(project, films);
+});
+
+test('a film says how often it was watched, and the diary finds every time', async ({
+	page
+}, testInfo) => {
+	await signIn(page);
+	const films: [number, 'movie' | 'tv', string][] = [
+		[9711, 'movie', 'Often Film'],
+		[9712, 'movie', 'Other Film']
+	];
+	seedTitles(testInfo.project.name, films);
+	// Completed is a watch today.
+	for (const [id] of films) {
+		const added = await page.request.put(`/api/t/${id}/library`, { data: { status: 'completed' } });
+		expect(added.ok()).toBe(true);
+	}
+	for (const data of [{ watched_at: '2024-07-08T20:00:00Z' }, { undated: true }]) {
+		expect((await page.request.post('/api/t/9711/rewatch', { data })).ok()).toBe(true);
+	}
+
+	await page.goto('/t/9711');
+	await expect(page.locator('.history')).toContainText('Watched 3 times');
+	await page.getByRole('button', { name: 'Watch history' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Watch history' });
+	await expect(dialog.getByRole('listitem')).toHaveCount(3);
+	await expect(dialog).toContainText('Without a date');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+
+	// One title by name, over every month, with what has no date at the end.
+	await page.goto('/activity?view=diary');
+	await page.getByRole('textbox', { name: 'Search your diary' }).fill('often');
+	const diary = page.locator('.diary');
+	await expect(diary.getByRole('heading', { level: 2 })).toHaveText([
+		/\d{4}/,
+		/2024/,
+		'Without a date'
+	]);
+	await expect(diary.getByText('Often Film')).toHaveCount(3);
+	await expect(diary.getByText('Other Film')).toHaveCount(0);
+	await page.getByRole('textbox', { name: 'Search your diary' }).fill('no such film');
+	await expect(page.getByText('Nothing by that name')).toBeVisible();
+
+	// And everything, a month under the other.
+	await page.getByRole('button', { name: 'Clear search' }).click();
+	await page.getByRole('button', { name: 'Full history' }).click();
+	await expect(diary.getByText('Other Film')).toHaveCount(1);
+	seedTitles(testInfo.project.name, films);
+});
+
+test('an account that accepts its followers says so, and opens on a yes', async ({
+	page,
+	browser,
+	playwright,
+	baseURL
+}) => {
+	await signIn(page);
+	const { name, them } = await anotherAccount(page, playwright, baseURL, 'lock');
+	const set = await them.put('/api/account/profile', { data: { visibility: 'followers' } });
+	expect(set.ok()).toBe(true);
+	// Whoever followed before keeps seeing them, so start as a stranger.
+	await page.request.delete(`/api/profiles/${name}/follow`);
+
+	await page.goto(`/people/${name}`);
+	await expect(page.getByText('This account is private')).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Profile' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Follow', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Requested' })).toBeVisible();
+
+	const context = await browser.newContext({ baseURL, storageState: await them.storageState() });
+	const theirs = await context.newPage();
+	await theirs.goto('/notifications');
+	await expect(theirs.getByRole('heading', { name: 'Follow requests' })).toBeVisible();
+	await theirs.getByRole('button', { name: 'Accept' }).click();
+	await expect(theirs.getByText(`${USER} now follows you`)).toBeVisible();
+	await expect(theirs.getByRole('heading', { name: 'Follow requests' })).toHaveCount(0);
+
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Following' })).toBeVisible();
+	await expect(page.getByText('This account is private')).toHaveCount(0);
+	await expect(page.getByRole('navigation', { name: 'Profile' })).toBeVisible();
+
+	await context.close();
+	await them.put('/api/account/profile', { data: { public: false } });
+	await them.dispose();
 });
 
 async function signIn(page: import('@playwright/test').Page) {

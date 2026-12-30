@@ -10,8 +10,19 @@ use sqlx::SqlitePool;
 
 use crate::error::{AppError, AppResult};
 
-/// (id, username, display name, me, has a picture, you follow them, they follow you)
-pub type ListRow = (i64, String, Option<String>, bool, bool, bool, bool);
+/// (id, username, display name, me, has a picture, you follow them, they follow you,
+///  locked: only its name and picture are yours to see, you asked to follow)
+pub type ListRow = (
+    i64,
+    String,
+    Option<String>,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+);
 
 /// How many accounts a search of names answers.
 const FOUND_MOST: i64 = 50;
@@ -19,9 +30,9 @@ const FOUND_MOST: i64 = 50;
 /// How many accounts People lists before anything is typed.
 const LISTED_MOST: i64 = 300;
 
-/// Who may see a profile: anyone, anyone signed in, the accounts it follows,
-/// or nobody else.
-pub const VISIBILITIES: [&str; 4] = ["public", "members", "following", "private"];
+/// Who may see a profile: anyone, anyone signed in, the followers it accepts,
+/// the accounts it follows, or nobody else.
+pub const VISIBILITIES: [&str; 5] = ["public", "members", "followers", "following", "private"];
 
 /// The parts of a profile its owner may keep to themself.
 pub const HIDEABLE: [&str; 3] = ["library", "ratings", "stats"];
@@ -33,12 +44,23 @@ pub const HIDEABLE: [&str; 3] = ["library", "ratings", "stats"];
 pub const SEES: &str = "(u.id = ?1 OR (CASE u.profile_visibility
       WHEN 'public' THEN 1
       WHEN 'members' THEN ?1 <> 0
+      WHEN 'followers' THEN EXISTS (SELECT 1 FROM follow sf
+                                     WHERE sf.user_id = ?1 AND sf.follows_id = u.id)
       WHEN 'following' THEN EXISTS (SELECT 1 FROM follow sf
                                      WHERE sf.user_id = u.id AND sf.follows_id = ?1)
       ELSE 0 END
       AND NOT EXISTS (SELECT 1 FROM block sb
                        WHERE (sb.user_id = u.id AND sb.blocked_id = ?1)
                           OR (sb.user_id = ?1 AND sb.blocked_id = u.id))))";
+
+/// Whether the viewer `?1` may know account `u` is here and ask to follow it,
+/// seen or not. Only an account that accepts its followers, and only to
+/// someone signed in, who could ask: any other kept from a viewer answers
+/// like one that does not exist.
+const ASKABLE: &str = "(u.profile_visibility = 'followers' AND ?1 <> 0
+      AND NOT EXISTS (SELECT 1 FROM block sb
+                       WHERE (sb.user_id = u.id AND sb.blocked_id = ?1)
+                          OR (sb.user_id = ?1 AND sb.blocked_id = u.id)))";
 
 /// Who sees a profile and which parts stay with its owner.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +102,7 @@ pub async fn privacy(pool: &SqlitePool, user_id: i64) -> AppResult<Privacy> {
 pub async fn set_visibility(pool: &SqlitePool, user_id: i64, visibility: &str) -> AppResult<()> {
     if !VISIBILITIES.contains(&visibility) {
         return Err(AppError::BadRequest(
-            "visibility must be public, members, following or private".into(),
+            "visibility must be public, members, followers, following or private".into(),
         ));
     }
     sqlx::query("UPDATE app_user SET profile_visibility = ?, profile_public = ? WHERE id = ?")
@@ -106,7 +128,8 @@ pub async fn set_hides(pool: &SqlitePool, user_id: i64, hides: &[String]) -> App
 
 /// The viewer, then every confirmed account whose profile they may see:
 /// whom they follow first, then who follows them, then everyone else by
-/// name. With `find`, only those whose name holds it.
+/// name. With `find`, only those whose name holds it, and also those who
+/// accept their followers: they can be found, to be asked.
 pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec<ListRow>> {
     let find = find.trim().to_lowercase().replace(['\\', '%', '_'], "");
     let most = if find.is_empty() {
@@ -118,9 +141,12 @@ pub async fn listed(pool: &SqlitePool, viewer: i64, find: &str) -> AppResult<Vec
         "SELECT u.id, u.username, u.display_name, u.id = ?1,
                 EXISTS (SELECT 1 FROM user_image i WHERE i.user_id = u.id AND i.kind = 'avatar'),
                 EXISTS (SELECT 1 FROM follow f WHERE f.user_id = ?1 AND f.follows_id = u.id),
-                EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1)
+                EXISTS (SELECT 1 FROM follow f WHERE f.user_id = u.id AND f.follows_id = ?1),
+                NOT {SEES},
+                EXISTS (SELECT 1 FROM follow_request r
+                         WHERE r.user_id = ?1 AND r.follows_id = u.id)
            FROM app_user u
-          WHERE u.disabled = 0 AND {SEES}
+          WHERE u.disabled = 0 AND ({SEES} OR (?2 <> '' AND {ASKABLE}))
             AND (u.id = ?1 OR u.email_verified_at IS NOT NULL)
             AND (?2 = ''
                  OR lower(u.username) LIKE '%' || ?2 || '%'
@@ -161,6 +187,29 @@ pub async fn visible(pool: &SqlitePool, viewer: i64, username: &str) -> AppResul
             AND {SEES}"
     );
     let found: Option<UserRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(viewer)
+        .bind(username)
+        .fetch_optional(pool)
+        .await?;
+    found.ok_or_else(|| AppError::NotFound("no such profile".into()))
+}
+
+/// (id, username, display name, its picture's time)
+pub type LockedRow = (i64, String, Option<String>, Option<String>);
+
+/// The account behind a name this viewer may ask to follow and not see yet:
+/// its name and picture, nothing more. Anyone else answers like a missing one.
+pub async fn locked(pool: &SqlitePool, viewer: i64, username: &str) -> AppResult<LockedRow> {
+    let sql = format!(
+        "SELECT u.id, u.username, u.display_name,
+                (SELECT i.updated_at FROM user_image i
+                  WHERE i.user_id = u.id AND i.kind = 'avatar')
+           FROM app_user u
+          WHERE u.username = ?2 COLLATE NOCASE AND u.disabled = 0
+            AND u.email_verified_at IS NOT NULL
+            AND {ASKABLE} AND NOT {SEES}"
+    );
+    let found: Option<LockedRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(viewer)
         .bind(username)
         .fetch_optional(pool)
