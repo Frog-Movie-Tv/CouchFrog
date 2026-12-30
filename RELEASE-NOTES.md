@@ -56,7 +56,8 @@ In progress.
 - Home's rows show whole cards, in any order you put them, and a short row
   shares its line with the next.
 - Rows that share a line on Home stand as tall as each other.
-- Books, manga and comics on Home are drawn as books.
+- Books, manga and comics are drawn as books everywhere: on Home, in your
+  Library, on profiles, in Stats and on their own page.
 - Home is set in the same type as every other page, and its buttons are the
   ones you know.
 - Up next on Home shows how far through each show you are.

@@ -17,6 +17,7 @@
 		type ShelfPart
 	} from '#lib/books';
 	import AddTitles from '#lib/components/AddTitles.svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import FaceOut from '#lib/components/FaceOut.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -714,9 +715,13 @@
 							{@const src = img(item.poster_path, 'w342')}
 							<li data-sort-item>
 								<button class="handle" data-sort-handle aria-label="Move {item.name}">
-									<span class="cover"
-										>{#if src}<img {src} alt="" draggable="false" />{:else}<span class="faint"
-												>{item.name}</span
+									<span class="cover" class:bound={isReading(item.kind)}
+										>{#if isReading(item.kind)}<BookCover
+												card
+												{src}
+												name={item.name}
+											/>{:else if src}<img {src} alt="" draggable="false" />{:else}<span
+												class="faint">{item.name}</span
 											>{/if}</span
 									>
 									<span class="name">{item.name}</span>
@@ -1276,6 +1281,16 @@
 		font-size: 0.8rem;
 		text-align: center;
 		padding: 0;
+	}
+
+	/* A book has edges of its own, and turns past the frame's. The finger
+	   drags the card, never the picture on it. */
+	.cover.bound {
+		display: block;
+		overflow: visible;
+		border-color: transparent;
+		background: none;
+		pointer-events: none;
 	}
 
 	.cover img {

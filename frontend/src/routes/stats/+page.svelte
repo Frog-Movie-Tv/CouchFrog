@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, img } from '#lib/api';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoadFailed from '#lib/components/LoadFailed.svelte';
@@ -605,10 +606,9 @@
 						width="112px"
 					>
 						{#each mTop as t, i (t.id)}
-							{@const src = img(t.poster_path, 'w185')}
 							<a href={titleHref(t)} class="top">
-								<span class="cover">
-									{#if src}<img {src} alt="" loading="lazy" />{/if}
+								<span class="stand">
+									<BookCover card src={img(t.poster_path, 'w342')} name={t.name} />
 									<span class="badge">{i + 1}</span>
 								</span>
 								<span class="top-name">{t.name}</span>
@@ -1593,6 +1593,11 @@
 		background: var(--bg-elev-2);
 		overflow: hidden;
 		border: 1px solid var(--line);
+	}
+
+	.stand {
+		position: relative;
+		margin-bottom: 6px;
 	}
 
 	.cover img {

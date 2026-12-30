@@ -277,7 +277,6 @@
 		<Rail title="Novels made from this">
 			{#each novels as book (book.hardcover_id)}
 				<Poster
-					book
 					kind="book"
 					ref={{ hardcover_id: book.hardcover_id }}
 					name={book.name}

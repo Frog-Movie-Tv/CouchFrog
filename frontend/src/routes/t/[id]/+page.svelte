@@ -1778,11 +1778,7 @@
 							aria-current={here ? 'page' : undefined}
 						>
 							<span class="series-cover">
-								{#if book.poster_path}
-									<img src={img(book.poster_path, 'w185')} alt={book.name} loading="lazy" />
-								{:else}
-									<span class="series-name">{book.name}</span>
-								{/if}
+								<BookCover card src={img(book.poster_path, 'w342')} name={book.name} />
 							</span>
 							<span class="series-place">{place(book.position)}</span>
 						</svelte:element>
@@ -1888,10 +1884,11 @@
 			<div class="hero-inner">
 				<div
 					class="poster-slot"
-					class:blank={!isBook && !item.poster_path}
+					class:bound={isReading(item.kind)}
+					class:blank={!isReading(item.kind) && !item.poster_path}
 					style:view-transition-name="poster-t{item.id}"
 				>
-					{#if isBook}
+					{#if isReading(item.kind)}
 						<BookCover
 							src={img(item.poster_path, 'w342')}
 							srcset={item.poster_path
@@ -2838,6 +2835,16 @@
 	}
 
 	/* No poster: its name stands where the artwork would. */
+	/* A book has a shape and a shadow of its own. */
+	.poster-slot.bound {
+		aspect-ratio: auto;
+		overflow: visible;
+		border-radius: 0;
+		box-shadow: none;
+		background: none;
+		animation: none;
+	}
+
 	.poster-slot.blank {
 		display: grid;
 		place-items: center;
@@ -3423,7 +3430,9 @@
 		display: flex;
 		gap: 18px;
 		margin: 0;
-		padding: 0 0 4px;
+		/* A turned book stands a little out of its room, and a row that
+		   scrolls cuts what leaves it. */
+		padding: 6px 0 4px;
 		list-style: none;
 		overflow-x: auto;
 		scrollbar-width: none;
@@ -3444,33 +3453,12 @@
 	.series-cover {
 		display: block;
 		width: 120px;
-		height: 180px;
-		border-radius: 4px;
-		overflow: hidden;
-		background: var(--bg-elev-2);
+		margin-bottom: 6px;
 		transition: transform var(--fast) var(--ease);
 	}
 
 	a.series-book:hover .series-cover {
 		transform: translateY(-3px);
-	}
-
-	.series-cover img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.series-name {
-		display: grid;
-		place-items: center;
-		height: 100%;
-		padding: 8px;
-		font-size: 0.6875rem;
-		line-height: 1.25;
-		text-align: center;
-		color: var(--text-dim);
 	}
 
 	.series-book.here {
@@ -4132,12 +4120,6 @@
 	.hero.book .poster-slot {
 		width: 250px;
 		margin: 0 10px 22px;
-		aspect-ratio: auto;
-		overflow: visible;
-		border-radius: 0;
-		box-shadow: none;
-		background: none;
-		animation: none;
 	}
 
 	.hero.book .hero-text {
@@ -4427,8 +4409,6 @@
 
 		.series-cover {
 			width: 62px;
-			height: 94px;
-			border-radius: 5px;
 		}
 
 		.series-book.here .series-cover {

@@ -12,7 +12,7 @@
 	import { untrack } from 'svelte';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 	import type { Kind, Mate, Status } from '#lib/types';
-	import { KIND_ICON, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
+	import { isReading, KIND_ICON, KIND_LABEL, STATUS_ICON, statusLabel } from '#lib/types';
 
 	interface Props extends HTMLAnchorAttributes {
 		kind: Kind;
@@ -56,12 +56,6 @@
 		 */
 		first?: boolean;
 		/**
-		 * Drawn as the book it is (`BookCover`), for a list where what is
-		 * read stands apart from what is watched. The book carries nothing
-		 * on its cover: no badge, score, tag, bar or tick.
-		 */
-		book?: boolean;
-		/**
 		 * The Library's card: the name stands on the cover's foot under the
 		 * status, and `line` is the one line under the cover. The score and the
 		 * corner's word are left to that line.
@@ -100,7 +94,6 @@
 		tag = null,
 		where = null,
 		first = false,
-		book = false,
 		cover = false,
 		line = null,
 		labelled = false,
@@ -115,6 +108,13 @@
 	 * again; the second one is the picture's own.
 	 */
 	let plain = $state(false);
+
+	/**
+	 * What is read is drawn as the book it is (`BookCover`), in every list.
+	 * It carries nothing on its cover but edit mode's tick: no badge, tag or
+	 * bar, and its score stands under its name.
+	 */
+	const book = $derived(isReading(kind));
 
 	const src = $derived(img(posterPath, size));
 	// The same picture a size down beside it, and the browser takes the one
@@ -187,9 +187,17 @@
 	}}
 	{...rest}
 >
+	{#snippet tick()}
+		{#if selected !== undefined}
+			<span class="tick" class:on={selected} aria-hidden="true">
+				{#if selected}<Icon name="check" size={15} />{/if}
+			</span>
+		{/if}
+	{/snippet}
 	{#if book}
 		<div class="shelved">
 			<BookCover card {first} {src} {srcset} sizes={BOOK_SIZES} {name} author={note} />
+			{@render tick()}
 		</div>
 	{:else}
 		<div class="art" class:picked={selected} class:cover>
@@ -283,11 +291,7 @@
 				<div class="progress"><i style:width="{progress}%"></i></div>
 			{/if}
 
-			{#if selected !== undefined}
-				<span class="tick" class:on={selected} aria-hidden="true">
-					{#if selected}<Icon name="check" size={15} />{/if}
-				</span>
-			{/if}
+			{@render tick()}
 		</div>
 	{/if}
 
@@ -310,6 +314,10 @@
 			{:else if year && show.showYear}<span class="year">{year}</span>{/if}
 			{#if where && show.showProgress}
 				<span class="where">{where}</span>
+			{/if}
+			{#if line}<span class="line">{line}</span>{/if}
+			{#if book && scored && show.showRating && !cover}
+				<span class="year"><Score value={rating} /></span>
 			{/if}
 			{#if together.length}
 				<span class="with" title={withLine(together)}>
@@ -354,6 +362,7 @@
 
 	/* A book stands in the room a poster takes, every one the same size. */
 	.shelved {
+		position: relative;
 		/* Its shadow falls a little under it, clear of the name. */
 		margin-bottom: 6px;
 	}
@@ -709,7 +718,8 @@
 	}
 
 	/* Edit mode's tick moves up: the foot is the name's. */
-	.art.cover .tick {
+	.art.cover .tick,
+	.shelved .tick {
 		top: 7px;
 		bottom: auto;
 	}

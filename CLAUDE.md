@@ -1125,8 +1125,8 @@ part you are about to touch; change it when the code changes.
   arrow away. Up next's cards carry a thin bar of how far through the show
   someone is (`HomeCard`'s `progress`). What is read (a book, a manga,
   a comic) is drawn as a book there too (`HomeCard`'s `book`, the card
-  Search and a collection use), with no bar: its line says where someone is. Such a row's track keeps 20 px over its
-  cards (`.poster .track`): a turned book's corner stands taller than its
+  Search and a collection use), with no bar: its line says where someone is. A row's track keeps room over its cards
+  (`Rail`'s `.track`, 14 px, 20 on Home): a turned book's corner stands taller than its
   room, and a track that scrolls cuts what leaves it. Home has no type of
   its own: its headings are the site's, and the hero's buttons are `.btn`.
   The top bar on Home is the bar of
@@ -1216,8 +1216,9 @@ part you are about to touch; change it when the code changes.
   only two faces, the pages first and the cover last in the markup, and
   never fades in: where a browser flattens it (Playwright's WebKit does)
   the cover is still what is drawn on top. A back cover, out of sight at
-  these angles, was drawn over the front there. Films,
-  shows and manga keep their poster. A book's hero is a grid of its own
+  these angles, was drawn over the front there. A manga's
+  and a comic's page draw theirs as the book too, in the poster's place;
+  films and shows keep their poster. A book's hero is a grid of its own
   (`.hero.book`): the book, then its name, buttons and description in one
   column, then its Information as a panel where the screen is 1100 wide
   or more, and under both, two across, on a tablet. A book has no Details
@@ -2050,10 +2051,12 @@ part you are about to touch; change it when the code changes.
   manga and books together. They are one menu item, Library, whose heading
   carries a Watch | Read | Shelves switch (`LibrarySwitch.svelte`, on all
   three pages); Read shows once there is something to read, unless Settings
-  → Watching hides it, which also hides it on the profile. On desktop the
-  Bookshelf draws spines (`SpineRows.svelte`, `books::readWidth` and
-  `rowsOf`): a hovered or focused spine turns its cover out, and a click
-  opens it; phones keep the cards. Read by the chapter like manga
+  → Watching hides it, which also hides it on the profile. What is
+  read is drawn as a book everywhere (the owner's rule, 2026-12-30):
+  `Poster` does it by the title's kind, and anything else that draws a
+  cover of 88 px or more uses `BookCover` itself (Stats, a series' row, a
+  collection being reordered, Rate, the pins). Smaller ones, a row's 38 to
+  72 px, stay flat: turned, they read as crooked. Read by the chapter like manga
   (`progress`, `chapter_read`); Open Library has no chapter counts, so
   readers set one on the page for everyone (`catalog::set_chapters`, at most
   2,000). The frontend asks `isReading(kind)` wherever manga used to be the

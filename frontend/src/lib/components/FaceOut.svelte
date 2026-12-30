@@ -50,18 +50,7 @@
 	class:read={isReading(kind)}
 	style:view-transition-name={named ? `book-${id}` : undefined}
 >
-	<Poster
-		cover={!plain}
-		book={isReading(kind)}
-		bare
-		morph
-		{menu}
-		{kind}
-		ref={{ id }}
-		{name}
-		{posterPath}
-		{first}
-	/>
+	<Poster cover={!plain} bare morph {menu} {kind} ref={{ id }} {name} {posterPath} {first} />
 	{#if next}
 		<span class="tag status-tag">Next</span>
 	{/if}
