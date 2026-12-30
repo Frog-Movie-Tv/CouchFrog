@@ -4,8 +4,8 @@ What is still to build, and what is known to be broken. Nothing else lives
 here: how things work is in [CLAUDE.md](CLAUDE.md), and what shipped is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md). Take an item off when it ships.
 
-**Release:** 2.4.0 Flying Frog, at couchfrog.com.
-**Next:** 2.5.0 Moor Frog, from `main`.
+**Release:** 2.5.1 Moor Frog, at couchfrog.com.
+**Next:** 2.6.0 Agile Frog, from `main`.
 
 ## Since 2.0 opened
 
