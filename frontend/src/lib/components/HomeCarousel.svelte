@@ -210,7 +210,7 @@
 		ctx.fillStyle = s.item.accent.shade;
 		ctx.fillRect(0, 0, WIDE, HIGH);
 		ctx.fillStyle = '#fff';
-		ctx.font = "400 72px 'League Gothic', sans-serif";
+		ctx.font = "700 56px 'Inter Variable', system-ui, sans-serif";
 		ctx.textAlign = 'center';
 		ctx.fillText(s.item.name, WIDE / 2, HIGH / 2, WIDE - 60);
 		return plain;
@@ -418,10 +418,7 @@
 	$effect(() => {
 		if (untrack(() => opening.stage) !== 'wait') return;
 		const first = untrack(() => ring.slice(0, 8));
-		void Promise.all([
-			document.fonts.load("400 60px 'League Gothic'").catch(() => undefined),
-			...first.map(load)
-		]).then(begin);
+		void Promise.all(first.map(load)).then(begin);
 	});
 
 	/** The name stands in the middle of the arch, then goes to its corner. */
@@ -832,14 +829,14 @@
 </section>
 
 {#snippet open(item: LibraryItem, words: string)}
-	<a class="do" href={titleHref(item)}>{words}</a>
+	<a class="btn primary do" href={titleHref(item)}>{words}</a>
 {/snippet}
 
 {#snippet does(s: Slide)}
 	{#if s.kind === 'event'}
 		{#if isOut(s.event, now) && s.item.kind === 'movie' && s.item.entry?.status !== 'completed'}
 			<button
-				class="do"
+				class="btn primary do"
 				disabled={busy}
 				onclick={() => during(() => seenIt(s.item, !!s.item.entry, onchanged))}
 			>
@@ -847,7 +844,7 @@
 			</button>
 		{:else if !isOut(s.event, now) && !s.item.entry}
 			<button
-				class="do"
+				class="btn primary do"
 				disabled={busy}
 				onclick={() => during(() => addAs(s.item, 'planned', onchanged))}
 			>
@@ -858,21 +855,26 @@
 		{/if}
 	{:else if s.kind === 'rec'}
 		<button
-			class="do"
+			class="btn primary do"
 			disabled={busy}
 			aria-haspopup={s.rec.item.entry ? undefined : 'menu'}
 			onclick={(e) => accept(s.rec, e)}
 		>
 			{s.rec.item.entry ? 'Accept' : 'Add to library'}
 		</button>
-		<button class="do second" disabled={busy} onclick={() => decline(s.rec)}>Not for me</button>
+		<button class="btn do" disabled={busy} onclick={() => decline(s.rec)}>Not for me</button>
 	{:else if s.kind === 'featured'}
-		<button class="do" disabled={busy} aria-haspopup="menu" onclick={(e) => add(s.item, e)}>
+		<button
+			class="btn primary do"
+			disabled={busy}
+			aria-haspopup="menu"
+			onclick={(e) => add(s.item, e)}
+		>
 			Add to library
 		</button>
 	{:else if s.kind === 'next' && s.entry.next?.aired && tickLabel(s.entry)}
 		<button
-			class="do"
+			class="btn primary do"
 			disabled={busy}
 			aria-label={tickLabel(s.entry)}
 			onclick={() => during(() => ontick(s.entry))}
@@ -1008,8 +1010,9 @@
 		/* Room under the line for a g or a y, which the clamp would cut. */
 		margin: 0 16px;
 		padding-bottom: 0.08em;
-		font: 400 clamp(46px, min(5vw, 8.4vh), 76px) / 1 var(--font-poster);
-		letter-spacing: 0.005em;
+		font-size: clamp(1.75rem, min(3.4vw, 5.6vh), 3rem);
+		line-height: 1.1;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -1049,35 +1052,10 @@
 		pointer-events: none;
 	}
 
+	/* The site's own button; a link wearing it keeps its words plain. */
 	.do {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 132px;
-		height: 44px;
-		padding: 0 24px;
-		border: 0;
-		border-radius: 22px;
-		background: var(--text);
-		color: var(--bg);
-		font: 600 0.875rem/1 var(--font);
-		white-space: nowrap;
-		cursor: pointer;
-		transition: opacity var(--fast) var(--ease);
-	}
-
-	.do:hover {
-		opacity: 0.88;
-	}
-
-	.do:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-
-	.do.second {
-		background: color-mix(in srgb, var(--text) 16%, transparent);
-		color: var(--text);
+		min-height: 40px;
+		text-decoration: none;
 	}
 
 	/* There for whoever reaches for them, and otherwise not in the way. */
@@ -1149,13 +1127,6 @@
 			width: 36px;
 			margin-right: -12px;
 			opacity: 0.75;
-		}
-	}
-
-	@media (hover: none) and (max-width: 350px) {
-		.do {
-			min-width: 0;
-			padding: 0 16px;
 		}
 	}
 

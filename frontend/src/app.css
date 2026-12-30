@@ -12,7 +12,6 @@
 @import '@fontsource-variable/jetbrains-mono';
 /* The wordmark's face, in the one weight it is drawn in (brand.json). */
 @import '@fontsource/bricolage-grotesque/800.css';
-@import '@fontsource/league-gothic/400.css';
 
 /* ---------------------------------------------------------------------------
    Frog design tokens.
@@ -154,8 +153,6 @@
 	--font: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-display: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-	/* Home's titles, tall and narrow as on a film poster. */
-	--font-poster: 'League Gothic', 'Bahnschrift Condensed', Impact, sans-serif;
 	/* The logo and hero headings only. `applyBrand` (lib/brand.ts) writes the
 	   face brand.json names; these hold until it has. */
 	--font-wordmark: var(--font-display);

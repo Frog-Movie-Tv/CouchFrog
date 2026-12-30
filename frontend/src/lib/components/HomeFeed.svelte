@@ -516,8 +516,6 @@
 
 	h2 {
 		margin-bottom: 22px;
-		font: 400 34px/1 var(--font-poster);
-		letter-spacing: 0.01em;
 	}
 
 	.shelf {
@@ -822,7 +820,6 @@
 
 		h2 {
 			margin-bottom: 16px;
-			font-size: 30px;
 		}
 	}
 </style>

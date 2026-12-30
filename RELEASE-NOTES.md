@@ -57,6 +57,8 @@ In progress.
   shares its line with the next.
 - Rows that share a line on Home stand as tall as each other.
 - Books, manga and comics on Home are drawn as books.
+- Home is set in the same type as every other page, and its buttons are the
+  ones you know.
 - Up next on Home shows how far through each show you are.
 - Because you watched on Home is a row of covers like the others.
 - The top bar looks the same on Home as on every page.

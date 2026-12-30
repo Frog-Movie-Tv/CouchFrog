@@ -155,11 +155,6 @@
 		margin-bottom: 22px;
 	}
 
-	.poster h2 {
-		font: 400 34px/1 var(--font-poster);
-		letter-spacing: 0.01em;
-	}
-
 	/* The arrows are there for whoever reaches for them. */
 	.poster .arrow {
 		border-color: transparent;
@@ -179,10 +174,6 @@
 	@media (max-width: 760px) {
 		.poster .section-head {
 			margin-bottom: 16px;
-		}
-
-		.poster h2 {
-			font-size: 30px;
 		}
 	}
 
@@ -243,6 +234,14 @@
 		padding: 2px var(--page-pad) 14px;
 		margin: -2px calc(var(--page-pad) * -1) 0;
 		scrollbar-width: none;
+	}
+
+	/* A turned book's near corner stands taller than its room (14 px on a
+	   cover 330 wide), and a track that scrolls sideways cuts whatever leaves
+	   it. No more than the heading's own margin, or the track covers its link. */
+	.poster .track {
+		padding-top: 20px;
+		margin-top: -20px;
 	}
 
 	.track::-webkit-scrollbar {

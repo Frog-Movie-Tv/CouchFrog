@@ -1125,7 +1125,11 @@ part you are about to touch; change it when the code changes.
   arrow away. Up next's cards carry a thin bar of how far through the show
   someone is (`HomeCard`'s `progress`). What is read (a book, a manga,
   a comic) is drawn as a book there too (`HomeCard`'s `book`, the card
-  Search and a collection use), with no bar: its line says where someone is. The top bar on Home is the bar of
+  Search and a collection use), with no bar: its line says where someone is. Such a row's track keeps 20 px over its
+  cards (`.poster .track`): a turned book's corner stands taller than its
+  room, and a track that scrolls cuts what leaves it. Home has no type of
+  its own: its headings are the site's, and the hero's buttons are `.btn`.
+  The top bar on Home is the bar of
   every page; only the opening clears its fill. Accounts
   from before the shelves had them put on top without asking; that exact
   order becomes `HOME_LAYOUT` once (`GIVEN`, `ORDERED` in `homeRowsSeen`).
