@@ -52,9 +52,10 @@ const SEED = [
 	{ kind: 'movie', id: 1891, status: 'completed', rating: 91 },
 	{ kind: 'movie', id: 496243, status: 'planned' },
 	{ kind: 'tv', id: 87108, status: 'planned' },
-	// On air, so the calendar has the month ahead to show.
-	{ kind: 'tv', id: 456, status: 'planned' },
-	{ kind: 'tv', id: 1667, status: 'planned' },
+	// On air, so the calendar has the month ahead to show. Watching, because a
+	// show on the watchlist that is already running is not on the calendar.
+	{ kind: 'tv', id: 456, status: 'watching' },
+	{ kind: 'tv', id: 1667, status: 'watching' },
 	{ kind: 'movie', id: 872585, status: 'planned' }
 ];
 
@@ -283,10 +284,22 @@ async function shoot(browser, { name, path, viewport, theme, full = false, wait 
 		}
 	]);
 
+	// A new badge is celebrated over the foot of the page, once per browser:
+	// this browser has seen it, so the picture is of the page.
+	const { badge } = await (await call('GET', '/api/notifications/unread')).json();
+	if (badge)
+		await context.addInitScript(
+			([key, id]) => localStorage.setItem(key, id),
+			[`frog.badge.shown.${USER}`, String(badge.id)]
+		);
+
 	const page = await context.newPage();
 	await page.goto(BASE + path, { waitUntil: 'networkidle' });
 	// Posters stream in through our own proxy; give them a beat to land.
 	await page.waitForTimeout(wait);
+	// Home's opening still plays for a moment after that; photograph the page it ends on.
+	await page.waitForFunction(() => !document.documentElement.dataset.opening);
+	await page.waitForTimeout(1200);
 	await page.evaluate(() => window.scrollTo(0, 0));
 
 	await page.screenshot({
@@ -312,14 +325,19 @@ try {
 	for (const e of events) await call('PUT', `/api/events/${e.slug}/hidden`);
 
 	console.log('taking screenshots…');
-	const browser = await chromium.launch();
+	// `--channel=msedge` photographs with a browser already on the machine,
+	// for when Playwright's own Chromium is not installed.
+	const browser = await chromium.launch(option('channel') ? { channel: option('channel') } : {});
 
-	await shoot(browser, {
-		name: 'home-desktop-glass',
-		path: '/',
-		viewport: DESKTOP,
-		theme: 'glass'
-	});
+	// Taken twice: a new server's first Home has only the library's own titles
+	// in its hero, and the second has the week's as well.
+	for (let i = 0; i < 2; i++)
+		await shoot(browser, {
+			name: 'home-desktop-glass',
+			path: '/',
+			viewport: DESKTOP,
+			theme: 'glass'
+		});
 	await shoot(browser, {
 		name: 'library-desktop-glass',
 		path: '/library',
