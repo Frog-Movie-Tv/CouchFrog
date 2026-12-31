@@ -15,7 +15,7 @@ miss an episode. Free, open source, with no ads and no trackers.
 
 <br>
 
-<img src="docs/screenshots/home-desktop-glass.jpg" alt="CouchFrog's home screen: the week's most popular title full width, with its logo, and your shelves under it" width="920">
+<img src="docs/screenshots/home-desktop-glass.jpg" alt="CouchFrog's home screen: a strip of posters, the one in the middle named over its picture, and what is up next under it" width="920">
 
 </div>
 
