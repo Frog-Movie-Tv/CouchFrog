@@ -284,6 +284,8 @@ pub fn router(state: AppState) -> Router {
         .route("/import/match", post(transfer::match_titles))
         .route("/import/apply", post(transfer::apply))
         .route("/person/{person_id}", get(titles::person))
+        .route("/person/{person_id}/awards", get(titles::person_awards))
+        .route("/t/{id}/awards", get(titles::awards))
         // A title as a provider names it (`movie/550`, `tv/1399`,
         // `anilist/21`): opens it, adding it to the catalog if it is new.
         .route("/titles/{kind}/{id}", get(titles::detail))

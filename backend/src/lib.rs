@@ -1,3 +1,4 @@
+pub mod accolades;
 pub mod account;
 pub mod activity;
 pub mod adaptations;

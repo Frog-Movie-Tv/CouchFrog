@@ -38,6 +38,7 @@
 	import { held, letGo, takeOver } from '#lib/held';
 	import { localDay } from '#lib/day';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Awards from '#lib/components/Awards.svelte';
 	import {
 		airTime,
 		clockTime,
@@ -81,7 +82,7 @@
 		statusLabel,
 		stepWord
 	} from '#lib/types';
-	import type { Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
+	import type { Accolade, Adaptations, EpisodeOrderSummary, WatchOrder } from '#lib/types';
 
 	let detail = $state<TitleDetail | null>(null);
 	/** AniList's names for the parts of a split season, from the watch order the page carries. */
@@ -661,6 +662,30 @@
 		return () => {
 			gone = true;
 			clearTimeout(timer);
+		};
+	});
+
+	/**
+	 * What a film or a show won and was nominated for. Asked apart from the
+	 * page, which stands without it. Nothing that is read is asked about.
+	 */
+	let awards = $state<Accolade[]>([]);
+	$effect(() => {
+		const id = pageId;
+		const kind = untrack(() => detail?.item.kind);
+		awards = [];
+		if (!id || !kind || isReading(kind)) return;
+		let gone = false;
+		void api
+			.awards(id)
+			.then((a) => {
+				if (!gone) awards = a.awards;
+			})
+			.catch(() => {
+				// A nicety: the page stands without it.
+			});
+		return () => {
+			gone = true;
 		};
 	});
 
@@ -2423,6 +2448,10 @@
 			<Later room="300px">
 				<!-- Everyone who made it, and on a phone the facts of it: reference,
 				     so it comes last but one, in groups with room between them. -->
+				{#if awards.length}
+					<section class="block" aria-labelledby="awards-title"><Awards list={awards} /></section>
+				{/if}
+
 				{#if !isBook && (crew.length || shownStudios.length)}
 					<section class="block details" aria-labelledby="details-title">
 						<div class="section-head"><h2 id="details-title">Details</h2></div>

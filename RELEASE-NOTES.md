@@ -13,6 +13,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+### Improvements
+
+- Awards. A film, a show and a person now list what they won and were
+  nominated for, with who it went to and the work it was for.
+
 ## [2.6.0] — Agile Frog — 2026-12-31
 
 A new Home, collections for everything, and a faster site.

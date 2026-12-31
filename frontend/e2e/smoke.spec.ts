@@ -1757,6 +1757,8 @@ test('what is personal stays behind the auth wall', async ({ request }) => {
 		'/api/search/books?q=frog',
 		'/api/titles/openlibrary/1',
 		'/api/t/1/adaptations',
+		'/api/t/1/awards',
+		'/api/person/1/awards',
 		'/api/t/1/watch-order',
 		'/api/t/1/episode-orders',
 		'/api/profiles/someone/bookshelf',

@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { api, img } from '#lib/api';
 	import { titleMenu } from '#lib/menus';
+	import Awards from '#lib/components/Awards.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import Grid from '#lib/components/Grid.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -20,7 +21,7 @@
 	import PickBar from '#lib/components/PickBar.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { PersonDetail, SearchItem } from '#lib/types';
+	import type { Accolade, PersonDetail, SearchItem } from '#lib/types';
 
 	let person = $state<PersonDetail | null>(null);
 	let loading = $state(true);
@@ -60,6 +61,25 @@
 			if (mine === token) loading = false;
 		}
 	}
+
+	/** What they won and were nominated for, asked apart: the page stands without it. */
+	let awards = $state<Accolade[]>([]);
+	$effect(() => {
+		const personId = id;
+		awards = [];
+		// Only TMDB's people: AniList's and authors have ids below zero.
+		if (!(personId > 0)) return;
+		let gone = false;
+		void api
+			.personAwards(personId)
+			.then((a) => {
+				if (!gone) awards = a.awards;
+			})
+			.catch(() => {});
+		return () => {
+			gone = true;
+		};
+	});
 
 	const all = $derived(uniqueBy(person?.credits ?? [], (c) => titleKey(c.item)));
 	/** Acting or everything else, when they have both. */
@@ -221,6 +241,10 @@
 					<button class="btn ghost small" onclick={() => (expanded = !expanded)}>
 						{expanded ? 'Show less' : 'Read more'}
 					</button>
+				{/if}
+
+				{#if awards.length}
+					<section class="awards" aria-labelledby="awards-title"><Awards list={awards} /></section>
 				{/if}
 			</header>
 
@@ -450,6 +474,12 @@
 
 	.bio + .btn {
 		margin: 8px 0 0 -10px;
+	}
+
+	/* Under who they are, the column's whole width, read from the left. */
+	.awards {
+		align-self: stretch;
+		margin-top: 28px;
 	}
 
 	.works {

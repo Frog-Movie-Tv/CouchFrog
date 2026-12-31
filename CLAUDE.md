@@ -77,6 +77,7 @@ backend/            Rust: axum 0.8, sqlx 0.9 (SQLite), tokio
                     and puts a misspelt name right from; series.rs is what series they are in
   src/wikidata.rs   what a film was based on, and what was made from a book or manga
   src/adaptations.rs  those pairs, kept and checked monthly; a member's word wins
+  src/accolades.rs  the awards a film, a show or a person won, from Wikidata
   src/watch_order/  a title's franchise in order: gather, decide (pure), relations, records, build
   src/bookshelf.rs  whether an account's Bookshelf shows
   src/keepers.rs    who here keeps a title, and a show's episode scores by season
@@ -895,6 +896,26 @@ part you are about to touch; change it when the code changes.
   AniList-only title's links are kept under the instance's region for
   everyone. Airing's films and events stay the instance's: the worker
   gathers them once for all.
+- **Awards are Wikidata's, and only Wikidata's** (`accolades.rs`,
+  `Awards.svelte`, `/t/{id}/awards`, `/person/{id}/awards`; a member's
+  request, 2026-12-31). A film, a show and a person list what they won and
+  were nominated for: "award received" and "nominated for" on the item
+  found by its TMDB id, plus, for a title, what people's items say they won
+  for it, which is where most of a film's awards are kept. Who won carries
+  a TMDB id, so names link and nobody is guessed from the credits. The
+  other way looked at (TVDB, which wants a key, with three datasets kept on
+  GitHub and nominees worked out from the cast) was left: four sources to
+  watch instead of one, no licence on the Emmy dataset, and its nominees
+  matched by spelling. Three
+  things learnt from Wikidata that day: one query with a UNION of both
+  directions times out after 60 s where the two apart take 0.7 s each;
+  many names are kept only as `mul` now, so labels are asked as `en,mul`;
+  and one win is said several times with different years (the film's item,
+  the winner's, the nomination), so `read` gathers them per award, per
+  award and year for a show or a person. In code it is accolades because
+  `awards` is Frog's badges; people read Awards. Asked apart from the page
+  and kept a week (`tmdb_cache`), empty answers too. Not in the prerendered
+  page, and nothing for a title TMDB does not list.
 - **A cast picture is laid over its circle** (`.face img` in
   `routes/t/[id]`, `position: absolute`). As a grid item its
   `height: 100%` never met the circle's height, so the portrait stood

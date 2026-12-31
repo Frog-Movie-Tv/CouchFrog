@@ -211,7 +211,7 @@
 					and
 					<a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener"
 						>Open Library</a
-					>, and what a film or show was based on from
+					>, and what a film or show was based on, and the awards it won, from
 					<a href="https://www.wikidata.org" target="_blank" rel="noreferrer noopener">Wikidata</a>.
 					Manga and anime relations come from
 					<a href="https://anilist.co" target="_blank" rel="noreferrer noopener">AniList</a>, and
