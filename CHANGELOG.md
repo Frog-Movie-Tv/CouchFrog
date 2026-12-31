@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.6.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.5.1...v2.6.0) (2026-12-31)
+
+
+### Features
+
+* a faster site, every volume of a manga, and shelves for everything ([dcff77d](https://github.com/Frog-Movie-Tv/CouchFrog/commit/dcff77df6477da7cef036379a0d14ff6dc8d3266))
+* a film's watch history, a diary you can search, and followers you accept ([ce703b2](https://github.com/Frog-Movie-Tv/CouchFrog/commit/ce703b29e232849daa711129b0b708d616686591))
+* a film's watch history, a diary you can search, and followers you accept ([b2d09ed](https://github.com/Frog-Movie-Tv/CouchFrog/commit/b2d09edf3664f9291fedb6db71e19fd44a06d3fa)), closes [#207](https://github.com/Frog-Movie-Tv/CouchFrog/issues/207)
+* a new Home, a faster site, and shelves for everything ([5ac46ee](https://github.com/Frog-Movie-Tv/CouchFrog/commit/5ac46ee3b2b528869bc9a19f4f33888bf4b7a2c3))
+* a new Home, with a carousel on top and rows in your own order ([db94afa](https://github.com/Frog-Movie-Tv/CouchFrog/commit/db94afa63c9b55e8f2b18427b4e9e38114a973a4))
+* a region of your own, whole faces in the cast, and no long dashes ([8f114d0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/8f114d07367b2503ea72ca508f936d0e23c4e071)), closes [#214](https://github.com/Frog-Movie-Tv/CouchFrog/issues/214) [#215](https://github.com/Frog-Movie-Tv/CouchFrog/issues/215)
+* books drawn as books everywhere, and buttons in CouchFrog's green ([8d1b774](https://github.com/Frog-Movie-Tv/CouchFrog/commit/8d1b7743f5703db1b6f82fa2634398c02e8cf185))
+* bring perf/ampere together with the new Home ([174dd2a](https://github.com/Frog-Movie-Tv/CouchFrog/commit/174dd2a3823117c5318e6648c7279e6f611b6d7b))
+* buttons, links and highlights in CouchFrog's green ([bacd6f9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bacd6f99a3846dcbfdabaa435720117c4624159e))
+* draw what is read as a book everywhere ([a284974](https://github.com/Frog-Movie-Tv/CouchFrog/commit/a284974d96507bb65c4fa801cd29e7f3648dbcdb))
+* posters in Home's carousel stand straight ([833bccd](https://github.com/Frog-Movie-Tv/CouchFrog/commit/833bccde75d810e7094763dd1b3f823731a0a667))
+* posters in Home's carousel, and short rows side by side ([32f20d3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/32f20d33ebf70315f71944cfa9de57401e2a423c))
+
+
+### Fixes
+
+* a short row on Home shares its line with the row that scrolls beside it ([e5dedc6](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e5dedc61b7033ffffb1c332b891df93b807c6009))
+* books, manga and comics on Home are drawn as books ([f7fec07](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f7fec072eca02211c5c72b21c9f6f87f3b3254e4))
+* close the holes the security review found ([0886a38](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0886a388963e102ca76266fdc9e105de20149074))
+* close the holes the security review of 2026-12-30 found ([f1929c3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/f1929c359ee87fc5cf39383ad96806cc339d5ebc))
+* Home after its first days, and shelves read as collections everywhere ([50a9def](https://github.com/Frog-Movie-Tv/CouchFrog/commit/50a9def03f3d1f89b91162599390bac9edf1df35))
+* Home after its first days, and shelves read as collections everywhere ([aadd5e9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/aadd5e960f6386036cd83d1deb34561c92d9dbfe))
+* Home in the site's own type, the hero's button the site's, books whole ([74712c8](https://github.com/Frog-Movie-Tv/CouchFrog/commit/74712c83605e0931b2fdb8b13eb8756775587a70))
+* Home's rows in any order, whole cards, and a trailer that stays covered ([bb91fd7](https://github.com/Frog-Movie-Tv/CouchFrog/commit/bb91fd718c58e5f8f79d44dfc3da37ecd3fa1fea))
+* rows that share a line on Home are one height ([2696eb9](https://github.com/Frog-Movie-Tv/CouchFrog/commit/2696eb9f20393a48b4d500537a8622a67567edd2))
+* the buttons under Home's posters take a tap on a phone ([9a208e0](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9a208e09409bbb204a35c0703a3b191c0c135cc4))
+* the hero's buttons take a tap on a phone ([0ba7e43](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0ba7e43407f17005da11616966ccd0b1709cf326))
+
+
+### Documentation
+
+* the README's screenshots show 2.6 ([81af5d3](https://github.com/Frog-Movie-Tv/CouchFrog/commit/81af5d3097c6e55e3e43e52bd45c379ccda24c75))
+* the README's screenshots show 2.6 ([0785824](https://github.com/Frog-Movie-Tv/CouchFrog/commit/0785824b787c52ae5e2f56e9310f3b778f17546d))
+
 ## [2.5.1](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.5.0...v2.5.1) (2026-12-26)
 
 
