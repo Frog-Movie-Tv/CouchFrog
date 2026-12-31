@@ -11,6 +11,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Upcoming — Agile Frog —
 
+In progress.
+
+## [2.6.0] — Agile Frog — 2026-12-31
+
 A new Home, collections for everything, and a faster site.
 
 ### Highlights
@@ -2224,6 +2228,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.6.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.4.0
