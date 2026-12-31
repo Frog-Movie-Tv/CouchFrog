@@ -1195,8 +1195,9 @@ part you are about to touch; change it when the code changes.
   its width from the line, which is a container (`cardOf`, `--card`). A
   fan of covers has a height of its own and shares only with fans.
   Activity takes what the
-  pictures beside it leave, two people in one column or four in two (a
-  container query in `HomeFeed`). On a computer a row shows whole cards and
+  pictures beside it leave: three cards in one column beside pictures, four
+  in a column of its own, six in two or three columns (container queries
+  in `HomeFeed`). On a computer a row shows whole cards and
   stops at the page's edge (`Rail`'s `poster`); the rest is a scroll or an
   arrow away. Up next's cards carry a thin bar of how far through the show
   someone is (`HomeCard`'s `progress`). What is read (a book, a manga,
@@ -1549,8 +1550,9 @@ part you are about to touch; change it when the code changes.
   volume's end, the volumes finished, the chapters after them, and the
   whole completed. A volume alone hid whatever was read after it.
 - **An Activity row** (`ActivityCard.svelte`, `lib/activity.ts`) is words on
-  the page's own panel with the cover at its end; Home's is one line with
-  no cover, one name and one day over all of someone's (`activityGroups`). A day that
+  the page's own panel with the cover at its end; Home's is a small thin
+  card per thing done (the owner's ask, 2026-12-31): the cover at its left,
+  what was done, then who and when, the six newest. A day that
   holds a season's last listed episode, not a rewatch, says "completed
   season N of …" (`Summary.finished_season`), unless TMDB says a later
   episode of that season is still to air (`next_air_season`,

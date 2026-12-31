@@ -1,7 +1,7 @@
 // The words of a card on Home. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityDid, activityGroups, activityLine } from '../src/lib/activity.ts';
+import { activityDid, activityLine } from '../src/lib/activity.ts';
 
 const item = (fields) => ({
 	title: { id: 1, kind: 'tv', name: 'Dark', poster_path: null },
@@ -74,25 +74,6 @@ test('a book added with nothing read says what it is to them', () => {
 	assert.equal(activityLine(item({ title: dune, did: 'planned' })), 'wants to read Dune');
 });
 
-test('one name stands over everything they did that day', () => {
-	const did = (username, at, name) =>
-		item({ who: { username }, at, title: { id: 1, kind: 'movie', name } });
-	const groups = activityGroups(
-		[
-			did('sam', 'today', 'Dune'),
-			did('ana', 'today', 'Heat'),
-			did('sam', 'today', 'Dark'),
-			did('sam', 'yesterday', 'Up')
-		],
-		(at) => at
-	);
-	assert.deepEqual(
-		groups.map((g) => [g.who.username, g.when, g.items.map((i) => i.title.name)]),
-		[
-			['sam', 'today', ['Dune', 'Dark']],
-			['ana', 'today', ['Heat']],
-			['sam', 'yesterday', ['Up']]
-		]
-	);
+test('a card sets the title apart from what was done', () => {
 	assert.equal(activityDid(item({ episodes: 6 })), 'watched 6 episodes of');
 });

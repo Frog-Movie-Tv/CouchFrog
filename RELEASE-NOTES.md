@@ -17,6 +17,8 @@ In progress.
 
 - Awards. A film, a show and a person now list what they won and were
   nominated for, with who it went to and the work it was for.
+- Activity on Home is small cards now, each with its cover, who it was and
+  when.
 
 ## [2.6.0] — Agile Frog — 2026-12-31
 
