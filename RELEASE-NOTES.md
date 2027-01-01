@@ -13,6 +13,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 In progress.
 
+## [2.6.1] — Agile Frog — 2027-01-01
+
+A few improvements and fixes.
+
 ### Improvements
 
 - Awards. A film, a show and a person now list what they won and were
@@ -2235,6 +2239,7 @@ The first release.
 - Person pages that highlight what you have already seen.
 - Runs as a single container, or directly with one script.
 
+[2.6.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.6.1
 [2.6.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Frog-Movie-Tv/Frog/releases/tag/v2.5.0
