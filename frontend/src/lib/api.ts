@@ -24,6 +24,7 @@ import type {
 	HeldBadge,
 	BadgeBoard,
 	StatsNarrow,
+	Accolade,
 	Adaptations,
 	EpisodeOrder,
 	EpisodeOrderSummary,
@@ -885,6 +886,9 @@ export const api = {
 			return s;
 		}),
 	person: (id: number) => get<PersonDetail>(`/api/person/${id}`),
+	/** What a film or a show won and was nominated for; asked apart from its page. */
+	awards: (titleId: number) => get<{ awards: Accolade[] }>(`/api/t/${titleId}/awards`),
+	personAwards: (id: number) => get<{ awards: Accolade[] }>(`/api/person/${id}/awards`),
 
 	track: (
 		titleId: number,

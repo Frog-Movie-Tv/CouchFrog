@@ -685,6 +685,18 @@ export interface Adaptations {
 	pending?: boolean;
 }
 
+/** A win or a nomination, as Wikidata keeps it. */
+export interface Accolade {
+	/** "Academy Award" of "Academy Award for Best Picture". */
+	body: string;
+	/** "Best Picture"; empty for an award that is its own name. */
+	category: string;
+	year: number | null;
+	won: boolean;
+	/** On a title who it went to, on a person the work it was for. */
+	with: { name: string; kind: 'person' | 'movie' | 'tv' | null; id: number | null }[];
+}
+
 export interface Bookshelf {
 	count: number;
 	hidden: boolean;

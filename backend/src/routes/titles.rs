@@ -830,6 +830,30 @@ pub async fn episode_scores(
     Ok(Json(json!({ "seasons": seasons })))
 }
 
+/// The awards a film or a show won or was nominated for. Asked apart from
+/// the page, which never waits for Wikidata.
+pub async fn awards(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(title_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    Ok(Json(crate::accolades::of_title(&state, title_id).await?))
+}
+
+/// The awards a person won or was nominated for, each with its work. Only
+/// TMDB's people: AniList's and authors have ids below zero.
+pub async fn person_awards(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(person_id): Path<i64>,
+) -> AppResult<Json<Value>> {
+    if person_id <= 0 {
+        return Ok(Json(json!({ "awards": [] })));
+    }
+    let subject = crate::accolades::Subject::Person(person_id);
+    Ok(Json(crate::accolades::of(&state, subject).await?))
+}
+
 /// What a title was made from and what was made from it: a book's films
 /// and shows, a film's book, a manga's anime.
 pub async fn adaptations(

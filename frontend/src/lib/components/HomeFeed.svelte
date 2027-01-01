@@ -17,7 +17,7 @@
 	import Later from '#lib/components/Later.svelte';
 	import RailSkeleton from '#lib/components/RailSkeleton.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import { activityDid, activityGroups } from '#lib/activity';
+	import { activityDid } from '#lib/activity';
 	import { failure, type Failure } from '#lib/failure';
 	import { clockTime, plural, relativeDate, year } from '#lib/format';
 	import { across, cardOf, columnsOf, linesOf } from '#lib/home-rows';
@@ -421,24 +421,24 @@
 	{:else if row === 'activity'}
 		<section class="activity">
 			<h2><a href="/activity?who=following">Activity</a></h2>
+			<!-- One small card per thing done: its cover, what it was, who and when. -->
 			<ul>
-				{#each activityGroups(activity, relativeDate).slice(0, 4) as group (`${group.who.username} ${group.when}`)}
+				{#each activity.slice(0, 6) as item, at (at)}
+					{@const cover = img(item.title.poster_path, 'w154')}
 					<li>
-						<Avatar src={group.who.avatar} name={group.who.username} size={36} />
-						<div>
-							<p class="who">
-								<b>{group.who.display_name || group.who.username}</b>
-								<time datetime={group.items[0].at}>{group.when}</time>
-							</p>
-							{#each group.items.slice(0, 3) as item (item)}
-								<a class="did" href={titleHref(item.title)}>
-									{activityDid(item)} <b>{item.title.name}</b>
-								</a>
-							{/each}
-							{#if group.items.length > 3}
-								<a class="did" href="/activity?who=following">and {group.items.length - 3} more</a>
-							{/if}
-						</div>
+						<a class="deed" href={titleHref(item.title)}>
+							<span class="cover" aria-hidden="true">
+								{#if cover}<img src={cover} alt="" loading="lazy" decoding="async" />{/if}
+							</span>
+							<span class="words">
+								<span class="did">{activityDid(item)} <b>{item.title.name}</b></span>
+								<span class="who">
+									<Avatar src={item.who.avatar} name={item.who.username} size={18} />
+									<b>{item.who.display_name || item.who.username}</b>
+									<time datetime={item.at}>{relativeDate(item.at)}</time>
+								</span>
+							</span>
+						</a>
 					</li>
 				{/each}
 			</ul>
@@ -627,12 +627,17 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 26px;
+		gap: 10px;
 	}
 
-	/* The fourth is for where they stand two by two. */
-	.activity li:nth-child(4) {
+	/* In one column, four; the last two are for where they stand side by side. */
+	.activity li:nth-child(n + 5) {
 		display: none;
+	}
+
+	.activity li {
+		/* Or one long name, kept on its line, widens the page. */
+		min-width: 0;
 	}
 
 	.activity {
@@ -642,48 +647,66 @@
 	@container (min-width: 720px) {
 		.activity ul {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			column-gap: 64px;
 		}
 
-		.activity li:nth-child(4) {
-			display: flex;
+		.activity li:nth-child(n + 5) {
+			display: block;
 		}
 	}
 
-	.activity li {
+	@container (min-width: 1040px) {
+		.activity ul {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	/* A small thin card (the owner's ask, 2026-12-31): the cover runs its
+	   whole height at the left, two lines of words beside it. */
+	.deed {
 		display: flex;
-		align-items: flex-start;
-		gap: 16px;
-		/* Or one long name, kept on its line, widens the page. */
-		min-width: 0;
+		align-items: center;
+		gap: 12px;
+		height: 60px;
+		padding-right: 14px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: var(--bg-elev);
+		color: var(--text);
+		text-decoration: none;
+		transition: background-color var(--fast) var(--ease);
 	}
 
-	.activity li > div {
+	.deed:hover {
+		background: var(--bg-hover);
+	}
+
+	.cover {
+		flex: none;
+		width: 40px;
+		height: 100%;
+		background: var(--bg-elev-2);
+	}
+
+	.cover img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.words {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
 		flex: 1;
 		min-width: 0;
 	}
 
-	.who {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 16px;
-		margin: 0;
-		font-size: 0.875rem;
-		line-height: 24px;
-		color: var(--text-dim);
-	}
-
-	.who b {
-		font-weight: 500;
-	}
-
 	.did {
-		display: block;
-		font-size: 0.9375rem;
-		line-height: 30px;
+		font-size: 0.875rem;
+		line-height: 1.3;
 		color: var(--text-dim);
-		text-decoration: none;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -693,21 +716,32 @@
 		text-transform: uppercase;
 	}
 
-	/* The titles are what is read down the list. */
+	/* The titles are what is read across the cards. */
 	.did b {
 		font-weight: 600;
 		color: var(--text);
 	}
 
-	.did:hover {
-		color: var(--text);
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		font-size: 0.75rem;
+		line-height: 18px;
+		color: var(--text-dim);
+		white-space: nowrap;
 	}
 
-	/* Room for a finger. */
-	@media (hover: none) {
-		.did {
-			line-height: 38px;
-		}
+	.who b {
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.who time {
+		flex: none;
+		color: var(--text-faint);
 	}
 
 	.leaf img {
@@ -753,9 +787,9 @@
 		}
 
 		/* In one column beside a row of pictures, Activity is about as tall as
-		   they are: two people, or the room under the pictures stood empty. */
+		   they are: three cards, or the room under the pictures stood empty. */
 		@container (max-width: 719.98px) {
-			.line-of > div:not(:only-child) .activity li:nth-child(n + 3) {
+			.line-of > div:not(:only-child) .activity li:nth-child(n + 4) {
 				display: none;
 			}
 		}
