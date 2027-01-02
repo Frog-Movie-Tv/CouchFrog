@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.6.1](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.6.0...v2.6.1) (2027-01-01)
+
+
+### Features
+
+* Activity on Home as small thin cards ([e9ab0db](https://github.com/Frog-Movie-Tv/CouchFrog/commit/e9ab0db7d8f1c0481fb49bc03e820e6b6c10b9b9))
+* awards on a film's, a show's and a person's page ([7993a83](https://github.com/Frog-Movie-Tv/CouchFrog/commit/7993a834920a04f1a1ceb918cde415ddefb90d9e))
+* awards on a film's, a show's and a person's page ([9135797](https://github.com/Frog-Movie-Tv/CouchFrog/commit/9135797679df21607b53d187d544f3f5bd3d2d53))
+
 ## [2.6.0](https://github.com/Frog-Movie-Tv/CouchFrog/compare/v2.5.1...v2.6.0) (2026-12-31)
 
 
